@@ -1,10 +1,14 @@
 # Part of research/real-code (2026-12-13). Paths are where that scan put things: /tmp/dl/wally-index for a clone of
 # UpliftGames/wally-index, /tmp/repos for one clone per line of repos.txt, /tmp/scan for the outputs.
-# Run as: python3 analyze.py <folder of clones> <output.json>; the Discord second pass used /tmp/repos2 and discord-repos.txt.
+# Run as: python3 analyze.py <folder of clones> <output.json> [--published]; the Discord second pass used /tmp/repos2 and discord-repos.txt.
 # "other" counts the non-blank lines of each other language, so a repository written mostly in Rust or TypeScript shows.
+# "tsfiles" and "tsfcounts" (added for npm, 2026-12-13) run the same patterns over TypeScript files that are not .d.ts,
+# so a roblox-ts project's remotes, DataStores and steps show; the Luau counts are unchanged.
 import os, re, subprocess, json, sys
 root=sys.argv[1]
 SKIP={'.git','node_modules','_Index','vendor','.pesde','roblox_packages','luau_packages','lune_packages','dist','out','build','include'}
+# --published counts an npm tarball, whose code is the Luau roblox-ts wrote into out/ (or dist/, build/).
+if '--published' in sys.argv: SKIP-={'dist','out','build'}
 PAT={
  'strict':r'^--!strict', 'native':r'--!native|@native', 'types':r'^\s*(export\s+)?type\s+\w+', 'generic':r'\bfunction\s*\w*[.:]?\w*<\w|type\s+\w+<',
  'metatable':r'setmetatable', 'coroutine':r'coroutine\.', 'task':r'task\.(spawn|defer|delay|wait)', 'buffer':r'\bbuffer\.', 'bit32':r'bit32\.',
@@ -20,7 +24,7 @@ def git(d,*a):
 res={}
 for d in sorted(os.listdir(root)):
     p=os.path.join(root,d)
-    files=[];loc=0;tests=0;counts={k:0 for k in PAT};fcounts={k:0 for k in PAT}; tsloc=0; other={}
+    files=[];loc=0;tests=0;counts={k:0 for k in PAT};fcounts={k:0 for k in PAT}; tsloc=0; other={}; tsfiles=0; tstests=0; tsfcounts={k:0 for k in PAT}
     for dp,dn,fn in os.walk(p):
         dn[:]=[x for x in dn if x not in SKIP]
         for f in fn:
@@ -30,8 +34,13 @@ for d in sorted(os.listdir(root)):
                 try: other[ext]=other.get(ext,0)+sum(1 for l in open(fp,errors='replace') if l.strip())
                 except: pass
             if f.endswith(('.ts','.tsx')) and not f.endswith('.d.ts'):
-                try: tsloc+=sum(1 for l in open(fp,errors='replace') if l.strip())
-                except: pass
+                try: ts=open(fp,errors='replace').read()
+                except: ts=''
+                n=sum(1 for l in ts.splitlines() if l.strip())
+                tsloc+=n; tsfiles+=1
+                if re.search(r'(spec|test|bench)',os.path.relpath(fp,p).lower()): tstests+=n
+                for k,c in CP.items():
+                    if c.search(ts): tsfcounts[k]+=1
             if not f.endswith(('.lua','.luau')): continue
             try: s=open(fp,errors='replace').read()
             except: continue
@@ -53,7 +62,7 @@ for d in sorted(os.listdir(root)):
                 if re.search(rx,t,re.I): lic=name;break
             if not lic: lic='other:'+t[:60].replace('\n',' ')
             break
-    res[d]=dict(files=len(files),loc=loc,testloc=tests,tsloc=tsloc,first=first,last=last,commits=ncommits,authors=authors,license=lic,other=other,counts=counts,fcounts=fcounts)
+    res[d]=dict(files=len(files),loc=loc,testloc=tests,tsloc=tsloc,first=first,last=last,commits=ncommits,authors=authors,license=lic,other=other,counts=counts,fcounts=fcounts,tsfiles=tsfiles,tstestloc=tstests,tsfcounts=tsfcounts)
 json.dump(res,open(sys.argv[2],'w'),indent=1)
 for d,r in res.items():
     c=r['fcounts']
