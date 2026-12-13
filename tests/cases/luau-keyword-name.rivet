@@ -1,0 +1,3 @@
+let end = 5
+let print_ = 1
+print(end + print_)

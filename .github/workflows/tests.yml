@@ -1,0 +1,44 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: Format and lint
+        working-directory: compiler
+        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        working-directory: compiler
+        run: cargo test
+
+      - name: Rojo 7.7.1 (stand-in)
+        run: |
+          curl -fsSL -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip
+          mkdir -p "$HOME/.local/bin" && unzip -oq /tmp/rojo.zip -d "$HOME/.local/bin" && chmod +x "$HOME/.local/bin/rojo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Every example builds into a place
+        run: |
+          for p in examples/*/; do
+            cargo run -q --manifest-path compiler/Cargo.toml -- place "$p"
+          done

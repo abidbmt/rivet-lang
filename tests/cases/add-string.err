@@ -1,0 +1,3 @@
+add-string.rivet:2:7: error: `+` needs two numbers, and this is a string
+  2 | print(label + 2)
+    |       ^^^^^

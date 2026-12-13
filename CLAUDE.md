@@ -1,0 +1,54 @@
+# How Rivet is built
+
+Rivet is a language made for Roblox games that compiles to Luau. It is private, and nothing in it is stable until the owner says it goes public. Read [plan.md](plan.md) (the plan, the sheet every choice is judged on, the 40 pains) and [lessons.md](lessons.md) before your first change.
+
+## The method
+
+1. **One goal at a time: the next game the owner can play.** All work moves toward it, following plan.md's steps in order. A game is a few hundred lines of Rivet, built into a place the owner opens in Studio. It names the pains it removes, by number.
+2. **Claude makes the choices.** Judge each one on the sheet (plan.md, "The sheet"), as a whole, on the same game code. Write it as one entry in [decisions.md](decisions.md), with the code before and after. No branches per option, pages, pick notes, reviews or look-backs. Ask the owner no design questions.
+3. **Two ways only when truly unsure,** and both fit in an afternoon. The same thread tries both on the same code and writes one line on the result.
+4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, and rewrites the games and tests with it. Nothing changes Rivet's look without showing up there.
+5. **Every game is checked on real Roblox** through Open Cloud, besides the tests off Roblox. Speed is measured once per game (the 50,000-enemy step against careful hand-written Luau), not per choice.
+6. **Work never waits for the owner.** Threads run side by side whenever their files don't overlap. Each ends with a pull request that the thread merges itself once the tests pass.
+7. **Every thread that merges updates the state file**, `/mnt/project-files/rivet/state.md`: Rivet's forms, recent decisions with dates, and what is running. Read it again just before writing, since other threads write it too. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
+8. **The owner hears** when a game is done, and at most one short note a day otherwise: what they can play, code changes they would notice (before and after), anything to overrule, and any step running longer than expected. Questions only when Claude cannot go on without them, in chat, with code.
+9. **When the owner pushes back, change it.** If the choice really was better, show why once, with both versions of the same code, then do what they say.
+10. **Facts come from sources, never memory or reputation.** Luau and Roblox facts come from `carried/platform/` or the live source, with version and date. Speed claims come from our own benchmarks. A library that answers a pain is read beside every rival in the collection, never one per pain.
+
+A new rule has to earn its place here.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| [plan.md](plan.md) | The plan, the sheet and the pains. Only the owner changes the sheet. |
+| [language.md](language.md) | Every form of Rivet. |
+| [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
+| [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
+| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. |
+| `examples/` | Programs that build into places. `examples/hello` is the walking skeleton. |
+| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox). |
+| [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
+
+## Day to day
+
+```sh
+eval "$(sh tools/build-luau.sh)"     # Luau for the tests, once a session
+cd compiler
+cargo fmt && cargo clippy --all-targets -- -D warnings
+cargo test                            # every case, at -O0 and at -O1
+cargo run -- place ../examples/hello  # a place file, through the Rojo stand-in
+python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
+```
+
+- **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
+- **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff.
+- **Real Roblox** needs the Open Cloud key in `$ROBLOX_API_KEY` (set in the cloud environment) and the test place in `tools/roblox-test-place.json`. Uploads are saved, never published.
+- **Stand-ins** (Rojo, for now) live in `compiler/src/standin/` and say STAND-IN. They never shape Rivet: nobody writes their files by hand.
+- **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
+- **Only licensed code is ported or copied.** Code without a license is only counted.
+- **Write plainly:** the answer first, short sentences, code instead of description.
+
+## Pull requests
+
+Work on your thread's branch. Open a pull request, and merge it yourself once `cargo test` passes and the `tests` check is green. A pull request that changes how Rivet looks says so first, with the code before and after. After merging, update the state file.
