@@ -52,4 +52,116 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   python3 tools/roblox-run.py examples/hello
   why:     saved, not published, so players never meet a test build; the task runs in exactly the version uploaded.
   undo:    easy
+2026-12-13  Blocks are braces: family B of the syntax map
+  before:  the stand-in forms, which have no blocks
+  after:   fn kind_for(roll: int) -> Kind {
+               if roll <= 20 { RARE } else { COMMON }
+           }
+  why:     braces nest the same way in `if`, closures and screens, so a block can sit in an expression; A spends then/do/end and loses ranges and explicit generics, C loses blocks in expressions and mistakes in whitespace (syntax-map/README.md).
+  undo:    hard after game 1
+
+2026-12-13  A line is a statement
+  before:  the stand-in's one statement a line, which never continues
+  after:   let names = players
+               .filter(|p| p.Alive)
+           let total = base +
+               bonus
+  why:     no semicolons; a line continues only where it plainly cannot end: after an operator or comma, inside ( ) or [ ], or before a line that starts with . ?. and or ?? else.
+  undo:    medium
+
+2026-12-13  Comments start with --
+  before:  no comments
+  after:   let FIELD = 48   -- in studs
+  why:     what Roblox developers write already, and it leaves // for floor division.
+  undo:    easy
+
+2026-12-13  let names a value that never changes; var one that can
+  before:  let coins = 40
+  after:   let speed = 16
+           var coins = 0
+           coins += 1
+  why:     the common case is the shorter word, and changing a `let` is a compile error.
+  undo:    easy
+
+2026-12-13  Functions are fn, and a block's last line is its value
+  before:  no functions
+  after:   fn add(a: int, b: int) -> int {
+               a + b
+           }
+  why:     short to type, and an `if` or `match` gives its value the same way a function does.
+  undo:    medium
+
+2026-12-13  Generics take square brackets
+  before:  no generics
+  after:   fn first[T](items: [T]) -> T? { items[1] }
+           let one = first[int]([1, 2])
+  why:     `<` is a comparison, which is how Luau ended up with f<<T>>(); `[` after a name never is (lessons.md, 7).
+  undo:    medium
+
+2026-12-13  Records and Instances are made like calls, with named values
+  before:  local coin = Instance.new("Part")  coin.Name = "Coin"  coin.Parent = workspace
+  after:   let coin = Part(Name: "Coin", Anchored: true, Parent: workspace)
+           let common = Kind(value: 1, size: 2.5)
+  why:     one form for structs, Roblox's types and Instances (pain 40), and `{` stays a block.
+  undo:    medium
+
+2026-12-13  Lists and maps are in square brackets
+  before:  {1, 2}   {Ana = 9}   {}
+  after:   [1, 2]   ["Ana": 9]   [:]
+  why:     a list and a map look different (pain 6), and `{` stays a block.
+  undo:    medium
+
+2026-12-13  Methods are called with a dot
+  before:  part:Destroy()   Players:GetPlayers()
+  after:   part.Destroy()   Players.GetPlayers()
+  why:     the compiler knows which is a method, so `:` against `.` stops being a bug (pain 5).
+  undo:    easy
+
+2026-12-13  Optional values are T?, with ?. ?? and !
+  before:  local head = character and character:FindFirstChild("Head")
+  after:   let head = character?.FindFirstChild("Head")
+           let player = Players.GetPlayerFromCharacter(model) ?? return
+  why:     every nil is in a type and handled where it appears (pains 1 and 19); `?? return` ends a nil chain in one line.
+  undo:    medium
+
+2026-12-13  Every string can hold {values}, and + joins strings
+  before:  `coins: {coins}` (Luau's backticks)   "a" .. b
+  after:   "coins: {coins}"   "a" + b
+  why:     one kind of string; `\{` writes a brace, and `..` is free for ranges.
+  undo:    easy
+
+2026-12-13  Words for logic, != for unequal, ^ for powers, // for floor division
+  before:  a ~= b
+  after:   a != b and not c   x ^ 2   7 // 2
+  why:     `~=` reads as "about equal" to everyone who did not learn Lua first; the rest is Luau's.
+  undo:    easy
+
+2026-12-13  Ranges are a..b, with both ends in
+  before:  for i = 1, 10 do
+  after:   for i in 1..10 { }
+  why:     Roblox counts from 1, so 1..n covers a list; one loop, `for x in`, walks lists, maps and ranges.
+  undo:    easy
+
+2026-12-13  A case is Goal.Walking, or .Walking where its type is known; a pattern names it alone
+  before:  "Walking" as a string   Enum.Material.Neon
+  after:   enemy.goal = .Walking
+           Material: .Neon
+           match goal { Walking => walk(enemy) }
+  why:     short where the type already says which enum, and a pattern always knows it (pain 4).
+  undo:    easy
+
+2026-12-13  Events, timers and tests are a call followed by a block
+  before:  coin.Touched:Connect(function(hit) ... end)   task.delay(5, function() ... end)
+  after:   on coin.Touched |hit| { ... }   after(5) { ... }   test("...") { ... }
+  why:     the commonest nesting in game code reads as a block, and the compiler can tie each handler's cleanup to its owner (pain 18).
+  undo:    medium
+
+2026-12-13  Game forms are words before a declaration; their options are @attributes
+  before:  no game forms
+  after:   server fn on_join(player: Player) { ... }
+           @limit(per_second: 4)
+           server remote fn buy(player: Player, item: Item) -> bool { ... }
+           saved struct Progress { ... }   entity struct Enemy { ... }   tag struct Spinner: BasePart { ... }
+  why:     each new game form reuses fn, struct or let, so none takes a word away from names: `remote` and `entity` stay usable as names.
+  undo:    medium
 ```

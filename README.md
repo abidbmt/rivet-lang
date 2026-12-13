@@ -8,4 +8,5 @@ A language made for Roblox games that compiles to Luau. Private, and nothing in 
 - [CLAUDE.md](CLAUDE.md): the method every thread follows, and the commands.
 - [language.md](language.md): every form of Rivet, as short code.
 - [decisions.md](decisions.md): every choice, with the code before and after.
+- [syntax-map/](syntax-map/README.md): the three syntax families written over the same game code, and why braces were picked.
 - [compiler/](compiler/README.md): the compiler, and how its stages are laid out.

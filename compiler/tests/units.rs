@@ -63,15 +63,20 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
     assert!(out.contains("local print_ = 2"), "{out}");
 }
 
-/// The code in language.md compiles, so the sheet never shows a form the
-/// compiler does not read.
+/// The built forms in language.md compile, so the sheet never shows a built
+/// form the compiler does not read.
 #[test]
 fn language_md_code_compiles() {
     let sheet =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../language.md")).unwrap();
+    let built = sheet
+        .split("\n## Built\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n## Planned\n").next())
+        .expect("language.md has a Built section before its Planned one");
     let mut code = String::new();
     let mut inside = false;
-    for line in sheet.lines() {
+    for line in built.lines() {
         if line.starts_with("```") {
             inside = !inside;
         } else if inside {

@@ -24,6 +24,7 @@ A new rule has to earn its place here.
 | [plan.md](plan.md) | The plan, the sheet and the pains. Only the owner changes the sheet. |
 | [language.md](language.md) | Every form of Rivet. |
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
+| [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
 | `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton. |
