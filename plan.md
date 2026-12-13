@@ -228,7 +228,7 @@ While the map runs, the compiler's back half is built: types, the optimizer, the
 
 ## Keeping up with Roblox, Luau and the community
 
-The old weekly platform watch carries over ([carried/platform/watch.md](carried/platform/watch.md)), widened from "what changed in Luau and Roblox" to "what changes for Rivet". Each week it reads:
+The old weekly platform watch carries over ([platform/watch.md](platform/watch.md)), widened from "what changed in Luau and Roblox" to "what changes for Rivet". Each week it reads:
 
 - **Roblox:** release notes, DevForum announcements, Creator Hub docs, Open Cloud APIs and RDC.
 - **Luau:** releases, RFCs open and merged, and Lute.

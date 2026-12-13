@@ -16,7 +16,7 @@ Rivet was started in October 2026 (`rivet-old`), restarted on 12 November (`abid
 
 **7. Syntax chosen one feature at a time blocks later features.** Luau shows it: `f<<T>>()` because `<` was taken, a `continue` that is only half a keyword, backtick strings because `f"…"` was taken. *Instead:* the syntax map, kept by parser tests.
 
-**8. Claims from reputation or memory were wrong.** In the planning thread Claude called a networking library the fastest when it is not, said the platform notes stopped at Luau 0.749 when they reach 0.750, and a scan of "every" package registry had missed npm. *Instead:* benchmark it ourselves, read every library that answers a pain, and read Luau and Roblox facts from `carried/platform/` or the live source with their version and date.
+**8. Claims from reputation or memory were wrong.** In the planning thread Claude called a networking library the fastest when it is not, said the platform notes stopped at Luau 0.749 when they reach 0.750, and a scan of "every" package registry had missed npm. *Instead:* benchmark it ourselves, read every library that answers a pain, and read Luau and Roblox facts from `platform/` or the live source with their version and date.
 
 **9. Claude leans toward keeping what is there, or, told to be critical, toward changing too much.** The owner, 13 December: "you (the AI) tend to not want to change anything even tho it would be better, but if i tell you to be very critizising then you tend to want to change too often". *Instead:* when the owner pushes back, Claude changes it, or shows once, with both versions of the same code, why the choice was better, then does what the owner says.
 

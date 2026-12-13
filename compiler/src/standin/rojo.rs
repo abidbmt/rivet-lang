@@ -1,6 +1,6 @@
 //! STAND-IN: Rojo turns the build folder into a place file, until Rivet writes
 //! place files itself. Pinned to Rojo 7.7.1, the first that saves Roblox's
-//! `Content` properties (carried/platform/log.md, 2026-11-04).
+//! `Content` properties (platform/log.md, 2026-11-04).
 
 use std::path::Path;
 use std::process::Command;

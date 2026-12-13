@@ -13,7 +13,7 @@ Rivet is a language made for Roblox games that compiles to Luau. It is private, 
 7. **Every thread that merges updates the state file**, `/mnt/project-files/rivet/state.md`: Rivet's forms, recent decisions with dates, and what is running. Read it again just before writing, since other threads write it too. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
 8. **The owner hears** when a game is done, and at most one short note a day otherwise: what they can play, code changes they would notice (before and after), anything to overrule, and any step running longer than expected. Questions only when Claude cannot go on without them, in chat, with code.
 9. **When the owner pushes back, change it.** If the choice really was better, show why once, with both versions of the same code, then do what they say.
-10. **Facts come from sources, never memory or reputation.** Luau and Roblox facts come from `carried/platform/` or the live source, with version and date. Speed claims come from our own benchmarks. A library that answers a pain is read beside every rival in the collection, never one per pain.
+10. **Facts come from sources, never memory or reputation.** Luau and Roblox facts come from [platform/](platform/README.md) or the live source, with version and date. Speed claims come from our own benchmarks. A library that answers a pain is read beside every rival in the collection, never one per pain.
 
 A new rule has to earn its place here.
 
@@ -27,7 +27,8 @@ A new rule has to earn its place here.
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
 | `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton. |
-| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox). |
+| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox), `platform-age.py` (the log's age, at session start). |
+| [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the weekly watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
 ## Day to day
