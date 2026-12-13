@@ -1,44 +1,321 @@
 //! Text to tokens, in one pass over the bytes.
+//!
+//! The lexer decides where lines end (language.md, "Lines"). A newline gives a
+//! `Newline` token only when all of these hold:
+//!
+//! - it is not inside `( )`, `[ ]` or a string's `{ }`; inside `{ }` blocks
+//!   lines count again;
+//! - the token before it can end a statement: a name, a literal, a closing
+//!   bracket, `?`, `!`, `self`, `return`, `break` or `continue`;
+//! - the next line does not start with `.`, `?.`, `??`, `and`, `or` or `else`.
+//!
+//! Blank lines and comments give at most one `Newline`. A word right after `.`
+//! or `?.` is a name even when it is a keyword, so `config.type` reads.
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tok {
-    Let,
     Name(String),
     Number(f64),
+    /// A string with no `{ }` in it.
     String(String),
+    /// The text before a string's first `{`.
+    StrStart(String),
+    /// The text between a `}` and the next `{` in a string.
+    StrMid(String),
+    /// The text after a string's last `}`.
+    StrEnd(String),
+    Newline,
+    // Keywords.
+    Let,
+    Var,
+    Fn,
+    Struct,
+    Enum,
+    Trait,
+    Impl,
+    Type,
+    Use,
+    If,
+    Else,
+    Match,
+    While,
+    Loop,
+    For,
+    In,
+    Break,
+    Continue,
+    Return,
+    On,
+    And,
+    Or,
+    Not,
+    True,
+    False,
+    Nil,
+    As,
+    AsOpt,
+    Is,
+    SelfKw,
+    Await,
+    Try,
+    // Brackets.
+    LParen,
+    RParen,
+    LBracket,
+    RBracket,
+    LBrace,
+    RBrace,
+    // Punctuation.
+    Comma,
+    Dot,
+    QDot,
+    Question,
+    QQ,
+    Bang,
+    Colon,
+    Pipe,
+    At,
+    Arrow,
+    FatArrow,
+    DotDot,
+    // Assignment.
+    Eq,
+    PlusEq,
+    MinusEq,
+    StarEq,
+    SlashEq,
+    SlashSlashEq,
+    PercentEq,
+    CaretEq,
+    // Operators.
+    EqEq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
     Plus,
     Minus,
     Star,
     Slash,
-    LParen,
-    RParen,
-    Comma,
-    Equal,
-    Newline,
+    SlashSlash,
+    Percent,
+    Caret,
     Eof,
 }
 
+const KEYWORDS: &[(&str, Tok)] = &[
+    ("let", Tok::Let),
+    ("var", Tok::Var),
+    ("fn", Tok::Fn),
+    ("struct", Tok::Struct),
+    ("enum", Tok::Enum),
+    ("trait", Tok::Trait),
+    ("impl", Tok::Impl),
+    ("type", Tok::Type),
+    ("use", Tok::Use),
+    ("if", Tok::If),
+    ("else", Tok::Else),
+    ("match", Tok::Match),
+    ("while", Tok::While),
+    ("loop", Tok::Loop),
+    ("for", Tok::For),
+    ("in", Tok::In),
+    ("break", Tok::Break),
+    ("continue", Tok::Continue),
+    ("return", Tok::Return),
+    ("on", Tok::On),
+    ("and", Tok::And),
+    ("or", Tok::Or),
+    ("not", Tok::Not),
+    ("true", Tok::True),
+    ("false", Tok::False),
+    ("nil", Tok::Nil),
+    ("as", Tok::As),
+    ("is", Tok::Is),
+    ("self", Tok::SelfKw),
+    ("await", Tok::Await),
+    ("try", Tok::Try),
+];
+
+/// Rivet's reserved words, which no name may be.
+pub fn keywords() -> impl Iterator<Item = &'static str> {
+    KEYWORDS.iter().map(|(w, _)| *w)
+}
+
 impl Tok {
+    /// The token's name in compiler/grammar/rivet.y.
+    pub fn grammar_name(&self) -> &'static str {
+        match self {
+            Tok::Name(_) => "NAME",
+            Tok::Number(_) => "NUMBER",
+            Tok::String(_) => "STRING",
+            Tok::StrStart(_) => "STR_START",
+            Tok::StrMid(_) => "STR_MID",
+            Tok::StrEnd(_) => "STR_END",
+            Tok::Newline => "NEWLINE",
+            Tok::Let => "LET",
+            Tok::Var => "VAR",
+            Tok::Fn => "FN",
+            Tok::Struct => "STRUCT",
+            Tok::Enum => "ENUM",
+            Tok::Trait => "TRAIT",
+            Tok::Impl => "IMPL",
+            Tok::Type => "TYPE",
+            Tok::Use => "USE",
+            Tok::If => "IF",
+            Tok::Else => "ELSE",
+            Tok::Match => "MATCH",
+            Tok::While => "WHILE",
+            Tok::Loop => "LOOP",
+            Tok::For => "FOR",
+            Tok::In => "IN",
+            Tok::Break => "BREAK",
+            Tok::Continue => "CONTINUE",
+            Tok::Return => "RETURN",
+            Tok::On => "ON",
+            Tok::And => "AND",
+            Tok::Or => "OR",
+            Tok::Not => "NOT",
+            Tok::True => "TRUE",
+            Tok::False => "FALSE",
+            Tok::Nil => "NIL",
+            Tok::As => "AS",
+            Tok::AsOpt => "AS_OPT",
+            Tok::Is => "IS",
+            Tok::SelfKw => "SELF",
+            Tok::Await => "AWAIT",
+            Tok::Try => "TRY",
+            Tok::LParen => "LPAREN",
+            Tok::RParen => "RPAREN",
+            Tok::LBracket => "LBRACKET",
+            Tok::RBracket => "RBRACKET",
+            Tok::LBrace => "LBRACE",
+            Tok::RBrace => "RBRACE",
+            Tok::Comma => "COMMA",
+            Tok::Dot => "DOT",
+            Tok::QDot => "QDOT",
+            Tok::Question => "QUESTION",
+            Tok::QQ => "QQ",
+            Tok::Bang => "BANG",
+            Tok::Colon => "COLON",
+            Tok::Pipe => "PIPE",
+            Tok::At => "AT",
+            Tok::Arrow => "ARROW",
+            Tok::FatArrow => "FATARROW",
+            Tok::DotDot => "DOTDOT",
+            Tok::Eq => "EQ",
+            Tok::PlusEq => "PLUSEQ",
+            Tok::MinusEq => "MINUSEQ",
+            Tok::StarEq => "STAREQ",
+            Tok::SlashEq => "SLASHEQ",
+            Tok::SlashSlashEq => "SLASHSLASHEQ",
+            Tok::PercentEq => "PERCENTEQ",
+            Tok::CaretEq => "CARETEQ",
+            Tok::EqEq => "EQEQ",
+            Tok::Ne => "NE",
+            Tok::Lt => "LT",
+            Tok::Le => "LE",
+            Tok::Gt => "GT",
+            Tok::Ge => "GE",
+            Tok::Plus => "PLUS",
+            Tok::Minus => "MINUS",
+            Tok::Star => "STAR",
+            Tok::Slash => "SLASH",
+            Tok::SlashSlash => "SLASHSLASH",
+            Tok::Percent => "PERCENT",
+            Tok::Caret => "CARET",
+            Tok::Eof => "EOF",
+        }
+    }
+
+    /// How an error message names the token.
     pub fn describe(&self) -> String {
         match self {
-            Tok::Let => "`let`".into(),
             Tok::Name(n) => format!("the name `{n}`"),
             Tok::Number(_) => "a number".into(),
-            Tok::String(_) => "a string".into(),
-            Tok::Plus => "`+`".into(),
-            Tok::Minus => "`-`".into(),
-            Tok::Star => "`*`".into(),
-            Tok::Slash => "`/`".into(),
-            Tok::LParen => "`(`".into(),
-            Tok::RParen => "`)`".into(),
-            Tok::Comma => "`,`".into(),
-            Tok::Equal => "`=`".into(),
+            Tok::String(_) | Tok::StrStart(_) => "a string".into(),
+            Tok::StrMid(_) | Tok::StrEnd(_) => "the rest of a string".into(),
             Tok::Newline => "the end of the line".into(),
             Tok::Eof => "the end of the file".into(),
+            Tok::AsOpt => "`as?`".into(),
+            Tok::SelfKw => "`self`".into(),
+            t => match KEYWORDS.iter().find(|(_, k)| k == t) {
+                Some((w, _)) => format!("`{w}`"),
+                None => format!("`{}`", t.symbol()),
+            },
         }
+    }
+
+    /// The text of a punctuation token.
+    pub fn symbol(&self) -> &'static str {
+        match self {
+            Tok::LParen => "(",
+            Tok::RParen => ")",
+            Tok::LBracket => "[",
+            Tok::RBracket => "]",
+            Tok::LBrace => "{",
+            Tok::RBrace => "}",
+            Tok::Comma => ",",
+            Tok::Dot => ".",
+            Tok::QDot => "?.",
+            Tok::Question => "?",
+            Tok::QQ => "??",
+            Tok::Bang => "!",
+            Tok::Colon => ":",
+            Tok::Pipe => "|",
+            Tok::At => "@",
+            Tok::Arrow => "->",
+            Tok::FatArrow => "=>",
+            Tok::DotDot => "..",
+            Tok::Eq => "=",
+            Tok::PlusEq => "+=",
+            Tok::MinusEq => "-=",
+            Tok::StarEq => "*=",
+            Tok::SlashEq => "/=",
+            Tok::SlashSlashEq => "//=",
+            Tok::PercentEq => "%=",
+            Tok::CaretEq => "^=",
+            Tok::EqEq => "==",
+            Tok::Ne => "!=",
+            Tok::Lt => "<",
+            Tok::Le => "<=",
+            Tok::Gt => ">",
+            Tok::Ge => ">=",
+            Tok::Plus => "+",
+            Tok::Minus => "-",
+            Tok::Star => "*",
+            Tok::Slash => "/",
+            Tok::SlashSlash => "//",
+            Tok::Percent => "%",
+            Tok::Caret => "^",
+            _ => "",
+        }
+    }
+
+    fn can_end_statement(&self) -> bool {
+        matches!(
+            self,
+            Tok::Name(_)
+                | Tok::Number(_)
+                | Tok::String(_)
+                | Tok::StrEnd(_)
+                | Tok::RParen
+                | Tok::RBracket
+                | Tok::RBrace
+                | Tok::Question
+                | Tok::Bang
+                | Tok::True
+                | Tok::False
+                | Tok::Nil
+                | Tok::SelfKw
+                | Tok::Return
+                | Tok::Break
+                | Tok::Continue
+        )
     }
 }
 
@@ -48,157 +325,486 @@ pub struct Token {
     pub span: Span,
 }
 
+/// An open bracket, and where it opened.
+#[derive(Clone, Copy)]
+enum Open {
+    Paren(usize),
+    Bracket(usize),
+    Brace(usize),
+    /// A `{ }` inside a string. `triple` holds where a `"""` string's text
+    /// ends, where its closing `"""` ends, and its indent.
+    Interp {
+        at: usize,
+        triple: Option<Triple>,
+    },
+}
+
+#[derive(Clone, Copy)]
+struct Triple {
+    content_end: usize,
+    close_end: usize,
+    indent_start: usize,
+    indent_len: usize,
+}
+
+struct Lexer<'a> {
+    text: &'a str,
+    bytes: &'a [u8],
+    i: usize,
+    out: Vec<Token>,
+    open: Vec<Open>,
+}
+
 pub fn lex(text: &str) -> Result<Vec<Token>, Diagnostic> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(text.len() / 3 + 1);
-    let mut i = 0;
-    while i < bytes.len() {
-        let start = i;
-        let b = bytes[i];
-        let tok = match b {
-            b' ' | b'\t' | b'\r' => {
-                i += 1;
-                continue;
+    let mut l = Lexer {
+        text,
+        bytes: text.as_bytes(),
+        i: 0,
+        out: Vec::with_capacity(text.len() / 3 + 1),
+        open: Vec::new(),
+    };
+    l.run()?;
+    Ok(l.out)
+}
+
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+impl Lexer<'_> {
+    fn peek(&self, ahead: usize) -> u8 {
+        self.bytes.get(self.i + ahead).copied().unwrap_or(0)
+    }
+
+    fn push(&mut self, tok: Tok, start: usize) {
+        self.out.push(Token {
+            tok,
+            span: Span::new(start, self.i),
+        });
+    }
+
+    fn lines_count(&self) -> bool {
+        matches!(self.open.last(), None | Some(Open::Brace(_)))
+    }
+
+    fn run(&mut self) -> Result<(), Diagnostic> {
+        loop {
+            match self.peek(0) {
+                b' ' | b'\t' | b'\r' => self.i += 1,
+                b'\n' => self.newline(),
+                b'-' if self.peek(1) == b'-' => self.newline(),
+                0 if self.i >= self.bytes.len() => break,
+                _ => self.token()?,
             }
-            b'\n' => {
-                i += 1;
-                Tok::Newline
+        }
+        if let Some(open) = self.open.last() {
+            let (at, what) = match *open {
+                Open::Paren(at) => (at, "this `(` is never closed"),
+                Open::Bracket(at) => (at, "this `[` is never closed"),
+                Open::Brace(at) => (at, "this `{` is never closed"),
+                Open::Interp { at, .. } => (at, "this `{` in a string is never closed"),
+            };
+            return Err(Diagnostic::new(Span::new(at, at + 1), what));
+        }
+        let end = self.bytes.len();
+        self.out.push(Token {
+            tok: Tok::Eof,
+            span: Span::new(end, end),
+        });
+        Ok(())
+    }
+
+    /// Skips a run of newlines, blanks and comments, then emits one `Newline`
+    /// if the line really ends a statement.
+    fn newline(&mut self) {
+        let start = self.i;
+        let mut saw_newline = false;
+        loop {
+            match self.peek(0) {
+                b' ' | b'\t' | b'\r' => self.i += 1,
+                b'\n' => {
+                    saw_newline = true;
+                    self.i += 1;
+                }
+                b'-' if self.peek(1) == b'-' => {
+                    while self.i < self.bytes.len() && self.bytes[self.i] != b'\n' {
+                        self.i += 1;
+                    }
+                }
+                _ => break,
             }
-            b'+' => {
-                i += 1;
-                Tok::Plus
-            }
-            b'-' => {
-                i += 1;
-                Tok::Minus
-            }
-            b'*' => {
-                i += 1;
-                Tok::Star
-            }
-            b'/' => {
-                i += 1;
-                Tok::Slash
-            }
+        }
+        if !saw_newline && self.i < self.bytes.len() {
+            // A comment that ends the file without a newline lands here too.
+            return;
+        }
+        let ends = self.out.last().is_some_and(|t| t.tok.can_end_statement());
+        if ends && self.lines_count() && !self.continues() {
+            let at = self.text[start..].find('\n').map_or(start, |n| start + n);
+            self.out.push(Token {
+                tok: Tok::Newline,
+                span: Span::new(at, at + 1),
+            });
+        }
+    }
+
+    /// Whether the text at `self.i` starts a line that continues the last.
+    fn continues(&self) -> bool {
+        let rest = &self.bytes[self.i..];
+        let word =
+            |w: &[u8]| rest.starts_with(w) && !rest.get(w.len()).is_some_and(|&b| is_word(b));
+        rest.starts_with(b".")
+            || rest.starts_with(b"?.")
+            || rest.starts_with(b"??")
+            || word(b"and")
+            || word(b"or")
+            || word(b"else")
+    }
+
+    fn token(&mut self) -> Result<(), Diagnostic> {
+        let start = self.i;
+        let b = self.peek(0);
+        let two = |a: u8, c: u8| b == a && self.peek(1) == c;
+        let (tok, len) = match b {
             b'(' => {
-                i += 1;
-                Tok::LParen
+                self.open.push(Open::Paren(start));
+                (Tok::LParen, 1)
             }
-            b')' => {
-                i += 1;
-                Tok::RParen
+            b'[' => {
+                self.open.push(Open::Bracket(start));
+                (Tok::LBracket, 1)
             }
-            b',' => {
-                i += 1;
-                Tok::Comma
+            b'{' => {
+                self.open.push(Open::Brace(start));
+                (Tok::LBrace, 1)
             }
-            b'=' => {
-                i += 1;
-                Tok::Equal
-            }
-            b'0'..=b'9' => {
-                while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'_') {
-                    i += 1;
-                }
-                if i + 1 < bytes.len() && bytes[i] == b'.' && bytes[i + 1].is_ascii_digit() {
-                    i += 1;
-                    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'_') {
-                        i += 1;
-                    }
-                }
-                let digits: String = text[start..i].chars().filter(|&c| c != '_').collect();
-                match digits.parse::<f64>() {
-                    Ok(n) => Tok::Number(n),
-                    Err(_) => {
-                        return Err(Diagnostic::new(
-                            Span::new(start, i),
-                            "this number cannot be read",
-                        ));
-                    }
-                }
-            }
-            b'"' => {
-                i += 1;
-                let mut s = String::new();
-                loop {
-                    let Some(&c) = bytes.get(i) else {
-                        return Err(Diagnostic::new(
-                            Span::new(start, i),
-                            "this string has no closing `\"`",
-                        ));
-                    };
-                    match c {
-                        b'"' => {
-                            i += 1;
-                            break;
-                        }
-                        b'\n' => {
-                            return Err(Diagnostic::new(
-                                Span::new(start, i),
-                                "this string has no closing `\"` on its line",
-                            ));
-                        }
-                        b'\\' => {
-                            let esc = bytes.get(i + 1).copied();
-                            let ch = match esc {
-                                Some(b'n') => '\n',
-                                Some(b't') => '\t',
-                                Some(b'\\') => '\\',
-                                Some(b'"') => '"',
-                                _ => {
-                                    return Err(Diagnostic::new(
-                                        Span::new(i, i + 2),
-                                        "unknown escape in a string",
-                                    )
-                                    .help("the escapes are \\n, \\t, \\\\ and \\\""));
-                                }
-                            };
-                            s.push(ch);
-                            i += 2;
-                        }
-                        _ => {
-                            let ch_len = utf8_len(c);
-                            s.push_str(&text[i..i + ch_len]);
-                            i += ch_len;
-                        }
-                    }
-                }
-                Tok::String(s)
-            }
-            b'a'..=b'z' | b'A'..=b'Z' | b'_' => {
-                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                    i += 1;
-                }
-                match &text[start..i] {
-                    "let" => Tok::Let,
-                    name => Tok::Name(name.to_string()),
-                }
-            }
+            b')' | b']' | b'}' => return self.close(b),
+            b'"' => return self.string_open(),
+            b'0'..=b'9' => return self.number(),
+            b'a'..=b'z' | b'A'..=b'Z' | b'_' => return self.word(),
+            _ if two(b'?', b'.') => (Tok::QDot, 2),
+            _ if two(b'?', b'?') => (Tok::QQ, 2),
+            b'?' => (Tok::Question, 1),
+            _ if two(b'.', b'.') => (Tok::DotDot, 2),
+            b'.' => (Tok::Dot, 1),
+            b',' => (Tok::Comma, 1),
+            b':' => (Tok::Colon, 1),
+            b'|' => (Tok::Pipe, 1),
+            b'@' => (Tok::At, 1),
+            _ if two(b'-', b'>') => (Tok::Arrow, 2),
+            _ if two(b'=', b'>') => (Tok::FatArrow, 2),
+            _ if two(b'=', b'=') => (Tok::EqEq, 2),
+            b'=' => (Tok::Eq, 1),
+            _ if two(b'!', b'=') => (Tok::Ne, 2),
+            b'!' => (Tok::Bang, 1),
+            _ if two(b'<', b'=') => (Tok::Le, 2),
+            b'<' => (Tok::Lt, 1),
+            _ if two(b'>', b'=') => (Tok::Ge, 2),
+            b'>' => (Tok::Gt, 1),
+            _ if two(b'+', b'=') => (Tok::PlusEq, 2),
+            b'+' => (Tok::Plus, 1),
+            _ if two(b'-', b'=') => (Tok::MinusEq, 2),
+            b'-' => (Tok::Minus, 1),
+            _ if two(b'*', b'=') => (Tok::StarEq, 2),
+            b'*' => (Tok::Star, 1),
+            _ if two(b'/', b'/') && self.peek(2) == b'=' => (Tok::SlashSlashEq, 3),
+            _ if two(b'/', b'/') => (Tok::SlashSlash, 2),
+            _ if two(b'/', b'=') => (Tok::SlashEq, 2),
+            b'/' => (Tok::Slash, 1),
+            _ if two(b'%', b'=') => (Tok::PercentEq, 2),
+            b'%' => (Tok::Percent, 1),
+            _ if two(b'^', b'=') => (Tok::CaretEq, 2),
+            b'^' => (Tok::Caret, 1),
             _ => {
-                let ch = text[i..].chars().next().unwrap();
+                let ch = self.text[start..].chars().next().unwrap();
                 return Err(Diagnostic::new(
-                    Span::new(i, i + ch.len_utf8()),
+                    Span::new(start, start + ch.len_utf8()),
                     format!("`{ch}` is not part of Rivet"),
                 ));
             }
         };
-        out.push(Token {
-            tok,
-            span: Span::new(start, i),
-        });
+        self.i += len;
+        self.push(tok, start);
+        Ok(())
     }
-    out.push(Token {
-        tok: Tok::Eof,
-        span: Span::new(bytes.len(), bytes.len()),
-    });
-    Ok(out)
-}
 
-fn utf8_len(first: u8) -> usize {
-    match first {
-        0x00..=0x7f => 1,
-        0xc0..=0xdf => 2,
-        0xe0..=0xef => 3,
-        _ => 4,
+    fn close(&mut self, b: u8) -> Result<(), Diagnostic> {
+        let start = self.i;
+        let open = self.open.pop();
+        let tok = match (b, open) {
+            (b')', Some(Open::Paren(_))) => Tok::RParen,
+            (b']', Some(Open::Bracket(_))) => Tok::RBracket,
+            (b'}', Some(Open::Brace(_))) => Tok::RBrace,
+            (b'}', Some(Open::Interp { triple, .. })) => {
+                self.i += 1;
+                return self.string_rest(start, false, triple);
+            }
+            (_, None) => {
+                return Err(Diagnostic::new(
+                    Span::new(start, start + 1),
+                    format!("this `{}` closes nothing", b as char),
+                ));
+            }
+            (_, Some(o)) => {
+                let (at, opener) = match o {
+                    Open::Paren(at) => (at, '('),
+                    Open::Bracket(at) => (at, '['),
+                    Open::Brace(at) | Open::Interp { at, .. } => (at, '{'),
+                };
+                return Err(Diagnostic::new(
+                    Span::new(start, start + 1),
+                    format!(
+                        "this `{}` comes where the `{opener}` at byte {at} needs its closer",
+                        b as char
+                    ),
+                )
+                .help(format!("close the `{opener}` first")));
+            }
+        };
+        self.i += 1;
+        self.push(tok, start);
+        Ok(())
+    }
+
+    fn word(&mut self) -> Result<(), Diagnostic> {
+        let start = self.i;
+        while is_word(self.peek(0)) {
+            self.i += 1;
+        }
+        let w = &self.text[start..self.i];
+        let after_dot = matches!(self.out.last().map(|t| &t.tok), Some(Tok::Dot | Tok::QDot));
+        let tok = match KEYWORDS.iter().find(|(k, _)| *k == w) {
+            Some(_) if after_dot => Tok::Name(w.to_string()),
+            Some((_, Tok::As)) if self.peek(0) == b'?' => {
+                self.i += 1;
+                Tok::AsOpt
+            }
+            Some((_, t)) => t.clone(),
+            None => Tok::Name(w.to_string()),
+        };
+        self.push(tok, start);
+        Ok(())
+    }
+
+    fn number(&mut self) -> Result<(), Diagnostic> {
+        let start = self.i;
+        let bad = |end: usize| Diagnostic::new(Span::new(start, end), "this number cannot be read");
+        let digits_while = |l: &mut Self, ok: fn(u8) -> bool| {
+            while ok(l.peek(0)) || l.peek(0) == b'_' {
+                l.i += 1;
+            }
+        };
+        let value = if self.peek(0) == b'0' && matches!(self.peek(1), b'x' | b'X' | b'b' | b'B') {
+            let radix = if matches!(self.peek(1), b'x' | b'X') {
+                16
+            } else {
+                2
+            };
+            self.i += 2;
+            let from = self.i;
+            if radix == 16 {
+                digits_while(self, |b| b.is_ascii_hexdigit());
+            } else {
+                digits_while(self, |b| b == b'0' || b == b'1');
+            }
+            let digits: String = self.text[from..self.i]
+                .chars()
+                .filter(|&c| c != '_')
+                .collect();
+            u64::from_str_radix(&digits, radix)
+                .map(|n| n as f64)
+                .map_err(|_| bad(self.i))?
+        } else {
+            digits_while(self, |b| b.is_ascii_digit());
+            if self.peek(0) == b'.' && self.peek(1).is_ascii_digit() {
+                self.i += 1;
+                digits_while(self, |b| b.is_ascii_digit());
+            }
+            if matches!(self.peek(0), b'e' | b'E')
+                && (self.peek(1).is_ascii_digit()
+                    || (matches!(self.peek(1), b'+' | b'-') && self.peek(2).is_ascii_digit()))
+            {
+                self.i += 2;
+                digits_while(self, |b| b.is_ascii_digit());
+            }
+            let digits: String = self.text[start..self.i]
+                .chars()
+                .filter(|&c| c != '_')
+                .collect();
+            digits.parse::<f64>().map_err(|_| bad(self.i))?
+        };
+        if is_word(self.peek(0)) {
+            while is_word(self.peek(0)) {
+                self.i += 1;
+            }
+            return Err(bad(self.i));
+        }
+        self.push(Tok::Number(value), start);
+        Ok(())
+    }
+
+    fn string_open(&mut self) -> Result<(), Diagnostic> {
+        let start = self.i;
+        if self.bytes[self.i..].starts_with(b"\"\"\"") {
+            self.i += 3;
+            while matches!(self.peek(0), b' ' | b'\t' | b'\r') {
+                self.i += 1;
+            }
+            if self.peek(0) != b'\n' {
+                return Err(Diagnostic::new(
+                    Span::new(start, self.i + 1),
+                    "a `\"\"\"` string starts on the next line",
+                )
+                .help("put a line break right after the opening `\"\"\"`"));
+            }
+            self.i += 1;
+            let triple = self.find_triple_close(start)?;
+            return self.string_rest(start, true, Some(triple));
+        }
+        self.i += 1;
+        self.string_rest(start, true, None)
+    }
+
+    /// Finds the line whose first text is the closing `"""`: its indent is
+    /// taken off every line of the string.
+    fn find_triple_close(&self, start: usize) -> Result<Triple, Diagnostic> {
+        let mut line = self.i;
+        while line < self.bytes.len() {
+            let mut j = line;
+            while matches!(self.bytes.get(j), Some(b' ' | b'\t')) {
+                j += 1;
+            }
+            if self.bytes[j..].starts_with(b"\"\"\"") {
+                return Ok(Triple {
+                    content_end: line.saturating_sub(1).max(self.i),
+                    close_end: j + 3,
+                    indent_start: line,
+                    indent_len: j - line,
+                });
+            }
+            match self.text[line..].find('\n') {
+                Some(n) => line += n + 1,
+                None => break,
+            }
+        }
+        Err(Diagnostic::new(
+            Span::new(start, start + 3),
+            "this string has no closing `\"\"\"` on a line of its own",
+        ))
+    }
+
+    /// Reads a string's text from `self.i` up to its next `{` or its end, and
+    /// emits the piece.
+    fn string_rest(
+        &mut self,
+        start: usize,
+        first: bool,
+        triple: Option<Triple>,
+    ) -> Result<(), Diagnostic> {
+        let mut s = String::new();
+        loop {
+            if let Some(t) = triple {
+                if self.i >= t.content_end {
+                    self.i = t.close_end;
+                    let tok = if first {
+                        Tok::String(s)
+                    } else {
+                        Tok::StrEnd(s)
+                    };
+                    self.push(tok, start);
+                    return Ok(());
+                }
+                if self.i == 0 || self.bytes[self.i - 1] == b'\n' {
+                    self.strip_indent(t)?;
+                    if self.i >= t.content_end {
+                        continue;
+                    }
+                }
+            }
+            let Some(&c) = self.bytes.get(self.i) else {
+                return Err(Diagnostic::new(
+                    Span::new(start, self.i),
+                    "this string has no closing `\"`",
+                ));
+            };
+            match c {
+                b'"' if triple.is_none() => {
+                    self.i += 1;
+                    let tok = if first {
+                        Tok::String(s)
+                    } else {
+                        Tok::StrEnd(s)
+                    };
+                    self.push(tok, start);
+                    return Ok(());
+                }
+                b'\n' if triple.is_none() => {
+                    return Err(Diagnostic::new(
+                        Span::new(start, self.i),
+                        "this string has no closing `\"` on its line",
+                    )
+                    .help("a string over several lines starts and ends with `\"\"\"`"));
+                }
+                b'{' => {
+                    self.open.push(Open::Interp { at: self.i, triple });
+                    self.i += 1;
+                    let tok = if first {
+                        Tok::StrStart(s)
+                    } else {
+                        Tok::StrMid(s)
+                    };
+                    self.push(tok, start);
+                    return Ok(());
+                }
+                b'\\' => {
+                    let ch = match self.peek(1) {
+                        b'n' => '\n',
+                        b't' => '\t',
+                        b'r' => '\r',
+                        b'\\' => '\\',
+                        b'"' => '"',
+                        b'{' => '{',
+                        b'}' => '}',
+                        _ => {
+                            return Err(Diagnostic::new(
+                                Span::new(self.i, self.i + 2),
+                                "unknown escape in a string",
+                            )
+                            .help("the escapes are \\n, \\t, \\r, \\\\, \\\", \\{ and \\}"));
+                        }
+                    };
+                    s.push(ch);
+                    self.i += 2;
+                }
+                _ => {
+                    let ch = self.text[self.i..].chars().next().unwrap();
+                    s.push(ch);
+                    self.i += ch.len_utf8();
+                }
+            }
+        }
+    }
+
+    fn strip_indent(&mut self, t: Triple) -> Result<(), Diagnostic> {
+        let indent = &self.bytes[t.indent_start..t.indent_start + t.indent_len];
+        let rest = &self.bytes[self.i..];
+        if rest.starts_with(indent) {
+            self.i += t.indent_len;
+            return Ok(());
+        }
+        let blank = rest
+            .iter()
+            .take_while(|&&b| b != b'\n')
+            .all(|&b| b == b' ' || b == b'\t' || b == b'\r');
+        if blank {
+            while self.i < t.content_end && self.bytes[self.i] != b'\n' {
+                self.i += 1;
+            }
+            return Ok(());
+        }
+        Err(Diagnostic::new(
+            Span::new(self.i, self.i + 1),
+            "this line of a `\"\"\"` string starts left of its closing `\"\"\"`",
+        ))
     }
 }

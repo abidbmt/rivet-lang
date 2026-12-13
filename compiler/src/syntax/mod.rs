@@ -1,12 +1,13 @@
-//! The front: Rivet text to a syntax tree.
+//! The front: Rivet text to a syntax tree, and a tree back to text.
 //!
-//! STAND-IN. The forms read here are the walking skeleton's few stand-in forms
-//! (language.md, "Stand-in forms"). The syntax map, plan step 3, chooses Rivet's
-//! real forms; this folder is then rewritten for them. Nothing after the syntax
-//! tree depends on how the text looked.
+//! It reads every form in language.md, built and planned. The formal statement
+//! is compiler/grammar/rivet.y; tests/syntax.rs checks that the parser reads
+//! exactly its language. Nothing after the syntax tree depends on how the text
+//! looked.
 
 pub mod lexer;
 pub mod parser;
+pub mod print;
 pub mod tree;
 
 pub use parser::parse;

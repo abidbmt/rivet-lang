@@ -4,7 +4,7 @@ Rivet source goes in; Luau, a line map and a place file come out. Written in Rus
 
 ```
 main.rivet
-  │  syntax/      text → syntax tree           STAND-IN until the syntax map
+  │  syntax/      text → syntax tree           grammar/rivet.y is its formal statement
   ▼
 syntax tree
   │  check.rs     names resolved, types found   every mistake is a compile error
@@ -20,7 +20,9 @@ build/            project.rs: the build folder; standin/rojo.rs: its place file
 
 ## The stages
 
-**Syntax tree** (`syntax/`). The lexer reads bytes once into tokens; the parser is recursive descent and stops at the first error. Only this folder knows how Rivet text looks. It reads the walking skeleton's stand-in forms (language.md) and is rewritten when the syntax map picks the real ones. A formal grammar, checked for ambiguity by a parser tool, comes with the map (plan.md, step 3).
+**Syntax tree** (`syntax/`). The lexer reads bytes once into tokens, and decides where a line ends a statement (`lexer.rs` has the rule). The parser is recursive descent over precedence levels and stops at the first error. It reads every form in language.md, built and planned; the checker then turns away the planned ones by name. `print.rs` writes a tree back as Rivet text, with parentheses only where they are needed. Only this folder knows how Rivet text looks.
+
+**The grammar** (`grammar/rivet.y`). The formal statement of how Rivet is read, for bison 3.8. Bison builds it with no conflict, so it has no ambiguity. `tests/syntax.rs` builds bison's recognizer and runs it beside the parser on every case, example, syntax map file, language.md sample and generated nesting program, and on every token list one change away from those (235,300 in all): the two must accept the same ones and stop at the same token on the rest. The same test prints every form inside every other and reads it back to the same tree.
 
 **Typed program** (`check.rs` into `typed.rs`). Every name resolved to the thing it means, and every expression given its type. A typo in a name, a string added to a number, a call with the wrong values: each is a compile error naming the Rivet line and column, with a hint where one helps. Errors are collected, so one run shows them all. The optimizer and the writer read only this, never the syntax tree.
 
@@ -47,15 +49,17 @@ cd compiler && cargo test                                 # every case, at every
 cargo run -- run ../examples/hello/main.rivet             # run off Roblox, on Luau
 cargo run -- luau ../examples/hello/main.rivet -O0        # the Luau it writes
 cargo run -- place ../examples/hello                      # build/place.rbxl, through Rojo
+cargo run -- tree ../syntax-map/b-braces/coin-field.rivet # the syntax tree
+cargo run -- tokens ../examples/hello/main.rivet          # tokens, as the grammar names them
 python3 ../tools/roblox-run.py ../examples/hello          # run it on real Roblox
 ```
 
-Rojo: `cargo install rojo --version 7.7.1 --locked`.
+Rojo: `cargo install rojo --version 7.7.1 --locked`. Bison, for the grammar test: `apt-get install bison` (3.8).
 
 ## Tests
 
-`tests/cases/*.rivet` and `examples/*/main.rivet` are compiled at every level. Beside each, `.err` holds the compile errors it must give, or `.out` what it must print when run on Luau (with Rivet line numbers) and `.luau` the Luau written at `-O1`. `RIVET_ACCEPT=1 cargo test` rewrites the expected files from what the compiler does now; read the diff before committing it. Small tests of single parts are in `compiler/tests/units.rs`.
+`tests/cases/*.rivet` and `examples/*/main.rivet` are compiled at every level. Beside each, `.err` holds the compile errors it must give, or `.out` what it must print when run on Luau (with Rivet line numbers) and `.luau` the Luau written at `-O1`. `RIVET_ACCEPT=1 cargo test` rewrites the expected files from what the compiler does now; read the diff before committing it. Small tests of single parts are in `compiler/tests/units.rs`. How text is read, the grammar and the printer are tested in `compiler/tests/syntax.rs`.
 
 ## What comes next
 
-While the syntax map runs (plan.md, step 3), the back half grows: functions, tables and Roblox's API in the typed program, more optimizer passes, modules and the build for server and client. Only `syntax/` waits for the map.
+The back half grows toward game 1: Roblox's API, functions, structs and control flow in the typed program, more optimizer passes, modules and the build for server and client. Each form the checker builds moves from Planned to Built in language.md.

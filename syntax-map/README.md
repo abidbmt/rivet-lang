@@ -1,6 +1,6 @@
 # The syntax map
 
-Step 3 of [plan.md](../plan.md): every form Rivet will likely need, written in three syntax families over the same game code, with where each family blocks something later. Family B, braces, was picked on 2026-12-13 ([decisions.md](../decisions.md)). Its forms now live in [language.md](../language.md), built or planned. Its files here become parser tests with B's parser, and from then on are rewritten with every change to how Rivet looks. A and C stay as they were written, as the record of what B was picked over.
+Step 3 of [plan.md](../plan.md): every form Rivet will likely need, written in three syntax families over the same game code, with where each family blocks something later. Family B, braces, was picked on 2026-12-13 ([decisions.md](../decisions.md)). Its forms now live in [language.md](../language.md), built or planned. Its files here are parser tests (compiler/tests/syntax.rs), and are rewritten with every change to how Rivet looks. A and C stay as they were written, as the record of what B was picked over.
 
 | File | What it is |
 |---|---|

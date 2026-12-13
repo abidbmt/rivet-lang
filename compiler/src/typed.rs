@@ -7,7 +7,27 @@
 //! Luau writer's choice of names.
 
 use crate::source::Span;
-pub use crate::syntax::tree::BinOp;
+
+/// The operators the typed program has so far. Its own list, not the syntax
+/// tree's: the checker picks the meaning, such as adding or joining.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+}
+
+impl BinOp {
+    pub fn symbol(self) -> &'static str {
+        match self {
+            BinOp::Add => "+",
+            BinOp::Sub => "-",
+            BinOp::Mul => "*",
+            BinOp::Div => "/",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Type {
