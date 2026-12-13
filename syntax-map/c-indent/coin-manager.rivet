@@ -1,0 +1,79 @@
+-- simple-game's CoinManager.lua, written in Rivet: spawn a coin on a free spot, and pay whoever touches it.
+
+struct CoinStats:
+    value: int
+    diameter: number
+    thickness: number
+    color: BrickColor
+
+-- A rare coin drops on a roll of 20 or less, out of 100.
+pub fn is_rare(roll: int) -> bool:
+    roll <= 20
+
+pub fn coin_stats(rare: bool) -> CoinStats:
+    if rare:
+        CoinStats(value=5, diameter=4, thickness=0.4, color=BrickColor("Really red"))
+    else:
+        CoinStats(value=1, diameter=2.5, thickness=0.2, color=BrickColor("Bright yellow"))
+
+pub fn collect_effect(position: Vector3, color: Color3):
+    let attachment = Attachment(Position=position, Parent=workspace.Terrain)
+    let particles = ParticleEmitter(
+        Color=ColorSequence(color),
+        Size=NumberSequence([NumberSequenceKeypoint(0, 0.5), NumberSequenceKeypoint(1, 0)]),
+        Speed=NumberRange(15, 25),
+        Lifetime=NumberRange(0.5, 1),
+        SpreadAngle=Vector2(180, 180),
+        Parent=attachment,
+    )
+    particles.Emit(30)
+    Debris.AddItem(attachment, 1.5)
+
+pub fn spawn_coin():
+    let rare = is_rare(math.random(1, 100))
+    let stats = coin_stats(rare)
+    let size = Vector3(stats.thickness, stats.diameter, stats.diameter)
+
+    -- Fifteen tries at a spot with nothing in it, else the middle.
+    var spot = Vector3(0, 4, 0)
+    for _ in 1..15:
+        let at = Vector3(math.random(-20, 20), 4, math.random(-20, 20))
+        if workspace.GetPartBoundsInBox(CFrame(at), size).is_empty():
+            spot = at
+            break
+
+    let coin = Part(
+        Name="RareCoin" if rare else "Coin",
+        Shape=.Cylinder,
+        Size=size,
+        Position=spot,
+        Transparency=1,
+        BrickColor=stats.color,
+        Material=.Neon,
+        Anchored=true,
+        CanCollide=false,
+        Parent=workspace,
+    )
+    CollectionService.AddTag(coin, "AnimatedCoin")
+
+    on coin.Touched |hit|:
+        let character = hit.Parent ?? return
+        if character.FindFirstChild("Humanoid") == nil:
+            return
+        let player = Players.GetPlayerFromCharacter(character) ?? return
+        let (at, color) = (coin.Position, coin.Color)
+        coin.Destroy()
+
+        if let coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as? IntValue:
+            coins.Value += stats.value
+        let sound = Sound(
+            SoundId="rbxassetid://127645268874265",
+            Volume=0.8,
+            Parent=character.FindFirstChild("Head") ?? workspace,
+        )
+        sound.Play()
+        Debris.AddItem(sound, 2)
+        collect_effect(at, color)
+
+        after(1):
+            spawn_coin()
