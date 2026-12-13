@@ -1,0 +1,27 @@
+# Luau 0.750; 5 full runs, 6 processes a form in each; every process printed ledger 200250000 texts 428894
+== interpreted
+  ledger original   248.72 ms
+  ledger rivet      160.41 ms
+  ledger locals     208.48 ms
+  ledger original over rivet: 155.1% [150.7, 163.6], ahead
+  ledger locals over rivet: 130.0% [126.0, 136.1], ahead
+  ledger original over locals: 119.3% [115.5, 124.4], ahead
+  texts  original    46.23 ms
+  texts  rivet       43.52 ms
+  texts  locals      45.32 ms
+  texts  original over rivet: 106.2% [102.7, 110.8], ahead
+  texts  locals over rivet: 104.1% [98.9, 107.6], level (the interval reaches 100%)
+  texts  original over locals: 102.0% [99.7, 107.3], level (the interval reaches 100%)
+== native
+  ledger original    93.40 ms
+  ledger rivet       53.87 ms
+  ledger locals      67.90 ms
+  ledger original over rivet: 173.4% [168.4, 178.8], ahead
+  ledger locals over rivet: 126.1% [122.4, 131.2], ahead
+  ledger original over locals: 137.6% [132.9, 141.0], ahead
+  texts  original    44.08 ms
+  texts  rivet       38.55 ms
+  texts  locals      42.75 ms
+  texts  original over rivet: 114.3% [109.3, 118.6], ahead
+  texts  locals over rivet: 110.9% [104.9, 116.3], ahead
+  texts  original over locals: 103.1% [99.0, 107.5], level (the interval reaches 100%)

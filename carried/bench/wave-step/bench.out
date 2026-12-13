@@ -1,0 +1,99 @@
+Luau 0.748, 2026-12-02, 4 cores, a shared cloud machine
+== -O2
+   6.323 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.031 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.228 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.063 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.049 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.363 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.351 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.130 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.648 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.059 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.812 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.810 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.248 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.931 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.850 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+== --codegen -O2
+   3.194 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.231 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.096 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.999 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.495 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.036 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.420 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.462 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.540 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.506 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.094 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.189 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.278 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.275 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.221 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+Luau 0.748, 2026-12-02, 4 cores, a shared cloud machine
+== -O2
+   5.391 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.754 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.034 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.038 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.771 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.310 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.019 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.567 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.155 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.910 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.668 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.022 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.138 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.050 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.574 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+== --codegen -O2
+   2.772 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.816 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.542 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.796 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.988 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.460 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.361 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.739 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.545 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.669 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.223 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.301 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   0.927 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.265 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.267 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+Luau 0.748, 2026-12-02, 4 cores, a shared cloud machine
+== -O2
+   6.143 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.943 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.919 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.745 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.912 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.931 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   5.985 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.206 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   7.329 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   6.918 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.117 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.933 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.893 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   4.009 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.660 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+== --codegen -O2
+   2.982 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.253 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.349 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.306 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.004 ms a step  step    left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.292 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.462 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.237 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   3.296 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   2.997 ms a step  tables  left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.200 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.271 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.200 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   0.963 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792
+   1.253 ms a step  bar     left: health 511518, walked 1053421.834, fired 19.000, base -7792

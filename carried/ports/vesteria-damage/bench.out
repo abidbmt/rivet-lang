@@ -1,0 +1,6 @@
+interpreted: original 30863 ns a round, port 33312 ns; the port runs at 92.6% of the original's speed [90.9%, 94.3%]
+  original: 30454 31356 30607 31090 31251 30915 31391 30810 30524 30674
+  port:     32697 33544 34215 33085 33801 34112 33524 33026 32850 33101
+natively: original 25946 ns a round, port 25580 ns; the port runs at 101.4% of the original's speed [98.0%, 109.3%]
+  original: 26669 25949 30918 32617 25078 25942 25306 25787 26047 25560
+  port:     25392 25454 24773 26780 26572 25960 25361 26403 25192 25706
