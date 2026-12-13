@@ -8,7 +8,7 @@ Copied once on 13 December 2026 from `abidbmt/rivet` at commit `bced0d00`, as pl
 | [bench/wave-step/](bench/wave-step/) | The 50,000-enemy step: the hand-written Luau bar (`bar.luau`), the bench world (`bench.luau`), the Roblox stand-in it runs on, and the old runs (`bench.out`) | `sketch/stages/1-wave-step/luau/`, `tests/stage1/roblox.luau` |
 | [ports/](ports/) | Seven pieces of licensed open-source Roblox code (Chickynoid, decimal, jecs, rbx-cryptography, a simple game, Vesteria's damage manager, Welcome To Hell's activation), each with its original in `original/` with its license, a play harness, a Roblox stand-in and expected output | `tests/ports/` |
 | [research/alloy.md](research/alloy.md) | Notes on Alloy, read at 0.1.9. Alloy is at 0.2.1 now: read it again before taking anything from it | `research/alloy.md` |
-| [research/real-code/](research/real-code/) | About 550 open-source Roblox repositories from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each, and the scripts that collected and counted them. npm's `@rbxts` packages are missing | `research/real-code/` |
+| [research/real-code/](research/real-code/) | About 1,040 open-source Roblox repositories from Wally, pesde, Ember, npm's `@rbxts` packages and the Roblox OSS Community Discord, and 353 npm packages counted from their tarballs, with counts for each, and the scripts that collected and counted them | `research/real-code/` |
 
 ## Moved out since
 

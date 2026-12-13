@@ -1,0 +1,72 @@
+{
+ "packages": 981,
+ "scopes": {
+  "@flamework": 3,
+  "@rbxts": 976,
+  "rbxts-transformer-flamework": 1,
+  "roblox-ts": 1
+ },
+ "replica": 978,
+ "search": 914,
+ "search_only": [
+  "@rbxts/object-pool-patched",
+  "@rbxts/r15-ragdoll",
+  "@rbxts/rubine"
+ ],
+ "with_repo": 723,
+ "repos": 612,
+ "already": 28,
+ "cloned": 492,
+ "gone": 92,
+ "tarballs": 353,
+ "published_2026": 183,
+ "first_2026": 112,
+ "no_license": 8,
+ "deprecated": 61,
+ "downloads": 688455,
+ "main_languages": {
+  "TypeScript": 279,
+  "Luau": 208,
+  "JavaScript": 3,
+  "Python": 2
+ },
+ "licenses": {
+  "MIT": 428,
+  "None": 349,
+  "ISC": 15,
+  "Apache-2.0": 18,
+  "MPL-2.0": 11,
+  "GPL": 8,
+  "Its own": 7,
+  "Unlicense": 4,
+  "BSD": 3,
+  "CC": 2
+ },
+ "first_year": {
+  "2015": 2,
+  "2016": 1,
+  "2017": 2,
+  "2018": 9,
+  "2019": 10,
+  "2020": 38,
+  "2021": 73,
+  "2022": 64,
+  "2023": 81,
+  "2024": 92,
+  "2025": 80,
+  "2026": 40
+ },
+ "last_year": {
+  "2019": 2,
+  "2020": 8,
+  "2021": 40,
+  "2022": 78,
+  "2023": 69,
+  "2024": 76,
+  "2025": 121,
+  "2026": 98
+ },
+ "luau_lines": 598848,
+ "ts_lines": 766366,
+ "published_luau_lines": 318608
+}
