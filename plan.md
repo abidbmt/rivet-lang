@@ -225,3 +225,21 @@ While the map runs, the compiler's back half is built: types, the optimizer, the
 **Rivet's own framework.** Rivet gets its own framework, the one that fixes what Knit and Flamework get wrong. The open question is where the line sits: what goes into the language, which the compiler checks and speeds up, and what goes into the framework, written in Rivet, which is easier to change. The games decide it, one part at a time, and the syntax map keeps room for both.
 
 **Rivet's own tooling.** The same goes for the rest of the tools: one `rivet` command that builds, syncs to Studio, builds a place file, runs tests off Roblox, formats, lints and manages packages, plus Rivet's own language server. Each is built when a game first needs it. Until then a community tool, such as Rojo, stands in for the first games only, and is marked as a stand-in. A stand-in never shapes Rivet: Rivet decides its own project layout, and the compiler writes a build folder and the stand-in's config from it. Nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
+
+## Keeping up with Roblox, Luau and the community
+
+The old weekly platform watch carries over ([carried/platform/watch.md](carried/platform/watch.md)), widened from "what changed in Luau and Roblox" to "what changes for Rivet". Each week it reads:
+
+- **Roblox:** release notes, DevForum announcements, Creator Hub docs, Open Cloud APIs and RDC.
+- **Luau:** releases, RFCs open and merged, and Lute.
+- **The community:** new versions of the tools Rivet stands in for or competes with (Rojo, Wally, pesde, luau-lsp, Alloy, roblox-ts and Flamework), and new or changed libraries that answer a pain.
+
+Each item is sorted by what it changes for Rivet:
+
+- **Now possible:** something Rivet or its tools could not do before, such as an Open Cloud API that lets the `rivet` command publish a place, a Studio sync API our own sync tool could build on, or `SerializationService` for saving.
+- **Faster:** a Luau or native-code change that lets the compiler write faster Luau, or that moves the speed bar.
+- **A pain eased or added:** an entry on the pain list that Roblox fixes, or a new one.
+- **Breaks:** something deprecated or changed that Rivet, its tools or a game relies on.
+- **A rival moved:** a new version of a tool or library Rivet compares against, read again before it is next used.
+
+Items that change a choice already made, or open something worth building, lead the next daily note. The rest go into the platform log.
