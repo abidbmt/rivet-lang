@@ -41,7 +41,7 @@ def main() -> int:
     if age > STALE_AFTER_DAYS:
         print(f"THE PLATFORM LOG IS STALE. Luau and Roblox ship every week, so about "
               f"{age // 7} releases of each may be missing. Run the watch in "
-              "docs/platform-watch.md before relying on any Luau or Roblox fact.")
+              "platform/watch.md before relying on any Luau or Roblox fact.")
     else:
         print("Take Luau and Roblox facts from platform/log.md or the live source, not from memory.")
     tests_on(root, fields.get("luau", ""))
@@ -63,7 +63,7 @@ def tests_on(root, newest):
         print(f"TOOLS/LUAU-VERSION UNREADABLE: {err}. Which Luau the tests run on is not known.")
         return
     if version(pinned) and version(newest) and version(pinned) < version(newest):
-        print(f"THE TESTS RUN ON LUAU {pinned}, BUT {newest} IS OUT. Move them as docs/platform-watch.md "
+        print(f"THE TESTS RUN ON LUAU {pinned}, BUT {newest} IS OUT. Move them as platform/watch.md "
               "says, \"Keeping the tests on the newest Luau\"; it is a small change of its own and blocks nothing.")
     else:
         print(f"The tests run on Luau {pinned} (tools/luau-version); `sh tools/build-luau.sh` builds it.")
@@ -79,7 +79,7 @@ def built_with(root, newest):
         return
     pinned = found.group(1) if found else ""
     if version(pinned) and version(newest) and version(pinned) < version(newest):
-        print(f"THE COMPILER IS BUILT WITH RUST {pinned}, BUT {newest} IS OUT. Move it as docs/platform-watch.md "
+        print(f"THE COMPILER IS BUILT WITH RUST {pinned}, BUT {newest} IS OUT. Move it as platform/watch.md "
               "says, \"Keeping the compiler on the newest Rust\"; it is a small change of its own and blocks nothing.")
     else:
         print(f"The compiler is built with Rust {pinned or '?'} (rust-toolchain.toml); rustup fetches it when it is missing.")

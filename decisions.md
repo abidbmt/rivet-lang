@@ -32,7 +32,7 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
 2026-12-13  Rojo 7.7.1 stands in for building the place
   before:  nothing
   after:   rivet place examples/hello  →  build/standin-rojo.project.json, then rojo build
-  why:     Rivet writes no place files yet; 7.7.1 is the first Rojo that saves Content properties (carried/platform/log.md, 2026-11-04).
+  why:     Rivet writes no place files yet; 7.7.1 is the first Rojo that saves Content properties (platform/log.md, 2026-11-04).
   undo:    easy: replace compiler/src/standin/rojo.rs
 
 2026-12-13  Two optimization levels, and every case runs at both

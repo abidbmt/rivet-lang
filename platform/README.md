@@ -28,6 +28,6 @@ What could not be read is said where it matters, with where it was looked for.
 
 ## Keeping it current
 
-The weekly watch in [docs/platform-watch.md](../docs/platform-watch.md) adds new releases to [log.md](log.md) and, in the same run, corrects any line in these files that a new item makes wrong (step 5 of a run), citing the log entry. A thread that finds a line out of date between runs corrects it the same way.
+The weekly watch in [watch.md](watch.md) adds new releases to [log.md](log.md) and, in the same run, corrects any line in these files that a new item makes wrong (step 5 of a run), citing the log entry. A thread that finds a line out of date between runs corrects it the same way.
 
 Older evidence from the old project is in `reference/research/`, among it [0170-luau-0745-features.md](../reference/research/0170-luau-0745-features.md), which checked Luau 0.743 to 0.745 against Roblox's flags on 2026-11-03. It agrees with what was read here, except where this folder says otherwise.

@@ -5,14 +5,36 @@ roblox: "750"
 announcements_through: 2026-12-11
 rfcs: "ca29938, 2026-12-07"
 rust: "1.100.1"
+docs_through: 2026-12-11
+lute: "v1.0.1-nightly.20261213"
+community: 2026-12-13
 ---
 # Platform log
 
-What Luau and Roblox have shipped, and the newest stable Rust, as last read from their own sources. Claude's memory of both is older than the platform, which ships every week, so a fact about either comes from here or from the live source, never from memory. How this file is kept current is in [docs/platform-watch.md](../docs/platform-watch.md).
+What Luau and Roblox have shipped, and the newest stable Rust, as last read from their own sources. Claude's memory of both is older than the platform, which ships every week, so a fact about either comes from here or from the live source, never from memory. How this file is kept current is in [watch.md](watch.md).
+
+Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; their links to `sketch/`, `reference/`, `compiler/` and `docs/` point there.
 
 The six lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-13: the watch moves to the new repository, with new sources
+
+Not a run of the watch, so `checked` stays. The watch now also reads Open Cloud and Creator Hub docs pages, Lute, and the community tools Rivet stands in for or competes with ([watch.md](watch.md)). Their first bookmarks, read today:
+
+| Source | Bookmark |
+|---|---|
+| Open Cloud docs | `luau-execution.md` and `places.md` both `last_updated` 2026-12-11. |
+| Lute | Newest tag `v1.0.1-nightly.20261213`. |
+| Rojo | `v7.7.1` (the stand-in's version). |
+| Wally | `v0.4.0-alpha.1`. |
+| pesde | `v0.7.6+registry.0.2.4`. |
+| luau-lsp | `1.71.0`. |
+| Alloy | `v0.2.1` (2026-12-10) is the newest release; `v0.3.0-rc.2` (2026-12-11) is a release candidate. |
+| roblox-ts | `3.0.0` on npm. |
+| Flamework | `@flamework/core` `1.3.2` on npm. |
+
 
 ### 2026-12-12: scheduled run, Luau 0.750 and Roblox 750, require-by-string aliases on Roblox
 
