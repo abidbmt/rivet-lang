@@ -8,14 +8,16 @@
 //!   luau/main.luau             the Luau, a ModuleScript
 //!   luau/main.luau.map         its line map
 //!   start.server.luau          a Script that runs main when the place runs
-//!   standin-rojo.project.json  the stand-in's config, written from the above
-//!   place.rbxl                 the place, from `rivet place`
+//!   standin-rojo.*.project.json  the stand-in's config, written from the above
+//!   place.rbxl                 a whole place with a baseplate, from `rivet place`
+//!   rivet.rbxm                 the folder `Rivet` alone, from `rivet place`
 //! ```
 //!
-//! In the place, both live in `ServerScriptService.Rivet`. The program is a
+//! In a place, both live in `ServerScriptService.Rivet`. The program is a
 //! ModuleScript so that anything can start it by requiring it: the Script when
 //! the place runs in Studio or a live server, and the Open Cloud task, in which
-//! scripts do not start on their own.
+//! scripts do not start on their own. A run on real Roblox puts `rivet.rbxm`
+//! into the test place as it is, so Rivet owns only its folder there.
 
 use std::path::{Path, PathBuf};
 
@@ -81,6 +83,10 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let luau = crate::compile(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
 
     let build = dir.join("build");
+    // The build folder is written whole each time, so nothing stale survives.
+    if build.exists() {
+        std::fs::remove_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
+    }
     let write = |rel: &str, text: &str| -> Result<(), String> {
         let path = build.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
@@ -103,12 +109,12 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         ],
         baseplate: true,
     };
-    standin::rojo::write_config(&build, &layout).map_err(|e| e.to_string())?;
+    standin::rojo::write_configs(&build, &layout).map_err(|e| e.to_string())?;
     Ok(Built { build, layout })
 }
 
-/// Builds a project, then its place file. Gives the place file's path.
-pub fn place(dir: &Path, level: Level) -> Result<PathBuf, String> {
+/// Builds a project, then its place file and the model of its scripts.
+pub fn place(dir: &Path, level: Level) -> Result<standin::rojo::Outputs, String> {
     let built = build(dir, level)?;
-    standin::rojo::build_place(&built.build)
+    standin::rojo::build(&built.build)
 }
