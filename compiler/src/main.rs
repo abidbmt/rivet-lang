@@ -9,7 +9,7 @@ use rivet::source::SourceFile;
 const USAGE: &str = "\
 usage:
   rivet build <project> [-O0|-O1]   write the project's build folder
-  rivet place <project> [-O0|-O1]   build, then make build/place.rbxl (Rojo stands in)
+  rivet place <project> [-O0|-O1]   build, then make build/place.rbxl and build/rivet.rbxm (Rojo stands in)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
   rivet tree <file.rivet>           print the syntax tree, without places
@@ -32,9 +32,8 @@ fn main() -> ExitCode {
     let result = match rest.as_slice() {
         ["build", dir] => rivet::project::build(Path::new(dir), level)
             .map(|b| println!("built {}", b.build.display())),
-        ["place", dir] => {
-            rivet::project::place(Path::new(dir), level).map(|p| println!("built {}", p.display()))
-        }
+        ["place", dir] => rivet::project::place(Path::new(dir), level)
+            .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display())),
         ["run", file] => return run(Path::new(file), level),
         ["luau", file] => read(Path::new(file))
             .and_then(|f| compile(&f, level))

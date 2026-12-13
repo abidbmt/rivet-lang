@@ -48,7 +48,7 @@ jobs:
           mkdir -p "$HOME/.local/bin" && unzip -oq /tmp/rojo.zip -d "$HOME/.local/bin" && chmod +x "$HOME/.local/bin/rojo"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Every example builds into a place
+      - name: Every example builds into a place and a model
         run: |
           for p in examples/*/; do
             cargo run -q --manifest-path compiler/Cargo.toml -- place "$p"

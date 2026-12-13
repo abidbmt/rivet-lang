@@ -15,7 +15,7 @@ typed program     typed.rs
 typed program
   │  luau.rs      Luau text, laid out for speed
   ▼  linemap.rs   for each Luau line, its Rivet line
-build/            project.rs: the build folder; standin/rojo.rs: its place file
+build/            project.rs: the build folder; standin/rojo.rs: its place and model files
 ```
 
 ## The stages
@@ -32,7 +32,7 @@ build/            project.rs: the build folder; standin/rojo.rs: its place file
 
 **Line map** (`linemap.rs`). For each Luau line, the Rivet line it came from, written beside each module as `<module>.luau.map`. Errors from Luau's command line and from Roblox name the Rivet line through it, so the Luau never has to keep the Rivet's layout (hard limit 1). `rivet run` and `tools/roblox-run.py` translate with it.
 
-**Build folder and place** (`project.rs`, `standin/`). A project is a folder with `main.rivet`, which runs on the server. `rivet build` writes `build/`: the Luau as a ModuleScript, its line map, a Script that requires it when the place runs, and the stand-in's config. `rivet place` then has Rojo 7.7.1 make `build/place.rbxl`. In the place both scripts sit in `ServerScriptService.Rivet`. The program is a ModuleScript so that anything can start it by requiring it: the Script in a live server or Studio, and the Open Cloud task, in which scripts do not start on their own.
+**Build folder and place** (`project.rs`, `standin/`). A project is a folder with `main.rivet`, which runs on the server. `rivet build` writes `build/`: the Luau as a ModuleScript, its line map, a Script that requires it when the place runs, and the stand-in's config. `rivet place` then has Rojo 7.7.1 make `build/place.rbxl`, a whole place with a baseplate to open offline, and `build/rivet.rbxm`, the folder `Rivet` alone. In a place both scripts sit in `ServerScriptService.Rivet`. The program is a ModuleScript so that anything can start it by requiring it: the Script in a live server or Studio, and the Open Cloud task, in which scripts do not start on their own. A run on real Roblox (`tools/roblox-run.py`) sends `rivet.rbxm` inside the task, which puts it into the test place as it is, so every setting the owner made there stays: Rivet owns only its folder.
 
 **Stand-ins** (`standin/`). Rojo builds the place until Rivet writes place files itself. The compiler decides the build folder and writes Rojo's config from it; nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
 
@@ -48,7 +48,7 @@ eval "$(sh tools/build-luau.sh)"                         # Luau 0.750 for the te
 cd compiler && cargo test                                 # every case, at every level
 cargo run -- run ../examples/hello/main.rivet             # run off Roblox, on Luau
 cargo run -- luau ../examples/hello/main.rivet -O0        # the Luau it writes
-cargo run -- place ../examples/hello                      # build/place.rbxl, through Rojo
+cargo run -- place ../examples/hello                      # build/place.rbxl and rivet.rbxm, through Rojo
 cargo run -- tree ../syntax-map/b-braces/coin-field.rivet # the syntax tree
 cargo run -- tokens ../examples/hello/main.rivet          # tokens, as the grammar names them
 python3 ../tools/roblox-run.py ../examples/hello          # run it on real Roblox
