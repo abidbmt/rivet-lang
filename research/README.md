@@ -1,0 +1,19 @@
+# Research
+
+Notes on rival answers to plan.md's 40 pains. Each says which pains a project answers and how, with every claim linked to its source at the version read. None of it is a decision about Rivet.
+
+| File | What | Read at |
+|---|---|---|
+| [alloy.md](alloy.md) | Alloy, a language for Roblox that compiles to Luau | 0.2.1, 2026-12-13 |
+| [flamework.md](flamework.md) | Flamework, a roblox-ts framework, and Alloy beside it | 1.3.2, 2026-12-13 |
+
+The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
+
+## Checking the links
+
+```sh
+research/scripts/fetch.sh /tmp/rival-src
+research/scripts/check_links.py --src /tmp/rival-src research/alloy.md research/flamework.md
+```
+
+`fetch.sh` clones each source at the tag or commit the notes read, and builds nothing. `check_links.py` checks that every linked file exists at its ref and every linked line is in it; `--show` prints the first line each link lands on. `alloy_book.py` pulls Alloy's book out of `table.rs` and compares two versions of it.
