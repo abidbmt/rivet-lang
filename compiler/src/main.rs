@@ -12,6 +12,9 @@ usage:
   rivet place <project> [-O0|-O1]   build, then make build/place.rbxl (Rojo stands in)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
+  rivet tree <file.rivet>           print the syntax tree, without places
+  rivet tokens <file.rivet>         print the tokens by their names in
+                                    compiler/grammar/rivet.y, one a line
 
 The level is -O1 unless given. `rivet run` finds Luau through $RIVET_LUAU,
 which `eval \"$(sh tools/build-luau.sh)\"` sets.";
@@ -36,6 +39,20 @@ fn main() -> ExitCode {
         ["luau", file] => read(Path::new(file))
             .and_then(|f| compile(&f, level))
             .map(|l| print!("{}", l.text)),
+        ["tree", file] => read(Path::new(file)).and_then(|f| {
+            rivet::syntax::parse(&f.text)
+                .map(|t| print!("{}", t.sexp()))
+                .map_err(|d| d.render(&f))
+        }),
+        ["tokens", file] => read(Path::new(file)).and_then(|f| {
+            rivet::syntax::lexer::lex(&f.text)
+                .map(|toks| {
+                    for t in toks {
+                        println!("{}", t.tok.grammar_name());
+                    }
+                })
+                .map_err(|d| d.render(&f))
+        }),
         _ => Err(USAGE.to_string()),
     };
     match result {

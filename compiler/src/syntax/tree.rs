@@ -1,66 +1,421 @@
 //! The syntax tree: what the text said, before names and types are known.
-//! Expressions live in one array and point at each other by index, so the tree
-//! is a few large allocations rather than one per node.
+//! Expressions, statements, types and patterns each live in one array and
+//! point at each other by index, so the tree is a few large allocations rather
+//! than one per node.
+//!
+//! `Tree::sexp` writes a tree without its spans, so two trees can be compared:
+//! the nesting test prints a tree, reads it back and compares the two.
+
+use std::fmt::Write as _;
 
 use crate::source::Span;
 
 pub type ExprId = u32;
+pub type StmtId = u32;
+pub type TypeId = u32;
+pub type PatId = u32;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Name {
+    pub text: String,
+    pub span: Span,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinOp {
+    Coalesce,
+    Or,
+    And,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Range,
     Add,
     Sub,
     Mul,
     Div,
+    FloorDiv,
+    Mod,
+    Pow,
 }
 
 impl BinOp {
     pub fn symbol(self) -> &'static str {
         match self {
+            BinOp::Coalesce => "??",
+            BinOp::Or => "or",
+            BinOp::And => "and",
+            BinOp::Eq => "==",
+            BinOp::Ne => "!=",
+            BinOp::Lt => "<",
+            BinOp::Le => "<=",
+            BinOp::Gt => ">",
+            BinOp::Ge => ">=",
+            BinOp::Range => "..",
             BinOp::Add => "+",
             BinOp::Sub => "-",
             BinOp::Mul => "*",
             BinOp::Div => "/",
+            BinOp::FloorDiv => "//",
+            BinOp::Mod => "%",
+            BinOp::Pow => "^",
         }
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrefixOp {
+    Not,
+    Neg,
+    Await,
+    Try,
+}
+
+impl PrefixOp {
+    pub fn symbol(self) -> &'static str {
+        match self {
+            PrefixOp::Not => "not",
+            PrefixOp::Neg => "-",
+            PrefixOp::Await => "await",
+            PrefixOp::Try => "try",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssignOp {
+    Set,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    FloorDiv,
+    Mod,
+    Pow,
+}
+
+impl AssignOp {
+    pub fn symbol(self) -> &'static str {
+        match self {
+            AssignOp::Set => "=",
+            AssignOp::Add => "+=",
+            AssignOp::Sub => "-=",
+            AssignOp::Mul => "*=",
+            AssignOp::Div => "/=",
+            AssignOp::FloorDiv => "//=",
+            AssignOp::Mod => "%=",
+            AssignOp::Pow => "^=",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Piece {
+    Text(String),
+    Expr(ExprId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Arg {
+    pub name: Option<Name>,
+    pub value: ExprId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub stmts: Vec<StmtId>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cond {
+    Expr(ExprId),
+    Let(PatId, ExprId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Else {
+    Block(Block),
+    If(ExprId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Arm {
+    /// More than one for `a | b => ...`.
+    pub pats: Vec<PatId>,
+    pub guard: Option<ExprId>,
+    pub body: StmtId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClosureBody {
+    Expr(ExprId),
+    Block(Block),
+}
+
+/// A parameter of a function or a closure. `self` has `is_self` and no type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Param {
+    pub name: Name,
+    pub is_self: bool,
+    pub ty: Option<TypeId>,
+    pub default: Option<ExprId>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
     Number(f64),
     String(String),
+    Interp(Vec<Piece>),
+    Bool(bool),
+    Nil,
     Name(String),
+    SelfValue,
+    Unit,
+    Tuple(Vec<ExprId>),
+    List(Vec<ExprId>),
+    Map(Vec<(ExprId, ExprId)>),
+    /// `.Walking`: a case whose type is known from where it is.
+    Case(Name),
+    If {
+        cond: Cond,
+        then: Block,
+        els: Option<Else>,
+    },
+    Match {
+        scrutinee: ExprId,
+        arms: Vec<Arm>,
+    },
+    Closure {
+        params: Vec<Param>,
+        ret: Option<TypeId>,
+        body: ClosureBody,
+    },
+    Return(Option<ExprId>),
+    Break,
+    Continue,
     Binary(BinOp, ExprId, ExprId),
-    Neg(ExprId),
-    Call(ExprId, Vec<ExprId>),
+    Prefix(PrefixOp, ExprId),
+    Is(ExprId, TypeId),
+    As(ExprId, TypeId),
+    AsOpt(ExprId, TypeId),
+    Call(ExprId, Vec<Arg>),
+    Index(ExprId, Vec<ExprId>),
+    Field(ExprId, Name),
+    OptField(ExprId, Name),
+    Unwrap(ExprId),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Expr {
     pub kind: ExprKind,
     pub span: Span,
 }
 
-#[derive(Debug, Clone)]
-pub enum StmtKind {
-    Let {
-        name: String,
-        name_span: Span,
-        value: ExprId,
-    },
-    Expr(ExprId),
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attr {
+    pub name: Name,
+    pub args: Option<Vec<Arg>>,
+    pub span: Span,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Generic {
+    pub name: Name,
+    pub bounds: Vec<TypeId>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FnDecl {
+    pub name: Name,
+    pub generics: Vec<Generic>,
+    pub params: Vec<Param>,
+    pub ret: Option<TypeId>,
+    pub body: Option<Block>,
+}
+
+/// A method: a function inside a struct, enum, trait or `impl`, with its
+/// attributes and the words before it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Method {
+    pub attrs: Vec<Attr>,
+    pub mods: Vec<Name>,
+    pub f: FnDecl,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Member {
+    Field {
+        name: Name,
+        ty: TypeId,
+        default: Option<ExprId>,
+    },
+    Method(Method),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CaseField {
+    pub name: Option<Name>,
+    pub ty: TypeId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CaseMember {
+    Case {
+        name: Name,
+        /// `None` for a case with no parentheses.
+        fields: Option<Vec<CaseField>>,
+    },
+    Method(Method),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UseKind {
+    Plain,
+    As(Name),
+    Names(Vec<Name>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DeclKind {
+    Let {
+        pat: PatId,
+        ty: Option<TypeId>,
+        value: ExprId,
+    },
+    Var {
+        name: Name,
+        ty: Option<TypeId>,
+        value: Option<ExprId>,
+    },
+    Fn(FnDecl),
+    Struct {
+        name: Name,
+        generics: Vec<Generic>,
+        supers: Vec<TypeId>,
+        members: Vec<Member>,
+    },
+    Enum {
+        name: Name,
+        generics: Vec<Generic>,
+        members: Vec<CaseMember>,
+    },
+    Trait {
+        name: Name,
+        generics: Vec<Generic>,
+        methods: Vec<Method>,
+    },
+    Impl {
+        trait_: Option<TypeId>,
+        ty: TypeId,
+        methods: Vec<Method>,
+    },
+    TypeAlias {
+        name: Name,
+        generics: Vec<Generic>,
+        ty: TypeId,
+    },
+    Use {
+        path: Vec<Name>,
+        kind: UseKind,
+    },
+    /// `use "path" as Name`: a Luau module.
+    UseLuau {
+        path: String,
+        name: Name,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StmtKind {
+    Expr(ExprId),
+    Block(Block),
+    Assign(AssignOp, ExprId, ExprId),
+    /// `after(5) { ... }`: a call followed by a block it is passed.
+    Passed {
+        callee: ExprId,
+        params: Option<Vec<Param>>,
+        block: Block,
+    },
+    On {
+        signal: ExprId,
+        params: Option<Vec<Param>>,
+        block: Block,
+    },
+    While(Cond, Block),
+    For(PatId, ExprId, Block),
+    Loop(Block),
+    Decl {
+        attrs: Vec<Attr>,
+        mods: Vec<Name>,
+        decl: DeclKind,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Stmt {
     pub kind: StmtKind,
     pub span: Span,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum TypeKind {
+    /// `Part`, `shop.Item`, `Set[int]`.
+    Path(Vec<Name>, Vec<TypeId>),
+    List(TypeId),
+    Map(TypeId, TypeId),
+    Unit,
+    Tuple(Vec<TypeId>),
+    Fn(Vec<TypeId>, Option<TypeId>),
+    Optional(TypeId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Type {
+    pub kind: TypeKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Lit {
+    Number(f64),
+    String(String),
+    Bool(bool),
+    Nil,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PatKind {
+    /// A name to bind, `_`, or a case named alone, such as `Walking`.
+    Name(String),
+    /// `Walking(x)`, `Goal.Walking`, `Goal.Hitting(b, t)`.
+    Case {
+        path: Vec<Name>,
+        args: Option<Vec<PatId>>,
+    },
+    Tuple(Vec<PatId>),
+    Is(Name, TypeId),
+    Lit(Lit),
+    Range(Lit, Lit),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pat {
+    pub kind: PatKind,
+    pub span: Span,
+}
+
 #[derive(Debug, Default)]
 pub struct Tree {
-    pub stmts: Vec<Stmt>,
     pub exprs: Vec<Expr>,
+    pub stmts: Vec<Stmt>,
+    pub types: Vec<Type>,
+    pub pats: Vec<Pat>,
+    /// The file's statements, in order.
+    pub top: Vec<StmtId>,
 }
 
 impl Tree {
@@ -69,7 +424,571 @@ impl Tree {
         (self.exprs.len() - 1) as ExprId
     }
 
+    pub fn add_stmt(&mut self, kind: StmtKind, span: Span) -> StmtId {
+        self.stmts.push(Stmt { kind, span });
+        (self.stmts.len() - 1) as StmtId
+    }
+
+    pub fn add_type(&mut self, kind: TypeKind, span: Span) -> TypeId {
+        self.types.push(Type { kind, span });
+        (self.types.len() - 1) as TypeId
+    }
+
+    pub fn add_pat(&mut self, kind: PatKind, span: Span) -> PatId {
+        self.pats.push(Pat { kind, span });
+        (self.pats.len() - 1) as PatId
+    }
+
     pub fn expr(&self, id: ExprId) -> &Expr {
         &self.exprs[id as usize]
+    }
+
+    pub fn stmt(&self, id: StmtId) -> &Stmt {
+        &self.stmts[id as usize]
+    }
+
+    pub fn ty(&self, id: TypeId) -> &Type {
+        &self.types[id as usize]
+    }
+
+    pub fn pat(&self, id: PatId) -> &Pat {
+        &self.pats[id as usize]
+    }
+
+    /// The whole file as an S-expression, without spans.
+    pub fn sexp(&self) -> String {
+        let mut out = String::new();
+        for &s in &self.top {
+            self.sx_stmt(&mut out, s);
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn sexp_expr(&self, e: ExprId) -> String {
+        let mut out = String::new();
+        self.sx_expr(&mut out, e);
+        out
+    }
+
+    fn sx_list<T>(&self, out: &mut String, items: &[T], f: impl Fn(&Self, &mut String, &T)) {
+        out.push('[');
+        for (i, x) in items.iter().enumerate() {
+            if i > 0 {
+                out.push(' ');
+            }
+            f(self, out, x);
+        }
+        out.push(']');
+    }
+
+    fn sx_opt<T>(&self, out: &mut String, x: &Option<T>, f: impl Fn(&Self, &mut String, &T)) {
+        match x {
+            Some(x) => f(self, out, x),
+            None => out.push('_'),
+        }
+    }
+
+    fn sx_block(&self, out: &mut String, b: &Block) {
+        out.push_str("(block ");
+        self.sx_list(out, &b.stmts, |t, o, &s| t.sx_stmt(o, s));
+        out.push(')');
+    }
+
+    fn sx_args(&self, out: &mut String, args: &[Arg]) {
+        self.sx_list(out, args, |t, o, a| {
+            if let Some(n) = &a.name {
+                let _ = write!(o, "{}:", n.text);
+            }
+            t.sx_expr(o, a.value);
+        });
+    }
+
+    fn sx_cond(&self, out: &mut String, c: &Cond) {
+        match c {
+            Cond::Expr(e) => self.sx_expr(out, *e),
+            Cond::Let(p, e) => {
+                out.push_str("(let ");
+                self.sx_pat(out, *p);
+                out.push(' ');
+                self.sx_expr(out, *e);
+                out.push(')');
+            }
+        }
+    }
+
+    fn sx_params(&self, out: &mut String, ps: &[Param]) {
+        self.sx_list(out, ps, |t, o, p| {
+            o.push('(');
+            o.push_str(if p.is_self { "self" } else { &p.name.text });
+            o.push(' ');
+            t.sx_opt(o, &p.ty, |t, o, &ty| t.sx_type(o, ty));
+            o.push(' ');
+            t.sx_opt(o, &p.default, |t, o, &e| t.sx_expr(o, e));
+            o.push(')');
+        });
+    }
+
+    pub(crate) fn sx_expr(&self, out: &mut String, e: ExprId) {
+        match &self.expr(e).kind {
+            ExprKind::Number(n) => {
+                let _ = write!(out, "{n:?}");
+            }
+            ExprKind::String(s) => {
+                let _ = write!(out, "{s:?}");
+            }
+            ExprKind::Interp(pieces) => {
+                out.push_str("(interp");
+                for p in pieces {
+                    out.push(' ');
+                    match p {
+                        Piece::Text(s) => {
+                            let _ = write!(out, "{s:?}");
+                        }
+                        Piece::Expr(e) => self.sx_expr(out, *e),
+                    }
+                }
+                out.push(')');
+            }
+            ExprKind::Bool(b) => {
+                let _ = write!(out, "{b}");
+            }
+            ExprKind::Nil => out.push_str("nil"),
+            ExprKind::Name(n) => out.push_str(n),
+            ExprKind::SelfValue => out.push_str("self"),
+            ExprKind::Unit => out.push_str("()"),
+            ExprKind::Tuple(xs) => {
+                out.push_str("(tuple ");
+                self.sx_list(out, xs, |t, o, &x| t.sx_expr(o, x));
+                out.push(')');
+            }
+            ExprKind::List(xs) => {
+                out.push_str("(list ");
+                self.sx_list(out, xs, |t, o, &x| t.sx_expr(o, x));
+                out.push(')');
+            }
+            ExprKind::Map(xs) => {
+                out.push_str("(map ");
+                self.sx_list(out, xs, |t, o, &(k, v)| {
+                    t.sx_expr(o, k);
+                    o.push(':');
+                    t.sx_expr(o, v);
+                });
+                out.push(')');
+            }
+            ExprKind::Case(n) => {
+                let _ = write!(out, "(case {})", n.text);
+            }
+            ExprKind::If { cond, then, els } => {
+                out.push_str("(if ");
+                self.sx_cond(out, cond);
+                out.push(' ');
+                self.sx_block(out, then);
+                out.push(' ');
+                self.sx_opt(out, els, |t, o, e| match e {
+                    Else::Block(b) => t.sx_block(o, b),
+                    Else::If(e) => t.sx_expr(o, *e),
+                });
+                out.push(')');
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                out.push_str("(match ");
+                self.sx_expr(out, *scrutinee);
+                out.push(' ');
+                self.sx_list(out, arms, |t, o, a| {
+                    o.push('(');
+                    t.sx_list(o, &a.pats, |t, o, &p| t.sx_pat(o, p));
+                    o.push(' ');
+                    t.sx_opt(o, &a.guard, |t, o, &g| t.sx_expr(o, g));
+                    o.push(' ');
+                    t.sx_stmt(o, a.body);
+                    o.push(')');
+                });
+                out.push(')');
+            }
+            ExprKind::Closure { params, ret, body } => {
+                out.push_str("(fn ");
+                self.sx_params(out, params);
+                out.push(' ');
+                self.sx_opt(out, ret, |t, o, &r| t.sx_type(o, r));
+                out.push(' ');
+                match body {
+                    ClosureBody::Expr(e) => self.sx_expr(out, *e),
+                    ClosureBody::Block(b) => self.sx_block(out, b),
+                }
+                out.push(')');
+            }
+            ExprKind::Return(v) => {
+                out.push_str("(return ");
+                self.sx_opt(out, v, |t, o, &v| t.sx_expr(o, v));
+                out.push(')');
+            }
+            ExprKind::Break => out.push_str("(break)"),
+            ExprKind::Continue => out.push_str("(continue)"),
+            ExprKind::Binary(op, a, b) => {
+                let _ = write!(out, "({} ", op.symbol());
+                self.sx_expr(out, *a);
+                out.push(' ');
+                self.sx_expr(out, *b);
+                out.push(')');
+            }
+            ExprKind::Prefix(op, a) => {
+                let _ = write!(out, "({} ", op.symbol());
+                self.sx_expr(out, *a);
+                out.push(')');
+            }
+            ExprKind::Is(a, t) | ExprKind::As(a, t) | ExprKind::AsOpt(a, t) => {
+                let word = match &self.expr(e).kind {
+                    ExprKind::Is(..) => "is",
+                    ExprKind::As(..) => "as",
+                    _ => "as?",
+                };
+                let _ = write!(out, "({word} ");
+                self.sx_expr(out, *a);
+                out.push(' ');
+                self.sx_type(out, *t);
+                out.push(')');
+            }
+            ExprKind::Call(f, args) => {
+                out.push_str("(call ");
+                self.sx_expr(out, *f);
+                out.push(' ');
+                self.sx_args(out, args);
+                out.push(')');
+            }
+            ExprKind::Index(a, xs) => {
+                out.push_str("(index ");
+                self.sx_expr(out, *a);
+                out.push(' ');
+                self.sx_list(out, xs, |t, o, &x| t.sx_expr(o, x));
+                out.push(')');
+            }
+            ExprKind::Field(a, n) => {
+                out.push_str("(. ");
+                self.sx_expr(out, *a);
+                let _ = write!(out, " {})", n.text);
+            }
+            ExprKind::OptField(a, n) => {
+                out.push_str("(?. ");
+                self.sx_expr(out, *a);
+                let _ = write!(out, " {})", n.text);
+            }
+            ExprKind::Unwrap(a) => {
+                out.push_str("(! ");
+                self.sx_expr(out, *a);
+                out.push(')');
+            }
+        }
+    }
+
+    fn sx_generics(&self, out: &mut String, gs: &[Generic]) {
+        self.sx_list(out, gs, |t, o, g| {
+            o.push('(');
+            o.push_str(&g.name.text);
+            o.push(' ');
+            t.sx_list(o, &g.bounds, |t, o, &b| t.sx_type(o, b));
+            o.push(')');
+        });
+    }
+
+    fn sx_fn(&self, out: &mut String, f: &FnDecl) {
+        let _ = write!(out, "(fn {} ", f.name.text);
+        self.sx_generics(out, &f.generics);
+        out.push(' ');
+        self.sx_params(out, &f.params);
+        out.push(' ');
+        self.sx_opt(out, &f.ret, |t, o, &r| t.sx_type(o, r));
+        out.push(' ');
+        self.sx_opt(out, &f.body, |t, o, b| t.sx_block(o, b));
+        out.push(')');
+    }
+
+    fn sx_attrs_mods(&self, out: &mut String, attrs: &[Attr], mods: &[Name]) {
+        for a in attrs {
+            let _ = write!(out, "@{}", a.name.text);
+            if let Some(args) = &a.args {
+                self.sx_args(out, args);
+            }
+            out.push(' ');
+        }
+        for m in mods {
+            out.push_str(&m.text);
+            out.push(' ');
+        }
+    }
+
+    fn sx_method(&self, out: &mut String, m: &Method) {
+        out.push('(');
+        self.sx_attrs_mods(out, &m.attrs, &m.mods);
+        self.sx_fn(out, &m.f);
+        out.push(')');
+    }
+
+    fn sx_stmt(&self, out: &mut String, s: StmtId) {
+        match &self.stmt(s).kind {
+            StmtKind::Expr(e) => self.sx_expr(out, *e),
+            StmtKind::Block(b) => self.sx_block(out, b),
+            StmtKind::Assign(op, a, b) => {
+                let _ = write!(out, "({} ", op.symbol());
+                self.sx_expr(out, *a);
+                out.push(' ');
+                self.sx_expr(out, *b);
+                out.push(')');
+            }
+            StmtKind::Passed {
+                callee,
+                params,
+                block,
+            } => {
+                out.push_str("(passed ");
+                self.sx_expr(out, *callee);
+                out.push(' ');
+                self.sx_opt(out, params, |t, o, p| t.sx_params(o, p));
+                out.push(' ');
+                self.sx_block(out, block);
+                out.push(')');
+            }
+            StmtKind::On {
+                signal,
+                params,
+                block,
+            } => {
+                out.push_str("(on ");
+                self.sx_expr(out, *signal);
+                out.push(' ');
+                self.sx_opt(out, params, |t, o, p| t.sx_params(o, p));
+                out.push(' ');
+                self.sx_block(out, block);
+                out.push(')');
+            }
+            StmtKind::While(c, b) => {
+                out.push_str("(while ");
+                self.sx_cond(out, c);
+                out.push(' ');
+                self.sx_block(out, b);
+                out.push(')');
+            }
+            StmtKind::For(p, e, b) => {
+                out.push_str("(for ");
+                self.sx_pat(out, *p);
+                out.push(' ');
+                self.sx_expr(out, *e);
+                out.push(' ');
+                self.sx_block(out, b);
+                out.push(')');
+            }
+            StmtKind::Loop(b) => {
+                out.push_str("(loop ");
+                self.sx_block(out, b);
+                out.push(')');
+            }
+            StmtKind::Decl { attrs, mods, decl } => {
+                out.push('(');
+                self.sx_attrs_mods(out, attrs, mods);
+                self.sx_decl(out, decl);
+                out.push(')');
+            }
+        }
+    }
+
+    fn sx_decl(&self, out: &mut String, d: &DeclKind) {
+        match d {
+            DeclKind::Let { pat, ty, value } => {
+                out.push_str("let ");
+                self.sx_pat(out, *pat);
+                out.push(' ');
+                self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
+                out.push(' ');
+                self.sx_expr(out, *value);
+            }
+            DeclKind::Var { name, ty, value } => {
+                let _ = write!(out, "var {} ", name.text);
+                self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
+                out.push(' ');
+                self.sx_opt(out, value, |t, o, &v| t.sx_expr(o, v));
+            }
+            DeclKind::Fn(f) => self.sx_fn(out, f),
+            DeclKind::Struct {
+                name,
+                generics,
+                supers,
+                members,
+            } => {
+                let _ = write!(out, "struct {} ", name.text);
+                self.sx_generics(out, generics);
+                out.push(' ');
+                self.sx_list(out, supers, |t, o, &s| t.sx_type(o, s));
+                out.push(' ');
+                self.sx_list(out, members, |t, o, m| match m {
+                    Member::Field { name, ty, default } => {
+                        let _ = write!(o, "({} ", name.text);
+                        t.sx_type(o, *ty);
+                        o.push(' ');
+                        t.sx_opt(o, default, |t, o, &d| t.sx_expr(o, d));
+                        o.push(')');
+                    }
+                    Member::Method(m) => t.sx_method(o, m),
+                });
+            }
+            DeclKind::Enum {
+                name,
+                generics,
+                members,
+            } => {
+                let _ = write!(out, "enum {} ", name.text);
+                self.sx_generics(out, generics);
+                out.push(' ');
+                self.sx_list(out, members, |t, o, m| match m {
+                    CaseMember::Case { name, fields } => {
+                        let _ = write!(o, "({} ", name.text);
+                        t.sx_opt(o, fields, |t, o, fs| {
+                            t.sx_list(o, fs, |t, o, f| {
+                                if let Some(n) = &f.name {
+                                    let _ = write!(o, "{}:", n.text);
+                                }
+                                t.sx_type(o, f.ty);
+                            })
+                        });
+                        o.push(')');
+                    }
+                    CaseMember::Method(m) => t.sx_method(o, m),
+                });
+            }
+            DeclKind::Trait {
+                name,
+                generics,
+                methods,
+            } => {
+                let _ = write!(out, "trait {} ", name.text);
+                self.sx_generics(out, generics);
+                out.push(' ');
+                self.sx_list(out, methods, |t, o, m| t.sx_method(o, m));
+            }
+            DeclKind::Impl {
+                trait_,
+                ty,
+                methods,
+            } => {
+                out.push_str("impl ");
+                self.sx_opt(out, trait_, |t, o, &tr| t.sx_type(o, tr));
+                out.push(' ');
+                self.sx_type(out, *ty);
+                out.push(' ');
+                self.sx_list(out, methods, |t, o, m| t.sx_method(o, m));
+            }
+            DeclKind::TypeAlias { name, generics, ty } => {
+                let _ = write!(out, "type {} ", name.text);
+                self.sx_generics(out, generics);
+                out.push(' ');
+                self.sx_type(out, *ty);
+            }
+            DeclKind::Use { path, kind } => {
+                out.push_str("use ");
+                let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+                out.push_str(&names.join("."));
+                match kind {
+                    UseKind::Plain => {}
+                    UseKind::As(n) => {
+                        let _ = write!(out, " as {}", n.text);
+                    }
+                    UseKind::Names(ns) => {
+                        let ns: Vec<&str> = ns.iter().map(|n| n.text.as_str()).collect();
+                        let _ = write!(out, " {{{}}}", ns.join(" "));
+                    }
+                }
+            }
+            DeclKind::UseLuau { path, name } => {
+                let _ = write!(out, "use {path:?} as {}", name.text);
+            }
+        }
+    }
+
+    pub(crate) fn sx_type(&self, out: &mut String, t: TypeId) {
+        match &self.ty(t).kind {
+            TypeKind::Path(path, args) => {
+                let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+                out.push_str(&names.join("."));
+                if !args.is_empty() {
+                    self.sx_list(out, args, |t, o, &a| t.sx_type(o, a));
+                }
+            }
+            TypeKind::List(a) => {
+                out.push_str("(list ");
+                self.sx_type(out, *a);
+                out.push(')');
+            }
+            TypeKind::Map(k, v) => {
+                out.push_str("(map ");
+                self.sx_type(out, *k);
+                out.push(' ');
+                self.sx_type(out, *v);
+                out.push(')');
+            }
+            TypeKind::Unit => out.push_str("()"),
+            TypeKind::Tuple(xs) => {
+                out.push_str("(tuple ");
+                self.sx_list(out, xs, |t, o, &x| t.sx_type(o, x));
+                out.push(')');
+            }
+            TypeKind::Fn(ps, r) => {
+                out.push_str("(fn ");
+                self.sx_list(out, ps, |t, o, &p| t.sx_type(o, p));
+                out.push(' ');
+                self.sx_opt(out, r, |t, o, &r| t.sx_type(o, r));
+                out.push(')');
+            }
+            TypeKind::Optional(a) => {
+                out.push_str("(? ");
+                self.sx_type(out, *a);
+                out.push(')');
+            }
+        }
+    }
+
+    fn sx_lit(out: &mut String, l: &Lit) {
+        match l {
+            Lit::Number(n) => {
+                let _ = write!(out, "{n:?}");
+            }
+            Lit::String(s) => {
+                let _ = write!(out, "{s:?}");
+            }
+            Lit::Bool(b) => {
+                let _ = write!(out, "{b}");
+            }
+            Lit::Nil => out.push_str("nil"),
+        }
+    }
+
+    pub(crate) fn sx_pat(&self, out: &mut String, p: PatId) {
+        match &self.pat(p).kind {
+            PatKind::Name(n) => out.push_str(n),
+            PatKind::Case { path, args } => {
+                let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+                let _ = write!(out, "(case {} ", names.join("."));
+                self.sx_opt(out, args, |t, o, a| {
+                    t.sx_list(o, a, |t, o, &p| t.sx_pat(o, p))
+                });
+                out.push(')');
+            }
+            PatKind::Tuple(xs) => {
+                out.push_str("(tuple ");
+                self.sx_list(out, xs, |t, o, &x| t.sx_pat(o, x));
+                out.push(')');
+            }
+            PatKind::Is(n, t) => {
+                let _ = write!(out, "(is {} ", n.text);
+                self.sx_type(out, *t);
+                out.push(')');
+            }
+            PatKind::Lit(l) => Self::sx_lit(out, l),
+            PatKind::Range(a, b) => {
+                out.push_str("(.. ");
+                Self::sx_lit(out, a);
+                out.push(' ');
+                Self::sx_lit(out, b);
+                out.push(')');
+            }
+        }
     }
 }

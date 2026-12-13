@@ -2,7 +2,7 @@
 
 Every form of Rivet, as short code. Any change to how Rivet code looks changes this file in the same pull request, and the games and tests are rewritten with it. Nothing is stable until the owner says Rivet goes public.
 
-Each form is either **built**, shown as working code, or **planned**, shown as a sample line. The planned sample lines are parser tests, so a new form that clashes with a planned one fails a test. A thread that meets a new likely form adds its sample line here. The list of forms, and the families B was picked over, are in [syntax-map/](syntax-map/README.md).
+Each form is either **built**, shown as working code, or **planned**, shown as a sample line. The planned sample lines are parser tests, so a new form that clashes with a planned one fails a test. The grammar, [compiler/grammar/rivet.y](compiler/grammar/rivet.y), is the formal statement of how all of it is read. A thread that meets a new likely form adds its sample line here. The list of forms, and the families B was picked over, are in [syntax-map/](syntax-map/README.md).
 
 ## Built
 
@@ -109,7 +109,7 @@ let next = queue.pop() ?? break
 
 ### Functions
 
-The last line of a block is its value.
+The last line of a block is its value. A function value's parameters have no defaults; a named `fn`'s can.
 
 ```rivet
 fn add(a: int, b: int) -> int {
@@ -129,6 +129,8 @@ let one = first[int]([1, 2])
 ```
 
 ### Control flow
+
+`if` and `match` give values. A block alone runs its lines in a scope of their own and gives no value.
 
 ```rivet
 if coins > 10 {
@@ -174,6 +176,10 @@ let size = match score {
     10 | 20 | 30 => "round"
     n is number => "other"
     _ => "odd"
+}
+{
+    let temp = 5
+    print(temp)
 }
 ```
 
@@ -226,6 +232,8 @@ let g: [Player: int] = [:]
 let h: Set[string] = Set(["x"])
 let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
+let pick: fn() -> int? = first_free
+let on_hit: (fn(Part) -> ())? = nil
 let k: Result[int, string] = Ok(1)
 ```
 

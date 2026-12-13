@@ -164,4 +164,37 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            saved struct Progress { ... }   entity struct Enemy { ... }   tag struct Spinner: BasePart { ... }
   why:     each new game form reuses fn, struct or let, so none takes a word away from names: `remote` and `entity` stay usable as names.
   undo:    medium
+
+2026-12-13  Rivet's grammar is bison's, with no conflict, and the parser must read exactly it
+  before:  a hand-written parser, checked only by its own tests
+  after:   compiler/grammar/rivet.y   bison -Wall -Werror (%expect 0)
+           cargo test: bison's recognizer and the parser agree on 235,300 token lists
+  why:     an LR grammar with no conflict has no ambiguity, and the check found three; every form inside every other prints and reads back the same.
+  undo:    easy
+
+2026-12-13  A block alone is a statement, not a value
+  before:  let x = { let t = 5
+               t * 2 }
+           while queue.pop() ?? return { ... }   (return a block, or loop over one?)
+  after:   {
+               let temp = 5
+               print(temp)
+           }
+           let x = if ready { 1 } else { 2 }
+  why:     with blocks as values, `?? return {` read two ways; values come from if, match and functions.
+  undo:    easy
+
+2026-12-13  A function value's parameters have no defaults
+  before:  let f = |x = 1| x + 1
+  after:   let f = |x| x + 1
+           fn f(x: int = 1) -> int { x + 1 }
+  why:     `|x = a ?? return| ...` read two ways; a named fn keeps defaults, where they matter.
+  undo:    easy
+
+2026-12-13  fn() -> T? returns an optional; (fn() -> T)? is an optional function
+  before:  let on_hit: fn() -> int? = nil   (read two ways)
+  after:   let pick: fn() -> int? = first_free
+           let on_hit: (fn(Part) -> ())? = nil
+  why:     a return type reads to its end, like every other type; parentheses group a type.
+  undo:    easy
 ```

@@ -1,11 +1,17 @@
 //! Syntax tree to typed program: resolves names and works out types. Every
 //! mistake it finds is a compile error, collected so one run shows them all.
+//!
+//! The parser reads every form in language.md. This checker takes only the
+//! built ones; a planned form is an error that names it, until the back half
+//! builds it.
 
 use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
-use crate::syntax::tree::{ExprId, ExprKind, StmtKind, Tree};
+use crate::syntax::tree::{
+    self, Arg, DeclKind, ExprId, ExprKind, PatKind, PrefixOp, StmtKind, Tree,
+};
 use crate::typed::*;
 
 pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
@@ -15,44 +21,33 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
         scope: HashMap::new(),
         diags: Vec::new(),
     };
-    for stmt in &tree.stmts {
+    for &id in &tree.top {
+        let stmt = tree.stmt(id);
         match &stmt.kind {
-            StmtKind::Let {
-                name,
-                name_span,
-                value,
-            } => {
-                let value = c.expr(*value);
-                let ty = c.program.expr(value).ty;
-                if ty == Type::Unit {
-                    let span = c.program.expr(value).span;
-                    c.diags.push(Diagnostic::new(
-                        span,
-                        format!("`{name}` would hold nothing: this gives no value"),
-                    ));
-                }
-                if let Type::Builtin(b) = ty {
-                    let span = c.program.expr(value).span;
-                    c.diags.push(Diagnostic::new(
-                        span,
-                        format!(
-                            "`{}` is a built-in function, which cannot be held in a name yet",
-                            b.name()
-                        ),
-                    ));
-                }
-                let local = c.program.locals.len() as LocalId;
-                c.program.locals.push(Local {
-                    name: name.clone(),
-                    ty,
-                    span: *name_span,
-                });
-                c.scope.insert(name.clone(), local);
-                c.program.stmts.push(TStmt::Let {
-                    local,
+            StmtKind::Decl { attrs, mods, decl } if attrs.is_empty() && mods.is_empty() => {
+                let DeclKind::Let {
+                    pat,
+                    ty: None,
                     value,
-                    span: stmt.span,
-                });
+                } = decl
+                else {
+                    c.planned(stmt.span, decl_name(decl));
+                    continue;
+                };
+                let pat = tree.pat(*pat);
+                let PatKind::Name(name) = &pat.kind else {
+                    c.planned(pat.span, "a pattern after `let`");
+                    continue;
+                };
+                c.let_(name, pat.span, *value, stmt.span);
+            }
+            StmtKind::Decl { attrs, mods, .. } => {
+                let span = match (attrs.first(), mods.first()) {
+                    (Some(a), _) => a.span,
+                    (None, Some(m)) => m.span,
+                    (None, None) => stmt.span,
+                };
+                c.planned(span, "a game form or `@` option before a declaration");
             }
             StmtKind::Expr(e) => {
                 let expr = c.expr(*e);
@@ -67,12 +62,76 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
                     span: stmt.span,
                 });
             }
+            other => c.planned(stmt.span, stmt_name(other)),
         }
     }
     if c.diags.is_empty() {
         Ok(c.program)
     } else {
         Err(c.diags)
+    }
+}
+
+fn decl_name(d: &DeclKind) -> &'static str {
+    match d {
+        DeclKind::Let { .. } => "a type after `let`",
+        DeclKind::Var { .. } => "`var`",
+        DeclKind::Fn(_) => "`fn`",
+        DeclKind::Struct { .. } => "`struct`",
+        DeclKind::Enum { .. } => "`enum`",
+        DeclKind::Trait { .. } => "`trait`",
+        DeclKind::Impl { .. } => "`impl`",
+        DeclKind::TypeAlias { .. } => "`type`",
+        DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
+    }
+}
+
+fn stmt_name(s: &StmtKind) -> &'static str {
+    match s {
+        StmtKind::Block(_) => "a block on its own",
+        StmtKind::Assign(..) => "changing a value",
+        StmtKind::Passed { .. } => "a call followed by a block",
+        StmtKind::On { .. } => "`on`",
+        StmtKind::While(..) => "`while`",
+        StmtKind::For(..) => "`for`",
+        StmtKind::Loop(_) => "`loop`",
+        StmtKind::Expr(_) | StmtKind::Decl { .. } => unreachable!("handled by the caller"),
+    }
+}
+
+fn expr_name(e: &ExprKind) -> &'static str {
+    match e {
+        ExprKind::Interp(_) => "a `{value}` in a string",
+        ExprKind::Bool(_) => "`true` or `false`",
+        ExprKind::Nil => "`nil`",
+        ExprKind::SelfValue => "`self`",
+        ExprKind::Unit => "`()`",
+        ExprKind::Tuple(_) => "a tuple",
+        ExprKind::List(_) => "a list",
+        ExprKind::Map(_) => "a map",
+        ExprKind::Case(_) => "a case such as `.Walking`",
+        ExprKind::If { .. } => "`if`",
+        ExprKind::Match { .. } => "`match`",
+        ExprKind::Closure { .. } => "a function value, `|x| ...`",
+        ExprKind::Return(_) => "`return`",
+        ExprKind::Break => "`break`",
+        ExprKind::Continue => "`continue`",
+        ExprKind::Binary(..) => "this operator",
+        ExprKind::Prefix(PrefixOp::Not, _) => "`not`",
+        ExprKind::Prefix(PrefixOp::Await, _) => "`await`",
+        ExprKind::Prefix(PrefixOp::Try, _) => "`try`",
+        ExprKind::Is(..) => "`is`",
+        ExprKind::As(..) => "`as`",
+        ExprKind::AsOpt(..) => "`as?`",
+        ExprKind::Index(..) => "indexing, `x[i]`",
+        ExprKind::Field(..) => "a field, `x.name`",
+        ExprKind::OptField(..) => "`?.`",
+        ExprKind::Unwrap(_) => "`!`",
+        ExprKind::Number(_)
+        | ExprKind::String(_)
+        | ExprKind::Name(_)
+        | ExprKind::Prefix(PrefixOp::Neg, _)
+        | ExprKind::Call(..) => unreachable!("built"),
     }
 }
 
@@ -86,6 +145,43 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
+    fn planned(&mut self, span: Span, what: &str) {
+        self.diags.push(
+            Diagnostic::new(span, format!("{what} is planned, not built yet"))
+                .help("language.md lists what is built and what is planned"),
+        );
+    }
+
+    fn let_(&mut self, name: &str, name_span: Span, value: ExprId, span: Span) {
+        let value = self.expr(value);
+        let ty = self.program.expr(value).ty;
+        if ty == Type::Unit {
+            let span = self.program.expr(value).span;
+            self.diags.push(Diagnostic::new(
+                span,
+                format!("`{name}` would hold nothing: this gives no value"),
+            ));
+        }
+        if let Type::Builtin(b) = ty {
+            let span = self.program.expr(value).span;
+            self.diags.push(Diagnostic::new(
+                span,
+                format!(
+                    "`{}` is a built-in function, which cannot be held in a name yet",
+                    b.name()
+                ),
+            ));
+        }
+        let local = self.program.locals.len() as LocalId;
+        self.program.locals.push(Local {
+            name: name.to_string(),
+            ty,
+            span: name_span,
+        });
+        self.scope.insert(name.to_string(), local);
+        self.program.stmts.push(TStmt::Let { local, value, span });
+    }
+
     fn expr(&mut self, id: ExprId) -> TExprId {
         let e = self.tree.expr(id);
         let span = e.span;
@@ -113,7 +209,17 @@ impl Checker<'_> {
                 self.program.add(TExprKind::Error, Type::Error, span)
             }
             ExprKind::Binary(op, a, b) => {
-                let (op, a, b) = (*op, self.expr(*a), self.expr(*b));
+                let op = match op {
+                    tree::BinOp::Add => BinOp::Add,
+                    tree::BinOp::Sub => BinOp::Sub,
+                    tree::BinOp::Mul => BinOp::Mul,
+                    tree::BinOp::Div => BinOp::Div,
+                    other => {
+                        self.planned(span, &format!("`{}`", other.symbol()));
+                        return self.program.add(TExprKind::Error, Type::Error, span);
+                    }
+                };
+                let (a, b) = (self.expr(*a), self.expr(*b));
                 let (ta, tb) = (self.program.expr(a).ty, self.program.expr(b).ty);
                 let ty = if ta == Type::Error || tb == Type::Error {
                     Type::Error
@@ -133,7 +239,7 @@ impl Checker<'_> {
                 };
                 self.program.add(TExprKind::Binary(op, a, b), ty, span)
             }
-            ExprKind::Neg(a) => {
+            ExprKind::Prefix(PrefixOp::Neg, a) => {
                 let a = self.expr(*a);
                 let ta = self.program.expr(a).ty;
                 let ty = match ta {
@@ -150,13 +256,21 @@ impl Checker<'_> {
                 self.program.add(TExprKind::Neg(a), ty, span)
             }
             ExprKind::Call(callee, args) => self.call(*callee, args, span),
+            other => {
+                self.planned(span, expr_name(other));
+                self.program.add(TExprKind::Error, Type::Error, span)
+            }
         }
     }
 
-    fn call(&mut self, callee: ExprId, args: &[ExprId], span: Span) -> TExprId {
+    fn call(&mut self, callee: ExprId, args: &[Arg], span: Span) -> TExprId {
+        if let Some(name) = args.iter().find_map(|a| a.name.as_ref()) {
+            self.planned(name.span, "a named value in a call");
+            return self.program.add(TExprKind::Error, Type::Error, span);
+        }
         let callee = self.expr(callee);
         let callee_ty = self.program.expr(callee).ty;
-        let args: Vec<TExprId> = args.iter().map(|&a| self.expr(a)).collect();
+        let args: Vec<TExprId> = args.iter().map(|a| self.expr(a.value)).collect();
         let builtin = match callee_ty {
             Type::Builtin(b) => b,
             Type::Error => {
