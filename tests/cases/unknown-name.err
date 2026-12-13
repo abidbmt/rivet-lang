@@ -1,0 +1,4 @@
+unknown-name.rivet:2:7: error: no name `coin` here
+  2 | print(coin)
+    |       ^^^^
+   help: did you mean `coins`?

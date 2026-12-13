@@ -3,7 +3,7 @@
 # that names them for the tests. With no argument it builds the release the tests run on, the one in
 # tools/luau-version; with one, such as 0.749, it builds that release, for the platform watch to try.
 #
-#   eval "$(sh tools/build-luau.sh)"         # then: python3 tools/test.py
+#   eval "$(sh tools/build-luau.sh)"         # then: cd compiler && cargo test
 #   sh tools/build-luau.sh 0.749             # a newer release, beside the others
 #
 # A build is kept in $RIVET_LUAU_HOME (default ~/.cache/rivet-luau), one folder a release, and is

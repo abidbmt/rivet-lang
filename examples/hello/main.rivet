@@ -1,0 +1,3 @@
+let coins = 40
+let bonus = 2
+print(coins + bonus)

@@ -1,0 +1,2 @@
+let label = "coins"
+print(label + 2)

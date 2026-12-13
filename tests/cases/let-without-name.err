@@ -1,0 +1,3 @@
+let-without-name.rivet:1:5: error: expected a name after `let`, found `=`
+  1 | let = 5
+    |     ^

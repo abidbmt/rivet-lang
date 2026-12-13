@@ -5,5 +5,7 @@ A language made for Roblox games that compiles to Luau. Private, and nothing in 
 - [plan.md](plan.md): the plan, the sheet every choice is judged on, and the list of Luau's pains Rivet has to answer.
 - [lessons.md](lessons.md): what went wrong in the two earlier attempts, so it does not happen a third time.
 - [carried/](carried/README.md): what was copied from the old repository, `abidbmt/rivet`, as the plan's "What carries over" lists. Evidence and tools, not decisions.
-
-The setup step (plan.md, "The first steps") writes the method in CLAUDE.md, `language.md` and `decisions.md`.
+- [CLAUDE.md](CLAUDE.md): the method every thread follows, and the commands.
+- [language.md](language.md): every form of Rivet, as short code.
+- [decisions.md](decisions.md): every choice, with the code before and after.
+- [compiler/](compiler/README.md): the compiler, and how its stages are laid out.

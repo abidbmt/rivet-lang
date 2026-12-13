@@ -1,0 +1,3 @@
+unused-value.rivet:1:1: error: this value is not used
+  1 | 1 + 2
+    | ^^^^^

@@ -1,0 +1,18 @@
+[package]
+name = "rivet"
+version = "0.0.0"
+edition = "2024"
+description = "The Rivet compiler: Rivet source in, Luau and a place file out."
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rivet"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+debug = 1

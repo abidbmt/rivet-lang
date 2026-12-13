@@ -1,0 +1,106 @@
+//! The `rivet` command.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use rivet::optimize::Level;
+use rivet::source::SourceFile;
+
+const USAGE: &str = "\
+usage:
+  rivet build <project> [-O0|-O1]   write the project's build folder
+  rivet place <project> [-O0|-O1]   build, then make build/place.rbxl (Rojo stands in)
+  rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
+  rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
+
+The level is -O1 unless given. `rivet run` finds Luau through $RIVET_LUAU,
+which `eval \"$(sh tools/build-luau.sh)\"` sets.";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut level = Level::O1;
+    let mut rest = Vec::new();
+    for a in &args {
+        match Level::parse(a) {
+            Some(l) => level = l,
+            None => rest.push(a.as_str()),
+        }
+    }
+    let result = match rest.as_slice() {
+        ["build", dir] => rivet::project::build(Path::new(dir), level)
+            .map(|b| println!("built {}", b.build.display())),
+        ["place", dir] => {
+            rivet::project::place(Path::new(dir), level).map(|p| println!("built {}", p.display()))
+        }
+        ["run", file] => return run(Path::new(file), level),
+        ["luau", file] => read(Path::new(file))
+            .and_then(|f| compile(&f, level))
+            .map(|l| print!("{}", l.text)),
+        _ => Err(USAGE.to_string()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn read(path: &Path) -> Result<SourceFile, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let name = path
+        .file_name()
+        .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
+    Ok(SourceFile::new(name, text))
+}
+
+fn compile(file: &SourceFile, level: Level) -> Result<rivet::luau::Luau, String> {
+    rivet::compile(file, level).map_err(|d| rivet::diag::render_all(&d, file))
+}
+
+/// Compiles one file and runs it with Luau's command line, printing what it
+/// prints, with Luau's line numbers turned into Rivet's.
+fn run(path: &Path, level: Level) -> ExitCode {
+    let out = read(path)
+        .and_then(|f| compile(&f, level))
+        .and_then(|luau| {
+            let dir = std::env::temp_dir().join(format!("rivet-run-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let stem = path
+                .file_stem()
+                .map_or("main".into(), |s| s.to_string_lossy().into_owned());
+            let file = dir.join(format!("{stem}.luau"));
+            std::fs::write(&file, &luau.text).map_err(|e| e.to_string())?;
+            let result = Command::new(luau_binary()).arg(&file).output();
+            let _ = std::fs::remove_dir_all(&dir);
+            let out = result.map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            let chunk = file.to_string_lossy();
+            print!(
+                "{}",
+                luau.map
+                    .translate(&String::from_utf8_lossy(&out.stdout), &chunk)
+            );
+            eprint!(
+                "{}",
+                luau.map
+                    .translate(&String::from_utf8_lossy(&out.stderr), &chunk)
+            );
+            Ok(out.status.success())
+        });
+    match out {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprint!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn luau_binary() -> PathBuf {
+    std::env::var_os("RIVET_LUAU").map_or_else(|| PathBuf::from("luau"), PathBuf::from)
+}
