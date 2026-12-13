@@ -1,0 +1,18 @@
+# Luau 0.750 d87dca3, 2026-12-13, on branch claude/project-thread-corbui over main 78dacb2a, the compiler proving the offsets and K[t] away, 4 cores
+7 full runs, each form one process a level a run
+== bulk, luau -O2: original 84.737 ms
+  rivet-loop 94.330 ms: share 89.8% [86.8, 91.5], short of the original by 10.2 points
+  hand-loop 93.072 ms: share 91.0% [88.7, 92.6], short of the original by 9.0 points
+  rivet-unrolled 83.921 ms: share 101.0% [94.6, 102.0], level, within the noise
+== short, luau -O2: original 44.211 ms
+  rivet-loop 48.342 ms: share 91.5% [87.8, 94.7], short of the original by 8.5 points
+  hand-loop 47.799 ms: share 92.5% [87.1, 96.0], short of the original by 7.5 points
+  rivet-unrolled 44.797 ms: share 98.7% [96.6, 102.4], level, within the noise
+== bulk, luau -O2 --codegen: original 1.964 ms
+  rivet-loop 18.197 ms: share 10.8% [10.6, 11.0], short of the original by 89.2 points
+  hand-loop 10.915 ms: share 18.0% [17.8, 18.4], short of the original by 82.0 points
+  rivet-unrolled 1.994 ms: share 98.5% [95.6, 100.6], level, within the noise
+== short, luau -O2 --codegen: original 1.540 ms
+  rivet-loop 10.013 ms: share 15.4% [13.7, 17.4], short of the original by 84.6 points
+  hand-loop 6.199 ms: share 24.8% [24.3, 28.2], short of the original by 75.2 points
+  rivet-unrolled 1.931 ms: share 79.8% [75.1, 91.5], short of the original by 20.2 points

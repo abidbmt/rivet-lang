@@ -1,0 +1,193 @@
+  shop: init
+  + Part Baseplate at (0, 0, 0) size (100, 1, 100) Dark green in Workspace
+  + SpawnLocation SpawnLocation at (0, 1, 0) size (12, 1, 12) Medium stone grey in Workspace
+  environment: trees
+  tag AnimatedCoin on Coin
+  + Part Coin at (15, 4, -20) size (0.2, 2.5, 2.5) Bright yellow in Workspace
+  + Part LeaderboardGlow at (0, 6, -20.2) size (15.4, 12.4, 0.5) Deep orange in Workspace
+  + Part LeaderboardBoard at (0, 6, -20) size (15, 12, 1) Really black in Workspace
+  + SurfaceGui SurfaceGui in Workspace.LeaderboardBoard
+  + TextLabel "🏆 TOP 20 COIN COLLECTORS 🏆" in Workspace.LeaderboardBoard.SurfaceGui
+  + ScrollingFrame ScrollingFrame in Workspace.LeaderboardBoard.SurfaceGui
+  + UIListLayout UIListLayout in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + SurfaceGui SurfaceGui in Workspace.LeaderboardBoard
+  + TextLabel "🏆 TOP 20 COIN COLLECTORS 🏆" in Workspace.LeaderboardBoard.SurfaceGui
+  + ScrollingFrame ScrollingFrame in Workspace.LeaderboardBoard.SurfaceGui
+  + UIListLayout UIListLayout in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+[0] the server started; the board's first read fails
+  + Player Ana in Players
+  + Folder leaderstats in Players.Ana
+  Coins = 0
+  + IntValue Coins in Players.Ana.leaderstats
+  + Player Bo in Players
+  + Folder leaderstats in Players.Bo
+  Coins = 0
+  + IntValue Coins in Players.Bo.leaderstats
+  + Player Cy in Players
+  + Folder leaderstats in Players.Cy
+  Coins = 0
+  + IntValue Coins in Players.Cy.leaderstats
+  + Player Di in Players
+  + Folder leaderstats in Players.Di
+  Coins = 0
+  + IntValue Coins in Players.Di.leaderstats
+  Players.Ana.leaderstats.Coins = 40
+  Players.Bo.leaderstats.Coins = 12
+  Players.Bo.SpeedPurchases = 1
+  Players.Bo.JumpPurchases = 2
+[1] four joined: an old save, a new save, a load that fails, no save
+  + Humanoid Humanoid in Ana
+  + Part Head at (60, 60, 60) size (4, 1, 2) Medium stone grey in Ana
+  + Model Ana in Workspace
+  shop: upgrades for Ana, speed 0, jump 0
+  + Humanoid Humanoid in Bo
+  + Part Head at (60, 60, 60) size (4, 1, 2) Medium stone grey in Bo
+  + Model Bo in Workspace
+  shop: upgrades for Bo, speed 1, jump 2
+  + Humanoid Humanoid in Cy
+  + Part Head at (60, 60, 60) size (4, 1, 2) Medium stone grey in Cy
+  + Model Cy in Workspace
+  shop: upgrades for Cy, speed 0, jump 0
+  + Humanoid Humanoid in Di
+  + Part Head at (60, 60, 60) size (4, 1, 2) Medium stone grey in Di
+  + Model Di in Workspace
+  shop: upgrades for Di, speed 0, jump 0
+[2] Ana touches the coin, then Bo the same coin
+  (Head touches Coin at 15, 4, -20)
+  - Workspace.Coin
+  Players.Ana.leaderstats.Coins = 41
+  + Sound rbxassetid://127645268874265 in Workspace.Ana.Head
+  plays rbxassetid://127645268874265 in Workspace.Ana.Head
+  debris: Workspace.Ana.Head.Sound in 2 s
+  + Attachment Attachment in Workspace.Terrain
+  + ParticleEmitter ParticleEmitter in Workspace.Terrain.Attachment
+  Workspace.Terrain.Attachment.ParticleEmitter emits 30 (ColorSequence(Color3(245,205,48)), NumberSequence(0:0.5 1:0))
+  debris: Workspace.Terrain.Attachment in 1.5 s
+  (Head touches Coin at 15, 4, -20)
+  tag AnimatedCoin on Coin
+  + Part Coin at (-14, 4, -8) size (0.2, 2.5, 2.5) Bright yellow in Workspace
+  - Workspace.Terrain.Attachment.ParticleEmitter
+  - Workspace.Terrain.Attachment
+[3.5] the new coin is touched by a loose part, an NPC and a part with no parent
+  + Part Loose at (80, 80, 80) size (4, 1, 2) Medium stone grey in Workspace
+  (Loose touches Coin at -14, 4, -8)
+  + Humanoid Humanoid in Npc
+  + Part Hand at (90, 90, 90) size (4, 1, 2) Medium stone grey in Npc
+  + Model Npc in Workspace
+  (Hand touches Coin at -14, 4, -8)
+  (Orphan touches Coin at -14, 4, -8)
+  - Workspace.Ana.Head.Sound
+[4] Bo touches the coin
+  (Head touches Coin at -14, 4, -8)
+  - Workspace.Coin
+  Players.Bo.leaderstats.Coins = 13
+  + Sound rbxassetid://127645268874265 in Workspace.Bo.Head
+  plays rbxassetid://127645268874265 in Workspace.Bo.Head
+  debris: Workspace.Bo.Head.Sound in 2 s
+  + Attachment Attachment in Workspace.Terrain
+  + ParticleEmitter ParticleEmitter in Workspace.Terrain.Attachment
+  Workspace.Terrain.Attachment.ParticleEmitter emits 30 (ColorSequence(Color3(245,205,48)), NumberSequence(0:0.5 1:0))
+  debris: Workspace.Terrain.Attachment in 1.5 s
+  tag AnimatedCoin on RareCoin
+  + Part RareCoin at (-16, 4, 9) size (0.4, 4, 4) Really red in Workspace
+  - Workspace.Terrain.Attachment.ParticleEmitter
+  - Workspace.Terrain.Attachment
+  - Workspace.Bo.Head.Sound
+[6] Di touches the coin
+  (Head touches RareCoin at -16, 4, 9)
+  - Workspace.RareCoin
+  Players.Di.leaderstats.Coins = 5
+  + Sound rbxassetid://127645268874265 in Workspace.Di.Head
+  plays rbxassetid://127645268874265 in Workspace.Di.Head
+  debris: Workspace.Di.Head.Sound in 2 s
+  + Attachment Attachment in Workspace.Terrain
+  + ParticleEmitter ParticleEmitter in Workspace.Terrain.Attachment
+  Workspace.Terrain.Attachment.ParticleEmitter emits 30 (ColorSequence(Color3(255,0,0)), NumberSequence(0:0.5 1:0))
+  debris: Workspace.Terrain.Attachment in 1.5 s
+  tag AnimatedCoin on Coin
+  + Part Coin at (13, 4, -12) size (0.2, 2.5, 2.5) Bright yellow in Workspace
+  - Workspace.Terrain.Attachment.ParticleEmitter
+  - Workspace.Terrain.Attachment
+  - Workspace.Di.Head.Sound
+[8] Ana's character comes back
+  + Humanoid Humanoid in Ana
+  + Part Head at (60, 60, 60) size (4, 1, 2) Medium stone grey in Ana
+  + Model Ana in Workspace
+  shop: upgrades for Ana, speed 0, jump 0
+  (Head touches Coin at 13, 4, -12)
+  - Workspace.Coin
+  Players.Ana.leaderstats.Coins = 42
+  + Sound rbxassetid://127645268874265 in Workspace.Ana.Head
+  plays rbxassetid://127645268874265 in Workspace.Ana.Head
+  debris: Workspace.Ana.Head.Sound in 2 s
+  + Attachment Attachment in Workspace.Terrain
+  + ParticleEmitter ParticleEmitter in Workspace.Terrain.Attachment
+  Workspace.Terrain.Attachment.ParticleEmitter emits 30 (ColorSequence(Color3(245,205,48)), NumberSequence(0:0.5 1:0))
+  debris: Workspace.Terrain.Attachment in 1.5 s
+  tag AnimatedCoin on Coin
+  + Part Coin at (1, 4, -12) size (0.2, 2.5, 2.5) Bright yellow in Workspace
+  - Workspace.Terrain.Attachment.ParticleEmitter
+  - Workspace.Terrain.Attachment
+  - Workspace.Ana.Head.Sound
+  saved PlayerCoinsStore[1] = {JumpPurchases=0, SpeedPurchases=0, coins=42}
+  saved GlobalCoinLeaderboard[1] = 42
+  + TextLabel "#1  Unknown  -  500" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#1  Unknown  -  500" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#2  Cy  -  77" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#2  Cy  -  77" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved GlobalCoinLeaderboard[2] = 13
+  + TextLabel "#3  OldTimer  -  75" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#3  OldTimer  -  75" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved PlayerCoinsStore[3] = {JumpPurchases=0, SpeedPurchases=0, coins=0}
+  + TextLabel "#4  Ana  -  40" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#4  Ana  -  40" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved GlobalCoinLeaderboard[3] = 0
+  + TextLabel "#5  Bo  -  12" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#5  Bo  -  12" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved PlayerCoinsStore[4] = {JumpPurchases=0, SpeedPurchases=0, coins=5}
+  saved GlobalCoinLeaderboard[4] = 5
+[60] a minute: the save and the board
+[61] Cy leaves
+  saved PlayerCoinsStore[3] = {JumpPurchases=0, SpeedPurchases=0, coins=0}
+  saved GlobalCoinLeaderboard[3] = 0
+[62] Cy is gone
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  - Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame.TextLabel
+  saved PlayerCoinsStore[1] = {JumpPurchases=0, SpeedPurchases=0, coins=42}
+  + TextLabel "#1  Unknown  -  500" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#1  Unknown  -  500" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved GlobalCoinLeaderboard[1] = 42
+  + TextLabel "#2  OldTimer  -  75" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#2  OldTimer  -  75" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved PlayerCoinsStore[2] = {JumpPurchases=2, SpeedPurchases=1, coins=13}
+  + TextLabel "#3  Ana  -  42" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#3  Ana  -  42" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved GlobalCoinLeaderboard[2] = 13
+  + TextLabel "#4  Bo  -  13" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#4  Bo  -  13" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved PlayerCoinsStore[4] = {JumpPurchases=0, SpeedPurchases=0, coins=5}
+  + TextLabel "#5  Di  -  5" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#5  Di  -  5" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  saved GlobalCoinLeaderboard[4] = 5
+  + TextLabel "#6  Cy  -  0" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+  + TextLabel "#6  Cy  -  0" in Workspace.LeaderboardBoard.SurfaceGui.ScrollingFrame
+[120] two minutes
+[end] what the stores hold
+  PlayerCoinsStore[1] = {coins=42, JumpPurchases=0, SpeedPurchases=0}
+  PlayerCoinsStore[2] = {coins=13, JumpPurchases=2, SpeedPurchases=1}
+  PlayerCoinsStore[3] = {coins=0, JumpPurchases=0, SpeedPurchases=0}
+  PlayerCoinsStore[4] = {coins=5, JumpPurchases=0, SpeedPurchases=0}
+  GlobalCoinLeaderboard[1] = 42
+  GlobalCoinLeaderboard[2] = 13
+  GlobalCoinLeaderboard[3] = 0
+  GlobalCoinLeaderboard[4] = 5
+  GlobalCoinLeaderboard[900] = 500
+  GlobalCoinLeaderboard[901] = 75

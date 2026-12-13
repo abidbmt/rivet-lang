@@ -1,0 +1,22 @@
+# Luau 0.750 d87dca3, 2026-12-13, commit ca9a6881 of main, 4 cores
+7 full runs, each form one process a level a run
+== bulk, luau -O2: original 98.730 ms
+  rivet-loop 114.614 ms: share 86.1% [82.6, 90.4], short of the original by 13.9 points
+  hand-loop 107.400 ms: share 91.9% [87.8, 97.7], short of the original by 8.1 points
+  rivet-unrolled 102.079 ms: share 96.7% [93.0, 100.8], level, within the noise
+  unrolled-proven 97.889 ms: share 100.9% [95.3, 105.2], level, within the noise
+== short, luau -O2: original 51.909 ms
+  rivet-loop 59.275 ms: share 87.6% [84.9, 91.2], short of the original by 12.4 points
+  hand-loop 55.176 ms: share 94.1% [88.8, 96.9], short of the original by 5.9 points
+  rivet-unrolled 54.413 ms: share 95.4% [92.1, 99.3], short of the original by 4.6 points
+  unrolled-proven 53.166 ms: share 97.6% [94.0, 101.3], level, within the noise
+== bulk, luau -O2 --codegen: original 2.250 ms
+  rivet-loop 21.996 ms: share 10.2% [10.0, 10.7], short of the original by 89.8 points
+  hand-loop 12.435 ms: share 18.1% [17.9, 19.0], short of the original by 81.9 points
+  rivet-unrolled 3.730 ms: share 60.3% [56.9, 63.4], short of the original by 39.7 points
+  unrolled-proven 2.288 ms: share 98.3% [92.7, 102.8], level, within the noise
+== short, luau -O2 --codegen: original 1.764 ms
+  rivet-loop 12.018 ms: share 14.7% [14.1, 15.5], short of the original by 85.3 points
+  hand-loop 6.896 ms: share 25.6% [24.7, 27.0], short of the original by 74.4 points
+  rivet-unrolled 3.099 ms: share 56.9% [54.4, 59.9], short of the original by 43.1 points
+  unrolled-proven 2.292 ms: share 77.0% [73.0, 81.4], short of the original by 23.0 points

@@ -1,0 +1,2 @@
+original.out
+apart: decimal.out
