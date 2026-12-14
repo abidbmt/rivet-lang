@@ -455,7 +455,7 @@ A game can run under Roblox's Server Authority: the server runs every character,
 authority = "server"
 ```
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, and a string must be valid UTF-8 of at most 200 characters. A call that fails a check is dropped. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
@@ -474,9 +474,23 @@ server remote fn wave(player: Player) {
 server remote fn shout(player: Player, text: string) {
     show_text.all("{player.Name}: {text}")
 }
+enum Piece {
+    Wall(height: int)
+    Door(color: Color3)
+    Torch
+}
+struct Plan {
+    name: string?
+    pieces: [Piece]
+}
+@limit(per_second: 1, pieces: 50)
+server remote fn build(player: Player, plan: Plan, pieces: [Piece]) {
+    show_text(player, "{plan.pieces.len() + pieces.len()} pieces")
+}
 client {
     let me = Players.LocalPlayer ?? return
     print(me.Name)
+    build(Plan(name: "Hut", pieces: [.Wall(height: 3), .Torch]), [.Door(color: Color3(1, 0, 0))])
     on UserInputService.InputBegan |input, typing| {
         if not typing {
             place_wall(Vector3(0, 0, 0))
@@ -605,7 +619,7 @@ client {
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs and maps keyed by strings or enums.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1

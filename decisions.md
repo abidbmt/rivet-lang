@@ -1638,6 +1638,49 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     step 12, the towers: the step-11 note named the tests in the inner loop. A list named by a `let` with a list written out, whose name is only ever indexed, set at an index, counted, pushed onto or walked, never gets shorter: once `towers[t]` passed, it passes again while `t` is the same. `towers`, `best` and `nearest` are pushed onto one after another, once each, with values that call nothing, by the same lines that made them: they always have the same length when other code runs, so one test stands for all three. A test counts from the end of the statement that ran it, never one behind `and`, `or`, `??` or a branch. A list passed anywhere, emptied, taken from by `remove`, kept by `retain` or made again counts as one that may get shorter (`tests/cases/list-tested.rivet`). Towers off Roblox, nine runs in turns, with the two entries above and the compares: 5.754 ms a step interpreted against the target's 6.061, 1.947 native against 2.877 (6.28 and 2.16 before).
   undo:    easy: lists.rs, luau.rs tested_place
 
+2026-12-14  A client sends structs, lists, maps and enums with values, and the server checks all of it by its type
+  before:  server remote fn launch(player: Player, design: Design) { ... }
+           -- error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose
+           --        cases hold no values; `design` is Design
+           -- help:  other values over remotes are planned
+           -- so a game split a design into many values by hand, or, in Luau, checked the table itself:
+           if type(design) ~= "table" or (design.name ~= nil and (type(design.name) ~= "string" or not utf8.len(design.name)))
+               or not HULLS[design.hull] or type(design.fittings) ~= "table" or #design.fittings > 7 then return end
+           for i, f in design.fittings do
+               if type(i) ~= "number" or type(f) ~= "table" or not FITTINGS[f[1]] then return end
+               if f[1] == "Sail" and (type(f[2]) ~= "number" or f[2] % 1 ~= 0) then return end
+               if f[1] == "Flag" and (typeof(f[2]) ~= "Color3" or f[2].R ~= f[2].R) then return end
+               -- ... a line for each case, and nothing stops a field nobody reads, a hole or a NaN
+           end
+  after:   enum Fitting {
+               Sail(height: int)
+               Oars(pairs: int)
+               Flag(color: Color3)
+               Lantern
+           }
+           struct Design {
+               name: string?
+               hull: Hull
+               fittings: [Fitting]
+           }
+           @limit(per_second: 1)
+           pub server remote fn launch(player: Player, design: Design) {
+               match check(design, captain.coins) { ... }   -- the game's own rules; the shape is checked already
+           }
+           @limit(per_second: 2, marks: 500)                 -- a list or map value may hold 500 items, not 200
+           server remote fn mark(player: Player, marks: [Mark]) { ... }
+  why:     pains 3, 4 and 11, the highest-ranked with work left that no thread holds: types are checked only in Studio, never in the running game; cases with data; a client can send anything. research/types-and-checks.md ran 18 runtime checkers on a remote's payload and asked for this: walk the declared fields, not the value's keys; refuse holes and NaN; refuse what the type doesn't name. PR 64's packing does all of that by construction: the client's values go as one buffer laid out by the type, and the server's checked reading (luau/wire.rs) bounds every read, checks every value, and drops a buffer that doesn't end where the values do, so a field nobody declared can't even be sent. This change lets that reading take what it already could (structs, lists, maps, optionals) and adds enums with values, both ways: a case's byte, then its values in order; a case with no values comes back as the side's one table for it, so `==` with `.Lantern` holds. A list or map from a client holds at most 200 items, as a string 200 characters (decisions.md 2026-12-14, the string cap, which named `@limit(items: 20)` as the form a list would take): one knob, `@limit(name: n)`, for whatever a value may hold. What a struct or list holds keeps the usual caps; nothing names it. A saved struct is the server's, so a client can't send one; a map is keyed by strings or enums without values, as a client remote's is. Checked on real Roblox (tests/roblox/run.py sends, 21 checks): a design and every case come back; 200 fittings pass and 201 don't; `@limit(marks: 500)` lets 500 in and not 501; a case past the last, a hull past the last, a NaN color, a bad tag, a count past the bytes, a case changed to a longer one, every cut-off buffer, a byte too many and 40,000 random or changed buffers are dropped without an error; through the program a good call runs every arm of the `match` and a cheat's doesn't. Game 15's design is 25 bytes.
+  undo:    easy: check.rs unsendable_from_client, luau/wire.rs Cases and the caps
+
+2026-12-14  Game 15 is Regatta: players draw a boat on their screen, the dock checks it, and it races
+  before:  -- open pains after game 14, by rank: 3 (5th) and 4 (7th) in part, since a server remote took only
+           -- single values; 11 (35th) the same; every pain ranked above them answered, held by a running
+           -- thread (13, 16, 37) or by plan step 13 (24)
+  after:   examples/regatta: 719 lines in seven files; a `Design` with a list of `Fitting`s, cases with values,
+           goes from each player's screen to the server in one call, and three tests on real Roblox play it
+  why:     Track 1 picks the highest-ranked open pain no running thread holds. Drawing a boat is the plainest game where a client must send a whole value, not a few numbers: a hull, a list of parts, each part a case with its own values, and a name that may be missing. The wind changes each race, so a design's speed is a real choice (sails in a gale, oars in a calm), which the tests off Roblox pin down.
+  undo:    easy: examples/regatta
+
 2026-12-14  Server Authority is a game's choice, in its rivet.toml, not every place's default
   before:  $ rivet place examples/harbor --template ~/.cache/rivet/template
            -- every place: Workspace.AuthorityMode = Server, streaming, deferred signals, fixed simulation
