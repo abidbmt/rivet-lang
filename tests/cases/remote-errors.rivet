@@ -56,6 +56,13 @@ server remote fn half(player: Player, name: string) {
 server remote fn empty(player: Player) {
     print(4)
 }
+server remote fn sends_saved(player: Player, progress: Progress, by_number: [int: string]) {
+    print(progress.coins)
+}
+@limit(many: 0, kinds: 5000000)
+server remote fn counted(player: Player, many: [int], kinds: [string: Kind]?) {
+    print(many.len())
+}
 @latest
 server remote fn aim(player: Player, at: Vector3) {
     print(at.X)
@@ -77,4 +84,12 @@ client remote fn too_big(a: CFrame, b: CFrame, c: CFrame, d: CFrame, e: CFrame, 
 @limit(per_second: 2)
 client remote fn limited(height: number) {
     print(height)
+}
+enum Pose {
+    Far(at: CFrame)
+    Near(at: CFrame, turn: number)
+}
+@latest
+client remote fn poses(a: Pose, b: Pose, c: Pose, d: Pose, e: Pose, f: Pose, g: Pose, h: Pose, i: Pose, j: Pose, k: Pose, l: Pose, m: Pose, n: Pose, o: Pose, p: Pose, q: Pose, r: Pose, s: Pose, t: Pose, u: Pose) {
+    print(1)
 }

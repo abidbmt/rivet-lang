@@ -469,6 +469,7 @@ fn write_with(
         side,
         remote_names,
         case_consts,
+        declared_cases: HashMap::new(),
         saved_names,
         storage,
         cols,
@@ -816,6 +817,7 @@ fn write_with(
         let case = &program.enums[*en as usize].cases[*c as usize].name;
         w.line(&format!("local {n} = table.freeze({{\"{case}\"}})"));
     }
+    w.declared_cases = consts.into_iter().collect();
     if !remotes.is_empty() && !testing {
         w.remotes(&remotes);
         w.wire(&remotes);
@@ -1843,6 +1845,9 @@ struct Writer<'a> {
     remote_names: Vec<Option<String>>,
     /// The one table of each case with no values, of an enum with values.
     case_consts: HashMap<(EnumId, u32), String>,
+    /// The cases with no values of enums that hold some, whose one table
+    /// this side declares, by its name.
+    declared_cases: HashMap<(EnumId, u32), String>,
     /// Each saved struct's Luau name, by struct.
     saved_names: Vec<String>,
     /// Where values live: lists kept one list per field, enum values in
@@ -2327,6 +2332,7 @@ impl Writer<'_> {
         let ty = self.p.types.strip_optional(ty);
         match self.p.types.get(ty) {
             Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => 'i',
+            Ty::OwnEnum(e) if self.p.enums[*e as usize].has_data() => 'c',
             Ty::OwnEnum(_) => 'e',
             Ty::String => 's',
             _ => 'v',

@@ -1,0 +1,21 @@
+pub let PANEL = Color3.fromRGB(24, 34, 48)
+pub let LIGHT = Color3.fromRGB(236, 240, 244)
+pub let GOLD = Color3.fromRGB(246, 196, 84)
+pub let GREY = Color3.fromRGB(110, 118, 128)
+pub let WATER = Color3.fromRGB(52, 120, 170)
+pub let SAND = Color3.fromRGB(214, 196, 150)
+pub let PLANK = Color3.fromRGB(150, 110, 70)
+pub let CANVAS = Color3.fromRGB(244, 240, 228)
+pub let BUOY = Color3.fromRGB(230, 80, 60)
+pub let PICKED = Color3.fromRGB(90, 170, 120)
+
+-- The flag colours a player cycles through on their screen.
+pub fn flag_colors() -> [Color3] {
+    [
+        Color3.fromRGB(220, 60, 60),
+        Color3.fromRGB(60, 120, 220),
+        Color3.fromRGB(240, 200, 60),
+        Color3.fromRGB(60, 180, 90),
+        Color3.fromRGB(150, 70, 200),
+    ]
+}
