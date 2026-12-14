@@ -382,15 +382,15 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             };
             ran += 1;
-            // The tests on Roblox are not run here: their task's Luau must
-            // compile, and they are listed as not run.
+            // The tests on Roblox run here on the stand-in server, and their
+            // task's Luau must compile for a real one.
             if let Some((module, _)) = &plan.roblox {
                 let script = std::env::temp_dir().join(format!(
                     "rivet-roblox-tests-{}-{}.luau",
                     std::process::id(),
                     ran
                 ));
-                std::fs::write(&script, rivet::tests::task_script(module, 0)).unwrap();
+                std::fs::write(&script, rivet::tests::task_script(module, 0, true)).unwrap();
                 let check = Command::new(luau_compile())
                     .arg("--null")
                     .arg(&script)
@@ -410,7 +410,11 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
                 None => Vec::new(),
             };
-            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, None);
+            let on = plan
+                .roblox
+                .as_ref()
+                .map(|(module, names)| rivet::standin::run(module, names, &luau_binary()).unwrap());
+            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
             let report = rivet::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
@@ -470,4 +474,50 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
     }
     assert!(ran >= 2, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// The stand-in server gives the answers Roblox gave to the same questions
+/// (`tests/standin/probe.luau`; `python3 tests/standin/check.py` asks Roblox
+/// again and writes them to `probe.roblox`).
+#[test]
+fn the_stand_in_answers_as_roblox_did() {
+    let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
+    let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
+    let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
+    // Where an error was raised names a different file on each side.
+    let answers: Vec<String> = out
+        .lines()
+        .map(|line| match line.split_once(" = ") {
+            Some((q, a)) => {
+                let a = match a.split_once(": ") {
+                    Some((at, rest))
+                        if at.rsplit_once(':').is_some_and(|(_, n)| {
+                            !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+                        }) =>
+                    {
+                        rest
+                    }
+                    _ => a,
+                };
+                format!("{q} = {a}")
+            }
+            None => line.to_string(),
+        })
+        .collect();
+    let differ: Vec<String> = roblox
+        .lines()
+        .zip(
+            answers
+                .iter()
+                .map(String::as_str)
+                .chain(std::iter::repeat("(nothing)")),
+        )
+        .filter(|(r, s)| r != s)
+        .map(|(r, s)| format!("Roblox:   {r}\nstand-in: {s}"))
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the stand-in answers otherwise than Roblox did:\n{}",
+        differ.join("\n")
+    );
 }

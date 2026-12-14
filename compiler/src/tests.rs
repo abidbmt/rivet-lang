@@ -528,6 +528,9 @@ fn run_each(
         };
         let (passed, why) = match result.split_once('\n') {
             None if result == "ok" => (true, String::new()),
+            // A warning Roblox printed after the outcome, such as a data
+            // store's queue, doesn't change it.
+            Some(("ok", _)) => (true, String::new()),
             Some(("expect", why)) => (false, why.to_string()),
             Some(("error", why)) => (false, format!("stopped with an error: {why}")),
             _ => (false, result.clone()),
@@ -754,16 +757,22 @@ pub fn run_on_roblox(
 /// The Luau a task runs for the `i`th test: the game's module as the body of
 /// a function, its first line on the same line as the function's head so
 /// its line numbers stay, then the stand-in server and the runner.
-pub fn task_script(module: &crate::luau::Luau, i: usize) -> String {
+/// On Roblox, the game's packages come as the task's input, on the first
+/// line too; on the stand-in server, they are the tests' copy beside the
+/// task, which is handed its stand-ins for Roblox's globals.
+pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> String {
     let body = module
         .text
         .strip_suffix("return nil\n")
         .unwrap_or(&module.text);
-    // The game's packages come as the task's input, on the first line too.
     let (head, body) = match &module.packages {
-        Some(_) => (
+        Some(_) if on_roblox => (
             "local rivet_packages = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1].Packages; ",
             body.replace("script.Parent.Packages", "rivet_packages"),
+        ),
+        Some(_) => (
+            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ",
+            stand_in_requires(body),
         ),
         None => ("", body.to_string()),
     };
@@ -773,6 +782,23 @@ pub fn task_script(module: &crate::luau::Luau, i: usize) -> String {
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
     )
+}
+
+/// `require(script.Parent.Packages.name)` as the stand-in server finds it:
+/// `rivet_require("./Packages/name")`, the tests' copy beside the task.
+fn stand_in_requires(body: &str) -> String {
+    const FROM: &str = "require(script.Parent.Packages.";
+    let mut out = String::new();
+    let mut rest = body;
+    while let Some(at) = rest.find(FROM) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + FROM.len()..];
+        let end = after.find(')').unwrap_or(after.len());
+        out.push_str(&format!("rivet_require(\"./Packages/{}\")", &after[..end]));
+        rest = &after[(end + 1).min(after.len())..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Uploads `data` as a binary input for the universe's tasks, and gives its
@@ -822,7 +848,7 @@ fn run_task(
     use crate::json::Json;
     const SCOPE: &str = "universe.place.luau-execution-session:write";
     let mut fields = vec![
-        ("script".into(), Json::Str(task_script(module, i))),
+        ("script".into(), Json::Str(task_script(module, i, true))),
         (
             "timeout".into(),
             Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
@@ -913,6 +939,9 @@ fn run_task(
     };
     let (passed, why) = match result.split_once('\n') {
         None if result == "ok" => (true, String::new()),
+        // A warning Roblox printed after the outcome, such as a data
+        // store's queue, doesn't change it.
+        Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
         Some(("error", why)) => (false, format!("stopped with an error: {why}")),
         _ => (false, result.clone()),

@@ -32,6 +32,7 @@ pub mod roblox;
 pub mod runtime;
 pub mod share;
 pub mod source;
+pub mod standin;
 pub mod storage;
 pub mod syntax;
 pub mod tests;
@@ -170,7 +171,10 @@ fn plan_tests_now(
             .filter_map(|(_, d)| d.test.clone())
             .collect();
         let mut module = luau::write_roblox_tests(&program, &storage, file, &header, &on);
-        module.packages = file.packages.as_ref().and_then(|p| p.layout.server.clone());
+        if let Some(p) = &file.packages {
+            module.packages = p.layout.server.clone();
+            module.beside = p.layout.test_files.clone();
+        }
         (module, names)
     });
     Ok(Some(TestPlan {

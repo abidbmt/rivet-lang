@@ -1099,7 +1099,7 @@ fn shown_name(id: User) -> string {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on a Roblox server instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -1133,7 +1133,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a real Roblox server with `rivet test --roblox`, each on a fresh server of the test place, through Open Cloud; without `--roblox` it is listed as `skip`, with the path to what it reaches. There the whole program runs first, as the game does, and its clock is Roblox's. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -1162,12 +1162,10 @@ FAIL  an orb hits hardest up close
 $ rivet test examples/orchard
 ok    a pie takes three apples, two pears and a plum
 ...
-skip  a full basket takes no more
-      runs on Roblox, with --roblox: it reaches the tag struct `Tree` at picking.rivet:56, by way of `ripe_tree`
-skip  a trade moves the fruit and the coins once, however often it is accepted
-      runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+ok    a full basket takes no more
+ok    a trade moves the fruit and the coins once, however often it is accepted
 ...
-12 tests: 5 passed, 0 failed, 7 on Roblox not run
+12 tests: 12 passed, 0 failed
 
 $ rivet test examples/orchard --roblox
 ok    a pie takes three apples, two pears and a plum
@@ -1176,6 +1174,11 @@ ok    a full basket takes no more, on Roblox
 ok    a trade moves the fruit and the coins once, however often it is accepted, on Roblox
 ...
 12 tests: 12 passed, 0 failed
+
+$ rivet test examples/pads
+skip  a pad counts each touch
+      runs on Roblox, with --roblox: the stand-in server never fires `Part.Touched`: Roblox fires it on its own, at pads.rivet:3
+1 test: 0 passed, 0 failed, 1 on Roblox not run
 ```
 
 `--coverage` adds the lines no test ran, among every function a test could call:

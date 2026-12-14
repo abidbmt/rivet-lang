@@ -1,6 +1,5 @@
 ok    a generic package function and type
 ok    a package from pesde
 ok    a Rivet package with packages of its own
-skip  every package on a real server
-      runs on Roblox, with --roblox: it reaches a new `Part` at main.rivet:37
-4 tests: 3 passed, 0 failed, 1 on Roblox not run
+ok    every package on a real server
+4 tests: 4 passed, 0 failed
