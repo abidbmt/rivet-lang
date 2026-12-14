@@ -189,12 +189,22 @@ impl Server {
             return None;
         }
         self.flush();
-        let result = match method.as_str() {
+        if method == "shutdown" {
+            self.shutdown = true;
+        }
+        // A game's Luau packages add to Roblox's API: every answer about
+        // its files reads them.
+        let uri = params
+            .at("textDocument.uri")
+            .str()
+            .unwrap_or("")
+            .to_string();
+        let packages = self
+            .find(&uri)
+            .and_then(|(_, a, _)| a.file.packages.clone());
+        let result = crate::roblox::with(packages.as_deref(), || match method.as_str() {
             "initialize" => Ok(capabilities()),
-            "shutdown" => {
-                self.shutdown = true;
-                Ok(Json::Null)
-            }
+            "shutdown" => Ok(Json::Null),
             "textDocument/semanticTokens/full" => self.semantic_tokens(params),
             "textDocument/definition" => self.definition(params),
             "textDocument/references" => self.references(params),
@@ -203,21 +213,22 @@ impl Server {
             "textDocument/completion" => self.completion(params),
             "textDocument/hover" => self.hover(params),
             "textDocument/formatting" => self.formatting(params),
-            _ => {
-                send(obj![
-                    ("jsonrpc", "2.0"),
-                    ("id", id),
-                    (
-                        "error",
-                        obj![
-                            ("code", Json::Num(-32601.0)),
-                            ("message", format!("rivet lsp has no `{method}`"))
-                        ]
-                    ),
-                ]);
-                return None;
-            }
-        };
+            _ => Err(Failed(String::new())),
+        });
+        if matches!(&result, Err(Failed(m)) if m.is_empty()) {
+            send(obj![
+                ("jsonrpc", "2.0"),
+                ("id", id),
+                (
+                    "error",
+                    obj![
+                        ("code", Json::Num(-32601.0)),
+                        ("message", format!("rivet lsp has no `{method}`"))
+                    ]
+                ),
+            ]);
+            return None;
+        }
         match result {
             Ok(r) => send(obj![("jsonrpc", "2.0"), ("id", id), ("result", r)]),
             Err(Failed(msg)) => send(obj![
@@ -333,7 +344,8 @@ impl Server {
         let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
         match self.load(key, None) {
             Ok((file, uris)) => {
-                let a = analysis::analyze(file, None);
+                let packages = file.packages.clone();
+                let a = crate::roblox::with(packages.as_deref(), || analysis::analyze(file, None));
                 for d in &a.diags {
                     let part = a.part_of(d.span.start);
                     let base = a.file.parts[part].start;

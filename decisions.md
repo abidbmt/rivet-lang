@@ -1375,6 +1375,50 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the distance behind every suggestion counted a swap as two changes, too far for a four-letter name. Optimal string alignment counts it once; tag-errors gained a suggestion it lacked.
   undo:    easy: check.rs edit_distance
 
+2026-12-14  `rivet add`: one command puts a package in a game, from Wally's registry, a folder or git
+  before:  # wally.toml
+           [dependencies]
+           AStar = "daemon6109/astar-pathfinding@1.1.8"
+           $ wally install                 -- then a Rojo project that maps Packages into the place
+  after:   $ rivet add examples/hedge daemon6109/astar-pathfinding as astar
+           fetching daemon6109/astar-pathfinding@1.1.8
+           added astar = "daemon6109/astar-pathfinding@1.1.8" to rivet.toml
+           daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(), ...
+           $ rivet add examples/hedge ../shapes          -- a Rivet package: a folder with lib.rivet
+           $ rivet remove examples/hedge shapes
+  why:     step 10 and pain 34. Wally's registry, not a new one: it is where the packages are, and the research (research/editors-packages-runtimes.md, packages) found it the only one of three managers that installed the four real projects' dependencies here (photobooth's only with its lockfile). Rivet reads its index repository and its API itself (`Wally-Version: 0.3.2`, its newest stable release on 2026-12-14), through the system's `curl` like `rivet publish`, so the machine's certificates and proxy work, where ember failed on this proxy. `rivet.toml` names each package by the name the code gives it; `rivet.lock` holds each exact version and a BLAKE3 hash of its ZIP file, which a later download must match; `packages/` holds the files, and a game commits them, so a build or `rivet test` never needs the network (game 13 does). The place gets `Packages` beside the game's modules, laid out as Wally lays it out, so a package's own requires, Roblox's or string ones, find its dependencies unchanged; tests off Roblox get the same tree as files. A Rivet package is copied from a folder, or fetched with git at a commit the lock keeps. Checked against the real registry, 2026-12-14: daemon6109/astar-pathfinding 1.1.8 (game 13) and sleitnick/component 2.4.10 with its four dependencies; `tests/packages.rs` covers the rest against a stand-in registry. pesde's registry, Rivet packages that use packages, and two versions of one Rivet package are left for later (state.md, Start now).
+  undo:    medium: compiler/src/packages/, project.rs build, main.rs add/remove
+
+2026-12-14  Versions: one per line of versions, side by side across lines, and the lock's version stays while it fits
+  before:  -- Wally, photobooth: trove `1.5.1` and `=1.5.1`
+           All possible candidates for package sleitnick/trove@=1.5.1 (Shared) conflicted with other packages
+           -- ember, avalog: Squash `^2.5.0` and `>=4.1.0`
+           Dependency conflict in the roblox tree
+  after:   -- trove 1.5.1 meets `1.5.1` and `=1.5.1`: one copy
+           -- Squash 2.5.0 for avalog, 4.1.0 for model-squash: two copies, each package finds its own
+  why:     the research's two failures, at their source. Requirements are grouped by the line of versions they fall in (`1.x`, `0.2.x`, `0.0.3`: what a caret takes); one line gets the newest version that meets every requirement on it, and requirements on two lines get one version each, in `packages/_Index/scope_name@version`, which is how Wally keeps two. A requirement that no version meets beside the others in its line gets its own version too, rather than failing. A version in the lock is kept while it still meets its line, so `rivet add` of one package never moves another. `semver.rs` and its unit tests (two lines side by side, one version that fits both, a locked version stays), and `tests/packages.rs` (vec 0.1.4 beside 1.2.0, a newer release doesn't move a locked game).
+  undo:    easy: packages/mod.rs resolve
+
+2026-12-14  A Luau package is used whole, typed from its own annotations, and read like Rivet
+  before:  local AStar = require(ReplicatedStorage.Packages.AStar)
+           local grid = AStar.Grid({ width = 13, height = 13, blockProbability = 0 })
+           local node = grid:getNode(x, y)
+           if node then node.walkable = false end
+           local path = AStar.AStar({ grid = grid }):findPath(1, 1, 13, 13)
+  after:   use astar
+           let grid = astar.Grid(width: 13, height: 13, blockProbability: 0)
+           let node = grid.getNode(x, y) ?? continue
+           node.walkable = false
+           let path = astar.AStar(grid: grid).findPath(1, 1, 13, 13) ?? return cells
+  why:     `use astar` alone, then `astar.name`, as a library such as `math` is: a package's names never mix with the game's, and each file says what it uses (`use astar.{Grid}` is an error that says so). Its types are read from the package's own Luau type annotations, through its requires, so a wrong call is a compile error, hard limit 3, where Luau would find it at run time: a function, its values and what it gives, a table type with methods (a first value named `self`) is a type with methods, a field can be set, `T?` and `{T}` and `{[K]: V}` are Rivet's optional, list and map. A value with no annotation is `any`; what Rivet can't read yet (a generic function, an intersection, a table of its own) is left out, and `rivet add` lists it with why, as Signal's `new` is (Start now: generic package functions). A function whose one value is a table of fields takes them named, as Rivet makes a struct, and a type of fields alone is made the same way (`vec.Vec(x: 1, y: 2)`): the Luau convention of a props table reads as Rivet's own form. A method is called with `.`, as Roblox's are. The optimizer treats every package call as able to change anything, and never shares a read of a package's field.
+  undo:    medium: packages/luau.rs, check.rs import and fields_call, roblox.rs with
+
+2026-12-14  A package's table is typed `{any}` in the Luau
+  before:  local grid: astar.Grid = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  after:   local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  why:     the typed locals of step 12 wrote a Roblox data type's name; a package's type has a name only Rivet knows (`astar` is a value in the Luau), and `{any}` still tells native code it holds a table.
+  undo:    easy: luau.rs luau_type
+
 2026-12-14  Roblox's methods typed as its docs describe them: `NextInteger` an int, `LoadAnimation` never nil, `Clone` its class
   before:  let pad = list[random.NextInteger(1, list.len())]   -- error: a list's place is an int, and this is number
            let open_track = animator.LoadAnimation(model.chestOpen) ?? return

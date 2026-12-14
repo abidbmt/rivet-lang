@@ -1100,6 +1100,12 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Optional(t) => format!("{}?", api_ty(t)),
         ApiType::List(t) => format!("[{}]", api_ty(t)),
         ApiType::Tuple(ts) => format!("({})", ts.iter().map(api_ty).collect::<Vec<_>>().join(", ")),
+        ApiType::Map(k, v) => format!("[{}: {}]", api_ty(k), api_ty(v)),
+        ApiType::Fn(ps, r) => format!(
+            "fn({}) -> {}",
+            ps.iter().map(api_ty).collect::<Vec<_>>().join(", "),
+            api_ty(r)
+        ),
         ApiType::Event(ps) => format!(
             "event({})",
             ps.iter().map(api_ty).collect::<Vec<_>>().join(", ")

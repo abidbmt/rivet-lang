@@ -80,8 +80,26 @@ fn quoted(s: &str) -> String {
 /// Sends one request. `to`, when given, takes what comes back in place of
 /// the answer's body, for a download.
 pub fn send(method: &str, url: &str, body: &Body, to: Option<&Path>) -> Result<Answer, String> {
+    send_with(method, url, &[], body, to)
+}
+
+/// `send`, with headers of its own, such as the `Wally-Version` that
+/// Wally's registry asks for (`packages`).
+pub fn send_with(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &Body,
+    to: Option<&Path>,
+) -> Result<Answer, String> {
     // The config goes to curl's standard input: the key, and the headers.
     let mut config = String::new();
+    for (name, value) in headers {
+        config.push_str(&format!(
+            "header = {}\n",
+            quoted(&format!("{name}: {value}"))
+        ));
+    }
     if let Ok(key) = std::env::var("ROBLOX_API_KEY") {
         let key = key.trim();
         // A key is sent only to Open Cloud, never to the addresses it hands

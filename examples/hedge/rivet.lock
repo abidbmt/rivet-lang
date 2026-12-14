@@ -1,0 +1,10 @@
+# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.
+
+[game]
+astar = "daemon6109/astar-pathfinding@1.1.8"
+
+[[luau]]
+name = "daemon6109/astar-pathfinding"
+version = "1.1.8"
+realm = "shared"
+blake3 = "c5e4474696d71de8f5ff0fed2f98b567cc30603c9eb0fde726f45ad444e763a1"

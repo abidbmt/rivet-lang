@@ -34,6 +34,9 @@ pub struct Luau {
     /// The Luau line each Rivet function, handler, timer, `spawn` block and
     /// remote starts on, with its Rivet name, so a profile names them.
     pub functions: Vec<(u32, String)>,
+    /// Files that go beside the module when it runs off Roblox, by their
+    /// path from its folder: the tests' copy of the game's Luau packages.
+    pub beside: Vec<(String, String)>,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -470,6 +473,17 @@ fn write_with(
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
     }
+    // Each Luau package this side calls, from the side's own `Packages`
+    // folder; off Roblox, the tests' copy of it beside their module.
+    for alias in packages_used(program, &used) {
+        if testing {
+            w.line(&format!("local {alias} = require(\"./Packages/{alias}\")"));
+        } else {
+            w.line(&format!(
+                "local {alias} = require(script.Parent.Packages.{alias})"
+            ));
+        }
+    }
     let past_end = used
         .iter()
         .any(|&e| matches!(program.expr(e).kind, TExprKind::ListIndex(..)))
@@ -829,6 +843,7 @@ fn write_with(
             roblox: false,
             tests,
             functions: w.functions,
+            beside: Vec::new(),
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -885,6 +900,7 @@ fn write_with(
         roblox: uses_roblox(program) || side == Side::Client,
         tests: Vec::new(),
         functions: w.functions,
+        beside: Vec::new(),
     }
 }
 
@@ -1330,6 +1346,27 @@ fn services(p: &Program, used: &[TExprId]) -> Vec<String> {
             && !seen.contains(s)
         {
             seen.push(s.clone());
+        }
+    }
+    seen
+}
+
+/// The Luau packages a side's code calls, by the game's names for them, in
+/// the order first called.
+pub fn packages_used(p: &Program, used: &[TExprId]) -> Vec<String> {
+    let api = crate::roblox::api();
+    let mut seen = Vec::new();
+    for &e in used {
+        if let TExprKind::Static(path, _) | TExprKind::Global(path) = &p.expr(e).kind {
+            let lib = path.split('.').next().unwrap();
+            if api
+                .library_index
+                .get(lib)
+                .is_some_and(|&l| api.libraries[l].package)
+                && !seen.iter().any(|s: &String| s == lib)
+            {
+                seen.push(lib.to_string());
+            }
         }
     }
     seen
@@ -3773,9 +3810,13 @@ impl Writer<'_> {
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
             Ty::Data(d) => {
-                let name = &crate::roblox::api().datatypes[*d as usize].name;
+                let data = &crate::roblox::api().datatypes[*d as usize];
+                let name = &data.name;
                 // Roblox's Vector3 is Luau's vector, the one name both sides know.
-                if name == "Vector3" {
+                if data.package {
+                    // A package's table: its name is a value in the Luau, not a type.
+                    "{any}".into()
+                } else if name == "Vector3" {
                     "vector".into()
                 } else {
                     name.clone()

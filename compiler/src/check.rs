@@ -8,7 +8,7 @@
 //! wants, when the place says one, so `.Neon` knows its enum and `[:]` its
 //! map.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::diag::Diagnostic;
 use crate::names::{Names, Recv, Sym, Want as Wanted};
@@ -59,6 +59,7 @@ pub fn check_names(
         tops: vec![HashMap::new(); modules],
         top_scopes: vec![HashMap::new(); modules],
         declared: vec![HashMap::new(); modules],
+        pkg_uses: vec![HashSet::new(); modules],
         game_names: HashMap::new(),
         in_defaults: false,
         turned_away: Vec::new(),
@@ -220,6 +221,8 @@ struct Checker<'a> {
     type_params: HashMap<String, TypeId>,
     /// What each name means, for the editor.
     names: Names,
+    /// The Luau packages each module brings in with `use astar`.
+    pkg_uses: Vec<HashSet<String>>,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -498,8 +501,31 @@ impl<'a> Checker<'a> {
             self.error(mods[0].span, "`use` takes no words before it");
         }
         let module: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
-        let module = module.join(".");
         let path_span = path[0].span.to(path[path.len() - 1].span);
+        // `use astar`: a Luau package, a library of this file from here on.
+        if let Some(&l) = api().library_index.get(module[0])
+            && api().libraries[l].package
+            && self.parts[self.cur].root.is_empty()
+        {
+            let alias = module[0].to_string();
+            match kind {
+                tree::UseKind::Plain if module.len() == 1 => {
+                    self.pkg_uses[self.cur].insert(alias);
+                }
+                _ if stage == Stage::Values => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            path_span,
+                            format!("`{alias}` is a Luau package, used whole"),
+                        )
+                        .help(format!("write `use {alias}`, then `{alias}.name`")),
+                    );
+                }
+                _ => {}
+            }
+            return;
+        }
+        let module = format!("{}{}", self.parts[self.cur].root, module.join("."));
         let tree::UseKind::Names(names) = kind else {
             if stage == Stage::Values {
                 let d = Diagnostic::new(
@@ -781,7 +807,17 @@ impl<'a> Checker<'a> {
         let elsewhere = (0..self.declared.len())
             .find(|&m| m != self.cur && self.declared[m].contains_key(name));
         let a_let = self.declared.iter().any(|d| d.contains_key(name));
-        if self.in_defaults && a_let {
+        let package = api
+            .library_index
+            .get(name)
+            .is_some_and(|&l| api.libraries[l].package);
+        if package {
+            d = Diagnostic::new(
+                span,
+                format!("`{name}` is a package of this game, not used here"),
+            )
+            .help(format!("write `use {name}` at the top of this file"));
+        } else if self.in_defaults && a_let {
             d = d.help("a field's default is worked out before any `let`: write the value itself");
         } else if let Some(m) = elsewhere {
             let module = &self.parts[m].module;
@@ -924,6 +960,29 @@ impl<'a> Checker<'a> {
                         .chain(self.top.keys().map(String::as_str)),
                 );
                 let mut d = Diagnostic::new(span, format!("no type `{name}`"));
+                if let Some(near) = near {
+                    d = d.help(format!("did you mean `{near}`?"));
+                }
+                self.diags.push(d);
+                ERROR
+            }
+            [pkg, name]
+                if self.pkg_uses[self.cur].contains(*pkg)
+                    && api.datatype_index.contains_key(&format!("{pkg}.{name}")) =>
+            {
+                let d = api.datatype_index[&format!("{pkg}.{name}")];
+                self.p.types.add(Ty::Data(d as u32))
+            }
+            [pkg, name] if self.pkg_uses[self.cur].contains(*pkg) => {
+                let prefix = format!("{pkg}.");
+                let near = Self::nearest(
+                    name,
+                    api.datatypes
+                        .iter()
+                        .filter_map(|d| d.name.strip_prefix(&prefix)),
+                );
+                let mut d =
+                    Diagnostic::new(span, format!("the package `{pkg}` has no type `{name}`"));
                 if let Some(near) = near {
                     d = d.help(format!("did you mean `{near}`?"));
                 }
@@ -2666,6 +2725,13 @@ impl<'a> Checker<'a> {
                             }
                         }
                     }
+                    Ty::Data(d) if api().datatypes[d as usize].settable.contains(&field.text) => {
+                        let ty = self
+                            .p
+                            .types
+                            .from_api(&api().datatypes[d as usize].fields[&field.text]);
+                        (Place::Field(o, field.text.clone()), ty)
+                    }
                     Ty::Optional(_) => {
                         let msg = format!(
                             "this may be nil ({}), so it has no `{}` to set yet",
@@ -3726,6 +3792,13 @@ impl<'a> Checker<'a> {
             let ty = self.p.types.from_api(t);
             return self.p.add(TExprKind::Global(name.to_string()), ty, span);
         }
+        if api
+            .library_index
+            .get(name)
+            .is_some_and(|&l| api.libraries[l].package && !self.pkg_uses[self.cur].contains(name))
+        {
+            return self.unknown_name(name, span);
+        }
         if api.library_index.contains_key(name)
             || api.datatype_index.contains_key(name)
             || name == "Enum"
@@ -3754,7 +3827,9 @@ impl<'a> Checker<'a> {
                 if n == "Enum" {
                     Some(Space::Enums)
                 } else if let Some(&l) = api.library_index.get(n.as_str()) {
-                    Some(Space::Library(l))
+                    // A package's library is the file's only after `use`.
+                    (!api.libraries[l].package || self.pkg_uses[self.cur].contains(n))
+                        .then_some(Space::Library(l))
                 } else {
                     api.datatype_index
                         .get(n.as_str())
@@ -4931,10 +5006,21 @@ impl<'a> Checker<'a> {
                             .filter(|(n, _)| *n == method.text)
                             .map(|(_, s)| s)
                             .collect();
+                        let path = format!("{}.{}", lib.name, method.text);
                         if forms.is_empty() {
+                            // A package's type of fields alone is made with them named.
+                            if let Some(&d) = api.datatype_index.get(&path)
+                                && lib.package
+                                && api.datatypes[d].package
+                                && api.datatypes[d].methods.is_empty()
+                            {
+                                return self.fields_table(&path, d, args, span);
+                            }
                             return self.field(*obj, method, span);
                         }
-                        let path = format!("{}.{}", lib.name, method.text);
+                        if let Some(made) = self.fields_call(&path, &forms, args, span) {
+                            return made;
+                        }
                         let (args, mut ret) = self.sig_args(&path, &forms, args, span);
                         if ret == NUMBER && self.whole_math(&path, &args) {
                             ret = INT;
@@ -5367,6 +5453,101 @@ impl<'a> Checker<'a> {
             r => self.p.types.from_api(r),
         };
         (out, ret)
+    }
+
+    /// A package's function that takes one table of fields, called with the
+    /// fields named: `astar.Grid(width: 16, height: 16)` is
+    /// `astar.Grid({width = 16, height = 16})`. A field the table's type marks
+    /// optional can be left out.
+    fn fields_call(
+        &mut self,
+        path: &str,
+        forms: &[&Sig],
+        args: &[Arg],
+        span: Span,
+    ) -> Option<TExprId> {
+        let api = api();
+        let [sig] = forms else { return None };
+        let [param] = sig.params.as_slice() else {
+            return None;
+        };
+        let roblox::ApiType::Named(tname) = &param.ty else {
+            return None;
+        };
+        let &d = api.datatype_index.get(tname)?;
+        let dt = &api.datatypes[d];
+        if !dt.package
+            || !dt.methods.is_empty()
+            || args.is_empty()
+            || args.iter().any(|a| a.name.is_none())
+        {
+            return None;
+        }
+        let table = self.fields_table(path, d, args, span);
+        let ret = self.p.types.from_api(&sig.ret);
+        Some(
+            self.p
+                .add(TExprKind::Static(path.to_string(), vec![table]), ret, span),
+        )
+    }
+
+    /// A table of a package's type that holds fields alone, made with its
+    /// fields named: `vec.Vec(x: 1, y: 2)` is `{x = 1, y = 2}`.
+    fn fields_table(&mut self, path: &str, d: usize, args: &[Arg], span: Span) -> TExprId {
+        let api = api();
+        let dt = &api.datatypes[d];
+        let mut given = Vec::new();
+        let mut seen = HashSet::new();
+        for a in args {
+            let Some(n) = a.name.as_ref() else {
+                self.error(
+                    self.tree.expr(a.value).span,
+                    format!("`{path}` takes its fields by name"),
+                );
+                self.expr(a.value, None);
+                continue;
+            };
+            if !seen.insert(n.text.clone()) {
+                self.error(n.span, format!("`{}` is given twice", n.text));
+                continue;
+            }
+            match dt.fields.get(&n.text) {
+                Some(t) => {
+                    let want = self.p.types.from_api(t);
+                    let v = self.expr_to(a.value, want);
+                    let key = self
+                        .p
+                        .add(TExprKind::String(n.text.clone()), STRING, n.span);
+                    given.push((key, v));
+                }
+                None => {
+                    let near = Self::nearest(&n.text, dt.fields.keys().map(String::as_str));
+                    let mut diag =
+                        Diagnostic::new(n.span, format!("`{path}` takes no field `{}`", n.text));
+                    if let Some(near) = near {
+                        diag = diag.help(format!("did you mean `{near}`?"));
+                    }
+                    self.diags.push(diag);
+                    self.expr(a.value, None);
+                }
+            }
+        }
+        let mut missing: Vec<&String> = dt
+            .fields
+            .iter()
+            .filter(|(f, t)| {
+                !seen.contains(*f)
+                    && !matches!(t, roblox::ApiType::Optional(_) | roblox::ApiType::Any)
+            })
+            .map(|(f, _)| f)
+            .collect();
+        missing.sort();
+        if !missing.is_empty() {
+            let list: Vec<String> = missing.iter().map(|m| format!("`{m}`")).collect();
+            self.error(span, format!("`{path}` needs {}", list.join(", ")));
+        }
+        let table_ty = self.p.types.add(Ty::Data(d as u32));
+        self.p.add(TExprKind::NewMap(given), table_ty, span)
     }
 
     /// `object.Name(args)`.

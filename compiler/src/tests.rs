@@ -28,6 +28,14 @@ pub struct Reach {
 /// Luau's own libraries, which its runtime has off Roblox too. A Vector3 is
 /// Luau's vector, made through a stand-in of `Vector3.new`, and `task` runs on
 /// the test's own clock, which `os.clock` and `os.time` read (`runtime::TESTS`).
+/// Whether a dotted name is a Luau package's.
+fn is_package(path: &str) -> bool {
+    let api = crate::roblox::api();
+    api.library_index
+        .get(path.split('.').next().unwrap())
+        .is_some_and(|&l| api.libraries[l].package)
+}
+
 const OFF_ROBLOX: &[&str] = &[
     "math.",
     "string.",
@@ -267,6 +275,10 @@ impl Walk<'_> {
         let x = self.p.expr(e);
         let span = x.span;
         match &x.kind {
+            // A Luau package runs off Roblox too, from the tests' own copy.
+            TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
+            TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package) =>
+                {}
             // `math.pi` and `math.huge` are Luau's own.
             TExprKind::Global(name) if !name.starts_with("math.") => {
                 return self.stop(format!("`{name}`"), span);
@@ -384,6 +396,11 @@ pub fn run_counting(
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("tests.luau");
+    for (rel, text) in &module.beside {
+        let path = dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    }
     let result = std::fs::write(&file, &module.text)
         .map_err(|e| e.to_string())
         .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
