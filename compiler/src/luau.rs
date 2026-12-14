@@ -102,6 +102,17 @@ pub fn has_client(program: &Program) -> bool {
 /// Whether a top-level statement is written into this side's module, or
 /// with `tests`, into the tests' module: only what the tests reach.
 fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
+    // The game, with its tests on Roblox.
+    if let Some(r) = tests
+        && r.on_roblox
+    {
+        if let TStmt::Fn { f, .. } = s
+            && p.fns[*f as usize].test.is_some()
+        {
+            return r.roblox.iter().any(|(g, _)| g == f);
+        }
+        return belongs(p, s, side, None);
+    }
     if let Some(r) = tests {
         return match s {
             TStmt::Fn { f, .. } => r.fns[*f as usize],
@@ -147,6 +158,19 @@ pub fn write_side(
 /// The module `rivet test` runs off Roblox: the tests, what they reach, and
 /// a runner that runs the test its first value names, or lists them all.
 pub fn write_tests(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    reach: &Reach,
+) -> Luau {
+    write_module(program, storage, file, header, Side::Server, Some(reach))
+}
+
+/// The game's server module with its tests on Roblox, for a Luau execution
+/// task: it gives back the tests, and a test player given to Roblox is its
+/// stand-in Instance (`runtime::PLAY`).
+pub fn write_roblox_tests(
     program: &Program,
     storage: &Storage,
     file: &SourceFile,
@@ -260,7 +284,7 @@ fn write_with(
     spill: &Spill,
     tests: Option<&Reach>,
 ) -> Luau {
-    let testing = tests.is_some();
+    let testing = tests.is_some_and(|r| !r.on_roblox);
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
@@ -440,6 +464,7 @@ fn write_with(
         row_each: false,
         spilled: spill.locals.clone(),
         testing,
+        play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
         analysis: None,
         fresh: HashSet::new(),
@@ -448,6 +473,7 @@ fn write_with(
         slot_params: HashMap::new(),
         unchecked: HashSet::new(),
         taken,
+        frames: Vec::new(),
         functions: Vec::new(),
         native: native_fns(program),
     };
@@ -468,7 +494,10 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        w.lines(crate::runtime::EXPECT);
         w.lines(crate::runtime::TESTS);
+    } else if w.play {
+        w.lines(crate::runtime::EXPECT);
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -491,17 +520,33 @@ fn write_with(
     if past_end {
         w.lines(crate::runtime::PAST_END);
     }
+    let defer = uses_defer(program, &body);
+    if defer {
+        w.lines(crate::runtime::DEFER);
+    }
     // Every thread this side starts reports a stop with its Rivet lines.
     let threads = !testing && uses_threads(program, &body, side);
     if threads {
         let line = w.text.lines().count() + 3;
-        w.lines(&crate::runtime::THREADS.replace("RIVET_LINE", &line.to_string()));
+        w.lines(&crate::runtime::threads(defer).replace("RIVET_LINE", &line.to_string()));
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
     }
     if used.iter().any(|&e| whole_call(program, e)) {
         w.lines(crate::runtime::WHOLE);
+    }
+    if used
+        .iter()
+        .any(|&e| matches!(program.expr(e).kind, TExprKind::ListRemove(..)))
+    {
+        w.lines(crate::runtime::LIST_REMOVE);
+    }
+    if used
+        .iter()
+        .any(|&e| matches!(program.expr(e).kind, TExprKind::MapLen(_)))
+    {
+        w.lines(crate::runtime::MAP_LEN);
     }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
@@ -582,7 +627,7 @@ fn write_with(
     }
     w.followed = followed.clone();
     if uses_until(program, &body) || !followed.is_empty() {
-        w.lines(crate::runtime::UNTIL);
+        w.lines(&crate::runtime::until(defer && threads));
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -837,9 +882,9 @@ fn write_with(
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
         // Progress.loaded` hears each of them.
-        let kinds: Vec<&str> = saved
+        let kinds: Vec<String> = saved
             .iter()
-            .map(|&s| w.saved_names[s as usize].as_str())
+            .map(|&s| w.saved_names[s as usize].clone())
             .collect();
         // Each product, by its id: the saved struct that records its
         // purchases, its name, and its function.
@@ -865,6 +910,11 @@ fn write_with(
                 ))
             })
             .collect();
+        if w.play {
+            // A test player's join waits for these to load.
+            let line = format!("rivet_play.kinds = {{{}}}", kinds.join(", "));
+            w.line(&line);
+        }
         if products.is_empty() {
             w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
         } else {
@@ -875,8 +925,32 @@ fn write_with(
             ));
         }
     }
-    // A ModuleScript must give exactly one value.
-    w.line("return nil");
+    if w.play {
+        // The tests on Roblox, for the task to run one of.
+        let tests: Vec<(&str, String)> = body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Fn { f, .. } => program.fns[*f as usize]
+                    .test
+                    .as_deref()
+                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                _ => None,
+            })
+            .collect();
+        w.line("return {");
+        w.indent += 1;
+        for (name, f) in tests {
+            let mut n = String::new();
+            string(&mut n, name);
+            w.line(&format!("{{{n}, {f}}},"));
+        }
+        w.indent -= 1;
+        w.line("}");
+    } else {
+        // A ModuleScript must give exactly one value.
+        w.line("return nil");
+    }
     let mut text = w.text;
     if threads {
         text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
@@ -974,6 +1048,20 @@ fn uses_until(p: &Program, body: &Block) -> bool {
     })
 }
 
+/// Whether a side's code says `defer` anywhere, in its top level or a
+/// function it declares.
+fn uses_defer(p: &Program, body: &Block) -> bool {
+    let mut blocks = crate::effects::blocks_within(p, body);
+    for s in &body.stmts {
+        if let TStmt::Fn { f, .. } = s {
+            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
+        }
+    }
+    blocks
+        .iter()
+        .any(|b| b.stmts.iter().any(|s| matches!(s, TStmt::Defer { .. })))
+}
+
 /// Whether a block writes a list's place, `list[i] = v`.
 fn has_list_write(p: &Program, b: &Block) -> bool {
     let mut found = false;
@@ -990,7 +1078,8 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => walk(p, body, found),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => walk(p, body, found),
                 TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, found),
                 _ => {}
             }
@@ -1226,9 +1315,10 @@ fn uses_roblox(p: &Program) -> bool {
 fn has_roblox_stmt(b: &Block) -> bool {
     b.stmts.iter().any(|s| match s {
         TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } | TStmt::Client { .. } => true,
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
-            has_roblox_stmt(body)
-        }
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => has_roblox_stmt(body),
         _ => false,
     })
 }
@@ -1469,6 +1559,9 @@ struct Writer<'a> {
     spilled: HashSet<LocalId>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
+    /// player is a table, so one given to Roblox is its stand-in Instance.
+    play: bool,
     /// What `Luau::functions` holds, as it is written.
     functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
@@ -1495,6 +1588,21 @@ struct Writer<'a> {
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
+    /// The blocks being written, innermost last, with the `defer`s each has
+    /// reached so far, and where a function or a loop begins.
+    frames: Vec<Frame>,
+}
+
+/// A block being written, for `defer`: a jump out of it runs what it
+/// deferred.
+enum Frame {
+    /// A function's body begins: `return` leaves the blocks up to here.
+    Function,
+    /// A loop's body begins: `break` and `continue` leave the blocks up to
+    /// here.
+    Loop,
+    /// A block, with the local of each `defer` it has reached, in order.
+    Block(Vec<String>),
 }
 
 impl Writer<'_> {
@@ -1824,6 +1932,10 @@ impl Writer<'_> {
                 let name = &api.enums[*e as usize].name;
                 format!("typeof({v}) == \"EnumItem\" and {v}.EnumType == Enum.{name}")
             }
+            // In a test on Roblox, a player is its stand-in.
+            Ty::Class(c) if self.play && api.classes[*c as usize].name == "Player" => {
+                format!("rivet_play.is_player({v})")
+            }
             Ty::Class(c) => {
                 let name = &api.classes[*c as usize].name;
                 format!("typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\")")
@@ -1905,9 +2017,27 @@ impl Writer<'_> {
         for _ in 0..self.indent {
             self.text.push('\t');
         }
+        // A statement that starts with `(`, such as `(x or error(...)).f =
+        // v`, would read as a call of the line before, so a `;` ends that
+        // line; first in a block, there is none to end.
+        if text.starts_with('(') && self.after_statement() {
+            self.text.push(';');
+        }
         self.text.push_str(text);
         self.text.push('\n');
         self.map.push(self.at);
+    }
+
+    /// Whether the last line of code, skipping comments, is at this line's
+    /// indent or deeper, so this line follows a statement rather than opens
+    /// a block.
+    fn after_statement(&self) -> bool {
+        let done = self.text.trim_end_matches('\t');
+        done.lines()
+            .rev()
+            .map(|l| (l.len() - l.trim_start_matches('\t').len(), l.trim()))
+            .find(|(_, l)| !l.is_empty() && !l.starts_with("--"))
+            .is_some_and(|(tabs, _)| tabs >= self.indent)
     }
 
     fn rivet_line(&self, e: TExprId) -> u32 {
@@ -1936,6 +2066,7 @@ impl Writer<'_> {
                     | TExprKind::Push(..)
                     | TExprKind::Clear(_)
                     | TExprKind::Retain(..)
+                    | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
                     | TExprKind::FireAll(..)
                     | TExprKind::SetAttr(..)
@@ -2402,7 +2533,7 @@ impl Writer<'_> {
             self.fresh.extend(fresh);
             self.rows.insert(v, (row.clone(), row, cols));
         }
-        self.block(body, &Tail::Discard);
+        self.loop_block(body, &Tail::Discard);
         if let Some(v) = var {
             self.rows.remove(&v);
         }
@@ -2424,7 +2555,7 @@ impl Writer<'_> {
         let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
         self.line(&format!("for {name} = 1, {len} do"));
         self.indent += 1;
-        self.block(body, &Tail::Discard);
+        self.loop_block(body, &Tail::Discard);
         self.indent -= 1;
         self.line("end");
         self.indent -= 1;
@@ -2516,7 +2647,7 @@ impl Writer<'_> {
             _ => {
                 let k = self.temp();
                 self.line(&format!("local {k}"));
-                self.block(body, &Tail::Assign(k.clone()));
+                self.fn_block(body, &Tail::Assign(k.clone()));
                 k
             }
         };
@@ -2933,14 +3064,98 @@ impl Writer<'_> {
     // ---- Blocks and statements ----
 
     fn block(&mut self, b: &Block, tail: &Tail) {
+        self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
         for (i, s) in b.stmts.iter().enumerate() {
             let last = i + 1 == n && b.tail.is_none();
             self.stmt(s, last);
         }
-        if let Some(t) = b.tail {
-            self.tail(t, tail);
+        let first = match self.frames.last() {
+            Some(Frame::Block(ds)) => ds.first().cloned(),
+            _ => None,
+        };
+        match (first, b.tail) {
+            (None, Some(t)) => self.tail(t, tail),
+            (None, None) => {}
+            // What this block deferred runs at its end: after its last value
+            // is worked out, before it is given back.
+            (Some(d), Some(t)) if self.p.expr(t).ty != NEVER => match tail {
+                Tail::Return if self.constant(t) => {
+                    self.line(&format!("rivet_done({d})"));
+                    let v = self.value(t);
+                    self.line(&format!("return {}", v.text));
+                }
+                Tail::Return => {
+                    let r = self.temp();
+                    let x = self.p.expr(t);
+                    if self.needs_stmts(t)
+                        || matches!(x.kind, TExprKind::If { .. } | TExprKind::Match { .. })
+                    {
+                        self.line(&format!("local {r}"));
+                        self.tail(t, &Tail::Assign(r.clone()));
+                    } else {
+                        let saved = self.at;
+                        self.at = self.rivet_line(t);
+                        let v = self.value(t);
+                        self.line(&format!("local {r} = {}", v.text));
+                        self.at = saved;
+                    }
+                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("return {r}"));
+                }
+                _ => {
+                    self.tail(t, tail);
+                    self.line(&format!("rivet_done({d})"));
+                }
+            },
+            (Some(_), Some(t)) => self.tail(t, tail),
+            (Some(d), None) => {
+                let jumps = b.stmts.last().is_some_and(|s| {
+                    matches!(s, TStmt::Expr { expr, .. } if matches!(
+                        self.p.expr(*expr).kind,
+                        TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                    ))
+                });
+                if !jumps {
+                    self.line(&format!("rivet_done({d})"));
+                }
+            }
         }
+        self.frames.pop();
+    }
+
+    /// A function's body: a `return` in it leaves its blocks, and no others.
+    fn fn_block(&mut self, b: &Block, tail: &Tail) {
+        self.frames.push(Frame::Function);
+        self.block(b, tail);
+        self.frames.pop();
+    }
+
+    /// A loop's body: a `break` or `continue` in it leaves its blocks.
+    fn loop_block(&mut self, b: &Block, tail: &Tail) {
+        self.frames.push(Frame::Loop);
+        self.block(b, tail);
+        self.frames.pop();
+    }
+
+    /// What a jump out to the nearest function (or loop) runs first: the
+    /// first `defer` of the outermost block it leaves that has one, which
+    /// runs that one and every one after it, last first.
+    fn leaving(&self, to_loop: bool) -> Option<String> {
+        let mut out = None;
+        for f in self.frames.iter().rev() {
+            match f {
+                Frame::Function => break,
+                Frame::Loop if to_loop => break,
+                Frame::Loop => {}
+                Frame::Block(ds) => {
+                    if let Some(d) = ds.first() {
+                        out = Some(d.clone());
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The last value of a block, put where `tail` says.
@@ -3003,7 +3218,13 @@ impl Writer<'_> {
                     }
                     Place::Field(o, f) => {
                         let mut vs = self.values(&[*o, *value]);
-                        let mut v = vs.pop().unwrap();
+                        let v = vs.pop().unwrap();
+                        let mut v = if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_))
+                        {
+                            self.to_roblox(*value, v)
+                        } else {
+                            v
+                        };
                         let ov = vs.pop().unwrap().at(P_ATOM);
                         if self.false_column(*o, f) {
                             v = self.or_false(*value, v);
@@ -3052,7 +3273,7 @@ impl Writer<'_> {
                     self.line(&format!("while {} do", c.text));
                     self.indent += 1;
                 }
-                self.block(body, &Tail::Discard);
+                self.loop_block(body, &Tail::Discard);
                 self.indent -= 1;
                 self.line("end");
             }
@@ -3067,7 +3288,7 @@ impl Writer<'_> {
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
-                self.block(body, &Tail::Discard);
+                self.loop_block(body, &Tail::Discard);
                 self.indent -= 1;
                 self.line("end");
             }
@@ -3092,11 +3313,11 @@ impl Writer<'_> {
                     // A row kept while its item stays the same.
                     self.line(&format!("rivet_row({name}, function()"));
                     self.indent += 1;
-                    self.block(body, &Tail::Discard);
+                    self.fn_block(body, &Tail::Discard);
                     self.indent -= 1;
                     self.line("end)");
                 } else {
-                    self.block(body, &Tail::Discard);
+                    self.loop_block(body, &Tail::Discard);
                 }
                 self.indent -= 1;
                 self.line("end");
@@ -3133,7 +3354,7 @@ impl Writer<'_> {
                 } else {
                     Tail::Return
                 };
-                self.block(&func.body, &tail);
+                self.fn_block(&func.body, &tail);
                 for (l, _, _) in slots {
                     self.rows.remove(&l);
                 }
@@ -3156,12 +3377,12 @@ impl Writer<'_> {
                     let t = self.temp();
                     self.line(&format!("local function {t}()"));
                     self.indent += 1;
-                    self.block(body, &Tail::Discard);
+                    self.fn_block(body, &Tail::Discard);
                     self.indent -= 1;
                     self.line("end");
                     self.line(&format!("{t}()"));
                 } else {
-                    self.block(body, &Tail::Discard);
+                    self.fn_block(body, &Tail::Discard);
                 }
                 self.indent -= 1;
                 self.line("end");
@@ -3209,6 +3430,21 @@ impl Writer<'_> {
                 self.name_thread("`after`");
                 self.handler_body(&head, body, owner, &close);
             }
+            // The block, as a function put on the thread's list now, run
+            // where this block ends (`fn block`, `jump_or_value`).
+            TStmt::Defer { body, .. } => {
+                // A function value, so a stop's trace names no `_1` in it.
+                let d = self.temp();
+                self.name_thread("`defer`");
+                self.line(&format!("local {d} = rivet_defer(function()"));
+                self.indent += 1;
+                self.fn_block(body, &Tail::Discard);
+                self.indent -= 1;
+                self.line("end)");
+                if let Some(Frame::Block(ds)) = self.frames.last_mut() {
+                    ds.push(d);
+                }
+            }
             TStmt::Spawn { until, body, .. } => {
                 let started = self.started("`spawn`");
                 match until {
@@ -3236,7 +3472,7 @@ impl Writer<'_> {
                             self.native_head(body, false)
                         ));
                         self.indent += 1;
-                        self.block(body, &Tail::Discard);
+                        self.fn_block(body, &Tail::Discard);
                         self.indent -= 1;
                         let timed = if self.can_wait(body) { "" } else { ", true" };
                         self.line(&format!("end{timed})), {}))", owner.text));
@@ -3255,7 +3491,7 @@ impl Writer<'_> {
             None => self.line(head),
         }
         self.indent += 1;
-        self.block(body, &Tail::Discard);
+        self.fn_block(body, &Tail::Discard);
         self.indent -= 1;
         match owner {
             Some(o) => self.line(&format!("{close}, {})", o.text)),
@@ -3460,7 +3696,7 @@ impl Writer<'_> {
                 let rty = self.p.expr(v).ty;
                 self.bind(name, v, declare);
                 let test = self.is_err(name, rty);
-                self.line(&format!("if {test} then return {name} end"));
+                self.give_back_if(&test, name);
             }
             TExprKind::Coalesce(a, b) if !self.or_form(value) => {
                 let b = *b;
@@ -3535,14 +3771,31 @@ impl Writer<'_> {
                 continue;
             }
             let val = self.value(*v);
+            let val = self.to_roblox(*v, val);
             self.line(&format!("{name}{} = {}", field_access(prop), val.text));
         }
         if let Some(v) = parent {
             self.at = self.rivet_line(v);
             let val = self.value(v);
+            let val = self.to_roblox(v, val);
             self.line(&format!("{name}.Parent = {}", val.text));
         }
         self.at = saved;
+    }
+
+    /// A value given to Roblox: in a test on Roblox, a test player is a
+    /// table, and Roblox gets the Instance that stands in for it.
+    fn to_roblox(&self, e: TExprId, v: Val) -> Val {
+        if !self.play {
+            return v;
+        }
+        let t = self.p.types.strip_optional(self.p.expr(e).ty);
+        match self.p.types.get(t) {
+            Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player" => {
+                Val::atom(format!("rivet_play.real({})", v.text))
+            }
+            _ => v,
+        }
     }
 
     /// An expression on its own line, run for what it does.
@@ -3624,7 +3877,7 @@ impl Writer<'_> {
                     // Made once: the lines, in a scope of their own.
                     self.line("do");
                     self.indent += 1;
-                    self.block(b, &Tail::Discard);
+                    self.fn_block(b, &Tail::Discard);
                     self.indent -= 1;
                     self.line("end");
                 } else {
@@ -3723,7 +3976,9 @@ impl Writer<'_> {
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
             | TExprKind::EntityAdd(..)
-            | TExprKind::EntityRemove(..) => {
+            | TExprKind::EntityRemove(..)
+            | TExprKind::ListRemove(..)
+            | TExprKind::Play(..) => {
                 let v = self.value(e);
                 self.line(&v.text);
             }
@@ -3934,9 +4189,10 @@ impl Writer<'_> {
             format!("{ok}, {name}")
         };
         self.line(&format!("{names} = pcall({})", call.join(", ")));
-        self.line(&format!(
-            "if not {ok} then return {{rivet_err, tostring({name})}} end"
-        ));
+        self.give_back_if(
+            &format!("not {ok}"),
+            &format!("{{rivet_err, tostring({name})}}"),
+        );
     }
 
     /// `result ?? b` into `name`, declared by `lhs`: the `Ok`'s value, or `b`.
@@ -3955,8 +4211,18 @@ impl Writer<'_> {
     /// `return`, `break` or `continue`. Luau wants each last in its block,
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
+        let to_loop = matches!(self.p.expr(e).kind, TExprKind::Break | TExprKind::Continue);
+        let done = self.leaving(to_loop);
+        let mut before = Vec::new();
         let text = match &self.p.expr(e).kind {
             TExprKind::Return(None) => "return".to_string(),
+            // A value given back is worked out before what is deferred runs.
+            TExprKind::Return(Some(v)) if done.is_some() && !self.constant(*v) => {
+                let v = self.value(*v);
+                let r = self.temp();
+                before.push(format!("local {r} = {}", v.text));
+                format!("return {r}")
+            }
             TExprKind::Return(Some(v)) => {
                 let v = self.value(*v);
                 format!("return {}", v.text)
@@ -3969,11 +4235,66 @@ impl Writer<'_> {
                 return;
             }
         };
-        if last {
-            self.line(&text);
-        } else {
-            self.line(&format!("do {text} end"));
+        if let Some(d) = done {
+            before.push(format!("rivet_done({d})"));
         }
+        if before.is_empty() {
+            if last {
+                self.line(&text);
+            } else {
+                self.line(&format!("do {text} end"));
+            }
+            return;
+        }
+        if !last {
+            self.line("do");
+            self.indent += 1;
+        }
+        for l in &before {
+            self.line(l);
+        }
+        self.line(&text);
+        if !last {
+            self.indent -= 1;
+            self.line("end");
+        }
+    }
+
+    /// `if test then return value end`, for `try`: what is deferred runs
+    /// first, with `value` held so it can't change.
+    fn give_back_if(&mut self, test: &str, value: &str) {
+        match self.leaving(false) {
+            None => self.line(&format!("if {test} then return {value} end")),
+            Some(d) => {
+                self.line(&format!("if {test} then"));
+                self.indent += 1;
+                // A Rivet name could be changed by what is deferred; a
+                // local of the writer's own, or a new table, cannot.
+                let own = value.starts_with('{')
+                    || value
+                        .strip_prefix('_')
+                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+                if own {
+                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("return {value}"));
+                } else {
+                    let r = self.temp();
+                    self.line(&format!("local {r} = {value}"));
+                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("return {r}"));
+                }
+                self.indent -= 1;
+                self.line("end");
+            }
+        }
+    }
+
+    /// Whether `e` is a value written out, which nothing can change.
+    fn constant(&self, e: TExprId) -> bool {
+        matches!(
+            self.p.expr(e).kind,
+            TExprKind::Number(_) | TExprKind::String(_) | TExprKind::Bool(_) | TExprKind::Nil
+        )
     }
 
     fn if_stmt(
@@ -4460,7 +4781,7 @@ impl Writer<'_> {
                 let val = self.value(v);
                 let t = self.held(v, val);
                 let test = self.is_err(&t, rty);
-                self.line(&format!("if {test} then return {t} end"));
+                self.give_back_if(&test, &t);
                 Val::atom(t)
             }
             TExprKind::TryCall(c) => {
@@ -4599,8 +4920,19 @@ impl Writer<'_> {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
                 }
+                let stand_in =
+                    matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
                 let o = it.next().unwrap().at(P_ATOM);
-                let args: Vec<String> = it.map(|v| v.text).collect();
+                let args: Vec<String> = it
+                    .zip(args.iter())
+                    .map(|(v, &a)| {
+                        if stand_in {
+                            v.text
+                        } else {
+                            self.to_roblox(a, v).text
+                        }
+                    })
+                    .collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
             }
             TExprKind::Static(path, args)
@@ -4667,6 +4999,18 @@ impl Writer<'_> {
             | TExprKind::Retain(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::ListRemove(l, i) => {
+                let vs = self.values(&[*l, *i]);
+                Val::atom(format!("rivet_list_remove({}, {})", vs[0].text, vs[1].text))
+            }
+            TExprKind::Join(l, sep) => {
+                let vs = self.values(&[*l, *sep]);
+                Val::atom(format!("table.concat({}, {})", vs[0].text, vs[1].text))
+            }
+            TExprKind::MapLen(m) => {
+                let v = self.value(*m);
+                Val::atom(format!("rivet_map_len({})", v.text))
             }
             TExprKind::NewList(items) => {
                 let vs = self.values(items);
@@ -4770,7 +5114,7 @@ impl Writer<'_> {
                     Ty::Fn(_, r) => *r != crate::types::UNIT,
                     _ => false,
                 };
-                self.block(body, if gives { &Tail::Return } else { &Tail::Discard });
+                self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
                 self.indent -= 1;
                 self.line("end");
                 Val::atom(t)
@@ -4780,6 +5124,33 @@ impl Writer<'_> {
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[*f as usize].clone().unwrap();
                 Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
+            }
+            // What a test on Roblox does as its players, through the stand-in
+            // server it runs on (`runtime::PLAY`).
+            TExprKind::Play(what, args) => {
+                let vs = self.values(args);
+                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(match what {
+                    Play::Join => {
+                        if args.len() == 1 {
+                            args.push("nil".into());
+                        }
+                        format!("rivet_play.join({})", args.join(", "))
+                    }
+                    Play::Leave => format!("rivet_play.leave({})", args[0]),
+                    Play::Call(f) => {
+                        let r = self.remote_names[*f as usize].clone().unwrap();
+                        let player = args.remove(0);
+                        format!(
+                            "rivet_play.from({player}, {r}):FireServer({})",
+                            args.join(", ")
+                        )
+                    }
+                    Play::Last(f) => {
+                        let r = self.remote_names[*f as usize].clone().unwrap();
+                        format!("rivet_play.last({r}, {})", args[0])
+                    }
+                })
             }
             TExprKind::SavedOf(sid, player) => {
                 let v = self.value(*player);

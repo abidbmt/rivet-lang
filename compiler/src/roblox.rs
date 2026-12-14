@@ -33,6 +33,10 @@ pub enum ApiType {
     /// `fn(A) -> R`: a package's function type, which a Rivet function
     /// value fits.
     Fn(Vec<ApiType>, Box<ApiType>),
+    /// `event(Vector3)`: an event a method gives, with the values it fires.
+    Event(Vec<ApiType>),
+    /// `Self`: the class the method is called on, as `Clone` gives.
+    Same,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -558,6 +562,18 @@ fn ty_of(text: &str) -> Result<ApiType, String> {
     if text == "()" {
         return Ok(ApiType::Unit);
     }
+    if let Some(inner) = text
+        .strip_prefix("event(")
+        .and_then(|t| t.strip_suffix(')'))
+    {
+        return Ok(ApiType::Event(
+            split_top(inner)
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .map(ty_of)
+                .collect::<Result<_, _>>()?,
+        ));
+    }
     if let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
         return Ok(ApiType::Tuple(
             split_top(inner)
@@ -572,6 +588,7 @@ fn ty_of(text: &str) -> Result<ApiType, String> {
         "string" => ApiType::String,
         "bool" => ApiType::Bool,
         "any" => ApiType::Any,
+        "Self" => ApiType::Same,
         _ => match text.strip_prefix("Enum.") {
             Some(e) => ApiType::Enum(e.to_string()),
             None if !text.is_empty() && text.chars().all(|c| c.is_alphanumeric() || c == '_') => {

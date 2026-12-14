@@ -333,6 +333,13 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
+    /// `defer { ... }`: `body` runs when the block this is in ends, however
+    /// it ends, after everything else in it; several run last first. It
+    /// cannot wait, and nothing in it leaves it.
+    Defer {
+        body: Block,
+        span: Span,
+    },
 }
 
 impl TStmt {
@@ -348,7 +355,8 @@ impl TStmt {
             | TStmt::On { span, .. }
             | TStmt::After { span, .. }
             | TStmt::Spawn { span, .. }
-            | TStmt::Client { span, .. } => *span,
+            | TStmt::Client { span, .. }
+            | TStmt::Defer { span, .. } => *span,
         }
     }
 }
@@ -400,6 +408,13 @@ pub enum TExprKind {
     Clear(TExprId),
     /// `list.retain(keep)`: keeps the values `keep` says yes to, in order.
     Retain(TExprId, TExprId),
+    /// `list.remove(i)`: takes the value at `i` out, moving the rest down,
+    /// and gives it; stops with an error past either end.
+    ListRemove(TExprId, TExprId),
+    /// `list.join(sep)`: a list of strings as one, `sep` between each two.
+    Join(TExprId, TExprId),
+    /// `map.len()`: how many keys a map holds, counted one by one.
+    MapLen(TExprId),
     /// `"text {value} text"`.
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
@@ -523,8 +538,27 @@ pub enum TExprKind {
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
     Dirty(StructId, Option<TExprId>),
+    /// In a test on Roblox, what its players do (`crate::tests`): its values
+    /// are the player's name and where their body stands, for `Join`; the
+    /// player, then the remote's values, for the rest.
+    Play(Play, Vec<TExprId>),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
+}
+
+/// What a test on Roblox does as its players.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Play {
+    /// `await join("Ana")`, or `await join("Ana", at: spot)` with a body: a
+    /// test player joins, and the call waits until their saves have loaded.
+    Join,
+    /// `await leave(ana)`: the player leaves, and the call waits until their
+    /// saves are written.
+    Leave,
+    /// `sell(ana, 3)`: a server remote, called from that player's client.
+    Call(FnId),
+    /// `tell.last(ana)`: the value a client remote last sent that player.
+    Last(FnId),
 }
 
 /// What a property or block can follow: a change to it runs them again.
@@ -649,14 +683,20 @@ impl Program {
             | TExprKind::Remove(a, b)
             | TExprKind::ListIndex(a, b)
             | TExprKind::Push(a, b)
-            | TExprKind::Retain(a, b) => {
+            | TExprKind::Retain(a, b)
+            | TExprKind::ListRemove(a, b)
+            | TExprKind::Join(a, b) => {
                 vec![*a, *b]
             }
-            TExprKind::ListLen(a) | TExprKind::Clear(a) | TExprKind::SavedOf(_, a) => vec![*a],
+            TExprKind::ListLen(a)
+            | TExprKind::MapLen(a)
+            | TExprKind::Clear(a)
+            | TExprKind::SavedOf(_, a) => vec![*a],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
-            | TExprKind::FireAll(_, items) => items.clone(),
+            | TExprKind::FireAll(_, items)
+            | TExprKind::Play(_, items) => items.clone(),
             TExprKind::Interp(pieces) => pieces
                 .iter()
                 .filter_map(|p| match p {
@@ -727,6 +767,7 @@ impl Program {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
+            | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
             | TExprKind::Match { .. }
@@ -734,6 +775,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
+            | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Error => true,
@@ -835,7 +877,7 @@ impl Program {
                 delay, until, body, ..
             } => (std::iter::once(*delay).chain(*until).collect(), vec![body]),
             TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
-            TStmt::Client { body, .. } => (vec![], vec![body]),
+            TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (vec![], vec![body]),
             TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
         };
         for e in exprs {

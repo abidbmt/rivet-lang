@@ -48,10 +48,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
-    if diags.is_empty() {
-        diags = crate::tests::reach(&program, &file).1;
-    }
+    let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
     Analysis {
         file,
         program,
@@ -147,7 +144,8 @@ const MODIFIERS: &[&str] = &[
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "error", "expect", "spawn", "after", "test", "client", "Ok", "Err",
+    "print", "error", "expect", "join", "leave", "spawn", "after", "defer", "test", "client", "Ok",
+    "Err",
 ];
 
 impl Analysis {
@@ -380,12 +378,17 @@ impl Analysis {
             }
             Recv::Remote(f) => {
                 let f = &p.fns[f as usize];
-                (name == "all").then(|| {
-                    (
+                match name {
+                    "all" => Some((
                         Kind::Method,
                         format!("{}.all(...): to every player", f.name),
-                    )
-                })
+                    )),
+                    "last" => Some((
+                        Kind::Method,
+                        format!("{}.last(player): what it last sent them, in a test", f.name),
+                    )),
+                    _ => None,
+                }
             }
             Recv::OwnEnum(_) => None,
         }
@@ -599,6 +602,10 @@ impl Analysis {
                             .or_else(|| Self::global_kind(name))
                     } else if prev == Some(&Tok::Dot) || prev == Some(&Tok::QDot) {
                         None
+                    } else if depth > 0 && next == Some(&Tok::Colon) {
+                        // A label no function of the program declares, as in
+                        // `join("Ana", at: spot)`.
+                        Some((Kind::Parameter, 0))
                     } else {
                         Self::global_kind(name)
                     };
@@ -876,11 +883,11 @@ impl Analysis {
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
                 Ty::List(_) => {
-                    names = ["len", "push", "clear", "retain"]
+                    names = ["len", "push", "clear", "retain", "remove", "join"]
                         .map(String::from)
                         .to_vec()
                 }
-                Ty::Map(..) => names = ["remove", "clear"].map(String::from).to_vec(),
+                Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
                 Ty::OwnEnum(e) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
@@ -933,7 +940,7 @@ impl Analysis {
                         .collect();
                 }
             }
-            Recv::Remote(_) => names = vec!["all".to_string()],
+            Recv::Remote(_) => names = vec!["all".to_string(), "last".to_string()],
             Recv::Struct(s) => {
                 let d = &p.structs[s as usize];
                 names = if d.entity.is_some() {
@@ -1071,12 +1078,15 @@ fn list_method(name: &str) -> Option<&'static str> {
         "push" => "list.push(value)",
         "clear" => "list.clear()",
         "retain" => "list.retain(|value| keep)",
+        "remove" => "list.remove(i) -> value",
+        "join" => "list.join(sep) -> string",
         _ => return None,
     })
 }
 
 fn map_method(name: &str) -> Option<&'static str> {
     Some(match name {
+        "len" => "map.len() -> int",
         "remove" => "map.remove(key)",
         "clear" => "map.clear()",
         _ => return None,
@@ -1103,6 +1113,11 @@ pub fn api_ty(t: &ApiType) -> String {
             ps.iter().map(api_ty).collect::<Vec<_>>().join(", "),
             api_ty(r)
         ),
+        ApiType::Event(ps) => format!(
+            "event({})",
+            ps.iter().map(api_ty).collect::<Vec<_>>().join(", ")
+        ),
+        ApiType::Same => "Self".into(),
     }
 }
 

@@ -430,6 +430,12 @@ impl Types {
                 let r = self.from_api(r);
                 self.add(Ty::Fn(ps, r))
             }
+            ApiType::Event(ps) => {
+                let ps = ps.iter().map(|t| self.from_api(t)).collect();
+                self.add(Ty::Signal(ps))
+            }
+            // Only a method gives it, and the checker puts the class there.
+            ApiType::Same => ANY,
         }
     }
 }

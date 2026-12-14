@@ -1162,7 +1162,7 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
              1 time on the server, last at 2026-12-14T15:34:18.066Z
              stack:
                main.rivet:24
-  why:     pains 20 and 39. For each of the last versions published from the project (3 unless given), it lists the servers that ran it, reads their logs and the client logs of each play session on them (Observability API, read 2026-12-14; severity 3 is an error, checked on Roblox), keeps the errors, counts repeats, and names every Luau line of Rivet's modules, server or client, through the line map kept when that version was published, so a later build can't shift them. A stop in a thread already names its Rivet lines on Roblox (game 10); this covers the rest: the top level, and the stack. Server logs, not the Error Report: they come per server with the full message and stack, and the report needs each error's hash from an analytics query first. Checked on Roblox 0.750.0.7502040, 2026-12-14: tests/roblox/oops published live to the check place, a server started there, and its stop came back as `main.rivet:24`, the right line, about 3 minutes later, as Roblox's post says logs take. The client's logs and the stops that need a player are checked against `tests/cloud.rs`'s stand-in; on Roblox they wait for a player to join the check place, which needs direct joins on for it (the owner's join went to the start place).
+  why:     pains 20 and 39. For each of the last versions published from the project (3 unless given), it lists the servers that ran it, reads their logs and the client logs of each play session on them (Observability API, read 2026-12-14; severity 3 is an error, checked on Roblox), keeps the errors, counts repeats, and names every Luau line of Rivet's modules, server or client, through the line map kept when that version was published, so a later build can't shift them. A stop in a thread already names its Rivet lines on Roblox (game 10); this covers the rest: the top level, and the stack. Server logs, not the Error Report: they come per server with the full message and stack, and the report needs each error's hash from an analytics query first. Checked on Roblox 0.750.0.7502040, 2026-12-14: tests/roblox/oops published live to the check place, a server started there, and its stop came back as `main.rivet:24`, the right line, about 3 minutes later, as Roblox's post says logs take. With the owner joined (direct joins on for the check place, 17:51 UTC), a client's stop came back from its play session's log as `main.rivet:20`, with the `after` it started in. A stop on a server's first run disconnects every handler that run made (checked with a Luau execution task: a handler connected before a module's top-level `error` never runs), so tests/roblox/oops now stops at the start in its second file, `rules.rivet`, for the line map of several files: with the owner joined again (18:08 UTC), version 6's server stop came back as `rules.rivet:2: an int // by 0` (Roblox wrote `ServerScriptService.Rivet.main:13`) and the client's as `main.rivet:13`.
            Structured logs stay unused: `LogService:Error` in Roblox's server logs carries no stack trace ("a known issue", Roblox's server-logs post, read 2026-12-14) and was reported to still print inside `pcall` (platform/roblox.md). Stops keep `error()`; see "Stops grouped in the Error Report" under Start now.
   undo:    easy: publish.rs errors; the key needs universe:read
 
@@ -1418,3 +1418,112 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
   why:     the typed locals of step 12 wrote a Roblox data type's name; a package's type has a name only Rivet knows (`astar` is a value in the Luau), and `{any}` still tells native code it holds a table.
   undo:    easy: luau.rs luau_type
+
+2026-12-14  Game 14 is Orchard: players pick fruit, bake pies at the stall, and trade with each other
+  before:  -- open pains after games 12 and 13, by rank: 28 (12th: testing means opening Studio), 29 (26th: multiplayer bugs are hard to reproduce), 34 (answered by game 13, Hedge, with `rivet add`), 13 (held by the remotes thread)
+  after:   examples/orchard: 708 lines in eight files, answering 28 and 29 with tests that run on real Roblox, with players
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds: 28. research/testing.md found every stand-in for data stores wrong on Roblox's own checks, and Rivet refused any test that reached Roblox, so each game's play on Roblox was a Luau file written by hand (tests/roblox, 2,678 lines). A game where players trade with each other shows 29 too: a trade is two players, a remote each, and a player who leaves halfway.
+  undo:    easy: examples/orchard
+
+2026-12-14  A test that reaches Roblox runs on Roblox, and plays players there
+  before:  test("the stall pays for a basket") {
+               let stall = the_stall()!     -- error: this test reaches the tag struct `Stall`, by way of `the_stall`
+           }
+           -- tests/roblox/orchard.luau, by hand: a stand-in Players, a fake player table, FireServer on the remote,
+           -- the data store read back by key, and the Luau line numbers to find the Rivet line
+  after:   test("the stall bakes pies and sells the rest, and the coins are there next visit") {
+               let stall = the_stall()!
+               let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
+               Grower.of(cy)!.basket = [.Apple: 4, .Pear: 2, .Plum: 2]
+               sell(cy, stall)                                  -- the remote, with its checks and @limit
+               expect(tell.last(cy) == "Baked 1 pies and sold the rest: +47 coins")
+               await leave(cy)                                  -- the save is written
+               expect(Grower.of(await join("Cy"))!.coins == 47) -- and loads back
+           }
+           $ rivet test examples/orchard            -- runs the 5 off Roblox, lists the 7 others as skip, with why
+           $ rivet test examples/orchard --roblox   -- 12 passed, 7 on a real server each, in 1 min 24 s
+  why:     pain 28: no stand-in acts like Roblox (research/testing.md: the best data store stand-in gets 11 of 16 checks), so a test on Roblox is the one that tells the truth, and Open Cloud runs one without Studio. Each test gets a fresh server (a Luau execution task), so tests can't leak into each other; Roblox allows 5 tasks a minute per key owner, so 5 run at once and a 429 waits. Roblox can't make a Player from a script ("lacking capability WritePlayer"), so a test player is a table the program's Players, remotes and saves accept, with a Folder for its children; values given to Roblox are swapped for it. Which tests run there is inferred from what they reach, the path the old error named, so nothing marks them: attributes can't stand before a `test`, and a mark would only repeat what the compiler knows. `join`, `leave` and `.last` exist only in tests, so the game's forms don't change. A stop anywhere on that server fails the test with its Rivet line. Not built: one task for all tests, each given a fresh copy of the program inside it. It would start one server instead of seven, but the server's Players, workspace and data stores are shared, so one test's handlers and parts would meet the next's.
+  undo:    medium: tests.rs run_on_roblox, runtime.rs PLAY, luau.rs write_roblox_tests, check.rs play
+
+2026-12-14  `defer { }` runs its block when the block it is in ends, however it ends
+  before:  spawn until arena {
+               let bubble = ForceField(Parent: character)
+               await task.wait(10)
+               bubble.Destroy()          -- never runs when the arena goes first, or a line above stops
+           }
+           -- Luau: a Trove made in the thread, `trove:Add(bubble)`, `trove:Destroy()` at the end, and a
+           -- second bag for `until`, since task.cancel runs nothing of the thread's
+  after:   spawn until arena {
+               let bubble = ForceField(Parent: character)
+               defer {
+                   bubble.Destroy()
+               }
+               await task.wait(10)
+           }
+           -- Luau: local _1 = rivet_defer(function() bubble:Destroy() end) ... rivet_done(_1)
+  why:     pains 18 and 20. `until` ends a thread from outside, and Roblox's task.cancel runs nothing of it, so what the thread made before its wait stayed; a stop left it too. The cleanup now sits where the thing is made, as with `until`, and runs at the block's end, at a `return`, `break`, `continue`, `?? return` or `try` that leaves it, at a stop, or when `until` ends the thread; several run last first, Fusion's and Scythe's order and the one things are made in (research/cleanup-and-waits.md). The block, not the function, as in Swift and Zig: in Go and Alloy (research/alloy.md: "The scope is the function, not the block") a `defer` in a loop runs only when the function ends, and a thread that loops forever (`spawn { loop { ... } }`, game 4's lobby) would pile them up and never run one. A value given back is worked out before the cleanup, and the cleanup reads names as they are when it runs, as in Swift. The bags (Maid, Janitor, Trove) need an object passed around and say nothing at the line; Alloy's `defer` and `using` are scoped to the function and tie nothing to an owner. The syntax map's game forms already wrote it this way (syntax-map/b-braces/game-forms.rivet, `shield`).
+  undo:    easy: check.rs defer, luau.rs Frame, runtime.rs DEFER
+
+2026-12-14  A `defer` can't wait, nothing in it leaves it, and it is never straight in the top level
+  before:  -- (planned)
+  after:   error: a `defer` can't wait: it may run as `until` ends its thread, and that cleanup can't be held up
+             help: wait before the `defer`, or start a `spawn { }` in it for what has to wait
+           error: `return` can't leave a `defer`: it runs every line, so all of it cleans up
+           error: a `defer` here runs as soon as the file's top level has run, while the game goes on
+  why:     it catches mistakes early. A cleanup that waits would hold up the thread that ends it, `until`'s `Destroying` handler, and every cleanup after it; one that leaves skips its own rest. The top level and a `client` block end at start-up while the game goes on, so a `defer` there would clean up at once. Among an Instance's children it would run each time they are made again: an error too.
+  undo:    easy: check.rs defer, leaves_defer; waits.rs DEFER_WAITS
+
+2026-12-14  Rivet runs a thread's `defer`s itself, at a stop and at `until`; coroutine.finally is not used
+  before:  -- a stop: rivet_thread's xpcall reports it, then raises it again; `until`: task.cancel, nothing more
+  after:   -- each thread's list of what it deferred (rivet_pending); rivet_thread runs what is left
+           -- before it raises the stop, `rivet_end` before task.cancel; an owner's threads end last
+           -- started, first ended
+           defer-threads.rivet:68: the round broke
+             at defer-threads.rivet:68
+             in the `spawn` at defer-threads.rivet:60
+           then, cleaning up: defer-threads.rivet:4: no place 4 in a list of 2
+             at defer-threads.rivet:4                      -- a `defer` that stops too
+  why:     the brief asked for coroutine.finally where it is smaller or faster than the wrapper; it is neither. On Roblox 0.750.0.7502040 (checked 2026-12-14 through Open Cloud, bench/threads/), a thread with a finally callback that stops has its stop printed twice, once with an empty stack, and an error a callback raises is printed beside the thread's, never instead of it, so a report through finally would always print twice; reading the dead thread's stack from the callback works. Off Roblox, Luau 0.750's command line runs no callback for its script's thread. A callback costs a closure and a call each run: bench/threads/wrap.luau, µs a handler run on its own thread, on Roblox 0.750.0.7502040 (wrap.roblox.out): bare 1.83, xpcall 1.92, finally 4.33, one `defer` 2.52; off Roblox, interpreted and native (wrap.out): bare 0.32 and 0.18, xpcall 0.40 and 0.22, finally 0.70 and 0.38, one `defer` 0.77 and 0.41. And Rivet ends a waiting thread only through `until`, which can run its cleanup itself. So xpcall stays, and a `defer` costs only where it is written. Threads `until` ends together end in a fixed order, the last started first, as `defer`s do: the bag was a weak table walked in hash order, which no effect could see until a thread ran cleanup (hard limit 1). Not covered: a stop in the lines that start the game, outside any thread, which ends the game.
+  undo:    medium: runtime.rs DEFER, threads, until; luau.rs uses_defer
+
+2026-12-14  A Roblox case test that needs only a clock, `task` and Instances runs off Roblox on a stand-in
+  before:  tests/cases/threads.rivet beside threads.luau: compiled only; its threads run only through tests/roblox/run.py
+  after:   tests/cases/defer-threads.rivet beside .luau and .out: run on tests/stand-in.luau at -O0 and -O1, in CI
+  why:     hard limit 1 for what a thread does when it stops or `until` ends it: every level must print the same, and only a run shows it. The stand-in is 113 lines of Luau, `task` on a clock it moves and Instances with `Destroying`, and the program sits on its own lines inside it, so the line map holds. It is not Roblox: each such case runs on real Roblox too (`python3 tests/roblox/run.py threads`). It is for case tests only; `rivet test` and its waits are the brief "Tests off Roblox".
+  undo:    easy: tests/stand-in.luau, compiler/tests/cases.rs
+
+2026-12-14  Roblox's methods typed as its docs describe them: `NextInteger` an int, `LoadAnimation` never nil, `Clone` its class
+  before:  let pad = list[random.NextInteger(1, list.len())]   -- error: a list's place is an int, and this is number
+           let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+           let copy = template.Clone() as? Model ?? return
+           on parent.GetPropertyChangedSignal("CFrame") until parent { }   -- error: `on` needs an event
+  after:   let pad = list[random.NextInteger(1, list.len())]
+           let open_track = animator.LoadAnimation(model.chestOpen)
+           let copy = template.Clone() ?? return              -- a Model?, since the template is a Model
+           on parent.GetPropertyChangedSignal("CFrame") until parent { }
+  why:     research/real-code.md, items 5 and 6: real files met these in their first lines. Each comes from the sentence in Roblox's docs (creator-docs f1ece7cb, the same Studio build as api.txt), written beside it in tools/roblox-api.py: NextInteger "Returns a pseudorandom integer"; LoadAnimation returns "A new AnimationTrack" and throws where it can't; Clone returns "The copy of the root instance", nil when it isn't Archivable; the event GetPropertyChangedSignal gives "will not pass any arguments". The API file says the last two with two new types, `Self` and `event()`, so the facts stay in the tool. GetAttributeChangedSignal and the other methods that give a signal stay refused by `on`: their docs don't say what they fire with. Checked on real Roblox 2026-12-14: NextInteger(1, 3) gave 1 a third of 1,000 times, a clone's two moves ran the handler twice, an unarchivable part's Clone gave nil, LoadAnimation gave an AnimationTrack. treasure-chests.rivet loses three `?? return`.
+  undo:    easy: tools/roblox-api.py OVERRIDES, NEVER_NIL; roblox.rs `Self`, `event()`
+
+2026-12-14  `list.remove(i)`, `list.join(sep)` and `map.len()`
+  before:  local removed = table.remove(list, index)            -- Luau; Rivet had no form
+           local names = table.concat(stuck, ", ")
+  after:   let pad = list.remove(index)                         -- the rest move down; past either end it stops as list[i] does
+           let names = stuck(children, in_degree).join(", ")    -- a list of strings only
+           print(ages.len())                                    -- counts the keys one by one
+  why:     `table.remove` is 1.0 and `table.concat` 1.1 per 1,000 lines of real code (research/forms/counts.md), and Miner's Haven and luau_scheduler use both. They are list methods beside `push` and `retain`, by the names Luau's and Rust's own use (`remove`, `join`, `len`). `remove(i)` stops past either end with the message a read gives ("no place 5 in a list of 2"), where `table.remove` would quietly give nil at the end plus one. `join` of anything but strings is an error that says to make each a string, since Luau's would write numbers its own way. A map's count walks it: Luau keeps none, and the language says so. A list that is `remove`d is not kept one list per field.
+  undo:    easy: check.rs list methods, luau.rs, runtime.rs LIST_REMOVE, MAP_LEN
+
+2026-12-14  Every place Rivet builds runs under Server Authority
+  before:  -- each game checks movement itself, on the server (pain 16):
+           RunService.Heartbeat:Connect(function(dt)
+               for _, player in Players:GetPlayers() do
+                   local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                   if root and last[player] and (root.Position - last[player]).Magnitude > MAX_SPEED * dt * 1.5 then
+                       root.CFrame = CFrame.new(last[player])   -- put back
+                   end
+                   last[player] = root and root.Position
+               end
+           end)
+  after:   -- nothing: `rivet place` saves Workspace.AuthorityMode = Server, and the server runs every character
+  why:     pain 16. Under Server Authority the server simulates the characters and a client only predicts its own, so a client that moves faster or further than the server lets it is rolled back by Roblox itself (create.roblox.com/docs/projects/server-authority, full release 2026-07-09: "Not for games using default avatars and simple physics", which is what Rivet's games are; Backpacks and Tools "fully supported"). It needs NextGenerationReplication, PlayerScriptsUseInputActionSystem, deferred signals, streaming and fixed simulation; the owner's test place has all five on already (version 17), so only AuthorityMode changes, and `rivet place` writes all six so a place without a template gets them too. On by default, with no form to turn it off, because no game yet needs client-owned physics; a vehicle game that does gets a form then. `rivet dev` syncs scripts only, so a place open in Studio keeps its own setting. What it asks of Rivet: (1) deferred signals, which every check on real Roblox has run under already, since the test place is saved Deferred (a BindableEvent fired in a task runs its handler later; quarry's two-player check passed so). Checked on Roblox 0.750 how `until` behaves: Destroy disconnects nothing at once, and the `Destroying` handler that ends the owner's handlers runs at the end of that moment, so a handler due in the same moment runs once more (written in language.md); a thread is cancelled before it resumes. Tags, followers and saving keep their order of events, only later. (2) Next Generation Replication copies 64 attributes an Instance, names and strings of up to 50 characters: a tag struct past that is now a compile error; a longer string set at run time stays on the server (language.md). Proof on real Roblox, 2026-12-14, Roblox 0.750.0.7502040: the test place with `rivet place`'s settings saved as version 18, quarry's two-player check run there printed `AuthorityMode Server, signals Deferred` and all passed, and the place was saved back as version 19 (`tests/roblox/run.py quarry --server-authority`, which the owner allowed once). A client that moves too fast being put back needs a real client, which no Open Cloud run has; that rests on Roblox's own claim until the owner plays a place.
+  undo:    easy: project.rs server_authority; check.rs tag_fields

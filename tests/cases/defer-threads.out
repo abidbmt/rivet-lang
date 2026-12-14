@@ -1,0 +1,24 @@
+the match is on
+a second in
+the timer cleans up
+Ava's bubble is gone
+the clock stops
+the gate still runs until it waits
+the gate shuts
+cleaning up, last first
+the flag is gone
+error: defer-threads.rivet:4: no place 3 in a list of 2
+  at defer-threads.rivet:4
+  in the `spawn` at defer-threads.rivet:47
+this one runs too
+error: defer-threads.rivet:68: the round broke
+  at defer-threads.rivet:68
+  in the `spawn` at defer-threads.rivet:60
+then, cleaning up: defer-threads.rivet:4: no place 4 in a list of 2
+  at defer-threads.rivet:4
+the wave's cleanup runs on
+error: defer-threads.rivet:4: no place 5 in a list of 2
+  at defer-threads.rivet:4
+  in a `defer`, run as `until` ended its thread
+Bo kept the bubble the whole time
+Bo's bubble is gone
