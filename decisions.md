@@ -961,5 +961,81 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   python3 tools/roblox-template.py ~/.cache/rivet/template        -- template.rbxl, or template.rbx after mid-January
            rivet place examples/wave-defense --template ~/.cache/rivet/template            -- either one
            rivet place examples/wave-defense --template ~/.cache/rivet/template --archive  -- build/place.rbx
-  why:     from mid-January 2027 Roblox saves places to the cloud as archives (platform/roblox.md), so the template download breaks without this. An archive is read and written by Rivet itself (compiler/src/archive.rs: ZIP STORE, CRC-32, SHA-256, BLAKE3 and the manifest, no dependencies), checked as the spec asks, and against the owner's test place saved from Studio. Built from an archive, the place goes back into that archive, every other record and object kept, so the template's scripts kept outside its place file stay. A new archive uses Studio's `blake3-128`. Until Rivet reads place files itself (step 8), an archive whose place keeps script sources outside it is refused: the Lune stand-in would read them as empty and wipe them. Proof on real Roblox, 2026-12-14: wave-defense built into an archive, saved as version 16 of the test place, ran there through Open Cloud (Roblox 0.750.0.7502040; after 10 s the workspace held Base 1, Path 5), and the place was saved back unchanged as version 17.
+  why:     from mid-January 2027 Roblox saves places to the cloud as archives (platform/roblox.md), so the template download breaks without this. An archive is read and written by Rivet itself (compiler/src/archive.rs: ZIP STORE, CRC-32, SHA-256, BLAKE3 and the manifest, no dependencies), checked as the spec asks, and against the owner's test place saved from Studio. Built from an archive, the place goes back into that archive, every other record and object kept, so the template's scripts kept outside its place file stay. A new archive uses Studio's `blake3-128`. Since step 8, Rivet reads the place file itself and puts such a source (type 0x82) back into the place as text, from the object it names (`project::inline_sources`), since a property's values are one column of one type and Rivet's own scripts are text; before that, the Lune stand-in read it as empty, and such an archive was refused. Proof on real Roblox, 2026-12-14: wave-defense built into an archive, saved as version 16 of the test place, ran there through Open Cloud (Roblox 0.750.0.7502040; after 10 s the workspace held Base 1, Path 5), and the place was saved back unchanged as version 17.
   undo:    easy: archive.rs, project.rs place
+
+2026-12-14  Rivet reads and writes place files itself: Rojo and Lune are gone
+  before:  $ cargo install rojo --version 7.7.1 --locked && cargo install lune --version 0.11.2 --locked
+           $ rivet place examples/harbor --template template.rbxl
+           -- build/standin-rojo.*.project.json, `rojo build`, then a Lune script fills the template
+  after:   $ rivet place examples/harbor --template template.rbxl
+           built examples/harbor/build/place.rbxl
+           built examples/harbor/build/rivet.rbxm
+           -- written by compiler/src/place/; nothing else to install
+  why:     step 8 and pains 30 and 35: one command, from source, with no tool to install. The binary format, its LZ4 both ways and Zstandard reading (Studio saves every chunk with it) are written from their specifications, about 2,200 lines with no dependency. Every type the format has is read and written back bit for bit. Checked, 2026-12-14: the owner's test place (84 instances, 1,547 property columns, all Zstandard) read and written back reads the same in Rivet and in rbx-dom (Lune 0.11.2 printing every property of every instance); harbor's place and model read in rbx-dom exactly as Rojo's did, and filled into the test place exactly as Lune filled it, but for a UniqueId Lune makes at random; 574 frames written by zstd 1.5.6, from level -5 to 22, decode exactly; all 11 games built with it ran on real Roblox from rivet.rbxm (Roblox 0.750.0.7502040, SerializationService reading the model). An instance that leaves out a property others of its class set gets Roblox's default, which differs from the plain value only for SourceAssetId (-1), as rbx-dom's database has it.
+  undo:    medium: place/, project.rs place; the stand-ins are in git history
+
+2026-12-14  `rivet dev`: build and test on every save, shown in Studio by Studio's own Script Sync
+  before:  $ rivet place examples/beacons && reopen build/place.rbxl in Studio   -- or Rojo's plugin and `rojo serve`
+           $ rivet test examples/beacons                                         -- by hand, each time
+  after:   $ rivet dev examples/beacons
+           built beacons in 64 ms: 4 scripts changed
+           tests: all 9 passed
+           In Studio, sync each Rivet folder once: right-click it in the Explorer, then
+           Script Sync > Sync with Directory, and pick its folder ("Keep Disk" if asked):
+             ServerScriptService.Rivet                 .../beacons/build/studio/server
+             StarterPlayer.StarterPlayerScripts.Rivet  .../beacons/build/studio/client
+           watching examples/beacons (Ctrl+C stops)
+
+           built beacons in 45 ms: studio/server/main.luau changed
+           tests: all 9 passed
+  why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
+  undo:    easy: dev.rs, project.rs write_folder
+
+2026-12-14  Step 7 grows Beacons in place, in examples/beacons
+  before:  examples/beacons: game 8, about 1,000 lines in eight files: one blaster, a dash, one beacon a side
+  after:   examples/beacons: the whole game, about 2,450 lines in eleven files: four weapons, four abilities, relays, turrets, a lobby with picks and ready, a board, results, a shop and a Robux coin pack
+  why:     the plan says "game 8, Beacons, grown into" the team game, and step 13 rewrites every game on Rivet's framework: one game grown is one game to rewrite, where a copy beside it would be two. Game 8's forms are all still used here, and its tests and real-Roblox checks grew with it.
+  undo:    easy: game 8 is in git history (PR 22)
+
+2026-12-14  `@product(id)`: a developer product is a server remote, given exactly once in the player's save
+  before:  MarketplaceService.ProcessReceipt = function(info)
+               local player = Players:GetPlayerByUserId(info.PlayerId)
+               if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               local profile = waitForProfile(player)                      -- by hand, or ProfileStore
+               if profile.Data.receipts[info.PurchaseId] then ... end      -- by hand
+               profile.Data.coins += 250
+               profile.Data.receipts[info.PurchaseId] = true
+               if not saveNow(profile) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               return Enum.ProductPurchaseDecision.PurchaseGranted
+           end
+           MarketplaceService:PromptProductPurchase(Players.LocalPlayer, 3485522871)
+  after:   @product(3485522871)
+           pub server remote fn coin_pack(player: Player, fighter: Fighter) {
+               fighter.coins += PACK_COINS
+           }
+           coin_pack()        -- on a client: Roblox's purchase prompt
+  why:     plan step 7's "a test purchase gives its item exactly once", and pain 21's "a mistake loses progress". Roblox's own guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing, read 2026-12-14) lists the steps: wait for the player's data, check the purchase id, grant, record the id, save, and say PurchaseGranted only after the save. Every one is something a game can forget. Rivet already holds a session-locked save for each player, so the runtime does all of them: the last 100 purchase ids live in the save beside the fields (`rivet_receipts`), a purchase found there is not given again, and the save is written at once, with `PurchaseGranted` only once it went through. A purchase made outside the game (possible since 22 September 2026) waits up to 60 s for the player's save to load. The form is a `server remote fn` because the client calls it and the server runs it, as any remote, with Robux paid between; its second value is the saved struct that records it, so the checker knows which save to write. Its lines can't wait, so nothing happens between the grant and the save. `@limit` is an error on it. Not built: game passes (no game has needed one), and creating the product from the id-less form: the Open Cloud key has no developer-product scope, so the id is written by hand. A refund reaches only an Open Cloud webhook, never the game.
+  undo:    medium: check.rs product, product_signature; runtime.rs SAVED ProcessReceipt; luau.rs products
+
+2026-12-14  A map has `clear()`
+  before:  for player in Players.GetPlayers() {
+               picks.remove(player)
+           }
+  after:   picks.clear()
+  why:     the whole game starts each match afresh: sides, picks, ready, tallies, shields, cooldowns. A list had `clear()`; a map didn't. Luau's `table.clear`.
+  undo:    easy: check.rs map methods
+
+2026-12-14  Every shot is the server's; each client draws its own copy from two lists a frame
+  before:  -- game 8: each orb a server Part, moved every frame, its CFrame sent to every client by Roblox
+  after:   shots_flew.all(flew)      -- once a frame: the shots that left, id, weapon, side, where and how fast
+           shots_landed.all(landed)  -- and those that landed
+  why:     plan step 7's "many projectiles". A server Part per shot costs a replicated property change per shot per frame. A list of structs on the server, which Rivet keeps one list per field, decides every hit; clients move their own Parts with the same `fly` and `fall` the server uses (rules.rivet), so they agree without sending positions. On real Roblox, twenty players firing every weapon sent 509 shots in ten seconds, up to 64 in flight, with the server at 60 frames a second and no handler past 4 ms. This is game code, not a language form: no new form was needed.
+  undo:    easy: shots.rivet
+
+2026-12-14  A function that makes Instances from a list it is given doesn't follow that list
+  before:  client fn side_list(list: [Row], side: Side) -> Frame { Frame { for row in rows_of(list, side) { ... } } }
+           side_list(results.rows, .Red)     -- the rows stayed as they were when the screen was made
+  after:   client fn result_list(side: Side) -> Frame { Frame { for row in rows_of(results.rows, side) { ... } } }
+  why:     found by the whole game's check: a `for` in a function's block follows what it reads, and a parameter is read once, when the function is called. Following a value passed in would mean following every caller's value, which the screen check doesn't do yet. Written down here so a later game decides it with code; the game reads the `client var` inside the function.
+  undo:    nothing to undo: no form changed

@@ -256,13 +256,14 @@ let size = match score {
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
 ages["Ana"] = 9
 print(ages["Ana"] ?? 0)
 ages.remove("Ana")
+ages.clear()
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
@@ -436,6 +437,18 @@ on Garden.loaded |player, garden| {
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
+}
+```
+
+`@product(id)` before a `server remote fn` makes it a developer product, with the id the Creator Dashboard gives it. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
+
+```rivet
+@product(3485522871)
+server remote fn seed_pack(player: Player, garden: Garden) {
+    garden.coins += 250
+}
+client {
+    seed_pack()
 }
 ```
 

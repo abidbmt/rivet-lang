@@ -4,23 +4,24 @@
 //! `follow`)
 //! → optimizer (`optimize`, `effects`) → where values live (`storage`)
 //! → Luau and line map (`luau`, `linemap`)
-//! → build folder and place (`project`, `standin`), and Roblox Archives
+//! → build folder and place (`project`, `place`), and Roblox Archives
 //! (`archive`).
 
 pub mod archive;
 pub mod check;
+pub mod dev;
 pub mod diag;
 pub mod effects;
 pub mod follow;
 pub mod linemap;
 pub mod luau;
 pub mod optimize;
+pub mod place;
 pub mod project;
 pub mod roblox;
 pub mod runtime;
 pub mod share;
 pub mod source;
-pub mod standin;
 pub mod storage;
 pub mod syntax;
 pub mod tests;
