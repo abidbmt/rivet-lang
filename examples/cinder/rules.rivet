@@ -1,0 +1,147 @@
+-- The rules of a round, on plain values, so the tests below run them off Roblox.
+
+pub let REACH = 12          -- how far a pass carries, in studs
+pub let FUSE_SHORTEST = 8   -- a cinder burns this many seconds at least
+pub let FUSE_LONGEST = 14   -- and at most; nobody sees how long
+pub let FLARING = 3         -- the last seconds of a fuse, when the cinder flares on every screen
+pub let COUNTDOWN = 5       -- seconds from two players ready to the first cinder
+pub let BREATHER = 3        -- seconds after a flare before the next cinder is lit
+pub let CHEERS = 6          -- seconds the winner's name stays up
+pub let SURVIVED = 5        -- coins for each player still standing when a cinder flares
+pub let WON = 30            -- coins for the last one standing
+
+-- A player the cinder could go to: their name, and how far from the holder.
+pub struct Near {
+    name: string
+    studs: number
+}
+
+-- Where a pass goes.
+pub enum Pass {
+    To(name: string)
+    Nobody
+    TooFar(name: string, studs: int)
+    OnlyBack(name: string)
+}
+
+-- The nearest player in reach takes it, but never the one who just handed it over.
+pub fn pass_to(near: [Near], gave: string?) -> Pass {
+    var best: Near? = nil
+    var back: Near? = nil
+
+    for n in near {
+        if n.name == gave {
+            back = n
+            continue
+        }
+
+        if best == nil or n.studs < best!.studs {
+            best = n
+        }
+    }
+
+    if let b = best {
+        if b.studs <= REACH {
+            return .To(name: b.name)
+        }
+    }
+
+    if let g = back {
+        if g.studs <= REACH {
+            return .OnlyBack(name: g.name)
+        }
+    }
+
+    let nearest = best ?? back ?? return Pass.Nobody
+    Pass.TooFar(name: nearest.name, studs: math.round(nearest.studs))
+}
+
+pub fn pass_text(pass: Pass) -> string {
+    match pass {
+        To(name) => "To {name}"
+        Nobody => "Nobody else is in the ring"
+        TooFar(name, studs) => "Nobody within {REACH} studs: {name} is {studs} away"
+        OnlyBack(name) => "Only {name} is in reach, and {name} just handed it to you"
+    }
+}
+
+-- How long a fuse burns, from a roll of 1 to 100.
+pub fn fuse_for(roll: int) -> int {
+    FUSE_SHORTEST + roll % (FUSE_LONGEST - FUSE_SHORTEST + 1)
+}
+
+pub fn title(wins: int) -> string {
+    if wins >= 20 {
+        "Phoenix"
+    } else if wins >= 8 {
+        "Firewalker"
+    } else if wins >= 3 {
+        "Torchbearer"
+    } else if wins >= 1 {
+        "Kindler"
+    } else {
+        "Spark"
+    }
+}
+
+-- The names in a list, as a sentence: "Ana, Bo and Cy".
+pub fn names_of(names: [string]) -> string {
+    if names.len() == 0 {
+        return "nobody"
+    }
+
+    if names.len() == 1 {
+        return names[1]
+    }
+
+    var text = names[1]
+
+    for i in 2..names.len() - 1 {
+        text = "{text}, {names[i]}"
+    }
+
+    "{text} and {names[names.len()]}"
+}
+
+test("a pass goes to the nearest player in reach") {
+    let near = [Near(name: "Bo", studs: 9), Near(name: "Cy", studs: 4.5), Near(name: "Di", studs: 30)]
+    expect(pass_text(pass_to(near, nil)) == "To Cy")
+    expect(pass_text(pass_to([Near(name: "Bo", studs: 12)], nil)) == "To Bo")
+}
+
+test("a pass never goes straight back") {
+    let near = [Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 7)]
+    expect(pass_text(pass_to(near, "Ana")) == "To Cy")
+    expect(pass_text(pass_to([Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 40)], "Ana")) == "Only Ana is in reach, and Ana just handed it to you")
+    expect(pass_text(pass_to([Near(name: "Ana", studs: 2)], "Ana")) == "Only Ana is in reach, and Ana just handed it to you")
+}
+
+test("a pass with nobody in reach says who is nearest") {
+    expect(pass_text(pass_to([Near(name: "Bo", studs: 19.6), Near(name: "Cy", studs: 25)], nil)) == "Nobody within 12 studs: Bo is 20 away")
+    expect(pass_text(pass_to([Near(name: "Ana", studs: 30)], "Ana")) == "Nobody within 12 studs: Ana is 30 away")
+    expect(pass_text(pass_to([], nil)) == "Nobody else is in the ring")
+}
+
+test("a fuse burns 8 to 14 seconds") {
+    for roll in 1..100 {
+        expect(fuse_for(roll) >= FUSE_SHORTEST and fuse_for(roll) <= FUSE_LONGEST)
+    }
+
+    expect(fuse_for(7) == 8)
+    expect(fuse_for(6) == 14)
+}
+
+test("titles grow with wins") {
+    expect(title(0) == "Spark")
+    expect(title(1) == "Kindler")
+    expect(title(3) == "Torchbearer")
+    expect(title(8) == "Firewalker")
+    expect(title(20) == "Phoenix")
+}
+
+test("names read as a sentence") {
+    expect(names_of([]) == "nobody")
+    expect(names_of(["Ana"]) == "Ana")
+    expect(names_of(["Ana", "Bo"]) == "Ana and Bo")
+    expect(names_of(["Ana", "Bo", "Cy"]) == "Ana, Bo and Cy")
+}

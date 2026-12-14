@@ -1,0 +1,432 @@
+use rules.{Near, Pass, REACH, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to, pass_text}
+use keeper.{Keeper, tell, show}
+use courtyard.{BRAZIER}
+
+pub enum Stage {
+    Waiting
+    Starting
+    Burning
+    Flared(singed: string)
+    Won(by: string)
+}
+
+-- The round, as every screen shows it.
+pub struct Round {
+    stage: Stage = .Waiting
+    seconds: int = 0           -- the countdown before a round, a flare's breather, the winner's cheers
+    holder: string? = nil
+    flaring: bool = false      -- the cinder's last seconds
+    playing: [string] = []     -- still standing this round
+    out: [string] = []         -- singed this round, first first
+    ready: [string] = []       -- waiting to play the next round
+}
+
+pub synced var round = Round()
+
+-- What the round says, on every screen.
+pub fn headline() -> string {
+    match round.stage {
+        Waiting => "Press Play to join the next round"
+        Starting => "The next round starts in {round.seconds}"
+        Burning => if round.flaring { "The cinder flares!" } else { "{round.holder ?? "Nobody"} holds the cinder" }
+        Flared(singed) => "{singed} is singed!"
+        Won(by) => "{by} is the last one standing!"
+    }
+}
+
+var players: [Player] = []      -- still standing this round
+var ready_players: [Player] = []
+var holder: Player? = nil
+var gave: Player? = nil          -- who handed the cinder to the holder
+var fuse = 0.0                   -- seconds left before the cinder flares
+var waits = 0                    -- each countdown, breather and cheer, so an old timer knows it is old
+
+fn has(list: [Player], player: Player) -> bool {
+    for p in list {
+        if p == player {
+            return true
+        }
+    }
+
+    false
+}
+
+fn names(list: [Player]) -> [string] {
+    let out: [string] = []
+
+    for p in list {
+        out.push(p.DisplayName)
+    }
+
+    out
+}
+
+fn root_of(player: Player) -> Vector3? {
+    player.Character?.HumanoidRootPart?.Position
+}
+
+-- The cinder in this player's hands, burning for this many seconds.
+pub fn light(player: Player, seconds: number) {
+    holder = player
+    gave = nil
+    fuse = seconds
+    round.holder = player.DisplayName
+    round.flaring = false
+    round.stage = .Burning
+}
+
+-- A round with these players: the cinder lights in one of their hands.
+pub fn begin(list: [Player]) {
+    let waiting = ready_players
+    ready_players = []
+
+    for p in waiting {
+        if not has(list, p) {
+            ready_players.push(p)
+        }
+    }
+
+    players = list
+    round.playing = names(players)
+    round.out = []
+    round.ready = names(ready_players)
+
+    for p in players {
+        if let keeper = Keeper.of(p) {
+            keeper.rounds += 1
+        }
+    }
+
+    light(players[math.random(1, players.len())], math.random(FUSE_SHORTEST, FUSE_LONGEST))
+}
+
+-- The countdown once two players are ready, if no round is on.
+fn maybe_start() {
+    if round.stage != .Waiting or ready_players.len() < 2 {
+        return
+    }
+
+    waits += 1
+    let this_wait = waits
+    round.stage = .Starting
+    round.seconds = COUNTDOWN
+
+    spawn {
+        while round.seconds > 0 {
+            await task.wait(1)
+
+            if waits != this_wait {
+                return
+            }
+
+            if ready_players.len() < 2 {
+                round.stage = .Waiting
+                return
+            }
+
+            round.seconds -= 1
+        }
+
+        begin(ready_players)
+    }
+}
+
+-- Ready for the next round, or not any more.
+@limit(per_second: 4)
+pub server remote fn ready(player: Player) {
+    if has(players, player) {
+        tell(player, "You're in this round")
+        return
+    }
+
+    if has(ready_players, player) {
+        ready_players.retain(|p| p != player)
+        round.ready = names(ready_players)
+        return
+    }
+
+    ready_players.push(player)
+    round.ready = names(ready_players)
+    maybe_start()
+}
+
+-- Everyone else still standing, and how far each is from this player.
+fn others(player: Player) -> [Near] {
+    let from = root_of(player)
+    let near: [Near] = []
+
+    for p in players {
+        if p == player {
+            continue
+        }
+
+        let studs = if let a = from { if let b = root_of(p) { (b - a).Magnitude } else { 1000000.0 } } else { 1000000.0 }
+        near.push(Near(name: p.DisplayName, studs: studs))
+    }
+
+    near
+}
+
+fn player_named(name: string) -> Player? {
+    for p in players {
+        if p.DisplayName == name {
+            return p
+        }
+    }
+
+    nil
+}
+
+-- The holder hands the cinder to the nearest player in reach.
+@limit(per_second: 4)
+pub server remote fn pass(player: Player) {
+    if round.stage != .Burning or holder != player {
+        tell(player, "Only the one holding the cinder can pass it")
+        return
+    }
+
+    let to = pass_to(others(player), gave?.DisplayName)
+
+    match to {
+        To(name) => {
+            let next = player_named(name) ?? return
+            holder = next
+            gave = player
+            round.holder = name
+            tell(next, "{player.DisplayName} passed you the cinder!")
+        }
+        _ => tell(player, pass_text(to))
+    }
+}
+
+-- The last one standing wins.
+fn win(player: Player) {
+    round.stage = .Won(by: player.DisplayName)
+    round.holder = nil
+    round.flaring = false
+    holder = nil
+
+    if let keeper = Keeper.of(player) {
+        keeper.coins += WON
+        keeper.wins += 1
+        show(player)
+    }
+
+    tell.all(headline())
+    players = []
+
+    pause(CHEERS, || {
+        round.stage = .Waiting
+        round.playing = []
+        maybe_start()
+    })
+}
+
+-- A few seconds' wait, then what follows, unless the round moved on first.
+fn pause(seconds: int, then: fn() -> ()) {
+    waits += 1
+    let this_wait = waits
+    round.seconds = seconds
+
+    spawn {
+        while round.seconds > 0 {
+            await task.wait(1)
+
+            if waits != this_wait {
+                return
+            }
+
+            round.seconds -= 1
+        }
+
+        then()
+    }
+}
+
+-- The cinder flares in the holder's hands: out they go, and the rest play on.
+fn flare() {
+    let singed = holder ?? return
+    holder = nil
+    players.retain(|p| p != singed)
+    round.playing = names(players)
+    round.out.push(singed.DisplayName)
+    round.holder = nil
+    round.flaring = false
+
+    if let keeper = Keeper.of(singed) {
+        keeper.singed += 1
+    }
+
+    tell(singed, "The cinder flared in your hands!")
+
+    for p in players {
+        if let keeper = Keeper.of(p) {
+            keeper.coins += SURVIVED
+            keeper.flares += 1
+            show(p)
+        }
+    }
+
+    if players.len() == 1 {
+        win(players[1])
+        return
+    }
+
+    round.stage = .Flared(singed: singed.DisplayName)
+
+    pause(BREATHER, || {
+        if players.len() >= 2 {
+            light(players[math.random(1, players.len())], math.random(FUSE_SHORTEST, FUSE_LONGEST))
+        }
+    })
+}
+
+-- A player who leaves is out of the round; a holder who leaves hands the cinder on.
+fn leaving(player: Player) {
+    ready_players.retain(|p| p != player)
+    round.ready = names(ready_players)
+
+    if not has(players, player) {
+        return
+    }
+
+    let near = others(player)
+    players.retain(|p| p != player)
+    round.playing = names(players)
+
+    if players.len() == 1 {
+        win(players[1])
+        return
+    }
+
+    if players.len() == 0 {
+        round.stage = .Waiting
+        return
+    }
+
+    if holder == player {
+        match pass_to(near, nil) {
+            To(name) => holder = player_named(name)
+            _ => holder = players[math.random(1, players.len())]
+        }
+
+        gave = nil
+        round.holder = holder?.DisplayName
+    }
+}
+
+on Players.PlayerRemoving |player| {
+    leaving(player)
+}
+
+-- Each frame the fuse burns down, and the cinder floats over its holder's head.
+pub fn burn(cinder: Part) {
+    on RunService.Heartbeat until cinder |dt| {
+        if round.stage == .Burning {
+            fuse -= dt
+            round.flaring = fuse <= FLARING
+
+            if fuse <= 0 {
+                flare()
+            }
+        }
+
+        let over = if let h = holder { root_of(h) } else { nil }
+        cinder.Position = if let at = over { at + Vector3(0, 4, 0) } else { BRAZIER }
+    }
+}
+
+-- On Roblox, with test players in the courtyard.
+
+test("a round waits for two players, then lights the cinder in one's hands") {
+    let ana = await join("Ana", at: Vector3(0, 3, 6))
+    ready(ana)
+    await task.wait(10)
+    expect(round.stage == .Waiting)
+    expect(round.ready.len() == 1)
+    let bo = await join("Bo", at: Vector3(6, 3, 0))
+    ready(bo)
+    expect(round.stage == .Starting)
+    await task.wait(COUNTDOWN + 0.5)
+    expect(round.stage == .Burning)
+    expect(round.playing.len() == 2)
+    expect(round.holder == "Ana" or round.holder == "Bo")
+    expect(round.ready.len() == 0)
+}
+
+test("a pass goes to the nearest player in reach, and never straight back") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(8, 3, 0))
+    let cy = await join("Cy", at: Vector3(30, 3, 0))
+    begin([ana, bo, cy])
+    light(ana, 20)
+    pass(ana)
+    expect(round.holder == "Bo")
+    expect(tell.last(bo) == "Ana passed you the cinder!")
+    pass(bo)
+    expect(round.holder == "Bo")
+    expect(tell.last(bo) == "Only Ana is in reach, and Ana just handed it to you")
+}
+
+test("only the holder passes, and only to someone in reach") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(20, 3, 0))
+    begin([ana, bo])
+    light(ana, 20)
+    pass(bo)
+    expect(tell.last(bo) == "Only the one holding the cinder can pass it")
+    pass(ana)
+    expect(round.holder == "Ana")
+    expect(tell.last(ana) == "Nobody within 12 studs: Bo is 20 away")
+}
+
+test("when the fuse burns out the holder is singed, and the rest play on") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(5, 3, 0))
+    let cy = await join("Cy", at: Vector3(0, 3, 5))
+    begin([ana, bo, cy])
+    light(ana, 5)
+    await task.wait(3)
+    expect(round.flaring)
+    expect(round.holder == "Ana")
+    await task.wait(2.5)
+    expect(headline() == "Ana is singed!")
+    expect(round.out.len() == 1 and round.out[1] == "Ana")
+    expect(round.playing.len() == 2)
+    expect(tell.last(ana) == "The cinder flared in your hands!")
+    expect(Keeper.of(ana)!.singed == 1)
+    expect(Keeper.of(bo)!.coins == SURVIVED)
+    expect(Keeper.of(cy)!.flares == 1)
+    await task.wait(BREATHER + 0.5)
+    expect(round.stage == .Burning)
+    expect(round.holder == "Bo" or round.holder == "Cy")
+}
+
+test("the last one standing wins, and the win is there next visit") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(5, 3, 0))
+    begin([ana, bo])
+    light(ana, 2)
+    await task.wait(2.5)
+    expect(headline() == "Bo is the last one standing!")
+    expect(Keeper.of(bo)!.coins == SURVIVED + WON)
+    expect(Keeper.of(bo)!.wins == 1)
+    expect(tell.last(ana) == "Bo is the last one standing!")
+    await leave(bo)
+    let back = await join("Bo")
+    expect(Keeper.of(back)!.wins == 1)
+    expect(Keeper.of(back)!.rounds == 1)
+}
+
+test("a holder who leaves hands the cinder to the nearest player") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(10, 3, 0))
+    let cy = await join("Cy", at: Vector3(0, 3, 4))
+    begin([ana, bo, cy])
+    light(ana, 20)
+    await leave(ana)
+    expect(round.holder == "Cy")
+    expect(round.playing.len() == 2)
+    await leave(bo)
+    expect(headline() == "Cy is the last one standing!")
+}

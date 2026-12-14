@@ -1,8 +1,5 @@
 ok    prices
-skip  paints the sign
-      runs on Roblox, with --roblox: it reaches a new `Part` at test-roblox.rivet:1, by way of `paint` and `sign`
-skip  a buyer pays once a second, and keeps what is left
-      runs on Roblox, with --roblox: it reaches `join` at test-roblox.rivet:59
-skip  a player sees the newest count
-      runs on Roblox, with --roblox: it reaches `join` at test-roblox.rivet:72
-4 tests: 1 passed, 0 failed, 3 on Roblox not run
+ok    paints the sign
+ok    a buyer pays once a second, and keeps what is left
+ok    a player sees the newest count
+4 tests: 4 passed, 0 failed

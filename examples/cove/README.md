@@ -23,8 +23,8 @@ finds name your title, from Beachcomber to Pirate's bane. About 740 lines of Riv
 
 ```sh
 cd compiler
-cargo run -- test ../examples/cove            # the four off Roblox; the three others say why they need it
-cargo run -- test ../examples/cove --roblox   # all seven: digs that pay once, and a detector that beeps
+cargo run -- test ../examples/cove            # all seven off Roblox, the three that reach it on the stand-in server
+cargo run -- test ../examples/cove --roblox   # and those three on real Roblox too: digs that pay once, a detector that beeps
 cargo run -- place ../examples/cove           # build/place.rbxl: open it in Studio and press Play
 ```
 
