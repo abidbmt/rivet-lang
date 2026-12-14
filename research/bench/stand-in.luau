@@ -287,6 +287,9 @@ if __standin then
 		local s = props[self]._signals.Event
 		if s then s:Fire(...) end
 	end
+	-- A server with no players: what is sent to clients reaches nobody.
+	function methods.FireAllClients() end
+	function methods.FireClient() end
 	Instance_.__type = "Instance"
 	Instance_.__index = function(self, key)
 		if type(key) ~= "string" then error(`invalid argument #2 (string expected, got {type(key)})`, 2) end
@@ -353,7 +356,8 @@ if __standin then
 	})
 	methods.IsServer = function(self) return true end
 	methods.IsClient = function(self) return false end
-	methods.IsStudio = function(self) return false end
+	-- A live server's answer; a benchmark sets __standin_studio to play a Studio playtest.
+	methods.IsStudio = function(self) return __standin_studio == true end
 	methods.IsRunning = function(self) return true end
 	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end
@@ -363,6 +367,10 @@ if __standin then
 	methods.GetPlayers = function() return {} end
 	local guid = 0
 	services.HttpService = service("HttpService")
+	-- What a profiler reads of the server; no instance is counted.
+	services.Stats = service("Stats", { InstanceCount = 0, DataReceiveKbps = 0, DataSendKbps = 0, HeartbeatTimeMs = 0, PhysicsStepTimeMs = 0 })
+	-- Nothing leaves the machine: a request is answered at once, as if a local server took it.
+	methods.RequestAsync = function(_, request) return { Success = true, StatusCode = 200, StatusMessage = "OK", Headers = {}, Body = "" } end
 	methods.GenerateGUID = function(_, braces)
 		guid += 1
 		local s = string.format("%08X-0000-4000-8000-%012X", guid, guid)
@@ -489,7 +497,18 @@ if __standin then
 	Region3, Region3int16, Vector2int16, Vector3int16 = unused("Region3"), unused("Region3int16"), unused("Vector2int16"), unused("Vector3int16")
 	ColorSequenceKeypoint, NumberSequenceKeypoint = unused("ColorSequenceKeypoint"), unused("NumberSequenceKeypoint")
 	FloatCurveKey, RotationCurveKey, PathWaypoint, CatalogSearchParams = unused("FloatCurveKey"), unused("RotationCurveKey"), unused("PathWaypoint"), unused("CatalogSearchParams")
-	OverlapParams, RaycastParams, Content, SharedTable = OverlapParams or unused("OverlapParams"), RaycastParams or unused("RaycastParams"), unused("Content"), unused("SharedTable")
+	OverlapParams, RaycastParams, Content = OverlapParams or unused("OverlapParams"), RaycastParams or unused("RaycastParams"), unused("Content")
+	-- One VM, so a shared table is a table, and SharedTableRegistry keeps one by name.
+	SharedTable = {
+		new = function(t) return if t then table.clone(t) else {} end,
+		increment = function(t, k, d) local old = t[k]; t[k] = old + d; return old end,
+		update = function(t, k, f) t[k] = f(t[k]) end,
+		clear = table.clear, clone = function(t) return table.clone(t) end,
+		size = function(t) local n = 0; for _ in t do n += 1 end; return n end,
+	}
+	local sharedTables = {}
+	methods.GetSharedTable = function(_, name) sharedTables[name] = sharedTables[name] or {}; return sharedTables[name] end
+	methods.SetSharedTable = function(_, name, t) sharedTables[name] = t end
 	local _, ns = valueType("NumberSequence", function(...) return { ... } end)
 	NumberSequence = { new = ns }
 	local _, cs = valueType("ColorSequence", function(...) return { ... } end)
@@ -530,7 +549,8 @@ if __standin then
 	Random = { new = function()
 		return {
 			NextNumber = function(_, a, b) return (a or 0) + math.random() * ((b or 1) - (a or 0)) end,
-			NextInteger = function(_, a, b) return math.random(a, b) end,
+			-- math.random takes ints only, and Roblox's Random takes any whole number.
+			NextInteger = function(_, a, b) return a + math.floor(math.random() * (b - a + 1)) end,
 		}
 	end }
 	local dateTime = {}
