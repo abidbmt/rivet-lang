@@ -45,7 +45,14 @@ pub fn write_configs(build: &Path, layout: &Layout) -> std::io::Result<()> {
             "      \"$className\": \"Workspace\",\n",
             "      \"Baseplate\": {\n",
             "        \"$className\": \"Part\",\n",
-            "        \"$properties\": { \"Anchored\": true, \"Locked\": true, \"Size\": [2048, 16, 2048], \"Position\": [0, -8, 0] }\n",
+            // A place file puts a part where its CFrame says: Position does not
+            // load (BasePart.Position, CanLoad false in Studio 0.750's API
+            // dump). Rojo reads a CFrame as its position, then its three rows
+            // (src/resolution.rs, Rojo 7.7.1). The top is at y = 0.
+            "        \"$properties\": {\n",
+            "          \"Anchored\": true, \"Locked\": true, \"Size\": [2048, 16, 2048],\n",
+            "          \"CFrame\": [0, -8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]\n",
+            "        }\n",
             "      }\n",
             "    },\n",
         )
