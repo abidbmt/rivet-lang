@@ -173,7 +173,7 @@ do
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
 		end
-		return tostring(v)
+		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 	local function call_text(call: { any }): string
 		local values = {}

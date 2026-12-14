@@ -56,3 +56,10 @@ server remote fn half(player: Player, name: string) {
 server remote fn empty(player: Player) {
     print(4)
 }
+server remote fn sends_saved(player: Player, progress: Progress, by_number: [int: string]) {
+    print(progress.coins)
+}
+@limit(many: 0, kinds: 5000000)
+server remote fn counted(player: Player, many: [int], kinds: [string: Kind]?) {
+    print(many.len())
+}
