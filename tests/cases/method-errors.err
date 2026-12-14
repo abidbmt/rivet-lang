@@ -55,7 +55,6 @@ method-errors.rivet:49:8: error: no type `Sett`
   49 | let k: Sett[int] = 1
      |        ^^^^
     help: did you mean `Seat`?
-method-errors.rivet:50:8: error: a set, `Set[T]` is planned, not built yet
+method-errors.rivet:50:19: error: expected Set[int], and this is int
   50 | let m: Set[int] = 1
-     |        ^^^^^^^^
-    help: language.md lists what is built and what is planned
+     |                   ^

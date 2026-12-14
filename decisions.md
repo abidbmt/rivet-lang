@@ -1859,3 +1859,17 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            warn("not saved: {message}")                         -- Luau's warn; off Roblox it prints "warning:"
   why:     the form was chosen above (`catch` ... (planned)); this builds it on `try`'s pcall, so the two write the same call. It goes before a Roblox method or library call only: before a Result it is an error that says the Result already holds its error. A `catch` nobody looks at is an error, as any Result is. `warn` takes what `print` takes; throttle.rivet's retries use it. Checked on Roblox: tests/cases/roblox-catch.rivet (a JSON error, a failed user lookup, GetBoundingBox's two values, a DataStore read).
   undo:    easy: check.rs catch_; luau.rs catch_call, pcall_of; typed.rs Builtin::Warn
+
+2026-12-14  `Set[T]`: each value once, `{[value] = true}` in the Luau
+  before:  dependencies: Set[Node] = Set([])           -- error: a set, `Set[T]` is planned
+           dependencies: [Node: bool] = [:]            -- so a map of bools, whose value says nothing
+           for (dependency, _) in child.dependencies { }
+           if child.dependencies[node] ?? false { }
+  after:   dependencies: Set[Node] = Set([])
+           for dependency in child.dependencies { }      -- Luau: for dependency: {any}, _ in child.dependencies do
+           if child.dependencies.has(node) { }           -- Luau: if child.dependencies[node] ~= nil then
+           child.dependencies.add(node)                  -- Luau: child.dependencies[node] = true
+           let colours = Set(["red", "blue", "red"])     -- Luau: {["red"] = true, ["blue"] = true, ["red"] = true}
+           let unique = Set(words)                       -- Luau: rivet_set(words)
+  why:     scheduler-group, the last of the six real files to stop at a planned form, keeps a node's dependencies and dependents as sets: luau_scheduler goes over `child._dependencies` by key alone (syntax-map/real/original/group.luau:41). roblox-ts writes `.add` 4.1, `.has` 2.9 and `.delete` 2.6 per 1,000 lines (research/forms/counts.md), Sets and Maps together. A map of bools reads worse: its `true` is noise, `false` is a value it can hold that means nothing, and its loop names a value nobody reads. `add` and `has` are the words JavaScript and roblox-ts use; `remove`, `len` and `clear` are a map's, so a set has no second word for any of them. No literal: `{a, b}` would take braces, which are blocks, and `Set([a, b])` is one call on the list form there is. The Luau is the table people write, so it costs nothing; `len` counts, as a map's does. A set is gone over as it was when its loop began (a copy when the loop adds or removes), as a map is. A saved or sent set is left for when a game needs one.
+  undo:    easy: types.rs Ty::Set; check.rs new_set, set_method, for_set; luau.rs NewSet, SetAdd; runtime.rs SET_OF

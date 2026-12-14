@@ -374,6 +374,25 @@ if let age = ages["Ana"] {
 }
 ```
 
+### Sets
+
+`Set[T]` holds each value once, in no set order. `Set(list)` makes one of a list's values; `Set([])` makes an empty one, whose type comes from where it goes. `add` puts a value in, `remove` takes one out, `has` asks whether it holds one, `len` counts them one by one, and `clear` empties it. `for x in set` goes over each value, over the set as it was when the loop began. A set cannot hold `nil`. In the Luau it is the table people write, `{[value] = true}`.
+
+```rivet
+let visited: Set[string] = Set(["spawn"])
+visited.add("cave")
+visited.add("cave")
+visited.remove("spawn")
+print(visited.has("cave"))
+print(visited.len())
+for room in visited {
+    print(room)
+}
+let colours = Set(["red", "blue", "red"])
+print(colours.len())
+visited.clear()
+```
+
 ### Roblox
 
 Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
@@ -1092,7 +1111,6 @@ type PlayerId = int
 ### Types
 
 ```rivet
-let h: Set[string] = Set(["x"])
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil

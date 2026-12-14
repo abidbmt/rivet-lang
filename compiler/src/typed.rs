@@ -476,8 +476,14 @@ pub enum TExprKind {
     ListRemove(TExprId, TExprId),
     /// `list.join(sep)`: a list of strings as one, `sep` between each two.
     Join(TExprId, TExprId),
-    /// `map.len()`: how many keys a map holds, counted one by one.
+    /// `map.len()`: how many keys a map holds, counted one by one; and
+    /// `set.len()`, how many values a set holds.
     MapLen(TExprId),
+    /// `Set(list)`: a set of a list's values.
+    NewSet(TExprId),
+    /// `set.add(value)`. A set's `remove`, `clear` and `len` are a map's,
+    /// and `has(value)` reads it as a map's key.
+    SetAdd(TExprId, TExprId),
     /// `"text {value} text"`.
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
@@ -758,7 +764,7 @@ impl Program {
     fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
             Ty::Struct(s, _) => out.push(*s),
-            Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out, seen),
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
                 self.structs_in(*k, out, seen);
                 self.structs_in(*v, out, seen);
@@ -810,6 +816,7 @@ impl Program {
             TExprKind::Binary(_, a, b)
             | TExprKind::Index(a, b)
             | TExprKind::Remove(a, b)
+            | TExprKind::SetAdd(a, b)
             | TExprKind::ListIndex(a, b)
             | TExprKind::Push(a, b)
             | TExprKind::Retain(a, b)
@@ -819,6 +826,7 @@ impl Program {
             }
             TExprKind::ListLen(a)
             | TExprKind::MapLen(a)
+            | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a) => vec![*a],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
@@ -883,6 +891,7 @@ impl Program {
             | TExprKind::Static(..)
             | TExprKind::Builtin(..)
             | TExprKind::Remove(..)
+            | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
             | TExprKind::Break

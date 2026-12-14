@@ -1,0 +1,15 @@
+sent 1131 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 2 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/63e9900b-5715-4ee3-93fb-97471148384b/tasks/63e9900b-5715-4ee3-93fb-97471148384b
+--- what the task printed ---
+1
+true
+false
+false
+2
+2
+3
+false
+true
+0
+---
+returned: [null]

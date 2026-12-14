@@ -26,6 +26,15 @@ pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): 
 	return n
 end"#;
 
+/// `Set(list)` of a list not written out: each of its values once.
+pub const SET_OF: &str = r#"local function rivet_set(list: { any }): { [any]: true }
+	local set = {}
+	for _, v in list do
+		set[v] = true
+	end
+	return set
+end"#;
+
 /// An int's `//` or `%` by a value that may be 0: Luau would give an
 /// infinity or NaN, which no int can be.
 pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number

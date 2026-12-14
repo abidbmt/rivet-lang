@@ -345,6 +345,7 @@ impl Analysis {
                 }
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
+                Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),
@@ -520,7 +521,10 @@ impl Analysis {
         if BUILTINS.contains(&name) {
             return Some((Kind::Function, LIBRARY));
         }
-        if matches!(name, "int" | "number" | "string" | "bool" | "Result") {
+        if matches!(
+            name,
+            "int" | "number" | "string" | "bool" | "Result" | "Set"
+        ) {
             return Some((Kind::Type, LIBRARY));
         }
         if name == "Enum" || api.library_index.contains_key(name) {
@@ -943,6 +947,11 @@ impl Analysis {
                         .to_vec()
                 }
                 Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
+                Ty::Set(_) => {
+                    names = ["add", "remove", "has", "len", "clear"]
+                        .map(String::from)
+                        .to_vec()
+                }
                 Ty::OwnEnum(e, _) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
@@ -1047,7 +1056,7 @@ impl Analysis {
         };
         match want {
             Want::Type => {
-                for n in ["int", "number", "string", "bool", "Result"] {
+                for n in ["int", "number", "string", "bool", "Result", "Set"] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }
                 for c in &api.classes {
@@ -1145,6 +1154,17 @@ fn map_method(name: &str) -> Option<&'static str> {
         "len" => "map.len() -> int",
         "remove" => "map.remove(key)",
         "clear" => "map.clear()",
+        _ => return None,
+    })
+}
+
+fn set_method(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "add" => "set.add(value)",
+        "remove" => "set.remove(value)",
+        "has" => "set.has(value) -> bool",
+        "len" => "set.len() -> int",
+        "clear" => "set.clear()",
         _ => return None,
     })
 }

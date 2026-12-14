@@ -1,3 +1,2 @@
 type PlayerId = int
-let seen: Set[int] = [1]
 let whole = 3.0 as int

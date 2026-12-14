@@ -569,6 +569,12 @@ fn write_with(
     {
         w.lines(crate::runtime::MAP_LEN);
     }
+    if used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::NewSet(l)
+            if !matches!(program.expr(l).kind, TExprKind::NewList(_)))
+    }) {
+        w.lines(crate::runtime::SET_OF);
+    }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
             || matches!(program.expr(e).kind, TExprKind::TryCall(_))
@@ -2458,6 +2464,7 @@ impl Writer<'_> {
                     | TExprKind::Retain(..)
                     | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
+                    | TExprKind::SetAdd(..)
                     | TExprKind::FireAll(..)
                     | TExprKind::SetAttr(..)
                     | TExprKind::TagAdd(..)
@@ -3808,7 +3815,7 @@ impl Writer<'_> {
                 // A map is gone over as it was when the loop began: a copy,
                 // when the loop may set or remove one of its keys.
                 let lty = self.p.expr(*list).ty;
-                let over = if matches!(self.p.types.get(lty), Ty::Map(..)) && {
+                let over = if matches!(self.p.types.get(lty), Ty::Map(..) | Ty::Set(_)) && {
                     if self.analysis.is_none() {
                         self.analysis = Some(crate::effects::Analysis::new(self.p));
                     }
@@ -4659,6 +4666,10 @@ impl Writer<'_> {
                 let vs = self.values(&[*m, *k]);
                 self.line(&format!("{}[{}] = nil", vs[0].text, vs[1].text));
             }
+            TExprKind::SetAdd(m, k) => {
+                let vs = self.values(&[*m, *k]);
+                self.line(&format!("{}[{}] = true", vs[0].text, vs[1].text));
+            }
             TExprKind::Builtin(Builtin::Expect, args) => {
                 let at = self.place_of(x.span);
                 let what = self.source_of(x.span);
@@ -4808,7 +4819,7 @@ impl Writer<'_> {
                     name.clone()
                 }
             }
-            Ty::List(_) | Ty::Map(..) => "{any}".into(),
+            Ty::List(_) | Ty::Map(..) | Ty::Set(_) => "{any}".into(),
             Ty::Struct(s, _) if self.p.structs[*s as usize].tag.is_none() => "{any}".into(),
             Ty::OwnEnum(e, _) => {
                 if self.p.enums[*e as usize].has_data() {
@@ -4885,6 +4896,7 @@ impl Writer<'_> {
             Ty::Struct(..)
             | Ty::List(_)
             | Ty::Map(..)
+            | Ty::Set(_)
             | Ty::Tuple(_)
             | Ty::Any
             | Ty::Error
@@ -6076,12 +6088,26 @@ impl Writer<'_> {
                 Val::atom(format!("{}[{}]", vs[0].text.clone(), vs[1].text))
             }
             TExprKind::Remove(..)
+            | TExprKind::SetAdd(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
+            TExprKind::NewSet(l) => match &self.p.expr(*l).kind {
+                TExprKind::NewList(items) => {
+                    let items = items.clone();
+                    let vs = self.values(&items);
+                    let parts: Vec<String> =
+                        vs.iter().map(|v| format!("[{}] = true", v.text)).collect();
+                    Val::atom(format!("{{{}}}", parts.join(", ")))
+                }
+                _ => {
+                    let v = self.value(*l);
+                    Val::atom(format!("rivet_set({})", v.text))
+                }
+            },
             TExprKind::ListRemove(l, i) => {
                 let vs = self.values(&[*l, *i]);
                 Val::atom(format!("rivet_list_remove({}, {})", vs[0].text, vs[1].text))
