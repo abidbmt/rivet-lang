@@ -94,4 +94,4 @@ to rest on the grass; walking onto a mote gathers it; one within 11 studs flies 
 poured into the well is banked, the gatherer hears so and the leaderboard shows it; a star landing
 beside a gatherer knocks a third of the dust loose, which flies off before they can catch it, and
 throws them clear on their own client; a mote nobody gathers goes out after 30 seconds; and leaving
-saves: 22 checks, all passed, three runs.
+saves: 22 checks, all passed.

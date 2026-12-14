@@ -136,7 +136,9 @@ check("the leaderboard shows it", wait_for(function() return stats.Banked.Value 
 b.carried = 30
 local knocked = wait_for(function() return b.carried < 30 end, 45)
 check("a star lands beside a gatherer", knocked)
-check("it knocks a third of the dust from their hands", knocked and b.carried <= 21 and string.find(A.last("tell", bo) or "", "^A star landed beside you: 1%d dust flew from your hands$") ~= nil)
+-- A third of 30, or of 20 if a second star landed first.
+local lost = tonumber(string.match(A.last("tell", bo) or "", "^A star landed beside you: (%d+) dust flew from your hands$"))
+check("it knocks a third of the dust from their hands", knocked and lost ~= nil and lost >= 6 and lost <= 11)
 check("and throws them clear, on their own client", typeof(A.last("shaken", bo)) == "Vector3")
 
 -- Motes go out.
