@@ -2,10 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from wire.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 707 31 708 32 711 31 715 46 716 47 717 46 719 54 726 55 737 56 741 54 743 64 745 65 755 66 761 67 762 68 763 69 764 70 770 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 648 31 649 32 652 31 656 46 657 47 658 46 660 54 667 55 678 56 682 54 684 64 686 65 696 66 702 67 703 68 704 69 711 70 717 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -75,44 +75,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -133,7 +95,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -172,25 +135,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -282,7 +226,7 @@ local remote_long = rivet_remotes:WaitForChild("long")
 local remote_show = rivet_remotes:WaitForChild("show")
 local remote_cells = rivet_remotes:WaitForChild("cells")
 local remote_shown_cells = rivet_remotes:WaitForChild("shown_cells")
-local rivet_readuint, rivet_readint, rivet_names_Kind
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -408,8 +352,7 @@ do
 		return nil, at
 	end
 
-	local names_Kind = {"Small", "Big"}
-	rivet_readuint, rivet_readint, rivet_names_Kind = readuint, readint, names_Kind
+	rivet_readuint, rivet_readint = readuint, readint
 
 	function rivet_pack.every(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
 		local at = 0
@@ -424,7 +367,7 @@ do
 		end
 
 		buffer.writeu8(out, at, if a4 then 1 else 0)
-		buffer.writeu8(out, at + 1, if a5 == "Small" then 0 else 1)
+		buffer.writeu8(out, at + 1, a5)
 		buffer.writef32(out, at + 2, a6.X)
 		buffer.writef32(out, at + 6, a6.Y)
 		buffer.writef32(out, at + 10, a6.Z)
@@ -474,7 +417,7 @@ do
 			at += 1
 		else
 			buffer.writeu8(out, at, 1)
-			buffer.writeu8(out, at + 1, if a15 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 1, a15)
 			at += 2
 		end
 
@@ -483,7 +426,7 @@ do
 
 	function rivet_pack.aim(a1, a2, a3)
 		local out, at = buffer.create(14), 0
-		buffer.writeu8(out, at, if a1 == "Small" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -506,7 +449,7 @@ do
 				n5, at = readuint(b, at, len)
 				local v4 = buffer.readstring(b, at, n5)
 				at += n5
-				local v6 = names_Kind[buffer.readu8(b, at) + 1]
+				local v6 = buffer.readu8(b, at)
 				at += 1
 				local v7
 				v7, at = readint(b, at, len)
@@ -548,7 +491,7 @@ do
 		local a3 = {}
 
 		for _ = 1, n17 do
-			local k18 = names_Kind[buffer.readu8(b, at) + 1]
+			local k18 = buffer.readu8(b, at)
 			local v19 = buffer.readf64(b, at + 1)
 			a3[k18] = v19
 			at += 9
@@ -561,7 +504,7 @@ do
 			n21, at = readuint(b, at, len)
 			local v20 = buffer.readstring(b, at, n21)
 			at += n21
-			local v22 = names_Kind[buffer.readu8(b, at) + 1]
+			local v22 = buffer.readu8(b, at)
 			at += 1
 			local v23
 			v23, at = readint(b, at, len)
@@ -593,7 +536,7 @@ do
 				n32, at = readuint(b, at, len)
 				local v31 = buffer.readstring(b, at, n32)
 				at += n32
-				local v33 = names_Kind[buffer.readu8(b, at) + 1]
+				local v33 = buffer.readu8(b, at)
 				at += 1
 				local v34
 				v34, at = readint(b, at, len)
@@ -649,9 +592,8 @@ do
 
 	@native function rivet_pack.cells(a1)
 		local n1 = #a1
-		local out, at = buffer.create(uintsize(n1) + n1 * 27), 0
+		local out, at = buffer.create(n1 * 27), 0
 		local l2 = a1
-		at = uint(out, at, n1)
 
 		for i3 = 1, n1 do
 			local v4 = l2[i3]
@@ -665,8 +607,7 @@ do
 			buffer.writef32(out, at + 14, p5.X)
 			buffer.writef32(out, at + 18, p5.Y)
 			buffer.writef32(out, at + 22, p5.Z)
-			local c6 = v4.kind
-			buffer.writeu8(out, at + 26, if c6 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 26, v4.kind)
 			at += 27
 		end
 
@@ -692,7 +633,7 @@ do
 				local v8 = buffer.readu32(b, at + 6)
 				local v9 = buffer.readi32(b, at + 10)
 				local v10 = vector.create(buffer.readf32(b, at + 14), buffer.readf32(b, at + 18), buffer.readf32(b, at + 22))
-				local v11 = names_Kind[buffer.readu8(b, at + 26) + 1]
+				local v11 = buffer.readu8(b, at + 26)
 				v3 = {a = v4, b = v5, c = v6, d = v7, e = v8, f = v9, at = v10, kind = v11}
 			end
 
@@ -713,7 +654,7 @@ remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
 end, true))
 
 local function cell(k: number)
-	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = "Big"}
+	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
 end
 
 @native local function shown_cells(rivet_b: buffer, rivet_x)
@@ -733,8 +674,8 @@ end
 		local c_at_X = buffer.readf32(rivet_b, rivet_at + 14)
 		local c_at_Y = buffer.readf32(rivet_b, rivet_at + 18)
 		local c_at_Z = buffer.readf32(rivet_b, rivet_at + 22)
-		local c_kind = rivet_names_Kind[buffer.readu8(rivet_b, rivet_at + 26) + 1]
-		print(`cell {round} {c_a} {c_b} {c_c} {c_d} {c_e} {c_f} {c_at_X} {c_at_Z} {c_kind == "Big"}`)
+		local c_kind = buffer.readu8(rivet_b, rivet_at + 26)
+		print(`cell {round} {c_a} {c_b} {c_c} {c_d} {c_e} {c_f} {c_at_X} {c_at_Z} {c_kind == 1}`)
 	end
 end
 
@@ -758,9 +699,15 @@ do
 			return
 		end
 
-		remote_every:FireServer(rivet_pack.every(1, 0.5, "a", true, "Big", Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, "Small"))
+		remote_every:FireServer(rivet_pack.every(1, 0.5, "a", true, 1, Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, 0))
 		remote_long:FireServer("hello")
-		remote_aim:FireServer(rivet_pack.aim("Small", Vector3.new(1, 2, 3), true))
+		local _2 = buffer.create(14)
+		buffer.writeu8(_2, 0, 0)
+		buffer.writef32(_2, 1, 1)
+		buffer.writef32(_2, 5, 2)
+		buffer.writef32(_2, 9, 3)
+		buffer.writeu8(_2, 13, if true then 1 else 0)
+		remote_aim:FireServer(_2)
 		remote_cells:FireServer(rivet_pack.cells({cell(300)}))
 	end
 

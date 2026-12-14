@@ -3,10 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 769 281 776 161 777 162 778 161 780 273 781 275 782 276 783 277 784 286 785 287 787 289 788 290 790 291 791 292 793 294 794 295 795 296 801 289 803 582 805 583 806 584 812 586 817 587 820 588 825 589 826 590 827 591 829 592 834 593 835 594 836 595 837 596 838 587 841 599 844 600 849 601 850 602 851 603 852 604 853 605 854 606 855 607 856 599 859 610 861 611 862 612 863 613 864 614 865 615 866 616 867 617 868 618 869 610 872 621 874 622 880 623 885 624 886 625 887 626 888 627 889 628 890 629 892 630 893 631 900 621 903 586 909 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 714 281 721 161 722 162 723 161 725 273 726 275 727 276 728 277 729 286 730 287 732 289 733 290 735 291 736 292 738 294 739 295 740 296 746 289 748 582 750 583 751 584 757 586 762 587 765 588 770 589 771 590 772 591 774 592 779 593 780 594 781 595 782 596 783 587 786 599 789 600 794 601 795 602 796 603 797 604 798 605 799 606 800 607 801 599 804 610 806 611 807 612 808 613 809 614 810 615 811 616 812 617 813 618 814 610 817 621 819 622 825 623 830 624 831 625 832 626 833 627 834 628 835 629 837 630 838 631 845 621 848 586 854 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -76,44 +76,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -134,7 +96,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -173,25 +136,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -551,7 +495,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -577,8 +523,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -640,7 +585,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -671,7 +616,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out

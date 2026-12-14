@@ -40,36 +40,37 @@ local p = A.player(9101, "Dee")
 A.join(p)
 check("a new garden loads", wait_for(function() return G.saves[p] ~= nil end, 15))
 local g = G.saves[p]
-check("it starts with 10 coins and 5 carrot seeds", g.coins == 10 and g.seeds.Carrot == 5)
+check("it starts with 10 coins and 5 carrot seeds", g.coins == 10 and g.seeds[0] == 5)
 local ground = workspace:FindFirstChild("Dee's garden")
 check("a plot is made", ground ~= nil)
 local center = ground.Position
--- A part's Color is kept in 8 bits a channel.
+-- A part's Color is kept in 8 bits a channel, cut down: 0.3956 is kept as
+-- 100/255, 0.3922.
 local function same(a, b)
-	return math.abs(a.R - b.R) < 0.003 and math.abs(a.G - b.G) < 0.003 and math.abs(a.B - b.B) < 0.003
+	return math.abs(a.R - b.R) < 0.004 and math.abs(a.G - b.G) < 0.004 and math.abs(a.B - b.B) < 0.004
 end
 local function said()
 	return A.last("say", p) or ""
 end
 
 A.fire("tap", p, center + Vector3.new(4, 0.5, 4))
-check("a click plants a carrot", #g.plants == 1 and g.seeds.Carrot == 4 and #ground:GetChildren() == 1)
+check("a click plants a carrot", #g.plants == 1 and g.seeds[0] == 4 and #ground:GetChildren() == 1)
 A.fire("tap", p, center + Vector3.new(6, 0.5, 6))
 check("not too close to another", #g.plants == 1 and said() == "Too close to another plant")
 A.fire("tap", p, center + Vector3.new(4.2, 0.5, 3.9))
 check("an unripe plant says when it is ripe", string.find(said(), "ripe in", 1, true) ~= nil)
 A.fire("tap", p, center + Vector3.new(100, 0.5, 0))
 check("only on your own plot", said() == "Click on your own plot")
-A.fire("pick", p, "Pumpkin")
+A.fire("pick", p, 1)
 A.fire("buy", p)
-check("buys a pumpkin seed for 8 coins", g.coins == 2 and g.seeds.Pumpkin == 1)
+check("buys a pumpkin seed for 8 coins", g.coins == 2 and g.seeds[1] == 1)
 A.fire("tap", p, center + Vector3.new(-8, 0.5, 0))
-check("and plants it", #g.plants == 2 and g.plants[2].seed == "Pumpkin")
+check("and plants it", #g.plants == 2 and g.plants[2].seed == 1)
 A.fire("buy", p)
 check("can't buy without the coins", g.coins == 2 and string.find(said(), "costs 8", 1, true) ~= nil)
 A.fire_raw("pick", p, "Beet")
 A.fire_raw("pick", p, buffer.fromstring("\9"))
-check("a seed that doesn't exist is refused", g.chosen == "Pumpkin")
+check("a seed that doesn't exist is refused", g.chosen == 1)
 A.fire("paint", p)
 check("paints the plot", same(ground.Color, g.color) and not same(g.color, Color3.fromRGB(110, 75, 45)))
 
@@ -86,7 +87,7 @@ A.join(back)
 check("comes back", wait_for(function() return G.saves[back] ~= nil end, 15))
 g = G.saves[back]
 local plant = g.plants[1]
-check("with the pumpkin where it was", #g.plants == 1 and plant.seed == "Pumpkin" and plant.spot == Vector3.new(-8, 0, 0))
+check("with the pumpkin where it was", #g.plants == 1 and plant.seed == 1 and plant.spot == Vector3.new(-8, 0, 0))
 check("its coins, and the color it was painted", g.coins == 7 and g.harvested == 1 and same(workspace["Dee's garden"].Color, g.color) and not same(g.color, Color3.fromRGB(110, 75, 45)))
 check("and the pumpkin shown, still growing", #workspace["Dee's garden"]:GetChildren() == 1 and plant.planted <= os.time())
 A.leave(back)

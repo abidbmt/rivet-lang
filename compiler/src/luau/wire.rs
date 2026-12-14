@@ -12,7 +12,7 @@
 //!   int field whose every value fits 1, 2 or 4 bytes (`crate::ranges`):
 //!   those bytes, signed when it can be below 0.
 //! - number: f64. bool: one byte, 0 or 1. An enum without values: its case's
-//!   index from 0, one byte (two past 256 cases).
+//!   place from 0, which is its value in Luau, one byte (two past 256 cases).
 //! - string: its length in bytes as a count, then its bytes.
 //! - Vector3, Vector2, Color3: their numbers as f32, which Roblox keeps them
 //!   in. CFrame: its twelve components as f32.
@@ -77,6 +77,41 @@ impl Fuse {
     }
 }
 
+/// A server remote whose own function reads its buffer: it checks and reads
+/// each value at its top, and returns at once on a call that doesn't fit,
+/// so no reader is called for it and no values handed back. A Vector3 value
+/// the function reads only by its parts, `at.X`, is read as its three
+/// numbers, and the vector is never made.
+#[derive(Clone, Default)]
+pub(super) struct Hear {
+    /// Each such value, with a local for each part, in order.
+    pub parts: HashMap<LocalId, Vec<(String, String)>>,
+}
+
+impl Hear {
+    /// The local of a part of a value read by its parts.
+    pub fn part(&self, p: &Program, o: TExprId, part: &str) -> Option<&str> {
+        let TExprKind::Local(l) = p.expr(o).kind else {
+            return None;
+        };
+        self.parts
+            .get(&l)?
+            .iter()
+            .find(|(n, _)| n == part)
+            .map(|(_, l)| l.as_str())
+    }
+}
+
+/// How a call packs one value in place, where it is made (`Writer::in_place`).
+pub(super) enum Slot {
+    /// `buffer.write<ty>` of the value as it is: an enum's case, or a number.
+    As(&'static str),
+    /// A bool, as 1 or 0.
+    Bool,
+    /// A Vector3, Vector2 or Color3: each part an f32, by its Luau name.
+    Parts(&'static [&'static str]),
+}
+
 /// The parts of a value of the shape, as Luau names them, in the order it
 /// is packed.
 fn parts_of(s: &Shape) -> &'static [&'static str] {
@@ -129,7 +164,7 @@ enum Shape {
     Bool,
     /// A string, with the most characters a client may send in it.
     Str(u32),
-    /// An enum without values, kept in Luau as its case's name.
+    /// An enum without values, kept in Luau as its case's place from 0.
     Case(EnumId),
     /// An enum whose cases hold values, kept in Luau as a table: the case's
     /// name, then its values.
@@ -177,6 +212,12 @@ struct Gen<'w, 'a> {
     /// Each list value's count, by the value, when packing into a buffer of
     /// the exact size.
     counts: Vec<(String, String)>,
+    /// A call that doesn't fit returns nothing, from a server remote's own
+    /// function (`Hear`), rather than `false` from a reader.
+    drops: bool,
+    /// The values are one list whose items take the same bytes each: its
+    /// count is the buffer's length over theirs, and is not packed.
+    lone: bool,
 }
 
 /// The bytes the buffer a remote packs into starts with (runtime.rs, WIRE).
@@ -227,7 +268,7 @@ impl Gen<'_, '_> {
     fn fail(&mut self, test: &str) {
         self.line(&format!("if {test} then"));
         self.depth += 1;
-        self.line("return false");
+        self.line(if self.drops { "return" } else { "return false" });
         self.depth -= 1;
         self.line("end");
     }
@@ -357,16 +398,11 @@ impl Gen<'_, '_> {
                 ));
                 self.pend += 1;
             }
-            Shape::Case(e)
-                if !v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                    && self.w.p.enums[*e as usize].cases.len() <= FEW_CASES =>
-            {
-                // The chain reads the case once.
-                let c = self.name("c");
-                self.line(&format!("local {c} = {v}"));
-                self.write_case(*e, &c);
+            Shape::Case(e) => {
+                let (ty, n) = self.case_type(*e);
+                self.line(&format!("buffer.write{ty}(out, {}, {v})", self.here(0)));
+                self.pend += n;
             }
-            Shape::Case(e) => self.write_case(*e, v),
             Shape::Cases(e) => {
                 let c = self.name("c");
                 self.line(&format!("local {c} = {v}[1]"));
@@ -436,14 +472,20 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// An enum's case, by its name in `v`, as its index.
-    fn write_case(&mut self, e: EnumId, v: &str) {
-        let def = &self.w.p.enums[e as usize];
-        let (ty, n) = if self.case_width(e) == 1 {
+    /// How a case's place is written and read: `u8`, or `u16` past 256
+    /// cases, and its bytes.
+    fn case_type(&self, e: EnumId) -> (&'static str, u32) {
+        if self.case_width(e) == 1 {
             ("u8", 1)
         } else {
             ("u16", 2)
-        };
+        }
+    }
+
+    /// The case of an enum with values, by its name in `v`, as its place.
+    fn write_case(&mut self, e: EnumId, v: &str) {
+        let def = &self.w.p.enums[e as usize];
+        let (ty, n) = self.case_type(e);
         // A few cases are told apart by `==` on the name, which beats
         // looking it up in native code; more by `cases_`.
         let index = if def.cases.len() == 1 {
@@ -564,7 +606,9 @@ impl Gen<'_, '_> {
                     }
                     None => self.room(8),
                 }
-                self.line(&format!("at = uint(out, at, {n})"));
+                if !self.lone {
+                    self.line(&format!("at = uint(out, at, {n})"));
+                }
                 self.line(&format!("for {i} = 1, {n} do"));
                 self.depth += 1;
                 self.line(&format!("local {item} = {l}[{i}]"));
@@ -623,20 +667,20 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Reads an enum's case into a new local `v`, as its name.
+    /// Reads an enum's case into a new local `v`, as its place from 0; a
+    /// client's is checked to be one of the cases.
     fn read_case(&mut self, e: EnumId, v: &str) {
-        let name = self.w.p.enums[e as usize].name.clone();
-        let width = self.case_width(e);
+        let count = self.w.p.enums[e as usize].cases.len();
+        let (ty, width) = self.case_type(e);
         self.bound(width);
-        let read = if width == 1 { "readu8" } else { "readu16" };
-        let (names, b) = (self.n(&format!("names_{name}")), self.n("b"));
+        let b = self.n("b");
         self.line(&format!(
-            "local {v} = {names}[buffer.{read}({b}, {}) + 1]",
+            "local {v} = buffer.read{ty}({b}, {})",
             self.here(0)
         ));
         self.pend += width;
-        if self.guarded {
-            self.fail(&format!("{v} == nil"));
+        if self.guarded && count < 1 << (8 * width) {
+            self.fail(&format!("{v} > {}", count - 1));
         }
     }
 
@@ -707,7 +751,7 @@ impl Gen<'_, '_> {
                         self.line("else");
                     } else {
                         let word = if k == 0 { "if" } else { "elseif" };
-                        self.line(&format!("{word} {c} == \"{name}\" then"));
+                        self.line(&format!("{word} {c} == {i} then"));
                     }
                     self.depth += 1;
                     if fields.is_empty() {
@@ -820,12 +864,23 @@ impl Gen<'_, '_> {
             Shape::List(t, cap) => {
                 self.flush();
                 let (n, i, item) = (self.name("n"), self.name("i"), self.name("v"));
-                self.line(&format!("local {n}"));
-                self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
                 // Items of the same bytes each are checked for room once.
                 let each = self.exact(t).filter(|&e| e > 0);
                 let was = self.checked;
-                if self.guarded {
+                if self.lone
+                    && let Some(e) = each
+                {
+                    // The count is the buffer's length over the items'.
+                    self.line(&format!("local {n} = {len} // {e}"));
+                    if self.guarded {
+                        self.fail(&format!("{len} % {e} ~= 0 or {n} > {cap}"));
+                        self.checked = true;
+                    }
+                } else {
+                    self.line(&format!("local {n}"));
+                    self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
+                }
+                if self.guarded && !(self.lone && each.is_some()) {
                     let room = match each {
                         Some(e) => format!("{n} * {e}"),
                         None => n.clone(),
@@ -1094,6 +1149,161 @@ impl Writer<'_> {
         })
     }
 
+    /// A remote whose values all take the same bytes every call and are each
+    /// one number, an enum's case, a bool or a vector: its call packs them
+    /// where it is made, into a buffer of their size, with no packer called.
+    /// The size, and each value's place and slot.
+    pub(super) fn in_place(&self, f: FnId) -> Option<(u32, Vec<(u32, Slot)>)> {
+        let func = &self.p.fns[f as usize];
+        if func.latest || func.ret != crate::types::UNIT || !self.packs(f) {
+            return None;
+        }
+        let mut at = 0;
+        let mut slots = Vec::new();
+        for shape in self.remote_shapes(f) {
+            let (slot, n) = match &shape {
+                Shape::Case(e) if self.p.enums[*e as usize].cases.len() <= 256 => {
+                    (Slot::As("u8"), 1)
+                }
+                Shape::Case(_) => (Slot::As("u16"), 2),
+                Shape::Number => (Slot::As("f64"), 8),
+                Shape::Bool => (Slot::Bool, 1),
+                Shape::Vector3 | Shape::Vector2 | Shape::Color3 => {
+                    let parts = parts_of(&shape);
+                    (Slot::Parts(parts), 4 * parts.len() as u32)
+                }
+                _ => return None,
+            };
+            slots.push((at, slot));
+            at += n;
+        }
+        Some((at, slots))
+    }
+
+    /// The bytes of each item of a remote whose only value is a list of
+    /// items that each take the same bytes: its count is the buffer's length
+    /// over theirs, so it is not packed.
+    pub(super) fn lone_list(&self, f: FnId) -> Option<u32> {
+        if self.p.fns[f as usize].latest {
+            return None;
+        }
+        match self.remote_shapes(f).as_slice() {
+            [Shape::List(t, _)] => self.reader().exact(t).filter(|&n| n > 0),
+            _ => None,
+        }
+    }
+
+    /// Which server remotes on this side have their function read the buffer
+    /// itself (`Hear`): each that packs and gives back nothing.
+    pub(super) fn plan_hears(&self, remotes: &[FnId]) -> HashMap<FnId, Hear> {
+        remotes
+            .iter()
+            .filter_map(|&f| self.plan_hear(f).map(|h| (f, h)))
+            .collect()
+    }
+
+    fn plan_hear(&self, f: FnId) -> Option<Hear> {
+        let p = self.p;
+        let func = &p.fns[f as usize];
+        if self.side != Side::Server
+            || self.testing
+            || func.remote != Remote::Server
+            || func.product.is_some()
+            || func.ret != crate::types::UNIT
+            || !self.packs(f)
+        {
+            return None;
+        }
+        let mut hear = Hear::default();
+        let values = self.wire_values(f);
+        for (&l, shape) in values.iter().zip(self.remote_shapes(f)) {
+            if !matches!(shape, Shape::Vector3) {
+                continue;
+            }
+            // Every use of the value is a read of one of its parts.
+            let (mut uses, mut parts) = (0, 0);
+            p.each_expr_in_block(&func.body, &mut |e| match &p.expr(e).kind {
+                TExprKind::Local(x) if *x == l => uses += 1,
+                TExprKind::Field(o, part)
+                    if matches!(p.expr(*o).kind, TExprKind::Local(x) if x == l)
+                        && matches!(part.as_str(), "X" | "Y" | "Z") =>
+                {
+                    parts += 1
+                }
+                _ => {}
+            });
+            if uses == 0 || uses != parts {
+                continue;
+            }
+            let base = &self.names[l as usize];
+            let mut locals = Vec::new();
+            for part in ["X", "Y", "Z"] {
+                let mut n = format!("{base}_{part}");
+                while self.taken.contains(&n) || locals.iter().any(|(_, m)| *m == n) {
+                    n.push('_');
+                }
+                locals.push((part.to_string(), n));
+            }
+            hear.parts.insert(l, locals);
+        }
+        Some(hear)
+    }
+
+    /// The top of a server remote's own function (`Hear`): checks what came
+    /// and reads each value into the function's name for it, returning on a
+    /// call that doesn't fit.
+    pub(super) fn hear_head(&self, f: FnId, hear: &Hear) -> Vec<String> {
+        let values = self.wire_values(f);
+        let shapes = self.remote_shapes(f);
+        let beside = shapes.iter().any(|s| self.beside(s));
+        let mut g = self.reader();
+        g.guarded = true;
+        g.drops = true;
+        g.lone = self.lone_list(f).is_some();
+        g.fail("type(rivet_b) ~= \"buffer\"");
+        if beside {
+            g.fail("type(rivet_x) ~= \"table\"");
+        }
+        let fixed: Option<u32> = shapes.iter().map(|s| g.exact(s)).sum();
+        g.fixed = fixed.is_some();
+        match fixed {
+            Some(n) => {
+                g.fail(&format!("buffer.len(rivet_b) ~= {n}"));
+                g.line("local rivet_at = 0");
+            }
+            None => g.line("local rivet_len, rivet_at = buffer.len(rivet_b), 0"),
+        }
+        if beside {
+            g.line("local rivet_xn = 0");
+        }
+        for (&l, s) in values.iter().zip(&shapes) {
+            match hear.parts.get(&l) {
+                Some(parts) => {
+                    g.bound(12);
+                    let mut reads = Vec::new();
+                    for (k, (_, local)) in parts.iter().enumerate() {
+                        reads.push(format!("buffer.readf32(rivet_b, {})", g.here(k as u32 * 4)));
+                        let _ = local;
+                    }
+                    let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
+                    g.line(&format!(
+                        "local {} = {}",
+                        names.join(", "),
+                        reads.join(", ")
+                    ));
+                    g.pend += 12;
+                    g.fail(&format!("({}) * 0 ~= 0", names.join(" + ")));
+                }
+                None => g.unpack(&self.names[l as usize], s),
+            }
+        }
+        if !g.fixed {
+            let at = g.here(0);
+            g.fail(&format!("{at} ~= rivet_len"));
+        }
+        g.lines
+    }
+
     /// A reader for a client remote's own function (`Fuse`): reads the values
     /// before the list into the function's names for them, then the list's
     /// count into `rivet_n`.
@@ -1110,8 +1320,14 @@ impl Writer<'_> {
             g.unpack(&self.names[l as usize], s);
         }
         g.flush();
-        g.line("local rivet_n");
-        g.line("rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)");
+        match self.lone_list(f) {
+            // The count is the buffer's length over the items'.
+            Some(n) => g.line(&format!("local rivet_n = rivet_len // {n}")),
+            None => {
+                g.line("local rivet_n");
+                g.line("rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)");
+            }
+        }
         g.lines
     }
 
@@ -1161,6 +1377,8 @@ impl Writer<'_> {
             checked: false,
             pre: "rivet_",
             counts: Vec::new(),
+            drops: false,
+            lone: false,
         }
     }
 
@@ -1219,6 +1437,11 @@ impl Writer<'_> {
                 .any(|(_, t)| self.loops(t)),
             _ => false,
         }
+    }
+
+    /// Whether a remote's packed values have a table beside the buffer.
+    pub(super) fn remote_beside(&self, f: FnId) -> bool {
+        self.remote_shapes(f).iter().any(|s| self.beside(s))
     }
 
     /// Whether a value of the shape goes in the table beside the buffer.
@@ -1311,17 +1534,8 @@ impl Writer<'_> {
         // A client remote's own function that reads its buffer reads with
         // these (`Fuse`).
         let mut shared = Vec::new();
-        if !self.fuses.is_empty() {
+        if !self.fuses.is_empty() || !self.hears.is_empty() {
             shared.extend(["readuint".to_string(), "readint".to_string()]);
-            let mut fused = Vec::new();
-            for z in self.fuses.values() {
-                self.enums_in(&Shape::Struct(z.s), &mut fused);
-            }
-            fused.sort();
-            fused.dedup();
-            for e in fused {
-                shared.push(format!("names_{}", self.p.enums[e as usize].name));
-            }
         }
         if !shared.is_empty() {
             let names: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
@@ -1331,28 +1545,24 @@ impl Writer<'_> {
         self.line("do");
         self.indent += 1;
         self.lines(crate::runtime::WIRE);
+        // An enum with values is a table whose first item is its case's
+        // name: a few cases are written by an `if` chain on it (`write_case`),
+        // more by `cases_`.
         for &e in &enums {
             let def = &self.p.enums[e as usize];
+            if !def.has_data() || def.cases.len() <= FEW_CASES {
+                continue;
+            }
             let mut to_index = String::new();
-            let mut names = Vec::new();
             for (i, c) in def.cases.iter().enumerate() {
                 if is_luau_name(&c.name) {
                     to_index.push_str(&format!("{} = {i}, ", c.name));
                 } else {
                     to_index.push_str(&format!("[\"{}\"] = {i}, ", c.name));
                 }
-                names.push(format!("\"{}\"", c.name));
             }
             let to_index = to_index.trim_end_matches(", ");
-            // A few cases are written by an `if` chain (`write_case`).
-            if def.cases.len() > FEW_CASES {
-                self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
-            }
-            self.line(&format!(
-                "local names_{} = {{{}}}",
-                def.name,
-                names.join(", ")
-            ));
+            self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
         }
         if !shared.is_empty() {
             let to: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
@@ -1398,6 +1608,8 @@ impl Writer<'_> {
                     checked: false,
                     pre: "",
                     counts: Vec::new(),
+                    drops: false,
+                    lone: self.lone_list(f).is_some(),
                 };
                 if sends {
                     let vs: Vec<String> = (1..=shapes.len()).map(|i| format!("a{i}")).collect();
@@ -1430,7 +1642,9 @@ impl Writer<'_> {
                         for (v, n) in counted {
                             let count = g.name("n");
                             g.line(&format!("local {count} = #{v}"));
-                            size.push(format!("uintsize({count})"));
+                            if !g.lone {
+                                size.push(format!("uintsize({count})"));
+                            }
                             if n > 0 {
                                 size.push(format!("{count} * {n}"));
                             }

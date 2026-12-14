@@ -8,10 +8,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1070 61 1081 0 1083 12 1084 13 1085 14 1086 13 1087 15 1088 13 1089 16 1090 13 1091 12 1093 21 1094 22 1095 23 1096 22 1097 24 1098 22 1099 25 1100 22 1101 21 1103 29 1104 30 1105 31 1106 30 1107 32 1108 30 1109 33 1110 30 1111 29 1113 37 1114 38 1115 39 1116 38 1117 40 1118 38 1119 41 1120 38 1121 37 1123 45 1124 46 1125 47 1126 46 1127 48 1128 46 1129 49 1130 46 1131 45 1133 71 1135 72 1136 73 1137 74 1138 75 1139 76 1140 77 1141 78 1142 71 1144 81 1146 82 1147 83 1148 84 1149 85 1150 81 1152 88 1153 89 1154 90 1155 89 1157 100 1158 101 1160 103 1161 104 1162 103 1164 109 1165 110 1171 111 1172 112 1173 113 1174 114 1175 115 1178 118 1179 119 1180 120 1181 121 1182 122 1183 123 1184 124 1185 125 1186 128 1187 129 1190 133 1191 134 1193 135 1194 136 1195 137 1198 141 1199 143 1205 144 1211 145 1212 147 1215 148 1216 149 1219 152 1225 154 1228 155 1230 157 1231 158 1232 159 1235 162 1236 163 1237 164 1241 168 1242 169 1245 171 1246 172 1247 173 1250 176 1251 177 1252 178 1253 179 1254 180 1257 142 1270 183 1271 184 1274 186 1275 187 1276 188 1279 191 1297 192 1304 193 1305 194 1306 195 1307 196 1309 199 1310 200 1314 203 1320 204 1330 205 1331 206 1334 209 1335 210 1341 211 1342 212 1345 209 1356 215 1357 217 1363 218 1365 220 1368 221 1369 222 1372 225 1373 226 1376 227 1379 216 1388 230 1389 232 1395 233 1401 234 1403 235 1406 231 1415 239 1416 240 1417 241 1419 243 1420 244 1426 245 1432 247 1433 248 1439 275 1440 276 1441 277 1442 278 1445 281 1447 282 1464 283 1465 285 1466 286 1467 287 1468 288 1469 289 1470 290 1471 291 1472 292 1473 295 1474 296 1476 298 1477 299 1480 302 1484 303 1491 305 1494 306 1497 309 1500 312 1501 313 1507 314 1508 315 1509 316 1512 0", {"main.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1102 61 1113 0 1115 12 1116 13 1117 14 1118 13 1119 15 1120 13 1121 16 1122 13 1123 12 1125 21 1126 22 1127 23 1128 22 1129 24 1130 22 1131 25 1132 22 1133 21 1135 29 1136 30 1137 31 1138 30 1139 32 1140 30 1141 33 1142 30 1143 29 1145 37 1146 38 1147 39 1148 38 1149 40 1150 38 1151 41 1152 38 1153 37 1155 45 1156 46 1157 47 1158 46 1159 48 1160 46 1161 49 1162 46 1163 45 1165 71 1167 72 1168 73 1169 74 1170 75 1171 76 1172 77 1173 78 1174 71 1176 81 1178 82 1179 83 1180 84 1181 85 1182 81 1184 88 1185 89 1186 90 1187 89 1189 100 1190 101 1192 103 1193 104 1194 103 1196 109 1197 110 1203 111 1204 112 1205 113 1206 114 1207 115 1210 118 1211 119 1212 120 1213 121 1214 122 1215 123 1216 124 1217 125 1218 128 1219 129 1222 133 1223 134 1225 135 1226 136 1227 137 1230 141 1231 143 1237 144 1243 145 1244 147 1247 148 1248 149 1251 152 1257 154 1260 155 1262 157 1263 158 1264 159 1267 162 1268 163 1269 164 1273 168 1274 169 1277 171 1278 172 1279 173 1282 176 1283 177 1284 178 1285 179 1286 180 1289 142 1305 183 1306 184 1309 186 1310 187 1311 188 1314 191 1332 192 1339 193 1340 194 1341 195 1342 196 1344 199 1345 200 1349 203 1355 204 1365 205 1366 206 1369 209 1387 210 1393 211 1394 212 1397 209 1400 215 1401 217 1407 218 1409 220 1412 221 1413 222 1416 225 1417 226 1420 227 1423 216 1435 230 1436 232 1442 233 1448 234 1450 235 1453 231 1465 239 1466 240 1467 241 1469 243 1470 244 1476 245 1482 247 1483 248 1489 275 1490 276 1491 277 1492 278 1495 281 1497 282 1514 283 1515 285 1516 286 1517 287 1518 288 1519 289 1520 290 1521 291 1522 292 1523 295 1524 296 1526 298 1527 299 1530 302 1534 303 1541 305 1544 306 1547 309 1550 312 1551 313 1557 314 1558 315 1559 316 1562 0", {"main.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -81,25 +81,38 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	do
+		local first = table.create(4, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
 	end
 
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -109,14 +122,28 @@ do
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 
-	local function call_text(call: { any }): string
-		local values = {}
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
 
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
 
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -139,7 +166,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -178,23 +206,25 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
 
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
+				local rows, row, now = {}, rivet_ring, os.clock()
 
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
@@ -287,6 +317,7 @@ end
 local remote_tap_limit = rivet_limit(8)
 local remote_buy_limit = rivet_limit(4)
 local remote_paint_limit = rivet_limit(2)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -412,7 +443,7 @@ do
 		return nil, at
 	end
 
-	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
+	rivet_readuint, rivet_readint = readuint, readint
 
 	function rivet_unpack.pick(b, x)
 		if type(b) ~= "buffer" then
@@ -424,9 +455,9 @@ do
 		end
 
 		local at = 0
-		local a1 = names_Seed[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 
-		if a1 == nil then
+		if a1 > 2 then
 			return false
 		end
 
@@ -473,7 +504,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -499,8 +532,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -562,7 +594,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -593,7 +625,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -1062,17 +1094,17 @@ end
 local rivet_shape_Plant = {}
 
 rivet_shape_Plant.fields = {
-	{"seed", {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, nil},
+	{"seed", {cases = {"Carrot", "Pumpkin", "Sunflower"}}, nil},
 	{"spot", "Vector3", nil},
 	{"planted", "int", nil},
 }
 
 local Garden = rivet_saved("Garden", function()
-	return {coins = 10, seeds = {["Carrot"] = 5}, chosen = "Carrot", plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}
+	return {coins = 10, seeds = {[0] = 5}, chosen = 0, plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}
 end, {
 	{"coins", "int", nil},
-	{"seeds", {key = {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, map = "int"}, nil},
-	{"chosen", {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, nil},
+	{"seeds", {key = {cases = {"Carrot", "Pumpkin", "Sunflower"}}, map = "int"}, nil},
+	{"chosen", {cases = {"Carrot", "Pumpkin", "Sunflower"}}, nil},
 	{"plants", {list = rivet_shape_Plant}, nil},
 	{"harvested", "int", nil},
 	{"color", "Color3", nil},
@@ -1080,50 +1112,50 @@ end, {
 
 local harvest
 
-local function seed_name(seed: string)
-	if seed == "Carrot" then
+local function seed_name(seed: number)
+	if seed == 0 then
 		return "Carrot"
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return "Pumpkin"
 	else
 		return "Sunflower"
 	end
 end
 
-local function grow_time(seed: string)
-	if seed == "Carrot" then
+local function grow_time(seed: number)
+	if seed == 0 then
 		return 20
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 60
 	else
 		return 180
 	end
 end
 
-local function price(seed: string)
-	if seed == "Carrot" then
+local function price(seed: number)
+	if seed == 0 then
 		return 2
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 8
 	else
 		return 20
 	end
 end
 
-local function worth(seed: string)
-	if seed == "Carrot" then
+local function worth(seed: number)
+	if seed == 0 then
 		return 5
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 25
 	else
 		return 70
 	end
 end
 
-local function ripe_color(seed: string)
-	if seed == "Carrot" then
+local function ripe_color(seed: number)
+	if seed == 0 then
 		return Color3.fromRGB(240, 130, 30)
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return Color3.fromRGB(230, 100, 20)
 	else
 		return Color3.fromRGB(250, 210, 40)
@@ -1189,9 +1221,9 @@ end
 
 local function tell(player, garden: {any})
 	local garden_seeds: {any} = garden.seeds
-	local carrots: number = garden_seeds["Carrot"] or 0
-	local pumpkins: number = garden_seeds["Pumpkin"] or 0
-	local sunflowers: number = garden_seeds["Sunflower"] or 0
+	local carrots: number = garden_seeds[0] or 0
+	local pumpkins: number = garden_seeds[1] or 0
+	local sunflowers: number = garden_seeds[2] or 0
 	remote_say:FireClient(player, `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}`)
 end
 
@@ -1238,7 +1270,7 @@ end
 		end
 	end
 
-	local seed: string = garden.chosen
+	local seed: number = garden.chosen
 	local garden_seeds_: {any} = garden.seeds
 	local have: number = garden_seeds_[seed] or 0
 
@@ -1263,12 +1295,15 @@ remote_tap.OnServerEvent:Connect(rivet_thread("remote `tap`", function(player, a
 		return
 	end
 
-	rivet_heard(player, "tap", "v", at)
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, at
 	tap(player, at)
-end, true))
+end, true, nil, 1))
+
+rivet_said[1] = {"tap", false, "v"}
 
 @native function harvest(player, garden: {any}, plot: {any}, plant: {any})
-	local plant_seed: string = plant.seed
+	local plant_seed: number = plant.seed
 	local left: number = grow_time(plant_seed) - (os.time() - plant.planted)
 
 	if left > 0 then
@@ -1331,7 +1366,24 @@ end, true))
 	tell(player, garden)
 end
 
-local function pick(player, seed: string)
+local function pick(player, rivet_b)
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+
+	local rivet_at = 0
+	local seed = buffer.readu8(rivet_b, rivet_at)
+
+	if seed > 2 then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
 	local garden: {any} = Garden.saves[player]
 
 	if garden == nil then
@@ -1342,16 +1394,8 @@ local function pick(player, seed: string)
 	tell(player, garden)
 end
 
-remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player, ...)
-	local rivet_ok, seed = rivet_unpack.pick(...)
-
-	if not rivet_ok then
-		return
-	end
-
-	rivet_heard(player, "pick", "e", seed)
-	pick(player, seed)
-end, true))
+remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", pick, true, nil, 2))
+rivet_said[2] = {"pick", rivet_unpack.pick, {"Carrot", "Pumpkin", "Sunflower"}}
 
 local function buy(player)
 	local garden: {any} = Garden.saves[player]
@@ -1360,7 +1404,7 @@ local function buy(player)
 		return
 	end
 
-	local garden_chosen: string = garden.chosen
+	local garden_chosen: number = garden.chosen
 	local cost: number = price(garden_chosen)
 	local garden_coins: number = garden.coins
 
@@ -1371,7 +1415,7 @@ local function buy(player)
 
 	garden.coins -= cost
 	local garden_seeds___: {any} = garden.seeds
-	local garden_chosen_: string = garden.chosen
+	local garden_chosen_: number = garden.chosen
 	garden_seeds___[garden_chosen_] = (garden_seeds___[garden_chosen_] or 0) + 1
 	tell(player, garden)
 end
@@ -1381,9 +1425,12 @@ remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player)
 		return
 	end
 
-	rivet_heard(player, "buy", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 3
 	buy(player)
-end, true))
+end, true, nil, 3))
+
+rivet_said[3] = {"buy", false}
 
 local function paint(player)
 	local garden: {any} = Garden.saves[player]
@@ -1408,9 +1455,12 @@ remote_paint.OnServerEvent:Connect(rivet_thread("remote `paint`", function(playe
 		return
 	end
 
-	rivet_heard(player, "paint", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 4
 	paint(player)
-end, true))
+end, true, nil, 4))
+
+rivet_said[4] = {"paint", false}
 
 task.spawn(rivet_thread("`spawn` at main.rivet:239", @native function()
 	while true do

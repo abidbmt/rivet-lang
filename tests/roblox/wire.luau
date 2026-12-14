@@ -86,8 +86,8 @@ local turned = CFrame.new(1, -2, 3.5) * CFrame.Angles(0.3, 1.2, -2)
 -- every(i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none)
 local function values(changes)
 	local v = {
-		1, 0.5, "a", true, "Big", Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0),
-		turned, Enum.Material.Neon, plain, spot, UDim2.new(0, 1, 0, 2), nil, "Small", n = 15,
+		1, 0.5, "a", true, 1, Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0),
+		turned, Enum.Material.Neon, plain, spot, UDim2.new(0, 1, 0, 2), nil, 0, n = 15,
 	}
 	for k, x in changes or {} do
 		v[k] = x
@@ -126,7 +126,7 @@ check("ints, small and big, either sign, come back", trips(1, {
 }))
 check("numbers come back", trips(2, { 0.1, -0.0, 1e-300, 1e300, -2.5, math.pi, 2 ^ 53 + 2 }))
 check("strings come back", trips(3, { "", "a\0b", string.rep("é", 200), string.rep("x", 200) }))
-check("so do bools and enums", trips(4, { false }) and trips(5, { "Small" }) and trips(15, { "Big" }))
+check("so do bools and enums", trips(4, { false }) and trips(5, { 0 }) and trips(15, { 1 }))
 check("vectors and colors come back as Roblox keeps them", trips(6, {
 	Vector3.new(0.1, -1e30, 123456.789), Vector3.zero,
 }) and trips(7, { Vector2.new(-0.3, 7e7) }) and trips(8, { Color3.fromRGB(12, 200, 255), Color3.new(2, -1, 0.5) }))
@@ -143,7 +143,7 @@ check("a remote of only a string goes as it is, not packed", wire_pack.long == n
 
 -- A client remote: the client reads what the server packed.
 local function row(name, score, note)
-	return { name = name, kind = "Big", score = score, at = Vector3.new(1, 2, score), note = note }
+	return { name = name, kind = 1, score = score, at = Vector3.new(1, 2, score), note = note }
 end
 local function shown(...)
 	local sent = table.pack(...)
@@ -161,7 +161,7 @@ check("empty lists and maps come back", (shown({}, {}, {}, row("a", 0), nil, {},
 check("lists, maps, structs and lists of lists come back", (shown(
 	{ row("Ava", 3, "first"), row("Bo", -40), row("é", 2 ^ 40) },
 	{ a = 1, ["é"] = -5, [""] = 0 },
-	{ Small = 0.5, Big = -1 },
+	{ [0] = 0.5, [1] = -1 },
 	row("Cy", 7, "x"),
 	row("Di", 8),
 	{ {}, { 1, 2, 3 }, { -2 ^ 53 } },
@@ -177,9 +177,10 @@ print(`a thousand rows pack into {buffer.len(packed)} bytes`)
 
 -- Int fields whose values the program bounds go in as few bytes as hold
 -- them: a 0..255, b -128..127, c 0..65535, d -32768..32767, e 0..2^32-1 and
--- f -2^31..2^31-1, so a cell is 27 bytes with its vector and case.
+-- f -2^31..2^31-1, so a cell is 27 bytes with its vector and case. A remote
+-- of one list of cells sends no count: the buffer's length says it.
 local function cell(a, b, c, d, e, f)
-	return { a = a, b = b, c = c, d = d, e = e, f = f, at = Vector3.new(a, 1, -2.5), kind = "Big" }
+	return { a = a, b = b, c = c, d = d, e = e, f = f, at = Vector3.new(a, 1, -2.5), kind = 1 }
 end
 local edges = {
 	cell(0, -128, 0, -32768, 0, -2 ^ 31),
@@ -187,7 +188,7 @@ local edges = {
 	cell(7, -121, 7, -32761, 7, -2147483641),
 }
 local cells = wire_pack.cells(edges)
-check("ints the program bounds take 1, 2 or 4 bytes", buffer.len(cells) == 1 + 27 * #edges)
+check("ints the program bounds take 1, 2 or 4 bytes", buffer.len(cells) == 27 * #edges)
 check("and come back at both ends of each width", (function()
 	local ok, list = wire_checked.cells(cells)
 	return ok == true and same(list, edges)
@@ -199,31 +200,27 @@ end)())
 check("a list of no cells comes back", (function()
 	local b = wire_pack.cells({})
 	local ok, list = wire_checked.cells(b)
-	return buffer.len(b) == 1 and ok == true and #list == 0
+	return buffer.len(b) == 0 and ok == true and #list == 0
 end)())
-check("cells cut short, with a byte past their end or more than 200 are dropped", (function()
+check("cells cut part way, with a byte past their end or more than 200 are dropped", (function()
 	for n = 0, buffer.len(cells) - 1 do
 		local b = buffer.create(n)
 		buffer.copy(b, 0, cells, 0, n)
-		if wire_checked.cells(b) ~= false then
+		if (wire_checked.cells(b) ~= false) ~= (n % 27 == 0) then
 			print(`  cut at {n}`)
 			return false
 		end
 	end
 	local long = buffer.create(buffer.len(cells) + 1)
 	buffer.copy(long, 0, cells)
-	local more = buffer.create(buffer.len(cells))
-	buffer.copy(more, 0, cells)
-	buffer.writeu8(more, 0, 4)
 	local many = {}
 	for i = 1, 201 do
 		many[i] = edges[1]
 	end
-	return wire_checked.cells(long) == false and wire_checked.cells(more) == false
-		and wire_checked.cells(wire_pack.cells(many)) == false
+	return wire_checked.cells(long) == false and wire_checked.cells(wire_pack.cells(many)) == false
 end)())
 check("so is a cell with a bad case or a NaN", (function()
-	for _, cheat in { { 27, 2, "writeu8" }, { 15, 0 / 0, "writef32" } } do
+	for _, cheat in { { 26, 2, "writeu8" }, { 14, 0 / 0, "writef32" } } do
 		local b = buffer.create(buffer.len(cells))
 		buffer.copy(b, 0, cells)
 		buffer[cheat[3]](b, cheat[1], cheat[2])
@@ -355,10 +352,10 @@ check("random bytes never make an error", (function()
 end)())
 
 -- Values whose size never varies: a buffer of that size, checked once.
-local aimed = wire_pack.aim("Big", Vector3.new(4, 5, 6), false)
+local aimed = wire_pack.aim(1, Vector3.new(4, 5, 6), false)
 check("values of a fixed size come back", buffer.len(aimed) == 14 and (function()
 	local ok, k, at, held = wire_checked.aim(aimed)
-	return ok and k == "Big" and at == Vector3.new(4, 5, 6) and held == false
+	return ok and k == 1 and at == Vector3.new(4, 5, 6) and held == false
 end)())
 check("a buffer one byte short or long is dropped", (function()
 	for _, n in { 0, 13, 15 } do

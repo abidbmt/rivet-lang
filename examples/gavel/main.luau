@@ -10,10 +10,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1544 225 1553 0 1555 31 1556 32 1557 31 1559 35 1560 36 1561 37 1562 36 1563 38 1564 36 1565 39 1566 36 1567 40 1568 36 1569 41 1570 36 1571 42 1572 36 1573 43 1574 36 1575 44 1576 36 1577 45 1578 36 1579 46 1580 36 1581 47 1582 36 1583 48 1584 36 1585 35 1587 53 1588 54 1589 55 1590 54 1591 56 1592 54 1593 57 1594 54 1595 58 1596 54 1597 59 1598 54 1599 60 1600 54 1601 61 1602 54 1603 62 1604 54 1605 63 1606 54 1607 64 1608 54 1609 65 1610 54 1611 66 1612 54 1613 53 1615 70 1616 71 1617 72 1618 71 1620 76 1621 77 1624 78 1625 77 1626 79 1627 77 1628 80 1629 77 1630 76 1632 85 1633 86 1635 88 1636 89 1638 91 1639 92 1643 96 1644 92 1646 100 1647 101 1648 100 1650 105 1651 106 1652 105 1654 111 1655 112 1656 111 1658 115 1659 116 1661 118 1662 119 1665 122 1666 119 1668 125 1669 126 1670 125 1672 178 1673 179 1674 180 1675 181 1676 182 1677 183 1678 184 1679 185 1680 186 1681 187 1683 189 1684 190 1687 191 1688 190 1689 192 1690 190 1691 193 1692 190 1693 189 1695 197 1696 198 1697 199 1698 198 1699 200 1700 198 1701 201 1702 198 1703 197 1705 206 1706 207 1707 208 1713 207 1714 209 1720 207 1721 210 1728 207 1729 211 1735 207 1736 212 1741 207 1742 213 1748 207 1749 214 1755 207 1756 215 1762 207 1763 216 1768 207 1769 217 1775 207 1776 218 1781 207 1782 219 1788 207 1789 206 1791 247 1792 248 1796 249 1808 250 1821 248 1824 255 1825 256 1831 258 1832 259 1833 260 1836 263 1839 264 1843 265 1845 266 1847 267 1848 268 1849 269 1850 270 1851 269 1853 274 1854 275 1855 276 1856 277 1858 279 1859 280 1862 281 1871 323 1873 324 1875 325 1877 327 1878 329 1879 330 1881 333 1882 334 1884 335 1887 337 1888 338 1893 343 1894 344 1895 345 1898 348 1899 349 1902 352 1904 354 1905 355 1908 358 1909 359 1910 358 1912 362 1913 364 1914 365 1917 368 1923 370 1926 371 1929 372 1933 363 1948 377 1949 378 1950 379 1953 382 1957 383 1958 384 1961 387 1965 391 1966 392 1967 393 1969 395 1970 396 1971 397 1976 398 1980 399 1984 403 1985 399 1987 406 1988 407 1990 409 1991 410 1992 411 1995 414 2001 415 2002 417 2005 418 2008 421 2012 428 2016 431 2017 432 2020 435 2021 436 2024 440 2025 441 2026 442 2029 445 2031 447 2032 448 2034 449 2037 450 2038 451 2041 448 2043 455 2046 456 2049 458 2053 461 2056 463 2057 464 2061 467 2064 470 2065 471 2067 472 2068 473 2071 477 2072 478 2073 479 2074 480 2075 481 2076 482 2077 484 2082 485 2084 486 2085 487 2086 488 2087 489 2088 490 2089 491 2090 492 2091 485 2095 484 2096 496 2098 498 2099 499 2102 502 2103 499 2105 506 2106 507 2108 509 2109 510 2110 511 2111 512 2114 515 2115 516 2119 521 2120 522 2121 523 2122 524 2123 525 2125 526 2126 527 2129 530 2130 531 2131 532 2133 534 2134 535 2135 536 2138 539 2139 540 2140 541 2141 542 2146 634 2147 635 2153 636 2154 637 2155 638 2156 639 2157 641 2161 642 2163 643 2164 644 2165 645 2166 646 2167 647 2168 648 2169 642 2172 651 2174 652 2175 653 2176 654 2177 655 2178 656 2179 657 2180 651 2183 660 2185 661 2186 662 2187 663 2188 664 2189 665 2190 666 2191 660 2194 669 2196 670 2197 671 2198 672 2199 673 2200 674 2201 675 2202 669 2205 678 2207 679 2208 680 2209 681 2210 682 2211 683 2212 684 2213 678 2216 687 2218 688 2219 689 2220 690 2221 691 2222 692 2223 693 2224 687 2227 696 2229 697 2230 698 2231 699 2232 700 2233 701 2234 702 2235 696 2238 705 2242 706 2243 707 2244 708 2245 709 2246 710 2247 711 2248 705 2251 714 2253 715 2254 716 2255 717 2256 718 2257 719 2258 720 2259 714 2262 723 2264 724 2265 725 2266 726 2267 727 2268 728 2269 729 2270 723 2273 732 2275 733 2276 734 2277 735 2278 736 2279 737 2280 738 2281 739 2282 732 2285 742 2286 743 2287 744 2288 745 2289 746 2290 747 2291 748 2293 749 2294 750 2305 742 2307 753 2309 754 2310 755 2311 756 2312 757 2313 758 2314 759 2315 753 2319 641 2321 763 2322 764 2323 765 2324 766 2327 769 2331 773 2332 774 2333 775 2334 776 2335 777 2336 778 2337 779 2338 780 2340 782 2341 783 2350 774 2353 787 2354 788 2355 789 2356 790 2357 791 2358 792 2359 793 2360 794 2361 795 2362 796 2363 799 2364 787 2366 802 2367 803 2371 804 2373 805 2374 806 2375 807 2376 808 2377 809 2378 810 2379 804 2382 813 2384 814 2385 815 2386 816 2387 817 2388 818 2389 819 2390 813 2393 822 2395 823 2396 824 2397 825 2398 826 2399 827 2400 828 2401 822 2405 803 2408 1055 2409 1056 2410 1057 2411 0", {"rules.rivet", 0, "look.rivet", 175, "collector.rivet", 221, "auction.rivet", 286, "hall.rivet", 628, "screen.rivet", 831, "main.rivet", 1050}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1574 225 1583 0 1585 31 1586 32 1587 31 1589 35 1590 36 1591 37 1592 36 1593 38 1594 36 1595 39 1596 36 1597 40 1598 36 1599 41 1600 36 1601 42 1602 36 1603 43 1604 36 1605 44 1606 36 1607 45 1608 36 1609 46 1610 36 1611 47 1612 36 1613 48 1614 36 1615 35 1617 53 1618 54 1619 55 1620 54 1621 56 1622 54 1623 57 1624 54 1625 58 1626 54 1627 59 1628 54 1629 60 1630 54 1631 61 1632 54 1633 62 1634 54 1635 63 1636 54 1637 64 1638 54 1639 65 1640 54 1641 66 1642 54 1643 53 1645 70 1646 71 1647 72 1648 71 1650 76 1651 77 1654 78 1655 77 1656 79 1657 77 1658 80 1659 77 1660 76 1662 85 1663 86 1665 88 1666 89 1668 91 1669 92 1673 96 1674 92 1676 100 1677 101 1678 100 1680 105 1681 106 1682 105 1684 111 1685 112 1686 111 1688 115 1689 116 1691 118 1692 119 1695 122 1696 119 1698 125 1699 126 1700 125 1702 178 1703 179 1704 180 1705 181 1706 182 1707 183 1708 184 1709 185 1710 186 1711 187 1713 189 1714 190 1717 191 1718 190 1719 192 1720 190 1721 193 1722 190 1723 189 1725 197 1726 198 1727 199 1728 198 1729 200 1730 198 1731 201 1732 198 1733 197 1735 206 1736 207 1737 208 1743 207 1744 209 1750 207 1751 210 1758 207 1759 211 1765 207 1766 212 1771 207 1772 213 1778 207 1779 214 1785 207 1786 215 1792 207 1793 216 1798 207 1799 217 1805 207 1806 218 1811 207 1812 219 1818 207 1819 206 1821 247 1822 248 1826 249 1838 250 1851 248 1854 255 1855 256 1861 258 1862 259 1863 260 1866 263 1869 264 1873 265 1875 266 1877 267 1878 268 1879 269 1880 270 1881 269 1883 274 1884 275 1885 276 1886 277 1888 279 1889 280 1892 281 1901 323 1903 324 1905 325 1907 327 1908 329 1909 330 1911 333 1912 334 1914 335 1917 337 1918 338 1923 343 1924 344 1925 345 1928 348 1929 349 1932 352 1934 354 1935 355 1938 358 1939 359 1940 358 1942 362 1966 364 1967 365 1970 368 1976 370 1979 371 1982 372 1986 363 1989 377 1990 378 1991 379 1994 382 1998 383 1999 384 2002 387 2006 391 2007 392 2008 393 2010 395 2011 396 2012 397 2017 398 2021 399 2025 403 2026 399 2028 406 2029 407 2031 409 2032 410 2033 411 2036 414 2042 415 2043 417 2046 418 2049 421 2053 428 2057 431 2058 432 2061 435 2062 436 2065 440 2066 441 2067 442 2070 445 2072 447 2073 448 2075 449 2078 450 2079 451 2082 448 2084 455 2087 456 2090 458 2094 461 2097 463 2098 464 2102 467 2105 470 2106 471 2108 472 2109 473 2112 477 2113 478 2114 479 2115 480 2116 481 2117 482 2118 484 2123 485 2125 486 2126 487 2127 488 2128 489 2129 490 2130 491 2131 492 2132 485 2136 484 2137 496 2139 498 2140 499 2143 502 2144 499 2146 506 2147 507 2149 509 2150 510 2151 511 2152 512 2155 515 2156 516 2160 521 2161 522 2162 523 2163 524 2164 525 2166 526 2167 527 2170 530 2171 531 2172 532 2174 534 2175 535 2176 536 2179 539 2180 540 2181 541 2182 542 2187 634 2188 635 2194 636 2195 637 2196 638 2197 639 2198 641 2202 642 2204 643 2205 644 2206 645 2207 646 2208 647 2209 648 2210 642 2213 651 2215 652 2216 653 2217 654 2218 655 2219 656 2220 657 2221 651 2224 660 2226 661 2227 662 2228 663 2229 664 2230 665 2231 666 2232 660 2235 669 2237 670 2238 671 2239 672 2240 673 2241 674 2242 675 2243 669 2246 678 2248 679 2249 680 2250 681 2251 682 2252 683 2253 684 2254 678 2257 687 2259 688 2260 689 2261 690 2262 691 2263 692 2264 693 2265 687 2268 696 2270 697 2271 698 2272 699 2273 700 2274 701 2275 702 2276 696 2279 705 2283 706 2284 707 2285 708 2286 709 2287 710 2288 711 2289 705 2292 714 2294 715 2295 716 2296 717 2297 718 2298 719 2299 720 2300 714 2303 723 2305 724 2306 725 2307 726 2308 727 2309 728 2310 729 2311 723 2314 732 2316 733 2317 734 2318 735 2319 736 2320 737 2321 738 2322 739 2323 732 2326 742 2327 743 2328 744 2329 745 2330 746 2331 747 2332 748 2334 749 2335 750 2346 742 2348 753 2350 754 2351 755 2352 756 2353 757 2354 758 2355 759 2356 753 2360 641 2362 763 2363 764 2364 765 2365 766 2368 769 2372 773 2373 774 2374 775 2375 776 2376 777 2377 778 2378 779 2379 780 2381 782 2382 783 2391 774 2394 787 2395 788 2396 789 2397 790 2398 791 2399 792 2400 793 2401 794 2402 795 2403 796 2404 799 2405 787 2407 802 2408 803 2412 804 2414 805 2415 806 2416 807 2417 808 2418 809 2419 810 2420 804 2423 813 2425 814 2426 815 2427 816 2428 817 2429 818 2430 819 2431 813 2434 822 2436 823 2437 824 2438 825 2439 826 2440 827 2441 828 2442 822 2446 803 2449 1055 2450 1056 2451 1057 2452 0", {"rules.rivet", 0, "look.rivet", 175, "collector.rivet", 221, "auction.rivet", 286, "hall.rivet", 628, "screen.rivet", 831, "main.rivet", 1050}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -83,25 +83,38 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	do
+		local first = table.create(4, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
 	end
 
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -111,14 +124,28 @@ do
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 
-	local function call_text(call: { any }): string
-		local values = {}
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
 
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
 
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -141,7 +168,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -180,23 +208,25 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
 
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
+				local rows, row, now = {}, rivet_ring, os.clock()
 
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
@@ -576,6 +606,7 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 end
 
 local remote_bid_limit = rivet_limit(4)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -701,9 +732,7 @@ do
 		return nil, at
 	end
 
-	local cases_Curio = {Teacup = 0, Pocketwatch = 1, Snowglobe = 2, Compass = 3, MusicBox = 4, Telescope = 5, Hourglass = 6, Globe = 7, Lantern = 8, Astrolabe = 9, Crown = 10, DragonEgg = 11}
-	local names_Curio = {"Teacup", "Pocketwatch", "Snowglobe", "Compass", "MusicBox", "Telescope", "Hourglass", "Globe", "Lantern", "Astrolabe", "Crown", "DragonEgg"}
-	local names_Stage = {"Waiting", "Open", "Sold", "Unsold"}
+	rivet_readuint, rivet_readint = readuint, readint
 
 	function rivet_unpack.bid(b, x)
 		if type(b) ~= "buffer" then
@@ -728,7 +757,7 @@ do
 	function rivet_pack.synced_lot(a1)
 		local at = 0
 		at = int(at, a1.number)
-		buffer.writeu8(out, at, cases_Curio[a1.curio])
+		buffer.writeu8(out, at, a1.curio)
 		at += 1
 		local c1 = a1.stage[1]
 
@@ -790,7 +819,7 @@ do
 			end
 
 			at = int(at, v3.number)
-			buffer.writeu8(out, at, cases_Curio[v3.curio])
+			buffer.writeu8(out, at, v3.curio)
 			at += 1
 
 			if at + 1 > room then
@@ -877,7 +906,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -903,8 +934,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -966,7 +996,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -997,7 +1027,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -1545,7 +1575,7 @@ local Collector = rivet_saved("Collector", function()
 	return {coins = 200, owned = {}, bought = 0, paid = 0}
 end, {
 	{"coins", "int", nil},
-	{"owned", {key = {cases = {Teacup = true, Pocketwatch = true, Snowglobe = true, Compass = true, MusicBox = true, Telescope = true, Hourglass = true, Globe = true, Lantern = true, Astrolabe = true, Crown = true, DragonEgg = true}}, map = "int"}, nil},
+	{"owned", {key = {cases = {"Teacup", "Pocketwatch", "Snowglobe", "Compass", "MusicBox", "Telescope", "Hourglass", "Globe", "Lantern", "Astrolabe", "Crown", "DragonEgg"}}, map = "int"}, nil},
 	{"bought", "int", nil},
 	{"paid", "int", nil},
 }, rivet_dirty)
@@ -1553,76 +1583,76 @@ end, {
 local chair
 
 local function curios()
-	return {"Teacup", "Pocketwatch", "Snowglobe", "Compass", "MusicBox", "Telescope", "Hourglass", "Globe", "Lantern", "Astrolabe", "Crown", "DragonEgg"}
+	return {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
 end
 
-local function curio_name(curio: string)
-	if curio == "Teacup" then
+local function curio_name(curio: number)
+	if curio == 0 then
 		return "Porcelain teacup"
-	elseif curio == "Pocketwatch" then
+	elseif curio == 1 then
 		return "Brass pocketwatch"
-	elseif curio == "Snowglobe" then
+	elseif curio == 2 then
 		return "Snowglobe"
-	elseif curio == "Compass" then
+	elseif curio == 3 then
 		return "Ship's compass"
-	elseif curio == "MusicBox" then
+	elseif curio == 4 then
 		return "Music box"
-	elseif curio == "Telescope" then
+	elseif curio == 5 then
 		return "Telescope"
-	elseif curio == "Hourglass" then
+	elseif curio == 6 then
 		return "Hourglass"
-	elseif curio == "Globe" then
+	elseif curio == 7 then
 		return "Old globe"
-	elseif curio == "Lantern" then
+	elseif curio == 8 then
 		return "Storm lantern"
-	elseif curio == "Astrolabe" then
+	elseif curio == 9 then
 		return "Astrolabe"
-	elseif curio == "Crown" then
+	elseif curio == 10 then
 		return "Jewelled crown"
 	else
 		return "Dragon egg"
 	end
 end
 
-@native local function worth(curio: string)
-	if curio == "Teacup" then
+@native local function worth(curio: number)
+	if curio == 0 then
 		return 40
-	elseif curio == "Pocketwatch" then
+	elseif curio == 1 then
 		return 60
-	elseif curio == "Snowglobe" then
+	elseif curio == 2 then
 		return 80
-	elseif curio == "Compass" then
+	elseif curio == 3 then
 		return 90
-	elseif curio == "MusicBox" then
+	elseif curio == 4 then
 		return 140
-	elseif curio == "Telescope" then
+	elseif curio == 5 then
 		return 180
-	elseif curio == "Hourglass" then
+	elseif curio == 6 then
 		return 220
-	elseif curio == "Globe" then
+	elseif curio == 7 then
 		return 260
-	elseif curio == "Lantern" then
+	elseif curio == 8 then
 		return 320
-	elseif curio == "Astrolabe" then
+	elseif curio == 9 then
 		return 500
-	elseif curio == "Crown" then
+	elseif curio == 10 then
 		return 700
 	else
 		return 1000
 	end
 end
 
-local function rarity(curio: string)
+local function rarity(curio: number)
 	local w: number = worth(curio)
-	return if w >= 500 then "Legendary" else if w >= 140 then "Rare" else "Common"
+	return if w >= 500 then 2 else if w >= 140 then 1 else 0
 end
 
-@native local function weight(curio: string)
+@native local function weight(curio: number)
 	local _1 = rarity(curio)
 
-	if _1 == "Common" then
+	if _1 == 0 then
 		return 14
-	elseif _1 == "Rare" then
+	elseif _1 == 1 then
 		return 7
 	else
 		return 3
@@ -1632,7 +1662,7 @@ end
 @native local function pick(roll: number)
 	local left: number = roll
 
-	for _, curio: string in curios() do
+	for _, curio: number in curios() do
 		left = left - weight(curio)
 
 		if left <= 0 then
@@ -1640,25 +1670,25 @@ end
 		end
 	end
 
-	return "DragonEgg"
+	return 11
 end
 
-local function opening(curio: string)
+local function opening(curio: number)
 	return worth(curio) // 40 * 10
 end
 
-local function next_bid(bid_: number, curio: string, raise: number)
+local function next_bid(bid_: number, curio: number, raise: number)
 	return math.max(bid_, opening(curio) - 10) + raise
 end
 
-local function marrow_bids(bid_: number, leads: boolean, limit: number, curio: string, seconds: number, roll: number)
+local function marrow_bids(bid_: number, leads: boolean, limit: number, curio: number, seconds: number, roll: number)
 	return not leads and next_bid(bid_, curio, 10) <= limit and (roll <= 45 or seconds <= 3)
 end
 
 @native local function collection_worth(owned: {any})
 	local total: number = 0
 
-	for curio: string, count: number in owned do
+	for curio: number, count: number in owned do
 		total = total + worth(curio) * count
 	end
 
@@ -1680,44 +1710,44 @@ local GOLD: Color3 = Color3.fromRGB(250, 210, 100)
 local GREEN: Color3 = Color3.fromRGB(70, 150, 80)
 local DIM: Color3 = Color3.fromRGB(150, 140, 130)
 
-local function rarity_color(curio: string)
+local function rarity_color(curio: number)
 	local _2 = rarity(curio)
 
-	if _2 == "Common" then
+	if _2 == 0 then
 		return LIGHT
-	elseif _2 == "Rare" then
+	elseif _2 == 1 then
 		return Color3.fromRGB(110, 170, 255)
 	else
 		return Color3.fromRGB(255, 150, 60)
 	end
 end
 
-local function rarity_name(r: string)
-	if r == "Common" then
+local function rarity_name(r: number)
+	if r == 0 then
 		return "Common"
-	elseif r == "Rare" then
+	elseif r == 1 then
 		return "Rare"
 	else
 		return "Legendary"
 	end
 end
 
-local function curio_part(curio: string)
-	if curio == "Teacup" then
+local function curio_part(curio: number)
+	if curio == 0 then
 		local _3 = Instance.new("Part")
 		_3.Shape = Enum.PartType.Cylinder
 		_3.Size = Vector3.new(1.2, 1.6, 1.6)
 		_3.Color = Color3.fromRGB(245, 245, 250)
 		_3.Material = Enum.Material.SmoothPlastic
 		return _3
-	elseif curio == "Pocketwatch" then
+	elseif curio == 1 then
 		local _4 = Instance.new("Part")
 		_4.Shape = Enum.PartType.Cylinder
 		_4.Size = Vector3.new(0.4, 2, 2)
 		_4.Color = BRASS
 		_4.Material = Enum.Material.Metal
 		return _4
-	elseif curio == "Snowglobe" then
+	elseif curio == 2 then
 		local _5 = Instance.new("Part")
 		_5.Shape = Enum.PartType.Ball
 		_5.Size = Vector3.new(2.2, 2.2, 2.2)
@@ -1725,54 +1755,54 @@ local function curio_part(curio: string)
 		_5.Material = Enum.Material.Glass
 		_5.Transparency = 0.3
 		return _5
-	elseif curio == "Compass" then
+	elseif curio == 3 then
 		local _6 = Instance.new("Part")
 		_6.Shape = Enum.PartType.Cylinder
 		_6.Size = Vector3.new(0.6, 2.4, 2.4)
 		_6.Color = Color3.fromRGB(150, 110, 60)
 		_6.Material = Enum.Material.Wood
 		return _6
-	elseif curio == "MusicBox" then
+	elseif curio == 4 then
 		local _7 = Instance.new("Part")
 		_7.Size = Vector3.new(2.6, 1.6, 1.8)
 		_7.Color = Color3.fromRGB(150, 60, 70)
 		_7.Material = Enum.Material.Wood
 		return _7
-	elseif curio == "Telescope" then
+	elseif curio == 5 then
 		local _8 = Instance.new("Part")
 		_8.Shape = Enum.PartType.Cylinder
 		_8.Size = Vector3.new(4, 0.9, 0.9)
 		_8.Color = BRASS
 		_8.Material = Enum.Material.Metal
 		return _8
-	elseif curio == "Hourglass" then
+	elseif curio == 6 then
 		local _9 = Instance.new("Part")
 		_9.Size = Vector3.new(1.4, 2.8, 1.4)
 		_9.Color = Color3.fromRGB(230, 200, 130)
 		_9.Material = Enum.Material.Glass
 		_9.Transparency = 0.2
 		return _9
-	elseif curio == "Globe" then
+	elseif curio == 7 then
 		local _10 = Instance.new("Part")
 		_10.Shape = Enum.PartType.Ball
 		_10.Size = Vector3.new(2.6, 2.6, 2.6)
 		_10.Color = Color3.fromRGB(70, 120, 190)
 		_10.Material = Enum.Material.SmoothPlastic
 		return _10
-	elseif curio == "Lantern" then
+	elseif curio == 8 then
 		local _11 = Instance.new("Part")
 		_11.Size = Vector3.new(1.4, 2.4, 1.4)
 		_11.Color = Color3.fromRGB(255, 200, 90)
 		_11.Material = Enum.Material.Neon
 		return _11
-	elseif curio == "Astrolabe" then
+	elseif curio == 9 then
 		local _12 = Instance.new("Part")
 		_12.Shape = Enum.PartType.Cylinder
 		_12.Size = Vector3.new(0.5, 3, 3)
 		_12.Color = GOLD
 		_12.Material = Enum.Material.Foil
 		return _12
-	elseif curio == "Crown" then
+	elseif curio == 10 then
 		local _13 = Instance.new("Part")
 		_13.Size = Vector3.new(2.4, 1.4, 2.4)
 		_13.Color = GOLD
@@ -1821,7 +1851,7 @@ Collector.loaded:Connect(rivet_thread("`on` at collector.rivet:26", function(pla
 	folder.Parent = player
 end, true))
 
-local function pay(player, curio: string, price: number)
+local function pay(player, curio: number, price: number)
 	local collector: {any} = Collector.saves[player]
 
 	if collector == nil then
@@ -1868,7 +1898,7 @@ local function pay_allowances()
 	end))
 end
 
-local lot: {any} = {number = 0, curio = "Teacup", stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}
+local lot: {any} = {number = 0, curio = 0, stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}
 rivet_syncs[1] = rivet_sync(function() return lot end, function(v) remote_synced_lot:FireAllClients(rivet_pack.synced_lot(v)) end, function(p, v) remote_synced_lot:FireClient(p, rivet_pack.synced_lot(v)) end)
 local sales: {any} = {}
 rivet_syncs[2] = rivet_sync(function() return sales end, function(v) remote_synced_sales:FireAllClients(rivet_pack.synced_sales(v)) end, function(p, v) remote_synced_sales:FireClient(p, rivet_pack.synced_sales(v)) end)
@@ -1909,7 +1939,30 @@ end
 	return price
 end
 
-local function bid(player, raise: number)
+local function bid(player, rivet_b)
+	if not remote_bid_limit(player) then
+		return
+	end
+
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local raise
+	raise, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+
+	if raise == nil then
+		return
+	end
+
+	if rivet_at ~= rivet_len then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+
 	if raise ~= 10 and raise ~= 50 and raise ~= 100 then
 		return
 	end
@@ -1930,20 +1983,8 @@ local function bid(player, raise: number)
 	end
 end
 
-remote_bid.OnServerEvent:Connect(rivet_thread("remote `bid`", function(player, ...)
-	if not remote_bid_limit(player) then
-		return
-	end
-
-	local rivet_ok, raise = rivet_unpack.bid(...)
-
-	if not rivet_ok then
-		return
-	end
-
-	rivet_heard(player, "bid", "v", raise)
-	bid(player, raise)
-end, true))
+remote_bid.OnServerEvent:Connect(rivet_thread("remote `bid`", bid, true, nil, 1))
+rivet_said[1] = {"bid", rivet_unpack.bid, "v"}
 
 @native local function tick()
 	if lot.stage ~= Stage_Open then
@@ -1951,7 +1992,7 @@ end, true))
 	end
 
 	local lot_bid: number = lot.bid
-	local lot_curio_: string = lot.curio
+	local lot_curio_: number = lot.curio
 
 	if marrow_bids(lot_bid, lot.leader == "Old Marrow", marrow_limit, lot_curio_, lot.seconds, math.random(1, 100)) then
 		place("Old Marrow", next_bid(lot_bid, lot_curio_, 10))
@@ -2061,14 +2102,14 @@ local function hammer()
 	refresh_board(nil)
 end
 
-local function open_lot(curio: string)
+local function open_lot(curio: number)
 	lot = {number = lot.number + 1, curio = curio, stage = Stage_Open, seconds = 15, bid = 0, leader = nil}
 	rivet_synced(1)
 	leading = nil
 	marrow_limit = worth(curio) * math.random(55, 115) // 100
 end
 
-local function show_curio(curio: string, hall)
+local function show_curio(curio: number, hall)
 	local shown = curio_part(curio)
 	shown.Name = "Lot"
 	shown.Anchored = true
@@ -2126,7 +2167,7 @@ local function run_auction(hall, gavel)
 				continue
 			end
 
-			local curio: string = pick(math.random(1, 100))
+			local curio: number = pick(math.random(1, 100))
 			open_lot(curio)
 			local shown = show_curio(curio, hall)
 

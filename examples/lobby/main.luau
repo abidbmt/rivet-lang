@@ -9,10 +9,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 920 32 927 0 928 4 929 5 931 14 933 15 934 16 935 17 936 18 937 19 938 20 939 21 940 14 942 24 944 25 945 26 946 27 947 28 948 24 950 37 952 39 953 40 956 41 963 44 964 45 967 48 968 49 974 50 976 51 982 52 985 55 986 56 992 57 995 61 996 62 1002 63 1003 62 1005 66 1006 67 1012 68 1015 73 1016 74 1020 77 1021 78 1022 79 1023 81 1024 82 1025 83 1026 84 1027 85 1028 86 1029 87 1030 88 1031 91 1033 93 1034 94 1035 95 1038 98 1048 100 1051 101 1052 102 1054 104 1055 105 1056 106 1063 113 1064 106 1066 118 1067 119 1068 120 1070 122 1071 123 1074 124 1075 125 1076 126 1080 130 1081 131 1082 132 1085 135 1087 137 1088 138 1106 143 1107 144 1108 145 1109 146 1110 147 1111 148 1112 149 1113 150 1114 151 1115 154 1116 155 1117 156 1119 158 1120 159 1121 160 1122 161 1123 162 1125 164 1126 165 1127 166 1130 169 1136 170 1137 171 1138 172 1140 174 1141 175 1142 176 1143 177 1148 182 1149 183 1150 184 1152 186 1153 187 1155 188 1172 190 1175 191 1178 194 1183 197 1184 198 1185 199 1186 200 1188 202 1193 204 1196 205 1197 206 1199 208 1201 210 1202 211 1205 214 1207 204 1209 217 1211 219 1212 220 1216 225 1217 226 1223 228 1224 229 1227 232 1228 233 1229 234 1230 233 1232 239 1233 240 1235 242 1236 243 1237 244 1238 245 1240 247 1241 248 1244 251 1248 305 1249 306 1250 307 1251 308 1252 309 1256 0", {"main.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 865 32 872 0 873 4 874 5 876 14 878 15 879 16 880 17 881 18 882 19 883 20 884 21 885 14 887 24 889 25 890 26 891 27 892 28 893 24 895 37 897 39 898 40 901 41 908 44 909 45 912 48 913 49 919 50 921 51 927 52 930 55 931 56 937 57 940 61 941 62 947 63 948 62 950 66 951 67 957 68 960 73 961 74 965 77 966 78 967 79 968 81 969 82 970 83 971 84 972 85 973 86 974 87 975 88 976 91 978 93 979 94 980 95 983 98 993 100 996 101 997 102 999 104 1000 105 1001 106 1008 113 1009 106 1011 118 1012 119 1013 120 1015 122 1016 123 1019 124 1020 125 1021 126 1025 130 1026 131 1027 132 1030 135 1032 137 1033 138 1051 143 1052 144 1053 145 1054 146 1055 147 1056 148 1057 149 1058 150 1059 151 1060 154 1061 155 1062 156 1064 158 1065 159 1066 160 1067 161 1068 162 1070 164 1071 165 1072 166 1075 169 1081 170 1082 171 1083 172 1085 174 1086 175 1087 176 1088 177 1093 182 1094 183 1095 184 1097 186 1098 187 1100 188 1117 190 1120 191 1123 194 1128 197 1129 198 1130 199 1131 200 1133 202 1138 204 1141 205 1142 206 1144 208 1146 210 1147 211 1150 214 1152 204 1154 217 1156 219 1157 220 1161 225 1162 226 1168 228 1169 229 1172 232 1173 233 1174 234 1175 233 1177 239 1178 240 1180 242 1181 243 1182 244 1183 245 1185 247 1186 248 1189 251 1193 305 1194 306 1195 307 1196 308 1197 309 1201 0", {"main.rivet", 0}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -82,44 +82,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -140,7 +102,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -179,25 +142,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -331,7 +275,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -357,8 +303,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -420,7 +365,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -451,7 +396,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
