@@ -132,7 +132,7 @@ What each tool writes or keeps:
 | Alloy (`3e4db56`) | `@native` where it is written | [native.out](bench/native.out): `@native local function step(xs: { number })` |
 | darklua (seaofvoices `83a3a9d`) | `@native` kept through its rewrites; its `remove_attribute` rule removes every attribute unless told which | [token_based.rs#L2709-L2714][darklua], [remove_attribute.md#L16-L18][darklua-remove] |
 | instar (`45bc679`) | a warning for `@native` in a file with `--!native` | [layout.rs#L272-L284][instar] |
-| Rivet | `@native` on each function with a loop, the functions called in it, and every-frame handlers | [luau.rs](../compiler/src/luau.rs#L1556-L1563), [decisions.md](../decisions.md) |
+| Rivet | `@native` on each function with a loop, the functions called in it, and every-frame handlers | [luau.rs](../compiler/src/luau.rs#L1606-L1611), [decisions.md](../decisions.md) |
 
 ## Reliability
 
