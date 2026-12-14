@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-12
+checked: 2026-12-14
 luau: "0.750"
 roblox: "750"
-announcements_through: 2026-12-11
+announcements_through: 2026-12-14
 rfcs: "ca29938, 2026-12-07"
 rust: "1.100.1"
-docs_through: 2026-12-11
-lute: "v1.0.1-nightly.20261213"
-community: 2026-12-13
+docs_through: 2026-12-14
+lute: "v1.0.1-nightly.20261214"
+community: 2026-12-14
 ---
 # Platform log
 
@@ -15,9 +15,36 @@ What Luau and Roblox have shipped, and the newest stable Rust, as last read from
 
 Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; their links to `sketch/`, `reference/`, `compiler/` and `docs/` point there.
 
-The six lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
+The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-14: daily run, a quiet day, KeepBlox 0.12.1
+
+The first daily run (watch.md now says daily, as plan.md does). Every source was read from its bookmark; none was unreadable. No Luau, Roblox, RFC, Rust, docs or community-tool release since the bookmarks, so the tests stay on Luau 0.750 and the compiler on Rust 1.100.1. No item breaks, opens or speeds up anything, so nothing was written under "Start now". Items from before the bookmarks are left to the sweep threads running today (the 2026-12-12 entry's rows of several items among them); Roblox Archives already has its own thread, "Support Roblox Archives in rivet place". No reference line is wrong after this run.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.750** is still the newest tag; `master` is still its release commit `d87dca3`. | `git ls-remote --tags --refs`, `git ls-remote HEAD`. |
+| Luau RFCs | `master` still `ca29938`. 99 pull requests have a merge ref and 293 a head ref, as on 2026-12-12; the newest head commit is still PR 292's of 2026-12-09. | `git ls-remote 'refs/pull/*/merge'`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | One new nightly, `v1.0.1-nightly.20261214` (`6de7175`), one commit. | `git ls-remote --tags --refs`; the commit read. |
+| Roblox release notes | No 751: `release-notes-751` answers 404 and the category has no topic for it. 747 still 8 Live of 31, 748 2 of 41, 749 1 of 28, 750 3 of 58. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic since 2026-12-11. 20 topics bumped since the bookmark, each first post's `updated_at` read: two were edited after 2026-12-11 (rows below); none changed its title. The recap of 2026-12-07 to 12-11 carries a dated update to an older topic that the 2026-12-12 run did not list (RejectCharacterDeletions, row below). | The category, `t/<id>.json`, `raw/<id>/1`. |
+| Luau posts | No new topic. The aliases post (t/5022154) is unchanged since 2026-12-08, the export beta (t/4988432) and `if local` (t/4918297) since 2026-12-02. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | Newest still `0.750.0.7502041` (2026-12-07). | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Newest client still `0.750.0.7502041`; the one new commit on `roblox` (2026-12-14) changes only the README. | `git fetch --depth 3 --filter=blob:none ... roblox`. |
+| Open Cloud and Creator Hub | `luau-execution.md`, `places.md`, `observability.md`, `format/rbx.md` and `guides/play-sessions.md` all still `last_updated` 2026-12-11. | Each page with `.md`. |
+| Community tools | Rojo `v7.7.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2`, roblox-ts `3.0.0` (npm), `@flamework/core` `1.3.2` (npm): all unchanged. | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries the pain notes compare | 220 repositories linked from `research/saving.md`, `screens.md` and `cleanup-and-waits.md`, each `HEAD` against its census head: 2 moved, 0 unreadable. KeepBlox (row below). revvy02/miu moved from `1e3c784` to `f20afef`, but its commits are of 2026-12-02 and 12-05, before the bookmark, and change only its bench README and `mise.toml`. | `git ls-remote HEAD`; `research/out/census.json`. |
+| Rust | **1.100.1** is still the newest, in `channel-rust-stable.toml` dated 2026-11-27. | The channel file. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-13 | [Lute `v1.0.1-nightly.20261214`](https://github.com/luau-lang/lute/commit/6de71752dd32de3723c054a31c1277edc2b0fbd2), "Let lint overrides turn rules back on" (#1497) | A lint rule off at the top level can be turned back on for some files by an override, and `off` is checked per file. | Nothing for Rivet: Rivet runs no Lute lint, and its tests run on Luau's own command line. |
+| 2026-12-14 | [KeepBlox 0.12.1](https://github.com/XopoIII/KeepBlox/blob/82309e9c1fe6eaa38a95dda2e49dfc8ebfd35dc0/CHANGELOG.md) (`82309e9`) | "A tooling release. No runtime behaviour changed": newer LuneBlox, luau-lsp, Selene and StyLua; `Migrate.Options` exported as `KeepBlox.MigrateOptions`, because luau-lsp 1.71.0's solver "could not compare the recursive read-only schema type across a module boundary". | A rival moved (pains 21 and 22): `research/saving.md` already reads this commit, so nothing to read again. Its fix is one more case of pain 3 (two type checkers that disagree), not a new pain. |
+| 2026-12-11 | [Action Required: Workspace.RejectCharacterDeletions](https://devforum.roblox.com/t/2196175), dated update | Phase 3 on 2027-01-12: a client's deletion of parts of its own character no longer reaches the server, with no way to turn it off. | Nothing for Rivet: no game deletes a character's parts from a client (`grep` of `examples/`); arena and lobby read `hit.Parent` on the server. |
+| 2026-12-11 | [[Early Access Program] Motion Controls with the Input Action System](https://devforum.roblox.com/t/5023613), first post edited 23:58 UTC | "[Update] December 11": the first wave of creators let in; more next week. | Nothing for Rivet: no game reads input through `InputAction`, and it is early access by survey. |
+| 2026-12-12 | [New Visual Audio Debugging Tools in Studio](https://devforum.roblox.com/t/5027755), first post edited 00:15 UTC (version 3) | No dated update; what changed is not visible without signing in. The post describes two Studio-only plugins for audio sources. | Nothing for Rivet: no game plays audio. |
 
 ### 2026-12-13: the watch moves to the new repository, with new sources
 

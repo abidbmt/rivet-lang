@@ -5,7 +5,7 @@
 local real = game
 local seen = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
-	if kind == Enum.MessageType.MessageError then
+	if kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning then
 		table.insert(seen, message)
 	end
 end)
@@ -44,13 +44,26 @@ end
 local ava = A.player(9921, "Ava")
 local ok, message = pcall(A.fire, "wave", ava, 0)
 print(message)
-check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:21: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`$") ~= nil)
+check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:21: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
+check("and the calls the server heard before it", string.find(message, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
+A.fire("crunch", ava, 10)
+A.fire("crunch", ava, 3000000)
 task.wait(3)
 listening:Disconnect()
 for _, m in seen do
 	print(m)
 end
 check("a stop in a `spawn` block names its lines and where it started", found("threads.rivet:4: no place 3 in a list of 2", "in the `spawn` at threads.rivet:7"))
+check("a remote that runs past 4 ms is reported as slow, naming it", found("slow: the remote `crunch` ran ", " ms in one go (a frame has 16.7 ms)"))
+check("a quick one is not, and a slow one is reported once", (function()
+	local n = 0
+	for _, m in seen do
+		if string.find(m, "slow:", 1, true) then
+			n += 1
+		end
+	end
+	return n == 1
+end)())
 check("a stop in an `after` timer names its line and where it started", found("threads.rivet:13: the timer stopped", "in the `after` at threads.rivet:12"))
 local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
 if remotes then

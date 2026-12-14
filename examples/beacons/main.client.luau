@@ -2,9 +2,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 426 23 427 24 428 25 429 24 430 26 431 24 432 23 433 36 434 37 435 38 436 39 438 41 439 42 442 41 443 46 444 47 445 46 446 51 447 52 448 53 449 54 451 56 452 54 453 147 454 148 455 149 456 150 457 151 458 152 459 153 460 156 461 157 462 158 463 157 464 159 465 157 466 156 467 397 468 398 469 400 470 401 472 402 473 403 474 404 475 405 476 406 481 400 482 411 483 412 484 411 485 538 486 540 487 541 489 542 490 543 494 540 495 658 496 659 497 661 498 662 501 661 502 665 503 666 506 665 507 778 508 780 509 781 511 782 512 781 513 783 514 781 515 784 518 785 524 784 525 780 526 789 527 790 529 791 530 790 531 793 532 790 533 789 534 797 535 798 541 797 542 801 543 802 544 803 545 802 546 804 547 802 548 801 549 808 550 809 551 810 552 809 553 811 554 809 555 808 556 816 557 817 562 818 566 819 571 820 578 821 584 820 586 818 587 824 589 825 593 826 594 827 595 828 596 829 597 830 598 824 601 817 602 824 603 835 604 836 605 837 606 836 607 840 608 841 609 842 610 841 611 845 613 846 617 847 624 848 628 850 634 851 639 852 641 853 645 854 646 855 647 856 648 857 657 858 658 859 659 852 661 861 662 862 664 850 665 866 666 867 670 868 671 869 672 870 676 871 677 872 678 873 679 874 680 875 686 866 687 879 689 880 693 881 694 882 695 883 696 884 697 885 698 886 699 887 700 888 701 879 703 892 704 893 705 894 706 895 707 896 711 897 712 898 713 899 714 900 715 901 721 892 722 903 723 904 727 905 728 906 729 907 733 908 734 909 735 910 736 911 737 912 743 903 744 915 746 916 750 917 754 918 755 919 756 920 757 921 758 922 759 923 760 915 762 927 763 928 767 929 768 930 769 931 770 932 771 933 772 934 773 935 774 936 780 927 781 938 782 939 785 941 786 942 790 943 791 944 792 945 793 946 794 947 799 948 801 949 805 950 806 951 807 952 808 953 809 954 810 955 811 956 812 948 814 958 816 959 820 960 821 961 822 962 823 963 824 964 825 965 826 958 828 967 829 968 833 969 834 970 835 971 839 972 840 973 841 974 842 975 843 976 849 967 850 978 851 979 854 941 856 848 857 984 861 985 862 986 863 987 866 990 867 991 868 992 870 994 871 995 873 997 880 0", {"rules.rivet", 0, "look.rivet", 144, "arena.rivet", 180, "fighter.rivet", 386, "orbs.rivet", 439, "round.rivet", 631, "screen.rivet", 771, "main.rivet", 1000}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 490 23 491 24 492 25 493 24 494 26 495 24 496 23 497 36 498 37 499 38 500 39 502 41 503 42 506 41 507 46 508 47 509 46 510 51 511 52 512 53 513 54 515 56 516 54 517 147 518 148 519 149 520 150 521 151 522 152 523 153 524 156 525 157 526 158 527 157 528 159 529 157 530 156 531 397 532 398 533 400 534 401 536 402 537 403 538 404 539 405 540 406 545 400 546 411 547 412 548 411 549 538 550 540 551 541 553 542 554 543 558 540 559 658 560 659 561 661 562 662 565 661 566 665 567 666 570 665 571 778 572 780 573 781 575 782 576 781 577 783 578 781 579 784 582 785 588 784 589 780 590 789 591 790 593 791 594 790 595 793 596 790 597 789 598 797 599 798 605 797 606 801 607 802 608 803 609 802 610 804 611 802 612 801 613 808 614 809 615 810 616 809 617 811 618 809 619 808 620 816 621 817 626 818 630 819 635 820 642 821 648 820 650 818 651 824 653 825 657 826 658 827 659 828 660 829 661 830 662 824 665 817 666 824 667 835 668 836 669 837 670 836 671 840 672 841 673 842 674 841 675 845 677 846 681 847 688 848 692 850 698 851 703 852 705 853 709 854 710 855 711 856 712 857 721 858 722 859 723 852 725 861 726 862 728 850 729 866 730 867 734 868 735 869 736 870 740 871 741 872 742 873 743 874 744 875 750 866 751 879 753 880 757 881 758 882 759 883 760 884 761 885 762 886 763 887 764 888 765 879 767 892 768 893 769 894 770 895 771 896 775 897 776 898 777 899 778 900 779 901 785 892 786 903 787 904 791 905 792 906 793 907 797 908 798 909 799 910 800 911 801 912 807 903 808 915 810 916 814 917 818 918 819 919 820 920 821 921 822 922 823 923 824 915 826 927 827 928 831 929 832 930 833 931 834 932 835 933 836 934 837 935 838 936 844 927 845 938 846 939 849 941 850 942 854 943 855 944 856 945 857 946 858 947 863 948 865 949 869 950 870 951 871 952 872 953 873 954 874 955 875 956 876 948 878 958 880 959 884 960 885 961 886 962 887 963 888 964 889 965 890 958 892 967 893 968 897 969 898 970 899 971 903 972 904 973 905 974 906 975 907 976 913 967 914 978 915 979 918 941 920 848 921 984 925 985 926 986 927 987 930 990 931 991 932 992 934 994 935 995 937 997 944 0", {"rules.rivet", 0, "look.rivet", 144, "arena.rivet", 180, "fighter.rivet", 386, "orbs.rivet", 439, "round.rivet", 631, "screen.rivet", 771, "main.rivet", 1000}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -56,11 +56,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -476,9 +540,9 @@ local function tell(text)
 			note = ""
 			rivet_show(rivet_shows[3])
 		end
-	end))
+	end, true))
 end
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell))
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local function blaster_says(level)
 	return `{orb_damage(level, 0)} damage, a shot every {fire_wait(level)} s`
 end
@@ -489,21 +553,21 @@ local function dash_cooled(seconds)
 	task.delay(seconds, rivet_thread("`after` at orbs.rivet:103", function()
 		dash_ready = true
 		rivet_show(rivet_shows[4])
-	end))
+	end, true))
 end
-remote_dash_cooled.OnClientEvent:Connect(rivet_thread("remote `dash_cooled`", dash_cooled))
+remote_dash_cooled.OnClientEvent:Connect(rivet_thread("remote `dash_cooled`", dash_cooled, true))
 local view = {stage = "Waiting", seconds = 0, red = 0, blue = 0, red_kills = 0, blue_kills = 0, winner = nil}
 local mine = nil
 local function show_round(round)
 	view = round
 	rivet_show(rivet_shows[5])
 end
-remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round))
+remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round, true))
 local function show_side(side)
 	mine = side
 	rivet_show(rivet_shows[6])
 end
-remote_show_side.OnClientEvent:Connect(rivet_thread("remote `show_side`", show_side))
+remote_show_side.OnClientEvent:Connect(rivet_thread("remote `show_side`", show_side, true))
 local shop_open = false
 local function round_text()
 	local _2 = view.stage
@@ -781,7 +845,7 @@ do
 			shop_button.Activated:Connect(rivet_thread("`on` at screen.rivet:167", function()
 				shop_open = not shop_open
 				rivet_show(rivet_shows[7])
-			end))
+			end, true))
 			local frame____ = Instance.new("Frame")
 			local function _28()
 				return shop_open
@@ -849,7 +913,7 @@ do
 				raise.Parent = frame____
 				raise.Activated:Connect(rivet_thread("`on` at screen.rivet:207", function()
 					remote_buy:FireServer()
-				end))
+				end, true))
 			end
 			frame____.Parent = screengui
 		end
@@ -862,7 +926,7 @@ do
 			if mine ~= nil then
 				remote_fire:FireServer(mouse.Hit.Position)
 			end
-		end))
+		end, true))
 		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:219", function(input, typing)
 			if typing then
 				return
@@ -873,7 +937,7 @@ do
 				shop_open = not shop_open
 				rivet_show(rivet_shows[7])
 			end
-		end))
+		end, true))
 	end
 	_8()
 end

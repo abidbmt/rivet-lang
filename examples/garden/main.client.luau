@@ -2,9 +2,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 74 236 75 237 76 238 77 239 78 240 79 241 80 244 81 245 82 246 83 247 84 248 85 249 86 252 87 253 89 252 90 294 92 295 96 296 103 297 107 298 108 299 109 300 113 301 114 302 115 303 117 305 118 306 120 308 122 310 124 312 126 314 128 316 134 0", {"main.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 138 236 139 237 140 238 141 239 142 240 143 241 144 244 145 245 146 246 147 247 148 248 149 249 150 252 151 253 153 252 154 294 156 295 160 296 167 297 171 298 172 299 173 300 177 301 178 302 179 303 181 305 182 306 184 308 186 310 188 312 190 314 192 316 198 0", {"main.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -56,11 +56,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -86,7 +150,7 @@ help.Text = "Click your plot to plant or harvest. 1, 2, 3 pick a seed. B buys on
 local function say(text)
 	message.Text = text
 end
-remote_say.OnClientEvent:Connect(rivet_thread("remote `say`", say))
+remote_say.OnClientEvent:Connect(rivet_thread("remote `say`", say, true))
 do
 	local function _1()
 		local player = Players.LocalPlayer
@@ -127,7 +191,7 @@ do
 			elseif input.KeyCode == Enum.KeyCode.C then
 				remote_paint:FireServer()
 			end
-		end))
+		end, true))
 	end
 	_1()
 end

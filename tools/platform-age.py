@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-STALE_AFTER_DAYS = 7
+STALE_AFTER_DAYS = 2
 
 
 def main() -> int:
@@ -39,8 +39,8 @@ def main() -> int:
     print(f"Platform log: Luau {fields.get('luau', '?')}, Roblox {fields.get('roblox', '?')}, "
           f"last checked {checked.isoformat()} ({age} days ago).")
     if age > STALE_AFTER_DAYS:
-        print(f"THE PLATFORM LOG IS STALE. Luau and Roblox ship every week, so about "
-              f"{age // 7} releases of each may be missing. Run the watch in "
+        print(f"THE PLATFORM LOG IS STALE. The watch runs every day, and {age} days of "
+              "Roblox, Luau and community news may be missing. Run the watch in "
               "platform/watch.md before relying on any Luau or Roblox fact.")
     else:
         print("Take Luau and Roblox facts from platform/log.md or the live source, not from memory.")

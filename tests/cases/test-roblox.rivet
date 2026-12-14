@@ -25,3 +25,18 @@ test("waits") {
 test("prices") {
     expect(price(2) == 20)
 }
+tag struct Door: BasePart {
+    cost: int = 10
+}
+fn toll(door: Door) -> int {
+    door.cost * 2
+}
+fn first_door() -> int {
+    for door in Door {
+        return toll(door)
+    }
+    0
+}
+test("a door's toll") {
+    expect(first_door() == 0)
+}

@@ -12,6 +12,8 @@ python3 research/bench/table.py cleanup  # the saved run as tables
 sh research/bench/saving.sh > research/bench/saving.out   # saving: requests in one session, off Roblox only
 sh research/bench/react-tree.sh          # screens: React's packages laid out as a game holds them (once)
 ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: one task on Roblox per library
+sh research/bench/fetch-tools.sh         # tooling: Rojo, Argon, Fuse, the formatters and the rest, into /tmp/rc/tools
+python3 research/bench/tools.py all > research/bench/tools.out    # tooling: place builds and formatting, no network
 ```
 
 | File | What it is |
@@ -25,6 +27,8 @@ ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: 
 | `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
 | `screens.sh` | runs `screens.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library |
 | `screens.rivet` | the same three jobs in Rivet; `screens.sh` compiles it at -O1 and mounts it as `Rivet` |
+| `tools.py` | times the command-line tools of pains 35, 30 and 33 on the same files and checks what each made: places read back by `tools-dump.luau` (Lune), formatted files compiled again; `tools-corpus.py` picks the files it formats |
+| `fetch-tools.sh` | each tool's own release at a pinned version, or a build of its clone where the release does not run here |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, and one Wally package) |
 
@@ -39,3 +43,5 @@ One trap, found on 2026-12-14: on Roblox, connecting to the `Event` of a `Bindab
 Saving is counted, not timed ([saving.md](../saving.md)). A data store library's cost is its requests, so `saving.luau` drives each library through one player's session in virtual time and counts what reaches the stand-in data store, MemoryStore and MessagingService. Each request takes 0.1 s there. Time moves in steps of half a second, with a `Heartbeat` each step; `task.wait` and `task.delay` wait at least a frame and `task.wait` returns the time waited, as on Roblox, since some libraries pace their autosaves by it. It runs off Roblox only: on Roblox it would write the test place's real data stores.
 
 Screens on Roblox ([screens.md](../screens.md)). Roblox runs a script of at most 1,048,576 bytes, and react-lua alone bundles to 3.6 MB. So `screens.sh` runs each library in its own task: `bundle.py --record` first runs the benchmark off Roblox with that library only and notes each module it loads; `--keep` then bundles only those, `--small` takes out comments, blank lines and indentation (strings kept as they are), and `--only` tells the benchmark which library to run. A library that reaches modules it never required gets its whole package with `--keep-mount`. On Roblox a change is followed by one `task.defer` of the bench's own thread, so the deferred work it queued runs first; Roblox stops a chain of more than 80 defers in one frame ("Maximum re-entrancy depth (80) exceeded calling task.defer"), so a run there makes at most 50 changes. Open Cloud answers 429 when tasks come too fast; `screens.sh` waits and sends again. The stand-in grew for screens: GUI classes and their defaults, `UDim2`, `Color3`, `Vector2`, `Rect`, `Font`, `BrickColor`, `Random`, enums' `FromName` and `GetEnumItems`, `TextService:GetTextSize`, `BindableEvent:Fire`, tags, and `__frame(dt)`, which runs one frame of the stand-in's scheduler.
+
+Tooling is timed off Roblox ([tooling.md](../tooling.md)). A build or a formatter is a program on the developer's machine, so `tools.py` times each tool's own binary on the same files, in a network namespace of its own (`unshare -n`): the cloud environment adds the Open Cloud key to requests to apis.roblox.com, and none of these tools needs the network. What it checks besides time: a place is read back with Lune and printed one Instance a line, so two builds compare line by line; a formatted file must compile to the same bytecode as before (`luau-compile --text -g0 --dump-constants`, with the register type lines left out), and if only the order differs, the file counts as "lines moved"; a second run must change nothing.

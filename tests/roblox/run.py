@@ -9,6 +9,7 @@
     python3 tests/roblox/run.py beacons   # game 8 played by two test players, with a screen
     python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
+    python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
@@ -34,6 +35,7 @@ CHECKS = {
     "beacons": ("examples/beacons/main.rivet", "Fighter", ["one"]),
     "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
+    "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
 }
 
