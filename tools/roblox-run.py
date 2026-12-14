@@ -3,6 +3,8 @@
 
     cargo run --manifest-path compiler/Cargo.toml -- place examples/hello
     python3 tools/roblox-run.py examples/hello
+    python3 tools/roblox-run.py examples/wave-defense 45   # let it run 45 s
+    python3 tools/roblox-run.py bench/wave-step/bar.luau   # a Luau file, as the task
 
 It runs tools/roblox-task.luau as a Luau execution task in the test place as it
 is, with <project>/build/rivet.rbxm inside the script. The task puts Rivet's
@@ -85,7 +87,9 @@ def place_ids():
 
 
 def translate(text, line_map):
-    """Turns `ServerScriptService.Rivet.main:<luau line>` into `main.rivet:<rivet line>`."""
+    """Turns `ServerScriptService.Rivet.main:<luau line>`, and the stack's
+    `Script 'ServerScriptService.Rivet.main', Line <luau line>`, into
+    `main.rivet:<rivet line>`."""
     lines = line_map["lines"]
 
     def rivet_line(match):
@@ -95,19 +99,37 @@ def translate(text, line_map):
                 return f"{line_map['source']}:{line}"
         return match.group(0)
 
-    return re.sub(re.escape(CHUNK) + r":(\d+)", rivet_line, text)
+    def stack_line(match):
+        found = rivet_line(match)
+        return "Rivet's own Luau" if found == match.group(0) else found
+
+    text = re.sub(re.escape(CHUNK) + r":(\d+)", rivet_line, text)
+    # Stack lines read: Script 'ServerScriptService.Rivet.main', Line 4
+    return re.sub(r"Script '" + re.escape(CHUNK) + r"', Line (\d+)", stack_line, text)
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    build = os.path.join(sys.argv[1], "build")
-    with open(os.path.join(build, "rivet.rbxm"), "rb") as f:
-        model = f.read()
-    with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
-        line_map = json.load(f)
-    with open(os.path.join(TOOLS, "roblox-task.luau"), encoding="utf-8") as f:
-        script = f.read().replace("{{RIVET_MODEL_BASE64}}", base64.b64encode(model).decode("ascii"))
+    seconds = int(sys.argv[2]) if len(sys.argv) == 3 else 0
+    if not 0 <= seconds <= 100:
+        sys.exit("A run lasts at most 100 seconds: the task stops at 120.")
+    if sys.argv[1].endswith(".luau"):
+        # A Luau file is sent as the task itself, as hand-written Luau to compare with.
+        build = os.path.dirname(os.path.abspath(sys.argv[1]))
+        with open(sys.argv[1], encoding="utf-8") as f:
+            script = f.read()
+        model = script.encode("utf-8")
+        line_map = {"source": os.path.basename(sys.argv[1]), "lines": []}
+    else:
+        build = os.path.join(sys.argv[1], "build")
+        with open(os.path.join(build, "rivet.rbxm"), "rb") as f:
+            model = f.read()
+        with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
+            line_map = json.load(f)
+        with open(os.path.join(TOOLS, "roblox-task.luau"), encoding="utf-8") as f:
+            script = f.read().replace("{{RIVET_MODEL_BASE64}}", base64.b64encode(model).decode("ascii"))
+        script = script.replace("{{RIVET_SECONDS}}", str(seconds))
     universe, place = place_ids()
 
     out = []
@@ -122,7 +144,7 @@ def main():
         json.dumps({"script": script, "timeout": "120s"}).encode("utf-8"),
         "application/json",
     )
-    say(f"sent Rivet's scripts ({len(model)} bytes) to place {place} in a Luau execution task")
+    say(f"sent {len(model)} bytes to place {place} in a Luau execution task")
     path = task["path"]
     started = time.time()
     while task.get("state") not in DONE:
@@ -152,7 +174,8 @@ def main():
         error = task.get("error", {})
         say(f"error {error.get('code', '')}: {translate(error.get('message', ''), line_map)}")
 
-    with open(os.path.join(build, "roblox.out"), "w", encoding="utf-8") as f:
+    out_name = "roblox.out" if not sys.argv[1].endswith(".luau") else os.path.basename(sys.argv[1])[:-5] + ".roblox.out"
+    with open(os.path.join(build, out_name), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     return 0 if task["state"] == "COMPLETE" else 1
 

@@ -5,6 +5,8 @@
 //! - `x.err`: the compile errors it must give, at every level; or
 //! - `x.out`: what it must print when run on Luau, at every level, with Luau's
 //!   line numbers turned into Rivet's; and `x.luau`, the Luau written at -O1.
+//!   A program with a client part also has `x.client.luau`, the client's
+//!   module at -O1, which must compile in `luau-compile` at every level.
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
 //!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
 //!
@@ -76,6 +78,9 @@ struct Outcome {
     /// which is only compiled.
     printed: Option<String>,
     luau: String,
+    /// The client's module, for a program with a client part. It is only
+    /// compiled.
+    client: Option<String>,
 }
 
 /// Compiles and runs one file at one level, or gives its errors. A program
@@ -83,7 +88,9 @@ struct Outcome {
 fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
     let file = SourceFile::new(name, std::fs::read_to_string(path).unwrap());
-    let luau = rivet::compile(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
+    let sides =
+        rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
+    let luau = sides.server;
     let stem = path.file_stem().unwrap().to_string_lossy();
     let parent = path
         .parent()
@@ -93,23 +100,38 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         .to_string_lossy();
     let script = scratch.join(format!("{parent}-{stem}{}.luau", level.name()));
     std::fs::write(&script, &luau.text).unwrap();
-    if luau.roblox {
+    let compiles = |script: &Path, text: &str, what: &str| -> Result<(), String> {
         let check = Command::new(luau_compile())
             .arg("--null")
-            .arg(&script)
+            .arg(script)
             .output()
             .unwrap();
-        if !check.status.success() {
-            return Err(format!(
-                "Luau's compiler rejects the Luau written at {}:\n{}{}",
+        if check.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "Luau's compiler rejects the {what} written at {}:\n{}{}",
                 level.name(),
                 String::from_utf8_lossy(&check.stdout),
-                luau.text
-            ));
+                text
+            ))
         }
+    };
+    let client = match sides.client {
+        Some(c) => {
+            let cscript = scratch.join(format!("{parent}-{stem}{}.client.luau", level.name()));
+            std::fs::write(&cscript, &c.text).unwrap();
+            compiles(&cscript, &c.text, "client's Luau")?;
+            Some(c.text)
+        }
+        None => None,
+    };
+    if luau.roblox {
+        compiles(&script, &luau.text, "Luau")?;
         return Ok(Outcome {
             printed: None,
             luau: luau.text,
+            client,
         });
     }
     let run = Command::new(luau_binary()).arg(&script).output().unwrap();
@@ -125,6 +147,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
     Ok(Outcome {
         printed: Some(printed),
         luau: luau.text,
+        client,
     })
 }
 
@@ -181,7 +204,11 @@ fn cases_print_what_they_should_at_every_level() {
                     path.display(),
                     level.name()
                 )),
-                Ok(Outcome { printed, luau }) => {
+                Ok(Outcome {
+                    printed,
+                    luau,
+                    client,
+                }) => {
                     if *level == Level::O1 {
                         expect(
                             &path.with_extension("luau"),
@@ -189,6 +216,17 @@ fn cases_print_what_they_should_at_every_level() {
                             &mut failures,
                             "Luau at -O1",
                         );
+                        let client_file = path.with_extension("client.luau");
+                        match client {
+                            Some(c) => {
+                                expect(&client_file, c, &mut failures, "client's Luau at -O1")
+                            }
+                            None if client_file.exists() => failures.push(format!(
+                                "{}: has no client part; remove its .client.luau",
+                                path.display()
+                            )),
+                            None => {}
+                        }
                     }
                     let Some(printed) = printed else {
                         if path.with_extension("out").exists() {

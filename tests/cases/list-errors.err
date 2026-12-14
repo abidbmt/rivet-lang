@@ -1,0 +1,30 @@
+list-errors.rivet:1:13: error: an empty list needs its type: `let names: [string] = []`
+  1 | let empty = []
+    |             ^^
+list-errors.rivet:2:12: error: a list cannot hold nil, and this holds Part?
+  2 | let holes: [Part?] = []
+    |            ^^^^^^^
+   help: a map, `[int: Part]`, can leave places empty
+list-errors.rivet:3:17: error: a list holds one type, and this is string among int
+  3 | let mixed = [1, "two"]
+    |                 ^^^^^
+list-errors.rivet:5:13: error: expected int, and this is string
+  5 | primes.push("seven")
+    |             ^^^^^^^
+list-errors.rivet:6:8: error: a list has no method `add`
+  6 | primes.add(7)
+    |        ^^^
+list-errors.rivet:7:1: error: changing a list's value with `+=` is planned, not built yet
+  7 | primes[1] += 1
+    | ^^^^^^^^^
+   help: language.md lists what is built and what is planned
+list-errors.rivet:8:21: error: expected string, and this is int
+  8 | let first: string = primes[1]
+    |                     ^^^^^^^^^
+list-errors.rivet:9:14: error: `len` is a method of a list: call it, `len(...)`
+  9 | print(primes.len)
+    |              ^^^
+list-errors.rivet:10:13: error: a list cannot hold nil, and this holds nil
+  10 | let maybe = [nil, nil]
+     |             ^^^^^^^^^^
+    help: a map, `[int: Part]`, can leave places empty

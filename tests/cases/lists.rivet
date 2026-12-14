@@ -1,0 +1,39 @@
+let primes = [2, 3, 5, 7]
+print(primes.len())
+print(primes[1] + primes[4])
+let speeds = [1, 2.5]
+print(speeds[2])
+var total = 0
+for p in primes {
+    total += p
+}
+print(total)
+let names: [string] = []
+names.push("Ana")
+names.push("Bo")
+names.push("Cy")
+names[2] = "Bea"
+for name in names {
+    print(name)
+}
+names.retain(|name| name != "Ana")
+print(names.len())
+print(names[1])
+let flags = [true, false]
+print(flags[2])
+var i = 0
+let squares: [int] = []
+while i < 5 {
+    i += 1
+    squares.push(i * i)
+}
+squares.retain(|n| n % 2 == 1)
+for n in squares {
+    print(n)
+}
+let keep_big = |n: int| n > 4
+squares.retain(keep_big)
+print(squares.len())
+squares.clear()
+print(squares.len())
+print(primes[5])

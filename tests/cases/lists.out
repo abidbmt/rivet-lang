@@ -1,0 +1,20 @@
+4
+9
+2.5
+17
+Ana
+Bea
+Cy
+2
+Bea
+false
+1
+9
+25
+2
+0
+lists.rivet:39: no place 5 in a list of 4
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_past_end
+lists.rivet:39

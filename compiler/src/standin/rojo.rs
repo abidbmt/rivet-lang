@@ -25,10 +25,8 @@ pub struct Outputs {
 
 /// Writes the two Rojo project files for a build folder's layout.
 pub fn write_configs(build: &Path, layout: &Layout) -> std::io::Result<()> {
-    let scripts = |indent: &str| -> String {
-        layout
-            .scripts
-            .iter()
+    let scripts_of = |list: &[crate::project::Script], indent: &str| -> String {
+        list.iter()
             .map(|s| {
                 format!(
                     "{indent}{}: {{ \"$path\": {} }}",
@@ -38,6 +36,26 @@ pub fn write_configs(build: &Path, layout: &Layout) -> std::io::Result<()> {
             })
             .collect::<Vec<_>>()
             .join(",\n")
+    };
+    let scripts = |indent: &str| scripts_of(&layout.scripts, indent);
+    let client = if layout.client_scripts.is_empty() {
+        String::new()
+    } else {
+        format!(
+            concat!(
+                ",\n    \"StarterPlayer\": {{\n",
+                "      \"$className\": \"StarterPlayer\",\n",
+                "      \"StarterPlayerScripts\": {{\n",
+                "        \"$className\": \"StarterPlayerScripts\",\n",
+                "        \"Rivet\": {{\n",
+                "          \"$className\": \"Folder\",\n",
+                "{}\n",
+                "        }}\n",
+                "      }}\n",
+                "    }}"
+            ),
+            scripts_of(&layout.client_scripts, "          ")
+        )
     };
     let workspace = if layout.baseplate {
         concat!(
@@ -60,10 +78,11 @@ pub fn write_configs(build: &Path, layout: &Layout) -> std::io::Result<()> {
         ""
     };
     let place = format!(
-        "{{\n  \"name\": {},\n  \"tree\": {{\n    \"$className\": \"DataModel\",\n{}    \"ServerScriptService\": {{\n      \"$className\": \"ServerScriptService\",\n      \"Rivet\": {{\n        \"$className\": \"Folder\",\n{}\n      }}\n    }}\n  }}\n}}\n",
+        "{{\n  \"name\": {},\n  \"tree\": {{\n    \"$className\": \"DataModel\",\n{}    \"ServerScriptService\": {{\n      \"$className\": \"ServerScriptService\",\n      \"Rivet\": {{\n        \"$className\": \"Folder\",\n{}\n      }}\n    }}{}\n  }}\n}}\n",
         json_string(&layout.name),
         workspace,
-        scripts("        ")
+        scripts("        "),
+        client
     );
     let model = format!(
         "{{\n  \"name\": \"Rivet\",\n  \"tree\": {{\n    \"$className\": \"Folder\",\n{}\n  }}\n}}\n",

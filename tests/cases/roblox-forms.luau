@@ -1,5 +1,5 @@
+--!optimize 2
 -- Written by Rivet from roblox-forms.rivet at -O1. Edit the Rivet file, not this one.
-local paint, first_part
 local base = Instance.new("Part")
 base.Name = "Base"
 base.Anchored = true
@@ -8,7 +8,7 @@ local up = Vector3.new(0, 1, 0)
 base.Position = base.Position + up * 2
 base.Material = Enum.Material.Slate
 print(base.Position.Y + up:Dot(Vector3.zero))
-function paint(part, color)
+local function paint(part, color)
 	part.Color = color
 end
 paint(base, Color3.new(1, 0, 0))
@@ -26,7 +26,7 @@ print(named)
 task.delay(1.5, function()
 	base:Destroy()
 end)
-function first_part()
+local function first_part()
 	print("once")
 	return base
 end

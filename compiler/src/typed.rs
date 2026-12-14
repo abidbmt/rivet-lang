@@ -9,7 +9,7 @@
 use crate::source::Span;
 use crate::types::{TypeId, Types};
 
-pub use crate::types::StructId;
+pub use crate::types::{EnumId, StructId};
 
 pub type LocalId = u32;
 pub type TExprId = u32;
@@ -78,6 +78,35 @@ impl Builtin {
     }
 }
 
+/// Where a name or a function lives: on the server, on each player's client,
+/// or on both, as a copy each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Both,
+    Server,
+    Client,
+}
+
+impl Side {
+    pub fn name(self) -> &'static str {
+        match self {
+            Side::Both => "both sides",
+            Side::Server => "the server",
+            Side::Client => "the client",
+        }
+    }
+}
+
+/// A remote function: one side declares it and runs it, the other calls it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remote {
+    No,
+    /// `server remote fn`: runs on the server, called by a client.
+    Server,
+    /// `client remote fn`: runs on a client, called by the server.
+    Client,
+}
+
 #[derive(Debug, Clone)]
 pub struct Local {
     pub name: String,
@@ -85,6 +114,9 @@ pub struct Local {
     /// Declared with `var`.
     pub mutable: bool,
     pub span: Span,
+    /// For a name at the top level, the side it lives on; `Both` inside
+    /// functions, where scopes keep the sides apart.
+    pub side: Side,
 }
 
 #[derive(Debug, Clone)]
@@ -92,6 +124,31 @@ pub struct StructDef {
     pub name: String,
     /// Each field's name, type and default value.
     pub fields: Vec<(String, TypeId, Option<TExprId>)>,
+    /// `saved struct`: one for each player, loaded when they join.
+    pub saved: bool,
+    /// For a saved struct, the value a new player starts with.
+    pub fresh: Option<TExprId>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CaseDef {
+    pub name: String,
+    /// Each value's name and type; empty for a case with none.
+    pub fields: Vec<(String, TypeId)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnumDef {
+    pub name: String,
+    pub cases: Vec<CaseDef>,
+}
+
+impl EnumDef {
+    /// Whether any case holds values. An enum whose cases hold none is a
+    /// string in Luau; one whose cases do is a table, its case first.
+    pub fn has_data(&self) -> bool {
+        self.cases.iter().any(|c| !c.fields.is_empty())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +158,35 @@ pub struct Function {
     pub ret: TypeId,
     pub body: Block,
     pub span: Span,
+    pub side: Side,
+    pub remote: Remote,
+}
+
+/// One pattern of a `match` arm.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pattern {
+    /// `_`: anything.
+    Any,
+    /// A case of a Rivet enum, by its index, with a name for each of its
+    /// values, or none for `_`.
+    Case(u32, Vec<Option<LocalId>>),
+    /// A value the scrutinee must equal: a number, string or bool written
+    /// out, or a Roblox enum item.
+    Value(TExprId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Arm {
+    /// More than one for `a | b => ...`; none of them names values then.
+    pub pats: Vec<Pattern>,
+    pub guard: Option<TExprId>,
+    pub body: Block,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Piece {
+    Text(String),
+    Value(TExprId),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -118,6 +204,8 @@ pub enum Place {
     Field(TExprId, String),
     /// A map's entry.
     Index(TExprId, TExprId),
+    /// A list's place, which must already hold a value.
+    ListIndex(TExprId, TExprId),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -175,6 +263,11 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
+    /// `client { ... }`: lines each player's client runs when it starts.
+    Client {
+        body: Block,
+        span: Span,
+    },
 }
 
 impl TStmt {
@@ -188,7 +281,8 @@ impl TStmt {
             | TStmt::Each { span, .. }
             | TStmt::Fn { span, .. }
             | TStmt::On { span, .. }
-            | TStmt::After { span, .. } => *span,
+            | TStmt::After { span, .. }
+            | TStmt::Client { span, .. } => *span,
         }
     }
 }
@@ -226,12 +320,46 @@ pub enum TExprKind {
     NewInstance(String, Vec<(String, TExprId)>),
     /// A struct, with its fields in the order written.
     NewStruct(StructId, Vec<(String, TExprId)>),
-    /// An empty map, `[:]`.
-    NewMap,
+    /// A map, `["Ana": 9]`, or an empty one, `[:]`.
+    NewMap(Vec<(TExprId, TExprId)>),
+    /// `[a, b, c]`.
+    NewList(Vec<TExprId>),
+    /// `list[i]`, which stops with an error past either end.
+    ListIndex(TExprId, TExprId),
+    /// `list.len()`.
+    ListLen(TExprId),
+    /// `list.push(value)`.
+    Push(TExprId, TExprId),
+    /// `list.clear()`.
+    Clear(TExprId),
+    /// `list.retain(keep)`: keeps the values `keep` says yes to, in order.
+    Retain(TExprId, TExprId),
+    /// `"text {value} text"`.
+    Interp(Vec<Piece>),
+    /// A case of a Rivet enum, by its index, with its values.
+    NewCase(EnumId, u32, Vec<TExprId>),
+    Match {
+        scrutinee: TExprId,
+        arms: Vec<Arm>,
+    },
+    /// `|a, b| ...`: a function value.
+    Closure {
+        params: Vec<LocalId>,
+        body: Block,
+    },
+    /// `remote.all(values)`: a client remote, called on every client.
+    FireAll(FnId, Vec<TExprId>),
+    /// `Progress.of(player)`: the player's saved struct, once loaded.
+    SavedOf(StructId, TExprId),
+    /// `Progress.loaded`: fires when a player's saved struct has loaded.
+    SavedLoaded(StructId),
     /// `Enum.PartType.Cylinder`.
     EnumItem(String, String),
+    /// `if cond { } else { }`; with `bind`, `if let bind = cond { }`, where
+    /// `cond` may be nil and `then` runs when it is not.
     If {
         cond: TExprId,
+        bind: Option<LocalId>,
         then: Block,
         els: Option<Block>,
     },
@@ -260,8 +388,13 @@ pub struct Program {
     pub exprs: Vec<TExpr>,
     pub fns: Vec<Function>,
     pub structs: Vec<StructDef>,
+    pub enums: Vec<EnumDef>,
     /// The file's top level, in order.
     pub body: Block,
+    /// Which functions and top-level names each player's client needs, by
+    /// index; all false for a program with no client code.
+    pub client_fns: Vec<bool>,
+    pub client_locals: Vec<bool>,
 }
 
 impl Program {
@@ -285,14 +418,33 @@ impl Program {
             | TExprKind::Fn(_)
             | TExprKind::Global(_)
             | TExprKind::Service(_)
-            | TExprKind::NewMap
+            | TExprKind::SavedLoaded(_)
+            | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
             | TExprKind::Break
             | TExprKind::Continue
             | TExprKind::Error => Vec::new(),
-            TExprKind::Binary(_, a, b) | TExprKind::Index(a, b) | TExprKind::Remove(a, b) => {
+            TExprKind::Binary(_, a, b)
+            | TExprKind::Index(a, b)
+            | TExprKind::Remove(a, b)
+            | TExprKind::ListIndex(a, b)
+            | TExprKind::Push(a, b)
+            | TExprKind::Retain(a, b) => {
                 vec![*a, *b]
             }
+            TExprKind::ListLen(a) | TExprKind::Clear(a) | TExprKind::SavedOf(_, a) => vec![*a],
+            TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
+            TExprKind::NewList(items)
+            | TExprKind::NewCase(_, _, items)
+            | TExprKind::FireAll(_, items) => items.clone(),
+            TExprKind::Interp(pieces) => pieces
+                .iter()
+                .filter_map(|p| match p {
+                    Piece::Value(v) => Some(*v),
+                    Piece::Text(_) => None,
+                })
+                .collect(),
+            TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) => vec![*a, *b],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) => vec![*a],
@@ -323,7 +475,15 @@ impl Program {
             | TExprKind::Break
             | TExprKind::Continue
             | TExprKind::AsClass(..)
+            | TExprKind::ListIndex(..)
+            | TExprKind::Push(..)
+            | TExprKind::Clear(_)
+            | TExprKind::Retain(..)
+            | TExprKind::FireAll(..)
+            | TExprKind::SavedOf(..)
+            | TExprKind::Match { .. }
             | TExprKind::Error => true,
+            TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's
             // field stops with an error.
             TExprKind::Field(..) | TExprKind::Index(..) => true,
@@ -339,7 +499,9 @@ impl Program {
                             | crate::types::Ty::String
                     )
             }
-            TExprKind::If { cond, then, els } => {
+            TExprKind::If {
+                cond, then, els, ..
+            } => {
                 self.has_effects(*cond)
                     || self.block_has_effects(then)
                     || els.as_ref().is_some_and(|b| self.block_has_effects(b))
@@ -351,14 +513,34 @@ impl Program {
     /// Calls `f` on `e` and every expression inside it, blocks included.
     pub fn each_expr(&self, e: TExprId, f: &mut dyn FnMut(TExprId)) {
         f(e);
-        if let TExprKind::If { then, els, .. } = &self.expr(e).kind {
-            self.each_expr_in_block(then, f);
-            if let Some(b) = els {
-                self.each_expr_in_block(b, f);
-            }
-        }
         for c in self.children(e) {
             self.each_expr(c, f);
+        }
+        for b in self.inner_blocks(e) {
+            self.each_expr_in_block(b, f);
+        }
+        if let TExprKind::Match { arms, .. } = &self.expr(e).kind {
+            for arm in arms {
+                for p in &arm.pats {
+                    if let Pattern::Value(v) = p {
+                        self.each_expr(*v, f);
+                    }
+                }
+                if let Some(g) = arm.guard {
+                    self.each_expr(g, f);
+                }
+            }
+        }
+    }
+
+    /// The blocks an expression holds: an `if`'s branches, a `match`'s arms,
+    /// a function value's body.
+    pub fn inner_blocks(&self, e: TExprId) -> Vec<&Block> {
+        match &self.expr(e).kind {
+            TExprKind::If { then, els, .. } => std::iter::once(then).chain(els.as_ref()).collect(),
+            TExprKind::Match { arms, .. } => arms.iter().map(|a| &a.body).collect(),
+            TExprKind::Closure { body, .. } => vec![body],
+            _ => Vec::new(),
         }
     }
 
@@ -381,7 +563,7 @@ impl Program {
                 let mut v = match place {
                     Place::Local(_) => vec![],
                     Place::Field(o, _) => vec![*o],
-                    Place::Index(o, k) => vec![*o, *k],
+                    Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
                 };
                 v.push(*value);
                 (v, vec![])
@@ -391,6 +573,7 @@ impl Program {
             TStmt::Each { list, body, .. } => (vec![*list], vec![body]),
             TStmt::On { signal, body, .. } => (vec![*signal], vec![body]),
             TStmt::After { delay, body, .. } => (vec![*delay], vec![body]),
+            TStmt::Client { body, .. } => (vec![], vec![body]),
             TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
         };
         for e in exprs {

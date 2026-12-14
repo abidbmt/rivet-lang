@@ -1,0 +1,71 @@
+enum Kind {
+    Turret
+    Wall
+}
+
+enum Goal {
+    Walking
+    Hitting(target: string, next_swing: number)
+    Stunned(until: number)
+}
+
+struct Enemy {
+    name: string
+    health: int = 20
+    goal: Goal = .Walking
+}
+
+fn price(kind: Kind) -> int {
+    match kind {
+        Turret => 20
+        Wall => 5
+    }
+}
+
+fn describe(goal: Goal) -> string {
+    match goal {
+        Walking => "walking"
+        Hitting(target, next_swing) if next_swing > 10 => "waiting to hit {target}"
+        Hitting(target, _) => "hitting {target}"
+        Stunned(until) => "stunned until {until}"
+    }
+}
+
+print(price(.Turret) + price(Kind.Wall))
+let kind = Kind.Wall
+print(kind == .Wall)
+print(kind != Kind.Wall)
+
+let enemy = Enemy(name: "Grub")
+print(describe(enemy.goal))
+print(enemy.goal == .Walking)
+enemy.goal = .Hitting("the wall", next_swing: 3)
+print(describe(enemy.goal))
+enemy.goal = Goal.Hitting("the gate", 12)
+print(describe(enemy.goal))
+enemy.goal = .Stunned(until: 2.5)
+print(describe(enemy.goal))
+print(enemy.goal == .Walking)
+enemy.health -= 6
+enemy.name = enemy.name + " the Second"
+print("{enemy.name} has {enemy.health} health")
+
+fn size(score: int) -> string {
+    match score {
+        0 => "none"
+        1 | 2 | 3 => "few"
+        _ => "many"
+    }
+}
+print(size(0) + " " + size(2) + " " + size(30))
+
+var count = 0
+for goal in [Goal.Walking, .Stunned(until: 1), .Walking] {
+    match goal {
+        Walking => count += 1
+        _ => {}
+    }
+}
+print(count)
+
+let maybe: [string: int] = ["a": 1]

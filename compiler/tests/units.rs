@@ -40,7 +40,7 @@ fn numbers_are_written_back_exactly() {
     ] {
         let file = SourceFile::new("t.rivet", rivet);
         let out = rivet::compile(&file, Level::O1).unwrap().text;
-        assert_eq!(out.lines().nth(1), Some(luau), "{rivet}");
+        assert_eq!(out.lines().nth(2), Some(luau), "{rivet}");
     }
 }
 
@@ -147,6 +147,7 @@ fn baseplate_top_is_at_zero() {
     let layout = Layout {
         name: "place".into(),
         scripts: vec![],
+        client_scripts: vec![],
         baseplate: true,
     };
     write_configs(&dir, &layout).unwrap();

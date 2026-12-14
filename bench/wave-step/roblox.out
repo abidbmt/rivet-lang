@@ -1,0 +1,20 @@
+Roblox 0.750, 2026-12-14, through tools/roblox-run.py: each file sent as a Luau execution task in the test place, in turn, three rounds.
+rivet-* is main.rivet's Luau as the compiler writes it; *-native adds --!native at the top.
+rivet-o2       3.914 ms a step
+rivet-native   6.956 ms a step
+tables-o2      5.516 ms a step
+tables-native  5.622 ms a step
+bar-o2         4.889 ms a step
+bar-native     4.749 ms a step
+rivet-o2       6.501 ms a step
+rivet-native   6.665 ms a step
+tables-o2      6.517 ms a step
+tables-native  6.159 ms a step
+bar-o2         2.952 ms a step
+bar-native     2.949 ms a step
+rivet-o2       6.658 ms a step
+rivet-native   7.466 ms a step
+tables-o2      5.304 ms a step
+tables-native  6.81 ms a step
+bar-o2         3.419 ms a step
+bar-native     5.284 ms a step

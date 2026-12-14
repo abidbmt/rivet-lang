@@ -1,0 +1,30 @@
+remote-errors.rivet:4:18: error: a server remote's first value is the player who called it
+  4 | server remote fn no_player(n: int) {
+    |                  ^^^^^^^^^
+   help: `server remote fn no_player(player: Player, ...)`
+remote-errors.rivet:7:40: error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `kind` is Kind
+  7 | server remote fn sends(player: Player, kind: Kind, many: [int]) {
+    |                                        ^^^^
+   help: other values over remotes are planned
+remote-errors.rivet:7:52: error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `many` is [int]
+  7 | server remote fn sends(player: Player, kind: Kind, many: [int]) {
+    |                                                    ^^^^
+   help: other values over remotes are planned
+remote-errors.rivet:10:43: error: a remote that gives back a value is planned, not built yet
+  10 | server remote fn gives(player: Player) -> int {
+     |                                           ^^^
+    help: language.md lists what is built and what is planned
+remote-errors.rivet:17:5: error: no name `tell` here
+  17 |     tell(1)
+     |     ^^^^
+remote-errors.rivet:19:14: error: `coins` needs a default: a new player starts with it
+  19 | saved struct Progress {
+     |              ^^^^^^^^
+    help: `coins: int = 0`
+remote-errors.rivet:19:14: error: a saved field holds an int, a number, a string or a bool, and `spot` is Vector3
+  19 | saved struct Progress {
+     |              ^^^^^^^^
+    help: other saved values are planned
+remote-errors.rivet:24:5: error: `client` goes at the top level of the file
+  24 |     client let x = 1
+     |     ^^^^^^

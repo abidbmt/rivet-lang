@@ -1,0 +1,18 @@
+let ages: [string: int] = [:]
+ages["Ana"] = 9
+fn next_year(name: string) -> int {
+    if let age = ages[name] {
+        age + 1
+    } else {
+        -1
+    }
+}
+print(next_year("Ana"))
+print(next_year("Bo"))
+if let age = ages["Ana"] {
+    print("Ana is {age}")
+}
+let flag = true
+let quote = "a \{brace\}, a `tick`, and {flag}"
+print(quote)
+print("{1 + 2} and {7 / 2}")

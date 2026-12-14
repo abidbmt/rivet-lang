@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Game 1 is written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 and 2 are written in these forms.
 
 ### Lines
 
@@ -40,6 +40,12 @@ let mask = 0xff + 0b1010
 let tiny = 2.5e-3
 let label = "coins:\t\"gold\"\n"
 let yes = true and not false
+```
+
+A string with `{ }` holds values: ints, numbers, strings and bools. `\{` writes a brace.
+
+```rivet
+let greeting = "{label} has {coins * 2} coins, \{literally}"
 ```
 
 ### Operators
@@ -139,6 +145,74 @@ let rare = Kind(value: 5, size: 4, color: Color3.fromRGB(230, 40, 40))
 print(common.size + rare.value)
 ```
 
+A struct's fields can change. A struct is shared, as a map is: every name for it sees the change.
+
+```rivet
+let same = rare
+same.size += 1
+print(rare.size)
+```
+
+### Lists
+
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to.
+
+```rivet
+let primes = [2, 3, 5, 7]
+let spots: [Vector3] = []
+spots.push(Vector3(0, 1, 0))
+print(primes[2])
+primes[1] = 1
+var sum = 0
+for p in primes {
+    sum += p
+}
+primes.retain(|p| p > 2)
+print(primes.len())
+spots.clear()
+let prices = ["wall": 5, "turret": 20]
+```
+
+### Enums and match
+
+An enum's cases can hold values. A case is made as `Goal.Stunned(until: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. `match` gives a value.
+
+```rivet
+enum Tool {
+    Sword
+    Bow
+}
+struct Wall {
+    health: number = 40
+}
+enum Goal {
+    Walking
+    Hitting(wall: Wall, next_swing: number)
+    Stunned(until: number)
+}
+let wall = Wall()
+var goal = Goal.Hitting(wall, next_swing: 3)
+goal = .Walking
+if goal == .Walking {
+    goal = Goal.Stunned(until: 2)
+}
+match goal {
+    Walking => print("walking")
+    Hitting(target, next_swing) if next_swing > 2 => print(target.health)
+    Hitting(_, _) => print("waiting")
+    Stunned(until) => print(until)
+}
+let reach = match Tool.Bow {
+    Sword => 4
+    Bow => 30
+}
+let size = match score {
+    0 => "none"
+    10 | 20 | 30 => "round"
+    _ => "other"
+}
+```
+
 ### Optional values and maps
 
 `T?` is a `T` or `nil`. Reading a map gives an optional value. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
@@ -152,6 +226,11 @@ var best: Part? = nil
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
     age + 1
+}
+if let age = ages["Ana"] {
+    print(age)
+} else {
+    print("no age")
 }
 ```
 
@@ -199,6 +278,50 @@ on Players.PlayerAdded |player| {
 }
 ```
 
+### Server and client
+
+The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
+
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs. A `client remote fn` is called from the server with the player first, or with `.all` for every player.
+
+```rivet
+client let label = TextLabel(Text: "Click to build")
+server remote fn place_wall(player: Player, at: Vector3) {
+    show_text(player, "placed at {at.X}")
+    show_text.all("{player.Name} built a wall")
+}
+client remote fn show_text(text: string) {
+    label.Text = text
+}
+client {
+    let me = Players.LocalPlayer ?? return
+    print(me.Name)
+    on UserInputService.InputBegan |input, typing| {
+        if not typing {
+            place_wall(Vector3(0, 0, 0))
+        }
+    }
+}
+```
+
+### Saved data
+
+A `saved struct` is kept for each player between visits. Its fields are ints, numbers, strings or bools, each with a default. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Progress.of(player)` gives it once loaded.
+
+```rivet
+saved struct Progress {
+    coins: int = 40
+    best_wave: int = 0
+}
+on Progress.loaded |player, progress| {
+    print(progress.coins)
+}
+fn pay(player: Player, amount: int) {
+    let progress = Progress.of(player) ?? return
+    progress.coins += amount
+}
+```
+
 ## Planned
 
 ### Lines
@@ -212,14 +335,10 @@ let names = players
 ### Values
 
 ```rivet
-let greeting = "hi {player.Name}, you have {coins * 2} coins, \{literally\}"
 let poem = """
     first line
     second line, {coins}
     """
-let names = ["Ana", "Bo"]
-let ages = ["Ana": 9, "Bo": 12]
-let empty_list: [int] = []
 let pair = (1, "one")
 let steps = 1..10
 ```
@@ -273,29 +392,15 @@ let one = first[int]([1, 2])
 `match` gives a value. A block alone runs its lines in a scope of their own and gives no value.
 
 ```rivet
-if let coin = nearest_coin(player) {
-    collect(coin)
-}
 while let job = jobs.pop() {
     job.run()
 }
 for (name, age) in ages {
     print("{name}: {age}")
 }
-match goal {
-    Walking => walk(enemy)
-    Hitting(building, next_swing) if now >= next_swing => hit(building)
-    Stunned(until) => {
-        wait_until(until)
-    }
-    _ => {}
-}
 let size = match score {
-    0 => "none"
     1..9 => "few"
-    10 | 20 | 30 => "round"
     n is number => "other"
-    _ => "odd"
 }
 {
     let temp = 5
@@ -313,15 +418,6 @@ struct Coin {
         self.kind.value + bonus
     }
 }
-coin.kind = rare
-
-enum Goal {
-    Walking
-    Hitting(building: Building, next_swing: number)
-    Stunned(until: number)
-}
-let goal = Goal.Hitting(wall, next_swing: 3)
-enemy.goal = .Walking
 
 trait Priced {
     fn price(self) -> int
@@ -340,7 +436,6 @@ type PlayerId = int
 ### Types
 
 ```rivet
-let f: [Vector3] = []
 let h: Set[string] = Set(["x"])
 let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
@@ -392,23 +487,19 @@ let data = await store.GetAsync(key)
 await sleep(10)
 ```
 
-Server and client, remotes:
+Remotes that answer, and state a screen follows:
+
+A remote can give back a value, and carry a limit:
 
 ```rivet
-server fn on_join(player: Player) {
-    greet(player)
-}
 @limit(per_second: 4)
 server remote fn buy(player: Player, item: Item, count: int) -> bool {
     true
 }
-client remote fn coin_taken(at: Vector3, value: int) {
-    sparkle(at)
-}
 client let coins_shown = State(0)
 ```
 
-Saved data, entities and tags:
+Saved data with versions, entities and tags:
 
 ```rivet
 @version(2)

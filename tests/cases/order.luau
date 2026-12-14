@@ -1,11 +1,11 @@
+--!optimize 2
 -- Written by Rivet from order.rivet at -O1. Edit the Rivet file, not this one.
-local note, pair, bump
 local log = ""
-function note(s)
+local function note(s)
 	log ..= s
 	return 1
 end
-function pair(a, b)
+local function pair(a, b)
 	return a * 10 + b
 end
 local flag = note("a") == 1
@@ -20,7 +20,7 @@ end
 print(pair(_1, _2))
 print(log)
 local count = 0
-function bump()
+local function bump()
 	count += 1
 	return count
 end

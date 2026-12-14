@@ -11,6 +11,7 @@ pub mod luau;
 pub mod optimize;
 pub mod project;
 pub mod roblox;
+pub mod runtime;
 pub mod source;
 pub mod standin;
 pub mod syntax;
@@ -21,15 +22,39 @@ use diag::Diagnostic;
 use optimize::Level;
 use source::SourceFile;
 
-/// One Rivet file to Luau. On a mistake, every error found, in source order.
+/// One Rivet file to Luau: the server's module. On a mistake, every error
+/// found, in source order.
 pub fn compile(file: &SourceFile, level: Level) -> Result<luau::Luau, Vec<Diagnostic>> {
+    compile_sides(file, level).map(|s| s.server)
+}
+
+/// The Luau of each side of one Rivet file.
+pub struct Sides {
+    pub server: luau::Luau,
+    /// Each player's client's module, when any of the file runs there.
+    pub client: Option<luau::Luau>,
+}
+
+/// One Rivet file to the Luau of each side.
+pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
     let program = check::check(&tree)?;
     let program = optimize::optimize(program, level);
-    let header = format!(
-        "-- Written by Rivet from {} at {}. Edit the Rivet file, not this one.",
-        file.name,
-        level.name()
-    );
-    Ok(luau::write(&program, file, &header))
+    let header = |side: &str| {
+        format!(
+            "-- Written by Rivet from {}{side} at {}. Edit the Rivet file, not this one.",
+            file.name,
+            level.name()
+        )
+    };
+    let server = luau::write_side(&program, file, &header(""), luau::Side::Server);
+    let client = luau::has_client(&program).then(|| {
+        luau::write_side(
+            &program,
+            file,
+            &header(", the client's part,"),
+            luau::Side::Client,
+        )
+    });
+    Ok(Sides { server, client })
 }
