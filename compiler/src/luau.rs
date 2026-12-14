@@ -351,6 +351,10 @@ fn write_with(
         "rivet_past_end",
         "rivet_nonzero",
         "rivet_thread",
+        "rivet_ring",
+        "rivet_stamp",
+        "rivet_said",
+        "rivet_r",
         "rivet_whole",
         "rivet_limit",
         "rivet_saved",
@@ -518,8 +522,13 @@ fn write_with(
         widths: wire::int_widths(program),
         fuses: HashMap::new(),
         fuse: None,
+        hears: HashMap::new(),
+        hear: None,
         ent: Vec::new(),
         whole_fns: whole_fns(program, file),
+        heard_row: 0,
+        fn_text: 0,
+        promoted: Vec::new(),
         steady: crate::lists::steady(program),
         tested: vec![HashSet::new()],
     };
@@ -577,7 +586,8 @@ fn write_with(
     let mut own_line = None;
     if threads {
         own_line = Some(w.text.lines().count() + 3);
-        w.lines(&crate::runtime::threads(defer));
+        w.heard_row = w.heard_row();
+        w.lines(&crate::runtime::threads(defer, w.heard_row));
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
@@ -822,6 +832,33 @@ fn write_with(
         .collect();
     attrs.sort();
     attrs.dedup();
+    // An attribute keeps a case by its name, which Studio shows and edits:
+    // the names of each enum a tag field this side reads or writes holds.
+    let mut named: Vec<EnumId> = Vec::new();
+    for &e in &used {
+        let fields: Vec<(StructId, u32)> = match &program.expr(e).kind {
+            TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => vec![(*s, *i)],
+            TExprKind::SetAttr(_, s, i, _) => vec![(*s, *i)],
+            TExprKind::TagAdd(s, _, values) => values.iter().map(|(i, _)| (*s, *i)).collect(),
+            _ => Vec::new(),
+        };
+        for (s, i) in fields {
+            if let Some(en) = w.plain_enum(program.structs[s as usize].fields[i as usize].1)
+                && !named.contains(&en)
+            {
+                named.push(en);
+            }
+        }
+    }
+    named.sort();
+    for en in named {
+        let line = format!(
+            "local rivet_names_{} = {}",
+            program.enums[en as usize].name,
+            w.case_names(en)
+        );
+        w.line(&line);
+    }
     for (s, i, wait) in attrs {
         w.attr_reader(s, i, wait);
     }
@@ -923,6 +960,7 @@ fn write_with(
     w.declared_cases = consts.into_iter().collect();
     if !remotes.is_empty() && !testing {
         w.fuses = w.plan_fuses(&remotes);
+        w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
     }
@@ -1422,6 +1460,70 @@ fn has_loop(p: &Program, b: &Block) -> bool {
     found
 }
 
+/// Whether Luau can't stop or run long: no loop, no function value, no
+/// string, and no call but of `math.floor`, `ceil`, `abs`, `min`, `max`,
+/// `sqrt`, `Vector3.new` or `vector.create`.
+fn plain_luau(text: &str) -> bool {
+    const KEYWORDS: &[&str] = &[
+        "and", "or", "not", "if", "then", "elseif", "else", "return", "local", "in", "end", "do",
+    ];
+    const CALLS: &[&str] = &[
+        "math.floor",
+        "math.ceil",
+        "math.abs",
+        "math.min",
+        "math.max",
+        "math.sqrt",
+        "Vector3.new",
+        "vector.create",
+    ];
+    // A long string.
+    if text.contains("[[") || text.contains("[=") {
+        return false;
+    }
+    let mut word = String::new();
+    // The last word or mark before where the scan is, past spaces.
+    let mut last = String::new();
+    for line in text.lines() {
+        let line = line.split("--").next().unwrap_or("");
+        for c in line.chars().chain(std::iter::once(' ')) {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == ':' {
+                word.push(c);
+                continue;
+            }
+            if !word.is_empty() {
+                if matches!(
+                    word.as_str(),
+                    "for" | "while" | "repeat" | "function" | "goto"
+                ) {
+                    return false;
+                }
+                last = std::mem::take(&mut word);
+            }
+            match c {
+                '"' | '\'' | '`' => return false,
+                '(' => {
+                    let call = last == ")"
+                        || last == "]"
+                        || (!last.is_empty()
+                            && !KEYWORDS.contains(&last.as_str())
+                            && last
+                                .chars()
+                                .next()
+                                .is_some_and(|f| f.is_ascii_alphabetic() || f == '_'));
+                    if call && !CALLS.contains(&last.as_str()) {
+                        return false;
+                    }
+                    last = "(".into();
+                }
+                ' ' | '\t' => {}
+                _ => last = c.to_string(),
+            }
+        }
+    }
+    true
+}
+
 /// Calls `f` on every statement of a block that runs as part of it, in the
 /// blocks inside it too, but not in a function value, handler, timer, `spawn`
 /// block or declared function.
@@ -1504,16 +1606,60 @@ fn checked_division(p: &Program, e: TExprId) -> bool {
 }
 
 /// `math.floor`, `ceil` or `round` of a number, which gives an int: written
-/// through `rivet_whole`, which stops on an infinity or NaN.
+/// through `rivet_whole`, which stops on an infinity or NaN, unless the
+/// number is known to be finite (`finite_bound`).
 fn whole_call(p: &Program, e: TExprId) -> bool {
     match &p.expr(e).kind {
         TExprKind::Static(path, args) => {
             matches!(path.as_str(), "math.floor" | "math.ceil" | "math.round")
                 && args.len() == 1
                 && p.expr(args[0]).ty != crate::types::INT
+                && finite_bound(p, args[0]).is_none()
         }
         _ => false,
     }
+}
+
+/// The most a number can be either way, when it is known to be finite. A
+/// server remote's values are checked finite as they come, and are never
+/// set again; a part of a Vector3 is an f32, as Luau keeps vectors, so at
+/// most 3.4e38. Then `+ - *` of known bounds, `/` by a number written as is,
+/// and `-`, while the bound stays finite.
+fn finite_bound(p: &Program, e: TExprId) -> Option<f64> {
+    let sent = |l: LocalId| {
+        !p.locals[l as usize].mutable
+            && p.fns.iter().any(|f| {
+                f.remote == Remote::Server && f.product.is_none() && f.params[1..].contains(&l)
+            })
+    };
+    let x = p.expr(e);
+    let b = match &x.kind {
+        TExprKind::Number(n) => n.abs(),
+        TExprKind::Local(l)
+            if matches!(x.ty, crate::types::INT | crate::types::NUMBER) && sent(*l) =>
+        {
+            f64::MAX
+        }
+        TExprKind::Field(o, part)
+            if matches!(part.as_str(), "X" | "Y" | "Z")
+                && matches!(p.expr(*o).kind, TExprKind::Local(l) if sent(l))
+                && matches!(p.types.get(p.expr(*o).ty), Ty::Data(d)
+                    if crate::roblox::api().datatypes[*d as usize].name == "Vector3") =>
+        {
+            f64::from(f32::MAX)
+        }
+        TExprKind::Binary(BinOp::Add | BinOp::Sub, a, b) => {
+            finite_bound(p, *a)? + finite_bound(p, *b)?
+        }
+        TExprKind::Binary(BinOp::Mul, a, b) => finite_bound(p, *a)? * finite_bound(p, *b)?,
+        TExprKind::Binary(BinOp::Div, a, b) => match p.expr(*b).kind {
+            TExprKind::Number(n) if n != 0.0 => finite_bound(p, *a)? / n.abs(),
+            _ => return None,
+        },
+        TExprKind::Neg(a) => finite_bound(p, *a)?,
+        _ => return None,
+    };
+    b.is_finite().then_some(b)
 }
 
 /// An int's arithmetic over `math.floor`, `ceil` or `round` calls, as the
@@ -2153,6 +2299,10 @@ struct Writer<'a> {
     fuses: HashMap<FnId, wire::Fuse>,
     /// The `Fuse` of the function being written, if it has one.
     fuse: Option<wire::Fuse>,
+    /// The server remotes whose own function reads the buffer
+    /// (`wire::Hear`), by function, and the one being written.
+    hears: HashMap<FnId, wire::Hear>,
+    hear: Option<wire::Hear>,
     /// What code changes, for loops over entity structs; made when first
     /// needed.
     analysis: Option<crate::effects::Analysis>,
@@ -2170,6 +2320,14 @@ struct Writer<'a> {
     unchecked: HashSet<TExprId>,
     /// Functions that give their sums back untested: [`WholeFn`].
     whole_fns: HashMap<FnId, WholeFn>,
+    /// The length of a row of the last calls the server heard (`runtime::
+    /// HEARD`), or 0 on a side that hears no calls.
+    heard_row: usize,
+    /// Where the function being written starts in `text`.
+    fn_text: usize,
+    /// The module's `var`s, each with its Luau name, that the loop being
+    /// written keeps in locals, and the local of each it sets (`promote`).
+    promoted: Vec<(LocalId, String, String)>,
     /// Lists that never get shorter, by group ([`crate::lists`]).
     steady: HashMap<LocalId, u32>,
     /// Places of them tested already, by the blocks written so far.
@@ -2437,12 +2595,24 @@ impl Writer<'_> {
                 _ => unreachable!("an Instance field holds a class or a tag struct"),
             }
             self.line(&format!("if {test} then"));
+        } else if let Some(en) = self.plain_enum(ty) {
+            // Kept by the case's name.
+            let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+            self.line(&format!(
+                "local c = if type(v) == \"string\" then table.find({names}, v) else nil"
+            ));
+            // A missing one, or one that names no case, takes the default.
+            self.line("if c ~= nil then");
         } else {
             let test = self.check(ty, "v");
             self.line(&format!("if {test} then"));
         }
         self.indent += 1;
-        self.line("return v");
+        self.line(if self.plain_enum(ty).is_some() {
+            "return c - 1"
+        } else {
+            "return v"
+        });
         self.indent -= 1;
         self.line("end");
         if self.p.types.class_of(inner).is_some() {
@@ -2558,6 +2728,40 @@ impl Writer<'_> {
         out
     }
 
+    /// The enum, without values, that a value of this type holds, past `?`.
+    fn plain_enum(&self, ty: crate::types::TypeId) -> Option<EnumId> {
+        match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::OwnEnum(e, _) if !self.p.enums[*e as usize].has_data() => Some(*e),
+            _ => None,
+        }
+    }
+
+    /// A tag field's value as its attribute keeps it: a case by its name.
+    fn attr_value(&mut self, ty: crate::types::TypeId, v: Val) -> String {
+        let Some(en) = self.plain_enum(ty) else {
+            return v.text;
+        };
+        let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+        if self.p.types.is_optional(ty) {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            format!("if {t} == nil then nil else {names}[{t} + 1]")
+        } else {
+            format!("{names}[{} + 1]", v.at(P_ADD))
+        }
+    }
+
+    /// An enum's case names as a Luau list, in order: a case's place from 0
+    /// is its value, so its name is `names[v + 1]`.
+    fn case_names(&self, e: EnumId) -> String {
+        let names: Vec<String> = self.p.enums[e as usize]
+            .cases
+            .iter()
+            .map(|c| format!("\"{}\"", c.name))
+            .collect();
+        format!("{{{}}}", names.join(", "))
+    }
+
     /// How a data store keeps a value of type `ty`.
     fn shape(&self, ty: crate::types::TypeId) -> String {
         let api = crate::roblox::api();
@@ -2567,14 +2771,8 @@ impl Writer<'_> {
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d) => format!("\"{}\"", api.datatypes[*d as usize].name),
-            Ty::OwnEnum(e, _) => {
-                let cases: Vec<String> = self.p.enums[*e as usize]
-                    .cases
-                    .iter()
-                    .map(|c| format!("{} = true", c.name))
-                    .collect();
-                format!("{{cases = {{{}}}}}", cases.join(", "))
-            }
+            // A case is kept by its name, so a save outlives a reordering.
+            Ty::OwnEnum(e, _) => format!("{{cases = {}}}", self.case_names(*e)),
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
             Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
@@ -2622,7 +2820,7 @@ impl Writer<'_> {
                     def.name
                 )
             }
-            Ty::OwnEnum(e, _) => {
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
                 let cases: Vec<String> = self.p.enums[*e as usize]
                     .cases
                     .iter()
@@ -2630,6 +2828,10 @@ impl Writer<'_> {
                     .collect();
                 cases.join(" or ")
             }
+            Ty::OwnEnum(e, _) => format!(
+                "type({v}) == \"number\" and {v} // 1 == {v} and {v} >= 0 and {v} < {}",
+                self.p.enums[*e as usize].cases.len()
+            ),
             Ty::Optional(t) => format!("{v} == nil or {}", self.check(*t, v)),
             _ => "true".into(),
         }
@@ -2651,17 +2853,160 @@ impl Writer<'_> {
         }
     }
 
-    /// How a stop writes a value a remote was sent: `i` an Instance by its
-    /// place, `e` an enum's case, `s` a string in quotes, `v` as it is.
-    fn said_how(&self, ty: crate::types::TypeId) -> char {
+    /// How a stop writes a value a remote was sent, as Luau: an enum by its
+    /// cases' names, `"i"` an Instance by its place, `"c"` a case with values
+    /// by its name, `"s"` a string in quotes, `"v"` as it is.
+    fn said_how(&self, ty: crate::types::TypeId) -> String {
         let ty = self.p.types.strip_optional(ty);
         match self.p.types.get(ty) {
-            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => 'i',
-            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => 'c',
-            Ty::OwnEnum(..) => 'e',
-            Ty::String => 's',
-            _ => 'v',
+            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => "\"i\"".into(),
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => "\"c\"".into(),
+            Ty::OwnEnum(e, _) => self.case_names(*e),
+            Ty::String => "\"s\"".into(),
+            _ => "\"v\"".into(),
         }
+    }
+
+    /// A remote's call whose values pack where it is made (`wire::in_place`):
+    /// the values are worked out in order, each written into a buffer of
+    /// their size as it comes, and a Vector3 made for the call is written as
+    /// its three numbers, never made. What the call sends: the player first
+    /// when `first` is 1, then the buffer.
+    fn pack_in_place(&mut self, f: FnId, args: &[TExprId], first: usize) -> Option<String> {
+        let (size, slots) = self.in_place(f)?;
+        // Each value, or a vector's parts when it is made here.
+        let mut exprs: Vec<TExprId> = args[..first].to_vec();
+        let mut made: Vec<bool> = Vec::new();
+        for (&a, (_, slot)) in args[first..].iter().zip(&slots) {
+            match (slot, &self.p.expr(a).kind) {
+                (wire::Slot::Parts(parts), TExprKind::Static(path, xs))
+                    if path == "Vector3.new" && parts.len() == 3 && xs.len() == 3 =>
+                {
+                    exprs.extend(xs);
+                    made.push(true);
+                }
+                _ => {
+                    exprs.push(a);
+                    made.push(false);
+                }
+            }
+        }
+        let vs = self.values(&exprs);
+        let mut vs = vs.into_iter();
+        let mut sent: Vec<String> = (0..first).map(|_| vs.next().unwrap().text).collect();
+        let b = self.temp();
+        self.line(&format!("local {b} = buffer.create({size})"));
+        for ((at, slot), made) in slots.iter().zip(made) {
+            match slot {
+                wire::Slot::As(ty) => {
+                    let v = vs.next().unwrap().text;
+                    self.line(&format!("buffer.write{ty}({b}, {at}, {v})"));
+                }
+                wire::Slot::Bool => {
+                    let v = vs.next().unwrap().text;
+                    self.line(&format!("buffer.writeu8({b}, {at}, if {v} then 1 else 0)"));
+                }
+                wire::Slot::Parts(parts) => {
+                    let whole = if made {
+                        None
+                    } else {
+                        let v = vs.next().unwrap().text;
+                        let t = self.temp();
+                        self.line(&format!("local {t} = {v}"));
+                        Some(t)
+                    };
+                    for (k, part) in parts.iter().enumerate() {
+                        let v = match &whole {
+                            Some(t) => format!("{t}.{part}"),
+                            None => vs.next().unwrap().text,
+                        };
+                        self.line(&format!("buffer.writef32({b}, {}, {v})", at + 4 * k as u32));
+                    }
+                }
+            }
+        }
+        sent.push(b);
+        Some(sent.join(", "))
+    }
+
+    /// How a stop writes the calls of remote number `heard`: its name, its
+    /// reader when its values come packed, and how to write each value.
+    fn said_line(&mut self, f: FnId, heard: usize) {
+        if self.heard_row == 0 {
+            return;
+        }
+        let func = &self.p.fns[f as usize];
+        let reader = if self.packs(f) {
+            format!("rivet_unpack.{}", func.name)
+        } else {
+            "false".into()
+        };
+        let mut said = vec![format!("\"{}\"", func.name), reader];
+        for &l in &func.params[1..] {
+            said.push(self.said_how(self.p.locals[l as usize].ty));
+        }
+        self.line(&format!("rivet_said[{heard}] = {{{}}}", said.join(", ")));
+    }
+
+    /// Whether a server remote's function, just written, can't stop and
+    /// can't run long: its Rivet calls no function, waits for nothing and
+    /// touches nothing of Roblox's, and its Luau has no loop, no function
+    /// value and no call but of math that gives a number for any number.
+    /// Every check Rivet writes stops through a call, so a function with one
+    /// is not plain.
+    fn plain_remote(&mut self, f: FnId) -> bool {
+        let func = &self.p.fns[f as usize];
+        if has_loop(self.p, &func.body) {
+            return false;
+        }
+        if self.analysis.is_none() {
+            self.analysis = Some(crate::effects::Analysis::new(self.p));
+        }
+        let d = self.analysis.as_ref().unwrap().block(self.p, &func.body);
+        if d.roblox || d.yields || d.all || !d.calls.is_empty() {
+            return false;
+        }
+        plain_luau(&self.text[self.fn_text..])
+    }
+
+    /// The server remotes this side hears, in order: a row of the last calls
+    /// heard names its remote by its place here, from 1.
+    fn heard_remotes(&self) -> Vec<FnId> {
+        if self.side != Side::Server {
+            return Vec::new();
+        }
+        (0..self.p.fns.len() as FnId)
+            .filter(|&f| {
+                self.p.fns[f as usize].remote == Remote::Server
+                    && self.remote_names[f as usize].is_some()
+            })
+            .collect()
+    }
+
+    fn heard_number(&self, f: FnId) -> usize {
+        self.heard_remotes().iter().position(|&g| g == f).unwrap() + 1
+    }
+
+    /// The length of a row of the last calls heard: the next row, the
+    /// player, the time and remote, then the most values a call comes with.
+    fn heard_row(&self) -> usize {
+        let remotes = self.heard_remotes();
+        if remotes.is_empty() {
+            return 0;
+        }
+        3 + remotes
+            .iter()
+            .map(|&f| {
+                if !self.packs(f) {
+                    self.p.fns[f as usize].params.len() - 1
+                } else if self.remote_beside(f) {
+                    2
+                } else {
+                    1
+                }
+            })
+            .max()
+            .unwrap_or(0)
     }
 
     /// Whether a thread's block can wait: one that can't is timed, and a
@@ -3589,8 +3934,9 @@ impl Writer<'_> {
         if calls && lines.len() == 1 {
             self.at = *lines.iter().next().unwrap();
         }
+        let back = self.write_back();
         self.line(&format!(
-            "if {t} * 0 ~= 0 then rivet_whole(\"{paths}\") end"
+            "if {t} * 0 ~= 0 then {back}rivet_whole(\"{paths}\") end"
         ));
         self.at = saved;
         Val::atom(t)
@@ -4088,6 +4434,7 @@ impl Writer<'_> {
                 let row = std::mem::take(&mut self.row_each);
                 let vs = self.values(&[*from, *to]);
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
+                let promoted = if row { Vec::new() } else { self.promote(body) };
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
                 self.enter_loop(body);
@@ -4104,6 +4451,7 @@ impl Writer<'_> {
                 self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
+                self.unpromote(promoted);
             }
             TStmt::Each {
                 var: Some(item),
@@ -4160,6 +4508,7 @@ impl Writer<'_> {
                 } else {
                     l.text
                 };
+                let promoted = if row { Vec::new() } else { self.promote(body) };
                 self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
                 self.enter_loop(body);
@@ -4176,8 +4525,10 @@ impl Writer<'_> {
                 self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
+                self.unpromote(promoted);
             }
             TStmt::Fn { f, .. } if self.fuses.contains_key(f) => self.fused_fn(*f),
+            TStmt::Fn { f, .. } if self.hears.contains_key(f) => self.heard_fn(*f),
             TStmt::Fn { f, .. } => {
                 let slots = self.slot_params(*f);
                 let func = &self.p.fns[*f as usize];
@@ -4202,6 +4553,7 @@ impl Writer<'_> {
                 let name = func.name.clone();
                 self.named(name);
                 self.line(&head);
+                self.fn_text = self.text.len();
                 self.indent += 1;
                 self.find_slots(&slots);
                 let func = &self.p.fns[*f as usize];
@@ -4442,9 +4794,98 @@ impl Writer<'_> {
         self.connect_remote(f);
     }
 
+    /// A server remote's function that reads its buffer itself
+    /// (`wire::Hear`): the values first, checked, then the call's row of the
+    /// last calls heard, then its lines.
+    fn heard_fn(&mut self, f: FnId) {
+        let func = &self.p.fns[f as usize];
+        let player = self.names[func.params[0] as usize].clone();
+        let raw = if self.remote_beside(f) {
+            "rivet_b, rivet_x"
+        } else {
+            "rivet_b"
+        };
+        let head = format!(
+            "{}{}function {}({player}, {raw})",
+            if self.native.contains(&f) {
+                "@native "
+            } else {
+                ""
+            },
+            if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
+                ""
+            } else {
+                "local "
+            },
+            self.fn_names[f as usize],
+        );
+        // Only the remote calls it: a profile names it as stops do.
+        self.named(format!("the remote `{}`", func.name));
+        self.line(&head);
+        self.indent += 1;
+        if func.limit.is_some() {
+            // Too many calls are dropped before anything else runs.
+            let remote = self.remote_names[f as usize].clone().unwrap();
+            self.line(&format!("if not {remote}_limit({player}) then"));
+            self.indent += 1;
+            self.line("return");
+            self.indent -= 1;
+            self.line("end");
+        }
+        let hear = self.hears[&f].clone();
+        for l in self.hear_head(f, &hear) {
+            self.line(&l);
+        }
+        let raw: Vec<String> = raw.split(", ").map(String::from).collect();
+        self.heard_row_line(f, &player, &raw);
+        self.fn_text = self.text.len();
+        let sums = self
+            .whole_fns
+            .get(&f)
+            .map(|w| w.sums.clone())
+            .unwrap_or_default();
+        self.covered.extend(sums.iter().copied());
+        let outer = self.hear.replace(hear);
+        self.fn_block(&func.body, &Tail::Discard);
+        self.hear = outer;
+        for c in &sums {
+            self.covered.remove(c);
+        }
+        self.indent -= 1;
+        self.line("end");
+        self.connect_remote(f);
+    }
+
+    /// A server remote's call takes the oldest row of the last calls heard,
+    /// so a stop names the calls that led to it: who sent it, the time and
+    /// the remote, and its values as they came.
+    fn heard_row_line(&mut self, f: FnId, player: &str, raw: &[String]) {
+        if self.heard_row == 0 {
+            return;
+        }
+        let heard = self.heard_number(f);
+        self.line("local rivet_r = rivet_ring");
+        let mut slots = vec![
+            "rivet_ring".to_string(),
+            "rivet_r[2]".into(),
+            "rivet_r[3]".into(),
+        ];
+        let mut values = vec![
+            "rivet_r[1]".to_string(),
+            player.to_string(),
+            format!("rivet_stamp + {heard}"),
+        ];
+        for (i, v) in raw.iter().enumerate() {
+            slots.push(format!("rivet_r[{}]", i + 4));
+            values.push(v.clone());
+        }
+        self.line(&format!("{} = {}", slots.join(", "), values.join(", ")));
+    }
+
     /// The `for` of a `wire::Fuse`: each turn reads its item's fields first.
     fn fused_each(&mut self, body: &Block) {
         let z = self.fuse.clone().unwrap();
+        let promoted = self.promote(body);
         match z.each {
             Some(n) => self.line(&format!(
                 "for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * {n}, {n} do"
@@ -4460,6 +4901,155 @@ impl Writer<'_> {
         self.leave_loop();
         self.indent -= 1;
         self.line("end");
+        self.unpromote(promoted);
+    }
+
+    /// The module's `var`s a loop reads or sets, kept in locals while it
+    /// runs: a local is read and set in a register, where the module's name
+    /// is an upvalue. Each is written back once the loop ends. Only for a
+    /// loop that calls nothing, waits for nothing and touches nothing of
+    /// Roblox's, so no other code runs while it does, and whose only stops
+    /// are tests of whole numbers, which write them back first. Not inside
+    /// such a loop: it holds them already. Nor at the top level, where they
+    /// are locals. The lines before the loop are written here.
+    fn promote(&mut self, body: &Block) -> Vec<(LocalId, String, String)> {
+        // At the top level, the module's names are locals already.
+        let in_function = self.frames.iter().any(|f| matches!(f, Frame::Function));
+        if !self.promoted.is_empty() || self.testing || !in_function {
+            return Vec::new();
+        }
+        let p = self.p;
+        if self.analysis.is_none() {
+            self.analysis = Some(crate::effects::Analysis::new(p));
+        }
+        let d = self.analysis.as_ref().unwrap().block(p, body);
+        if d.roblox || d.yields || d.all || !d.calls.is_empty() {
+            return Vec::new();
+        }
+        let mut fits = true;
+        walk_own(p, body, &mut |st| {
+            fits &= match st {
+                TStmt::Let { .. } | TStmt::Expr { .. } => true,
+                TStmt::Assign { place, .. } => matches!(place, Place::Local(_) | Place::Field(..)),
+                TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. } => true,
+                _ => false,
+            }
+        });
+        let mut seen: Vec<LocalId> = Vec::new();
+        p.each_expr_in_block(body, &mut |e| {
+            fits &= match &p.expr(e).kind {
+                TExprKind::Number(_)
+                | TExprKind::Bool(_)
+                | TExprKind::Field(..)
+                | TExprKind::Not(_)
+                | TExprKind::Neg(_)
+                | TExprKind::If { .. }
+                | TExprKind::Break
+                | TExprKind::Continue => true,
+                TExprKind::Local(l) => {
+                    if !seen.contains(l) {
+                        seen.push(*l);
+                    }
+                    true
+                }
+                TExprKind::Binary(..) => !checked_division(p, e),
+                TExprKind::NewCase(en, _, values) => {
+                    values.is_empty() && !p.enums[*en as usize].has_data()
+                }
+                TExprKind::Static(path, _) => matches!(
+                    path.as_str(),
+                    "math.floor" | "math.ceil" | "math.round" | "math.abs" | "math.sqrt"
+                ),
+                _ => false,
+            };
+        });
+        for l in &d.locals {
+            if !seen.contains(l) {
+                seen.push(*l);
+            }
+        }
+        if !fits {
+            return Vec::new();
+        }
+        seen.sort();
+        let mut out = Vec::new();
+        for l in seen {
+            let local = &p.locals[l as usize];
+            if !local.mutable
+                || !self.top_vars().contains(&l)
+                || !matches!(
+                    local.ty,
+                    crate::types::INT | crate::types::NUMBER | crate::types::BOOL
+                )
+                || self.spilled.contains(&l)
+                || self.storage.columns.contains_key(&l)
+                || p.shows
+                    .iter()
+                    .any(|k| matches!(k, ShowKey::Local(m) if *m == l))
+            {
+                continue;
+            }
+            let outer = self.names[l as usize].clone();
+            let mut inner = format!("{outer}_");
+            while self.taken.contains(&inner) || out.iter().any(|(_, _, n)| *n == inner) {
+                inner.push('_');
+            }
+            self.line(&format!("local {inner} = {outer}"));
+            self.names[l as usize] = inner.clone();
+            out.push((l, outer, inner));
+        }
+        self.promoted = out.clone();
+        // A name the loop only reads is not written back: its third part
+        // is empty there.
+        for (l, _, inner) in &mut self.promoted {
+            if !d.locals.contains(l) {
+                inner.clear();
+            }
+        }
+        self.promoted.clone()
+    }
+
+    /// After a loop that kept the module's `var`s in locals: each it set is
+    /// written back.
+    fn unpromote(&mut self, promoted: Vec<(LocalId, String, String)>) {
+        if promoted.is_empty() {
+            return;
+        }
+        self.promoted.clear();
+        for (l, outer, inner) in promoted {
+            self.names[l as usize] = outer.clone();
+            if !inner.is_empty() {
+                self.line(&format!("{outer} = {inner}"));
+            }
+        }
+    }
+
+    /// The lines that write back the `var`s a loop keeps in locals, before a
+    /// stop.
+    fn write_back(&self) -> String {
+        self.promoted
+            .iter()
+            .filter(|(_, _, inner)| !inner.is_empty())
+            .map(|(_, outer, inner)| format!("{outer} = {inner}; "))
+            .collect()
+    }
+
+    /// The module's top-level names.
+    fn top_vars(&self) -> HashSet<LocalId> {
+        let mut top = HashSet::new();
+        fn add(b: &Block, top: &mut HashSet<LocalId>) {
+            for st in &b.stmts {
+                match st {
+                    TStmt::Let { local, .. } => {
+                        top.insert(*local);
+                    }
+                    TStmt::Client { body, .. } => add(body, top),
+                    _ => {}
+                }
+            }
+        }
+        add(&self.p.body, &mut top);
+        top
     }
 
     /// The side that runs a remote hears it: a server checks each value a
@@ -4482,21 +5072,24 @@ impl Writer<'_> {
                 let packed = self.packs(f);
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
-                self.named(format!("the remote `{}`", func.name));
                 let asks = self.asks(f);
+                // The values as they came: a buffer, and the table beside it
+                // when it has one, or each value as it is.
+                let raw: Vec<String> = if !packed {
+                    params[1..].to_vec()
+                } else if self.remote_beside(f) {
+                    vec!["rivet_b".into(), "rivet_x".into()]
+                } else {
+                    vec!["rivet_b".into()]
+                };
                 // A call of a remote that gives back a value comes with its
                 // number first, which its answer carries back.
-                let number = if asks { "rivet_n, " } else { "" };
-                let heard_as = if packed {
-                    format!("{}, {number}...", params[0])
-                } else {
-                    let mut all = vec![params[0].clone()];
-                    if asks {
-                        all.push("rivet_n".into());
-                    }
-                    all.extend(params[1..].iter().cloned());
-                    all.join(", ")
-                };
+                let mut all = vec![params[0].clone()];
+                if asks {
+                    all.push("rivet_n".into());
+                }
+                all.extend(raw.iter().cloned());
+                let heard_as = all.join(", ");
                 // A dropped call is answered with nothing, so its client
                 // doesn't wait forever.
                 let drop = if asks {
@@ -4504,9 +5097,37 @@ impl Writer<'_> {
                 } else {
                     String::new()
                 };
-                self.line(&format!(
-                    "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
-                ));
+                let heard = self.heard_number(f);
+                // A remote that can't stop or run long needs no thread of
+                // Rivet's: nothing to report, and nothing to time.
+                let plain = !asks && self.plain_remote(f);
+                if self.hears.contains_key(&f) {
+                    // Its function reads what came itself (`wire::Hear`).
+                    if plain {
+                        self.line(&format!("{remote}.OnServerEvent:Connect({name})"));
+                    } else {
+                        let timed = if self.can_wait(&func.body) {
+                            "nil"
+                        } else {
+                            "true"
+                        };
+                        self.line(&format!(
+                            "{remote}.OnServerEvent:Connect(rivet_thread({started}, {name}, {timed}, nil, {heard}))"
+                        ));
+                    }
+                    self.said_line(f, heard);
+                    return;
+                }
+                self.named(format!("the remote `{}`", func.name));
+                if plain {
+                    self.line(&format!(
+                        "{remote}.OnServerEvent:Connect(function({heard_as})"
+                    ));
+                } else {
+                    self.line(&format!(
+                        "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
+                    ));
+                }
                 self.indent += 1;
                 if asks {
                     self.line("if type(rivet_n) ~= \"number\" then");
@@ -4530,9 +5151,10 @@ impl Writer<'_> {
                     // The values come packed in a buffer: reading checks each
                     // one, and a call that doesn't fit is dropped.
                     self.line(&format!(
-                        "local rivet_ok, {} = rivet_unpack.{}(...)",
+                        "local rivet_ok, {} = rivet_unpack.{}({})",
                         params[1..].join(", "),
-                        func.name
+                        func.name,
+                        raw.join(", ")
                     ));
                     self.line("if not rivet_ok then");
                     self.indent += 1;
@@ -4560,19 +5182,7 @@ impl Writer<'_> {
                         self.line("end");
                     }
                 }
-                // What each player sent is kept, so a stop names the calls
-                // that led to it.
-                let how: String = func.params[1..]
-                    .iter()
-                    .map(|&l| self.said_how(self.p.locals[l as usize].ty))
-                    .collect();
-                let mut heard = vec![
-                    params[0].clone(),
-                    format!("\"{}\"", func.name),
-                    format!("\"{how}\""),
-                ];
-                heard.extend(params[1..].iter().cloned());
-                self.line(&format!("rivet_heard({})", heard.join(", ")));
+                self.heard_row_line(f, &params[0], &raw);
                 if asks {
                     self.line(&format!(
                         "rivet_answer({}, rivet_n, true, {name}({}))",
@@ -4583,14 +5193,18 @@ impl Writer<'_> {
                     self.line(&format!("{name}({})", params.join(", ")));
                 }
                 self.indent -= 1;
-                let timed = !self.can_wait(&func.body);
-                let close = match (timed, asks) {
-                    (false, false) => "end))",
-                    (true, false) => "end, true))",
-                    (false, true) => "end, nil, rivet_unanswered))",
-                    (true, true) => "end, true, rivet_unanswered))",
+                let timed = if self.can_wait(&func.body) {
+                    "nil"
+                } else {
+                    "true"
                 };
-                self.line(close);
+                let stopped = if asks { "rivet_unanswered" } else { "nil" };
+                if plain {
+                    self.line("end)");
+                } else {
+                    self.line(&format!("end, {timed}, {stopped}, {heard}))"));
+                }
+                self.said_line(f, heard);
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
@@ -5202,7 +5816,15 @@ impl Writer<'_> {
     /// `u` is the nothing an `Ok()` holds.
     fn shows_as(&self, ty: crate::types::TypeId) -> String {
         match self.p.types.get(ty) {
-            Ty::OwnEnum(..) => "e".into(),
+            // A case shows by its name: `e` and the names, apart by `,`.
+            Ty::OwnEnum(e, _) => {
+                let names: Vec<&str> = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .map(|c| c.name.as_str())
+                    .collect();
+                format!("e{}", names.join(","))
+            }
             Ty::String => "s".into(),
             Ty::Data(_) => "v".into(),
             Ty::Unit => "u".into(),
@@ -5248,7 +5870,7 @@ impl Writer<'_> {
                 if self.p.enums[*e as usize].has_data() {
                     "{any}".into()
                 } else {
-                    "string".into()
+                    "number".into()
                 }
             }
             Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
@@ -5859,8 +6481,13 @@ impl Writer<'_> {
                     });
                 }
                 Pattern::Case(c, _) => {
-                    let name = &self.p.enums[en.unwrap() as usize].cases[*c as usize].name;
-                    parts.push(format!("{tag} == \"{name}\""));
+                    let def = &self.p.enums[en.unwrap() as usize];
+                    if def.has_data() {
+                        let name = &def.cases[*c as usize].name;
+                        parts.push(format!("{tag} == \"{name}\""));
+                    } else {
+                        parts.push(format!("{tag} == {c}"));
+                    }
                 }
                 Pattern::Value(v) => {
                     let val = self.value(*v);
@@ -6487,10 +7114,14 @@ impl Writer<'_> {
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind
                     && self.p.fns[fid as usize].remote != Remote::No =>
             {
-                let vs = self.values(args);
-                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[fid as usize].clone().unwrap();
                 let to_server = self.p.fns[fid as usize].remote == Remote::Server;
+                if let Some(sent) = self.pack_in_place(fid, args, usize::from(!to_server)) {
+                    let how = if to_server { "FireServer" } else { "FireClient" };
+                    return Val::atom(format!("{r}:{how}({sent})"));
+                }
+                let vs = self.values(args);
+                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let how = if to_server {
                     "FireServer"
                 } else {
@@ -6580,6 +7211,14 @@ impl Writer<'_> {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 Val::atom(format!("{}({})", b.name(), args.join(", ")))
+            }
+            TExprKind::Field(o, f)
+                if let Some(h) = &self.hear
+                    && let Some(part) = h.part(self.p, *o, f) =>
+            {
+                // A part of a value a client sent, read straight from the
+                // buffer (`wire::Hear`).
+                Val::atom(part.to_string())
             }
             TExprKind::Field(o, f)
                 if let Some(z) = &self.fuse
@@ -6753,7 +7392,8 @@ impl Writer<'_> {
                 let def = &self.p.enums[*en as usize];
                 let name = def.cases[*c as usize].name.clone();
                 if !def.has_data() {
-                    Val::atom(format!("\"{name}\""))
+                    // An enum without values is its case's place, from 0.
+                    Val::atom(c.to_string())
                 } else if values.is_empty() {
                     Val::atom(self.case_consts[&(*en, *c)].clone())
                 } else {
@@ -7031,7 +7671,8 @@ impl Writer<'_> {
             TExprKind::SetAttr(o, s, i, v) => {
                 let (s, i) = (*s, *i);
                 let mut vs = self.values(&[*o, *v]);
-                let value = vs.pop().unwrap().text;
+                let value = vs.pop().unwrap();
+                let value = self.attr_value(self.p.structs[s as usize].fields[i as usize].1, value);
                 let target = vs.pop().unwrap().at(P_ATOM);
                 let name = &self.p.structs[s as usize].fields[i as usize].0;
                 Val::atom(format!("{target}:SetAttribute(\"{name}\", {value})"))
@@ -7048,9 +7689,10 @@ impl Writer<'_> {
                 let vs = self.values(&ids);
                 let (tag, _) = self.tag_names(s);
                 let mut args = vec![vs[0].text.clone(), format!("\"{tag}\"")];
-                for (n, v) in names.iter().zip(&vs[1..]) {
+                for ((n, v), (i, _)) in names.iter().zip(&vs[1..]).zip(values) {
                     args.push(format!("\"{n}\""));
-                    args.push(v.text.clone());
+                    let ty = self.p.structs[s as usize].fields[*i as usize].1;
+                    args.push(self.attr_value(ty, Val { text: v.text.clone(), prec: v.prec }));
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }

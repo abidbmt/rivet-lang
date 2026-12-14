@@ -8,10 +8,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 1173 225 1182 35 1183 36 1184 37 1185 36 1186 38 1187 36 1188 39 1189 36 1190 40 1191 36 1192 41 1193 36 1194 42 1195 36 1196 43 1197 36 1198 44 1199 36 1200 45 1201 36 1202 46 1203 36 1204 47 1205 36 1206 48 1207 36 1208 35 1210 53 1211 54 1212 55 1213 54 1214 56 1215 54 1216 57 1217 54 1218 58 1219 54 1220 59 1221 54 1222 60 1223 54 1224 61 1225 54 1226 62 1227 54 1228 63 1229 54 1230 64 1231 54 1232 65 1233 54 1234 66 1235 54 1236 53 1238 70 1239 71 1240 72 1241 71 1243 100 1244 101 1245 100 1247 105 1248 106 1249 105 1251 115 1252 116 1254 118 1255 119 1258 122 1259 119 1261 125 1262 126 1263 125 1265 183 1266 184 1267 185 1268 186 1269 187 1271 189 1272 190 1275 191 1276 190 1277 192 1278 190 1279 193 1280 190 1281 189 1283 197 1284 198 1285 199 1286 198 1287 200 1288 198 1289 201 1290 198 1291 197 1293 232 1294 233 1296 235 1297 236 1299 237 1300 238 1302 240 1303 241 1304 242 1310 235 1311 323 1322 324 1333 325 1344 837 1345 838 1349 839 1350 838 1351 840 1352 838 1354 841 1355 838 1356 842 1357 838 1358 837 1360 846 1361 847 1362 848 1365 851 1371 852 1372 851 1374 855 1375 856 1376 857 1379 860 1382 861 1383 860 1384 862 1385 860 1386 863 1387 860 1388 864 1389 860 1392 868 1393 869 1403 868 1405 872 1406 873 1408 874 1414 875 1419 876 1420 877 1422 878 1427 879 1428 880 1429 881 1430 882 1432 883 1433 884 1440 887 1441 888 1444 891 1445 888 1447 894 1448 895 1451 896 1457 897 1458 896 1460 900 1461 901 1462 902 1463 901 1465 905 1467 906 1468 907 1474 909 1479 910 1482 911 1487 912 1488 913 1489 914 1490 915 1491 916 1492 917 1493 918 1494 919 1495 910 1498 922 1499 923 1500 924 1501 925 1502 926 1504 927 1505 928 1511 930 1514 931 1519 932 1520 933 1521 934 1523 935 1528 936 1529 937 1530 930 1533 940 1536 941 1546 942 1547 943 1548 944 1549 945 1550 946 1551 940 1554 949 1557 950 1562 951 1563 952 1564 953 1566 954 1571 955 1572 956 1573 957 1574 949 1577 960 1580 961 1585 962 1586 963 1587 964 1589 965 1594 966 1595 967 1596 960 1600 922 1601 971 1602 972 1603 973 1604 975 1605 976 1606 977 1607 978 1608 979 1610 980 1611 981 1617 982 1623 984 1625 985 1626 986 1627 987 1628 988 1629 989 1630 990 1631 984 1634 993 1637 994 1640 995 1645 996 1646 997 1647 998 1649 999 1654 1000 1655 1001 1656 994 1665 975 1666 1006 1667 1007 1668 1008 1669 1009 1671 1010 1672 1011 1678 1013 1681 1014 1684 1015 1689 1016 1690 1017 1691 1018 1692 1019 1693 1020 1694 1021 1695 1022 1696 1014 1705 1006 1707 1027 1709 1028 1710 1029 1711 1030 1712 1031 1713 1032 1714 1033 1715 1034 1716 1027 1719 1037 1721 1038 1727 1039 1732 1040 1733 1041 1734 1042 1735 1043 1736 1044 1737 1045 1739 1046 1740 1047 1747 1037 1750 909 1756 0", {"rules.rivet", 0, "look.rivet", 175, "collector.rivet", 221, "auction.rivet", 286, "hall.rivet", 628, "screen.rivet", 831, "main.rivet", 1050}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1114 225 1123 35 1124 36 1125 37 1126 36 1127 38 1128 36 1129 39 1130 36 1131 40 1132 36 1133 41 1134 36 1135 42 1136 36 1137 43 1138 36 1139 44 1140 36 1141 45 1142 36 1143 46 1144 36 1145 47 1146 36 1147 48 1148 36 1149 35 1151 53 1152 54 1153 55 1154 54 1155 56 1156 54 1157 57 1158 54 1159 58 1160 54 1161 59 1162 54 1163 60 1164 54 1165 61 1166 54 1167 62 1168 54 1169 63 1170 54 1171 64 1172 54 1173 65 1174 54 1175 66 1176 54 1177 53 1179 70 1180 71 1181 72 1182 71 1184 100 1185 101 1186 100 1188 105 1189 106 1190 105 1192 115 1193 116 1195 118 1196 119 1199 122 1200 119 1202 125 1203 126 1204 125 1206 183 1207 184 1208 185 1209 186 1210 187 1212 189 1213 190 1216 191 1217 190 1218 192 1219 190 1220 193 1221 190 1222 189 1224 197 1225 198 1226 199 1227 198 1228 200 1229 198 1230 201 1231 198 1232 197 1234 232 1235 233 1237 235 1238 236 1240 237 1241 238 1243 240 1244 241 1245 242 1251 235 1252 323 1263 324 1274 325 1285 837 1286 838 1290 839 1291 838 1292 840 1293 838 1295 841 1296 838 1297 842 1298 838 1299 837 1301 846 1302 847 1303 848 1306 851 1312 852 1313 851 1315 855 1316 856 1317 857 1320 860 1323 861 1324 860 1325 862 1326 860 1327 863 1328 860 1329 864 1330 860 1333 868 1334 869 1344 868 1346 872 1347 873 1349 874 1355 875 1360 876 1361 877 1363 878 1368 879 1369 880 1370 881 1371 882 1373 883 1374 884 1381 887 1382 888 1385 891 1386 888 1388 894 1389 895 1392 896 1398 897 1399 896 1401 900 1402 901 1403 902 1404 901 1406 905 1408 906 1409 907 1415 909 1420 910 1423 911 1428 912 1429 913 1430 914 1431 915 1432 916 1433 917 1434 918 1435 919 1436 910 1439 922 1440 923 1441 924 1442 925 1443 926 1445 927 1446 928 1452 930 1455 931 1460 932 1461 933 1462 934 1464 935 1469 936 1470 937 1471 930 1474 940 1477 941 1487 942 1488 943 1489 944 1490 945 1491 946 1492 940 1495 949 1498 950 1503 951 1504 952 1505 953 1507 954 1512 955 1513 956 1514 957 1515 949 1518 960 1521 961 1526 962 1527 963 1528 964 1530 965 1535 966 1536 967 1537 960 1541 922 1542 971 1543 972 1544 973 1545 975 1546 976 1547 977 1548 978 1549 979 1551 980 1552 981 1558 982 1564 984 1566 985 1567 986 1568 987 1569 988 1570 989 1571 990 1572 984 1575 993 1578 994 1581 995 1586 996 1587 997 1588 998 1590 999 1595 1000 1596 1001 1597 994 1606 975 1607 1006 1608 1007 1609 1008 1610 1009 1612 1010 1613 1011 1619 1013 1622 1014 1625 1015 1630 1016 1631 1017 1632 1018 1633 1019 1634 1020 1635 1021 1636 1022 1637 1014 1646 1006 1648 1027 1650 1028 1651 1029 1652 1030 1653 1031 1654 1032 1655 1033 1656 1034 1657 1027 1660 1037 1662 1038 1668 1039 1673 1040 1674 1041 1675 1042 1676 1043 1677 1044 1678 1045 1680 1046 1681 1047 1688 1037 1691 909 1697 0", {"rules.rivet", 0, "look.rivet", 175, "collector.rivet", 221, "auction.rivet", 286, "hall.rivet", 628, "screen.rivet", 831, "main.rivet", 1050}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -81,44 +81,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -139,7 +101,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -178,25 +141,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -792,10 +736,6 @@ do
 		return nil, at
 	end
 
-	local cases_Curio = {Teacup = 0, Pocketwatch = 1, Snowglobe = 2, Compass = 3, MusicBox = 4, Telescope = 5, Hourglass = 6, Globe = 7, Lantern = 8, Astrolabe = 9, Crown = 10, DragonEgg = 11}
-	local names_Curio = {"Teacup", "Pocketwatch", "Snowglobe", "Compass", "MusicBox", "Telescope", "Hourglass", "Globe", "Lantern", "Astrolabe", "Crown", "DragonEgg"}
-	local names_Stage = {"Waiting", "Open", "Sold", "Unsold"}
-
 	function rivet_pack.bid(a1)
 		local at = 0
 		at = int(at, a1)
@@ -809,16 +749,16 @@ do
 		do
 			local v1
 			v1, at = readint(b, at, len)
-			local v2 = names_Curio[buffer.readu8(b, at) + 1]
-			local c4 = names_Stage[buffer.readu8(b, at + 1) + 1]
+			local v2 = buffer.readu8(b, at)
+			local c4 = buffer.readu8(b, at + 1)
 			at += 2
 			local v3
 
-			if c4 == "Waiting" then
+			if c4 == 0 then
 				v3 = Stage_Waiting
-			elseif c4 == "Open" then
+			elseif c4 == 1 then
 				v3 = Stage_Open
-			elseif c4 == "Sold" then
+			elseif c4 == 2 then
 				local n6
 				n6, at = readuint(b, at, len)
 				local v5 = buffer.readstring(b, at, n6)
@@ -864,7 +804,7 @@ do
 			do
 				local v4
 				v4, at = readint(b, at, len)
-				local v5 = names_Curio[buffer.readu8(b, at) + 1]
+				local v5 = buffer.readu8(b, at)
 				local v6
 				local t7 = buffer.readu8(b, at + 1)
 				at += 2
@@ -955,7 +895,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -981,8 +923,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -1044,7 +985,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -1075,7 +1016,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -1174,84 +1115,84 @@ local Collector = rivet_mine("Collector", function()
 	return {coins = 200, owned = {}, bought = 0, paid = 0}
 end, {
 	{"coins", "int", nil},
-	{"owned", {key = {cases = {Teacup = true, Pocketwatch = true, Snowglobe = true, Compass = true, MusicBox = true, Telescope = true, Hourglass = true, Globe = true, Lantern = true, Astrolabe = true, Crown = true, DragonEgg = true}}, map = "int"}, nil},
+	{"owned", {key = {cases = {"Teacup", "Pocketwatch", "Snowglobe", "Compass", "MusicBox", "Telescope", "Hourglass", "Globe", "Lantern", "Astrolabe", "Crown", "DragonEgg"}}, map = "int"}, nil},
 	{"bought", "int", nil},
 	{"paid", "int", nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[13])
 
-local function curio_name(curio: string)
-	if curio == "Teacup" then
+local function curio_name(curio: number)
+	if curio == 0 then
 		return "Porcelain teacup"
-	elseif curio == "Pocketwatch" then
+	elseif curio == 1 then
 		return "Brass pocketwatch"
-	elseif curio == "Snowglobe" then
+	elseif curio == 2 then
 		return "Snowglobe"
-	elseif curio == "Compass" then
+	elseif curio == 3 then
 		return "Ship's compass"
-	elseif curio == "MusicBox" then
+	elseif curio == 4 then
 		return "Music box"
-	elseif curio == "Telescope" then
+	elseif curio == 5 then
 		return "Telescope"
-	elseif curio == "Hourglass" then
+	elseif curio == 6 then
 		return "Hourglass"
-	elseif curio == "Globe" then
+	elseif curio == 7 then
 		return "Old globe"
-	elseif curio == "Lantern" then
+	elseif curio == 8 then
 		return "Storm lantern"
-	elseif curio == "Astrolabe" then
+	elseif curio == 9 then
 		return "Astrolabe"
-	elseif curio == "Crown" then
+	elseif curio == 10 then
 		return "Jewelled crown"
 	else
 		return "Dragon egg"
 	end
 end
 
-@native local function worth(curio: string)
-	if curio == "Teacup" then
+@native local function worth(curio: number)
+	if curio == 0 then
 		return 40
-	elseif curio == "Pocketwatch" then
+	elseif curio == 1 then
 		return 60
-	elseif curio == "Snowglobe" then
+	elseif curio == 2 then
 		return 80
-	elseif curio == "Compass" then
+	elseif curio == 3 then
 		return 90
-	elseif curio == "MusicBox" then
+	elseif curio == 4 then
 		return 140
-	elseif curio == "Telescope" then
+	elseif curio == 5 then
 		return 180
-	elseif curio == "Hourglass" then
+	elseif curio == 6 then
 		return 220
-	elseif curio == "Globe" then
+	elseif curio == 7 then
 		return 260
-	elseif curio == "Lantern" then
+	elseif curio == 8 then
 		return 320
-	elseif curio == "Astrolabe" then
+	elseif curio == 9 then
 		return 500
-	elseif curio == "Crown" then
+	elseif curio == 10 then
 		return 700
 	else
 		return 1000
 	end
 end
 
-local function rarity(curio: string)
+local function rarity(curio: number)
 	local w: number = worth(curio)
-	return if w >= 500 then "Legendary" else if w >= 140 then "Rare" else "Common"
+	return if w >= 500 then 2 else if w >= 140 then 1 else 0
 end
 
-local function opening(curio: string)
+local function opening(curio: number)
 	return worth(curio) // 40 * 10
 end
 
-local function next_bid(bid_: number, curio: string, raise: number)
+local function next_bid(bid_: number, curio: number, raise: number)
 	return math.max(bid_, opening(curio) - 10) + raise
 end
 
 @native local function collection_worth(owned: {any})
 	local total: number = 0
 
-	for curio: string, count: number in owned do
+	for curio: number, count: number in owned do
 		total = total + worth(curio) * count
 	end
 
@@ -1268,22 +1209,22 @@ local GOLD: Color3 = Color3.fromRGB(250, 210, 100)
 local GREEN: Color3 = Color3.fromRGB(70, 150, 80)
 local DIM: Color3 = Color3.fromRGB(150, 140, 130)
 
-local function rarity_color(curio: string)
+local function rarity_color(curio: number)
 	local _1 = rarity(curio)
 
-	if _1 == "Common" then
+	if _1 == 0 then
 		return LIGHT
-	elseif _1 == "Rare" then
+	elseif _1 == 1 then
 		return Color3.fromRGB(110, 170, 255)
 	else
 		return Color3.fromRGB(255, 150, 60)
 	end
 end
 
-local function rarity_name(r: string)
-	if r == "Common" then
+local function rarity_name(r: number)
+	if r == 0 then
 		return "Common"
-	elseif r == "Rare" then
+	elseif r == 1 then
 		return "Rare"
 	else
 		return "Legendary"
@@ -1308,7 +1249,7 @@ local function tell(text: string)
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local lot: {any} = {number = 0, curio = "Teacup", stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}
+local lot: {any} = {number = 0, curio = 0, stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}
 
 local function synced_lot(value: {any})
 	lot = value
@@ -1535,7 +1476,7 @@ do
 
 					local function _19()
 						if lot.stage == Stage_Open then
-							local lot_curio: string = lot.curio
+							local lot_curio: number = lot.curio
 							return `{rarity_name(rarity(lot_curio))}, the catalogue says {worth(lot_curio)}`
 						else
 							return ""

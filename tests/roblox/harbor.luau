@@ -174,7 +174,7 @@ check("a fish not reeled in gets away", wait_for(function() return A.last("tell"
 -- Selling.
 A.fire("sell", ava)
 check("selling far from the stall is turned away", A.last("tell", ava) == "Walk to the market stall on the beach to sell" and #a.bucket == 1)
-a.bucket = { first, { fish = "Cod", weight = 5 }, { fish = "Tuna", weight = 40 } }
+a.bucket = { first, { fish = 2, weight = 5 }, { fish = 4, weight = 40 } }
 ava_root.CFrame = CFrame.new(-34, 3, 22)
 task.wait(0.6)
 A.fire("sell", ava)
@@ -197,7 +197,7 @@ check("with 100 coins the rod is bought", a.rod == 2 and a.coins == 40)
 -- A full bucket.
 local full = {}
 for i = 1, 10 do
-	full[i] = { fish = "Sardine", weight = 0.2 }
+	full[i] = { fish = 0, weight = 0.2 }
 end
 a.bucket = full
 ava_root.CFrame = CFrame.new(0, 6, -70)

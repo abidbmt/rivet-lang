@@ -12,10 +12,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1379 228 1389 0 1391 37 1392 38 1394 40 1395 41 1398 44 1399 45 1402 48 1403 49 1406 52 1407 53 1410 56 1411 53 1413 59 1414 60 1415 61 1416 60 1417 62 1418 60 1419 63 1420 60 1421 64 1422 60 1423 59 1425 68 1426 69 1427 70 1428 69 1429 71 1430 69 1431 72 1432 69 1433 73 1434 69 1435 68 1437 77 1438 78 1439 79 1440 78 1441 80 1442 78 1443 81 1444 78 1445 82 1446 78 1447 77 1449 87 1450 88 1451 89 1452 88 1453 90 1454 88 1455 91 1456 88 1457 87 1459 96 1460 97 1461 98 1464 101 1465 102 1468 105 1469 106 1470 105 1472 109 1473 110 1474 111 1475 110 1476 112 1477 110 1478 109 1480 116 1481 117 1482 118 1485 121 1486 118 1488 124 1489 125 1490 126 1491 125 1492 127 1493 125 1494 124 1496 131 1497 132 1498 131 1500 145 1501 146 1502 147 1503 149 1504 147 1506 157 1507 158 1508 159 1509 160 1510 159 1512 252 1513 254 1519 256 1530 258 1532 259 1534 260 1536 261 1539 263 1543 253 1558 267 1559 268 1563 269 1575 270 1588 268 1591 275 1592 276 1593 277 1594 278 1595 279 1596 280 1597 281 1598 282 1600 284 1601 285 1602 286 1603 285 1604 287 1605 285 1606 288 1607 285 1608 289 1609 285 1610 284 1612 297 1614 299 1615 300 1616 301 1617 303 1621 304 1623 305 1624 306 1625 307 1626 308 1627 309 1628 310 1629 304 1632 313 1634 314 1635 315 1636 316 1637 317 1638 318 1639 319 1640 320 1641 313 1644 323 1646 324 1647 325 1648 326 1649 327 1650 328 1651 329 1652 323 1656 303 1658 333 1659 334 1662 337 1663 338 1667 342 1668 343 1670 345 1672 346 1673 347 1674 348 1675 349 1676 350 1677 351 1678 345 1680 354 1681 355 1682 356 1683 357 1684 358 1685 359 1686 360 1687 361 1688 362 1690 364 1691 365 1700 354 1703 370 1704 371 1705 372 1706 373 1707 374 1708 375 1709 376 1710 377 1711 378 1712 379 1714 381 1715 382 1724 371 1726 385 1727 386 1741 387 1747 388 1749 389 1750 390 1752 392 1753 393 1754 394 1759 416 1760 417 1761 418 1763 421 1764 422 1771 423 1774 422 1776 426 1777 427 1780 426 1782 430 1783 431 1787 432 1790 433 1794 437 1795 438 1796 439 1799 442 1800 444 1806 445 1807 447 1812 448 1813 447 1815 450 1816 451 1817 450 1820 455 1821 456 1823 458 1828 460 1829 461 1832 464 1841 465 1842 466 1845 467 1848 470 1849 471 1850 472 1852 473 1856 443 1869 478 1870 479 1871 480 1872 482 1873 483 1874 484 1875 485 1876 486 1877 487 1878 488 1879 489 1880 490 1882 492 1883 493 1889 494 1891 495 1892 496 1893 497 1894 498 1895 499 1896 500 1897 494 1900 503 1902 504 1903 505 1904 506 1905 507 1906 508 1907 509 1908 503 1912 493 1915 482 1916 514 1921 516 1922 526 1926 528 1927 529 1930 532 1932 534 1933 535 1935 536 1955 542 1956 543 1968 545 1969 546 1971 547 1973 549 1976 550 1980 553 1981 555 1984 556 1987 557 1991 560 1995 565 1996 566 1998 568 1999 569 2000 570 2002 572 2003 573 2006 576 2007 577 2011 581 2030 719 2031 0", {"rules.rivet", 0, "keeper.rivet", 224, "look.rivet", 272, "meadow.rivet", 291, "lanterns.rivet", 397, "screen.rivet", 582, "main.rivet", 716}, debug.info(1, "l") - 18
+	local map, files, shift = "1 0 1411 228 1421 0 1423 37 1424 38 1426 40 1427 41 1430 44 1431 45 1434 48 1435 49 1438 52 1439 53 1442 56 1443 53 1445 59 1446 60 1447 61 1448 60 1449 62 1450 60 1451 63 1452 60 1453 64 1454 60 1455 59 1457 68 1458 69 1459 70 1460 69 1461 71 1462 69 1463 72 1464 69 1465 73 1466 69 1467 68 1469 77 1470 78 1471 79 1472 78 1473 80 1474 78 1475 81 1476 78 1477 82 1478 78 1479 77 1481 87 1482 88 1483 89 1484 88 1485 90 1486 88 1487 91 1488 88 1489 87 1491 96 1492 97 1493 98 1496 101 1497 102 1500 105 1501 106 1502 105 1504 109 1505 110 1506 111 1507 110 1508 112 1509 110 1510 109 1512 116 1513 117 1514 118 1517 121 1518 118 1520 124 1521 125 1522 126 1523 125 1524 127 1525 125 1526 124 1528 131 1529 132 1530 131 1532 145 1533 146 1534 147 1535 149 1536 147 1538 157 1539 158 1540 159 1541 160 1542 159 1544 252 1566 254 1572 256 1583 258 1585 259 1587 260 1589 261 1592 263 1596 253 1599 267 1600 268 1604 269 1616 270 1629 268 1632 275 1633 276 1634 277 1635 278 1636 279 1637 280 1638 281 1639 282 1641 284 1642 285 1643 286 1644 285 1645 287 1646 285 1647 288 1648 285 1649 289 1650 285 1651 284 1653 297 1655 299 1656 300 1657 301 1658 303 1662 304 1664 305 1665 306 1666 307 1667 308 1668 309 1669 310 1670 304 1673 313 1675 314 1676 315 1677 316 1678 317 1679 318 1680 319 1681 320 1682 313 1685 323 1687 324 1688 325 1689 326 1690 327 1691 328 1692 329 1693 323 1697 303 1699 333 1700 334 1703 337 1704 338 1708 342 1709 343 1711 345 1713 346 1714 347 1715 348 1716 349 1717 350 1718 351 1719 345 1721 354 1722 355 1723 356 1724 357 1725 358 1726 359 1727 360 1728 361 1729 362 1731 364 1732 365 1741 354 1744 370 1745 371 1746 372 1747 373 1748 374 1749 375 1750 376 1751 377 1752 378 1753 379 1755 381 1756 382 1765 371 1767 385 1768 386 1782 387 1788 388 1790 389 1791 390 1793 392 1794 393 1795 394 1800 416 1801 417 1802 418 1804 421 1805 422 1812 423 1815 422 1817 426 1818 427 1821 426 1823 430 1824 431 1828 432 1831 433 1835 437 1836 438 1837 439 1840 442 1841 444 1847 445 1848 447 1853 448 1854 447 1856 450 1857 451 1858 450 1861 455 1862 456 1864 458 1869 460 1870 461 1873 464 1882 465 1883 466 1886 467 1889 470 1890 471 1891 472 1893 473 1897 443 1913 478 1914 479 1915 480 1916 482 1917 483 1918 484 1919 485 1920 486 1921 487 1922 488 1923 489 1924 490 1926 492 1927 493 1933 494 1935 495 1936 496 1937 497 1938 498 1939 499 1940 500 1941 494 1944 503 1946 504 1947 505 1948 506 1949 507 1950 508 1951 509 1952 503 1956 493 1959 482 1960 514 1965 516 1966 526 1970 528 1971 529 1974 532 1976 534 1977 535 1979 536 1999 542 2000 543 2012 545 2013 546 2015 547 2017 549 2020 550 2024 553 2025 555 2028 556 2031 557 2035 560 2039 565 2040 566 2042 568 2043 569 2044 570 2046 572 2047 573 2050 576 2051 577 2055 581 2074 719 2075 0", {"rules.rivet", 0, "keeper.rivet", 224, "look.rivet", 272, "meadow.rivet", 291, "lanterns.rivet", 397, "screen.rivet", 582, "main.rivet", 716}, debug.info(1, "l") - 18
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -85,25 +85,38 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	do
+		local first = table.create(4, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
 	end
 
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -113,14 +126,28 @@ do
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 
-	local function call_text(call: { any }): string
-		local values = {}
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
 
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
 
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -143,7 +170,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -182,23 +210,25 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
 
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
+				local rows, row, now = {}, rivet_ring, os.clock()
 
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
@@ -526,6 +556,7 @@ end
 
 local remote_pick_hue_limit = rivet_limit(4)
 local remote_release_limit = rivet_limit(2)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -651,7 +682,7 @@ do
 		return nil, at
 	end
 
-	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
+	rivet_readuint, rivet_readint = readuint, readint
 
 	function rivet_unpack.pick_hue(b, x)
 		if type(b) ~= "buffer" then
@@ -663,9 +694,9 @@ do
 		end
 
 		local at = 0
-		local a1 = names_Hue[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 
-		if a1 == nil then
+		if a1 > 3 then
 			return false
 		end
 
@@ -712,7 +743,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -738,8 +771,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -801,7 +833,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -832,7 +864,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -1377,11 +1409,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 end
 
 local Keeper = rivet_saved("Keeper", function()
-	return {sparks = 20, hues = {["Gold"] = true}, hue = "Gold", released = 0, lit = 0}
+	return {sparks = 20, hues = {[0] = true}, hue = 0, released = 0, lit = 0}
 end, {
 	{"sparks", "int", nil},
-	{"hues", {key = {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, map = "bool"}, nil},
-	{"hue", {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, nil},
+	{"hues", {key = {cases = {"Gold", "Rose", "Jade", "Sky"}}, map = "bool"}, nil},
+	{"hue", {cases = {"Gold", "Rose", "Jade", "Sky"}}, nil},
 	{"released", "int", nil},
 	{"lit", "int", nil},
 }, rivet_dirty)
@@ -1392,85 +1424,85 @@ local function check_wish(text: string, sparks: number, since_last: number)
 	local wish: string = string.match(text, "^%s*(.-)%s*$")
 
 	if wish == "" then
-		return {rivet_err, "Empty"}
+		return {rivet_err, 0}
 	end
 
 	if string.len(wish) > 60 then
-		return {rivet_err, "TooLong"}
+		return {rivet_err, 1}
 	end
 
 	if sparks < 10 then
-		return {rivet_err, "TooPoor"}
+		return {rivet_err, 2}
 	end
 
 	if since_last < 5 then
-		return {rivet_err, "TooSoon"}
+		return {rivet_err, 3}
 	end
 
 	return wish
 end
 
-local function why(e: string)
-	if e == "Empty" then
+local function why(e: number)
+	if e == 0 then
 		return "Write a wish first"
-	elseif e == "TooLong" then
+	elseif e == 1 then
 		return `A wish fits in {60} letters`
-	elseif e == "TooPoor" then
+	elseif e == 2 then
 		return `A lantern costs {10} sparks: gather them in the meadow`
 	else
 		return "Your last lantern is still lifting off"
 	end
 end
 
-local function hue_name(hue: string)
-	if hue == "Gold" then
+local function hue_name(hue: number)
+	if hue == 0 then
 		return "Gold"
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return "Rose"
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return "Jade"
 	else
 		return "Sky"
 	end
 end
 
-local function hue_price(hue: string)
-	if hue == "Gold" then
+local function hue_price(hue: number)
+	if hue == 0 then
 		return 0
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return 20
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 40
 	else
 		return 80
 	end
 end
 
-local function hue_needs(hue: string)
-	if hue == "Gold" or hue == "Rose" then
+local function hue_needs(hue: number)
+	if hue == 0 or hue == 1 then
 		return 0
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 2
 	else
 		return 5
 	end
 end
 
-local function buy_hue(hue: string, owned: boolean, sparks: number, released: number)
+local function buy_hue(hue: number, owned: boolean, sparks: number, released: number)
 	if owned then
 		return 0
 	end
 
 	if released < hue_needs(hue) then
-		return {rivet_err, "Locked"}
+		return {rivet_err, 0}
 	end
 
 	local price: number = hue_price(hue)
-	return if sparks < price then {rivet_err, "TooPoor"} else price
+	return if sparks < price then {rivet_err, 1} else price
 end
 
-local function buy_why(e: string, hue: string)
-	if e == "Locked" then
+local function buy_why(e: number, hue: number)
+	if e == 0 then
 		return `{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns`
 	else
 		return `{hue_name(hue)} lanterns cost {hue_price(hue)} sparks`
@@ -1479,14 +1511,14 @@ end
 
 local function may_light(owner: number, by: number, already: boolean)
 	if owner == by then
-		return {rivet_err, "Own"}
+		return {rivet_err, 0}
 	end
 
-	return if already then {rivet_err, "Already"} else nil
+	return if already then {rivet_err, 1} else nil
 end
 
-local function light_why(e: string)
-	if e == "Own" then
+local function light_why(e: number)
+	if e == 0 then
 		return "That one is yours: the others light it"
 	else
 		return "You lit that one already"
@@ -1509,7 +1541,28 @@ end
 	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
 end
 
-local function pick_hue(player, hue: string)
+local function pick_hue(player, rivet_b)
+	if not remote_pick_hue_limit(player) then
+		return
+	end
+
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+
+	local rivet_at = 0
+	local hue = buffer.readu8(rivet_b, rivet_at)
+
+	if hue > 3 then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local keeper: {any} = Keeper.saves[player]
 
 	if keeper == nil then
@@ -1540,20 +1593,8 @@ local function pick_hue(player, hue: string)
 	end
 end
 
-remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", function(player, ...)
-	if not remote_pick_hue_limit(player) then
-		return
-	end
-
-	local rivet_ok, hue = rivet_unpack.pick_hue(...)
-
-	if not rivet_ok then
-		return
-	end
-
-	rivet_heard(player, "pick_hue", "e", hue)
-	pick_hue(player, hue)
-end, true))
+remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", pick_hue, true, nil, 1))
+rivet_said[1] = {"pick_hue", rivet_unpack.pick_hue, {"Gold", "Rose", "Jade", "Sky"}}
 
 Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:43", function(player, keeper: {any})
 	local folder = Instance.new("Folder")
@@ -1597,12 +1638,12 @@ local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
 local WATER: Color3 = Color3.fromRGB(28, 52, 92)
 local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
 
-local function hue_color(hue: string)
-	if hue == "Gold" then
+local function hue_color(hue: number)
+	if hue == 0 then
 		return Color3.fromRGB(255, 176, 64)
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return Color3.fromRGB(255, 110, 140)
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return Color3.fromRGB(90, 220, 150)
 	else
 		return Color3.fromRGB(110, 170, 255)
@@ -1862,11 +1903,14 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 		return
 	end
 
-	rivet_heard(player, "release", "s", text)
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, text
 	release(player, text)
-end))
+end, nil, nil, 2))
 
-@native function launch(owner, wish: string, hue: string, from: vector)
+rivet_said[2] = {"release", false, "s"}
+
+@native function launch(owner, wish: string, hue: number, from: vector)
 	local region: string = regions[owner] or ""
 	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
 	local part = Instance.new("Part")

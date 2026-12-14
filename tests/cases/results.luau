@@ -20,24 +20,24 @@ end
 
 local function check_wish(text: string, sparks: number)
 	if text == "" then
-		return {rivet_err, "Empty"}
+		return {rivet_err, 0}
 	end
 
 	if string.len(text) > 12 then
-		return {rivet_err, "TooLong"}
+		return {rivet_err, 1}
 	end
 
 	if sparks < 10 then
-		return {rivet_err, "TooPoor"}
+		return {rivet_err, 2}
 	end
 
 	return text
 end
 
-local function why(e: string)
-	if e == "Empty" then
+local function why(e: number)
+	if e == 0 then
 		return "write a wish first"
-	elseif e == "TooLong" then
+	elseif e == 1 then
 		return `at most {12} letters`
 	else
 		return "a lantern costs 10 sparks"
@@ -77,8 +77,8 @@ end
 
 print(fallback)
 print(rivet_result_eq(check_wish("hi", 50), "hi"))
-print(rivet_result_eq(check_wish("", 50), {rivet_err, "Empty"}))
-print(not rivet_result_eq(check_wish("", 50), {rivet_err, "TooPoor"}))
+print(rivet_result_eq(check_wish("", 50), {rivet_err, 0}))
+print(not rivet_result_eq(check_wish("", 50), {rivet_err, 2}))
 
 local function first_ok()
 	local w: string = check_wish("stars", 50)

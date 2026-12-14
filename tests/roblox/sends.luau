@@ -60,7 +60,7 @@ end
 local function design(name, hull, fittings)
 	return { name = name, hull = hull, fittings = fittings }
 end
-local gull = design("Gull", "Sloop", { { "Sail", 2 }, flag(1, 0, 0, nil), { "Lantern" } })
+local gull = design("Gull", 1, { { "Sail", 2 }, flag(1, 0, 0, nil), { "Lantern" } })
 local function back(d)
 	local b, x = wire_pack.launch(d)
 	local ok, got = wire_checked.launch(b, x)
@@ -69,8 +69,8 @@ end
 
 -- What a client packs comes back whole.
 check("a design comes back: a struct, a list, an optional and cases with values", (back(gull)))
-check("so does one with no name, no fittings, a label and big numbers", (back(design(nil, "Raft", {})))
-	and (back(design("é", "Raft", { flag(0.5, 0.25, 1, "first"), { "Sail", -2 ^ 40 }, { "Sail", 2 ^ 53 } }))))
+check("so does one with no name, no fittings, a label and big numbers", (back(design(nil, 0, {})))
+	and (back(design("é", 0, { flag(0.5, 0.25, 1, "first"), { "Sail", -2 ^ 40 }, { "Sail", 2 ^ 53 } }))))
 local _, got = back(gull)
 check("a case with no values is the server's one table for it", got.fittings[3] == Fitting_Lantern)
 local b = wire_pack.launch(gull)
@@ -82,10 +82,10 @@ local function list(n, make)
 	end
 	return l
 end
-check("200 fittings are heard, the most a list holds", (back(design("Big", "Raft", list(200, function(i)
+check("200 fittings are heard, the most a list holds", (back(design("Big", 0, list(200, function(i)
 	return { "Sail", i }
 end)))))
-check("201 are dropped", not (back(design("Big", "Raft", list(201, function(i)
+check("201 are dropped", not (back(design("Big", 0, list(201, function(i)
 	return { "Sail", i }
 end)))))
 local function marks(n, keys)
@@ -189,7 +189,7 @@ check("a good call runs the remote, its match on every case", said == "launch 3|
 print(`  heard: {said}`)
 check("a case with no values matches `==` on the server", string.find(heard("mark", wire_pack.mark({}, {}, { "Lantern" })), "lantern first", 1, true) ~= nil)
 check("a cheat's call does not run", heard("launch", changed(8, "writeu8", 3)) == ""
-	and heard("launch", gull) == "" and heard("launch", "Gull", "Sloop") == "" and heard("launch") == "")
+	and heard("launch", gull) == "" and heard("launch", "Gull", 1) == "" and heard("launch") == "")
 check("and nothing errors", #errors == errors_before)
 listening:Disconnect()
 
