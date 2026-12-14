@@ -1,9 +1,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 67 5 69 6 70 7 71 8 72 9 73 5 74 18 75 19 76 22 77 23 78 22 79 26 80 27 81 26 82 30 83 32 84 33 87 34 93 37 94 38 96 40 97 41 99 44 100 45 102 48 103 49 104 50 106 51 107 52 108 53 109 54 110 55 111 56 112 57 113 58 114 59 115 61 116 62 117 63 120 64 127 65 131 66 135 67 136 68 137 69 138 70 139 71 140 72 141 73 145 78 146 79 148 0", {"main.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 131 5 133 6 134 7 135 8 136 9 137 5 138 18 139 19 140 22 141 23 142 22 143 26 144 27 145 26 146 30 147 32 148 33 151 34 157 37 158 38 160 40 161 41 163 44 164 45 166 48 167 49 168 50 170 51 171 52 172 53 173 54 174 55 175 56 176 57 177 58 178 59 179 61 180 62 181 63 184 64 191 65 195 66 199 67 200 68 201 69 202 70 203 71 204 72 205 73 209 78 210 79 212 0", {"main.rivet", 0}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -55,11 +55,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -92,13 +156,13 @@ local function add_counter(player)
 end
 Players.PlayerAdded:Connect(rivet_thread("`on` at main.rivet:37", function(player)
 	add_counter(player)
-end))
+end, true))
 for _, player in Players:GetPlayers() do
 	add_counter(player)
 end
 Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:44", function(player)
 	counters[player] = nil
-end))
+end, true))
 local function place_coin()
 	local kind = kind_for(math.random(1, 100))
 	local kind_size = kind.size
@@ -139,8 +203,8 @@ local function place_coin()
 			coin.Position = random_spot()
 			coin.Parent = workspace
 			taken = false
-		end))
-	end))
+		end, true))
+	end, true))
 end
 for _ = 1, 30 do
 	place_coin()

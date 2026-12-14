@@ -1449,6 +1449,38 @@ impl Writer<'_> {
         }
     }
 
+    /// How a stop writes a value a remote was sent: `i` an Instance by its
+    /// place, `e` an enum's case, `s` a string in quotes, `v` as it is.
+    fn said_how(&self, ty: crate::types::TypeId) -> char {
+        let ty = self.p.types.strip_optional(ty);
+        match self.p.types.get(ty) {
+            Ty::Class(_) | Ty::Tag(_) => 'i',
+            Ty::OwnEnum(_) => 'e',
+            Ty::String => 's',
+            _ => 'v',
+        }
+    }
+
+    /// Whether a thread's block can wait: one that can't is timed, and a
+    /// run past 4 ms is reported as slow.
+    fn can_wait(&self, body: &Block) -> bool {
+        let mut found = false;
+        self.p.each_expr_in_block(body, &mut |e| {
+            found |= matches!(self.p.expr(e).kind, TExprKind::Await(_));
+        });
+        found
+    }
+
+    /// The end of a handler's, timer's or thread's function: one that can't
+    /// wait is timed.
+    fn thread_close(&self, body: &Block) -> String {
+        if self.can_wait(body) {
+            "end))".into()
+        } else {
+            "end, true))".into()
+        }
+    }
+
     /// A tag struct's tag, and the name of the class it tags.
     fn tag_names(&self, s: StructId) -> (String, String) {
         let def = &self.p.structs[s as usize];
@@ -2401,7 +2433,8 @@ impl Writer<'_> {
                     s.at(P_ATOM),
                     params.join(", ")
                 );
-                self.handler_body(&head, body, owner, "end))");
+                let close = self.thread_close(body);
+                self.handler_body(&head, body, owner, &close);
             }
             TStmt::After {
                 delay, until, body, ..
@@ -2412,17 +2445,21 @@ impl Writer<'_> {
                 let d = vs.pop().unwrap();
                 let started = self.started("`after`");
                 let head = format!("task.delay({}, rivet_thread({started}, function()", d.text);
-                self.handler_body(&head, body, owner, "end))");
+                let close = self.thread_close(body);
+                self.handler_body(&head, body, owner, &close);
             }
             TStmt::Spawn { until, body, .. } => {
                 let started = self.started("`spawn`");
                 match until {
-                    None => self.handler_body(
-                        &format!("task.spawn(rivet_thread({started}, function()"),
-                        body,
-                        None,
-                        "end))",
-                    ),
+                    None => {
+                        let close = self.thread_close(body);
+                        self.handler_body(
+                            &format!("task.spawn(rivet_thread({started}, function()"),
+                            body,
+                            None,
+                            &close,
+                        )
+                    }
 
                     // The thread is made and handed to its owner before it starts,
                     // so a block that destroys the owner at once still ends.
@@ -2434,7 +2471,8 @@ impl Writer<'_> {
                         self.indent += 1;
                         self.block(body, &Tail::Discard);
                         self.indent -= 1;
-                        self.line(&format!("end)), {}))", owner.text));
+                        let timed = if self.can_wait(body) { "" } else { ", true" };
+                        self.line(&format!("end{timed})), {}))", owner.text));
                     }
                 }
             }
@@ -2518,15 +2556,26 @@ impl Writer<'_> {
                     self.indent -= 1;
                     self.line("end");
                 }
+                // What each player sent is kept, so a stop names the calls
+                // that led to it.
+                let how: String = func.params[1..]
+                    .iter()
+                    .map(|&l| self.said_how(self.p.locals[l as usize].ty))
+                    .collect();
+                let mut heard = vec![params[0].clone(), format!("\"{}\"", func.name), format!("\"{how}\"")];
+                heard.extend(params[1..].iter().cloned());
+                self.line(&format!("rivet_heard({})", heard.join(", ")));
                 self.line(&format!("{name}({})", params.join(", ")));
                 self.indent -= 1;
-                self.line("end))");
+                let timed = if self.can_wait(&func.body) { "" } else { ", true" };
+                self.line(&format!("end{timed}))"));
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
+                let timed = if self.can_wait(&func.body) { "" } else { ", true" };
                 self.line(&format!(
-                    "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}))"
+                    "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
                 ));
             }
             _ => {}

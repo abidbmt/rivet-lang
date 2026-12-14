@@ -8,9 +8,9 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 760 37 761 38 762 39 763 40 765 42 766 43 768 45 769 46 771 48 772 49 774 51 775 49 776 54 777 55 778 56 779 55 780 57 781 55 782 58 783 55 784 59 785 55 786 54 787 63 788 64 789 65 790 64 791 66 792 64 793 67 794 64 795 68 796 64 797 63 798 72 799 73 800 74 801 73 802 75 803 73 804 76 805 73 806 77 807 73 808 72 809 82 810 83 811 84 812 83 813 85 814 83 815 86 816 83 817 82 818 91 819 92 820 93 822 95 823 96 825 98 826 99 827 98 828 102 829 103 830 104 831 103 832 105 833 103 834 102 835 109 836 110 837 111 839 113 840 111 841 116 842 117 843 118 844 117 845 119 846 117 847 116 848 123 849 124 850 123 851 137 852 138 853 139 854 140 855 139 856 148 857 149 858 150 859 151 860 150 861 241 862 243 866 244 874 246 876 247 878 248 880 249 883 251 886 242 895 255 896 256 899 257 908 258 918 256 920 263 921 264 922 265 923 266 924 267 925 268 926 269 927 270 928 272 929 273 930 274 931 273 932 275 933 273 934 276 935 273 936 277 937 273 938 272 939 285 940 287 941 288 942 289 943 290 946 291 956 292 967 293 978 290 979 295 980 296 982 298 983 299 986 303 987 304 988 305 997 306 998 307 999 308 1000 309 1001 310 1002 311 1003 312 1004 313 1005 314 1006 316 1007 317 1015 306 1017 322 1018 323 1019 324 1020 325 1021 326 1022 327 1023 328 1024 329 1025 330 1026 331 1027 333 1028 334 1036 323 1037 336 1038 337 1048 338 1052 339 1054 340 1055 341 1056 342 1057 343 1058 344 1062 366 1063 367 1064 368 1065 371 1066 372 1071 373 1074 372 1075 376 1076 377 1079 376 1080 380 1081 381 1084 382 1087 383 1090 387 1091 388 1092 389 1094 392 1095 394 1099 395 1100 396 1104 397 1105 396 1107 399 1108 400 1109 399 1111 403 1112 404 1114 405 1117 407 1118 408 1120 410 1130 411 1131 412 1134 413 1137 416 1138 417 1139 418 1141 419 1144 393 1153 424 1154 425 1155 426 1156 427 1157 428 1158 429 1159 430 1160 431 1161 432 1162 433 1163 434 1164 435 1165 437 1166 438 1171 439 1181 440 1192 438 1194 427 1195 443 1200 444 1201 445 1204 446 1205 447 1207 449 1208 450 1209 451 1210 452 1226 458 1227 459 1236 461 1237 462 1239 463 1241 464 1243 465 1246 467 1247 468 1249 469 1252 470 1256 473 1259 478 1260 479 1261 480 1262 481 1263 482 1264 483 1265 484 1267 486 1268 487 1271 490 1286 610 1287 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 13
+	local map, files, shift = "1 0 824 37 825 38 826 39 827 40 829 42 830 43 832 45 833 46 835 48 836 49 838 51 839 49 840 54 841 55 842 56 843 55 844 57 845 55 846 58 847 55 848 59 849 55 850 54 851 63 852 64 853 65 854 64 855 66 856 64 857 67 858 64 859 68 860 64 861 63 862 72 863 73 864 74 865 73 866 75 867 73 868 76 869 73 870 77 871 73 872 72 873 82 874 83 875 84 876 83 877 85 878 83 879 86 880 83 881 82 882 91 883 92 884 93 886 95 887 96 889 98 890 99 891 98 892 102 893 103 894 104 895 103 896 105 897 103 898 102 899 109 900 110 901 111 903 113 904 111 905 116 906 117 907 118 908 117 909 119 910 117 911 116 912 123 913 124 914 123 915 137 916 138 917 139 918 140 919 139 920 148 921 149 922 150 923 151 924 150 925 241 926 243 930 244 938 246 940 247 942 248 944 249 947 251 950 242 960 255 961 256 964 257 973 258 983 256 985 263 986 264 987 265 988 266 989 267 990 268 991 269 992 270 993 272 994 273 995 274 996 273 997 275 998 273 999 276 1000 273 1001 277 1002 273 1003 272 1004 285 1005 287 1006 288 1007 289 1008 290 1011 291 1021 292 1032 293 1043 290 1044 295 1045 296 1047 298 1048 299 1051 303 1052 304 1053 305 1062 306 1063 307 1064 308 1065 309 1066 310 1067 311 1068 312 1069 313 1070 314 1071 316 1072 317 1080 306 1082 322 1083 323 1084 324 1085 325 1086 326 1087 327 1088 328 1089 329 1090 330 1091 331 1092 333 1093 334 1101 323 1102 336 1103 337 1113 338 1117 339 1119 340 1120 341 1121 342 1122 343 1123 344 1127 366 1128 367 1129 368 1130 371 1131 372 1136 373 1139 372 1140 376 1141 377 1144 376 1145 380 1146 381 1149 382 1152 383 1155 387 1156 388 1157 389 1159 392 1160 394 1164 395 1165 396 1169 397 1170 396 1172 399 1173 400 1174 399 1176 403 1177 404 1179 405 1182 407 1183 408 1185 410 1195 411 1196 412 1199 413 1202 416 1203 417 1204 418 1206 419 1209 393 1219 424 1220 425 1221 426 1222 427 1223 428 1224 429 1225 430 1226 431 1227 432 1228 433 1229 434 1230 435 1231 437 1232 438 1237 439 1247 440 1258 438 1260 427 1261 443 1266 444 1267 445 1270 446 1271 447 1273 449 1274 450 1275 451 1276 452 1292 458 1293 459 1302 461 1303 462 1305 463 1307 464 1309 465 1312 467 1313 468 1315 469 1318 470 1322 473 1325 478 1326 479 1327 480 1328 481 1329 482 1330 483 1331 484 1333 486 1334 487 1337 490 1352 610 1353 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 13
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -62,11 +62,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -890,8 +954,9 @@ remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", function
 	if not (hue == "Gold" or hue == "Rose" or hue == "Jade" or hue == "Sky") then
 		return
 	end
+	rivet_heard(player, "pick_hue", "e", hue)
 	pick_hue(player, hue)
-end))
+end, true))
 Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
@@ -916,7 +981,7 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, k
 		end
 	end
 	folder.Parent = player
-end))
+end, true))
 local NIGHT = Color3.fromRGB(16, 20, 38)
 local PANEL = Color3.fromRGB(24, 26, 44)
 local GOLD = Color3.fromRGB(255, 196, 92)
@@ -1056,8 +1121,8 @@ function spark(at, meadow)
 		task.delay(8, rivet_thread("`after` at meadow.rivet:63", function()
 			mote.Transparency = 0
 			mote.CanTouch = true
-		end))
-	end))
+		end, true))
+	end, true))
 end
 local sky = {}
 local last_release = {}
@@ -1086,11 +1151,11 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at lanterns.rivet:33", function(p
 		local problem = _20[2]
 		print(`No region for {player.Name}: {problem}`)
 	end
-end))
+end, true))
 Players.PlayerRemoving:Connect(rivet_thread("`on` at lanterns.rivet:40", function(player)
 	regions[player] = nil
 	last_release[player] = nil
-end))
+end, true))
 local function release(player, text)
 	local keeper = Keeper.saves[player]
 	if keeper == nil then
@@ -1148,8 +1213,9 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	if not (type(text) == "string") then
 		return
 	end
+	rivet_heard(player, "release", "s", text)
 	release(player, text)
-end))
+end, true))
 function launch(owner, wish, hue, from)
 	local region = regions[owner] or ""
 	local signed = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
@@ -1203,7 +1269,7 @@ function launch(owner, wish, hue, from)
 	detector.Parent = part
 	detector.MouseClick:Connect(rivet_thread("`on` at lanterns.rivet:99", function(by)
 		light(lantern, by)
-	end))
+	end, true))
 	table.insert(sky, lantern)
 	if #sky > 40 then
 		(sky[1] or rivet_past_end(sky, 1)).part:Destroy()
@@ -1282,7 +1348,7 @@ RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function
 			_33[_35] = nil
 		end
 	end
-end))
+end, true))
 build_meadow()
 rivet_saved_start({Keeper})
 return nil

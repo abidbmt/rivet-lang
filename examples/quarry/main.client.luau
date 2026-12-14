@@ -2,9 +2,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 556 18 557 19 558 18 559 22 560 23 561 24 562 23 563 25 564 23 565 26 566 23 567 27 568 23 569 28 570 23 571 29 572 23 573 22 574 46 575 47 576 48 577 47 578 49 579 47 580 50 581 47 582 51 583 47 584 52 585 47 586 53 587 47 588 46 589 58 590 59 591 60 592 59 593 61 594 59 595 62 596 59 597 63 598 59 599 64 600 59 601 58 602 69 603 70 606 69 607 74 608 75 609 74 610 122 611 123 612 124 613 125 615 127 616 125 617 135 618 136 619 135 620 196 621 197 622 198 623 199 624 205 625 208 626 209 627 210 628 209 629 211 630 209 631 212 632 209 633 213 634 209 635 214 636 209 637 215 638 209 639 208 640 220 641 221 642 220 643 352 644 353 645 355 646 356 648 357 649 358 650 359 651 360 652 361 657 355 658 470 659 472 660 473 662 474 663 475 667 472 668 484 669 485 670 484 671 488 672 489 673 488 674 492 675 493 676 494 677 493 678 497 679 498 680 499 681 498 682 502 684 503 685 504 692 505 696 506 698 507 702 508 703 509 704 510 705 511 706 512 707 513 708 514 709 515 710 506 712 517 714 518 718 519 719 520 720 521 721 522 722 523 723 524 724 525 725 517 727 527 729 528 730 529 731 530 732 531 733 532 734 533 735 534 736 535 737 527 739 537 740 538 744 539 745 540 746 541 750 542 751 543 752 544 753 545 754 546 760 537 761 548 762 549 764 551 765 552 769 553 773 554 774 555 775 556 776 557 777 558 778 559 779 560 780 561 786 551 787 563 789 564 793 565 797 566 798 567 799 568 800 569 801 570 802 571 803 572 804 563 807 505 808 578 809 579 814 580 832 579 834 583 835 584 840 585 858 584 860 588 861 589 866 590 881 589 883 594 887 595 888 596 889 597 891 599 895 600 897 601 899 602 901 603 903 604 905 605 907 603 908 601 913 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 620 18 621 19 622 18 623 22 624 23 625 24 626 23 627 25 628 23 629 26 630 23 631 27 632 23 633 28 634 23 635 29 636 23 637 22 638 46 639 47 640 48 641 47 642 49 643 47 644 50 645 47 646 51 647 47 648 52 649 47 650 53 651 47 652 46 653 58 654 59 655 60 656 59 657 61 658 59 659 62 660 59 661 63 662 59 663 64 664 59 665 58 666 69 667 70 670 69 671 74 672 75 673 74 674 122 675 123 676 124 677 125 679 127 680 125 681 135 682 136 683 135 684 196 685 197 686 198 687 199 688 205 689 208 690 209 691 210 692 209 693 211 694 209 695 212 696 209 697 213 698 209 699 214 700 209 701 215 702 209 703 208 704 220 705 221 706 220 707 352 708 353 709 355 710 356 712 357 713 358 714 359 715 360 716 361 721 355 722 470 723 472 724 473 726 474 727 475 731 472 732 484 733 485 734 484 735 488 736 489 737 488 738 492 739 493 740 494 741 493 742 497 743 498 744 499 745 498 746 502 748 503 749 504 756 505 760 506 762 507 766 508 767 509 768 510 769 511 770 512 771 513 772 514 773 515 774 506 776 517 778 518 782 519 783 520 784 521 785 522 786 523 787 524 788 525 789 517 791 527 793 528 794 529 795 530 796 531 797 532 798 533 799 534 800 535 801 527 803 537 804 538 808 539 809 540 810 541 814 542 815 543 816 544 817 545 818 546 824 537 825 548 826 549 828 551 829 552 833 553 837 554 838 555 839 556 840 557 841 558 842 559 843 560 844 561 850 551 851 563 853 564 857 565 861 566 862 567 863 568 864 569 865 570 866 571 867 572 868 563 871 505 872 578 873 579 878 580 896 579 898 583 899 584 904 585 922 584 924 588 925 589 930 590 945 589 947 594 951 595 952 596 953 597 955 599 959 600 961 601 963 602 965 603 967 604 969 605 971 603 972 601 977 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -56,11 +56,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -652,9 +716,9 @@ local function tell(text)
 			note = ""
 			rivet_show(rivet_shows[1])
 		end
-	end))
+	end, true))
 end
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell))
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local news = ""
 local function opened(who, label)
 	news = `{who} opened the {label}`
@@ -662,9 +726,9 @@ local function opened(who, label)
 	task.delay(6, rivet_thread("`after` at digging.rivet:86", function()
 		news = ""
 		rivet_show(rivet_shows[2])
-	end))
+	end, true))
 end
-remote_opened.OnClientEvent:Connect(rivet_thread("remote `opened`", opened))
+remote_opened.OnClientEvent:Connect(rivet_thread("remote `opened`", opened, true))
 local function rock_text(rock_)
 	return if rivet_Rock_hits(rock_) > 0 then `{ore_name(rivet_Rock_ore(rock_))}  {rivet_Rock_hits(rock_)}/{toughness(rivet_Rock_ore(rock_))}` else "growing back"
 end
@@ -760,7 +824,7 @@ do
 			pick_button.Parent = screengui
 			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:71", function()
 				remote_buy_pick:FireServer()
-			end))
+			end, true))
 			local textlabel = Instance.new("TextLabel")
 			local function _11()
 				return note
@@ -830,7 +894,7 @@ do
 				end
 			end
 			billboardgui.Parent = rock_
-		end))
+		end, true))
 		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:106", function(gate_)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 260, 0, 36)
@@ -856,7 +920,7 @@ do
 				end
 			end
 			billboardgui_.Parent = gate_
-		end))
+		end, true))
 		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:111", function(cart_)
 			local billboardgui__ = Instance.new("BillboardGui")
 			billboardgui__.Size = UDim2.new(0, 220, 0, 32)
@@ -879,7 +943,7 @@ do
 				end
 			end
 			billboardgui__.Parent = cart_
-		end))
+		end, true))
 		local mouse = player:GetMouse()
 		if mouse == nil then
 			return
@@ -906,7 +970,7 @@ do
 					end
 				end
 			end
-		end))
+		end, true))
 	end
 	_2()
 end

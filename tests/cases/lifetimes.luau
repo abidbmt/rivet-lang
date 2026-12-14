@@ -1,9 +1,9 @@
 --!optimize 2
 -- Written by Rivet from lifetimes.rivet at -O1. Edit the Rivet file, not this one.
 local RunService = game:GetService("RunService")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 92 2 93 3 94 4 95 5 98 9 99 10 102 11 103 12 104 13 106 15 107 16 109 18 110 19 111 20 112 21 115 24 116 25 117 26 119 29 120 30 121 31 124 34 125 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 156 2 157 3 158 4 159 5 162 9 163 10 166 11 167 12 168 13 170 15 171 16 173 18 174 19 175 20 176 21 179 24 180 25 181 26 183 29 184 30 185 31 188 34 189 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -55,11 +55,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -102,16 +166,16 @@ local function round(number)
 	local frames = 0
 	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at lifetimes.rivet:12", function(dt)
 		frames += 1
-	end)), arena)
+	end, true)), arena)
 	rivet_until(task.delay(30, rivet_thread("`after` at lifetimes.rivet:15", function()
 		print("too late")
-	end)), arena)
+	end, true)), arena)
 	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at lifetimes.rivet:18", function()
 		while true do
 			task.wait(0.5)
 			print("ticking")
 		end
-	end)), arena))
+	end, true)), arena))
 	countdown(3)
 	arena:Destroy()
 	print(`round {number} took {frames} frames`)
@@ -120,6 +184,6 @@ task.spawn(rivet_thread("`spawn` at lifetimes.rivet:29", function()
 	for n = 1, 2 do
 		round(n)
 	end
-end))
+end, true))
 print("started")
 return nil

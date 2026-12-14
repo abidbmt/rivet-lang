@@ -1,8 +1,8 @@
 --!optimize 2
 -- Written by Rivet from tags.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 144 17 145 18 150 19 151 18 152 22 153 23 154 24 155 25 156 26 157 27 160 32 161 33 162 34 164 36 165 34 166 39 167 40 171 41 172 42 175 45 176 46 178 49 179 50 181 53 182 54 186 55 187 56 189 59 190 60 192 59 198 0", {"tags.rivet", 0}, debug.info(1, "l") - 5
+	local map, files, shift = "1 0 208 17 209 18 214 19 215 18 216 22 217 23 218 24 219 25 220 26 221 27 224 32 225 33 226 34 228 36 229 34 230 39 231 40 235 41 236 42 239 45 240 46 242 49 243 50 245 53 246 54 250 55 251 56 253 59 254 60 256 59 263 0", {"tags.rivet", 0}, debug.info(1, "l") - 5
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -54,11 +54,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -174,10 +238,10 @@ local function worn()
 end
 rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:45", function(rock)
 	print(`{rock.Name} holds {if rivet_Rock_ore(rock) == "Gold" then "gold" else "stone"}`)
-end))
+end, true))
 rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:49", function(rock)
 	print(rivet_Rock_hits(rock))
-end))
+end, true))
 workspace.ChildAdded:Connect(rivet_thread("`on` at tags.rivet:53", function(child)
 	local rock = rivet_as_tag(child, "Rock", "BasePart")
 	if rock == nil then
@@ -185,7 +249,7 @@ workspace.ChildAdded:Connect(rivet_thread("`on` at tags.rivet:53", function(chil
 	end
 	strike(rock)
 	worn()
-end))
+end, true))
 local function hit(player, rock)
 	strike(rock)
 end
@@ -193,6 +257,7 @@ remote_hit.OnServerEvent:Connect(rivet_thread("remote `hit`", function(player, r
 	if not (typeof(rock) == "Instance" and rock:IsA("BasePart") and rock:HasTag("Rock")) then
 		return
 	end
+	rivet_heard(player, "hit", "i", rock)
 	hit(player, rock)
-end))
+end, true))
 return nil

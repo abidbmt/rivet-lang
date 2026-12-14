@@ -1,9 +1,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Lighting = game:GetService("Lighting")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 868 18 869 19 870 18 871 22 872 23 873 24 874 23 875 25 876 23 877 26 878 23 879 27 880 23 881 28 882 23 883 29 884 23 885 22 886 34 887 35 888 36 889 35 890 37 891 35 892 38 893 35 894 39 895 35 896 40 897 35 898 41 899 35 900 34 901 46 902 47 903 48 904 47 905 49 906 47 907 50 908 47 909 51 910 47 911 52 912 47 913 53 914 47 915 46 916 58 917 59 918 60 919 59 920 61 921 59 922 62 923 59 924 63 925 59 926 64 927 59 928 58 929 69 930 70 933 69 934 74 935 75 936 74 937 79 938 80 939 81 940 82 941 81 942 83 943 81 944 84 945 81 946 85 947 81 948 80 949 87 950 88 951 87 952 89 953 87 954 90 955 87 956 91 957 87 958 80 959 93 960 94 961 93 962 95 963 93 964 96 965 93 966 80 967 79 968 102 969 103 973 104 974 105 975 106 976 107 979 110 980 107 981 114 982 115 983 116 984 117 986 119 987 117 988 122 989 123 990 124 991 125 993 127 994 125 995 131 996 132 997 131 998 135 999 136 1000 135 1001 149 1002 150 1003 151 1004 152 1006 154 1007 152 1008 196 1009 197 1010 198 1011 199 1012 200 1013 201 1014 202 1015 203 1016 204 1017 205 1018 206 1019 208 1020 209 1021 210 1022 209 1023 211 1024 209 1025 212 1026 209 1027 213 1028 209 1029 214 1030 209 1031 215 1032 209 1033 208 1034 220 1035 221 1036 220 1037 252 1038 253 1039 254 1040 255 1041 256 1043 260 1044 261 1046 265 1047 266 1048 267 1049 268 1050 269 1051 270 1052 271 1055 275 1056 276 1057 277 1058 278 1061 281 1062 278 1063 284 1064 285 1065 286 1066 287 1068 290 1069 291 1070 292 1073 293 1083 294 1093 295 1104 292 1105 298 1106 299 1107 300 1108 301 1109 302 1110 303 1111 304 1113 306 1114 307 1115 308 1116 309 1118 311 1119 312 1121 314 1122 315 1124 317 1125 318 1127 321 1128 322 1139 325 1140 326 1148 327 1150 330 1151 331 1152 332 1153 333 1160 334 1161 335 1163 338 1164 339 1172 340 1174 366 1175 368 1179 369 1181 370 1182 371 1184 373 1185 374 1187 375 1188 376 1190 378 1193 379 1195 380 1197 367 1203 383 1204 384 1207 385 1216 386 1226 384 1228 394 1229 395 1242 396 1243 395 1244 400 1245 402 1249 403 1250 404 1252 406 1253 407 1254 408 1256 410 1257 411 1258 412 1260 414 1263 415 1264 416 1266 418 1267 419 1268 420 1270 422 1272 423 1275 424 1276 425 1278 401 1287 429 1288 431 1292 432 1293 433 1295 435 1296 436 1297 437 1299 439 1301 440 1302 441 1303 442 1305 444 1308 445 1309 446 1310 447 1311 448 1314 430 1323 452 1324 454 1328 455 1329 456 1330 457 1332 459 1334 460 1335 461 1336 462 1338 464 1339 465 1342 466 1344 467 1346 453 1355 611 1356 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 932 18 933 19 934 18 935 22 936 23 937 24 938 23 939 25 940 23 941 26 942 23 943 27 944 23 945 28 946 23 947 29 948 23 949 22 950 34 951 35 952 36 953 35 954 37 955 35 956 38 957 35 958 39 959 35 960 40 961 35 962 41 963 35 964 34 965 46 966 47 967 48 968 47 969 49 970 47 971 50 972 47 973 51 974 47 975 52 976 47 977 53 978 47 979 46 980 58 981 59 982 60 983 59 984 61 985 59 986 62 987 59 988 63 989 59 990 64 991 59 992 58 993 69 994 70 997 69 998 74 999 75 1000 74 1001 79 1002 80 1003 81 1004 82 1005 81 1006 83 1007 81 1008 84 1009 81 1010 85 1011 81 1012 80 1013 87 1014 88 1015 87 1016 89 1017 87 1018 90 1019 87 1020 91 1021 87 1022 80 1023 93 1024 94 1025 93 1026 95 1027 93 1028 96 1029 93 1030 80 1031 79 1032 102 1033 103 1037 104 1038 105 1039 106 1040 107 1043 110 1044 107 1045 114 1046 115 1047 116 1048 117 1050 119 1051 117 1052 122 1053 123 1054 124 1055 125 1057 127 1058 125 1059 131 1060 132 1061 131 1062 135 1063 136 1064 135 1065 149 1066 150 1067 151 1068 152 1070 154 1071 152 1072 196 1073 197 1074 198 1075 199 1076 200 1077 201 1078 202 1079 203 1080 204 1081 205 1082 206 1083 208 1084 209 1085 210 1086 209 1087 211 1088 209 1089 212 1090 209 1091 213 1092 209 1093 214 1094 209 1095 215 1096 209 1097 208 1098 220 1099 221 1100 220 1101 252 1102 253 1103 254 1104 255 1105 256 1107 260 1108 261 1110 265 1111 266 1112 267 1113 268 1114 269 1115 270 1116 271 1119 275 1120 276 1121 277 1122 278 1125 281 1126 278 1127 284 1128 285 1129 286 1130 287 1132 290 1133 291 1134 292 1137 293 1147 294 1157 295 1168 292 1169 298 1170 299 1171 300 1172 301 1173 302 1174 303 1175 304 1177 306 1178 307 1179 308 1180 309 1182 311 1183 312 1185 314 1186 315 1188 317 1189 318 1191 321 1192 322 1203 325 1204 326 1212 327 1214 330 1215 331 1216 332 1217 333 1224 334 1225 335 1227 338 1228 339 1236 340 1238 366 1239 368 1243 369 1245 370 1246 371 1248 373 1249 374 1251 375 1252 376 1254 378 1257 379 1259 380 1261 367 1268 383 1269 384 1272 385 1281 386 1291 384 1293 394 1294 395 1307 396 1308 395 1309 400 1310 402 1314 403 1315 404 1317 406 1318 407 1319 408 1321 410 1322 411 1323 412 1325 414 1328 415 1329 416 1331 418 1332 419 1333 420 1335 422 1337 423 1340 424 1341 425 1343 401 1353 429 1354 431 1358 432 1359 433 1361 435 1362 436 1363 437 1365 439 1367 440 1368 441 1369 442 1371 444 1374 445 1375 446 1376 447 1377 448 1380 430 1390 452 1391 454 1395 455 1396 456 1397 457 1399 459 1401 460 1402 461 1403 462 1405 464 1406 465 1409 466 1411 467 1413 453 1423 611 1424 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -55,11 +55,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -1042,7 +1106,7 @@ local function paint(rock_)
 end
 rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at quarry.rivet:32", function(rock_)
 	paint(rock_)
-end))
+end, true))
 local function regrow(rock_)
 	paint(rock_)
 	rivet_until(task.delay(12, rivet_thread("`after` at quarry.rivet:39", function()
@@ -1050,7 +1114,7 @@ local function regrow(rock_)
 		rock_:SetAttribute("ore", ore)
 		rock_:SetAttribute("hits", toughness(ore))
 		paint(rock_)
-	end)), rock_)
+	end, true)), rock_)
 end
 local function open(zone)
 	for _, gate_ in rivet_tagged("Gate", "BasePart") do
@@ -1198,8 +1262,9 @@ remote_buy_pick.OnServerEvent:Connect(rivet_thread("remote `buy_pick`", function
 	if not remote_buy_pick_limit(player) then
 		return
 	end
+	rivet_heard(player, "buy_pick", "")
 	buy_pick(player)
-end))
+end, true))
 Miner.loaded:Connect(rivet_thread("`on` at miner.rivet:42", function(player, miner)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
@@ -1224,7 +1289,7 @@ Miner.loaded:Connect(rivet_thread("`on` at miner.rivet:42", function(player, min
 		end
 	end
 	folder.Parent = player
-end))
+end, true))
 local function near(player, part)
 	local root
 	local it = player.Character
@@ -1282,8 +1347,9 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	if not (typeof(rock_) == "Instance" and rock_:IsA("BasePart") and rock_:HasTag("Rock")) then
 		return
 	end
+	rivet_heard(player, "strike", "i", rock_)
 	strike(player, rock_)
-end))
+end, true))
 local function pay(player, gate_)
 	local miner = Miner.saves[player]
 	if miner == nil then
@@ -1318,8 +1384,9 @@ remote_pay.OnServerEvent:Connect(rivet_thread("remote `pay`", function(player, g
 	if not (typeof(gate_) == "Instance" and gate_:IsA("BasePart") and gate_:HasTag("Gate")) then
 		return
 	end
+	rivet_heard(player, "pay", "i", gate_)
 	pay(player, gate_)
-end))
+end, true))
 local function sell(player, cart_)
 	local miner = Miner.saves[player]
 	if miner == nil then
@@ -1350,8 +1417,9 @@ remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player,
 	if not (typeof(cart_) == "Instance" and cart_:IsA("BasePart") and cart_:HasTag("Cart")) then
 		return
 	end
+	rivet_heard(player, "sell", "i", cart_)
 	sell(player, cart_)
-end))
+end, true))
 build_quarry()
 rivet_saved_start({Miner})
 return nil
