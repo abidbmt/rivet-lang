@@ -32,6 +32,7 @@ The answer first:
           print(store.Name)
       }
   }
+
   on Players.PlayerAdded |player| {
       if let me = Players.LocalPlayer {                          -- nil on a server: skipped without a word
           print(me.Name)

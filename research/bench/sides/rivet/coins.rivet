@@ -9,6 +9,7 @@ pub server fn add_coins(player: Player, amount: int) {
 
 pub server remote fn buy(player: Player, item: Item) {
     let have = coins[player] ?? 100
+
     if can_afford(have, item) {
         coins[player] = have - price(item) * factor
     }
