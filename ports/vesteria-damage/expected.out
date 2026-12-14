@@ -36,7 +36,7 @@
 2.0:
   fire playerAnimationReplicated: Bo, bowAnimations, stretching_bow, {}
 3.0:
-  fire playerAnimationReplicated: Bo, bowAnimations, firing_bow, {bowChargeTime=1 canceled=false cast-origin=(30, 0, 0) castOrigin=(30, 0, 0) mouse-world-position=(40, 0, 0) mouseWorldPosition=(40, 0, 0)}
+  fire playerAnimationReplicated: Bo, bowAnimations, firing_bow, {bowChargeTime=1 canceled=false cast-origin=(30, 0, 0) mouse-world-position=(40, 0, 0)}
   fire events: playerWillUseArrow, Bo, {needsArrow=true}
   fire log: trade, Bo, 87, 3
 3.2:

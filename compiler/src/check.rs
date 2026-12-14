@@ -3565,7 +3565,15 @@ impl<'a> Checker<'a> {
     /// `x as? T`: the Instance as the class, tag struct or type with
     /// children, or `nil`.
     fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
-        let v = self.expr(value, None);
+        let mut v = self.expr(value, None);
+        // `player.Character as? Model` asks the character as it is, not as
+        // Roblox's rig: a game's own characters may have no `Humanoid`.
+        if let TExprKind::AsKids(raw, sid) = self.p.expr(v).kind
+            && matches!(&self.p.expr(raw).kind, TExprKind::Field(_, f) if f == "Character")
+            && self.roblox_kids.get("Character") == Some(&sid)
+        {
+            v = raw;
+        }
         let to = self.ty(ty);
         let vty = self.p.expr(v).ty;
         let from = self.p.types.strip_optional(vty);
@@ -3573,30 +3581,32 @@ impl<'a> Checker<'a> {
             Some(c) => Ty::Class(c),
             None => self.p.types.get(from).clone(),
         };
-        // A value of Roblox's or a data store's, `any`, is asked what Luau type it holds.
+        // A value of Roblox's, a data store's or Luau's, `any`, is asked
+        // what it holds: a Luau type, an Instance of a class, or one of
+        // Roblox's data types, as `typeof` names it.
         if from == ANY {
             let test = match self.p.types.get(to).clone() {
-                _ if to == INT => Some("int"),
-                _ if to == NUMBER => Some("number"),
-                _ if to == STRING => Some("string"),
-                _ if to == BOOL => Some("boolean"),
-                Ty::Map(k, v) if k == STRING && v == ANY => Some("table"),
-                Ty::List(v) if v == ANY => Some("table"),
+                _ if to == INT => Some("type:int".to_string()),
+                _ if to == NUMBER => Some("type:number".to_string()),
+                _ if to == STRING => Some("type:string".to_string()),
+                _ if to == BOOL => Some("type:boolean".to_string()),
+                Ty::Map(k, v) if k == STRING && v == ANY => Some("type:table".to_string()),
+                Ty::List(v) if v == ANY => Some("type:table".to_string()),
+                Ty::Class(c) => Some(format!("any:{}", api().classes[c as usize].name)),
+                Ty::Data(d) => Some(format!("data:{}", api().datatypes[d as usize].name)),
                 Ty::Error => return self.err_expr(span),
                 _ => None,
             };
             let Some(test) = test else {
                 let msg = format!(
-                    "{word} from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not {}",
+                    "{word} from `any` gives an int, a number, a string, a bool, an `[any]`, a `[string: any]`, an Instance of a class or one of Roblox's data types, not {}",
                     self.name_of(to)
                 );
                 self.error(span, msg);
                 return self.err_expr(span);
             };
             let ty = self.p.types.optional(to);
-            return self
-                .p
-                .add(TExprKind::AsClass(v, format!("type:{test}")), ty, span);
+            return self.p.add(TExprKind::AsClass(v, test), ty, span);
         }
         match (from_class, self.p.types.get(to).clone()) {
             (Ty::Class(a), Ty::Tag(sid)) => {
@@ -4590,8 +4600,8 @@ impl<'a> Checker<'a> {
     ) {
         let s = self.expr(signal, None);
         let sty = self.p.expr(s).ty;
-        let given = match self.p.types.get(sty).clone() {
-            Ty::Signal(ps) => ps,
+        let (mut given, many) = match self.p.types.get(sty).clone() {
+            Ty::Signal(ps, many) => (ps, many),
             Ty::Error => return,
             _ => {
                 let msg = format!(
@@ -4604,6 +4614,11 @@ impl<'a> Checker<'a> {
             }
         };
         let params = params.unwrap_or(&[]);
+        // An event that gives any count of values, as a BindableEvent's
+        // does, gives each name after its own an `any`.
+        while many && given.len() < params.len() {
+            given.push(ANY);
+        }
         if params.len() > given.len() {
             let at = params[given.len()].name.span;
             let msg = format!(
@@ -5833,7 +5848,7 @@ impl<'a> Checker<'a> {
                         }
                     };
                     let me = self.p.types.add(Ty::Tag(sid));
-                    let ty = self.p.types.add(Ty::Signal(vec![me]));
+                    let ty = self.p.types.add(Ty::Signal(vec![me], false));
                     return self.p.add(TExprKind::TagSignal(sid, added), ty, span);
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].entity.is_some() => {
@@ -5851,7 +5866,7 @@ impl<'a> Checker<'a> {
                             .types
                             .add(Ty::Class(api.class("Player").unwrap() as u32));
                         let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
-                        let ty = self.p.types.add(Ty::Signal(vec![player, me]));
+                        let ty = self.p.types.add(Ty::Signal(vec![player, me], false));
                         return self.p.add(TExprKind::SavedLoaded(sid), ty, span);
                     }
                     self.error(
@@ -6023,11 +6038,12 @@ impl<'a> Checker<'a> {
                         .add(TExprKind::Field(o, field.text.clone()), ty, span)
                 }
                 Some((_, Member::Event(params))) => {
-                    let ps = params
+                    let many = params.last().is_some_and(|p| p.name == "...");
+                    let ps = params[..params.len() - many as usize]
                         .iter()
                         .map(|p| self.p.types.from_api(&p.ty))
                         .collect();
-                    let ty = self.p.types.add(Ty::Signal(ps));
+                    let ty = self.p.types.add(Ty::Signal(ps, many));
                     self.p
                         .add(TExprKind::Field(o, field.text.clone()), ty, span)
                 }

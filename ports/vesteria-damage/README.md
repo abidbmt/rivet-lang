@@ -1,164 +1,130 @@
 # Port: Vesteria's damage manager
 
-How a hit becomes damage in Vesteria, a fantasy MMORPG that ran on Roblox, released by its studio under Apache-2.0 after it closed. The original is [original/manager_damage.lua](original/manager_damage.lua), unchanged, from [berezaa/vesteria](https://github.com/berezaa/vesteria) at commit `d99de18cff82fc326fc6778571709a1ead3407d8` (2020-10-28), with its [LICENSE](original/LICENSE) (Copyright (c) 2020 Vesteria, Inc.; the repository has no NOTICE file). The port is [port/damage.rivet](port/damage.rivet), written in Rivet as main builds it on 2026-12-13 (main at `ca9a688`). It is also Apache-2.0, as a work derived from the original; its first lines say what changed. Queue row port-vesteria-damage; the list it comes from is [research/real-code/](../../../research/real-code/README.md).
+How a hit becomes damage in Vesteria, a fantasy MMORPG that ran on Roblox, released by its studio under Apache-2.0 after it closed. The original is [original/manager_damage.lua](original/manager_damage.lua), unchanged, from [berezaa/vesteria](https://github.com/berezaa/vesteria) at commit `d99de18cff82fc326fc6778571709a1ead3407d8` (2020-10-28), with its [LICENSE](original/LICENSE) (Copyright (c) 2020 Vesteria, Inc.; the repository has no NOTICE file). The port is also Apache-2.0, as a work derived from the original; its first lines say what changed.
 
-Nothing here is a decision about Rivet (rule 2). It is evidence: what a studio's real Luau asks of the language.
-
-**Since 2026-12-13, in pool-key's meaning:** the port was written before pool-key, how values are shared, landed, and pool-key refused it in 35 places. Pool-key's finishing work moved it ([sketch/stages/1-wave-step/sharing/finish/](../../../sketch/stages/1-wave-step/sharing/finish/README.md), "6"): it compiles with the check on and prints the same 172 lines at every level. 139 of its 1,500 lines of code changed (9.3%, `python3 tools/weight.py`), each marked `[one owner]`:
-
-- A record kept in a second place keeps a name, an id or a key instead: `getPlayerData` and `getMonsterData` are gone, and each caller reads `playerDataByName.get(player.Name)` where it needs the record; an equipment slot gives back its item's id; the killed monster, the ranger's stance and a damage's target keep a name or a place.
-- The arrows and magic balls live in a pool, `arrowPool`, and each player's list keeps keys; an arrow keeps its weapon's id, not the weapon's record; a walk over a player's arrows walks a copy of its keys, since the walk may take one out (`dropArrow`).
-- A player's stats are copied where the original writes `level` into the table its data keeps (5 places, `table.clone`): nothing reads that `level` but these lines.
-- `mut` at the three perk calls that change the damage, and `own` on the three parameters `newData` keeps.
-
-## Done when
-
-| What | State |
-|---|---|
-| The original copied unchanged, with its license and commit | ✓ |
-| The port compiles on main, with two switches main already has, each a stand-in (below) | ✓ |
-| Both play the same ten seconds and print the same 172 lines | ✓ `expected.out` |
-| The original at Luau -O0, -O1, -O2 and natively; the port at each of those and each of Rivet's six levels | ✓ 28 runs, `python3 levels.py`, a case of `tools/test.py` |
-| Both timed | ✓ below, [bench.out](bench.out); in pool-key's meaning beside the port before it, [bench-before.out](bench-before.out) |
-| Where Rivet hurt, each sorted into the queue | ✓ below |
-
-## What runs
-
-```
-python3 run.py original          # the original, unchanged, in the stand-in world
-python3 run.py port              # the port, compiled by main's compiler with its two switches
-python3 levels.py                # both at every level; each must print expected.out
-python3 bench.py 10              # both timed, ten processes each, taking turns
-```
-
-- [roblox.luau](roblox.luau): Roblox as far as the file reads it: instances with children, deferred signals, remotes and bindables that print what they send, a clock, `Random`. A `Vector3` is a table with `.magnitude` and `:Dot` for the original (as Roblox's was in 2020) and Luau's `vector` for the port, printed alike.
-- [world.luau](world.luau): three players with characters, three monsters, the remotes Vesteria's network module made, the weapons' asset folders and the animations the manager measures at start.
-- [modules.luau](modules.luau): Vesteria's other modules for the original: player data, monster data, ability casts, perks, abilities and monsters with their damage steps, the monster manager. The port has the same numbers and steps in its own stand-in section, since a Rivet file can't call a Luau module yet.
-- [play.luau](play.luau): what happens: a sword combo of three slashes, a goblin's and a spider's attacks, a bow drawn and three arrows that kill a giant spider, a fireball against a parry, an ability past its hit lockout, a source tag it doesn't know, a target that can't be hit, a staff, an ogre against a block, six arrows that kill a player in the arena place (a level up, a badge), arrows too old, and a player who leaves.
-
-## What was ported, and what not
-
-All of the file but two parts: code commented out in the original, and the sampling of each monster's attack animation at start (83 lines), which writes `monsterDamageValidationData`, a table nothing in the file reads, and needs Studio's animations to run. The port keeps that loop's outer part, which here warns `invalid monster` for each, as the original does in this world.
+**Result, 2026-12-14.** The port prints the original's 172 lines at every level of Rivet's, at Luau -O2 and natively, in `cargo test` (`compiler/tests/ports.rs`); the original prints them at -O0, -O2 and natively. It is one Rivet module inside a Luau game, as a studio porting one file would have it: its hits come in on the RemoteEvent and BindableEvents Vesteria's network module made, and it sends on others. Three gaps on that edge were fixed on the way (below, "Fixed here").
 
 | | Lines of code |
 |---|---|
-| The original, comments and blank lines out | 1,247, of which 1,164 ported |
-| The port's manager | 984, and 195 of types, shapes and the VIT step at its top |
-| The port's stand-ins for Vesteria's other modules | 321 (the original's are in modules.luau, 230) |
+| The original | 1,247, of which 1,189 ported |
+| The port, [damage.rivet](damage.rivet) | 1,134, of which 109 declare what the Luau never wrote down: the network folder's remotes, a hitbox's children, the damage's fields, a fighter's numbers |
+| Vesteria's other modules, standing in | 336 in [vesteria.rivet](vesteria.rivet) for the port, 230 in [modules.luau](modules.luau) for the original |
 
-The Rivet is about as long as the Luau, plus about 150 lines that declare what the Luau never wrote down: the damage's fields, a player's stats, an arrow, the manifest's children, the remotes.
+Lines of code are without blanks and comments, and without the original's commented-out code.
 
-## Speed
+| File | What it is |
+|---|---|
+| [damage.rivet](damage.rivet), [main.rivet](main.rivet) | The port, and its start (the original's `init`) |
+| [vesteria.rivet](vesteria.rivet) | STAND-IN: Vesteria's other modules (player and monster data, ability casts, the monster manager, utilities, configuration, the lookups with their perk, ability and monster steps), with modules.luau's numbers. A Rivet file can't use a Luau module of the place yet |
+| [roblox.luau](roblox.luau) | Roblox as far as the file reads it: Instances (userdata, as Roblox's), deferred signals, remotes and bindables that print what they send, a clock, `Random` |
+| [world.luau](world.luau) | Three players with characters, three monsters, the remotes and bindables, the weapons' asset folders, the animations measured at start |
+| [modules.luau](modules.luau) | Vesteria's other modules for the original |
+| [play.luau](play.luau) | Ten seconds: a sword combo of three slashes, a goblin's and a spider's attacks, a bow drawn and three arrows that kill a giant spider, a fireball against a parry, an ability past its hit lockout, a source tag it doesn't know, a target that can't be hit, a staff, an ogre against a block, six arrows that kill a player in the arena place (a level up, a badge), arrows too old, a player who leaves |
+| [drive.luau](drive.luau), [stand-in.luau](stand-in.luau) | The original's run and the port's, put together by `compiler/tests/ports.rs` (`--#include`, `--#program`) |
+| [expected.out](expected.out) | What the original prints |
 
-[bench.luau](bench.luau) calls the two handlers directly, three hits a round: a sword on the goblin, a fireball on a player, the goblin on a player. Ten processes each, taking turns, Luau 0.750, the port as written before pool-key ([bench.out](bench.out)):
+`RIVET_PORTS=vesteria cargo test --test ports` runs it alone.
 
-| | Original | Port | Port's share of the original's speed |
-|---|---|---|---|
-| Interpreted (-O2) | 30.9 µs a round | 33.3 µs | 92.6% [90.9%, 94.3%] |
-| Native | 25.9 µs | 25.6 µs | 101.4% [98.0%, 109.3%], level |
+## What was not ported
 
-**In pool-key's meaning (2026-12-13):** `python3 bench_before.py 30` times the port beside the port as main had it before pool-key (read with the check off) and the original, thirty processes each, taking turns, on a noisier machine than the table's ([bench-before.out](bench-before.out)):
+The sampling of each monster's attack animations at start (58 lines): it plays each animation in Studio and writes `monsterDamageValidationData`, which nothing in the file reads. The port keeps the loop around it, which warns `invalid monster` for each, as the original does in this world. The weapons' animation modules are `require`d in the original; the port reads the same ids from the stand-in (`weaponAnimations`), since Rivet can't `require` a ModuleScript (below).
 
-| | Original | Port, pool-key | Port before | Pool-key's share of before's speed |
-|---|---|---|---|---|
-| Interpreted (-O2) | 30.1 µs | 33.9 µs (88.7% [80.6, 94.0] of the original) | 32.3 µs (93.3%) | 95.1% [87.3, 100.6] |
-| Native | 23.8 µs | 25.5 µs (93.3% [90.2, 99.0]) | 22.8 µs (104.6%) | 89.2% [86.7, 95.7] |
+## Fixed here
 
-Not traced line by line. What the port does more each round: a copy of the attacker's or the target's stats on each hit (`table.clone`, the form's way to write `level` where the original writes it into its data), and each arrow read through the pool.
+Each was a wall: the port could not be written without it.
 
-What this counts, and what it doesn't:
+**A Roblox call or event of any count of values.** Roblox's API types a BindableEvent's and a RemoteEvent's values `Tuple`, and Rivet read that as one `any`.
 
-- **Most of each round is the stand-ins.** The world's instances, signals and the other modules take most of the 30 µs. The original's other modules are Luau and the port's are Rivet, so the bar is not the same work outside the manager. So the share is a first reading, not limit 3's.
-- **The 2.4 µs gap interpreted is mostly the children of a manifest, checked at every read.** Counted in one round: the original calls `FindFirstChild` 16 times and `IsA` 3 times; the port 55 and 60. Each `serverHitbox.entityType.Value` in Rivet is `FindFirstChild` and `IsA` (branch P, picked 2026-12-10); the original indexes the child, which errors if it is missing. On Roblox each is a call into the engine. Careful Luau of the same meaning would look a child up once a function where nothing between can move it; whether that is exact is not shown here (below, child-reads).
-- No careful hand Luau was written: the gap is read only far enough to name its cause.
-
-## Where Rivet hurt
-
-Each with the original's line and the port's, and where it went in the queue ([../../../sketch/queue.md](../../../sketch/queue.md)). The mark is the one beside the line in [port/damage.rivet](port/damage.rivet), with how many lines carry it.
-
-### Refused, or not built
-
-**fn-value** (7 lines). A function kept in data: a perk's hooks, an ability's and a monster's damage step.
 ```lua
-if perkData.onDamageGiven then perkData.onDamageGiven(sourceManifest, sourceType, sourceId, targetManifest, damageData) end
+network_folder.log:Fire("monster hit", manifest, manifest.health.Value)
+network:create("playerRequest_damageEntity", "RemoteEvent", "OnServerEvent", playerRequest_damageEntity)
 ```
+```rivet
+network.log.Fire("monster hit", manifest, manifest.health.Value)    -- was: `Fire` takes 1 values, and is given 3
+on network.playerRequest_damageEntity.OnServerEvent |player, hitbox, position, sourceType, sourceId, sourceTag, guid| {
 ```
-perkOnDamageGiven(perkName, damageData)       -- a stand-in function that matches on the name; a field can't hold a function
-```
-Queue: stage 5, abilities, whose game is four abilities that share one behaviour.
 
-**modules** (7 marks, 321 lines). Every call to another module: `network:invoke("getPlayerData", player)`, the lookups, `require`. The port carries its own copy of each. Queue: stage 4, the arena in modules (areas 13 and 18).
+**`as?` from `any` to an Instance or a Roblox value.** What arrives from Luau is `any`, and `as?` asked only for Luau's own types.
 
-**either** (4 lines). `sourceId` is an ability's number from a client and an attack's name from the monster manager; `playerHasArrowToShoot` gives `true, id` or `false, "arrow not primed"`.
 ```lua
 local function playerRequest_damageEntity(player, serverHitbox, damagePosition, sourceType, sourceId, sourceTag, guid)
 ```
+```rivet
+let part = hitbox as? BasePart ?? return          -- was: `as?` from `any` gives an int, a number, ...
+let target = part as? Hitbox ?? return
+let at = position as? Vector3 ?? return
 ```
-fn playerRequestDamageEntity(player: Player, …, sourceId: int?, …)          -- the remote's
-fn playerRequestDamageEntityServer(player: Player, …, attack: string?)      -- the bindable's
-```
-and `DamageData.sourceId` is text, so a client gets `"9"` where it got `9`. Queue: stage 5 (a backpack that holds any kind of item, area 10).
 
-**while** (4 lines). `while` and `repeat … until` are not built.
+**A game's own characters.** `player.Character` is Roblox's rig, a `Humanoid` and a `HumanoidRootPart`, so in Vesteria, whose characters are a model around a hitbox part, it was always `nil`.
+
 ```lua
-while animationTrack.Length == 0 do wait(0.1) end
+if player.Character and player.Character.PrimaryPart and playerData and serverHitbox and ...
 ```
+```rivet
+fn manifestOf(player: Player) -> Hitbox? {
+    let character = player.Character as? Model ?? return nil     -- the model as it is
+    character.PrimaryPart as? Hitbox
+}
 ```
-for _ in 1..=1000
-    if number(animationTrack.Length) != 0 => break end
-    task.wait(0.1)
-end
-```
-Queue: the "Later" item on control flow's pieces, now met.
 
-**remove** (7 lines). `table.remove(list, i)`, which keeps the order, inside a walk over the list. A list has `swapRemove` and `dropFirst` only, so the port builds a new list without the item. Queue: "Later", with collections.
+## Where Rivet hurt
 
-**door** (4 lines). The hit's position, a `Vector3` from the client, is refused at the remote's door on main: read under `client-vector-type`, one of C's inside questions that stage 2's closing page picks. Queue: evidence added to that row.
+Each with the original's line and the port's. The first five are filed under "Start now" in the state file.
 
-**case** (4 lines). A table Roblox's chat reads takes `Text`, `Font` and `Color`; Vesteria's stats live under `statistics_final`. A field's name is camelCase: read under `field-any-case` (23 D, held for the first stage that saves data). Queue: stage 7, beside that hold.
-
-**hyphen** (3 lines). The client's shot carries `cast-origin` and `mouse-world-position`; no field can be named so. The play sends each value twice, once under a name the port can declare. Queue: stage 4 (a value from Luau or a client typed at the edge).
-
-**frac-eq** (2 lines). `mitigationData.threshold == threshold`, two fractions read from the same table, is refused (D26 C); written `>=` and `<=`. The function is never called in the original. Queue: evidence on the D27 "Later" item, which said no game meets it.
-
-**absent-value** (3 places). A default read through something that may be absent, inside a value:
+**Roblox's own global functions can't be called** (`time`, `tick`, `tonumber`, `require`). 14 lines.
 ```lua
-local gold = (killedData and killedData.gold or 0) + (killedData and killedData.level or 1) * 100
+if tick() - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME then return false end
+local weaponAnimationData = require(weaponAnimationModule)
 ```
+```rivet
+if workspace.DistributedGameTime - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+-- require: the stand-in gives the ids, `weaponAnimations(i)`; tonumber: the stand-in reads digits by hand
 ```
-let mut killedGold = 0
-let mut killedLevel = 1
-if let d = killedData
-    killedGold = d.gold
-    killedLevel = d.level
-end
-let gold = killedGold + killedLevel * 100
+
+**A data type's method of two forms takes only the last.** `Random.NextNumber()` is refused: "takes 2 values, and is given 0". 2 lines.
+```lua
+if attackerStats.criticalStrikeChance >= critChanceRandom:NextNumber() then
 ```
-`if let` gives no value, and `killedData?.gold ?? 0` is the switch `absent-chain`, one of the errors pair's inside questions. Queue: evidence added to stage 2's closing page row.
+```rivet
+if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {
+```
 
-### Holes: it compiled, and should not have, or was typed wrong
+**`?.` stops at one step.** In Luau a missing table stops the chain with an error; in Rivet each step after the first `?.` needs its own. 5 lines.
+```lua
+local attackerPerks = attackerData and attackerData.nonSerializeData.statistics_final.activePerks or {}
+```
+```rivet
+let noPerks: [string: bool] = [:]
+for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {     -- `?.stats.activePerks` is refused
+```
+The `noPerks` line is a second hurt: `?? [:]` asks for the empty map's type, though the left side gives it.
 
-- **A method a list doesn't have compiles** and fails in Luau with no Rivet line: `MONSTER_NAMES.contains(name)` wrote `MONSTER_NAMES.contains(name)` and the play stopped with "attempt to call a nil value" (and `list.remove(1)` the same). Already twice in "Later"; this is a third case, and the first in ported code. Refused at compile time since 2026-12-13 (list-methods).
-- **`FindFirstChild` is typed as never absent.** `let found = folder.FindFirstChild(name) else return nil end` is refused as "never absent", so a missing child reads on with `nil`. The port writes `let maybe: Instance? = …` first (18 `[roblox]` marks in all). `Parent` is typed `Object` and never absent too. Queue: "Later", beside `FindFirstChildOfClass`.
-- **Roblox calls the compiler gives no type**: `Players.GetPlayerFromCharacter` (untyped, so `let p: Player? = …`), `game.PlaceId` (`Object`, compared as text), `AnimationTrack.Length` and `GetTimeOfKeyframe` (`Object`, taken with `number(…)`), `Instance.new` (taken with `as`). Queue: "Later", area 17.
-- **A field typed with a name no type has** (`sourceWeaponBaseData: ItemData` before `ItemData` was declared, or `x: Nothing`) is not refused where it is declared, only where a value meets it, as "x is a `Nothing`". Queue: "Later".
+**`player.Character as? Model` through `?.`** still checks Roblox's rig: `cy?.Character as? Model` is `nil` for Vesteria's characters, so the stand-in writes `cy.Character` after a `?? return`. 1 line.
 
-### Where Rivet helped
+**A value that may be absent can't stop with a message.** `x ?? error("…")` is refused ("`??` gives Network or ()"), since `error` gives nothing; the port writes `!`, which names the expression instead. 1 line.
+```rivet
+pub let network = (ReplicatedStorage.FindFirstChild("network") as? Network)!
+```
 
-- **undeclared.** The original reads `abilityStatistics["blast radius"]`, a name it declares nowhere; that branch would stop the hit whenever it ran. Rivet refuses the name. (It never runs in the original, since the hit it compares with is never kept.)
-- **deprecated.** `AnimationController:LoadAnimation`, `SetPrimaryPartCFrame` and `BadgeService:AwardBadge` are not on the compiler's list of Roblox's API, so the port uses `Animator:LoadAnimation`, `PivotTo` and `AwardBadgeAsync`, as Roblox's pages say now. The last is on the list of calls that may fail, so the port drops its failure on purpose (`let _ =`).
-- **door.** A client's values are checked where the hit comes in: a hostile client sending a text as `sourceId`, or a number as `sourceType`, is handed to `onRefused` with why, where the original takes whatever comes.
-- **dead.** Two angles worked out and never read (`degreesOffPredictedCourse`, `…3`) compile in Rivet too, with no word: neither language says a value is unused.
+The rest are smaller, or what Rivet asks on purpose:
 
-### Smaller
+- **A number or a name.** `sourceId` is an ability's number from a client and an attack's name from the monster manager, and the damage's table sends either on. `abilityId ?? attack` is refused (int or string), so the port writes `var sourceId: any = attack`, then `if let id = abilityId { sourceId = id }`; the field is `sourceId: any`.
+- **Waits climb.** `BadgeService.AwardBadgeAsync` waits, so the killing blow, `playerDamageRequest_server` and both doors each need `await` (4 lines). The original calls `AwardBadge` in a `pcall`, which waits too, unmarked.
+- **A Luau table arrives as `[string: any]`.** The monster manager reports a killing blow with the damage's table; the port reads three fields with `as?` (`data["damage"] as? number ?? 0`) and passes the table on as it came.
+- **`table.remove` past the end.** After taking an arrow out, the original takes out the item at the same index again if the arrow lived past 5 s, which may be the next arrow or nothing. Rivet's `remove(i)` stops past the end, so the port asks `i <= arrows.len()` first. It never runs: an arrow past 3.5 s is refused before.
+- **A field read by a name made at run time** (`stats[damageType .. "Damage"]`, `weaponValidationData[weaponType][animationName .. "_animationLength"]`): the first is always `"physical"`, so the port reads `stats.physicalDamage`; the second is a struct per strike, `[string: [string: Strike]]`.
+- **Two Model-or-part values don't meet.** `manifest.Parent as? Model ?? manifest` is refused (Model or BasePart), where both are PVInstances; the stand-in writes `holder?.Name ?? manifest.Name`.
+- **A block gives no value**, so `processed ?? { warn(…); return }` is an `if let … else` (planned form).
+- **An `on` in a function must say `until`**, and the original connects in `init`; the port connects at the top level. A top-level `on` can't call a function declared below it, so the two doors sit after `playerRequest_damageEntity`.
+- **Two returns of two kinds.** `playerHasArrowToShoot` gives `true, id` or `false, "arrow not primed"`, and nothing reads the text; the port gives `int?`.
 
-- **dot** (2 lines). `a:Dot(b)` is written as Roblox's method, which Luau's own `vector` has not, so it does not run off Roblox; the compiler writes `.Magnitude` and `.Unit` through Luau's `vector` library, which is faster. The port writes the dot product by hand. Stage 3 noted the same; queue: "Later", a speed item for limit 2.
-- **child-reads.** Above, under Speed. Queue: "Later", with the counts.
-- **nil-out** (6 lines). Where the original gives back nothing, the port gives `false`; no caller reads it.
-- **field-by-text** (3 lines). `stats[damageType .. "Damage"]` and `weaponValidationData[weaponType][animationName .. "_animationLength"]` read a field by a name made at run time; the port writes an `if` over the names used. Not sorted: a map is the Rivet way, and the original's shape is what the port kept.
-- A value's name can't start with `_` (Rust's way to say a value is not read: the port's first try wrote `_module` for the animations module it reads and drops), nor be `ATK` or `DEF` (camelCase). The port names them `animationsModule` with `let _ =`, and `atk`, `def`.
-- Written before the opener pick landed: `if x then y += 1 end` was refused on one line (a guard only), so four such bodies sit on a line of their own. Main's new spelling, `if x => y += 1 end`, takes them; the port's other one-line bodies were moved to it by the pick's move.py.
+## Where Rivet helped
 
-## What it shows about the starting sheet
+- **A misspelt field.** The original reads `sourceWeaponBaseData.projectileSeeed or 200`; no item has `projectileSeeed`, so an arrow's speed is always 200 and a ball's 50. Rivet refuses the name; the port writes the numbers the original always gets.
+- **An undeclared name.** `abilityStatistics["blast radius"]` is declared nowhere, so that branch would stop the hit if it ran. It never runs (`firstHitDataForSourceTag` is set only in code the original comments out), and the port leaves it out.
+- **The doors check what comes in.** A client sending a text as the target or a number as `sourceType` is dropped where it comes in; the original takes it and errors later.
+- **A stop names the Rivet line.** A property the world lacked stopped the first run with `damage.rivet:1190: DistributedGameTime is not a valid member of Workspace`, then `at damage.rivet:1190, in onPlayerAnimationReplicated` and the `on` it ran in.
+- **Roblox's API as it is now.** `AnimationController:LoadAnimation`, `SetPrimaryPartCFrame`, `BadgeService:AwardBadge` and `tick()` aren't in it; the port uses `Animator.LoadAnimation`, `PivotTo`, `AwardBadgeAsync` with a `User`, and `workspace.DistributedGameTime`.
+- **A struct per kind of record.** `attackerStats` was the player's own stats table, into which the original writes `level` on every hit; the port makes a `Fighter` from a player's stats or a monster's numbers and leaves the player's data alone.
 
-Nothing new. The child-reads gap meets limit 2's line on a built slice that costs more than careful Luau of its own meaning; it waits for that careful Luau to be written.
+Neither language says that a value is never read: `degreesOffPredictedCourse` and `…3`, `playerPositionFromServerAtFiring` and `DEFENSE_MODULATOR` are worked out and dropped in both.

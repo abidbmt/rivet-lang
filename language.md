@@ -458,7 +458,7 @@ if let copy = coin.Clone() {
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
-Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character.
+Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character. A game whose characters are its own, with no `Humanoid`, reads `player.Character as? Model`: the character as it is.
 
 ```rivet
 fn root_of(player: Player) -> Vector3? {
@@ -467,6 +467,10 @@ fn root_of(player: Player) -> Vector3? {
         return nil
     }
     character.Head?.Position ?? character.HumanoidRootPart.Position
+}
+fn hitbox_of(player: Player) -> BasePart? {
+    let body = player.Character as? Model ?? return nil
+    body.PrimaryPart
 }
 ```
 
@@ -495,7 +499,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
 
 ```rivet
 on coin.Touched |hit| {
@@ -513,6 +517,13 @@ on Players.PlayerAdded |player| {
 on coin.GetPropertyChangedSignal("Position") {
     print(coin.Position.Y)
 }
+let hits = BindableEvent(Name: "Hits", Parent: workspace)
+on hits.Event |who, at| {
+    let player = who as? Player ?? return
+    let spot = at as? Vector3 ?? Vector3(0, 0, 0)
+    print("{player.Name} at {spot.X}")
+}
+hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
 ```
 
 ### Waiting and lifetimes
@@ -788,7 +799,7 @@ let (saved, _) = await store.GetAsync("player-1")
 let now: int = saved ?? 0
 ```
 
-`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again. A save written by an older game, or an attribute, is read so.
+`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again, an Instance of a class, or one of Roblox's data types such as `Vector3`. A save written by an older game, an attribute, or what a Luau module sends, is read so.
 
 ```rivet
 let (old, _) = await store.GetAsync("player-2")
@@ -798,6 +809,7 @@ if let coins = old as? int {
     print("a new save: {fields["coins"] as? int ?? 0}")
 }
 let speed = workspace.GetAttribute("Speed") as? number ?? 16
+let spot = workspace.GetAttribute("Spot") as? Vector3
 ```
 
 ### Tags and attributes

@@ -174,6 +174,7 @@ local methods = {}
 local function index(self, k)
 	local f = instances[self]
 	if k == "Parent" then return f.Parent end
+	if k == "DistributedGameTime" and f.ClassName == "Workspace" then return clock end
 	local v = f[k]
 	if v ~= nil then return v end
 	if k == "Value" then return nil end

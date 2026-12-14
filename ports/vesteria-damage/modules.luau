@@ -1,6 +1,5 @@
 -- Stand-ins for the Vesteria modules the damage manager calls, for the original only: the port has the same
--- numbers and the same steps in its own stand-in section (port/damage.rivet, "Stand-ins for the other
--- modules"), since a Rivet file can't call a Luau module yet (areas 13 and 18, not started). Read after
+-- numbers and the same steps in vesteria.rivet, since a Rivet file can't call a Luau module yet. Read after
 -- world.luau. Each is far smaller than Vesteria's own; what each does is what the play needs.
 
 local network_folder = ReplicatedStorage.network
