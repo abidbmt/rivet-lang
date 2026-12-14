@@ -14,10 +14,10 @@ The one-time sweep from plan.md's "Keeping up", for this area, read from the sou
 | DevForum Community since 2022-01-01 | 161 topics | 1 |
 | DevForum Luau category | 3 topics | 0 |
 | Open Cloud reference, 37 feature pages | 404 endpoints and 702 legacy endpoints (the pages' own front-matter counts; 1,106 in all) | all 1,106 |
-| Open Cloud guides | 36 pages | all 36 |
+| Open Cloud guides and reference pages, `content/en-us/cloud/` in creator-docs at f1ece7c | 44 pages: 36 guides that `llms.txt` lists, the landing page and 7 reference pages | all 44 |
 | Community tools, tags or npm versions since 2022-01-01 | 811 across 14 tools: Rojo 24, rbx-dom 66, Lune 66, Wally 3, pesde 67, luau-lsp 135, StyLua 43, selene 26, darklua 24, Rokit 26, Alloy 33, roblox-ts 250, Flamework 25, Studio MCP server 23 | all |
 
-Lines by kind: Nothing for Rivet 2,964, A rival moved 490, Opens 52, Eases pain 33 3, Eases pain 39 2, Eases pain 28 1, Eases pains 28, 29 1, Breaks 1.
+Lines by kind: Nothing for Rivet 2,972, A rival moved 490, Opens 52, Eases pain 33 3, Eases pain 39 2, Eases pain 28 1, Eases pains 28, 29 1, Breaks 1.
 
 ## What it finds
 
@@ -1266,7 +1266,7 @@ Read from `https://create.roblox.com/docs/cloud/llms.txt` and its 37 feature pag
 - [`GET /virtual-events/v3/universes/{universeId}/game-events`](https://create.roblox.com/docs/cloud/reference/features/virtual-events#GameEvents_GetGameEvents) · Experimental · List game events under a universe. Use `?fields=` to trim the response payload. Response… Nothing for Rivet: Game events on the home page. No Rivet use.
 - [`POST /virtual-events/v3/universes/{universeId}/game-events`](https://create.roblox.com/docs/cloud/reference/features/virtual-events#GameEvents_CreateGameEvent) · Experimental · Create a new game event. Returns the full resource on success. Nothing for Rivet: Game events on the home page. No Rivet use.
 
-## Open Cloud guides
+## Open Cloud guides and reference pages
 
 The 36 pages under `https://create.roblox.com/docs/cloud/` that `llms.txt` lists as guides: 6 on authorization, the guides index and 29 guides.
 
@@ -1306,6 +1306,19 @@ The 36 pages under `https://create.roblox.com/docs/cloud/` that `llms.txt` lists
 - [Usage guide for place publishing](https://create.roblox.com/docs/cloud/guides/usage-place-publishing) · 2026-12-11 · **Opens**: Publishes or saves a place version from a file (`.rbxl` or `.rbxlx`) through Update Asset. Not for places holding EditableImage, EditableMesh, PartOperation, SurfaceAppearance or BaseWrap. `rivet publish`, and a save into the owner's own place, would use it.
 - [Automate right to erasure using webhooks](https://create.roblox.com/docs/cloud/webhooks/automate-right-to-erasure) · 2026-12-11 · Nothing for Rivet: Erasure requests for players' saved data. A game that saves must honour them; no game is public.
 - [Webhook notifications](https://create.roblox.com/docs/cloud/webhooks/webhook-notifications) · 2026-12-11 · Nothing for Rivet: Webhooks for erasure and subscriptions. No Rivet use.
+
+### Reference pages
+
+The landing page and the 7 general pages under `content/en-us/cloud/` in `github.com/Roblox/creator-docs`, each dated by its last commit there. With the 36 guides, these are all 44 pages of that folder outside the feature reference.
+
+- [Cloud API reference](https://create.roblox.com/docs/cloud/) · 2026-12-12 · Nothing for Rivet: The landing page of the reference. Its feature pages are listed above.
+- [Patterns](https://create.roblox.com/docs/cloud/reference/patterns) · 2026-12-12 · Nothing for Rivet: Paths, pagination, long-running operations and filters. `tools/roblox-run.py` polls its task as this page describes.
+- [Types](https://create.roblox.com/docs/cloud/reference/types) · 2026-12-12 · Nothing for Rivet: How timestamps, durations, bytes, field masks, money and decimals are written. The tools read only the fields they already use.
+- [OpenAPI document](https://create.roblox.com/docs/cloud/reference/openapi) · 2026-12-12 · Nothing for Rivet: Where the whole OpenAPI file is, and its vendor extensions. This sweep read each endpoint's stability from it.
+- [Rate limits](https://create.roblox.com/docs/cloud/reference/rate-limits) · 2026-12-12 · Nothing for Rivet: Limits per key owner and per IP, the `x-ratelimit-*` headers, and 429 with `retry-after`. `tools/roblox-run.py` already retries a 429.
+- [Errors](https://create.roblox.com/docs/cloud/reference/errors) · 2026-12-12 · Nothing for Rivet: The v1 and v2 error formats. The tools print a failed call's body as it is.
+- [Scopes](https://create.roblox.com/docs/cloud/reference/scopes) · 2026-12-12 · Nothing for Rivet: Every scope a key or OAuth app can hold. The tools need only Luau execution and asset reads.
+- [Risk levels](https://create.roblox.com/docs/cloud/reference/risk-levels) · 2026-12-12 · Nothing for Rivet: How risky each endpoint is, for OAuth consent and Try It Out. No Rivet use.
 
 ## Roblox release notes, 508 to 750
 
