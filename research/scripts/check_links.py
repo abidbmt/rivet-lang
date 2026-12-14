@@ -27,8 +27,12 @@ REF_DEF = re.compile(r"^\[([^\]]+)\]:\s+(\S+)\s*$", re.M)
 REF_USE = re.compile(r"\]\[([^\]]+)\]")
 RELATIVE = re.compile(r"\]\((?!https?://|#)([^)\s#]+)(?:#[^)]*)?\)")
 
-# npm packages the notes link to, and where fetch.sh unpacks each
-NPM = {("@rbxts/t", "3.2.1"): "npm-t/package"}
+# npm packages the notes link to, and where each is unpacked under --src: fetch.sh's folder,
+# or the collection's npm/ for a package with no repository
+NPM = {
+    ("@rbxts/t", "3.2.1"): "npm-t/package",
+    ("@rbxts/providerservice", "1.0.0"): "npm/providerservice/package",
+}
 
 
 def git(clone, *args):

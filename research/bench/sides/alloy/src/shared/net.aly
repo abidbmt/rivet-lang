@@ -1,0 +1,1 @@
+export remote Buy(item: string) from client
