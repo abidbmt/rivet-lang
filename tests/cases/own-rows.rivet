@@ -1,0 +1,51 @@
+fn row(i: int) -> TextLabel {
+    TextLabel(Name: "Row{i}", Text: "row {i}")
+}
+
+fn panel(name: string) -> Frame {
+    Frame(Name: name, Size: UDim2(1, 0, 0, 30)) {
+        UIListLayout()
+    }
+}
+
+fn window(name: string) -> (Frame, fn(int)) {
+    var first = 1
+    var last = 3
+    let list = panel(name) {
+        for i in first..last {
+            row(i)
+        }
+    }
+    (list, |top| {
+        first = top
+        last = top + 2
+    })
+}
+
+fn rows(list: Frame) -> string {
+    var names = ""
+    for i in 1..12 {
+        if list.FindFirstChild("Row{i}") != nil {
+            names = "{names} {i}"
+        }
+    }
+    names
+}
+
+let (a, scroll_a) = window("A")
+let (b, scroll_b) = window("B")
+print(rows(a))
+let kept = a.FindFirstChild("Row3")
+let other = b.FindFirstChild("Row3")
+scroll_a(2)
+print(rows(a))
+print(rows(b))
+print(a.FindFirstChild("Row3") == kept)
+print(b.FindFirstChild("Row3") == other)
+print(a.GetChildren().len())
+scroll_b(10)
+print(rows(b))
+a.Destroy()
+await task.wait(0.1)
+scroll_a(5)
+print(rows(a))

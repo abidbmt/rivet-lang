@@ -1859,3 +1859,75 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            warn("not saved: {message}")                         -- Luau's warn; off Roblox it prints "warning:"
   why:     the form was chosen above (`catch` ... (planned)); this builds it on `try`'s pcall, so the two write the same call. It goes before a Roblox method or library call only: before a Result it is an error that says the Result already holds its error. A `catch` nobody looks at is an error, as any Result is. `warn` takes what `print` takes; throttle.rivet's retries use it. Checked on Roblox: tests/cases/roblox-catch.rivet (a JSON error, a failed user lookup, GetBoundingBox's two values, a DataStore read).
   undo:    easy: check.rs catch_; luau.rs catch_call, pcall_of; typed.rs Builtin::Warn
+
+2026-12-14  `Set[T]`: each value once, `{[value] = true}` in the Luau
+  before:  dependencies: Set[Node] = Set([])           -- error: a set, `Set[T]` is planned
+           dependencies: [Node: bool] = [:]            -- so a map of bools, whose value says nothing
+           for (dependency, _) in child.dependencies { }
+           if child.dependencies[node] ?? false { }
+  after:   dependencies: Set[Node] = Set([])
+           for dependency in child.dependencies { }      -- Luau: for dependency: {any}, _ in child.dependencies do
+           if child.dependencies.has(node) { }           -- Luau: if child.dependencies[node] ~= nil then
+           child.dependencies.add(node)                  -- Luau: child.dependencies[node] = true
+           let colours = Set(["red", "blue", "red"])     -- Luau: {["red"] = true, ["blue"] = true, ["red"] = true}
+           let unique = Set(words)                       -- Luau: rivet_set(words)
+  why:     scheduler-group, the last of the six real files to stop at a planned form, keeps a node's dependencies and dependents as sets: luau_scheduler goes over `child._dependencies` by key alone (syntax-map/real/original/group.luau:41). roblox-ts writes `.add` 4.1, `.has` 2.9 and `.delete` 2.6 per 1,000 lines (research/forms/counts.md), Sets and Maps together. A map of bools reads worse: its `true` is noise, `false` is a value it can hold that means nothing, and its loop names a value nobody reads. `add` and `has` are the words JavaScript and roblox-ts use; `remove`, `len` and `clear` are a map's, so a set has no second word for any of them. No literal: `{a, b}` would take braces, which are blocks, and `Set([a, b])` is one call on the list form there is. The Luau is the table people write, so it costs nothing; `len` counts, as a map's does. A set is gone over as it was when its loop began (a copy when the loop adds or removes), as a map is. A saved or sent set is left for when a game needs one.
+  undo:    easy: types.rs Ty::Set; check.rs new_set, set_method, for_set; luau.rs NewSet, SetAdd; runtime.rs SET_OF
+
+2026-12-14  A function that gives an Instance takes a block of children (built)
+  before:  let list = scroll_area(theme: theme, size: props.size) {   -- error: a block after `let x = ...` holds an Instance's children
+               Frame(Name: "VirtualHost") { ... }
+           }
+  after:   let list = scroll_area(theme: theme, size: props.size) {
+               Frame(Name: "VirtualHost") { ... }
+           }
+           -- Luau: local list = scroll_area(theme, props.size)
+           --       do local frame = Instance.new("Frame") ... frame.Parent = list end
+           count() { Frame() }      -- error: a block after a call holds the children of the Instance it gives, and `count` gives int
+           maybe() { Frame() }      -- error: `maybe` may give nil (Frame?), so a block after it has nothing to hold its children
+  why:     the form chosen above ("A function that makes an Instance takes a block of children (planned)"), built as it says: virtual-list.rivet, Pantheon's VirtualList, gives its rows to its ScrollArea this way, and now builds. A Rivet function counts when it gives an Instance, never nil; a generic one does not, since its type is known only per call. A block after a function that gives nothing stays planned, for passing a block.
+  undo:    easy: check.rs makes_instance, not_component
+
+2026-12-14  An Instance a function value gives goes among the children too
+  before:  let row = props.render_item(index)    -- among children: made, and never put in the frame
+           row.Parent = host                     -- so a line by hand
+  after:   let row = props.render_item(index)    -- Luau: local row = props.render_item(index)
+                                                 --       row.Parent = frame
+  why:     language.md already said "given by a function", and `render_item: fn(int) -> GuiObject` is one: Pantheon's VirtualList parents what renderItem gives. A named function's Instance went in and a function value's did not, which read the same and acted apart.
+  undo:    easy: check.rs made_here
+
+2026-12-14  A `var` in a function is followed per call, and ends with what that call made
+  before:  local rivet_shows = { rivet_set(), -- first  rivet_set(), -- last }   -- one set for every call
+           ...
+           first = top
+           rivet_show(rivet_shows[1])        -- remakes the rows of every list virtual_list made
+  after:   local function virtual_list(props)
+               local first = 1
+               local first_shows = rivet_set()   -- this call's own
+               ...
+               first = top
+               last = bottom
+               rivet_show(first_shows, last_shows)
+  why:     the brief "A screen function's own state" (pain 40). Each library in research/screens.md keeps a component's state per use and drops it with it: react-lua's useState per component, Fusion 0.3's `scope:Value` in the scope the component makes, Vide's `source` made by the call. A function's `var` already was a Luau local per call; what follows it was shared by every call, so scrolling one list remade every list's rows. Now the set is a local beside the `var`: a call's screen follows its own `var`, and when its Instances go, what follows them leaves and the set goes with the closures. The top level keeps `rivet_shows`, made once. Checked on real Roblox: two lists, the second scrolled, the first's rows untouched.
+  undo:    easy: luau.rs own_shows, show_set
+
+2026-12-14  `for i in a..b` among children keeps each row whose `i` stays in the range
+  before:  rivet_remake(frame, function() for index = first, last do ... end end, ...)   -- every row made again
+  after:   rivet_rows(frame, function()
+               for index = first, last do
+                   rivet_row(index, function() ... end)    -- kept while `index` is still in the range
+               end
+           end, first_shows, last_shows)
+  why:     the brief's proof: "scrolling makes only the rows that come into view". A `for x in list` already kept each row whose item stayed (rivet_rows); a range is the same with the number as the item, as Vide's `indexes` keeps one source per index. Same rule as a list: only when the row reads nothing else that changes. On real Roblox, virtual-list.rivet with 1,000 items of 20 px: 18 rows made; scrolled to 400, rows 15 to 38 shown and 20 made; back to 0, 14 made; another list scrolled, the first's rows untouched.
+  undo:    easy: follow.rs keyed, luau.rs TStmt::Range with row_each
+
+2026-12-14  Changes one after another run what follows them once
+  before:  first = top
+           rivet_show(first_shows)     -- rows made for top..old last
+           last = bottom
+           rivet_show(last_shows)      -- and again for top..bottom
+  after:   first = top
+           last = bottom
+           rivet_show(first_shows, last_shows)   -- and a follower in both sets runs once
+  why:     made with one new value and one old, a list jumping from rows 1,000 to 1 would make a thousand rows and drop them. The two shows are one when the second change sets a name to a value that can't see the screen (no call, no Roblox read), so what follows sees both or neither, as by hand; react-lua's setter schedules one render for both, and fluid waits for its step, but Rivet keeps a change shown at once. `rivet_show` with several sets ran a follower in two of them twice; now once.
+  undo:    easy: follow.rs Mark::block; runtime.rs rivet_show

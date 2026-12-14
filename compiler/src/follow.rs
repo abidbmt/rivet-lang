@@ -288,16 +288,24 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         let Some(b) = closure_body(p, *body) else {
             continue;
         };
-        let [
-            TStmt::Each {
-                key: None,
-                var: Some(v),
-                body: row,
-                ..
-            },
-        ] = b.stmts.as_slice()
-        else {
-            continue;
+        // `for i in a..b` keeps each row while its `i` stays in the range.
+        let (v, row) = match b.stmts.as_slice() {
+            [
+                TStmt::Each {
+                    key: None,
+                    var: Some(v),
+                    body: row,
+                    ..
+                },
+            ]
+            | [
+                TStmt::Range {
+                    var: Some(v),
+                    body: row,
+                    ..
+                },
+            ] => (v, row),
+            _ => continue,
         };
         if b.tail.is_some() {
             continue;
@@ -737,6 +745,10 @@ fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
                 ty_keys(p, *k, seen, out);
                 ty_keys(p, *v, seen, out);
             }
+            Ty::Set(t) => {
+                out.insert(ShowKey::Map(ty));
+                ty_keys(p, *t, seen, out);
+            }
             Ty::Optional(t) => ty_keys(p, *t, seen, out),
             _ => {}
         }
@@ -831,7 +843,7 @@ fn reads_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
 fn each_key(p: &Program, list: TExprId) -> ShowKey {
     let ty = p.expr(list).ty;
     match p.types.get(ty) {
-        Ty::Map(..) => ShowKey::Map(ty),
+        Ty::Map(..) | Ty::Set(_) => ShowKey::Map(ty),
         _ => ShowKey::List(ty),
     }
 }
@@ -935,14 +947,16 @@ fn place_keys(
 /// The list or map an expression changes, if it changes one.
 fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
     match &p.expr(e).kind {
-        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
             Some((ShowKey::Map(p.expr(*m).ty), *m))
         }
         TExprKind::Push(l, _)
         | TExprKind::Clear(l)
         | TExprKind::Retain(l, _)
         | TExprKind::ListRemove(l, _) => Some((ShowKey::List(p.expr(*l).ty), *l)),
-        TExprKind::Remove(m, _) => Some((ShowKey::Map(p.expr(*m).ty), *m)),
+        TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
+            Some((ShowKey::Map(p.expr(*m).ty), *m))
+        }
         _ => None,
     }
 }
@@ -1280,11 +1294,32 @@ impl Mark<'_> {
             };
             let item = one_item(p, &s);
             out.push(s);
-            let shows: Vec<u32> = keys
+            let mut shows: Vec<u32> = keys
                 .iter()
                 .filter_map(|k| self.index.get(k).copied())
                 .collect();
             if !shows.is_empty() {
+                // `first = top` then `last = bottom`: one show after both, so
+                // nothing that follows them is made with one new and one old.
+                // Only when the second's value can't see the screen.
+                let n = out.len();
+                if n >= 2
+                    && let TStmt::Assign {
+                        place: Place::Local(_),
+                        value,
+                        ..
+                    } = &out[n - 1]
+                    && !p.has_effects(*value)
+                    && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
+                    && let TExprKind::Show(before) = &p.expr(*prev).kind
+                {
+                    let mut all = before.clone();
+                    all.extend(shows);
+                    all.sort();
+                    all.dedup();
+                    shows = all;
+                    out.remove(n - 2);
+                }
                 let kind = match item {
                     Some((list, index, field))
                         if shows

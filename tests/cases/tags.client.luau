@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 375 76 376 77 377 78 378 79 380 81 381 79 382 84 384 85 385 86 392 87 395 88 404 87 405 90 406 91 409 92 419 91 420 94 421 96 425 97 430 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 390 76 391 77 392 78 393 79 395 81 396 79 397 84 399 85 400 86 407 87 410 88 419 87 420 90 421 91 424 92 434 91 435 94 436 96 440 97 445 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -170,12 +170,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end

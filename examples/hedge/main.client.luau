@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 482 141 483 142 484 141 485 240 486 242 487 243 488 244 489 253 490 254 491 256 492 257 494 258 495 259 496 260 497 261 498 262 503 256 504 481 506 482 507 483 514 484 518 485 520 486 524 487 525 488 526 489 527 490 531 491 532 492 533 493 534 494 535 485 537 496 539 497 543 498 544 499 545 500 546 501 547 502 548 503 549 504 550 496 552 506 554 507 555 508 556 509 557 510 558 511 559 512 560 513 561 514 562 506 564 516 565 517 569 518 573 519 574 520 575 521 576 522 577 523 578 524 579 525 580 526 586 516 588 484 592 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 497 141 498 142 499 141 500 240 501 242 502 243 503 244 504 253 505 254 506 256 507 257 509 258 510 259 511 260 512 261 513 262 518 256 519 481 521 482 522 483 529 484 533 485 535 486 539 487 540 488 541 489 542 490 546 491 547 492 548 493 549 494 550 485 552 496 554 497 558 498 559 499 560 500 561 501 562 502 563 503 564 504 565 496 567 506 569 507 570 508 571 509 572 510 573 511 574 512 575 513 576 514 577 506 579 516 580 517 584 518 588 519 589 520 590 521 591 522 592 523 593 524 594 525 595 526 601 516 603 484 607 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -170,12 +170,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end

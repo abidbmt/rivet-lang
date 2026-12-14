@@ -1,0 +1,37 @@
+struct Node {
+    name: string
+    after: Set[Node] = Set([])
+}
+
+let a = Node(name: "a")
+let b = Node(name: "b")
+b.after.add(a)
+b.after.add(a)
+print(b.after.len())
+print(b.after.has(a))
+print(a.after.has(b))
+
+let seen: Set[string] = Set(["x", "y"])
+seen.add("z")
+seen.remove("x")
+print(seen.has("x"))
+print(seen.len())
+var total = 0
+for name in seen {
+    total += string.len(name)
+}
+print(total)
+
+let words = ["a", "b", "a", "c"]
+let unique = Set(words)
+print(unique.len())
+for w in unique {
+    if w == "a" {
+        unique.remove(w)
+        unique.add("d")
+    }
+}
+print(unique.has("a"))
+print(unique.has("d"))
+unique.clear()
+print(unique.len())

@@ -368,6 +368,7 @@ fn write_with(
         "rivet_remake",
         "rivet_scope",
         "rivet_set",
+        "rivet_set_of",
         "rivet_join",
         "rivet_leave",
         "RivetSet",
@@ -490,6 +491,7 @@ fn write_with(
         slot_params: HashMap::new(),
         unchecked: HashSet::new(),
         taken,
+        own_shows: HashMap::new(),
         frames: Vec::new(),
         functions: Vec::new(),
         native: native_fns(program),
@@ -568,6 +570,12 @@ fn write_with(
         .any(|&e| matches!(program.expr(e).kind, TExprKind::MapLen(_)))
     {
         w.lines(crate::runtime::MAP_LEN);
+    }
+    if used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::NewSet(l)
+            if !matches!(program.expr(l).kind, TExprKind::NewList(_)))
+    }) {
+        w.lines(crate::runtime::SET_OF);
     }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
@@ -657,6 +665,34 @@ fn write_with(
     }
     w.followed = followed.clone();
     w.patch_rows = patch_rows;
+    // A followed `var` of a function or block has a set of its own; the
+    // top level's are in `rivet_shows`, made once.
+    let top: HashSet<LocalId> = program
+        .body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Let { local, .. } => Some(*local),
+            _ => None,
+        })
+        .collect();
+    let mut own: Vec<LocalId> = followed
+        .iter()
+        .filter_map(|&i| match program.shows[i as usize] {
+            ShowKey::Local(l) if !top.contains(&l) && !w.spilled.contains(&l) => Some(l),
+            _ => None,
+        })
+        .collect();
+    own.sort();
+    for l in own {
+        let n = free_name(
+            &format!("{}_shows", w.names[l as usize]),
+            &w.taken,
+            &HashSet::new(),
+        );
+        w.taken.insert(n.clone());
+        w.own_shows.insert(l, n);
+    }
     if uses_until(program, &body) || !followed.is_empty() {
         w.lines(&crate::runtime::until(defer && threads));
     }
@@ -677,29 +713,35 @@ fn write_with(
         }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
-        // One set for each thing followed, by its index in the program.
-        w.line("local rivet_shows = {");
-        w.indent += 1;
-        for i in 0..=*shown.last().unwrap() {
-            let what = match &program.shows[i as usize] {
-                ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
-                ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
-                ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
-                ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
-                ShowKey::Attr(s, f) => {
-                    let def = &program.structs[*s as usize];
-                    format!("{}.{}", def.name, def.fields[*f as usize].0)
+        // One set for each thing followed, by its index in the program; a
+        // `var` of a function or block has its own instead.
+        let own = |i: u32| matches!(&program.shows[i as usize], ShowKey::Local(l) if w.own_shows.contains_key(l));
+        let last = shown.iter().copied().filter(|&i| !own(i)).max();
+        let own_shows: HashSet<u32> = shown.iter().copied().filter(|&i| own(i)).collect();
+        if let Some(last) = last {
+            w.line("local rivet_shows = {");
+            w.indent += 1;
+            for i in 0..=last {
+                let what = match &program.shows[i as usize] {
+                    ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
+                    ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
+                    ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
+                    ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
+                    ShowKey::Attr(s, f) => {
+                        let def = &program.structs[*s as usize];
+                        format!("{}.{}", def.name, def.fields[*f as usize].0)
+                    }
+                    ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
+                };
+                if followed.contains(&i) && !own_shows.contains(&i) {
+                    w.line(&format!("rivet_set(), -- {what}"));
+                } else {
+                    w.line("false,");
                 }
-                ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
-            };
-            if followed.contains(&i) {
-                w.line(&format!("rivet_set(), -- {what}"));
-            } else {
-                w.line("false,");
             }
+            w.indent -= 1;
+            w.line("}");
         }
-        w.indent -= 1;
-        w.line("}");
         // Attributes and tags change on either side, or in Studio: their
         // signals run what follows them.
         let watched = shown.iter().any(|&i| {
@@ -1921,6 +1963,10 @@ struct Writer<'a> {
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
+    /// The set of what follows a `var` declared in a function or block,
+    /// by the `var`: a local of its own, made where the `var` is, so each
+    /// call's screen follows its own `var` and ends with it.
+    own_shows: HashMap<LocalId, String>,
     /// The loops over entity structs kept in groups being written,
     /// innermost last (`luau/entities.rs`).
     ent: Vec<entities::EntLoop>,
@@ -2458,6 +2504,7 @@ impl Writer<'_> {
                     | TExprKind::Retain(..)
                     | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
+                    | TExprKind::SetAdd(..)
                     | TExprKind::FireAll(..)
                     | TExprKind::SetAttr(..)
                     | TExprKind::TagAdd(..)
@@ -3769,12 +3816,22 @@ impl Writer<'_> {
                 body,
                 ..
             } => {
+                let row = std::mem::take(&mut self.row_each);
                 let vs = self.values(&[*from, *to]);
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
                 self.enter_loop(body);
-                self.loop_block(body, &Tail::Discard);
+                if row {
+                    // A row kept while its number stays in the range.
+                    self.line(&format!("rivet_row({name}, function()"));
+                    self.indent += 1;
+                    self.fn_block(body, &Tail::Discard);
+                    self.indent -= 1;
+                    self.line("end)");
+                } else {
+                    self.loop_block(body, &Tail::Discard);
+                }
                 self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
@@ -3808,7 +3865,7 @@ impl Writer<'_> {
                 // A map is gone over as it was when the loop began: a copy,
                 // when the loop may set or remove one of its keys.
                 let lty = self.p.expr(*list).ty;
-                let over = if matches!(self.p.types.get(lty), Ty::Map(..)) && {
+                let over = if matches!(self.p.types.get(lty), Ty::Map(..) | Ty::Set(_)) && {
                     if self.analysis.is_none() {
                         self.analysis = Some(crate::effects::Analysis::new(self.p));
                     }
@@ -4234,6 +4291,18 @@ impl Writer<'_> {
     fn let_(&mut self, local: LocalId, value: TExprId) {
         let typed = self.typed_name(local);
         self.let_as(local, value, typed);
+        if let Some(n) = self.own_shows.get(&local) {
+            let line = format!("local {n} = rivet_set()");
+            self.line(&line);
+        }
+    }
+
+    /// The Luau that names the set of what follows show key `i`.
+    fn show_set(&self, i: u32) -> String {
+        match &self.p.shows[i as usize] {
+            ShowKey::Local(l) if let Some(n) = self.own_shows.get(l) => n.clone(),
+            _ => format!("rivet_shows[{}]", i + 1),
+        }
     }
 
     /// `let_`, declaring the local as `typed`: its name with a Luau type.
@@ -4414,7 +4483,7 @@ impl Writer<'_> {
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
                 let f = self.value(*f);
                 let mut args = vec![name.to_string(), format!("\"{prop}\""), f.text];
-                args.extend(shows.iter().map(|i| format!("rivet_shows[{}]", i + 1)));
+                args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
                 continue;
             }
@@ -4509,7 +4578,7 @@ impl Writer<'_> {
                 let here: Vec<String> = shows
                     .iter()
                     .filter(|i| self.followed.contains(i))
-                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .map(|&i| self.show_set(i))
                     .collect();
                 if !here.is_empty() {
                     self.line(&format!("rivet_show({})", here.join(", ")));
@@ -4520,7 +4589,7 @@ impl Writer<'_> {
                 let here: Vec<String> = shows
                     .iter()
                     .filter(|i| self.followed.contains(i))
-                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .map(|&i| self.show_set(i))
                     .collect();
                 if here.is_empty() {
                 } else if self.patch_rows
@@ -4568,8 +4637,18 @@ impl Writer<'_> {
                 // Rows kept by item, unless the list is kept one list per
                 // field, whose items are not tables.
                 let rows = *keyed
-                    && matches!(b.stmts.as_slice(), [TStmt::Each { list, key: None, var: Some(_), .. }]
-                        if self.columnar(*list).is_none());
+                    && match b.stmts.as_slice() {
+                        [
+                            TStmt::Each {
+                                list,
+                                key: None,
+                                var: Some(_),
+                                ..
+                            },
+                        ] => self.columnar(*list).is_none(),
+                        [TStmt::Range { var: Some(_), .. }] => true,
+                        _ => false,
+                    };
                 if shows.is_empty() {
                     // Made once: the lines, in a scope of their own.
                     self.line("do");
@@ -4578,10 +4657,7 @@ impl Writer<'_> {
                     self.indent -= 1;
                     self.line("end");
                 } else {
-                    let sets: Vec<String> = shows
-                        .iter()
-                        .map(|i| format!("rivet_shows[{}]", i + 1))
-                        .collect();
+                    let sets: Vec<String> = shows.iter().map(|&i| self.show_set(i)).collect();
                     let o = self.value(owner);
                     self.row_each = rows;
                     let f = self.value(body);
@@ -4658,6 +4734,10 @@ impl Writer<'_> {
             TExprKind::Remove(m, k) => {
                 let vs = self.values(&[*m, *k]);
                 self.line(&format!("{}[{}] = nil", vs[0].text, vs[1].text));
+            }
+            TExprKind::SetAdd(m, k) => {
+                let vs = self.values(&[*m, *k]);
+                self.line(&format!("{}[{}] = true", vs[0].text, vs[1].text));
             }
             TExprKind::Builtin(Builtin::Expect, args) => {
                 let at = self.place_of(x.span);
@@ -4808,7 +4888,7 @@ impl Writer<'_> {
                     name.clone()
                 }
             }
-            Ty::List(_) | Ty::Map(..) => "{any}".into(),
+            Ty::List(_) | Ty::Map(..) | Ty::Set(_) => "{any}".into(),
             Ty::Struct(s, _) if self.p.structs[*s as usize].tag.is_none() => "{any}".into(),
             Ty::OwnEnum(e, _) => {
                 if self.p.enums[*e as usize].has_data() {
@@ -4885,6 +4965,7 @@ impl Writer<'_> {
             Ty::Struct(..)
             | Ty::List(_)
             | Ty::Map(..)
+            | Ty::Set(_)
             | Ty::Tuple(_)
             | Ty::Any
             | Ty::Error
@@ -6076,12 +6157,26 @@ impl Writer<'_> {
                 Val::atom(format!("{}[{}]", vs[0].text.clone(), vs[1].text))
             }
             TExprKind::Remove(..)
+            | TExprKind::SetAdd(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
+            TExprKind::NewSet(l) => match &self.p.expr(*l).kind {
+                TExprKind::NewList(items) => {
+                    let items = items.clone();
+                    let vs = self.values(&items);
+                    let parts: Vec<String> =
+                        vs.iter().map(|v| format!("[{}] = true", v.text)).collect();
+                    Val::atom(format!("{{{}}}", parts.join(", ")))
+                }
+                _ => {
+                    let v = self.value(*l);
+                    Val::atom(format!("rivet_set_of({})", v.text))
+                }
+            },
             TExprKind::ListRemove(l, i) => {
                 let vs = self.values(&[*l, *i]);
                 Val::atom(format!("rivet_list_remove({}, {})", vs[0].text, vs[1].text))
