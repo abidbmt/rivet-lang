@@ -1,51 +1,57 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
-promises, a wait and one step | callback | 0.040 us
-promises, a wait and one step | thread | 1.419 us
-promises, a wait and one step | Promise (evaera) | 15.576 us
-promises, a wait and one step | LeanPromise | 15.324 us
-promises, a wait and one step | light-promise | 18.354 us
-promises, a wait and one step | Promise (red-blox) | 8.814 us
-promises, a wait and one step | Vow | 3.774 us
-promises, a wait and one step | Future (red-blox) | 3.909 us
-promises, a wait and one step | Future (util.luau) | 0.937 us
-promises, three steps on a resolved value | by hand | 0.044 us
-promises, three steps on a resolved value | Promise (evaera) | 40.911 us
-promises, three steps on a resolved value | LeanPromise | 26.037 us
-promises, three steps on a resolved value | light-promise | 33.117 us
-promises, three steps on a resolved value | Promise (red-blox) | 17.034 us
-promises, three steps on a resolved value | Vow | 6.452 us
-sink 810000
+promises, a wait and one step | callback | 0.037 us
+promises, a wait and one step | thread | 0.987 us
+promises, a wait and one step | Promise (evaera) | 12.699 us
+promises, a wait and one step | LeanPromise | 11.322 us
+promises, a wait and one step | light-promise | 11.824 us
+promises, a wait and one step | Promise (red-blox) | 8.035 us
+promises, a wait and one step | Promise (Nevermore) | 1.483 us
+promises, a wait and one step | Vow | 3.379 us
+promises, a wait and one step | Future (red-blox) | 2.378 us
+promises, a wait and one step | Future (util.luau) | 0.654 us
+promises, three steps on a resolved value | by hand | 0.036 us
+promises, three steps on a resolved value | Promise (evaera) | 24.347 us
+promises, three steps on a resolved value | LeanPromise | 16.264 us
+promises, three steps on a resolved value | light-promise | 20.669 us
+promises, three steps on a resolved value | Promise (red-blox) | 12.515 us
+promises, three steps on a resolved value | Promise (Nevermore) | 3.039 us
+promises, three steps on a resolved value | Vow | 4.924 us
+sink 936000
 == native, --codegen -O2
-promises, a wait and one step | callback | 0.039 us
-promises, a wait and one step | thread | 1.158 us
-promises, a wait and one step | Promise (evaera) | 19.512 us
-promises, a wait and one step | LeanPromise | 16.972 us
-promises, a wait and one step | light-promise | 15.333 us
-promises, a wait and one step | Promise (red-blox) | 8.691 us
-promises, a wait and one step | Vow | 2.856 us
-promises, a wait and one step | Future (red-blox) | 3.127 us
-promises, a wait and one step | Future (util.luau) | 0.837 us
-promises, three steps on a resolved value | by hand | 0.042 us
-promises, three steps on a resolved value | Promise (evaera) | 32.367 us
-promises, three steps on a resolved value | LeanPromise | 22.917 us
-promises, three steps on a resolved value | light-promise | 34.200 us
-promises, three steps on a resolved value | Promise (red-blox) | 15.421 us
-promises, three steps on a resolved value | Vow | 5.802 us
-sink 810000
+promises, a wait and one step | callback | 0.034 us
+promises, a wait and one step | thread | 0.825 us
+promises, a wait and one step | Promise (evaera) | 12.916 us
+promises, a wait and one step | LeanPromise | 9.505 us
+promises, a wait and one step | light-promise | 12.565 us
+promises, a wait and one step | Promise (red-blox) | 6.878 us
+promises, a wait and one step | Promise (Nevermore) | 1.528 us
+promises, a wait and one step | Vow | 2.946 us
+promises, a wait and one step | Future (red-blox) | 2.694 us
+promises, a wait and one step | Future (util.luau) | 0.651 us
+promises, three steps on a resolved value | by hand | 0.038 us
+promises, three steps on a resolved value | Promise (evaera) | 26.946 us
+promises, three steps on a resolved value | LeanPromise | 16.775 us
+promises, three steps on a resolved value | light-promise | 24.197 us
+promises, three steps on a resolved value | Promise (red-blox) | 13.735 us
+promises, three steps on a resolved value | Promise (Nevermore) | 2.964 us
+promises, three steps on a resolved value | Vow | 5.216 us
+sink 936000
 == on Roblox, a Luau execution task
-promises, a wait and one step | callback | 0.048 us
-promises, a wait and one step | thread | 1.458 us
-promises, a wait and one step | Promise (evaera) | 11.323 us
-promises, a wait and one step | LeanPromise | 9.595 us
-promises, a wait and one step | light-promise | 13.668 us
-promises, a wait and one step | Promise (red-blox) | 8.361 us
-promises, a wait and one step | Vow | 2.408 us
-promises, a wait and one step | Future (red-blox) | 2.421 us
-promises, a wait and one step | Future (util.luau) | 0.828 us
-promises, three steps on a resolved value | by hand | 0.043 us
-promises, three steps on a resolved value | Promise (evaera) | 27.968 us
-promises, three steps on a resolved value | LeanPromise | 17.636 us
-promises, three steps on a resolved value | light-promise | 24.953 us
-promises, three steps on a resolved value | Promise (red-blox) | 11.577 us
-promises, three steps on a resolved value | Vow | 3.541 us
+promises, a wait and one step | callback | 0.052 us
+promises, a wait and one step | thread | 1.899 us
+promises, a wait and one step | Promise (evaera) | 11.525 us
+promises, a wait and one step | LeanPromise | 9.442 us
+promises, a wait and one step | light-promise | 14.118 us
+promises, a wait and one step | Promise (red-blox) | 7.901 us
+promises, a wait and one step | Promise (Nevermore) | 1.303 us
+promises, a wait and one step | Vow | 2.816 us
+promises, a wait and one step | Future (red-blox) | 2.876 us
+promises, a wait and one step | Future (util.luau) | 0.708 us
+promises, three steps on a resolved value | by hand | 0.053 us
+promises, three steps on a resolved value | Promise (evaera) | 29.480 us
+promises, three steps on a resolved value | LeanPromise | 18.354 us
+promises, three steps on a resolved value | light-promise | 26.331 us
+promises, three steps on a resolved value | Promise (red-blox) | 13.274 us
+promises, three steps on a resolved value | Promise (Nevermore) | 3.132 us
+promises, three steps on a resolved value | Vow | 4.340 us

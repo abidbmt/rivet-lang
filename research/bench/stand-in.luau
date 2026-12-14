@@ -8,12 +8,23 @@ if __standin then
 	_G = setmetatable({}, { __index = _G }) -- the Luau command line freezes its own _G
 	local typeofs = setmetatable({}, { __mode = "k" })
 	local realtypeof = typeof
+	local realtype = type
 	typeof = function(v)
 		local t = typeofs[v]
 		if t then return t end
-		local mt = type(v) == "table" and getmetatable(v)
-		if type(mt) == "table" and rawget(mt, "__type") then return rawget(mt, "__type") end
+		local mt = realtype(v) == "table" and getmetatable(v)
+		if realtype(mt) == "table" and rawget(mt, "__type") then return rawget(mt, "__type") end
 		return realtypeof(v)
+	end
+	-- Roblox's objects are userdata, and some libraries ask `type(x) == "table"` to tell a list
+	-- from one object; the stand-in's objects are tables, so `type` says userdata for them.
+	type = function(v)
+		local t = realtype(v)
+		if t == "table" then
+			local mt = getmetatable(v)
+			if realtype(mt) == "table" and rawget(mt, "__type") then return "userdata" end
+		end
+		return t
 	end
 
 	-- A virtual clock: task.wait and task.delay move it, never the real one.
@@ -72,6 +83,12 @@ if __standin then
 				deferred = {}
 				for _, d in batch do resume(d[1], table.unpack(d[2], 1, d[2].n)) end
 			end
+			-- A cancelled thread's timer is dropped here, so cancelled timers never pile up.
+			local live = {}
+			for _, t in timers do
+				if coroutine.status(t[2]) ~= "dead" then table.insert(live, t) end
+			end
+			timers = live
 			local best, at = nil, math.huge
 			for i, t in timers do
 				if t[1] < at then best, at = i, t[1] end

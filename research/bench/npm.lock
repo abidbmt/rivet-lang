@@ -1,0 +1,14 @@
+@rbxts/better-janitor 0.4.0
+@rbxts/better-maid 1.1.0
+@rbxts/destroyable 1.0.11
+@rbxts/dumpster 1.0.8
+@rbxts/libopen-docleanup 1.0.1
+@rbxts/libopen-finally 1.0.0
+@rbxts/libopen-finallytask 1.0.0
+@rbxts/light-promise 0.3.1
+@rbxts/rbx-gc-tracker 1.0.0
+@rbxts/services 1.6.0
+@rbxts/stagemanager 0.1.1
+@rbxts/t 3.2.1
+@rbxts/trash 1.0.10
+roblox-ts 3.0.0

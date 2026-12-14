@@ -8,7 +8,9 @@ Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a fold
 its children, any other folder is a Folder. Every module's code becomes a function that is given
 its own `script` and `require`, so `require(script.Parent.Signal)`, `script:FindFirstChild("x")`,
 `require("./x")`, `require("@self/x")` and `require("../x")` find the module inside the bundle.
-The benchmark sees the folder as `Packages` and calls `require(Packages.Name)`.
+The benchmark sees the folder as `Packages` and calls `require(Packages.Name)`. A Name with
+slashes nests folders: `node_modules/@rbxts/trash=...` lays out an npm package the way roblox-ts
+finds it, beside `rbxts_include` (roblox-ts's RuntimeLib and Promise, from the roblox-ts package).
 
 Off Roblox the file starts with stand-in.luau (task, Instance, game and friends, written for these
 benchmarks only); on Roblox the same file runs as it is, since stand-in.luau steps aside when
@@ -64,7 +66,15 @@ def load(path, name):
 def bundle(bench, mounts):
     root = Node("Packages", "folder")
     for name, path in mounts:
-        root.children.append(load(path, name))
+        *folders, name = name.split("/")
+        parent = root
+        for f in folders:
+            found = next((c for c in parent.children if c.name == f), None)
+            if not found:
+                found = Node(f, "folder")
+                parent.children.append(found)
+            parent = found
+        parent.children.append(load(path, name))
     nodes = []
 
     def number(node, parent):

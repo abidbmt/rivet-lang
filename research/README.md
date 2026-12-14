@@ -6,11 +6,14 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 |---|---|---|
 | [alloy.md](alloy.md) | Alloy, a language for Roblox that compiles to Luau | 0.2.1, 2026-12-13 |
 | [flamework.md](flamework.md) | Flamework, a roblox-ts framework, and Alloy beside it | 1.3.2, 2026-12-13 |
-| [cleanup-and-waits.md](cleanup-and-waits.md) | Every library in the collection that answers pains 17 and 18: cleanup bags and Promises | each at the commit scanned, 2026-12-14 |
+| [census.md](census.md) | Every project in the collection sorted by the pain it answers (census.tsv, by hand), with lines, tests, licenses, upkeep and bug fixes from `scripts/census.py` | each at the commit cloned, 2026-12-14 |
+| [cleanup-and-waits.md](cleanup-and-waits.md) | Every library in the collection that answers pains 17, 18 and 19: cleanup bags, Promises and Futures, waits for Instances; with speed on Roblox and reliability | each at the commit scanned, 2026-12-14 |
 | [saving.md](saving.md) | Every data store library in the collection, and Roblox's guide, on pains 21 to 23: session locks, retries, shapes, values | each at the commit scanned, 2026-12-14 |
 | [screens.md](screens.md) | Every UI library in the collection on pain 40: React, Fusion, Vide, Seam, Iris, Plasma, and the state libraries | each at the commit read, 2026-12-14 |
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
+
+[bench/](bench/README.md) times the libraries of each note on the same work, on real Roblox and off it. `scripts/reliability.py` prints a reliability table for any projects in the census, or for one folder of a larger repository.
 
 [pains/](pains/README.md) ranks plan.md's 40 pains by how much code each takes and how many bug fixes each caused in the 1,046 collected projects, per kind of project (2026-12-14). Its counting scripts and their output are beside it.
 

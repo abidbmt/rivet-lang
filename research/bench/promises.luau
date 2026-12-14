@@ -15,6 +15,7 @@ local Vow = require(Packages.Vow)
 local RedPromise = require(Packages.RedPromise)
 local RedFuture = require(Packages.RedFuture)
 local UtilFuture = require(Packages.UtilLuau.future.lib)
+local NevermorePromise = require(Packages.NevermorePromise)
 
 local sink = 0
 local function step(v) sink += v return v + 1 end
@@ -58,6 +59,10 @@ local wait = {
 		for _ = 1, n do RedPromise.new(function(resolve) table.insert(answers, resolve) end):Then(step) end
 		answer()
 	end },
+	{ "Promise (Nevermore)", function(n)
+		for _ = 1, n do NevermorePromise.new(function(resolve) table.insert(answers, resolve) end):Then(step) end
+		answer()
+	end },
 	{ "Vow", function(n)
 		local ids = table.create(n * 2)
 		for _ = 1, n do
@@ -96,6 +101,7 @@ local chain = {
 	{ "LeanPromise", function(n) for _ = 1, n do LeanPromise.resolve(1):andThen(step):andThen(step):andThen(step) end; __flush() end },
 	{ "light-promise", function(n) for _ = 1, n do LightPromise.resolve(1):andThen(step):andThen(step):andThen(step) end; __flush() end },
 	{ "Promise (red-blox)", function(n) for _ = 1, n do RedPromise.Resolve(1):Then(step):Then(step):Then(step) end; __flush() end },
+	{ "Promise (Nevermore)", function(n) for _ = 1, n do NevermorePromise.resolved(1):Then(step):Then(step):Then(step) end; __flush() end },
 	{ "Vow", function(n)
 		local ids = table.create(n * 4)
 		for _ = 1, n do

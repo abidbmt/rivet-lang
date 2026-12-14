@@ -8,8 +8,9 @@ A whole repository is read from research/out/census.json (census.py). `repo:path
 folder of the repository's clone, for a library that lives in a monorepo: its lines and test lines,
 its commits, its bug fixes (a commit touching the folder whose first line says it fixes something,
 by research/pains/pains.py's FIX, as fixes.py counts them), its last commit and its authors.
-`Label=` names the row. An npm package with no repository shows its newest version and its date.
+A folder with its own license file shows that license. `Label=` names the row. An npm package with no repository shows its newest version and its date.
 """
+import glob
 import json
 import os
 import re
@@ -18,7 +19,9 @@ import sys
 
 RESEARCH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RESEARCH, "pains"))
+sys.path.insert(0, os.path.join(RESEARCH, "scripts"))
 from pains import FIX  # noqa: E402
+from census import license_file  # noqa: E402
 
 NOT_FIX = re.compile(r'^\s*(v?\d+\.\d+(\.\d+)?\b|release\b|bump\b|version\b|merge\b|revert\b|"?revert)', re.I)
 TEST = re.compile(r"spec|test|bench", re.I)
@@ -69,14 +72,19 @@ def main():
             continue
         ci = "yes" if r["ci"] else "no" if r["ci"] is False else "none"
         link = r["link"] + (f"/tree/{r['head']}/{path}" if path else "")
+        lic = r["license"]
         if path:
             lines, tests, last, year, authors, fixes, commits = folder(clones, r["name"], path)
             where = f" (`{path}`)"
+            repo = os.path.join(clones, r["name"].replace("/", "_"))
+            own = sorted(glob.glob(os.path.join(repo, path, "LICEN[CS]E*")))
+            if own:
+                lic = license_file(repo, os.path.relpath(own[0], repo)) + f" (the folder's own)"
         else:
             lines, tests, last, year, authors = r["lines"], r["tests"], r["last"], r["commits_year"], r["authors"]
             fixes, commits, where = r["fixes"], r["commits"], ""
         fx = "" if fixes is None else f"{fixes} of {commits}"
-        print(f"| [{label}]({link}){where} | {n(lines)} | {n(tests)} | {r['license']} | {last} | {n(year)} | "
+        print(f"| [{label}]({link}){where} | {n(lines)} | {n(tests)} | {lic} | {last} | {n(year)} | "
               f"{n(authors)} | {fx} | {ci} | {r['notice']} | {n(r['downloads'])} |")
 
 
