@@ -1,0 +1,160 @@
+pain	evidence	verdicts	note
+1	code-luau	yyyyyyyyyyyyyyyyynyy	a boolean guard (if not IS_CLIENT then)
+1	code-ts	yyyyyyyyyyyyyyyyyyyy	
+1	fix-msg	ynyyyynnyn	plugin crashes, compatibility, an obfuscation fix
+1	fix-diff	yynynnnynnnyynyyynny	the nil check is part of a logic fix, not the bug
+1	fix-both	yyyyyyyyyy	
+2	fix-msg	nynynnnnyn	typos in a comment, a test name, a file name or a data string
+2	fix-diff	ynnyynyyyy	a deprecated API's new casing; a refactor; another function
+2	fix-both	yyyyyyyyny	a doc line
+3	code-luau	nynyyyyynyynnyynyyyy	type(x) used to pick between accepted shapes is not a missing check
+3	code-ts	ynnynnnnyyyynynynynn	typeIs used to pick between accepted shapes
+3	fix-msg	yyyyyyyyyn	a tool's type definition order
+3	fix-diff	yyyynnyyyy	a cast or error type check that came with another fix
+3	fix-both	yyyyyyyyyy	
+4	code-luau	yyyyyyyyyyyyyyynyyyy	a typeof through another name
+4	code-ts	yyyyyyyyyyyyyyyyyyyy	
+4	fix-msg	nnnny	state machines of a game or library, not Luau cases
+4	fix-diff	yyyynynyyy	new string cases for a new feature or API
+4	fix-both	y	
+5	code-luau	yyyyynyyyyyyyyyynyyy	a test string; removing a metatable
+5	fix-msg	nyyyyyyynn	a crash list; stubs for modules without metatables
+5	fix-diff	yyyyyyyyny	a planned change from . to :
+6	code-luau	yyyyyyyyyynyyyyyyyyy	an options table, not a set
+6	fix-msg	yyyyyyy	
+6	fix-diff	yyyy	
+6	fix-both	y	
+7	code-luau	yyyyyynyyynyyyyyyyyy	% 1 inside a string pattern
+7	code-ts	yyyyyyyyyyyyyyyyyyyy	
+7	fix-msg	yyyyyyyyyy	
+7	fix-diff	nnnnnnynyn	ceil, floor and bit32 in a fix about something else
+7	fix-both	yyyyyyyyyy	
+8	code-luau	yyyyyyyyyyyyyyyyyyyy	
+8	code-ts	yyyyyyyyyyyyyyyyyyyy	
+8	fix-msg	yyynyyyyny	
+8	fix-diff	ynyynynynn	error lines that came with another fix
+8	fix-both	yyyyyyyyyy	
+9	fix-msg	yyy	
+10	code-luau	yyyyyyyyyyyyyyyyyyyy	
+10	fix-msg	nnnnnyynny	generics of a parser or formatter, not of Luau code
+10	fix-diff	nnyyyyynyy	docs and a typo next to a generic
+10	fix-both	yynyyyy	docs
+11	code-luau	yynnyyyynynyynyyynyy	a check of the server's own config or API arguments in a file that also handles remotes; t used for attributes; a string
+11	code-ts	yynynnynnnnnnyynnnnn	checks of HTTP replies, input actions and props, not of what a client sent
+11	fix-msg	nn	HTTP requests, not remotes
+11	fix-diff	nnnnnnnynn	t checks of saved data, HTTP replies and arguments, not of what a client sent
+12	code-luau	yyyyynyynyyyyynyyyyy	a message text sent to the client; a module named Signal
+12	code-ts	yyyyyyyyyyyyyyyyyyyy	
+12	fix-msg	y	
+12	fix-diff	nynnynnyny	button text, error messages, remote kinds
+12	fix-both	y	
+13	code-luau	yyyyyynnyyynnyyyyyny	buffers for files, IPC or collision data in a file that also mentions remotes
+13	code-ts	yyyyyyyyyyyyyyyyyyyy	
+13	fix-msg	nnnnyyynyy	buffers for files, pixels or stats, not for sending data
+13	fix-diff	yyyyyyyyyn	
+13	fix-both	yyyyyy	
+14	code-luau	yyyyyyyyyyyyyyyyyyyy	
+14	code-ts	yyyyyyyyyyyyyyyyyyyy	
+14	fix-msg	nnny	servers of a tool, not the game's server
+14	fix-diff	ynnyyyyyyn	a side check moved by a refactor
+15	fix-msg	nnn	duplicate calls or module info, not shared code
+16	code-luau	nynnynynyynynnynynyn	rate limits of an HTTP API (Discord), a serializer's or an emulator's internal cooldowns, a pentest tool's exploit hooks
+16	code-ts	nynnyynyynyyynnnynny	debounce of a UI callback; words in a description text
+16	fix-msg	nnnnnnnynn	rate limits of HTTP APIs and data stores; a UI debounce
+16	fix-diff	nnnyyyyyny	a UI double tap; data store budgets; HTTP rate limits
+16	fix-both	nyynynyy	HTTP rate limits; a generic debounce timer
+17	code-luau	yyyynyyyyyyyyyyynyyy	Replica's own Parent field, not an Instance's
+17	code-ts	yyyyyyyyyyyynnnyyyyy	which part was touched, not whether it still exists
+17	fix-msg	nynnyyynny	races in native code or a tool; words like respawn in another sense
+17	fix-diff	ynynyyyyyy	which folder a part is in
+18	code-luau	yyyyyyyyyyyyyyyyyyyy	
+18	code-ts	yyyyyyyyyyyyyyyyyyyy	
+18	fix-msg	ynyynyynnn	leaks in C++ or of information; a player who disconnected
+18	fix-diff	nnynnynnyn	a cleanup line that came with another fix
+18	fix-both	yyyyyyyyyy	
+19	code-luau	yyyyyyyyyyyyyyyyyyyy	
+19	code-ts	yyyyyyyyyyyyyyyyyyyy	
+19	fix-msg	ynynnnyy	a tool's own timeout
+19	fix-diff	yynnynnynn	a lookup that came with another fix
+19	fix-both	yy	
+20	code-luau	yyyyyyyyyyyyyyyyyyyy	
+20	code-ts	yyyyyyyyyyyyyyyyyyyy	
+20	fix-msg	nnnnynnnnn	threads closed, cancelled or re-entered, not errors lost
+20	fix-diff	yyyyynnyyy	error formatting; a pcall for another reason
+20	fix-both	nn	a thread closed from inside itself
+21	code-luau	ynyynyyyyyyyyyyyyyyy	a field named attempt; a stand-in for MemoryStore
+21	code-ts	yyyyyyyyyynyyyyyyyny	HTTP GetAsync
+21	fix-msg	ynynnyyyny	settings of an engine; a mock; a missing dependency
+21	fix-diff	nnnynnynyy	docs, mocks and types next to a data store
+21	fix-both	ynnyyy	docs; a mock
+22	code-luau	yyynyyyyyyynynyyyyyy	migrations of files or code, not of saves
+22	code-ts	nyyn	a schema version that is not a save's
+22	fix-msg	n	
+22	fix-diff	nnnnyynynn	types, docs and error text next to a migration
+23	code-luau	nnnyyynyynynyynnyyyy	vector math that copies X, Y and Z; a print; an emulator's test
+23	code-ts	nnnnnnnnnnynnnnnnnnn	vector math and CFrame parts for math, not for saving
+23	fix-msg	nyyn	
+23	fix-diff	nnnynnynyn	vector math next to a conversion
+24	code-luau	yyyyyyyyyyyyyyyyyyyy	
+24	code-ts	yyyyyyyynyyyyyyyynyy	a behavior tree's own OnStart
+24	fix-msg	yyyynnynyn	a tool's lifecycle or permissions
+24	fix-diff	nnnnynyyny	a require that came with another fix
+24	fix-both	yyyyyyyyyy	
+25	code-luau	nnnyynyyyynyynyynyny	circular or cyclic in another sense (a circle, a cyclic grid, a cyclic walk)
+25	code-ts	nnnnnnnnyyyyynyyyyn	circular lists, references or input, not requires
+25	fix-msg	nynynnnyyy	cycles in C++ types, iterators and error chains
+26	code-luau	yyyyyyyyyyynyyyyyyyy	the name of an Enum item
+26	code-ts	yyyyyyyyyyyyyyyyyyyy	
+26	fix-msg	nnnnnnnynn	attributes in another sense; tests and mocks
+26	fix-diff	ynnnnnnnnn	a new tag or attribute read for a new feature
+26	fix-both	nyyy	
+27	fix-msg	yyn	
+27	fix-diff	nnnynnnnnn	a different function or a wrong variable, not a use left behind
+28	code-luau	yyyyyyyyyyyyyyyyyyyy	
+28	code-ts	nyyyyyyyyyyyyyyyyyy	a part named fake
+28	fix-msg	yynynynnyy	a logic fix that adds a test; bugs that tests found
+28	fix-diff	ynnynyyyyn	fixes to benchmarks, or to a test project of an engine
+28	fix-both	yyyyyyyyyy	
+29	fix-msg	nyynyynynn	a tool's multiplayer runs; voice buffers; a path
+30	fix-msg	nynynyyyny	bugs inside StyLua or another formatter itself
+30	fix-diff	yyyyyyyyyy	
+30	fix-both	yyyyyyyyyy	
+31	code-luau	nynnnnnnnnyyyynynnnn	build, release, install and sync scripts (pain 35), not code run or tested off Roblox
+31	fix-msg	yyyyyynyyy	a package upgrade
+31	fix-diff	ynnnnnnnnn	build, publish and CI scripts (pain 35), not running code off Roblox
+31	fix-both	nnyynnnnyy	docs generators and task runners
+32	fix-msg	nnnyyynynn	bugs inside an LSP plugin or another tool itself
+32	fix-diff	yynynnnnnn	editor settings that are not about the language server
+32	fix-both	yyyyyyyyy	
+33	fix-msg	nnnnnyynyn	bugs inside a sync tool itself
+33	fix-diff	ynyyyyyyyy	a sync tool's test fixture
+33	fix-both	yyyyyyyyyy	
+34	fix-msg	yyyyyyyyyn	a circular import
+34	fix-diff	yyyyyyyyyy	
+34	fix-both	yyyyyyyyyy	
+35	fix-msg	nyyyynynyy	bugs inside a test runner itself
+35	fix-diff	yyyyyyyyyy	
+35	fix-both	yyyyyyyyyy	
+36	code-luau	yyyyyyyyyyyyyyyyyyyy	
+36	fix-msg	nynnnyyyny	an engine's script optimizer; CI speed
+36	fix-diff	nyyn	a clock choice; a short alias
+36	fix-both	y	
+37	code-luau	yyyyyyyyyyyyyyyyyyyy	
+37	fix-msg	yynyn	native coverage inside a test tool
+37	fix-diff	nnnnnnnn	a --!native line that came with another fix
+37	fix-both	y	
+38	code-luau	yyyyyyyyyyyyyyyyyyyn	table.clear(self) in a Destroy method
+38	code-ts	yynyynnyyyynynnynnyn	ids and timer handles reused, not tables
+38	fix-msg	nnnnnnnnnnnnnn	memory leaks, weak tables, ids recycled and a loot collector, not collector pauses
+38	fix-diff	nnnnnnnnnn	table.create or table.clear that came with another fix
+38	fix-both	y	
+39	code-luau	yyyyynyyyyyyyyyyyyyy	timing a build script, not game code
+39	code-ts	yynyyyyyyyyyyyyyyyny	an API enum name; a timeout check in a test
+39	fix-msg	yyynynnnnn	profiler captures inside a tool
+39	fix-diff	nnynnnnnny	a profile label that came with another fix
+39	fix-both	y	
+40	code-luau	yyyyyyyyyyyyyyyyyyyy	
+40	code-ts	yyyyyyyyyyyyyyyyyyyy	
+40	fix-msg	yyyyyynyyy	
+40	fix-diff	yyyyyyyyyy	
+40	fix-both	yyyyyyyyyy	

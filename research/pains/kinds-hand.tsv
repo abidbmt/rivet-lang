@@ -1,0 +1,192 @@
+# Kinds set by hand, where kinds.py's rules were wrong: repository, kind, why. Read 2026-12-13 from each README.
+berezaa_minershaven	game	a game, its template, or a kit for its levels
+Kampfkarren_zombie-strike	game	a game, its template, or a kit for its levels
+MaximumADHD_Roblox-Luau-GB	game	a game, its template, or a kit for its levels
+Tesmi-Develop_flamework-tycoon	game	a game, its template, or a kit for its levels
+welcomestohell_towerkit	game	a game, its template, or a kit for its levels
+welcomestohell_wth-poc	game	a game, its template, or a kit for its levels
+wthrblx_archive	game	a game, its template, or a kit for its levels
+cmumme_matter-bootstrap	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+cmumme_rbxts-loader	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+isophes_Nuclear	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+MelonBytes-Studio_flamework-di-toolkit	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+NOTDEV14_Order	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+PepeElToro41_pepecs	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+Quenty_NevermoreEngine	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+rbxts-flamework_components	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+rbxts-flamework_networking	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+TrizaCorporation_TGFramework-ts	framework	what a game is built inside: a loader, lifecycle, ECS or scheduler
+0a-r4_lute-proxy	tool	runs outside the game, or is for tests, Studio or the editor
+4x8Matrix_dev-suite	tool	runs outside the game, or is for tests, Studio or the editor
+alyssagithub_claudio	tool	runs outside the game, or is for tests, Studio or the editor
+AmaarEbrahim_porcupine	tool	runs outside the game, or is for tests, Studio or the editor
+Anti-Raid_luau-docgen	tool	runs outside the game, or is for tests, Studio or the editor
+AstaWasTaken_NetRay-Compile	tool	runs outside the game, or is for tests, Studio or the editor
+Barocena_RBX-Fileview	tool	runs outside the game, or is for tests, Studio or the editor
+bartek1009x_Volta	tool	runs outside the game, or is for tests, Studio or the editor
+brandondkong_lunit	tool	runs outside the game, or is for tests, Studio or the editor
+buildthomas_MockDataStoreService	tool	runs outside the game, or is for tests, Studio or the editor
+Bytebit-Org_fitumi	tool	runs outside the game, or is for tests, Studio or the editor
+checkraisefold_warmluau	tool	runs outside the game, or is for tests, Studio or the editor
+christopher-buss_bedrock	tool	runs outside the game, or is for tests, Studio or the editor
+christopher-buss_forge-vfx	tool	runs outside the game, or is for tests, Studio or the editor
+christopher-buss_rbxts-jest-extended	tool	runs outside the game, or is for tests, Studio or the editor
+christopher-buss_rbxts-jest-utils	tool	runs outside the game, or is for tests, Studio or the editor
+Chrrxs_robloxstudio-mcp	tool	runs outside the game, or is for tests, Studio or the editor
+coconut-crew_aya	tool	runs outside the game, or is for tests, Studio or the editor
+coconut-crew_cli-parser	tool	runs outside the game, or is for tests, Studio or the editor
+Crazyblox_Pyjamas	tool	runs outside the game, or is for tests, Studio or the editor
+daymxn_rbxts-expect	tool	runs outside the game, or is for tests, Studio or the editor
+deviaze_touchpaddy	tool	runs outside the game, or is for tests, Studio or the editor
+easy-games_mock-memory-store-service	tool	runs outside the game, or is for tests, Studio or the editor
+hardlyardi_runtest	tool	runs outside the game, or is for tests, Studio or the editor
+itsfrank_frktest	tool	runs outside the game, or is for tests, Studio or the editor
+lewisakura_puppetblox	tool	runs outside the game, or is for tests, Studio or the editor
+littensy_midori	tool	runs outside the game, or is for tests, Studio or the editor
+littensy_rbxts-jest	tool	runs outside the game, or is for tests, Studio or the editor
+mayari-org_mayari	tool	runs outside the game, or is for tests, Studio or the editor
+memorycode_cirrus	tool	runs outside the game, or is for tests, Studio or the editor
+MingauRM_fobos-framework	tool	runs outside the game, or is for tests, Studio or the editor
+mingaurm_mel-framework	tool	runs outside the game, or is for tests, Studio or the editor
+omarcoaraujo_backstage	tool	runs outside the game, or is for tests, Studio or the editor
+omarcoaraujo_scrim	tool	runs outside the game, or is for tests, Studio or the editor
+PRMS-magnet_jest-portable	tool	runs outside the game, or is for tests, Studio or the editor
+qwreey_moonwave-luau	tool	runs outside the game, or is for tests, Studio or the editor
+r-iva9_Allure	tool	runs outside the game, or is for tests, Studio or the editor
+R-unic_rcov	tool	runs outside the game, or is for tests, Studio or the editor
+R-unic_runit	tool	runs outside the game, or is for tests, Studio or the editor
+Ranoobaba_rblx_dev	tool	runs outside the game, or is for tests, Studio or the editor
+revolutionxk_roblox-modloader	tool	runs outside the game, or is for tests, Studio or the editor
+roblaudio_zest	tool	runs outside the game, or is for tests, Studio or the editor
+roblox-ts-reflection_reflection	tool	runs outside the game, or is for tests, Studio or the editor
+Roblox_testez	tool	runs outside the game, or is for tests, Studio or the editor
+sayhisam1_Rewire	tool	runs outside the game, or is for tests, Studio or the editor
+Scythe-Technology_luau-roblox	tool	runs outside the game, or is for tests, Studio or the editor
+teamfireworks_gargantuan	tool	runs outside the game, or is for tests, Studio or the editor
+thecogumeta_rbx-specium	tool	runs outside the game, or is for tests, Studio or the editor
+thegalaxydev_Aloha	tool	runs outside the game, or is for tests, Studio or the editor
+TylerAtStarboard_AnimationPublisher	tool	runs outside the game, or is for tests, Studio or the editor
+TylerAtStarboard_Roblox-BlenderBridge	tool	runs outside the game, or is for tests, Studio or the editor
+typeinferences_lua-to-luau	tool	runs outside the game, or is for tests, Studio or the editor
+Velover_PrototypingPlugin	tool	runs outside the game, or is for tests, Studio or the editor
+VernandoGames_MockDataStoreService	tool	runs outside the game, or is for tests, Studio or the editor
+veternitzz_rlog	tool	runs outside the game, or is for tests, Studio or the editor
+white-dragon-core_test-cloud-testez	tool	runs outside the game, or is for tests, Studio or the editor
+00826_cc	library	a package a game requires for one job
+AcurrzDev_rbxts-redblox-ts	library	a package a game requires for one job
+aidan-epperly_citrate	library	a package a game requires for one job
+AlexeyLegasov63_Chance	library	a package a game requires for one job
+alicesaidhi_conch	library	a package a game requires for one job
+AlternativeLua_Plottr	library	a package a game requires for one job
+areshaistg_component	library	a package a game requires for one job
+Asiandayboy_InventoryMaker	library	a package a game requires for one job
+Asmeili_rbxts-clan-labs	library	a package a game requires for one job
+astra-void_rbxts-svg	library	a package a game requires for one job
+astra-void_vela-rbxts	library	a package a game requires for one job
+astroguh01-arch_Vector	library	a package a game requires for one job
+athar-adv_ItemGroup	library	a package a game requires for one job
+bajsucks_bufferizer	library	a package a game requires for one job
+boatbomber_GlassmorphicUI	library	a package a game requires for one job
+boatbomber_Highlighter	library	a package a game requires for one job
+bohraz_Arch	library	a package a game requires for one job
+Bytebit-Org_roblox-NetworkedSignals	library	a package a game requires for one job
+Bytebit-Org_roblox-PlayerStatisticAchievements	library	a package a game requires for one job
+Bytebit-Org_roblox-PlayerStatistics	library	a package a game requires for one job
+Bytebit-Org_roblox-RewardContainers	library	a package a game requires for one job
+Bytebit-Org_roblox-RoactStudioComponents	library	a package a game requires for one job
+cameronpcampbell_ignite	library	a package a game requires for one job
+CapedBojji_EgooE	library	a package a game requires for one job
+chocolate-bar2410_cinnamon-3D-UI	library	a package a game requires for one job
+cmumme_rbxts-bind	library	a package a game requires for one job
+coconut-crew_lux	library	a package a game requires for one job
+daymxn_rbxts-deep-equal	library	a package a game requires for one job
+daymxn_rlog	library	a package a game requires for one job
+DiscontentDino_localize	library	a package a game requires for one job
+DoesA50Hit_DTCS	library	a package a game requires for one job
+elainable_mrow	library	a package a game requires for one job
+evaera_Cmdr	library	a package a game requires for one job
+evilbocchi_ejt	library	a package a game requires for one job
+Fireboltofdeath_flamework-instance-parser	library	a package a game requires for one job
+grilme99_RobloxPlayFabSDK	library	a package a game requires for one job
+Hexcede_chlorine	library	a package a game requires for one job
+howmanysmall_create-shared-toolbar	library	a package a game requires for one job
+howmanysmall_janitor-utilities	library	a package a game requires for one job
+ilk-123_Vistage	library	a package a game requires for one job
+ImAvafe_sculpt	library	a package a game requires for one job
+imezx_Warp	library	a package a game requires for one job
+insitux_rbxts-Insitux	library	a package a game requires for one job
+jackTabsCode_Highlighter	library	a package a game requires for one job
+jackTabsCode_roact-spritesheet	library	a package a game requires for one job
+KashTheKing_library	library	a package a game requires for one job
+KhanPython_dispense-prop	library	a package a game requires for one job
+lasttalon_matter-hooks-types	library	a package a game requires for one job
+LDGerrits_QuickZone	library	a package a game requires for one job
+lettuce-magician_Javelin	library	a package a game requires for one job
+littensy_charmed-icons	library	a package a game requires for one job
+littensy_reflex	library	a package a game requires for one job
+littensy_roact-reflex	library	a package a game requires for one job
+lukadev-0_util.luau	library	a package a game requires for one job
+Lypt1x_rbxts-jev	library	a package a game requires for one job
+MadStudioRoblox_ProfileService	library	a package a game requires for one job
+MadStudioRoblox_Replica	library	a package a game requires for one job
+mateusdcc_plant-generator	library	a package a game requires for one job
+metamethods_typed	library	a package a game requires for one job
+metatablesnow_Issa	library	a package a game requires for one job
+MiaGobble_Typer	library	a package a game requires for one job
+miukyo_katalyst	library	a package a game requires for one job
+movloat_SentinelNet	library	a package a game requires for one job
+Mqxsyy_Lumina	library	a package a game requires for one job
+NATACHIYENSE_BubbleCAPTCHA	library	a package a game requires for one job
+neond00m_feces	library	a package a game requires for one job
+nightcycle_synthetic	library	a package a game requires for one job
+NightLapse-Studios_Pumpkin	library	a package a game requires for one job
+NormalDuck_feces-ts	library	a package a game requires for one job
+omarcoaraujo_decimal	library	a package a game requires for one job
+osgl-rbx_osgl	library	a package a game requires for one job
+osyrisrblx_t	library	a package a game requires for one job
+paradoxuum_centurion	library	a package a game requires for one job
+paradoxuum_commander	library	a package a game requires for one job
+PepeElToro41_charm	library	a package a game requires for one job
+PepeElToro41_replecs	library	a package a game requires for one job
+quixaq_meteor	library	a package a game requires for one job
+qvyra_geode	library	a package a game requires for one job
+raphtalia_Luanoid	library	a package a game requires for one job
+RealEthanPlayzDev_LuaTextBox	library	a package a game requires for one job
+Reselim_Flipper	library	a package a game requires for one job
+Reselim_roact-router	library	a package a game requires for one job
+revvy02_miu	library	a package a game requires for one job
+revvy02_rbx-iconify	library	a package a game requires for one job
+revvy02_Tenet	library	a package a game requires for one job
+roblox-aurora_rbx-net	library	a package a game requires for one job
+roblox-aurora_zirconium	library	a package a game requires for one job
+roblox-aurora_zirconium-ast	library	a package a game requires for one job
+roblox-ts-reflection_runtime	library	a package a game requires for one job
+roblox-ts_rbx-roact-rodux	library	a package a game requires for one job
+roblox_signals	library	a package a game requires for one job
+Scyfren_BehaviorTree	library	a package a game requires for one job
+shrjrd_goap-solver	library	a package a game requires for one job
+Sleitnick_rbxts-wait-for	library	a package a game requires for one job
+SohamBorate_Rjac-2	library	a package a game requires for one job
+spectralwiz_prisma	library	a package a game requires for one job
+strawbberrys_fable	library	a package a game requires for one job
+synergence_rbxts-chat-service	library	a package a game requires for one job
+tacheometry_rbxts-neturl	library	a package a game requires for one job
+Tadas-M_rbxts-chrono	library	a package a game requires for one job
+TenebrisNoctua_PluginEssentials	library	a package a game requires for one job
+Tesmi-Develop_easy-path	library	a package a game requires for one job
+Tesmi-Devlop_MoonlightTS	library	a package a game requires for one job
+Tim7775_luau-cargo-semver	library	a package a game requires for one job
+tomotdev_roblox-schema	library	a package a game requires for one job
+TrippTrapp84_rbxts-iris-plugin	library	a package a game requires for one job
+Ukendio_Plasma	library	a package a game requires for one job
+Velover_api-dump-fetcher-package-rbxts	library	a package a game requires for one job
+Velover_state-management-package-rbxts	library	a package a game requires for one job
+wad4444_WCS	library	a package a game requires for one job
+wo-der_rojo-spring	library	a package a game requires for one job
+wthrblx_boba	library	a package a game requires for one job
+WunderMaschine_EasyVibration	library	a package a game requires for one job
+WunderMaschine_MasVibrate	library	a package a game requires for one job
+yaeju1205_mrow	library	a package a game requires for one job
+YetAnotherClown_YetAnotherNet	library	a package a game requires for one job
+ZachCurtis_EasyBullet	library	a package a game requires for one job
+zayddd666_ShellUI	library	a package a game requires for one job

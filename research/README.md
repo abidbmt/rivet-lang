@@ -9,6 +9,8 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
 
+[pains/](pains/README.md) ranks plan.md's 40 pains by how much code each takes and how many bug fixes each caused in the 1,046 collected projects, per kind of project (2026-12-14). Its counting scripts and their output are beside it.
+
 ## Checking the links
 
 ```sh
