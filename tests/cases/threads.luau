@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from threads.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
@@ -6,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 149 1 150 3 151 4 152 3 153 7 154 8 155 9 157 12 158 13 160 16 161 17 163 20 164 21 166 20 173 24 174 25 175 26 176 27 178 29 180 24 187 0", {"threads.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 151 1 152 3 153 4 154 3 155 7 156 8 157 9 159 12 160 13 162 16 163 17 165 20 166 21 168 20 175 24 176 25 177 26 178 27 180 29 182 24 189 0", {"threads.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

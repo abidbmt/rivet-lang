@@ -992,6 +992,134 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
 
+2026-12-14  Step 7 grows Beacons in place, in examples/beacons
+  before:  examples/beacons: game 8, about 1,000 lines in eight files: one blaster, a dash, one beacon a side
+  after:   examples/beacons: the whole game, about 2,450 lines in eleven files: four weapons, four abilities, relays, turrets, a lobby with picks and ready, a board, results, a shop and a Robux coin pack
+  why:     the plan says "game 8, Beacons, grown into" the team game, and step 13 rewrites every game on Rivet's framework: one game grown is one game to rewrite, where a copy beside it would be two. Game 8's forms are all still used here, and its tests and real-Roblox checks grew with it.
+  undo:    easy: game 8 is in git history (PR 22)
+
+2026-12-14  `@product(id)`: a developer product is a server remote, given exactly once in the player's save
+  before:  MarketplaceService.ProcessReceipt = function(info)
+               local player = Players:GetPlayerByUserId(info.PlayerId)
+               if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               local profile = waitForProfile(player)                      -- by hand, or ProfileStore
+               if profile.Data.receipts[info.PurchaseId] then ... end      -- by hand
+               profile.Data.coins += 250
+               profile.Data.receipts[info.PurchaseId] = true
+               if not saveNow(profile) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               return Enum.ProductPurchaseDecision.PurchaseGranted
+           end
+           MarketplaceService:PromptProductPurchase(Players.LocalPlayer, 3485522871)
+  after:   @product(3485522871)
+           pub server remote fn coin_pack(player: Player, fighter: Fighter) {
+               fighter.coins += PACK_COINS
+           }
+           coin_pack()        -- on a client: Roblox's purchase prompt
+  why:     plan step 7's "a test purchase gives its item exactly once", and pain 21's "a mistake loses progress". Roblox's own guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing, read 2026-12-14) lists the steps: wait for the player's data, check the purchase id, grant, record the id, save, and say PurchaseGranted only after the save. Every one is something a game can forget. Rivet already holds a session-locked save for each player, so the runtime does all of them: the last 100 purchase ids live in the save beside the fields (`rivet_receipts`), a purchase found there is not given again, and the save is written at once, with `PurchaseGranted` only once it went through. A purchase made outside the game (possible since 22 September 2026) waits up to 60 s for the player's save to load. The form is a `server remote fn` because the client calls it and the server runs it, as any remote, with Robux paid between; its second value is the saved struct that records it, so the checker knows which save to write. Its lines can't wait, so nothing happens between the grant and the save. `@limit` is an error on it. Not built: game passes (no game has needed one), and creating the product from the id-less form: the Open Cloud key has no developer-product scope, so the id is written by hand. A refund reaches only an Open Cloud webhook, never the game.
+  undo:    medium: check.rs product, product_signature; runtime.rs SAVED ProcessReceipt; luau.rs products
+
+2026-12-14  A map has `clear()`
+  before:  for player in Players.GetPlayers() {
+               picks.remove(player)
+           }
+  after:   picks.clear()
+  why:     the whole game starts each match afresh: sides, picks, ready, tallies, shields, cooldowns. A list had `clear()`; a map didn't. Luau's `table.clear`.
+  undo:    easy: check.rs map methods
+
+2026-12-14  Every shot is the server's; each client draws its own copy from two lists a frame
+  before:  -- game 8: each orb a server Part, moved every frame, its CFrame sent to every client by Roblox
+  after:   shots_flew.all(flew)      -- once a frame: the shots that left, id, weapon, side, where and how fast
+           shots_landed.all(landed)  -- and those that landed
+  why:     plan step 7's "many projectiles". A server Part per shot costs a replicated property change per shot per frame. A list of structs on the server, which Rivet keeps one list per field, decides every hit; clients move their own Parts with the same `fly` and `fall` the server uses (rules.rivet), so they agree without sending positions. On real Roblox, twenty players firing every weapon sent 509 shots in ten seconds, up to 64 in flight, with the server at 60 frames a second and no handler past 4 ms. This is game code, not a language form: no new form was needed.
+  undo:    easy: shots.rivet
+
+2026-12-14  A function that makes Instances from a list it is given doesn't follow that list
+  before:  client fn side_list(list: [Row], side: Side) -> Frame { Frame { for row in rows_of(list, side) { ... } } }
+           side_list(results.rows, .Red)     -- the rows stayed as they were when the screen was made
+  after:   client fn result_list(side: Side) -> Frame { Frame { for row in rows_of(results.rows, side) { ... } } }
+  why:     found by the whole game's check: a `for` in a function's block follows what it reads, and a parameter is read once, when the function is called. Following a value passed in would mean following every caller's value, which the screen check doesn't do yet. Written down here so a later game decides it with code; the game reads the `client var` inside the function.
+  undo:    nothing to undo: no form changed
+
+2026-12-14  Every module starts with --!nocheck and --!nolint
+  before:  --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  after:   --!nocheck
+           --!nolint
+           --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  why:     Studio checks every script with no `--!` line in nonstrict mode with the new solver (live for everyone since 2025-11-20, platform/sweep/luau-language.md), and lints it. On Rivet's output `luau-analyze` 0.750 gave one false type error (tests/cases/results.luau, `string.len(text)` after `if text == "" then return ... end`) and 73 lint warnings, all about Luau the owner never wrote. Rivet's checker has already checked the program; Studio's red lines on its output only mislead. Writing Luau types that pass instead would also feed native code, but is a larger job for later, with a speed number. `--!optimize 2` still applies when third. `tests/cases.rs` runs `luau-analyze` over every Luau written, at every level, and it must print nothing.
+  undo:    easy: luau.rs, two lines
+
+2026-12-14  A test can wait: it runs on a clock of its own, which its waits move
+  before:  test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30)
+           }
+           -- error: this test reaches `task.wait` ...: tests run off Roblox, without its services, Instances or waits
+  after:   test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30.5)
+               expect(seconds_left == 30)
+               await task.wait(30)
+               expect(phase == .Over)
+           }
+           ok    a round ends when its time runs out        -- 60 s of game time, 53 ms for all 7 tests of the case
+  why:     pains 28 and 31. Round timers, cooldowns and `after` are game logic, and were the part tests couldn't reach. The tests' module gets a scheduler (runtime.rs TESTS, about 80 lines of Luau): frames of 1/60 s, `task.wait`/`delay`/`spawn`/`defer`/`cancel` on it, `os.clock` and `os.time` reading it; a wait jumps the clock to the next thread due, so a test waits no real time and runs the same every time. Lute 1.0 also has `task`, but its `task.wait` is a libuv timer on the wall clock (lute/task/src/task.cpp at 6de7175, 2026-12-13), so a test of a 60-second round would take 60 seconds, and it would be a second runtime to install beside Luau. A wait resumes on the first frame at or past its time and never on the frame it began, as Roblox's does; threads due on one frame run in the order they began to wait. A stop in any thread fails the test, naming the thread as stops on Roblox do; a wait nothing can end, or past a day of game time, fails it too. `on` handlers stay out: their events are Roblox's.
+  undo:    easy: runtime.rs TESTS, TEST_RUNNER; tests.rs OFF_ROBLOX, Walk
+
+2026-12-14  `rivet test --coverage` lists the Rivet lines no test ran
+  before:  $ rivet test examples/beacons
+           17 tests: 17 passed, 0 failed
+  after:   $ rivet test examples/beacons --coverage
+           17 tests: 17 passed, 0 failed
+           coverage: 105 of 166 lines ran
+             rules.rivet:57-59  match side {
+             shots.rivet:60     if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+             shots.rivet:195    shots.len()
+  why:     pain 28: a passing run says nothing about what it left untested. Luau's own `luau --coverage` (since 0.507) counts each Luau line; the line map turns them into Rivet lines, and a Rivet line ran when any Luau written for it did. The count is over every function a test could call, not only those tests do call, so a function nobody tests shows as not run rather than vanishing: with coverage on, the tests' module also holds each function that needs nothing from Roblox and takes no Instance. The tests' own lines are left out. Lines in a row are one entry, shown with the first one's text. The count is at the level given: at -O0 the lines the optimizer folds away, such as a constant `let`, count too (beacons: 110 of 171 at -O0, 105 of 166 at -O1), and the lines listed as not run are the same at both for all four games with tests.
+  undo:    easy: tests.rs run_counting, testable, coverage_report
+
+2026-12-14  `rivet profile` names a profile's functions and threads in Rivet
+  before:  the Script Profiler's export names the Luau:
+             {"Source":"ServerScriptService.Rivet.main","Line":1019,"TotalDuration":10000}
+             {"Source":"ServerScriptService.Rivet.main","Name":"step","Line":773,"TotalDuration":8000}
+  after:   $ rivet profile examples/wave-defense wave-defense.json
+              all   self
+            83.3%  16.7%  the `on` at main.rivet:356
+            66.7%  66.7%  step, main.rivet:182
+            8.3%   8.3%  the remote `build`
+  why:     pain 39, with 38. Roblox's profilers sample Luau, and a Rivet game's Luau has the handler as an anonymous function at a Luau line. The writer now notes where each function and thread starts (`Luau::functions`), and `rivet profile` reads Studio's Script Profiler export (JSON, read from Roblox's docs, 2026-12-14) or `luau --profile`'s dump and prints each in Rivet's names, with its time in all and by itself, Luau's collector on a line of its own. With no dump, it runs the program off Roblox under `luau --profile`: the 50,000-enemy step shows `step, main.rivet:65` at 94%. The MicroProfiler already shows each thread that can't wait by the same name (2026-12-14, game 11); on Roblox 0.750.0.7502040 a `profilebegin`/`profileend` pair costs 0.045 µs (middle of 9 runs of 200,000, through Open Cloud), a millionth of game 2's 3.4 ms step, so the labels stay in every build. A profile on real Roblox can't be taken here: `ScriptProfilerService:ServerStart` in an Open Cloud task stops with "lacking capability Plugin", so the owner's export from Studio is the check on Roblox; the reader is tested on the export's documented form with game 2's Luau. Not labelled: functions, since one called in a loop of 50,000 would pay 2 ms a frame and the Script Profiler already samples them by name and line; threads that may wait, since a label can't stay open across a wait; memory categories (`debug.setmemorycategory`), left until a game needs LuauHeap to split its memory.
+  undo:    easy: profile.rs; luau.rs named, name_thread; main.rs profile
+
+2026-12-14  A tag struct's field may hold an Instance, read as optional, and `await` waits for it
+  before:  pub tag struct Rock: BasePart { ...  zone: int = 1 }
+           pub tag struct Gate: BasePart { ...  zone: int = 2 }
+           pub fn open(zone: int) -> bool {        -- every gate looked at, matched by a number kept equal by hand
+               for gate in Gate {
+                   if gate.zone == zone and gate.paid < gate.cost {
+                       return false
+                   }
+               }
+               true
+           }
+  after:   pub tag struct Rock: BasePart { ...  zone: int = 1  behind: Gate? }
+           Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: iron)
+           pub fn shut_by(rock: Rock) -> Gate? {
+               let gate = rock.behind ?? return nil
+               if gate.paid < gate.cost { gate } else { nil }
+           }
+           let vein = await rock.vein ?? return   -- on a client, waits until it has streamed in
+  why:     pains 26 and 19. Attributes hold Instances since 2026-07-23, as an InstanceHandle that every client gets and Studio's attribute pane picks (platform/roblox.md), so two tagged things link directly instead of through a name or a number. The field must be optional, since the Instance may be destroyed or not streamed in yet, and the checker then makes every read deal with `nil` (pain 1); `owner: Player` is an error that says `owner: Player?`. A read is `GetAttribute`, `Get()`, then the class (and the tag, for a tag struct) and `Parent ~= nil`. That last test is there because, seen on Roblox, a destroyed Instance stays in the handle on the server with its Parent nil: without it the server would read a destroyed gate as there while a client reads nothing. `await rock.vein` is `Wait()`: a read that can wait is marked as a call that can wait is, and `await` on a field that holds no Instance is an error. Checked on real Roblox, 2026-12-14 (tests/roblox/run.py quarry, 44 checks): every rock past a gate holds it, the server names it when it turns a strike away, the client's label names it, and once the Crystal Gate is destroyed both sides read nil. The read of every tag library for pain 26 still waits for the research thread, as for tag structs themselves.
+           Left out: a property that reads such a field follows the field, not the Instance being destroyed or streaming in, since Roblox's attribute signal fires for neither; and `await` waits as `Wait()` does, which on a client may not end for an Instance the server destroyed (Open Cloud runs no client to check it).
+  undo:    easy: check.rs tag_fields, attributable; luau.rs attr_reader; waits.rs AttrWait
+
+2026-12-14  Tag structs stay on tag signals and GetTagged: Collections are twice as slow where a tag comes or goes, and late
+  before:  rivet_tag_signal("Rock", "BasePart", true):Connect(f)      -- GetInstanceAddedSignal, those tagged already first
+           rivet_tagged("Rock", "BasePart")                           -- GetTagged, each tested with IsA
+  after:   -- the same: CollectionService:CreateCollection("BasePart.Rock", game) was timed and left out
+  why:     pains 26 and 18; the brief was to move `on Rock.added`, `Rock.removed` and `for rock in Rock` onto Collections if that is no slower on Roblox and the runtime gets shorter. On Roblox 0.750, 10,000 parts, middle of nine (bench/tags): adding takes 17.3 ms on tag signals and 37.7 on a Collection, starting with all of them tagged 26.5 and 36.8, removing 13.8 and 29.8, and a loop's Collection alone makes every AddTag twice as slow (7.7 and 17.0). A loop is faster on a Collection (3.3 and 1.4; 7.2 and 2.6 reading a field each), but a Collection takes in a tagged Instance only at the next resumption point, so `Rock.add(part)` then `for rock in Rock` would miss it, and `on Rock.added` runs for those tagged already a resumption point later: game 11 on Collections passed 42 of its 44 checks on real Roblox, the two that failed being labels not yet there. Loops alone on Collections would need a list of Rivet's own additions beside each to stay right, and still slow every tag change, so the runtime would grow, not shrink.
+  undo:    easy: runtime.rs TAGS; bench/tags times both ways
+
 2026-12-14  Structs and enums take type parameters, as functions do (planned)
   before:  struct Request {
                done: fn(Outcome)        -- one struct per type a queue holds, or none checked

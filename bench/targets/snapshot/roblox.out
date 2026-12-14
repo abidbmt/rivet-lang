@@ -1,0 +1,74 @@
+snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+voidsentry2 on Roblox:  nil with 'Connect'
+    Stack Begin
+    Script 'TaskScript', Line 2947
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 229
+    Script 'TaskScript', Line 654
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 10235
+    Script 'TaskScript', Line 10310
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:2947: attempt to index nil with 'Connect'
+
+voidsentry2 on Roblox:  nil with 'Connect'
+    Stack Begin
+    Script 'TaskScript', Line 2947
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 229
+    Script 'TaskScript', Line 654
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 10235
+    Script 'TaskScript', Line 10310
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:2947: attempt to index nil with 'Connect'
+
+voidsentry2 on Roblox:  nil with 'Connect'
+    Stack Begin
+    Script 'TaskScript', Line 2947
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 229
+    Script 'TaskScript', Line 654
+    Script 'TaskScript', Line 229 - function req
+    Script 'TaskScript', Line 10235
+    Script 'TaskScript', Line 10310
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:2947: attempt to index nil with 'Connect'
+
+== on Roblox 0.750, Luau execution tasks
+rivet                        83.626 us a snapshot   (3 runs: 81.658, 83.626, 87.455)
+blink                        43.917 us a snapshot   (3 runs: 40.827, 44.309, 43.917)
+netray                       47.996 us a snapshot   (3 runs: 48.06, 47.298, 47.996)
+pact                         53.220 us a snapshot   (3 runs: 52.175, 63.698, 53.22)
+satset                       43.511 us a snapshot   (3 runs: 43.511, 43.903, 41.036)
+target                       21.357 us a snapshot   (3 runs: 20.325, 21.357, 21.395)
+voidsentry                  111.855 us a snapshot   (3 runs: 111.855, 100.358, 115.68)
+voidsentry-ultimate          51.072 us a snapshot   (3 runs: 47.161, 53.333, 51.072)
+voidsentry2              failed
+rivet --!native              85.701 us a snapshot   (3 runs: 82.456, 85.701, 91.498)
+target --!native             21.438 us a snapshot   (3 runs: 21.438, 21.55, 20.814)
+rivet                         2.069 us a cast   (3 runs: 1.927, 2.069, 2.146)
+blink                         2.450 us a cast   (3 runs: 2.345, 2.577, 2.45)
+netray                        2.390 us a cast   (3 runs: 2.245, 2.394, 2.39)
+pact                          2.233 us a cast   (3 runs: 1.987, 2.251, 2.233)
+satset                        2.526 us a cast   (3 runs: 2.56, 2.526, 2.499)
+target                        1.539 us a cast   (3 runs: 1.539, 1.929, 1.505)
+voidsentry                    3.425 us a cast   (3 runs: 3.47, 3.101, 3.425)
+voidsentry-ultimate           2.177 us a cast   (3 runs: 2.076, 2.245, 2.177)
+voidsentry2              failed
+rivet --!native               2.070 us a cast   (3 runs: 1.934, 2.07, 2.071)
+target --!native              1.666 us a cast   (3 runs: 1.666, 1.977, 1.526)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 7011, cast 32
+blink                    show 1617 (1058), cast 32
+netray                   show 1614 (1057), cast 30
+pact                     show 1614 (1058), cast 29
+satset                   show 1620 (1037), cast 29
+target                   show 1612 (1055), cast 29
+voidsentry               show 1614 (1059), cast 29
+voidsentry-ultimate      show 1614 (1058), cast 29
+rivet --!native          show 7011, cast 32
+target --!native         show 1612 (1055), cast 29

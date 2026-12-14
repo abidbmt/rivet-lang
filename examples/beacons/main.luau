@@ -1,11 +1,14 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+local rivet_top = {}
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 828 16 829 17 830 18 831 17 832 19 833 17 834 16 835 23 836 24 837 25 838 24 839 26 840 24 841 23 842 31 843 32 844 31 845 36 846 37 847 38 848 39 850 41 851 42 854 41 855 46 856 47 857 46 858 51 859 52 860 53 861 54 863 56 864 54 865 60 866 61 867 60 868 64 869 65 870 64 871 69 872 70 873 71 875 73 876 74 878 76 879 74 880 79 881 80 882 79 883 147 884 148 885 149 886 150 887 151 888 152 889 153 890 154 891 156 892 157 893 158 894 157 895 159 896 157 897 156 898 164 899 165 900 166 901 167 902 168 903 169 904 170 905 171 906 172 907 173 908 174 909 175 910 177 911 178 914 185 915 188 916 189 917 190 918 191 919 194 920 196 921 197 922 198 923 197 924 199 925 197 926 196 927 203 928 204 929 205 930 204 931 206 932 204 933 203 934 210 935 211 936 212 937 211 938 213 939 211 940 210 941 217 942 218 943 219 946 220 950 224 951 225 952 226 953 225 954 227 955 225 956 224 957 231 958 232 959 233 960 234 961 235 964 238 965 235 966 241 967 242 969 245 974 246 979 248 980 249 981 250 982 249 983 251 984 249 985 248 986 255 987 256 988 257 989 258 990 259 991 260 992 261 993 262 994 263 995 264 999 265 1000 267 1001 268 1011 269 1016 270 1018 271 1022 272 1023 273 1024 274 1025 275 1026 276 1027 277 1028 270 1031 269 1033 257 1035 283 1036 284 1037 285 1039 286 1040 287 1041 288 1042 289 1043 290 1044 291 1045 292 1046 293 1047 285 1048 295 1050 296 1051 297 1052 298 1053 299 1054 300 1055 301 1056 302 1057 303 1058 295 1059 305 1061 309 1062 310 1064 311 1065 312 1066 313 1067 314 1068 315 1069 316 1070 317 1071 310 1072 319 1073 320 1074 321 1075 322 1077 323 1078 324 1079 325 1080 326 1081 327 1082 328 1083 329 1084 322 1086 332 1087 333 1088 334 1090 335 1091 336 1092 337 1093 338 1094 339 1095 340 1096 341 1097 334 1098 343 1100 344 1101 345 1102 346 1103 347 1104 348 1105 349 1106 343 1108 354 1109 355 1113 356 1115 360 1116 361 1118 362 1120 363 1121 364 1122 365 1123 366 1124 367 1125 368 1126 369 1129 374 1130 375 1131 376 1134 381 1135 382 1136 383 1137 384 1140 411 1141 412 1142 411 1143 416 1144 418 1148 419 1149 420 1150 421 1151 422 1153 424 1154 425 1156 426 1157 427 1159 429 1161 430 1163 431 1165 417 1172 434 1173 435 1176 436 1185 437 1195 435 1197 462 1198 470 1199 472 1200 473 1202 476 1203 477 1205 478 1207 480 1208 481 1209 482 1210 481 1211 485 1212 486 1216 487 1223 488 1224 489 1226 491 1227 489 1228 494 1229 495 1233 496 1234 495 1235 500 1236 502 1240 503 1244 504 1248 505 1249 506 1250 507 1251 508 1253 510 1254 511 1255 512 1257 514 1258 515 1259 516 1260 517 1261 519 1262 520 1263 521 1264 522 1265 523 1266 524 1267 525 1268 526 1269 527 1270 528 1271 517 1273 501 1283 548 1284 550 1285 551 1287 553 1291 554 1292 555 1293 556 1294 557 1296 559 1297 560 1298 561 1299 562 1300 563 1302 549 1309 567 1310 568 1314 569 1315 570 1316 571 1317 572 1319 574 1320 575 1322 576 1324 578 1328 579 1331 580 1333 581 1335 584 1336 585 1337 586 1338 587 1339 588 1340 589 1342 591 1343 592 1344 593 1346 595 1350 596 1351 597 1352 598 1355 601 1356 598 1357 604 1358 605 1359 606 1360 607 1361 608 1362 609 1363 610 1364 611 1366 613 1368 615 1369 616 1372 619 1386 622 1387 623 1388 624 1390 626 1392 629 1393 630 1394 629 1395 669 1396 670 1397 671 1398 673 1399 674 1400 673 1401 685 1402 686 1403 685 1404 690 1405 691 1406 692 1407 693 1408 694 1412 695 1416 696 1417 697 1419 698 1420 699 1424 701 1425 708 1428 712 1429 713 1430 714 1431 715 1432 716 1434 718 1435 719 1436 720 1437 721 1440 722 1441 723 1443 725 1444 726 1445 727 1446 728 1450 730 1451 731 1452 732 1453 733 1454 734 1455 735 1456 736 1458 739 1459 740 1460 741 1461 742 1462 743 1463 744 1465 746 1466 747 1467 748 1468 749 1470 751 1473 756 1474 758 1475 759 1476 760 1477 761 1478 762 1479 763 1480 764 1484 769 1485 770 1487 1004 1488 1006 1489 1007 1491 0", {"rules.rivet", 0, "look.rivet", 144, "arena.rivet", 180, "fighter.rivet", 386, "orbs.rivet", 439, "round.rivet", 631, "screen.rivet", 771, "main.rivet", 1000}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1091 41 1092 42 1093 41 1094 45 1095 46 1096 45 1097 49 1098 50 1099 51 1100 50 1101 52 1102 50 1103 49 1104 56 1105 57 1106 58 1107 57 1108 59 1109 57 1110 56 1111 63 1112 64 1113 65 1114 64 1115 66 1116 64 1117 67 1118 64 1119 68 1120 64 1121 63 1122 72 1123 73 1124 74 1125 73 1126 75 1127 73 1128 76 1129 73 1130 77 1131 73 1132 72 1133 95 1134 96 1135 97 1136 96 1137 98 1138 96 1139 99 1140 96 1141 100 1142 96 1143 95 1144 104 1145 105 1146 106 1147 105 1148 107 1149 105 1150 108 1151 105 1152 109 1153 105 1154 104 1155 113 1156 114 1157 115 1158 114 1159 116 1160 114 1161 117 1162 114 1163 118 1164 114 1165 113 1166 124 1167 125 1168 126 1169 127 1171 128 1172 129 1176 131 1177 132 1180 131 1181 136 1182 137 1183 138 1185 140 1188 138 1189 144 1190 145 1191 144 1192 149 1193 150 1194 151 1195 152 1196 153 1200 157 1201 158 1202 157 1203 161 1204 162 1205 161 1206 166 1207 167 1208 168 1210 169 1211 170 1212 171 1213 172 1214 171 1215 182 1216 183 1217 182 1218 196 1219 197 1223 201 1224 202 1225 203 1227 205 1228 206 1229 207 1232 210 1233 207 1234 214 1235 215 1236 216 1238 218 1239 219 1241 221 1242 219 1243 225 1244 226 1245 227 1246 226 1247 228 1248 226 1249 229 1250 226 1251 230 1252 226 1253 225 1254 234 1255 235 1256 236 1257 235 1258 237 1259 235 1260 238 1261 235 1262 239 1263 235 1264 234 1265 243 1266 244 1267 245 1268 244 1269 246 1270 244 1271 247 1272 244 1273 248 1274 244 1275 243 1276 253 1277 254 1280 253 1281 257 1282 258 1283 257 1284 262 1285 263 1286 264 1288 266 1289 267 1291 269 1292 267 1293 272 1294 273 1295 272 1296 283 1297 284 1298 283 1299 287 1300 288 1301 289 1302 288 1303 415 1304 416 1305 417 1306 418 1307 419 1308 420 1309 421 1310 422 1311 423 1312 424 1313 426 1314 427 1315 428 1316 427 1317 429 1318 427 1319 426 1320 433 1321 434 1322 433 1323 438 1324 439 1325 440 1326 439 1327 441 1328 439 1329 442 1330 439 1331 443 1332 439 1333 438 1334 447 1335 448 1336 449 1337 448 1338 450 1339 448 1340 451 1341 448 1342 452 1343 448 1344 447 1345 460 1346 482 1347 484 1348 485 1350 488 1355 489 1360 491 1361 492 1362 493 1363 492 1364 494 1365 492 1366 491 1367 498 1368 499 1369 498 1370 502 1371 503 1372 502 1373 506 1374 507 1375 508 1376 509 1377 510 1380 513 1381 510 1382 516 1383 517 1384 518 1385 519 1388 522 1389 519 1390 525 1391 526 1403 525 1404 529 1405 530 1406 531 1407 532 1408 533 1411 536 1412 533 1413 540 1414 541 1415 542 1417 543 1418 544 1419 545 1420 546 1421 547 1422 548 1423 549 1427 550 1428 551 1429 552 1430 553 1431 542 1432 555 1443 558 1444 559 1457 560 1459 563 1460 564 1461 565 1462 566 1463 567 1464 568 1465 569 1466 570 1467 571 1468 572 1469 573 1470 575 1472 578 1473 579 1474 580 1475 581 1476 582 1477 583 1478 584 1479 585 1480 586 1481 588 1483 591 1484 592 1486 593 1487 594 1488 595 1489 596 1490 597 1491 598 1492 599 1493 600 1494 592 1495 602 1497 603 1498 604 1499 605 1500 606 1501 607 1502 608 1503 609 1504 610 1505 611 1506 602 1507 613 1508 614 1509 615 1511 619 1512 620 1513 621 1515 622 1516 623 1517 624 1518 625 1519 626 1520 627 1521 628 1522 621 1523 630 1524 631 1526 632 1527 633 1528 634 1529 635 1530 636 1531 637 1532 638 1533 631 1535 641 1536 642 1537 643 1538 644 1539 645 1540 646 1541 647 1542 648 1543 649 1544 651 1545 652 1548 653 1550 654 1551 655 1552 656 1553 657 1554 658 1555 659 1556 660 1557 661 1558 653 1561 652 1563 643 1564 665 1566 666 1567 667 1568 668 1569 669 1570 670 1571 671 1572 672 1573 665 1575 677 1576 678 1577 679 1579 681 1580 682 1581 683 1582 684 1585 689 1586 690 1590 691 1592 695 1593 696 1594 697 1595 698 1596 699 1599 735 1600 737 1604 738 1605 739 1607 740 1608 741 1609 742 1611 744 1612 745 1614 746 1615 747 1617 749 1619 750 1621 751 1622 752 1624 754 1625 755 1627 756 1628 757 1630 759 1632 760 1634 761 1636 762 1638 736 1648 765 1649 767 1653 768 1654 769 1655 770 1657 771 1658 772 1660 774 1661 775 1663 776 1664 777 1666 779 1668 780 1670 781 1672 782 1674 766 1684 786 1685 788 1689 789 1690 790 1691 791 1693 793 1696 787 1706 797 1707 799 1709 800 1711 801 1713 804 1714 805 1717 806 1726 807 1736 805 1738 822 1739 823 1740 824 1741 825 1742 827 1743 828 1745 829 1747 831 1748 832 1749 833 1750 832 1751 866 1752 867 1756 868 1763 869 1764 870 1766 872 1767 870 1768 875 1769 876 1773 877 1774 876 1775 881 1776 883 1777 884 1778 885 1780 889 1781 890 1782 891 1783 892 1784 893 1786 895 1790 896 1791 897 1794 900 1795 897 1796 904 1797 905 1801 906 1802 907 1803 908 1804 909 1806 910 1808 912 1809 913 1811 915 1812 916 1814 917 1817 919 1818 920 1820 921 1822 923 1826 924 1827 925 1828 926 1832 927 1835 928 1837 929 1839 932 1840 933 1841 934 1843 936 1844 937 1845 938 1847 939 1849 941 1851 944 1852 945 1853 946 1855 948 1856 949 1857 950 1859 951 1861 953 1862 954 1863 955 1865 957 1867 961 1868 962 1869 963 1870 964 1871 965 1872 966 1874 1006 1875 1007 1876 1008 1877 1009 1878 1010 1879 1012 1880 1013 1881 1014 1882 1015 1886 1020 1887 1021 1888 1022 1889 1023 1891 1026 1892 1027 1893 1026 1894 1030 1895 1031 1896 1030 1897 1035 1898 1036 1899 1037 1900 1038 1903 1039 1904 1040 1905 1041 1906 1042 1907 1043 1908 1044 1912 1048 1913 1049 1914 1050 1915 1051 1916 1052 1920 1056 1921 1057 1922 1058 1923 1059 1924 1060 1928 1064 1929 1065 1930 1066 1932 1068 1936 1069 1937 1070 1938 1071 1942 1076 1943 1077 1944 1078 1945 1079 1946 1080 1948 1082 1950 1086 1951 1087 1952 1088 1953 1089 1956 1090 1957 1091 1958 1092 1959 1093 1961 1095 1962 1096 1965 1099 1966 1100 1967 1101 1968 1102 1970 1104 1971 1105 1974 1108 1975 1109 1976 1110 1977 1111 1979 1113 1980 1114 1983 1117 1984 1118 1985 1119 1987 1121 1991 1122 1992 1123 1993 1124 1994 1125 1996 1127 1997 1128 1998 1129 1999 1130 2001 1132 2005 1138 2006 1139 2007 1140 2008 1141 2010 1142 2011 1143 2012 1144 2013 1145 2015 1147 2018 1150 2031 1151 2032 1152 2033 1153 2035 1155 2036 1156 2037 1157 2040 1161 2041 1162 2042 1161 2043 1165 2044 1166 2045 1167 2047 1169 2048 1170 2049 1171 2050 1172 2053 1262 2054 1263 2055 1265 2056 1266 2058 1269 2059 1270 2061 1271 2063 1273 2064 1274 2065 1275 2066 1274 2067 1278 2068 1279 2070 1320 2071 1322 2072 1323 2074 1325 2078 1326 2082 1327 2086 1328 2087 1329 2091 1330 2092 1331 2093 1332 2094 1333 2095 1334 2097 1336 2098 1337 2099 1338 2101 1340 2103 1341 2104 1342 2105 1343 2106 1344 2107 1345 2109 1347 2113 1348 2116 1321 2126 1353 2127 1355 2128 1356 2130 1358 2134 1359 2138 1360 2142 1361 2143 1362 2144 1363 2146 1365 2147 1366 2148 1367 2149 1368 2151 1370 2152 1371 2153 1372 2154 1373 2156 1374 2158 1375 2160 1376 2163 1354 2170 1380 2171 1381 2172 1382 2173 1383 2175 1387 2176 1388 2177 1389 2178 1390 2179 1391 2180 1392 2181 1393 2182 1394 2183 1395 2184 1396 2185 1397 2186 1398 2187 1399 2188 1400 2189 1402 2195 1403 2196 1404 2199 1409 2200 1410 2201 1411 2202 1412 2204 1414 2208 1415 2212 1416 2213 1417 2216 1420 2218 1424 2219 1425 2220 1426 2221 1427 2222 1428 2223 1429 2224 1430 2225 1431 2226 1432 2227 1433 2228 1435 2229 1436 2231 1437 2232 1438 2233 1439 2234 1440 2235 1441 2236 1442 2237 1443 2238 1444 2239 1436 2242 1427 2243 1447 2244 1448 2245 1449 2246 1450 2247 1451 2248 1452 2249 1453 2253 1454 2254 1455 2256 1457 2259 1462 2260 1463 2261 1464 2262 1465 2263 1466 2264 1467 2266 1469 2270 1470 2271 1471 2272 1472 2273 1473 2276 1476 2277 1473 2278 1479 2279 1480 2280 1481 2283 1561 2284 1562 2285 1564 2286 1565 2287 1566 2289 1574 2290 1576 2291 1577 2293 1579 2294 1580 2296 1575 2306 1583 2307 1585 2308 1586 2310 1588 2311 1589 2313 1584 2320 1592 2321 1594 2322 1595 2324 1597 2325 1598 2327 1593 2337 1601 2338 1602 2339 1603 2340 1605 2341 1606 2342 1607 2343 1608 2344 1609 2347 1612 2348 1609 2349 1615 2350 1616 2351 1617 2352 1618 2353 1619 2356 1622 2357 1619 2358 1625 2359 1626 2360 1625 2361 1638 2362 1639 2363 1638 2364 1644 2365 1645 2366 1646 2367 1647 2371 1648 2372 1649 2374 1651 2375 1649 2376 1654 2377 1655 2378 1656 2379 1657 2380 1658 2381 1659 2382 1660 2383 1661 2386 1664 2387 1661 2388 1668 2389 1669 2390 1670 2391 1671 2392 1672 2393 1673 2394 1674 2395 1675 2396 1676 2399 1680 2400 1681 2401 1682 2402 1683 2403 1684 2404 1685 2405 1686 2406 1687 2410 1688 2414 1689 2415 1690 2417 1691 2418 1692 2422 1694 2425 1696 2426 1703 2429 1707 2430 1708 2431 1709 2432 1710 2433 1711 2434 1712 2435 1713 2436 1714 2437 1715 2438 1716 2439 1717 2442 1718 2443 1719 2445 1721 2446 1722 2447 1723 2448 1724 2452 1726 2453 1727 2454 1728 2455 1729 2456 1730 2457 1731 2458 1732 2459 1733 2460 1734 2462 1737 2463 1738 2464 1739 2465 1740 2466 1741 2467 1742 2469 1744 2470 1745 2471 1746 2472 1747 2473 1748 2474 1749 2475 1750 2477 1752 2478 1753 2479 1754 2482 1757 2483 1758 2487 1765 2488 1767 2489 1768 2490 1769 2491 1770 2492 1771 2493 1772 2494 1773 2496 1775 2497 1776 2498 1777 2502 1782 2503 1783 2504 1784 2506 2441 2507 2443 2508 2444 2510 0", {"rules.rivet", 0, "look.rivet", 412, "arena.rivet", 454, "fighter.rivet", 701, "combat.rivet", 809, "shots.rivet", 967, "weapons.rivet", 1248, "round.rivet", 1483, "shop.rivet", 1785, "screen.rivet", 1959, "main.rivet", 2437}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -278,8 +281,17 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end
 local rivet_shows = {
-	rivet_set(), -- red_beacon
-	rivet_set(), -- blue_beacon
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
+	false,
 	false,
 	false,
 	false,
@@ -289,30 +301,203 @@ local rivet_shows = {
 	rivet_set(), -- Fighter.kills
 	false,
 	rivet_set(), -- Fighter.wins
+	false,
+	false,
+	rivet_set(), -- Beacon.hp
+	rivet_set(), -- Relay.side
+	rivet_set(), -- Relay.hp
 }
+local rivet_tags = game:GetService("CollectionService")
+local function rivet_tag(i: Instance, tag: string, ...: any): any
+	for k = 1, select("#", ...), 2 do
+		local name, value = select(k, ...)
+		i:SetAttribute(name, value)
+	end
+	i:AddTag(tag)
+	return i
+end
+local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
+		return i
+	end
+	return nil
+end
+local function rivet_tagged(tag: string, class: string): { any }
+	local out = {}
+	for _, i in rivet_tags:GetTagged(tag) do
+		if i:IsA(class) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+local function rivet_tag_signal(tag: string, class: string, added: boolean)
+	return {
+		Connect = function(_, f)
+			if not added then
+				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+					if i:IsA(class) then
+						f(i)
+					end
+				end)
+			end
+			local seen = setmetatable({}, { __mode = "k" })
+			local function run(i)
+				if i:IsA(class) and not seen[i] then
+					seen[i] = true
+					f(i)
+				end
+			end
+			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				seen[i] = nil
+			end)
+			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			for _, i in rivet_tags:GetTagged(tag) do
+				task.spawn(run, i)
+			end
+			return {
+				Disconnect = function()
+					came:Disconnect()
+					gone:Disconnect()
+				end,
+			}
+		end,
+	}
+end
+local function rivet_watch_tag(tag: string, class: string, attribute: string?, set: any)
+	local seen = setmetatable({}, { __mode = "k" })
+	local function watch(i: Instance)
+		if not i:IsA(class) then
+			return
+		end
+		if attribute == nil then
+			rivet_show(set)
+		elseif not seen[i] then
+			seen[i] = true
+			i:GetAttributeChangedSignal(attribute):Connect(function()
+				rivet_show(set)
+			end)
+		end
+	end
+	rivet_tags:GetInstanceAddedSignal(tag):Connect(watch)
+	if attribute == nil then
+		rivet_tags:GetInstanceRemovedSignal(tag):Connect(watch)
+	else
+		for _, i in rivet_tags:GetTagged(tag) do
+			watch(i)
+		end
+	end
+end
+rivet_watch_tag("Beacon", "BasePart", "hp", rivet_shows[23])
+rivet_watch_tag("Relay", "BasePart", "side", rivet_shows[24])
+rivet_watch_tag("Relay", "BasePart", "hp", rivet_shows[25])
+local function rivet_Beacon_side(i: Instance): any
+	local v = i:GetAttribute("side")
+	if v == "Red" or v == "Blue" then
+		return v
+	end
+	return "Red"
+end
+local function rivet_Beacon_hp(i: Instance): any
+	local v = i:GetAttribute("hp")
+	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
+		return v
+	end
+	return 1000
+end
+local function rivet_Relay_side(i: Instance): any
+	local v = i:GetAttribute("side")
+	if v == "Red" or v == "Blue" then
+		return v
+	end
+	return "Red"
+end
+local function rivet_Relay_hp(i: Instance): any
+	local v = i:GetAttribute("hp")
+	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
+		return v
+	end
+	return 300
+end
+local function rivet_Turret_side(i: Instance): any
+	local v = i:GetAttribute("side")
+	if v == "Red" or v == "Blue" then
+		return v
+	end
+	return "Red"
+end
+local function rivet_Turret_hp(i: Instance): any
+	local v = i:GetAttribute("hp")
+	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
+		return v
+	end
+	return 80
+end
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_buy = Instance.new("RemoteEvent")
-remote_buy.Name = "buy"
-remote_buy.Parent = rivet_remotes
+local remote_buy_weapon = Instance.new("RemoteEvent")
+remote_buy_weapon.Name = "buy_weapon"
+remote_buy_weapon.Parent = rivet_remotes
+local remote_buy_ability = Instance.new("RemoteEvent")
+remote_buy_ability.Name = "buy_ability"
+remote_buy_ability.Parent = rivet_remotes
+local remote_hold = Instance.new("RemoteEvent")
+remote_hold.Name = "hold"
+remote_hold.Parent = rivet_remotes
+local remote_fell = Instance.new("RemoteEvent")
+remote_fell.Name = "fell"
+remote_fell.Parent = rivet_remotes
+local remote_shots_flew = Instance.new("RemoteEvent")
+remote_shots_flew.Name = "shots_flew"
+remote_shots_flew.Parent = rivet_remotes
+local remote_shots_landed = Instance.new("RemoteEvent")
+remote_shots_landed.Name = "shots_landed"
+remote_shots_landed.Parent = rivet_remotes
+local remote_fired = Instance.new("RemoteEvent")
+remote_fired.Name = "fired"
+remote_fired.Parent = rivet_remotes
+local remote_ability_used = Instance.new("RemoteEvent")
+remote_ability_used.Name = "ability_used"
+remote_ability_used.Parent = rivet_remotes
+local remote_ring = Instance.new("RemoteEvent")
+remote_ring.Name = "ring"
+remote_ring.Parent = rivet_remotes
 local remote_fire = Instance.new("RemoteEvent")
 remote_fire.Name = "fire"
 remote_fire.Parent = rivet_remotes
-local remote_dash_cooled = Instance.new("RemoteEvent")
-remote_dash_cooled.Name = "dash_cooled"
-remote_dash_cooled.Parent = rivet_remotes
-local remote_dash = Instance.new("RemoteEvent")
-remote_dash.Name = "dash"
-remote_dash.Parent = rivet_remotes
+local remote_use_ability = Instance.new("RemoteEvent")
+remote_use_ability.Name = "use_ability"
+remote_use_ability.Parent = rivet_remotes
 local remote_show_round = Instance.new("RemoteEvent")
 remote_show_round.Name = "show_round"
 remote_show_round.Parent = rivet_remotes
 local remote_show_side = Instance.new("RemoteEvent")
 remote_show_side.Name = "show_side"
 remote_show_side.Parent = rivet_remotes
+local remote_show_lobby = Instance.new("RemoteEvent")
+remote_show_lobby.Name = "show_lobby"
+remote_show_lobby.Parent = rivet_remotes
+local remote_show_board = Instance.new("RemoteEvent")
+remote_show_board.Name = "show_board"
+remote_show_board.Parent = rivet_remotes
+local remote_show_results = Instance.new("RemoteEvent")
+remote_show_results.Name = "show_results"
+remote_show_results.Parent = rivet_remotes
+local remote_show_pick = Instance.new("RemoteEvent")
+remote_show_pick.Name = "show_pick"
+remote_show_pick.Parent = rivet_remotes
+local remote_pick = Instance.new("RemoteEvent")
+remote_pick.Name = "pick"
+remote_pick.Parent = rivet_remotes
+local remote_pick_any = Instance.new("RemoteEvent")
+remote_pick_any.Name = "pick_any"
+remote_pick_any.Parent = rivet_remotes
+local remote_set_ready = Instance.new("RemoteEvent")
+remote_set_ready.Name = "set_ready"
+remote_set_ready.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local function rivet_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
@@ -337,9 +522,14 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 		return true
 	end
 end
-local remote_buy_limit = rivet_limit(4)
-local remote_fire_limit = rivet_limit(8)
-local remote_dash_limit = rivet_limit(2)
+local remote_buy_weapon_limit = rivet_limit(4)
+local remote_buy_ability_limit = rivet_limit(4)
+local remote_hold_limit = rivet_limit(6)
+local remote_fire_limit = rivet_limit(12)
+local remote_use_ability_limit = rivet_limit(4)
+local remote_pick_limit = rivet_limit(4)
+local remote_pick_any_limit = rivet_limit(4)
+local remote_set_ready_limit = rivet_limit(4)
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -570,7 +760,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		},
 	}
 end
-local function rivet_saved_start(kinds: { any })
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -668,12 +858,15 @@ local function rivet_saved_start(kinds: { any })
 						out[field[4]] = nil
 					end
 				end
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 				if last then
 					meta.rivet_lock = nil
 				end
 				return out, { player.UserId }, meta
 			end)
 		end)
+		session.ok = ok and not lost
 		if lost then
 			session.live = false
 			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
@@ -711,6 +904,16 @@ local function rivet_saved_start(kinds: { any })
 		session.busy = false
 		busy -= 1
 	end
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+		while session.busy do
+			task.wait()
+		end
+		return session.ok and session.live
+	end
 	local function load(saved, player)
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
@@ -746,8 +949,19 @@ local function rivet_saved_start(kinds: { any })
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
-		local session = { lock = lock, record = record, live = ok, busy = false, again = false, final = false }
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
 		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
 			if type(raw) == "table" then
 				for _, field in saved.fields do
 					local v = raw[field[1]]
@@ -792,6 +1006,48 @@ local function rivet_saved_start(kinds: { any })
 		end
 	end
 	Players.PlayerAdded:Connect(join)
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+			local session = if player ~= nil then saved.sessions[player] else nil
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+			local id = tostring(info.PurchaseId)
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return NOT_YET
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
@@ -818,13 +1074,26 @@ local function rivet_saved_start(kinds: { any })
 	end)
 end
 local Fighter = rivet_saved("Fighter", function()
-	return {coins = 0, level = 1, wins = 0, kills = 0}
+	return {coins = 0, wins = 0, losses = 0, kills = 0, deaths = 0, guns = {["Blaster"] = 1}, powers = {["Dash"] = true}, weapon = "Blaster", ability = "Dash", packs = 0}
 end, {
 	{"coins", "int", nil},
-	{"level", "int", nil},
 	{"wins", "int", nil},
+	{"losses", "int", nil},
 	{"kills", "int", nil},
+	{"deaths", "int", nil},
+	{"guns", {key = {cases = {Blaster = true, Scatter = true, Lance = true, Mortar = true}}, map = "int"}, nil},
+	{"powers", {key = {cases = {Dash = true, Shield = true, Mend = true, Turret = true}}, map = "bool"}, nil},
+	{"weapon", {cases = {Blaster = true, Scatter = true, Lance = true, Mortar = true}}, nil},
+	{"ability", {cases = {Dash = true, Shield = true, Mend = true, Turret = true}}, nil},
+	{"packs", "int", nil},
 }, rivet_dirty)
+local dash, shield
+local function weapons()
+	return {"Blaster", "Scatter", "Lance", "Mortar"}
+end
+local function abilities()
+	return {"Dash", "Shield", "Mend", "Turret"}
+end
 local function other(side)
 	if side == "Red" then
 		return "Blue"
@@ -839,31 +1108,175 @@ local function side_name(side)
 		return "Blue"
 	end
 end
-local function pick_side(red, blue)
+local function weapon_name(weapon)
+	if weapon == "Blaster" then
+		return "Blaster"
+	elseif weapon == "Scatter" then
+		return "Scatter"
+	elseif weapon == "Lance" then
+		return "Lance"
+	else
+		return "Mortar"
+	end
+end
+local function ability_name(ability)
+	if ability == "Dash" then
+		return "Dash"
+	elseif ability == "Shield" then
+		return "Shield"
+	elseif ability == "Mend" then
+		return "Mend"
+	else
+		return "Turret"
+	end
+end
+local function gun(weapon)
+	if weapon == "Blaster" then
+		return {damage = 14, speed = 110, reach = 180, wait = 0.35, pellets = 1, spread = 0, splash = 0, drops = false, pierces = false, walls = 1}
+	elseif weapon == "Scatter" then
+		return {damage = 8, speed = 140, reach = 70, wait = 0.9, pellets = 6, spread = 4, splash = 0, drops = false, pierces = false, walls = 1}
+	elseif weapon == "Lance" then
+		return {damage = 40, speed = 420, reach = 320, wait = 1.4, pierces = true, pellets = 1, spread = 0, splash = 0, drops = false, walls = 1}
+	else
+		return {damage = 50, speed = 75, reach = 260, wait = 2.2, splash = 12, drops = true, walls = 1.5, pellets = 1, spread = 0, pierces = false}
+	end
+end
+local function weapon_says(weapon)
+	if weapon == "Blaster" then
+		return "Steady orbs. Good at any range."
+	elseif weapon == "Scatter" then
+		return "Six pellets at once. Deadly up close."
+	elseif weapon == "Lance" then
+		return "A fast bolt through everyone in its way."
+	else
+		return "A shell that lands where you aim. Breaks beacons."
+	end
+end
+local function ability_says(ability)
+	if ability == "Dash" then
+		return "A quick jump the way you face."
+	elseif ability == "Shield" then
+		return "A bubble that stops enemy shots for 4 s."
+	elseif ability == "Mend" then
+		return "Heals you and your side near you."
+	else
+		return "A turret that fires at enemies for 12 s."
+	end
+end
+local function damage(weapon, level, flown)
+	local g = gun(weapon)
+	local full = g.damage * (1 + (level - 1) * 0.12)
+	local g_reach = g.reach
+	local near = g_reach / 3
+	if g.drops or flown <= near then
+		local _1 = math.round(full)
+		if _1 * 0 ~= 0 then rivet_whole("math.round") end
+		return _1
+	end
+	local past = math.min(1, (flown - near) / (g_reach - near))
+	local _2 = math.round(full * (1 - past / 2))
+	if _2 * 0 ~= 0 then rivet_whole("math.round") end
+	return _2
+end
+local function blast(full, d, radius)
+	if d > radius then
+		return 0
+	end
+	local _3 = math.round(full * (1 - d / radius / 2))
+	if _3 * 0 ~= 0 then rivet_whole("math.round") end
+	return _3
+end
+local function beacon_damage(damage_, relays)
+	return if relays > 0 then damage_ // 2 else damage_
+end
+local function pellet(aim, i, pellets, spread)
+	local turn = math.rad((i - (pellets + 1) / 2) * spread)
+	local c = math.cos(turn)
+	local s = math.sin(turn)
+	local aim_X = aim.X
+	local aim_Z = aim.Z
+	return Vector3.new(aim_X * c - aim_Z * s, aim.Y, aim_X * s + aim_Z * c)
+end
+local function fly(at, speed, dt)
+	return at + speed * dt
+end
+local function fall(speed, dt, drops)
+	return if drops then speed - Vector3.new(0, 60 * dt, 0) else speed
+end
+local function lob(from, to, across, reach)
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local flat_Magnitude = vector.magnitude(flat)
+	local far = math.clamp(flat_Magnitude, 4, reach * 0.6)
+	local way = if flat_Magnitude > 0.01 then vector.normalize(flat) else Vector3.new(1, 0, 0)
+	local t = far / across
+	local up = 60 * t / 2 + (to.Y - from.Y) / t
+	return way * across + Vector3.new(0, up, 0)
+end
+local function covers()
+	return {{at = Vector3.new(-24, 3, -40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(24, 3, -40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(-24, 3, 40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(24, 3, 40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(0, 4, 0), size = Vector3.new(6, 8, 24)}, {at = Vector3.new(-60, 3, 0), size = Vector3.new(14, 6, 4)}, {at = Vector3.new(60, 3, 0), size = Vector3.new(14, 6, 4)}, {at = Vector3.new(-80, 5, -55), size = Vector3.new(12, 10, 12)}, {at = Vector3.new(80, 5, 55), size = Vector3.new(12, 10, 12)}}
+end
+local function inside(at, box)
+	local box_at = box.at
+	local box_size = box.size
+	return math.abs(at.X - box_at.X) <= box_size.X / 2 and math.abs(at.Y - box_at.Y) <= box_size.Y / 2 and math.abs(at.Z - box_at.Z) <= box_size.Z / 2
+end
+local function blocked(at, boxes)
+	if at.Y < 0 then
+		return true
+	end
+	for _, box in boxes do
+		if inside(at, box) then
+			return true
+		end
+	end
+	return false
+end
+local function pick_side(wants, red, blue)
+	if wants == "Red" and red <= blue then
+		return "Red"
+	end
+	if wants == "Blue" and blue <= red then
+		return "Blue"
+	end
 	return if blue < red then "Blue" else "Red"
 end
-local function orb_damage(level, flown)
-	local full = 10 + level * 3
-	if flown <= 40 then
-		return full
+local function cooldown(ability)
+	if ability == "Dash" then
+		return 4
+	elseif ability == "Shield" then
+		return 14
+	elseif ability == "Mend" then
+		return 12
+	else
+		return 20
 	end
-	local past = math.min(1, (flown - 40) / 120)
-	local _1 = math.floor(full * (1 - past / 2) + 0.5)
-	if _1 * 0 ~= 0 then rivet_whole("math.floor") end
-	return _1
 end
-local function fire_wait(level)
-	return math.max(0.2, 0.55 - level * 0.05)
-end
-local function price(level)
-	local p = 30
-	for _ = 3, level do
-		p = p * 3 // 2
+local function weapon_price(weapon)
+	if weapon == "Blaster" then
+		return 0
+	elseif weapon == "Scatter" then
+		return 60
+	elseif weapon == "Lance" then
+		return 120
+	else
+		return 200
 	end
-	return p
 end
-local function fly(at, dir, dt)
-	return at + dir * 90 * dt
+local function ability_price(ability)
+	if ability == "Dash" then
+		return 0
+	elseif ability == "Shield" then
+		return 80
+	elseif ability == "Mend" then
+		return 80
+	else
+		return 150
+	end
+end
+local function upgrade_price(level)
+	local _4 = math.round(30 * 2 ^ (level - 2))
+	if _4 * 0 ~= 0 then rivet_whole("math.round") end
+	return _4
 end
 local function over(red, blue, seconds_left)
 	return red <= 0 or blue <= 0 or seconds_left <= 0
@@ -880,14 +1293,23 @@ end
 local function reward(won, draw)
 	return if won then 40 else if draw then 20 else 10
 end
+local function score(kills_, deaths, hurt_, broke)
+	return kills_ * 100 + hurt_ + broke - deaths * 25
+end
+local function clock(seconds)
+	local s = seconds % 60
+	return `{seconds // 60}:{if s < 10 then "0" else ""}{s}`
+end
 local RED = Color3.fromRGB(220, 64, 64)
 local BLUE = Color3.fromRGB(64, 128, 235)
 local GOLD = Color3.fromRGB(240, 196, 80)
 local PANEL = Color3.fromRGB(26, 28, 36)
+local DARK = Color3.fromRGB(16, 17, 22)
 local GREY = Color3.fromRGB(92, 94, 104)
 local GREEN = Color3.fromRGB(70, 170, 100)
 local LIGHT = Color3.fromRGB(238, 238, 232)
 local SLATE = Color3.fromRGB(70, 74, 86)
+local ROBUX = Color3.fromRGB(0, 176, 111)
 local function side_color(side)
 	if side == "Red" then
 		return RED
@@ -895,75 +1317,34 @@ local function side_color(side)
 		return BLUE
 	end
 end
-local function flash(at, color, size)
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.new(size, size, size)
-	part.CFrame = CFrame.new(at)
-	part.Color = color
-	part.Material = Enum.Material.Neon
-	part.Transparency = 0.4
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.Parent = workspace
-	task.delay(0.2, rivet_thread("`after` at look.rivet:33", function()
-		part:Destroy()
-	end, true))
+local function maybe_color(side)
+	return if side ~= nil then side_color(side) else GREY
 end
-local LOBBY = Vector3.new(0, 120, 0)
-local red_beacon = 600
-local blue_beacon = 600
-local red_kills = 0
-local blue_kills = 0
+local function shot_size(weapon)
+	if weapon == "Blaster" then
+		return 1.6
+	elseif weapon == "Scatter" then
+		return 0.8
+	elseif weapon == "Lance" then
+		return 1
+	else
+		return 2.4
+	end
+end
+local function ability_color(ability)
+	if ability == "Dash" then
+		return GOLD
+	elseif ability == "Shield" then
+		return Color3.fromRGB(120, 200, 255)
+	elseif ability == "Mend" then
+		return GREEN
+	else
+		return Color3.fromRGB(200, 150, 255)
+	end
+end
+local LOBBY = Vector3.new(0, 160, 0)
 local sides = {}
-local function beacon_at(side)
-	if side == "Red" then
-		return Vector3.new(-104, 7, 0)
-	else
-		return Vector3.new(104, 7, 0)
-	end
-end
-local function spawn_at(side)
-	if side == "Red" then
-		return Vector3.new(-86, 4, 0)
-	else
-		return Vector3.new(86, 4, 0)
-	end
-end
-local function beacon_of(side)
-	if side == "Red" then
-		return red_beacon
-	else
-		return blue_beacon
-	end
-end
-local function hit_beacon(side, damage)
-	if side == "Red" then
-		red_beacon = if red_beacon > damage then red_beacon - damage else 0
-		rivet_show(rivet_shows[1])
-	else
-		blue_beacon = if blue_beacon > damage then blue_beacon - damage else 0
-		rivet_show(rivet_shows[2])
-	end
-end
-local function kills_of(side)
-	if side == "Red" then
-		return red_kills
-	else
-		return blue_kills
-	end
-end
-local function count(side)
-	local n = 0
-	for _, player in Players:GetPlayers() do
-		if sides[player] == side then
-			n += 1
-		end
-	end
-	return n
-end
-Players.PlayerRemoving:Connect(rivet_thread("`on` at arena.rivet:61", function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at arena.rivet:30", function(player)
 	sides[player] = nil
 end, true))
 local red_team = Instance.new("Team")
@@ -983,126 +1364,222 @@ local function team_of(side)
 		return blue_team
 	end
 end
-local function beacon(side)
-	local color = side_color(side)
-	local part_ = Instance.new("Part")
-	part_.Name = `{side_name(side)}Beacon`
-	part_.Shape = Enum.PartType.Ball
-	part_.Size = Vector3.new(9, 9, 9)
-	part_.CFrame = CFrame.new(beacon_at(side))
-	part_.Color = color
-	part_.Material = Enum.Material.Neon
-	local function _2()
-		return if beacon_of(side) > 0 then 0.05 else 0.85
-	end
-	rivet_follow(part_, "Transparency", _2, rivet_shows[1], rivet_shows[2])
-	part_.Anchored = true
-	do
-		do
-			local _3 = Instance.new("PointLight")
-			_3.Color = color
-			_3.Range = 28
-			local function _4()
-				return if beacon_of(side) > 0 then 3 else 0
-			end
-			rivet_follow(_3, "Brightness", _4, rivet_shows[1], rivet_shows[2])
-			_3.Parent = part_
-		end
-		local billboardgui = Instance.new("BillboardGui")
-		billboardgui.Size = UDim2.new(0, 200, 0, 44)
-		billboardgui.StudsOffset = Vector3.new(0, 8, 0)
-		billboardgui.AlwaysOnTop = true
-		do
-			do
-				local _5 = Instance.new("TextLabel")
-				local function _6()
-					return `{beacon_of(side)} / {600}`
-				end
-				rivet_follow(_5, "Text", _6, rivet_shows[1], rivet_shows[2])
-				_5.Size = UDim2.new(1, 0, 1, 0)
-				_5.BackgroundTransparency = 1
-				_5.TextColor3 = GOLD
-				_5.TextStrokeTransparency = 0
-				_5.TextScaled = true
-				_5.Font = Enum.Font.BuilderSansBold
-				_5.Parent = billboardgui
-			end
-		end
-		billboardgui.Parent = part_
-	end
-	part_.Parent = workspace
+local function base_x(side)
+	return if side == "Red" then -130 else 130
 end
-local function base(side)
-	local x = if side == "Red" then -96 else 96
+local function spawn_at(side)
+	return Vector3.new(base_x(side) * 0.88, 4, 0)
+end
+local function count(side)
+	local n = 0
+	for _, player in Players:GetPlayers() do
+		if sides[player] == side then
+			n += 1
+		end
+	end
+	return n
+end
+local function beacon_of(side)
+	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
+		if rivet_Beacon_side(beacon_) == side then
+			return beacon_
+		end
+	end
+	return nil
+end
+local function beacon_hp(side)
+	local _6
+	local it = beacon_of(side)
+	if it ~= nil then
+		_6 = rivet_Beacon_hp(it)
+	else
+		_6 = nil
+	end
+	local _5 = _6
+	if _5 == nil then
+		_5 = 0
+	end
+	return _5
+end
+local function relays_up(side)
+	local n = 0
+	for _, relay_ in rivet_tagged("Relay", "BasePart") do
+		if rivet_Relay_side(relay_) == side and rivet_Relay_hp(relay_) > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at arena.rivet:86", function(beacon_)
+	local color = side_color(rivet_Beacon_side(beacon_))
 	do
 		local _7 = Instance.new("Part")
-		_7.Name = "Base"
-		_7.Size = Vector3.new(36, 1, 44)
-		_7.CFrame = CFrame.new(Vector3.new(x, 0.6, 0))
-		_7.Color = side_color(side)
-		_7.Material = Enum.Material.Glass
-		_7.Transparency = 0.4
+		_7.Name = "Core"
+		_7.Shape = Enum.PartType.Ball
+		_7.Size = beacon_.Size * 0.7
+		_7.CFrame = beacon_.CFrame
+		_7.Color = color
+		_7.Material = Enum.Material.Neon
+		local function _8()
+			return if rivet_Beacon_hp(beacon_) > 0 then 0 else 1
+		end
+		rivet_follow(_7, "Transparency", _8, rivet_shows[23])
 		_7.Anchored = true
-		_7.Parent = workspace
+		_7.CanCollide = false
+		_7.CanQuery = false
+		_7.Parent = beacon_
 	end
 	do
-		local _8 = Instance.new("SpawnLocation")
-		_8.Name = `{side_name(side)}Spawn`
-		_8.Size = Vector3.new(8, 1, 8)
-		_8.CFrame = CFrame.new(spawn_at(side) - Vector3.new(0, 3, 0))
-		_8.TeamColor = team_of(side).TeamColor
-		_8.Neutral = false
-		_8.AllowTeamChangeOnTouch = false
-		_8.Anchored = true
-		_8.Parent = workspace
+		local _9 = Instance.new("PointLight")
+		_9.Color = color
+		_9.Range = 32
+		local function _10()
+			return if rivet_Beacon_hp(beacon_) > 0 then 3 else 0
+		end
+		rivet_follow(_9, "Brightness", _10, rivet_shows[23])
+		_9.Parent = beacon_
+	end
+end, true))
+rivet_tag_signal("Relay", "BasePart", true):Connect(rivet_thread("`on` at arena.rivet:104", function(relay_)
+	do
+		local _11 = Instance.new("PointLight")
+		local function _12()
+			return side_color(rivet_Relay_side(relay_))
+		end
+		rivet_follow(_11, "Color", _12, rivet_shows[24])
+		_11.Range = 16
+		local function _13()
+			return if rivet_Relay_hp(relay_) > 0 then 2 else 0
+		end
+		rivet_follow(_11, "Brightness", _13, rivet_shows[25])
+		_11.Parent = relay_
+	end
+	relay_.Transparency = 0.1
+end, true))
+local function beacon(side)
+	local part = Instance.new("Part")
+	part.Name = `{side_name(side)}Beacon`
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.new(11, 11, 11)
+	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 1.07, 8, 0))
+	part.Color = side_color(side)
+	part.Material = Enum.Material.Glass
+	part.Transparency = 0.5
+	part.Anchored = true
+	part.Parent = workspace
+	rivet_tag(part, "Beacon", "side", side, "hp", 1000)
+end
+local function relay(side, z)
+	local part = Instance.new("Part")
+	part.Name = `{side_name(side)}Relay`
+	part.Size = Vector3.new(3, 9, 3)
+	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 0.8, 4.5, z))
+	part.Color = side_color(side)
+	part.Material = Enum.Material.Neon
+	part.Anchored = true
+	part.Parent = workspace
+	rivet_tag(part, "Relay", "side", side, "hp", 300)
+end
+local function base(side)
+	do
+		local _14 = Instance.new("Part")
+		_14.Name = "Base"
+		_14.Size = Vector3.new(50, 1, 90)
+		_14.CFrame = CFrame.new(Vector3.new(base_x(side) * 0.96, 0.6, 0))
+		_14.Color = side_color(side)
+		_14.Material = Enum.Material.Glass
+		_14.Transparency = 0.4
+		_14.Anchored = true
+		_14.Parent = workspace
+	end
+	do
+		local _15 = Instance.new("SpawnLocation")
+		_15.Name = `{side_name(side)}Spawn`
+		_15.Size = Vector3.new(10, 1, 10)
+		_15.CFrame = CFrame.new(spawn_at(side) - Vector3.new(0, 3, 0))
+		_15.TeamColor = team_of(side).TeamColor
+		_15.Neutral = false
+		_15.AllowTeamChangeOnTouch = false
+		_15.Duration = 3
+		_15.Anchored = true
+		_15.Parent = workspace
 	end
 	beacon(side)
+	relay(side, -36)
+	relay(side, 36)
 end
 local function build_arena()
+	Players.RespawnTime = 5
 	do
-		local _9 = Instance.new("Part")
-		_9.Name = "Field"
-		_9.Size = Vector3.new(240, 2, 120)
-		_9.CFrame = CFrame.new(Vector3.new(0, -1, 0))
-		_9.Color = Color3.fromRGB(64, 92, 70)
-		_9.Material = Enum.Material.Grass
-		_9.Anchored = true
-		_9.Parent = workspace
+		local _16 = Instance.new("Part")
+		_16.Name = "Field"
+		_16.Size = Vector3.new(320, 2, 170)
+		_16.CFrame = CFrame.new(Vector3.new(0, -1, 0))
+		_16.Color = Color3.fromRGB(64, 92, 70)
+		_16.Material = Enum.Material.Grass
+		_16.Anchored = true
+		_16.Parent = workspace
 	end
-	for i = 1, 5 do
-		local z = (i - 3) * 22
-		local x = if i % 2 == 0 then 18 else -18
+	for _, box in covers() do
 		do
-			local _10 = Instance.new("Part")
-			_10.Name = "Cover"
-			_10.Size = Vector3.new(4, 6, 14)
-			_10.CFrame = CFrame.new(Vector3.new(x, 3, z))
-			_10.Color = SLATE
-			_10.Material = Enum.Material.Concrete
-			_10.Anchored = true
-			_10.Parent = workspace
+			local _17 = Instance.new("Part")
+			_17.Name = "Cover"
+			_17.Size = box.size
+			_17.CFrame = CFrame.new(box.at)
+			_17.Color = SLATE
+			_17.Material = Enum.Material.Concrete
+			_17.Anchored = true
+			_17.Parent = workspace
 		end
 	end
 	base("Red")
 	base("Blue")
+	local part_ = Instance.new("Part")
+	part_.Name = "Lobby"
+	part_.Size = Vector3.new(60, 2, 60)
+	part_.CFrame = CFrame.new(LOBBY - Vector3.new(0, 1, 0))
+	part_.Color = SLATE
+	part_.Material = Enum.Material.Marble
+	part_.Anchored = true
 	do
-		local _11 = Instance.new("Part")
-		_11.Name = "Lobby"
-		_11.Size = Vector3.new(44, 2, 44)
-		_11.CFrame = CFrame.new(LOBBY - Vector3.new(0, 1, 0))
-		_11.Color = SLATE
-		_11.Material = Enum.Material.Marble
-		_11.Anchored = true
-		_11.Parent = workspace
+		local surfacegui = Instance.new("SurfaceGui")
+		surfacegui.Face = Enum.NormalId.Top
+		do
+			do
+				local _18 = Instance.new("TextLabel")
+				_18.Text = "BEACONS"
+				_18.Size = UDim2.new(1, 0, 0.3, 0)
+				_18.Position = UDim2.new(0, 0, 0.35, 0)
+				_18.BackgroundTransparency = 1
+				_18.TextColor3 = GOLD
+				_18.TextTransparency = 0.6
+				_18.TextScaled = true
+				_18.Font = Enum.Font.BuilderSansBold
+				_18.Parent = surfacegui
+			end
+		end
+		surfacegui.Parent = part_
 	end
+	part_.Parent = workspace
 	do
-		local _12 = Instance.new("SpawnLocation")
-		_12.Name = "LobbySpawn"
-		_12.Size = Vector3.new(10, 1, 10)
-		_12.CFrame = CFrame.new(LOBBY + Vector3.new(0, 0.5, 0))
-		_12.Neutral = true
-		_12.Anchored = true
-		_12.Parent = workspace
+		local _19 = Instance.new("SpawnLocation")
+		_19.Name = "LobbySpawn"
+		_19.Size = Vector3.new(12, 1, 12)
+		_19.CFrame = CFrame.new(LOBBY + Vector3.new(0, 0.5, 0))
+		_19.Color = LIGHT
+		_19.Neutral = true
+		_19.Anchored = true
+		_19.Parent = workspace
+	end
+end
+local function mend_field()
+	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
+		beacon_:SetAttribute("hp", 1000)
+	end
+	for _, relay_ in rivet_tagged("Relay", "BasePart") do
+		relay_:SetAttribute("hp", 300)
+		relay_.Transparency = 0.1
+		relay_.CanCollide = true
 	end
 end
 local function send_to(player, at)
@@ -1112,101 +1589,164 @@ local function send_to(player, at)
 	end
 	character:PivotTo(CFrame.new(at))
 end
-local function split_sides()
-	red_beacon = 600
-	rivet_show(rivet_shows[1])
-	blue_beacon = 600
-	rivet_show(rivet_shows[2])
-	red_kills = 0
-	blue_kills = 0
-	for _, player in Players:GetPlayers() do
-		local side = pick_side(count("Red"), count("Blue"))
-		sides[player] = side
-		player.Team = team_of(side)
-		send_to(player, spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-8, 8)))
-	end
-end
-local function stand_down()
-	for _, player in Players:GetPlayers() do
-		sides[player] = nil
-	end
-end
 local function back_to_lobby()
 	for _, player in Players:GetPlayers() do
+		sides[player] = nil
 		player.Team = nil
-		send_to(player, LOBBY + Vector3.new(math.random(-10, 10), 4, math.random(-10, 10)))
+		send_to(player, LOBBY + Vector3.new(math.random(-12, 12), 4, math.random(-12, 12)))
 	end
 end
-local function blaster_says(level)
-	return `{orb_damage(level, 0)} damage, a shot every {fire_wait(level)} s`
-end
-local function buy(player)
+local function buy_weapon(player, weapon)
 	local fighter = Fighter.saves[player]
 	if fighter == nil then
 		return
 	end
-	local next = fighter.level + 1
-	if next > 8 then
-		remote_tell:FireClient(player, "Your blaster is at its best")
+	local name = weapon_name(weapon)
+	local level = fighter.guns[weapon]
+	if level ~= nil then
+		if level >= 5 then
+			remote_tell:FireClient(player, `Your {name} is at its best`)
+			return
+		end
+		local cost = upgrade_price(level + 1)
+		local fighter_coins = fighter.coins
+		if fighter_coins < cost then
+			remote_tell:FireClient(player, `{name} {level + 1}: {cost} coins, and you have {fighter_coins}`)
+			return
+		end
+		fighter.coins -= cost
+		rivet_dirty(Fighter, fighter)
+		fighter.guns[weapon] = level + 1
+		rivet_dirty(Fighter, fighter)
+		remote_tell:FireClient(player, `{name} {level + 1}: every shot hits harder`)
 		return
 	end
-	local cost = price(next)
-	local fighter_coins = fighter.coins
-	if fighter_coins < cost then
-		remote_tell:FireClient(player, `Blaster {next}: {cost} coins, and you have {fighter_coins}`)
+	local cost = weapon_price(weapon)
+	local fighter_coins_ = fighter.coins
+	if fighter_coins_ < cost then
+		remote_tell:FireClient(player, `The {name}: {cost} coins, and you have {fighter_coins_}`)
 		return
 	end
 	fighter.coins -= cost
 	rivet_dirty(Fighter, fighter)
-	fighter.level = next
+	fighter.guns[weapon] = 1
 	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `Blaster {next}: {blaster_says(next)}`)
+	fighter.weapon = weapon
+	rivet_dirty(Fighter, fighter)
+	remote_tell:FireClient(player, `The {name} is yours, and in your hands`)
 end
-remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player)
-	if not remote_buy_limit(player) then
+remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", function(player, weapon)
+	if not remote_buy_weapon_limit(player) then
 		return
 	end
-	rivet_heard(player, "buy", "")
-	buy(player)
+	if not (weapon == "Blaster" or weapon == "Scatter" or weapon == "Lance" or weapon == "Mortar") then
+		return
+	end
+	rivet_heard(player, "buy_weapon", "e", weapon)
+	buy_weapon(player, weapon)
 end, true))
-Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:48", function(player, fighter)
+local function buy_ability(player, ability)
+	local fighter = Fighter.saves[player]
+	if fighter == nil then
+		return
+	end
+	local name = ability_name(ability)
+	if fighter.powers[ability] == true then
+		fighter.ability = ability
+		rivet_dirty(Fighter, fighter)
+		remote_tell:FireClient(player, `{name} is ready on Q`)
+		return
+	end
+	local cost = ability_price(ability)
+	local fighter_coins__ = fighter.coins
+	if fighter_coins__ < cost then
+		remote_tell:FireClient(player, `{name}: {cost} coins, and you have {fighter_coins__}`)
+		return
+	end
+	fighter.coins -= cost
+	rivet_dirty(Fighter, fighter)
+	fighter.powers[ability] = true
+	rivet_dirty(Fighter, fighter)
+	fighter.ability = ability
+	rivet_dirty(Fighter, fighter)
+	remote_tell:FireClient(player, `{name} is yours, ready on Q`)
+end
+remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", function(player, ability)
+	if not remote_buy_ability_limit(player) then
+		return
+	end
+	if not (ability == "Dash" or ability == "Shield" or ability == "Mend" or ability == "Turret") then
+		return
+	end
+	rivet_heard(player, "buy_ability", "e", ability)
+	buy_ability(player, ability)
+end, true))
+local function hold(player, weapon)
+	local fighter = Fighter.saves[player]
+	if fighter == nil then
+		return
+	end
+	if fighter.guns[weapon] == nil then
+		remote_tell:FireClient(player, `Buy the {weapon_name(weapon)} in the shop (B) first`)
+		return
+	end
+	fighter.weapon = weapon
+	rivet_dirty(Fighter, fighter)
+end
+remote_hold.OnServerEvent:Connect(rivet_thread("remote `hold`", function(player, weapon)
+	if not remote_hold_limit(player) then
+		return
+	end
+	if not (weapon == "Blaster" or weapon == "Scatter" or weapon == "Lance" or weapon == "Mortar") then
+		return
+	end
+	rivet_heard(player, "hold", "e", weapon)
+	hold(player, weapon)
+end, true))
+local function coin_pack(player, fighter)
+	fighter.coins += 250
+	rivet_dirty(Fighter, fighter)
+	fighter.packs += 1
+	rivet_dirty(Fighter, fighter)
+	remote_tell:FireClient(player, `Thank you! +{250} coins`)
+end
+Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:103", function(player, fighter)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
 		do
-			local _13 = Instance.new("IntValue")
-			_13.Name = "Wins"
-			local function _14()
+			local _20 = Instance.new("IntValue")
+			_20.Name = "Wins"
+			local function _21()
 				return fighter.wins
 			end
-			rivet_follow(_13, "Value", _14, rivet_shows[11])
-			_13.Parent = folder
+			rivet_follow(_20, "Value", _21, rivet_shows[20])
+			_20.Parent = folder
 		end
 		do
-			local _15 = Instance.new("IntValue")
-			_15.Name = "Kills"
-			local function _16()
+			local _22 = Instance.new("IntValue")
+			_22.Name = "Kills"
+			local function _23()
 				return fighter.kills
 			end
-			rivet_follow(_15, "Value", _16, rivet_shows[9])
-			_15.Parent = folder
+			rivet_follow(_22, "Value", _23, rivet_shows[18])
+			_22.Parent = folder
 		end
 	end
 	folder.Parent = player
 end, true))
-local orbs = {}
-local ready = {}
-Players.PlayerRemoving:Connect(rivet_thread("`on` at orbs.rivet:33", function(player)
-	ready[player] = nil
-end, true))
-local function ready_of(player)
-	local r = ready[player]
-	if r ~= nil then
-		return r
+local tallies = {}
+local red_kills = 0
+local blue_kills = 0
+local board_changed = false
+local function tally_of(player)
+	local t = tallies[player]
+	if t ~= nil then
+		return t
 	end
-	local r = {fire = 0, dash = 0}
-	ready[player] = r
-	return r
+	local t = {kills = 0, deaths = 0, hurt = 0, broke = 0}
+	tallies[player] = t
+	return t
 end
 local function humanoid_of(player)
 	local character = player.Character
@@ -1232,7 +1772,305 @@ local function root_of(player)
 	end
 	return humanoid.RootPart
 end
+local shields = {}
+Players.PlayerRemoving:Connect(rivet_thread("`on` at combat.rivet:74", function(player)
+	tallies[player] = nil
+	shields[player] = nil
+end, true))
+local function shielded(at, side)
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		if sides[player] ~= other(side) or (shields[player] or 0) < now then
+			continue
+		end
+		local root = root_of(player)
+		if root == nil then
+			continue
+		end
+		if vector.magnitude(root.Position - at) < 8 then
+			return true
+		end
+	end
+	return false
+end
+local function hurt(player, damage_, by, with_, side)
+	local humanoid = humanoid_of(player)
+	if humanoid == nil then
+		return
+	end
+	local fell_now = humanoid.Health - damage_ <= 0
+	humanoid:TakeDamage(damage_)
+	board_changed = true
+	local taker = by
+	if taker ~= nil then
+		tally_of(taker).hurt += damage_
+	end
+	if not fell_now then
+		return
+	end
+	tally_of(player).deaths += 1
+	local lost = Fighter.saves[player]
+	if lost ~= nil then
+		lost.deaths += 1
+		rivet_dirty(Fighter, lost)
+	end
+	if side == "Red" then
+		red_kills += 1
+	else
+		blue_kills += 1
+	end
+	local taker = by
+	if taker == nil then
+		return
+	end
+	tally_of(taker).kills += 1
+	remote_fell:FireAllClients({by = taker.DisplayName, who = player.DisplayName, with = with_, side = side})
+	local fighter = Fighter.saves[taker]
+	if fighter == nil then
+		return
+	end
+	fighter.kills += 1
+	rivet_show(rivet_shows[18])
+	rivet_dirty(Fighter, fighter)
+	fighter.coins += 5
+	rivet_dirty(Fighter, fighter)
+	remote_tell:FireClient(taker, `You took down {player.DisplayName}: +{5} coins`)
+end
+local function hit_beacon(beacon_, damage_, by)
+	if rivet_Beacon_hp(beacon_) <= 0 then
+		return
+	end
+	local taken = math.min(rivet_Beacon_hp(beacon_), beacon_damage(damage_, relays_up(rivet_Beacon_side(beacon_))))
+	beacon_:SetAttribute("hp", rivet_Beacon_hp(beacon_) - taken)
+	local taker = by
+	if taker ~= nil then
+		tally_of(taker).broke += taken
+	end
+	board_changed = true
+end
+local function hit_relay(relay_, damage_, by)
+	if rivet_Relay_hp(relay_) <= 0 then
+		return
+	end
+	local taken = math.min(rivet_Relay_hp(relay_), damage_)
+	relay_:SetAttribute("hp", rivet_Relay_hp(relay_) - taken)
+	local taker = by
+	if taker ~= nil then
+		tally_of(taker).broke += taken
+	end
+	if rivet_Relay_hp(relay_) <= 0 then
+		relay_.Transparency = 0.85
+		relay_.CanCollide = false
+	end
+	board_changed = true
+end
+local function fresh_tallies()
+	table.clear(tallies)
+	table.clear(shields)
+	red_kills = 0
+	blue_kills = 0
+	board_changed = true
+end
+local shots = {}
+local COVER = covers()
+local next_id = 0
+local flew = {}
+local landed = {}
+Players.PlayerRemoving:Connect(rivet_thread("`on` at shots.rivet:45", function(player)
+	for _, shot in shots do
+		if shot.by == player then
+			shot.by = nil
+		end
+	end
+end, true))
+local function launch(weapon, side, by, level, at, speed, turret)
+	next_id += 1
+	table.insert(shots, {id = next_id, weapon = weapon, side = side, by = by, level = level, at = at, speed = speed, turret = turret, flown = 0, last = nil, done = false})
+	table.insert(flew, {id = next_id, weapon = weapon, side = side, at = at, speed = speed})
+end
+local function power(shot)
+	return if shot.turret then 9 else damage(shot.weapon, shot.level, shot.flown)
+end
+local function with(shot)
+	return if shot.turret then "Turret" else weapon_name(shot.weapon)
+end
+local function burst(shot, radius)
+	local enemy = other(shot.side)
+	local full = power(shot)
+	local _24 = math.round(full * gun(shot.weapon).walls)
+	if _24 * 0 ~= 0 then rivet_whole("math.round") end
+	local walls = _24
+	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
+		if rivet_Beacon_side(beacon_) == enemy then
+			local d = math.max(0, vector.magnitude(beacon_.Position - shot.at) - beacon_.Size.X / 2)
+			local hit = blast(walls, d, radius)
+			if hit > 0 then
+				hit_beacon(beacon_, hit, shot.by)
+			end
+		end
+	end
+	for _, relay_ in rivet_tagged("Relay", "BasePart") do
+		if rivet_Relay_side(relay_) == enemy then
+			local hit = blast(walls, vector.magnitude(relay_.Position - shot.at), radius)
+			if hit > 0 then
+				hit_relay(relay_, hit, shot.by)
+			end
+		end
+	end
+	for _, turret in rivet_tagged("Turret", "BasePart") do
+		if rivet_Turret_side(turret) == enemy then
+			local hit = blast(walls, vector.magnitude(turret.Position - shot.at), radius)
+			if hit > 0 then
+				turret:SetAttribute("hp", rivet_Turret_hp(turret) - hit)
+			end
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if sides[player] ~= enemy then
+			continue
+		end
+		local root = root_of(player)
+		if root == nil then
+			continue
+		end
+		local hit = blast(full, vector.magnitude(root.Position - shot.at), radius)
+		if hit > 0 then
+			hurt(player, hit, shot.by, with(shot), shot.side)
+		end
+	end
+end
+local function land(shot)
+	shot.done = true
+	local radius = gun(shot.weapon).splash
+	if radius > 0 and not shot.turret then
+		burst(shot, radius)
+	end
+	table.insert(landed, {id = shot.id, at = shot.at, blast = if shot.turret then 0 else radius, side = shot.side})
+end
+local function strike(shot)
+	local g = gun(shot.weapon)
+	local enemy = other(shot.side)
+	local _25 = math.round(power(shot) * g.walls)
+	if _25 * 0 ~= 0 then rivet_whole("math.round") end
+	local walls = _25
+	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
+		if rivet_Beacon_side(beacon_) == enemy and vector.magnitude(beacon_.Position - shot.at) < beacon_.Size.X / 2 + 1 then
+			if g.splash == 0 then
+				hit_beacon(beacon_, walls, shot.by)
+			end
+			land(shot)
+			return
+		end
+	end
+	for _, relay_ in rivet_tagged("Relay", "BasePart") do
+		if rivet_Relay_side(relay_) == enemy and rivet_Relay_hp(relay_) > 0 and vector.magnitude(relay_.Position - shot.at) < 4 then
+			if g.splash == 0 then
+				hit_relay(relay_, walls, shot.by)
+			end
+			land(shot)
+			return
+		end
+	end
+	for _, turret in rivet_tagged("Turret", "BasePart") do
+		if rivet_Turret_side(turret) == enemy and vector.magnitude(turret.Position - shot.at) < 3 then
+			if g.splash == 0 then
+				turret:SetAttribute("hp", rivet_Turret_hp(turret) - walls)
+			end
+			land(shot)
+			return
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		if sides[player] ~= enemy or shot.last == player then
+			continue
+		end
+		local root = root_of(player)
+		if root == nil then
+			continue
+		end
+		if vector.magnitude(root.Position - shot.at) < 3.5 then
+			if g.splash > 0 then
+				land(shot)
+				return
+			end
+			hurt(player, power(shot), shot.by, with(shot), shot.side)
+			if not g.pierces then
+				land(shot)
+				return
+			end
+			shot.last = player
+		end
+	end
+end
+local function step_shots(dt)
+	for _, shot in shots do
+		local g = gun(shot.weapon)
+		local shot_speed = shot.speed
+		shot.at = fly(shot.at, shot_speed, dt)
+		shot.flown += vector.magnitude(shot_speed) * dt
+		shot.speed = fall(shot_speed, dt, g.drops)
+		if shielded(shot.at, shot.side) or blocked(shot.at, COVER) or shot.flown > g.reach then
+			land(shot)
+		else
+			strike(shot)
+		end
+	end
+	do
+		local _26 = 0
+		for _27 = 1, #shots do
+			local shot = shots[_27]
+			if not shot.done then
+				_26 += 1
+				shots[_26] = shot
+			end
+		end
+		for _27 = #shots, _26 + 1, -1 do
+			shots[_27] = nil
+		end
+	end
+	if #flew > 0 then
+		remote_shots_flew:FireAllClients(flew)
+		flew = {}
+	end
+	if #landed > 0 then
+		remote_shots_landed:FireAllClients(landed)
+		landed = {}
+	end
+end
+function rivet_top.shots_flying()
+	return #shots
+end
+local function clear_shots()
+	for _, shot in shots do
+		table.insert(landed, {id = shot.id, at = shot.at, blast = 0, side = shot.side})
+	end
+	table.clear(shots)
+	if #landed > 0 then
+		remote_shots_landed:FireAllClients(landed)
+		landed = {}
+	end
+end
+local ready = {}
+local fighting = false
+Players.PlayerRemoving:Connect(rivet_thread("`on` at weapons.rivet:17", function(player)
+	ready[player] = nil
+end, true))
+local function ready_of(player)
+	local r = ready[player]
+	if r ~= nil then
+		return r
+	end
+	local r = {fire = 0, ability = 0}
+	ready[player] = r
+	return r
+end
+local function fresh_cooldowns()
+	table.clear(ready)
+end
 local function fire(player, at)
+	if not fighting then
+		return
+	end
 	local side = sides[player]
 	if side == nil then
 		return
@@ -1245,6 +2083,12 @@ local function fire(player, at)
 	if root == nil then
 		return
 	end
+	local weapon = fighter.weapon
+	local level = fighter.guns[weapon]
+	if level == nil then
+		return
+	end
+	local g = gun(weapon)
 	local r = ready_of(player)
 	local now = os.clock()
 	if now < r.fire then
@@ -1254,21 +2098,20 @@ local function fire(player, at)
 	if vector.magnitude(at - hand) < 1 then
 		return
 	end
-	r.fire = now + fire_wait(fighter.level)
-	local dir = vector.normalize(at - hand)
-	local start = hand + dir * 3
-	local _17 = Instance.new("Part")
-	_17.Name = "Orb"
-	_17.Shape = Enum.PartType.Ball
-	_17.Size = Vector3.new(1.6, 1.6, 1.6)
-	_17.CFrame = CFrame.new(start)
-	_17.Color = side_color(side)
-	_17.Material = Enum.Material.Neon
-	_17.Anchored = true
-	_17.CanCollide = false
-	_17.CanQuery = false
-	_17.Parent = workspace
-	table.insert(orbs, {part = _17, at = start, dir = dir, side = side, level = fighter.level, by = player, flown = 0, done = false})
+	local g_wait = g.wait
+	r.fire = now + g_wait
+	remote_fired:FireClient(player, g_wait)
+	local aim = vector.normalize(at - hand)
+	if g.drops then
+		launch(weapon, side, player, level, hand + aim * 2, lob(hand, at, g.speed, g.reach), false)
+		return
+	end
+	local g_pellets = g.pellets
+	local g_spread = g.spread
+	local g_speed = g.speed
+	for i = 1, g_pellets do
+		launch(weapon, side, player, level, hand + aim * 3, pellet(aim, i, g_pellets, g_spread) * g_speed, false)
+	end
 end
 remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player, at)
 	if not remote_fire_limit(player) then
@@ -1280,65 +2123,142 @@ remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player,
 	rivet_heard(player, "fire", "v", at)
 	fire(player, at)
 end, true))
-local function dash(player)
-	if sides[player] == nil then
+local function use_ability(player)
+	if not fighting then
+		return
+	end
+	local side = sides[player]
+	if side == nil then
+		return
+	end
+	local fighter = Fighter.saves[player]
+	if fighter == nil then
 		return
 	end
 	local root = root_of(player)
 	if root == nil then
 		return
 	end
-	local r = ready_of(player)
-	local now = os.clock()
-	if now < r.dash then
+	local ability = fighter.ability
+	if fighter.powers[ability] ~= true then
 		return
 	end
-	r.dash = now + 3
-	remote_dash_cooled:FireClient(player, 3)
+	local r = ready_of(player)
+	local now = os.clock()
+	if now < r.ability then
+		return
+	end
+	r.ability = now + cooldown(ability)
+	remote_ability_used:FireClient(player, cooldown(ability))
+	if ability == "Dash" then
+		dash(root)
+	elseif ability == "Shield" then
+		shield(player, root, side)
+	elseif ability == "Mend" then
+		rivet_top.mend(root, side)
+	else
+		rivet_top.set_turret(player, root, side)
+	end
+end
+remote_use_ability.OnServerEvent:Connect(rivet_thread("remote `use_ability`", function(player)
+	if not remote_use_ability_limit(player) then
+		return
+	end
+	rivet_heard(player, "use_ability", "")
+	use_ability(player)
+end, true))
+function dash(root)
 	local look = root.CFrame.LookVector
 	local way = vector.normalize(Vector3.new(look.X, 0, look.Z))
 	root.CFrame = root.CFrame + way * 22
 end
-remote_dash.OnServerEvent:Connect(rivet_thread("remote `dash`", function(player)
-	if not remote_dash_limit(player) then
-		return
+function shield(player, root, side)
+	shields[player] = os.clock() + 4
+	local bubble = Instance.new("Part")
+	bubble.Name = "Shield"
+	bubble.Shape = Enum.PartType.Ball
+	bubble.Size = Vector3.new(16, 16, 16)
+	bubble.CFrame = root.CFrame
+	bubble.Color = ability_color("Shield")
+	bubble.Material = Enum.Material.ForceField
+	bubble.Transparency = 0.3
+	bubble.CanCollide = false
+	bubble.CanQuery = false
+	bubble.Massless = true
+	bubble.Parent = workspace
+	do
+		local _28 = Instance.new("WeldConstraint")
+		_28.Part0 = root
+		_28.Part1 = bubble
+		_28.Parent = bubble
 	end
-	rivet_heard(player, "dash", "")
-	dash(player)
-end, true))
-local function hurt(player, damage, by, side)
-	local humanoid = humanoid_of(player)
-	if humanoid == nil then
-		return
-	end
-	local fell = humanoid.Health - damage <= 0
-	humanoid:TakeDamage(damage)
-	if not fell then
-		return
-	end
-	if side == "Red" then
-		red_kills += 1
-	else
-		blue_kills += 1
-	end
-	local fighter = Fighter.saves[by]
-	if fighter == nil then
-		return
-	end
-	fighter.kills += 1
-	rivet_show(rivet_shows[9])
-	rivet_dirty(Fighter, fighter)
-	fighter.coins += 5
-	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(by, `You took down {player.DisplayName}: +{5} coins`)
+	task.delay(4, rivet_thread("`after` at weapons.rivet:155", function()
+		bubble:Destroy()
+	end, true))
 end
-local function hits(orb)
-	local enemy = other(orb.side)
-	local damage = orb_damage(orb.level, orb.flown)
-	if vector.magnitude(beacon_at(enemy) - orb.at) < 6 then
-		hit_beacon(enemy, damage)
-		return true
+function rivet_top.mend(root, side)
+	for _, player in Players:GetPlayers() do
+		if sides[player] ~= side then
+			continue
+		end
+		local humanoid = humanoid_of(player)
+		if humanoid == nil then
+			continue
+		end
+		local body = humanoid.RootPart
+		if body == nil then
+			continue
+		end
+		if vector.magnitude(body.Position - root.Position) <= 18 then
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 35)
+		end
 	end
+	remote_ring:FireAllClients(root.Position, ability_color("Mend"), 36)
+end
+function rivet_top.set_turret(player, root, side)
+	local look = root.CFrame.LookVector
+	local at = root.Position + vector.normalize(Vector3.new(look.X, 0, look.Z)) * 5
+	local part = Instance.new("Part")
+	part.Name = "Turret"
+	part.Size = Vector3.new(2.5, 4, 2.5)
+	part.CFrame = CFrame.new(Vector3.new(at.X, 2, at.Z))
+	part.Color = side_color(side)
+	part.Material = Enum.Material.Metal
+	part.Anchored = true
+	do
+		do
+			local _29 = Instance.new("Part")
+			_29.Name = "Eye"
+			_29.Shape = Enum.PartType.Ball
+			_29.Size = Vector3.new(1.6, 1.6, 1.6)
+			_29.CFrame = CFrame.new(Vector3.new(at.X, 4.4, at.Z))
+			_29.Color = ability_color("Turret")
+			_29.Material = Enum.Material.Neon
+			_29.Anchored = true
+			_29.CanCollide = false
+			_29.Parent = part
+		end
+	end
+	part.Parent = workspace
+	local turret = rivet_tag(part, "Turret", "side", side, "hp", 80)
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at weapons.rivet:200", function()
+		local ends = os.clock() + 12
+		while os.clock() < ends and rivet_Turret_hp(turret) > 0 and fighting do
+			task.wait(0.6)
+			local eye = turret.Position + Vector3.new(0, 2.4, 0)
+			local target = rivet_top.nearest(eye, other(side))
+			if target == nil then
+				continue
+			end
+			local aim = vector.normalize(target - eye)
+			launch("Blaster", side, player, 1, eye + aim * 2, aim * gun("Blaster").speed, true)
+		end
+		part:Destroy()
+	end)), part))
+end
+function rivet_top.nearest(from, enemy)
+	local best = nil
+	local near = 70
 	for _, player in Players:GetPlayers() do
 		if sides[player] ~= enemy then
 			continue
@@ -1347,63 +2267,141 @@ local function hits(orb)
 		if root == nil then
 			continue
 		end
-		if vector.magnitude(root.Position - orb.at) < 3.5 then
-			hurt(player, damage, orb.by, orb.side)
-			return true
+		local d = vector.magnitude(root.Position - from)
+		if d < near then
+			near = d
+			best = root.Position
 		end
 	end
-	return false
+	return best
 end
-local function step_orbs(dt)
-	for _, orb in orbs do
-		orb.at = fly(orb.at, orb.dir, dt)
-		orb.flown += 90 * dt
-		orb.part.Position = orb.at
-		if hits(orb) then
-			flash(orb.at, side_color(orb.side), 4)
-			orb.done = true
-		elseif orb.flown > 160 or orb.at.Y < -2 then
-			orb.done = true
-		end
-		if orb.done then
-			orb.part:Destroy()
-		end
-	end
-	do
-		local _18 = 0
-		for _19 = 1, #orbs do
-			local orb = orbs[_19]
-			if not orb.done then
-				_18 += 1
-				orbs[_18] = orb
-			end
-		end
-		for _19 = #orbs, _18 + 1, -1 do
-			orbs[_19] = nil
-		end
+function rivet_top.clear_turrets()
+	for _, turret in rivet_tagged("Turret", "BasePart") do
+		turret:Destroy()
 	end
 end
-local function clear_orbs()
-	for _, orb in orbs do
-		orb.part:Destroy()
+local picks = {}
+local ready_ = {}
+Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:81", function(player)
+	picks[player] = nil
+	ready_[player] = nil
+end, true))
+local function pick(player, side)
+	if fighting then
+		return
 	end
-	table.clear(orbs)
+	picks[player] = side
+	remote_show_pick:FireClient(player, side, ready_[player] == true)
 end
-local function orbs_flying()
-	return #orbs
+remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player, side)
+	if not remote_pick_limit(player) then
+		return
+	end
+	if not (side == "Red" or side == "Blue") then
+		return
+	end
+	rivet_heard(player, "pick", "e", side)
+	pick(player, side)
+end, true))
+local function pick_any(player)
+	if fighting then
+		return
+	end
+	picks[player] = nil
+	remote_show_pick:FireClient(player, nil, ready_[player] == true)
 end
-local stage = "Waiting"
+remote_pick_any.OnServerEvent:Connect(rivet_thread("remote `pick_any`", function(player)
+	if not remote_pick_any_limit(player) then
+		return
+	end
+	rivet_heard(player, "pick_any", "")
+	pick_any(player)
+end, true))
+local function set_ready(player, ok)
+	if fighting then
+		return
+	end
+	ready_[player] = ok
+	remote_show_pick:FireClient(player, picks[player], ok)
+end
+remote_set_ready.OnServerEvent:Connect(rivet_thread("remote `set_ready`", function(player, ok)
+	if not remote_set_ready_limit(player) then
+		return
+	end
+	if not (type(ok) == "boolean") then
+		return
+	end
+	rivet_heard(player, "set_ready", "v", ok)
+	set_ready(player, ok)
+end, true))
+rivet_top.stage = "Waiting"
 local seconds = 0
 local won = nil
+local function picked_count(side)
+	local n = 0
+	for _, player in Players:GetPlayers() do
+		if picks[player] == side then
+			n += 1
+		end
+	end
+	return n
+end
+local function ready_count()
+	local n = 0
+	for _, player in Players:GetPlayers() do
+		if ready_[player] == true then
+			n += 1
+		end
+	end
+	return n
+end
 local function now_view()
-	return {stage = stage, seconds = seconds, red = red_beacon, blue = blue_beacon, red_kills = red_kills, blue_kills = blue_kills, winner = won}
+	return {stage = rivet_top.stage, seconds = seconds, red_kills = red_kills, blue_kills = blue_kills, red_players = if fighting then count("Red") else picked_count("Red"), blue_players = if fighting then count("Blue") else picked_count("Blue"), ready = ready_count(), waiting = #Players:GetPlayers()}
 end
-local function same(a, b)
-	return a.stage == b.stage and a.seconds == b.seconds and a.red == b.red and a.blue == b.blue and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills and a.winner == b.winner
+function rivet_top.same(a, b)
+	return a.stage == b.stage and a.seconds == b.seconds and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills and a.red_players == b.red_players and a.blue_players == b.blue_players and a.ready == b.ready and a.waiting == b.waiting
 end
-local function finish()
-	stage = "Over"
-	won = winner(red_beacon, blue_beacon, red_kills, blue_kills)
+local function rows()
+	local out = {}
+	for _, player in Players:GetPlayers() do
+		local side = sides[player]
+		if side == nil then
+			continue
+		end
+		local t = tallies[player] or {kills = 0, deaths = 0, hurt = 0, broke = 0}
+		table.insert(out, {name = player.DisplayName, side = side, kills = t.kills, deaths = t.deaths, hurt = t.hurt, broke = t.broke})
+	end
+	return out
+end
+function rivet_top.best_of(list)
+	local best = ""
+	local high = -1000000
+	for _, row in list do
+		local s = score(row.kills, row.deaths, row.hurt, row.broke)
+		if s > high then
+			high = s
+			best = row.name
+		end
+	end
+	return best
+end
+function rivet_top.split_sides()
+	table.clear(sides)
+	for _, player in Players:GetPlayers() do
+		local side = pick_side(picks[player], count("Red"), count("Blue"))
+		sides[player] = side
+		player.Team = team_of(side)
+		tally_of(player)
+		remote_show_side:FireClient(player, side)
+		send_to(player, spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-10, 10)))
+	end
+end
+function rivet_top.finish()
+	rivet_top.stage = "Over"
+	fighting = false
+	won = winner(beacon_hp("Red"), beacon_hp("Blue"), red_kills, blue_kills)
+	local list = rows()
+	remote_show_results:FireAllClients({winner = won, best = rivet_top.best_of(list), rows = list})
 	for _, player in Players:GetPlayers() do
 		local side = sides[player]
 		if side == nil then
@@ -1418,75 +2416,96 @@ local function finish()
 		rivet_dirty(Fighter, fighter)
 		if won == side then
 			fighter.wins += 1
-			rivet_show(rivet_shows[11])
+			rivet_show(rivet_shows[20])
+			rivet_dirty(Fighter, fighter)
+		elseif won ~= nil then
+			fighter.losses += 1
 			rivet_dirty(Fighter, fighter)
 		end
 		local result = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else `{side_name(side)} lost this one`
 		remote_tell:FireClient(player, `{result} +{coins} coins`)
 	end
 end
-local function play_round()
+function rivet_top.play_match()
 	won = nil
-	split_sides()
-	for _, player in Players:GetPlayers() do
-		remote_show_side:FireClient(player, sides[player])
-	end
-	stage = "Fighting"
-	seconds = 150
-	local left = 150
+	mend_field()
+	fresh_tallies()
+	fresh_cooldowns()
+	rivet_top.split_sides()
+	rivet_top.stage = "Fighting"
+	fighting = true
+	seconds = 240
+	local left = 240
 	local fight = Instance.new("Folder")
 	fight.Name = "Fight"
 	fight.Parent = workspace
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at round.rivet:91", function(dt)
-		step_orbs(dt)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at round.rivet:235", function(dt)
+		step_shots(dt)
 	end, true)), fight)
-	while not over(red_beacon, blue_beacon, seconds) do
+	while not over(beacon_hp("Red"), beacon_hp("Blue"), seconds) do
 		local dt = task.wait(0.1)
 		left -= dt
-		local _20 = math.floor(math.max(0, left) + 0.99)
-		if _20 * 0 ~= 0 then rivet_whole("math.floor") end
-		seconds = _20
+		local _30 = math.ceil(math.max(0, left))
+		if _30 * 0 ~= 0 then rivet_whole("math.ceil") end
+		seconds = math.round(_30)
 	end
-	finish()
-	stand_down()
+	rivet_top.finish()
 	fight:Destroy()
-	clear_orbs()
-	task.wait(8)
+	clear_shots()
+	rivet_top.clear_turrets()
+	task.wait(10)
 	back_to_lobby()
-	remote_show_side:FireAllClients(nil)
+	table.clear(picks)
+	table.clear(ready_)
+	remote_show_lobby:FireAllClients()
 end
-local function run_rounds()
+function rivet_top.run_matches()
 	while true do
-		stage = "Waiting"
+		rivet_top.stage = "Waiting"
 		seconds = 0
 		while #Players:GetPlayers() == 0 do
 			task.wait(1)
 		end
-		stage = "Starting"
-		for s = 1, 10 do
-			seconds = 11 - s
+		rivet_top.stage = "Starting"
+		seconds = 20
+		while seconds > 0 do
 			task.wait(1)
+			local all = #Players:GetPlayers()
+			if all == 0 then
+				break
+			end
+			seconds -= 1
+			if ready_count() == all then
+				seconds = math.min(seconds, 3)
+			end
 		end
-		play_round()
+		if #Players:GetPlayers() > 0 then
+			rivet_top.play_match()
+		end
 	end
 end
-local sent = {stage = "Waiting", seconds = 0, red = 0, blue = 0, red_kills = 0, blue_kills = 0, winner = nil}
-task.spawn(rivet_thread("`spawn` at round.rivet:127", function()
+rivet_top.sent = {stage = "Waiting", seconds = 0, red_kills = 0, blue_kills = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
+task.spawn(rivet_thread("`spawn` at round.rivet:284", function()
 	while true do
 		task.wait(0.25)
 		local round = now_view()
-		if not same(round, sent) then
-			sent = round
+		if not rivet_top.same(round, rivet_top.sent) then
+			rivet_top.sent = round
 			remote_show_round:FireAllClients(round)
+		end
+		if board_changed then
+			board_changed = false
+			remote_show_board:FireAllClients(rows())
 		end
 	end
 end))
-Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:138", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:299", function(player)
 	remote_show_round:FireClient(player, now_view())
+	remote_show_board:FireClient(player, rows())
 end, true))
 build_arena()
 task.spawn(rivet_thread("`spawn` at main.rivet:6", function()
-	run_rounds()
+	rivet_top.run_matches()
 end))
-rivet_saved_start({Fighter})
+rivet_saved_start({Fighter}, { [3485522871] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
 return nil

@@ -1,17 +1,50 @@
--- The rules of a round, on plain values, so the tests below run them off Roblox.
+-- The rules of a match, on plain values, so the tests below run them off Roblox.
 
 pub enum Side {
     Red
     Blue
 }
 
-pub let BEACON_MAX = 600
-pub let ROUND_SECONDS = 150
-pub let ORB_SPEED = 90
-pub let ORB_REACH = 160
-pub let FULL_REACH = 40    -- an orb hits for full damage this far, then less
-pub let MAX_LEVEL = 8
+pub enum Weapon {
+    Blaster
+    Scatter
+    Lance
+    Mortar
+}
+
+pub enum Ability {
+    Dash
+    Shield
+    Mend
+    Turret
+}
+
+pub let BEACON_MAX = 1000
+pub let RELAY_MAX = 300
+pub let MATCH_SECONDS = 240
+pub let MAX_LEVEL = 5
 pub let KILL_COINS = 5
+pub let GRAVITY = 60.0        -- studs a second, each second, on a falling shell
+pub let HIT = 3.5             -- how near a body a shot must pass
+pub let SHIELD_REACH = 8      -- a shield's bubble around its player
+pub let SHIELD_SECONDS = 4
+pub let MEND_REACH = 18
+pub let MEND = 35
+pub let DASH = 22             -- studs a dash takes you
+pub let TURRET_HEALTH = 80
+pub let TURRET_REACH = 70
+pub let TURRET_SECONDS = 12
+pub let TURRET_WAIT = 0.6
+pub let TURRET_DAMAGE = 9
+
+-- Every weapon and ability, in the shop's order.
+pub fn weapons() -> [Weapon] {
+    [.Blaster, .Scatter, .Lance, .Mortar]
+}
+
+pub fn abilities() -> [Ability] {
+    [.Dash, .Shield, .Mend, .Turret]
+}
 
 pub fn other(side: Side) -> Side {
     match side {
@@ -27,38 +60,198 @@ pub fn side_name(side: Side) -> string {
     }
 }
 
--- Who a newcomer joins: the smaller side, Red when they are even.
-pub fn pick_side(red: int, blue: int) -> Side {
+pub fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+        Mortar => "Mortar"
+    }
+}
+
+pub fn ability_name(ability: Ability) -> string {
+    match ability {
+        Dash => "Dash"
+        Shield => "Shield"
+        Mend => "Mend"
+        Turret => "Turret"
+    }
+}
+
+-- What a weapon fires.
+pub struct Gun {
+    damage: int               -- each shot's, at level 1, up close
+    speed: number             -- studs a second
+    reach: number             -- studs before it fades
+    wait: number              -- seconds between shots
+    pellets: int = 1
+    spread: number = 0        -- degrees between pellets
+    splash: number = 0        -- studs of blast where it lands
+    drops: bool = false       -- falls as it flies, and lands where it was aimed
+    pierces: bool = false     -- goes on through the players it hits
+    walls: number = 1         -- times as hard on beacons, relays and turrets
+}
+
+pub fn gun(weapon: Weapon) -> Gun {
+    match weapon {
+        Blaster => Gun(damage: 14, speed: 110, reach: 180, wait: 0.35)
+        Scatter => Gun(damage: 8, speed: 140, reach: 70, wait: 0.9, pellets: 6, spread: 4)
+        Lance => Gun(damage: 40, speed: 420, reach: 320, wait: 1.4, pierces: true)
+        Mortar => Gun(damage: 50, speed: 75, reach: 260, wait: 2.2, splash: 12, drops: true, walls: 1.5)
+    }
+}
+
+pub fn weapon_says(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Steady orbs. Good at any range."
+        Scatter => "Six pellets at once. Deadly up close."
+        Lance => "A fast bolt through everyone in its way."
+        Mortar => "A shell that lands where you aim. Breaks beacons."
+    }
+}
+
+pub fn ability_says(ability: Ability) -> string {
+    match ability {
+        Dash => "A quick jump the way you face."
+        Shield => "A bubble that stops enemy shots for 4 s."
+        Mend => "Heals you and your side near you."
+        Turret => "A turret that fires at enemies for 12 s."
+    }
+}
+
+-- A shot's damage: 12% more for each level, and past a third of its reach less, down to half at the
+-- end. A falling shell hits as hard anywhere.
+pub fn damage(weapon: Weapon, level: int, flown: number) -> int {
+    let g = gun(weapon)
+    let full = g.damage * (1 + (level - 1) * 0.12)
+    let near = g.reach / 3
+    if g.drops or flown <= near {
+        return math.round(full)
+    }
+    let past = math.min(1, (flown - near) / (g.reach - near))
+    math.round(full * (1 - past / 2))
+}
+
+-- A blast's damage at `d` studs from where it landed: full at the middle, half at the edge.
+pub fn blast(full: int, d: number, radius: number) -> int {
+    if d > radius {
+        return 0
+    }
+    math.round(full * (1 - d / radius / 2))
+}
+
+-- A beacon takes half while any relay of its side stands.
+pub fn beacon_damage(damage: int, relays: int) -> int {
+    if relays > 0 { damage // 2 } else { damage }
+}
+
+-- Pellet `i` of `pellets`: the aim turned left or right about the vertical, the middle ones least.
+pub fn pellet(aim: Vector3, i: int, pellets: int, spread: number) -> Vector3 {
+    let turn = math.rad((i - (pellets + 1) / 2) * spread)
+    let c = math.cos(turn)
+    let s = math.sin(turn)
+    Vector3(aim.X * c - aim.Z * s, aim.Y, aim.X * s + aim.Z * c)
+}
+
+-- Where a shot is after `dt` seconds, and how fast it goes then.
+pub fn fly(at: Vector3, speed: Vector3, dt: number) -> Vector3 {
+    at + speed * dt
+}
+
+pub fn fall(speed: Vector3, dt: number, drops: bool) -> Vector3 {
+    if drops { speed - Vector3(0, GRAVITY * dt, 0) } else { speed }
+}
+
+-- How to throw a shell from `from` so it comes down at `to`: the faster across, the flatter. No further than `reach`.
+pub fn lob(from: Vector3, to: Vector3, across: number, reach: number) -> Vector3 {
+    let flat = Vector3(to.X - from.X, 0, to.Z - from.Z)
+    let far = math.clamp(flat.Magnitude, 4, reach * 0.6)
+    let way = if flat.Magnitude > 0.01 { flat.Unit } else { Vector3(1, 0, 0) }
+    let t = far / across
+    let up = GRAVITY * t / 2 + (to.Y - from.Y) / t
+    way * across + Vector3(0, up, 0)
+}
+
+-- A box of cover, which stops shots.
+pub struct Cover {
+    at: Vector3
+    size: Vector3
+}
+
+-- The cover on the field: low walls in the middle and the two towers' walls.
+pub fn covers() -> [Cover] {
+    [
+        Cover(at: Vector3(-24, 3, -40), size: Vector3(4, 6, 16)),
+        Cover(at: Vector3(24, 3, -40), size: Vector3(4, 6, 16)),
+        Cover(at: Vector3(-24, 3, 40), size: Vector3(4, 6, 16)),
+        Cover(at: Vector3(24, 3, 40), size: Vector3(4, 6, 16)),
+        Cover(at: Vector3(0, 4, 0), size: Vector3(6, 8, 24)),
+        Cover(at: Vector3(-60, 3, 0), size: Vector3(14, 6, 4)),
+        Cover(at: Vector3(60, 3, 0), size: Vector3(14, 6, 4)),
+        Cover(at: Vector3(-80, 5, -55), size: Vector3(12, 10, 12)),
+        Cover(at: Vector3(80, 5, 55), size: Vector3(12, 10, 12)),
+    ]
+}
+
+pub fn inside(at: Vector3, box: Cover) -> bool {
+    math.abs(at.X - box.at.X) <= box.size.X / 2 and math.abs(at.Y - box.at.Y) <= box.size.Y / 2
+        and math.abs(at.Z - box.at.Z) <= box.size.Z / 2
+}
+
+pub fn blocked(at: Vector3, boxes: [Cover]) -> bool {
+    if at.Y < 0 {
+        return true
+    }
+    for box in boxes {
+        if inside(at, box) {
+            return true
+        }
+    }
+    false
+}
+
+-- Who joins which side: the side picked, unless it already has more; else the smaller side, Red when even.
+pub fn pick_side(wants: Side?, red: int, blue: int) -> Side {
+    if wants == Side.Red and red <= blue {
+        return .Red
+    }
+    if wants == Side.Blue and blue <= red {
+        return .Blue
+    }
     if blue < red { .Blue } else { .Red }
 }
 
--- An orb's damage: its blaster's full damage for the first stretch, then less, down to half at its reach.
-pub fn orb_damage(level: int, flown: number) -> int {
-    let full = 10 + level * 3
-    if flown <= FULL_REACH {
-        return full
+-- Seconds between uses.
+pub fn cooldown(ability: Ability) -> number {
+    match ability {
+        Dash => 4
+        Shield => 14
+        Mend => 12
+        Turret => 20
     }
-    let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_REACH))
-    math.floor(full * (1 - past / 2) + 0.5)
 }
 
--- Seconds between shots.
-pub fn fire_wait(level: int) -> number {
-    math.max(0.2, 0.55 - level * 0.05)
-}
-
--- What raising the blaster to `level` costs: 30 for level 2, then half as much again each level.
-pub fn price(level: int) -> int {
-    var p = 30
-    for _ in 3..level {
-        p = p * 3 // 2
+pub fn weapon_price(weapon: Weapon) -> int {
+    match weapon {
+        Blaster => 0
+        Scatter => 60
+        Lance => 120
+        Mortar => 200
     }
-    p
 }
 
--- Where an orb is after `dt` seconds.
-pub fn fly(at: Vector3, dir: Vector3, dt: number) -> Vector3 {
-    at + dir * ORB_SPEED * dt
+pub fn ability_price(ability: Ability) -> int {
+    match ability {
+        Dash => 0
+        Shield => 80
+        Mend => 80
+        Turret => 150
+    }
+}
+
+-- Raising a weapon to `level`: 30 coins for level 2, twice as much each level after.
+pub fn upgrade_price(level: int) -> int {
+    math.round(30 * 2 ^ (level - 2))
 }
 
 pub fn over(red: int, blue: int, seconds_left: int) -> bool {
@@ -86,10 +279,28 @@ pub fn reward(won: bool, draw: bool) -> int {
     }
 }
 
-test("a newcomer joins the smaller side") {
-    expect(pick_side(0, 0) == .Red)
-    expect(pick_side(3, 2) == .Blue)
-    expect(pick_side(2, 3) == .Red)
+-- A player's part in a match, for the board and the best player.
+pub fn score(kills: int, deaths: int, hurt: int, broke: int) -> int {
+    kills * 100 + hurt + broke - deaths * 25
+}
+
+pub fn clock(seconds: int) -> string {
+    let s = seconds % 60
+    "{seconds // 60}:{if s < 10 { "0" } else { "" }}{s}"
+}
+
+test("a player joins the side they pick, unless it has more") {
+    expect(pick_side(.Blue, 0, 0) == .Blue)
+    expect(pick_side(.Blue, 1, 1) == .Blue)
+    expect(pick_side(.Blue, 1, 2) == .Red)
+    expect(pick_side(.Red, 2, 2) == .Red)
+    expect(pick_side(.Red, 3, 2) == .Blue)
+}
+
+test("with no pick, the smaller side, Red when even") {
+    expect(pick_side(nil, 0, 0) == .Red)
+    expect(pick_side(nil, 3, 2) == .Blue)
+    expect(pick_side(nil, 2, 3) == .Red)
 }
 
 test("each side's other is the enemy") {
@@ -97,33 +308,79 @@ test("each side's other is the enemy") {
     expect(other(other(.Red)) == .Red)
 }
 
-test("an orb hits hardest up close and half as hard at its reach") {
-    expect(orb_damage(1, 0) == 13)
-    expect(orb_damage(1, FULL_REACH) == 13)
-    expect(orb_damage(1, 100) == 10)
-    expect(orb_damage(1, ORB_REACH) == 7)
-    expect(orb_damage(1, ORB_REACH * 2) == 7)
-    expect(orb_damage(4, 0) == 22)
+test("a shot hits hardest up close and half as hard at its reach") {
+    expect(damage(.Blaster, 1, 0) == 14)
+    expect(damage(.Blaster, 1, 60) == 14)
+    expect(damage(.Blaster, 1, 120) == 11)
+    expect(damage(.Blaster, 1, 180) == 7)
+    expect(damage(.Blaster, 1, 400) == 7)
 }
 
-test("a better blaster fires faster, down to five shots a second") {
-    expect(fire_wait(1) == 0.5)
-    expect(fire_wait(3) < fire_wait(2))
-    expect(fire_wait(MAX_LEVEL) == 0.2)
+test("each level hits 12% harder") {
+    expect(damage(.Blaster, 2, 0) == 16)
+    expect(damage(.Lance, MAX_LEVEL, 0) == 59)
+    expect(damage(.Scatter, 3, 0) == 10)
 }
 
-test("each level costs half as much again") {
-    expect(price(2) == 30)
-    expect(price(3) == 45)
-    expect(price(4) == 67)
+test("a falling shell hits as hard anywhere, and its blast less at the edge") {
+    expect(damage(.Mortar, 1, 250) == 50)
+    expect(blast(50, 0, 12) == 50)
+    expect(blast(50, 6, 12) == 38)
+    expect(blast(50, 12, 12) == 25)
+    expect(blast(50, 13, 12) == 0)
 }
 
-test("an orb flies along its way") {
-    let at = fly(Vector3(0, 5, 0), Vector3(1, 0, 0), 0.5)
-    expect(at == Vector3(45, 5, 0))
+test("a beacon takes half while a relay stands") {
+    expect(beacon_damage(50, 2) == 25)
+    expect(beacon_damage(51, 1) == 25)
+    expect(beacon_damage(50, 0) == 50)
 }
 
-test("a round ends when a beacon falls or time runs out") {
+test("pellets fan out about the aim, the middle ones least") {
+    let aim = Vector3(1, 0, 0)
+    let first = pellet(aim, 1, 6, 4)
+    let last = pellet(aim, 6, 6, 4)
+    expect(math.abs(first.Z + last.Z) < 0.0001)
+    expect(first.Z < 0 and last.Z > 0)
+    expect(math.abs(pellet(aim, 3, 6, 4).Z) < math.abs(first.Z))
+    expect(math.abs(first.Magnitude - 1) < 0.0001)
+}
+
+test("a shot flies along its way, and a shell falls") {
+    expect(fly(Vector3(0, 5, 0), Vector3(90, 0, 0), 0.5) == Vector3(45, 5, 0))
+    expect(fall(Vector3(10, 0, 0), 0.5, true) == Vector3(10, -30, 0))
+    expect(fall(Vector3(10, 0, 0), 0.5, false) == Vector3(10, 0, 0))
+}
+
+test("a lobbed shell comes down where it was aimed") {
+    let from = Vector3(0, 5, 0)
+    let to = Vector3(60, 0, 30)
+    var at = from
+    var speed = lob(from, to, gun(.Mortar).speed, gun(.Mortar).reach)
+    var t = 0.0
+    while at.Y > 0 and t < 10 {
+        at = fly(at, speed, 1 / 60)
+        speed = fall(speed, 1 / 60, true)
+        t += 1 / 60
+    }
+    expect((Vector3(at.X, 0, at.Z) - to).Magnitude < 2.5)
+}
+
+test("cover and the ground stop shots") {
+    expect(blocked(Vector3(0, 4, 0), covers()))
+    expect(blocked(Vector3(30, -1, 0), covers()))
+    expect(not blocked(Vector3(30, 4, 0), covers()))
+    expect(not blocked(Vector3(0, 9, 0), covers()))
+}
+
+test("weapons and abilities cost more as they get stronger") {
+    expect(weapon_price(.Blaster) == 0 and ability_price(.Dash) == 0)
+    expect(upgrade_price(2) == 30)
+    expect(upgrade_price(3) == 60)
+    expect(upgrade_price(MAX_LEVEL) == 240)
+}
+
+test("a match ends when a beacon falls or time runs out") {
     expect(not over(BEACON_MAX, BEACON_MAX, 10))
     expect(over(0, 300, 10))
     expect(over(300, 0, 10))
@@ -141,4 +398,15 @@ test("winners get the most coins, a draw half") {
     expect(reward(true, false) == 40)
     expect(reward(false, true) == 20)
     expect(reward(false, false) == 10)
+}
+
+test("the best player takes down most and breaks most") {
+    expect(score(2, 1, 50, 300) == 525)
+    expect(score(0, 3, 0, 0) == -75)
+}
+
+test("the clock shows minutes and seconds") {
+    expect(clock(240) == "4:00")
+    expect(clock(65) == "1:05")
+    expect(clock(9) == "0:09")
 }

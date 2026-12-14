@@ -17,6 +17,7 @@ pub mod linemap;
 pub mod luau;
 pub mod optimize;
 pub mod place;
+pub mod profile;
 pub mod project;
 pub mod roblox;
 pub mod runtime;
@@ -94,6 +95,16 @@ pub fn compile_tests(
     file: &SourceFile,
     level: Level,
 ) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
+    compile_tests_with(file, level, false)
+}
+
+/// `compile_tests`, and with `coverage`, every other function that can run
+/// off Roblox too, so that `rivet test --coverage` counts its lines.
+pub fn compile_tests_with(
+    file: &SourceFile,
+    level: Level,
+    coverage: bool,
+) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
     let program = checked(file)?;
     if !program.fns.iter().any(|f| f.test.is_some()) {
         return Ok(None);
@@ -103,7 +114,10 @@ pub fn compile_tests(
         Level::O0 => storage::Storage::default(),
         Level::O1 => storage::storage(&program),
     };
-    let (reach, _) = tests::reach(&program, file);
+    let (mut reach, _) = tests::reach(&program, file);
+    if coverage {
+        tests::testable(&program, &mut reach);
+    }
     let header = format!(
         "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
         file.name,

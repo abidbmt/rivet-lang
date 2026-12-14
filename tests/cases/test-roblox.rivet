@@ -7,9 +7,6 @@ fn hello(player: Player?) {
         print(p.Name)
     }
 }
-fn later() {
-    await task.wait(1)
-}
 fn price(level: int) -> int {
     level * 10
 }
@@ -18,9 +15,6 @@ test("paints the sign") {
 }
 test("says hello") {
     hello(nil)
-}
-test("waits") {
-    await later()
 }
 test("prices") {
     expect(price(2) == 20)

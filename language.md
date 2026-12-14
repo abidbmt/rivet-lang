@@ -256,13 +256,14 @@ let size = match score {
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
 ages["Ana"] = 9
 print(ages["Ana"] ?? 0)
 ages.remove("Ana")
+ages.clear()
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
@@ -359,6 +360,18 @@ A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
+`rivet profile` reads a profile in the same names, with Rivet's lines: an export from Studio's Script Profiler, or, off Roblox, `luau --profile`:
+
+```text
+$ rivet profile examples/wave-defense wave-defense.json
+1.20 s profiled by Studio's Script Profiler
+   all   self
+ 83.3%  16.7%  the `on` at main.rivet:356
+ 66.7%  66.7%  step, main.rivet:182
+  8.3%   8.3%  the remote `build`
+         1.1%  Luau's collector, freeing what the game no longer holds
+```
+
 `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
 
 ```rivet
@@ -439,19 +452,36 @@ fn pay(player: Player, amount: int) {
 }
 ```
 
+`@product(id)` before a `server remote fn` makes it a developer product, with the id the Creator Dashboard gives it. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
+
+```rivet
+@product(3485522871)
+server remote fn seed_pack(player: Player, garden: Garden) {
+    garden.coins += 250
+}
+client {
+    seed_pack()
+}
+```
+
 ### Tags and attributes
 
-A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
+A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. A field may also hold an Instance, of a class or a tag struct, written optional (`hub: Part?`): a read gives it while it is in the game and on this side, and `nil` when the field is empty, the Instance is destroyed, or it has not streamed in yet; `await spinner.hub` waits until it is there. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
 
 ```rivet
 tag struct Spinner: BasePart {
     @was(rate)
     speed: number = 90
     turns: int = 0
+    hub: Part?
 }
 let wheel = Spinner.add(Part(Name: "Wheel", Anchored: true, Parent: workspace), speed: 120)
 wheel.turns += 1
 wheel.CFrame *= CFrame.Angles(0, math.rad(wheel.speed), 0)
+wheel.hub = Part(Name: "Hub", Anchored: true, Parent: workspace)
+if let hub = wheel.hub {
+    print("{wheel.Name} turns around {hub.Name}")
+}
 on Spinner.added |spinner| {
     print("{spinner.Name} turns at {spinner.speed}")
 }
@@ -470,6 +500,8 @@ client {
         BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: spinner) {
             TextLabel(Text: "{spinner.turns} turns", Size: UDim2(1, 0, 1, 0))
         }
+        let hub = await spinner.hub ?? return
+        print("{spinner.Name} turns around {hub.Name}")
     }
 }
 ```
@@ -584,7 +616,7 @@ fn name_of(id: User) -> Result[string, string] {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, a player's saved struct or a wait, is a compile error at the test, naming the path to it.
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, is a compile error at the test, naming the path to it.
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -596,6 +628,28 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
+A test can wait. It runs on a clock of its own: `await task.wait(30)` moves the clock 30 seconds on at once, running every `spawn` block, `after` timer and `task` thread due before then, in order, so a minute of a round takes no time. `os.clock()` and `os.time()` read that clock. A stop in any of those threads fails the test, naming the thread. The test ends when its own lines do.
+
+```rivet
+var round_left = 0
+fn start_round(seconds: int) {
+    round_left = seconds
+    spawn {
+        while round_left > 0 {
+            await task.wait(1)
+            round_left -= 1
+        }
+    }
+}
+test("a round counts down to 0") {
+    start_round(60)
+    await task.wait(30.5)
+    expect(round_left == 30)
+    await task.wait(30)
+    expect(round_left == 0)
+}
+```
+
 ```text
 $ rivet test examples/beacons
 ok    a newcomer joins the smaller side
@@ -604,6 +658,16 @@ FAIL  an orb hits hardest up close
         left:  13
         right: 14
 2 tests: 1 passed, 1 failed
+```
+
+`--coverage` adds the lines no test ran, among every function a test could call:
+
+```text
+$ rivet test examples/beacons --coverage
+...
+coverage: 105 of 166 lines ran
+  rules.rivet:57-59  match side {
+  shots.rivet:195    shots.len()
 ```
 
 ## Planned

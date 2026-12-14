@@ -1,6 +1,7 @@
 -- Game 11, Quarry, played by two test players on real Roblox: the quarry is
--- built of tagged parts whose attributes every side reads, a part tagged by
--- hand as in Studio is mined too, two players strike one rock and the strike
+-- built of tagged parts whose attributes every side reads, a rock holds the
+-- gate in front of it as an Instance, a part tagged by hand as in Studio is
+-- mined too, two players strike one rock and the strike
 -- that breaks it takes the ore, a gate is paid toward and opens exactly at
 -- its toll, ore sells at a cart's rate, a stop in a remote names who sent
 -- what before it, and the client's billboards follow the attributes.
@@ -169,6 +170,17 @@ end
 check("`on Rock.added` painted every rock its ore's color", painted)
 local iron = gate("Iron Gate")
 check("the gates hold their tolls", iron ~= nil and iron:GetAttribute("cost") == 300 and iron:GetAttribute("paid") == nil and gate("Crystal Gate"):GetAttribute("cost") == 1500)
+local linked = true
+for _, r in rocks do
+	local behind = r:GetAttribute("behind")
+	local want = ({ nil, iron, gate("Crystal Gate") })[r:GetAttribute("zone")]
+	if want == nil then
+		linked = linked and behind == nil
+	else
+		linked = linked and typeof(behind) == "InstanceHandle" and behind:Get() == want
+	end
+end
+check("each rock past a gate holds that gate, as an Instance attribute", linked)
 
 -- Parts tagged by hand, as in Studio's Tags and Attributes panes.
 local hand = RealInstance.new("Part")
@@ -223,7 +235,7 @@ local deep = rock_in(2)
 ava_root.CFrame = CFrame.new(deep.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
 A.fire("strike", ava, deep)
-check("a rock past a closed gate can't be mined", A.last("tell", ava) == "That rock is past a closed gate" and deep:GetAttribute("hits") == TOUGH[deep:GetAttribute("ore")])
+check("a rock past a closed gate can't be mined, and the server names the gate it holds", A.last("tell", ava) == "That rock is past the Iron Gate" and deep:GetAttribute("hits") == TOUGH[deep:GetAttribute("ore")])
 ava_root.CFrame = CFrame.new(iron.Position + Vector3.new(0, -2, -3))
 bo_root.CFrame = CFrame.new(iron.Position + Vector3.new(3, -2, -3))
 task.wait(0.3)
@@ -303,6 +315,21 @@ other:SetAttribute("hits", 2)
 gate("Crystal Gate"):SetAttribute("paid", 75)
 check("they follow the attributes the server sets", wait_for(function() return board(other) == `{other_ore}  2/{TOUGH[other_ore]}` and board(gate("Crystal Gate")) == "Crystal Gate: 75 of 1500 coins" end, 2))
 check("a broken rock's billboard says so", board(broken) == "growing back")
+local heart = rock_in(3)
+local heart_ore = heart:GetAttribute("ore")
+check("the client reads the gate a rock holds: a rock in the Heart names the Crystal Gate", board(heart) == `{heart_ore}, past the Crystal Gate`)
+
+-- The Crystal Gate destroyed: the rocks that held it read nil, on the server and the client.
+ava_root.CFrame = CFrame.new(heart.Position + Vector3.new(0, 0, 4))
+task.wait(0.3)
+A.fire("strike", ava, heart)
+check("a rock in the Heart can't be mined while its gate is shut", A.last("tell", ava) == "That rock is past the Crystal Gate")
+gate("Crystal Gate"):Destroy()
+task.wait(0.3)
+before = heart:GetAttribute("hits")
+A.fire("strike", ava, heart)
+check("once the gate is destroyed, the server reads the rock's gate as nil: it can be mined", heart:GetAttribute("hits") == before - 2 and typeof(heart:GetAttribute("behind")) == "InstanceHandle")
+check("and so does the client: its label, set again by the strike, names no gate", wait_for(function() return board(heart) == `{heart_ore}  {before - 2}/{TOUGH[heart_ore]}` end, 2))
 
 -- The broken rock grows back.
 check("a broken rock grows back after 12 s, as a fresh rock of its zone", wait_for(function() return broken:GetAttribute("hits") > 0 end, 14) and broken.CanCollide and ZONE_ORES[1][broken:GetAttribute("ore")] and broken:GetAttribute("hits") == TOUGH[broken:GetAttribute("ore")])
