@@ -1,5 +1,6 @@
 #!/bin/sh
-# Fetches the npm packages the benchmarks mount (npm/<name> in mounts.txt) into $REPOS/npm.
+# Fetches the npm packages the benchmarks mount (npm/<name> in mounts.txt) into $REPOS/npm, and
+# the one Wally package (wally/<name>) into $REPOS/wally.
 # The version is the one in npm.lock; a package not in it is fetched at the version
 # research/out/npm-packages.json names (the newest on 2026-12-13), or else the newest today, and
 # added to npm.lock. `roblox-ts` is the compiler's package, for its RuntimeLib; the rest are @rbxts.
@@ -23,3 +24,9 @@ for p in $(grep -o 'npm/[a-z0-9-]*' "$here/mounts.txt" | sort -u | sed 's|npm/||
   mkdir -p "$REPOS/npm/$p" && tar xzf "$REPOS/npm/$p.tgz" -C "$REPOS/npm/$p"
 done
 sort -o "$lock" "$lock"
+# One package from Wally, which miu (screens) requires beside it: revvy02/retained-scope, MIT.
+if [ ! -d "$REPOS/wally/retained-scope" ]; then
+  mkdir -p "$REPOS/wally/retained-scope"
+  curl -sf "https://api.wally.run/v1/package-contents/revvy02/retained-scope/0.1.1" -H "Wally-Version: 0.3.2" -o "$REPOS/wally/retained-scope.zip"
+  python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$REPOS/wally/retained-scope.zip" "$REPOS/wally/retained-scope"
+fi

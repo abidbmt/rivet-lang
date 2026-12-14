@@ -1,0 +1,294 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== interpreted, -O2
+check | Vinum | load: GetState is not a valid member of Internal
+check | ink | load: attempt to index vector with 'Lerp'
+check | objecat (@rbxts) | shop: error: Invalid ClassName: TextLabel
+check | Min | price: price not updated
+check | jello | price: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | shop: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | coins: error: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | hotfusion (@rbxts) | price: error: [Hotfusion] Unknown error: valueSetWasRemoved 
+screens, build and take down a shop of 50 rows | Chance | 2487.866 us
+screens, build and take down a shop of 50 rows | EgooE (iris-plasma) | 8844.999 us
+screens, build and take down a shop of 50 rows | Fusion 0.2 (Dionysusnu) | 3805.060 us
+screens, build and take down a shop of 50 rows | Fusion 0.3 | 4613.225 us
+screens, build and take down a shop of 50 rows | Iris | 7263.934 us
+screens, build and take down a shop of 50 rows | Min | 3214.917 us
+screens, build and take down a shop of 50 rows | Plasma | 9401.268 us
+screens, build and take down a shop of 50 rows | Seam | 2481.738 us
+screens, build and take down a shop of 50 rows | Vide | 3150.148 us
+screens, build and take down a shop of 50 rows | Vide (littensy) | 3159.689 us
+screens, build and take down a shop of 50 rows | altmake (@rbxts) | 1622.054 us
+screens, build and take down a shop of 50 rows | by hand | 1956.008 us
+screens, build and take down a shop of 50 rows | fluid | 1921.753 us
+screens, build and take down a shop of 50 rows | hotfusion (@rbxts) | 3621.679 us
+screens, build and take down a shop of 50 rows | katalyst | 5196.402 us
+screens, build and take down a shop of 50 rows | make (@rbxts) | 1947.933 us
+screens, build and take down a shop of 50 rows | make-jsx (@rbxts) | 1642.784 us
+screens, build and take down a shop of 50 rows | miu | 1723.437 us
+screens, build and take down a shop of 50 rows | neomake (@rbxts) | 1667.957 us
+screens, build and take down a shop of 50 rows | react-lua | 4472.350 us
+screens, build and take down a shop of 50 rows | solid (@rbxts) | 6943.806 us
+screens, build and take down a shop of 50 rows | yaruil (@rbxts) | 3293.788 us
+screens, one change of coins reaching its label | BasicState | 10.850 us
+screens, one change of coins reaching its label | Cascade (@rbxts) | 4.631 us
+screens, one change of coins reaching its label | Chance | 4.224 us
+screens, one change of coins reaching its label | Charm | 3.591 us
+screens, one change of coins reaching its label | Crate (@rbxts) | 135.593 us
+screens, one change of coins reaching its label | Depot (@rbxts) | 2.448 us
+screens, one change of coins reaching its label | EgooE (iris-plasma) | 18.857 us
+screens, one change of coins reaching its label | Fusion 0.2 (Dionysusnu) | 10.328 us
+screens, one change of coins reaching its label | Fusion 0.3 | 13.680 us
+screens, one change of coins reaching its label | Iris | 13.865 us
+screens, one change of coins reaching its label | Min | 6.469 us
+screens, one change of coins reaching its label | Plasma | 10.806 us
+screens, one change of coins reaching its label | ReactiveTable | 2.543 us
+screens, one change of coins reaching its label | Reflex | 4.501 us
+screens, one change of coins reaching its label | RoPinia | 1.932 us
+screens, one change of coins reaching its label | Rokux (@rbxts) | 4.402 us
+screens, one change of coins reaching its label | Rotai | 2.669 us
+screens, one change of coins reaching its label | Seam | 5.150 us
+screens, one change of coins reaching its label | Silo (@rbxts) | 1.765 us
+screens, one change of coins reaching its label | Stream | 12.158 us
+screens, one change of coins reaching its label | Val | 1.716 us
+screens, one change of coins reaching its label | Vide | 2.055 us
+screens, one change of coins reaching its label | Vide (littensy) | 2.061 us
+screens, one change of coins reaching its label | action-journal (@rbxts) | 3.445 us
+screens, one change of coins reaching its label | amulet (@rbxts) | 8.937 us
+screens, one change of coins reaching its label | by hand | 1.284 us
+screens, one change of coins reaching its label | fluid | 10.007 us
+screens, one change of coins reaching its label | hotfusion (@rbxts) | 8.519 us
+screens, one change of coins reaching its label | katalyst | 5.533 us
+screens, one change of coins reaching its label | luau-signals | 3.140 us
+screens, one change of coins reaching its label | miu | 2.485 us
+screens, one change of coins reaching its label | modded-charm (@rbxts) | 8.748 us
+screens, one change of coins reaching its label | observer (@rbxts) | 4.050 us
+screens, one change of coins reaching its label | react-lua | 57.251 us
+screens, one change of coins reaching its label | rodux-remastered (@rbxts) | 2.727 us
+screens, one change of coins reaching its label | signals (Roblox) | 4.917 us
+screens, one change of coins reaching its label | solid (@rbxts) | 5.568 us
+screens, one change of coins reaching its label | value-holders (@rbxts) | 3.018 us
+screens, one change of coins reaching its label | yaruil (@rbxts) | 11.554 us
+screens, one price changing in a mounted shop of 50 | Chance | 66.012 us
+screens, one price changing in a mounted shop of 50 | EgooE (iris-plasma) | 2085.653 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.2 (Dionysusnu) | 180.350 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.3 | 425.479 us
+screens, one price changing in a mounted shop of 50 | Iris | 471.201 us
+screens, one price changing in a mounted shop of 50 | Plasma | 1660.972 us
+screens, one price changing in a mounted shop of 50 | Seam | 120.077 us
+screens, one price changing in a mounted shop of 50 | Vide | 11.195 us
+screens, one price changing in a mounted shop of 50 | Vide (littensy) | 11.881 us
+screens, one price changing in a mounted shop of 50 | by hand | 1.432 us
+screens, one price changing in a mounted shop of 50 | fluid | 135.025 us
+screens, one price changing in a mounted shop of 50 | katalyst | 10.960 us
+screens, one price changing in a mounted shop of 50 | miu | 136.948 us
+screens, one price changing in a mounted shop of 50 | react-lua | 431.142 us
+screens, one price changing in a mounted shop of 50 | solid (@rbxts) | 161.692 us
+screens, one price changing in a mounted shop of 50 | yaruil (@rbxts) | 1536.006 us
+screens, one frame of the mounted shop with nothing changed | Chance | 25.466 us
+screens, one frame of the mounted shop with nothing changed | EgooE (iris-plasma) | 2712.406 us
+screens, one frame of the mounted shop with nothing changed | Fusion 0.2 (Dionysusnu) | 10.182 us
+screens, one frame of the mounted shop with nothing changed | Fusion 0.3 | 10.068 us
+screens, one frame of the mounted shop with nothing changed | Iris | 500.229 us
+screens, one frame of the mounted shop with nothing changed | Plasma | 1624.441 us
+screens, one frame of the mounted shop with nothing changed | Seam | 10.196 us
+screens, one frame of the mounted shop with nothing changed | Vide | 11.897 us
+screens, one frame of the mounted shop with nothing changed | Vide (littensy) | 10.079 us
+screens, one frame of the mounted shop with nothing changed | by hand | 27.924 us
+screens, one frame of the mounted shop with nothing changed | fluid | 30.330 us
+screens, one frame of the mounted shop with nothing changed | katalyst | 25.280 us
+screens, one frame of the mounted shop with nothing changed | miu | 133.377 us
+screens, one frame of the mounted shop with nothing changed | react-lua | 21.321 us
+screens, one frame of the mounted shop with nothing changed | solid (@rbxts) | 25.474 us
+screens, one frame of the mounted shop with nothing changed | yaruil (@rbxts) | 24.339 us
+== native, --codegen -O2
+check | Vinum | load: GetState is not a valid member of Internal
+check | ink | load: attempt to index vector with 'Lerp'
+check | objecat (@rbxts) | shop: error: Invalid ClassName: TextLabel
+check | Min | price: price not updated
+check | jello | price: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | shop: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | coins: error: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | hotfusion (@rbxts) | price: error: [Hotfusion] Unknown error: valueSetWasRemoved 
+screens, build and take down a shop of 50 rows | Chance | 3228.630 us
+screens, build and take down a shop of 50 rows | EgooE (iris-plasma) | 8856.786 us
+screens, build and take down a shop of 50 rows | Fusion 0.2 (Dionysusnu) | 3761.169 us
+screens, build and take down a shop of 50 rows | Fusion 0.3 | 4677.245 us
+screens, build and take down a shop of 50 rows | Iris | 8301.252 us
+screens, build and take down a shop of 50 rows | Min | 3672.151 us
+screens, build and take down a shop of 50 rows | Plasma | 10629.314 us
+screens, build and take down a shop of 50 rows | Seam | 2629.177 us
+screens, build and take down a shop of 50 rows | Vide | 2521.586 us
+screens, build and take down a shop of 50 rows | Vide (littensy) | 2111.560 us
+screens, build and take down a shop of 50 rows | altmake (@rbxts) | 1488.804 us
+screens, build and take down a shop of 50 rows | by hand | 1289.853 us
+screens, build and take down a shop of 50 rows | fluid | 2853.480 us
+screens, build and take down a shop of 50 rows | hotfusion (@rbxts) | 3806.315 us
+screens, build and take down a shop of 50 rows | katalyst | 3109.898 us
+screens, build and take down a shop of 50 rows | make (@rbxts) | 1527.084 us
+screens, build and take down a shop of 50 rows | make-jsx (@rbxts) | 1478.645 us
+screens, build and take down a shop of 50 rows | miu | 1605.656 us
+screens, build and take down a shop of 50 rows | neomake (@rbxts) | 1456.853 us
+screens, build and take down a shop of 50 rows | react-lua | 3650.054 us
+screens, build and take down a shop of 50 rows | solid (@rbxts) | 6997.498 us
+screens, build and take down a shop of 50 rows | yaruil (@rbxts) | 4372.380 us
+screens, one change of coins reaching its label | BasicState | 22.035 us
+screens, one change of coins reaching its label | Cascade (@rbxts) | 8.875 us
+screens, one change of coins reaching its label | Chance | 3.898 us
+screens, one change of coins reaching its label | Charm | 2.839 us
+screens, one change of coins reaching its label | Crate (@rbxts) | 165.425 us
+screens, one change of coins reaching its label | Depot (@rbxts) | 2.273 us
+screens, one change of coins reaching its label | EgooE (iris-plasma) | 22.782 us
+screens, one change of coins reaching its label | Fusion 0.2 (Dionysusnu) | 27.443 us
+screens, one change of coins reaching its label | Fusion 0.3 | 18.446 us
+screens, one change of coins reaching its label | Iris | 14.427 us
+screens, one change of coins reaching its label | Min | 16.354 us
+screens, one change of coins reaching its label | Plasma | 22.046 us
+screens, one change of coins reaching its label | ReactiveTable | 1.773 us
+screens, one change of coins reaching its label | Reflex | 4.715 us
+screens, one change of coins reaching its label | RoPinia | 1.982 us
+screens, one change of coins reaching its label | Rokux (@rbxts) | 4.495 us
+screens, one change of coins reaching its label | Rotai | 2.451 us
+screens, one change of coins reaching its label | Seam | 4.405 us
+screens, one change of coins reaching its label | Silo (@rbxts) | 1.678 us
+screens, one change of coins reaching its label | Stream | 40.130 us
+screens, one change of coins reaching its label | Val | 1.336 us
+screens, one change of coins reaching its label | Vide | 1.488 us
+screens, one change of coins reaching its label | Vide (littensy) | 1.980 us
+screens, one change of coins reaching its label | action-journal (@rbxts) | 3.525 us
+screens, one change of coins reaching its label | amulet (@rbxts) | 29.733 us
+screens, one change of coins reaching its label | by hand | 1.059 us
+screens, one change of coins reaching its label | fluid | 26.688 us
+screens, one change of coins reaching its label | hotfusion (@rbxts) | 16.917 us
+screens, one change of coins reaching its label | katalyst | 14.073 us
+screens, one change of coins reaching its label | luau-signals | 3.919 us
+screens, one change of coins reaching its label | miu | 2.803 us
+screens, one change of coins reaching its label | modded-charm (@rbxts) | 18.984 us
+screens, one change of coins reaching its label | observer (@rbxts) | 6.246 us
+screens, one change of coins reaching its label | react-lua | 59.173 us
+screens, one change of coins reaching its label | rodux-remastered (@rbxts) | 2.289 us
+screens, one change of coins reaching its label | signals (Roblox) | 4.356 us
+screens, one change of coins reaching its label | solid (@rbxts) | 5.106 us
+screens, one change of coins reaching its label | value-holders (@rbxts) | 2.999 us
+screens, one change of coins reaching its label | yaruil (@rbxts) | 9.100 us
+screens, one price changing in a mounted shop of 50 | Chance | 59.223 us
+screens, one price changing in a mounted shop of 50 | EgooE (iris-plasma) | 2122.781 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.2 (Dionysusnu) | 142.117 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.3 | 376.667 us
+screens, one price changing in a mounted shop of 50 | Iris | 386.845 us
+screens, one price changing in a mounted shop of 50 | Plasma | 1311.488 us
+screens, one price changing in a mounted shop of 50 | Seam | 94.584 us
+screens, one price changing in a mounted shop of 50 | Vide | 9.002 us
+screens, one price changing in a mounted shop of 50 | Vide (littensy) | 8.820 us
+screens, one price changing in a mounted shop of 50 | by hand | 1.165 us
+screens, one price changing in a mounted shop of 50 | fluid | 97.676 us
+screens, one price changing in a mounted shop of 50 | katalyst | 6.236 us
+screens, one price changing in a mounted shop of 50 | miu | 120.946 us
+screens, one price changing in a mounted shop of 50 | react-lua | 419.531 us
+screens, one price changing in a mounted shop of 50 | solid (@rbxts) | 134.118 us
+screens, one price changing in a mounted shop of 50 | yaruil (@rbxts) | 1318.165 us
+screens, one frame of the mounted shop with nothing changed | Chance | 12.469 us
+screens, one frame of the mounted shop with nothing changed | EgooE (iris-plasma) | 1960.175 us
+screens, one frame of the mounted shop with nothing changed | Fusion 0.2 (Dionysusnu) | 9.212 us
+screens, one frame of the mounted shop with nothing changed | Fusion 0.3 | 9.155 us
+screens, one frame of the mounted shop with nothing changed | Iris | 445.871 us
+screens, one frame of the mounted shop with nothing changed | Plasma | 2234.324 us
+screens, one frame of the mounted shop with nothing changed | Seam | 29.644 us
+screens, one frame of the mounted shop with nothing changed | Vide | 24.890 us
+screens, one frame of the mounted shop with nothing changed | Vide (littensy) | 29.348 us
+screens, one frame of the mounted shop with nothing changed | by hand | 29.208 us
+screens, one frame of the mounted shop with nothing changed | fluid | 28.174 us
+screens, one frame of the mounted shop with nothing changed | katalyst | 26.185 us
+screens, one frame of the mounted shop with nothing changed | miu | 174.869 us
+screens, one frame of the mounted shop with nothing changed | react-lua | 18.983 us
+screens, one frame of the mounted shop with nothing changed | solid (@rbxts) | 21.406 us
+screens, one frame of the mounted shop with nothing changed | yaruil (@rbxts) | 10.348 us
+== on Roblox, a Luau execution task per library
+screens, build and take down a shop of 50 rows | by hand | 1407.103 us
+screens, one change of coins reaching its label | by hand | 2.290 us
+screens, one price changing in a mounted shop of 50 | by hand | 2.548 us
+screens, build and take down a shop of 50 rows | react-lua | 3113.880 us
+screens, one change of coins reaching its label | react-lua | 27.911 us
+screens, one price changing in a mounted shop of 50 | react-lua | 253.407 us
+screens, build and take down a shop of 50 rows | Fusion 0.3 | 2528.378 us
+screens, one change of coins reaching its label | Fusion 0.3 | 7.218 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.3 | 282.503 us
+check | hotfusion (@rbxts) | price: error: [Hotfusion] Unknown error: valueSetWasRemoved 
+screens, build and take down a shop of 50 rows | hotfusion (@rbxts) | 2335.112 us
+screens, one change of coins reaching its label | hotfusion (@rbxts) | 5.797 us
+screens, build and take down a shop of 50 rows | Fusion 0.2 (Dionysusnu) | 3501.968 us
+screens, one change of coins reaching its label | Fusion 0.2 (Dionysusnu) | 7.011 us
+screens, one price changing in a mounted shop of 50 | Fusion 0.2 (Dionysusnu) | 125.455 us
+screens, build and take down a shop of 50 rows | Vide | 1956.775 us
+screens, one change of coins reaching its label | Vide | 2.889 us
+screens, one price changing in a mounted shop of 50 | Vide | 8.462 us
+screens, build and take down a shop of 50 rows | Vide (littensy) | 2068.521 us
+screens, one change of coins reaching its label | Vide (littensy) | 2.833 us
+screens, one price changing in a mounted shop of 50 | Vide (littensy) | 7.766 us
+screens, build and take down a shop of 50 rows | Seam | 2059.756 us
+screens, one change of coins reaching its label | Seam | 3.726 us
+screens, one price changing in a mounted shop of 50 | Seam | 66.423 us
+screens, build and take down a shop of 50 rows | fluid | 1662.877 us
+screens, one change of coins reaching its label | fluid | 7.062 us
+screens, one price changing in a mounted shop of 50 | fluid | 67.620 us
+check | Min | price: price not updated
+screens, build and take down a shop of 50 rows | Min | 3604.704 us
+screens, one change of coins reaching its label | Min | 5.039 us
+screens, build and take down a shop of 50 rows | katalyst | 3197.887 us
+screens, one change of coins reaching its label | katalyst | 4.970 us
+screens, one price changing in a mounted shop of 50 | katalyst | 7.945 us
+screens, one change of coins reaching its label | Stream | 6.384 us
+screens, build and take down a shop of 50 rows | Iris | 5574.832 us
+screens, one change of coins reaching its label | Iris | 10.528 us
+screens, one price changing in a mounted shop of 50 | Iris | 264.164 us
+screens, build and take down a shop of 50 rows | Plasma | 9378.043 us
+screens, one change of coins reaching its label | Plasma | 7.568 us
+screens, one price changing in a mounted shop of 50 | Plasma | 630.213 us
+screens, build and take down a shop of 50 rows | EgooE (iris-plasma) | 6265.381 us
+screens, one change of coins reaching its label | EgooE (iris-plasma) | 8.414 us
+screens, one price changing in a mounted shop of 50 | EgooE (iris-plasma) | 770.717 us
+screens, one change of coins reaching its label | Charm | 4.694 us
+screens, one change of coins reaching its label | Reflex | 4.919 us
+screens, one change of coins reaching its label | signals (Roblox) | 4.504 us
+screens, one change of coins reaching its label | luau-signals | 3.978 us
+screens, one change of coins reaching its label | ReactiveTable | 3.341 us
+screens, one change of coins reaching its label | Val | 2.534 us
+screens, one change of coins reaching its label | amulet (@rbxts) | 9.078 us
+screens, one change of coins reaching its label | Rotai | 3.746 us
+screens, one change of coins reaching its label | RoPinia | 2.818 us
+screens, one change of coins reaching its label | BasicState | 8.987 us
+screens, one change of coins reaching its label | Cascade (@rbxts) | 3.966 us
+screens, one change of coins reaching its label | Crate (@rbxts) | 73.735 us
+screens, one change of coins reaching its label | Depot (@rbxts) | 2.825 us
+screens, one change of coins reaching its label | Rokux (@rbxts) | 4.732 us
+screens, one change of coins reaching its label | rodux-remastered (@rbxts) | 3.007 us
+screens, one change of coins reaching its label | Silo (@rbxts) | 2.614 us
+screens, one change of coins reaching its label | observer (@rbxts) | 5.114 us
+screens, one change of coins reaching its label | action-journal (@rbxts) | 3.687 us
+screens, one change of coins reaching its label | value-holders (@rbxts) | 3.535 us
+screens, build and take down a shop of 50 rows | make (@rbxts) | 1515.824 us
+screens, build and take down a shop of 50 rows | altmake (@rbxts) | 1712.570 us
+screens, build and take down a shop of 50 rows | neomake (@rbxts) | 1591.085 us
+check | objecat (@rbxts) | shop: error: Invalid ClassName: TextLabel
+screens, build and take down a shop of 50 rows | make-jsx (@rbxts) | 1552.182 us
+screens, build and take down a shop of 50 rows | Chance | 2549.116 us
+screens, one change of coins reaching its label | Chance | 4.659 us
+screens, one price changing in a mounted shop of 50 | Chance | 44.391 us
+check | jello | price: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | shop: error: [jello]: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | coins: error: [jello]: attempt to index nil with 'FindFirstChildOfClass'
+screens, build and take down a shop of 50 rows | miu | 1975.559 us
+screens, one change of coins reaching its label | miu | 3.147 us
+screens, one price changing in a mounted shop of 50 | miu | 92.799 us
+screens, build and take down a shop of 50 rows | ink | 2911.219 us
+screens, one change of coins reaching its label | ink | 13.914 us
+screens, one price changing in a mounted shop of 50 | ink | 1148.141 us
+screens, build and take down a shop of 50 rows | solid (@rbxts) | 5612.362 us
+screens, one change of coins reaching its label | solid (@rbxts) | 5.333 us
+screens, one price changing in a mounted shop of 50 | solid (@rbxts) | 105.548 us
+screens, build and take down a shop of 50 rows | yaruil (@rbxts) | 2445.699 us
+screens, one change of coins reaching its label | yaruil (@rbxts) | 7.470 us
+screens, one price changing in a mounted shop of 50 | yaruil (@rbxts) | 671.760 us
+== on Roblox, run again with the whole package: Vinum, modded-charm
+check | Vinum | load: GetState is not a valid member of Internal
+screens, one change of coins reaching its label | modded-charm (@rbxts) | 5.999 us

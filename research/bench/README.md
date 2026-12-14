@@ -10,6 +10,8 @@ sh research/bench/run.sh cleanup         # off Roblox: interpreted and native
 ROBLOX=1 sh research/bench/run.sh cleanup > research/bench/cleanup.out   # and on real Roblox
 python3 research/bench/table.py cleanup  # the saved run as tables
 sh research/bench/saving.sh > research/bench/saving.out   # saving: requests in one session, off Roblox only
+sh research/bench/react-tree.sh          # screens: React's packages laid out as a game holds them (once)
+ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: one task on Roblox per library
 ```
 
 | File | What it is |
@@ -21,7 +23,9 @@ sh research/bench/saving.sh > research/bench/saving.out   # saving: requests in 
 | `stand-in.luau` | Roblox's API off Roblox, as much as these benchmarks need; on Roblox it steps aside |
 | `stand-in-data.luau` | data stores, ordered stores, MemoryStore, MessagingService and one player, off Roblox, counting every request; a benchmark asks for it with `--!stand-in stand-in-data.luau` on its first line |
 | `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
-| `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching |
+| `screens.sh` | runs `screens.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library |
+| `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
+| `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, and one Wally package) |
 
 How a run works. `bundle.py` makes each module a function given its own `script` and `require`, so a library's `require(script.Parent.X)`, `require("./x")`, `require("@self/x")`, an alias from its `.luaurc` (`@pkg/x`) and roblox-ts's `TS.import` find their modules inside the one file. `./` from an `init.luau` means the folder's siblings, as in Luau; older libraries meant the folder's own children, so when no sibling has the name, a child is taken. The roblox-ts packages run with roblox-ts's own RuntimeLib (the `roblox-ts` package, 3.0.0), as in a game. `__bench(title, n, rounds, candidates)` runs the candidates in turns, `rounds` times, and prints each one's median time per operation. On Roblox the same file runs as a Luau execution task on the test place (tools/roblox-run.py): nothing is saved, and a frame passes, untimed, between runs, so deferred work and Roblox's re-entrancy limit don't carry from one run to the next.
 
@@ -32,3 +36,5 @@ Checks before timing. A library that does not do the job is not timed: `cleanup.
 One trap, found on 2026-12-14: on Roblox, connecting to the `Event` of a `BindableEvent` that nothing holds any more is two and a half times cheaper than to a live one (262 µs against 704 µs for 1,000 connections by hand), since the Instance is gone. The benchmarks keep every Instance they connect to.
 
 Saving is counted, not timed ([saving.md](../saving.md)). A data store library's cost is its requests, so `saving.luau` drives each library through one player's session in virtual time and counts what reaches the stand-in data store, MemoryStore and MessagingService. Each request takes 0.1 s there. Time moves in steps of half a second, with a `Heartbeat` each step; `task.wait` and `task.delay` wait at least a frame and `task.wait` returns the time waited, as on Roblox, since some libraries pace their autosaves by it. It runs off Roblox only: on Roblox it would write the test place's real data stores.
+
+Screens on Roblox ([screens.md](../screens.md)). Roblox runs a script of at most 1,048,576 bytes, and react-lua alone bundles to 3.6 MB. So `screens.sh` runs each library in its own task: `bundle.py --record` first runs the benchmark off Roblox with that library only and notes each module it loads; `--keep` then bundles only those, `--small` takes out comments, blank lines and indentation (strings kept as they are), and `--only` tells the benchmark which library to run. A library that reaches modules it never required gets its whole package with `--keep-mount`. On Roblox a change is followed by one `task.defer` of the bench's own thread, so the deferred work it queued runs first; Roblox stops a chain of more than 80 defers in one frame ("Maximum re-entrancy depth (80) exceeded calling task.defer"), so a run there makes at most 50 changes. Open Cloud answers 429 when tasks come too fast; `screens.sh` waits and sends again. The stand-in grew for screens: GUI classes and their defaults, `UDim2`, `Color3`, `Vector2`, `Rect`, `Font`, `BrickColor`, `Random`, enums' `FromName` and `GetEnumItems`, `TextService:GetTextSize`, `BindableEvent:Fire`, tags, and `__frame(dt)`, which runs one frame of the stand-in's scheduler.

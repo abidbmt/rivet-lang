@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts libraries and a benchmark into one Luau file, so the same file runs off Roblox and on Roblox.
 
-    python3 research/bench/bundle.py out.luau bench.luau Name=path/to/folder-or-file [Name=...]
+    python3 research/bench/bundle.py [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
 
 Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a folder out: a file
 `x.luau` is a ModuleScript named x, a folder with `init.luau` is a ModuleScript with the rest as
@@ -18,6 +18,14 @@ benchmarks only); on Roblox the same file runs as it is, since stand-in.luau ste
 `game` exists. A benchmark whose first line is `--!stand-in x.luau` gets that file after
 stand-in.luau, for a benchmark that needs more of Roblox off Roblox. Nothing is changed in a library's code but `export type`, which Luau allows only at
 a module's top level and so becomes `type` inside the function.
+
+Roblox runs a script of at most 1,048,576 bytes. For a benchmark of many libraries, run it once
+per library: `--record` prints `bundle-load N` the first time module N loads; `--keep=FILE` keeps
+only the modules FILE lists (one `bundle-load N` per line, the record's output) and the folders
+above them; `--only=NAMES` sets the global `__only` before the benchmark, which picks the
+libraries it runs; `--small` takes comments, blank lines and indentation out of everything;
+`--keep-mount=Name` keeps every module of that mount too, for a library that reaches past what it
+loaded off Roblox.
 """
 import json
 import os
@@ -88,6 +96,100 @@ def luaurc_aliases(directory):
         d = parent
 
 
+def strip(source):
+    """Luau with its comments, blank lines and indentation taken out, for a bundle that must fit
+    Roblox's script limit. Strings are kept as written; a comment inside a line becomes a space."""
+    out, n = [], len(source)
+    fresh = [True]  # at the start of a line, where spaces are dropped
+
+    def put(text):
+        out.append(text)
+        fresh[0] = False
+
+    def newline():
+        if out and not fresh[0]:
+            out.append("\n")
+        fresh[0] = True
+
+    def long_end(j):
+        # at "[" of a long bracket: the index past its close, or None when it is not one
+        m = re.match(r"\[(=*)\[", source[j:])
+        if not m:
+            return None
+        close = "]" + m.group(1) + "]"
+        k = source.find(close, j + len(m.group(0)))
+        return n if k < 0 else k + len(close)
+
+    def quoted(j, q):
+        # at the quote: the index past the string's end
+        j += 1
+        while j < n and source[j] != q:
+            if source[j] == "\\":
+                j += 1
+            j += 1
+        return j + 1
+
+    def code(j, stop):
+        # copies code from j until `stop` ("}" closing an interpolation, or None for the end)
+        depth = 0
+        while j < n:
+            c = source[j]
+            if stop and c == "}" and depth == 0:
+                return j
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+            if c == "\n":
+                newline()
+                j += 1
+            elif c in " \t\r" and fresh[0]:
+                j += 1
+            elif c == "-" and source.startswith("--", j):
+                end = long_end(j + 2) if source.startswith("[", j + 2) else None
+                if end is None:
+                    k = source.find("\n", j)
+                    j = n if k < 0 else k
+                elif "\n" in source[j:end]:
+                    newline()
+                    j = end
+                else:
+                    put(" ")
+                    j = end
+            elif c in "\"'":
+                k = quoted(j, c)
+                put(source[j:k])
+                j = k
+            elif c == "[" and long_end(j) is not None:
+                k = long_end(j)
+                put(source[j:k])
+                j = k
+            elif c == "`":
+                put("`")
+                j += 1
+                while j < n and source[j] != "`":
+                    if source[j] == "\\":
+                        put(source[j : j + 2])
+                        j += 2
+                    elif source[j] == "{":
+                        put("{")
+                        j = code(j + 1, "}")
+                        put("}")
+                        j += 1
+                    else:
+                        put(source[j])
+                        j += 1
+                put("`")
+                j += 1
+            else:
+                put(c)
+                j += 1
+        return j
+
+    code(0, None)
+    return "".join(out)
+
+
 def fs_key(node):
     """The path a require names a node by: a file without its extension, or a folder."""
     if node.kind == "module" and node.path and os.path.basename(node.path).startswith("init."):
@@ -97,7 +199,7 @@ def fs_key(node):
     return None
 
 
-def bundle(bench, mounts):
+def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     root = Node("Packages", "folder")
     for name, path in mounts:
         *folders, name = name.split("/")
@@ -119,6 +221,11 @@ def bundle(bench, mounts):
             number(child, node.index)
 
     number(root, 0)
+    if isinstance(keep, tuple):
+        _, files, roots = keep
+        keep = set(files) | {
+            n.index for n in nodes if n.path and any(n.path == r or n.path.startswith(r + os.sep) for r in roots)
+        }
     by_fs = {fs_key(n): n.index for n in nodes if fs_key(n)}
     alias_of = {}
     for n in nodes:
@@ -138,11 +245,12 @@ def bundle(bench, mounts):
                 found[target] = by_fs[full]
         if found:
             alias_of[n.index] = found
-    out = [open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read(), ""]
+    shrink = strip if small else (lambda source: source)
+    out = [shrink(open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read()), ""]
     first = open(bench, encoding="utf-8").readline()
     if first.startswith("--!stand-in "):
         for extra in first.split()[1:]:
-            out += [open(os.path.join(HERE, extra), encoding="utf-8").read(), ""]
+            out += [shrink(open(os.path.join(HERE, extra), encoding="utf-8").read()), ""]
     out.append("local __bundle = {}")
     out.append("do")
     out.append("local nodes, fns, values, loading, aliases = {}, {}, {}, {}, {}")
@@ -150,27 +258,32 @@ def bundle(bench, mounts):
     out.append("local function req(from, target)")
     out.append("  if type(target) == 'string' and aliases[from] and aliases[from][target] then target = nodes[aliases[from][target]].object end")
     out.append("  if type(target) == 'string' then")
-    out.append("    local here = from")
-    out.append("    local path = target")
-    out.append("    if string.sub(path, 1, 6) == '@self/' then path = string.sub(path, 7)")
-    out.append("    elseif string.sub(path, 1, 2) == './' then")
-    out.append("      -- Luau's rule: ./ is the module's siblings, even from an init file (@self is its children).")
-    out.append("      -- Libraries written before that rule changed mean an init file's own children; tried second.")
-    out.append("      here = nodes[from].parent; path = string.sub(path, 3)")
-    out.append("      local first = string.match(path, '^[^/]+'); first = first and string.gsub(first, '%.luau?$', '')")
-    out.append("      if nodes[from].init and first and not nodes[here].children[first] and nodes[from].children[first] then here = from end")
-    out.append("    elseif string.sub(path, 1, 3) == '../' then here = nodes[nodes[from].parent].parent; path = string.sub(path, 4)")
-    out.append("    else error('bundle: cannot require ' .. target, 2) end")
-    out.append("    if nodes[from].index and string.sub(target, 1, 6) ~= '@self/' and false then end")
-    out.append("    for part in string.gmatch(path, '[^/]+') do")
-    out.append("      if part == '..' then here = nodes[here].parent")
-    out.append("      elseif part ~= '.' then")
-    out.append("        local name = string.gsub(part, '%.luau?$', '')")
-    out.append("        local found = nodes[here].children[name]")
-    out.append("        if not found then error('bundle: no module ' .. target .. ' from ' .. nodes[from].name, 2) end")
-    out.append("        here = found")
+    out.append("    local function walk(here, path)")
+    out.append("      for part in string.gmatch(path, '[^/]+') do")
+    out.append("        if part == '..' then here = nodes[here].parent")
+    out.append("        elseif part ~= '.' then")
+    out.append("          here = nodes[here].children[(string.gsub(part, '%.luau?$', ''))]")
+    out.append("          if not here then return nil end")
+    out.append("        end")
     out.append("      end")
+    out.append("      return here")
     out.append("    end")
+    out.append("    -- Luau's rule: ./ and ../ start from the module's folder, even from an init file, whose")
+    out.append("    -- own children are @self/. Libraries written before that rule changed counted from an init")
+    out.append("    -- file's own folder: tried second, when the first finds nothing.")
+    out.append("    local here, older")
+    out.append("    if string.sub(target, 1, 6) == '@self/' then here = walk(from, string.sub(target, 7))")
+    out.append("    elseif string.sub(target, 1, 2) == './' then")
+    out.append("      here = walk(nodes[from].parent, string.sub(target, 3))")
+    out.append("      older = nodes[from].init and walk(from, string.sub(target, 3))")
+    out.append("    elseif string.sub(target, 1, 3) == '../' then")
+    out.append("      here = walk(nodes[nodes[from].parent].parent, string.sub(target, 4))")
+    out.append("      older = nodes[from].init and walk(nodes[from].parent, string.sub(target, 4))")
+    out.append("    else error('bundle: cannot require ' .. target, 2) end")
+    out.append("    -- A module never requires itself: there the older rule was meant.")
+    out.append("    if here == from and older then here = older end")
+    out.append("    here = here or older")
+    out.append("    if not here then error('bundle: no module ' .. target .. ' from ' .. nodes[from].name, 2) end")
     out.append("    target = nodes[here].object")
     out.append("  end")
     out.append("  local i = rawget(target, '__index_of')")
@@ -178,6 +291,8 @@ def bundle(bench, mounts):
     out.append("  if loading[i] ~= 'done' then")
     out.append("    if loading[i] then error('bundle: circular require of ' .. nodes[i].name, 2) end")
     out.append("    loading[i] = true")
+    if record:
+        out.append("    print('bundle-load ' .. i)")
     out.append("    local r = table.pack(fns[i](nodes[i].object, function(t) return req(i, t) end))")
     out.append("    if r.n ~= 1 then error('bundle: module ' .. nodes[i].name .. ' did not return exactly one value', 2) end")
     out.append("    values[i] = r[1]")
@@ -202,38 +317,75 @@ def bundle(bench, mounts):
     out.append("end")
     out.append("Node.__tostring = function(self) return nodes[rawget(self, '__index_of')].name end")
     out.append("Node.__type = 'Instance'")
+    if keep is not None:
+        # the tree holds the kept modules and the folders above them
+        held = set()
+        for n in nodes:
+            if n.index in keep:
+                i = n.index
+                while i and i not in held:
+                    held.add(i)
+                    i = nodes[i - 1].parent
+        held.add(1)
     for n in nodes:
-        children = ", ".join(f"[{c.name!r}] = {c.index}".replace("'", '"') for c in n.children)
-        order = ", ".join(str(c.index) for c in n.children)
+        if keep is not None and n.index not in held:
+            continue
+        kids = [c for c in n.children if keep is None or c.index in held]
+        children = ", ".join(f"[{c.name!r}] = {c.index}".replace("'", '"') for c in kids)
+        order = ", ".join(str(c.index) for c in kids)
         out.append(f"nodes[{n.index}] = {{ index = {n.index}, name = {n.name!r}, parent = {n.parent}, module = {'true' if n.kind == 'module' else 'false'}, init = {'true' if n.kind == 'module' and n.path and os.path.basename(n.path).startswith('init.') else 'false'}, children = {{ {children} }}, order = {{ {order} }} }}".replace("'", '"'))
         out.append(f"nodes[{n.index}].object = setmetatable({{ __index_of = {n.index} }}, Node)")
     for i, found in alias_of.items():
+        if keep is not None:
+            found = {k: v for k, v in found.items() if v in held}
+            if i not in held or not found:
+                continue
         out.append(f"aliases[{i}] = {{ " + ", ".join(f'["{k}"] = {v}' for k, v in found.items()) + " }")
     for n in nodes:
-        if n.kind != "module":
+        if n.kind != "module" or (keep is not None and n.index not in keep):
             continue
         rel = os.path.relpath(n.path, os.path.dirname(n.path))
         out.append(f"fns[{n.index}] = function(script, require, ...) -- {rel}")
-        out.append(n.source)
+        out.append(shrink(n.source))
         out.append("end")
     out.append("__bundle.Packages = nodes[1].object")
     out.append("__bundle.require = function(t) return req(1, t) end")
     out.append("end")
+    if only is not None:
+        out.append(f"__only = {json.dumps(only)}")
     out.append("local Packages = __bundle.Packages")
     out.append("local require = __bundle.require")
-    out.append(open(bench, encoding="utf-8").read())
+    out.append(shrink(open(bench, encoding="utf-8").read()))
     return "\n".join(out) + "\n"
 
 
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    out, bench, *specs = sys.argv[1:]
+    args = sys.argv[1:]
+    record, keep, only, small, keep_mounts = False, None, None, False, set()
+    while args and args[0].startswith("--"):
+        flag, _, value = args.pop(0).partition("=")
+        if flag == "--record":
+            record = True
+        elif flag == "--keep":
+            keep = {int(line.split()[1]) for line in open(value) if line.startswith("bundle-load ")}
+        elif flag == "--only":
+            only = value
+        elif flag == "--small":
+            small = True
+        elif flag == "--keep-mount":
+            keep_mounts.add(value)
+        else:
+            sys.exit(f"bundle.py: no option {flag}")
+    out, bench, *specs = args
     mounts = []
     for spec in specs:
         name, _, path = spec.partition("=")
         mounts.append((name, path))
-    open(out, "w", encoding="utf-8").write(bundle(bench, mounts))
+    if keep is not None and keep_mounts:
+        keep = ("files", keep, {os.path.normpath(p) for n, p in mounts if n in keep_mounts})
+    open(out, "w", encoding="utf-8").write(bundle(bench, mounts, record, keep, only, small))
 
 
 if __name__ == "__main__":
