@@ -2,10 +2,6 @@ remote-errors.rivet:4:18: error: a server remote's first value is the player who
   4 | server remote fn no_player(n: int) {
     |                  ^^^^^^^^^
    help: `server remote fn no_player(player: Player, ...)`
-remote-errors.rivet:10:43: error: a remote that gives back a value is planned, not built yet
-  10 | server remote fn gives(player: Player) -> int {
-     |                                           ^^^
-    help: language.md lists what is built and what is planned
 remote-errors.rivet:17:5: error: no name `tell` here
   17 |     tell(1)
      |     ^^^^

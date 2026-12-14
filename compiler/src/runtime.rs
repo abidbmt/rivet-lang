@@ -183,7 +183,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -204,6 +209,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -250,6 +259,51 @@ local function rivet_done(f: () -> ())
 		if g == f then
 			return
 		end
+	end
+end"#;
+
+/// A server remote that gives back a value, on the server: every call comes
+/// with the number its client gave it, and is answered on `rivet_reply` with
+/// that number: `true` and the value, `false` when the remote stopped, or
+/// nothing when the call was dropped. A call without a number is dropped
+/// unanswered.
+pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?)
+	if player.Parent ~= nil then
+		rivet_reply:FireClient(player, n, ok, value)
+	end
+end
+local function rivet_unanswered(player: Player, n: any)
+	if type(n) == "number" then
+		rivet_answer(player, n, false)
+	end
+end"#;
+
+/// The same remote's call on a client: the thread waits for the server's
+/// answer with its number, and stops, naming the line, if there is no value.
+/// RemoteEvents arrive in the order they are fired, across remotes, so what
+/// the server sent before its answer is heard first.
+pub const ASK: &str = r#"local rivet_ask
+do
+	local waiting, count = {}, 0
+	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
+		local thread = waiting[n]
+		waiting[n] = nil
+		if thread ~= nil and coroutine.status(thread) == "suspended" then
+			task.spawn(thread, ok, value)
+		end
+	end)
+	function rivet_ask(remote: RemoteEvent, name: string, ...: any): any
+		count += 1
+		local n = count
+		waiting[n] = coroutine.running()
+		remote:FireServer(n, ...)
+		local ok, value = coroutine.yield()
+		if ok == true then
+			return value
+		elseif ok == false then
+			error(`the server stopped in the remote \`{name}\``, 2)
+		end
+		error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
 	end
 end"#;
 
@@ -1500,8 +1554,8 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 	error({ rivet_expect = text }, 0)
 end"#;
 
-/// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, and
-/// a clock of their own. A test that waits moves the clock to the next thread
+/// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
+/// `warn` that prints, and a clock of their own. A test that waits moves the clock to the next thread
 /// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
 /// time takes no time at all. `task` is Roblox's on that clock, and `os.clock`
 /// and `os.time` read it. Threads due at the same frame run in the order they
@@ -1512,6 +1566,9 @@ pub const TESTS: &str = r#"local Vector3 = {
 		return vector.create(x or 0, y or 0, z or 0)
 	end,
 }
+local function warn(...: any)
+	print("warning:", ...)
+end
 -- The frame the test's clock is at, the threads waiting for a later one as
 -- {frame, order, thread, values}, and the first stop of any thread.
 local rivet_frame, rivet_waiting, rivet_order, rivet_stop = 0, {}, 0, nil
@@ -1574,10 +1631,18 @@ function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
-local function rivet_thread(started: string, f: (...any) -> ...any, _timed: boolean?): (...any) -> ()
+local function rivet_thread(
+	started: string,
+	f: (...any) -> ...any,
+	_timed: boolean?,
+	stopped: ((...any) -> ())?
+): (...any) -> ()
 	return function(...)
 		local ok, message = pcall(f, ...)
 		if not ok then
+			if stopped then
+				pcall(stopped, ...)
+			end
 			if type(message) == "table" and message.rivet_expect then
 				message.rivet_expect ..= `\n  in the {started}`
 			else
@@ -1919,6 +1984,33 @@ function rivet_play.from(p, r)
 			end
 		end,
 	}
+end
+local rivet_asks = 0
+function rivet_play.ask(p, r, reply, name, ...)
+	rivet_asks += 1
+	local n = rivet_asks
+	local from = #reply.sent
+	for _, f in r.handlers do
+		task.spawn(f, p, n, ...)
+	end
+	local started = os.clock()
+	while true do
+		for i = from + 1, #reply.sent do
+			local s = reply.sent[i]
+			if s[1] == p and s[2][1] == n then
+				if s[2][2] == true then
+					return s[2][3]
+				elseif s[2][2] == false then
+					error(`the server stopped in the remote \`{name}\``, 2)
+				end
+				error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
+			end
+		end
+		if os.clock() - started > 60 then
+			error(`the server did not answer \`{name}\` in 60 s`, 2)
+		end
+		task.wait()
+	end
 end
 function rivet_play.last(r, p, unpack)
 	for i = #r.sent, 1, -1 do

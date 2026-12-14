@@ -192,6 +192,10 @@ impl Types {
                     && ap.iter().zip(bp).all(|(a, b)| self.fits(*b, *a))
             }
             (Ty::Result(a, e), Ty::Result(b, f)) => self.fits(*a, *b) && self.fits(*e, *f),
+            // A tuple can't change, so each part fits as a value does.
+            (Ty::Tuple(a), Ty::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(x, y)| self.fits(*x, *y))
+            }
             _ => false,
         }
     }

@@ -1,0 +1,14 @@
+answer-errors.rivet:6:44: error: a client remote gives back nothing: the server would wait on a client, which could keep it waiting forever
+  6 | client remote fn ask_name(text: string) -> string {
+    |                                            ^^^^^^
+   help: the client answers with a `server remote fn` of its own
+answer-errors.rivet:10:46: error: a remote can't give back a case with a value that may be `nil`, as `Step.Go`: an answer goes as Roblox copies it, and a case's values go as a list, which a `nil` cuts short
+  10 | server remote fn where_to(player: Player) -> Step {
+     |                                              ^^^^
+    help: give the case a value that is never `nil`, or give back a struct, whose fields may be
+answer-errors.rivet:14:42: error: a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; this is (int, int)
+  14 | server remote fn pair(player: Player) -> (int, int) {
+     |                                          ^^^^^^^^^^
+answer-errors.rivet:23:13: error: `count` can wait, and other code runs meanwhile: write `await` before the call
+  23 |     let n = count()
+     |             ^^^^^^^

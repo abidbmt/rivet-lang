@@ -66,6 +66,8 @@ impl BinOp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
     Print,
+    /// `warn(text)`: printed as a warning, in yellow in Studio's output.
+    Warn,
     Error,
     /// `expect(ok)` in a `test`: the test fails here when `ok` is false.
     Expect,
@@ -75,11 +77,17 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 3] = [Builtin::Print, Builtin::Error, Builtin::Expect];
+    pub const ALL: [Builtin; 4] = [
+        Builtin::Print,
+        Builtin::Warn,
+        Builtin::Error,
+        Builtin::Expect,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Print => "print",
+            Builtin::Warn => "warn",
             Builtin::Error => "error",
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
         }
@@ -139,6 +147,9 @@ pub enum Made {
     /// Holds a top-level name's value, which never changes, for a loop to
     /// read without going outside its function: it takes that name.
     Copy(LocalId),
+    /// Holds a tuple the `let`s after it take apart, `let (a, b) = f()`;
+    /// written `local a, b = f()` when nothing else reads it.
+    Parts,
 }
 
 #[derive(Debug, Clone)]
@@ -235,6 +246,9 @@ pub struct Function {
     /// `Ty::Param`. Luau has one function for every type put in their place.
     pub generics: Vec<TypeId>,
     pub params: Vec<LocalId>,
+    /// Each parameter's default, `radius: number = 10`, worked out where it
+    /// is called; empty when none has one.
+    pub defaults: Vec<Option<TExprId>>,
     pub ret: TypeId,
     pub body: Block,
     pub span: Span,
@@ -499,6 +513,9 @@ pub enum TExprKind {
     /// `try` before a Roblox call: the call's value, or, when Roblox stops
     /// it with an error, the function gives back `Err(message)`.
     TryCall(TExprId),
+    /// `catch` before a Roblox call: `Ok` with the call's value, or `Err`
+    /// with what Roblox stopped it with.
+    Catch(TExprId),
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
@@ -554,6 +571,12 @@ pub enum TExprKind {
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
+    /// `(a, b)`: a tuple. A call that gives one gives its values as Luau's
+    /// several values; any other tuple is a table, `{a, b}`.
+    Tuple(Vec<TExprId>),
+    /// The value at this place of a tuple, counted from 0, as `let (a, b)`
+    /// takes it apart.
+    TupleGet(TExprId, u32),
     /// A property that follows what its value reads, among an Instance's
     /// properties: the value, a function value with no parameters, is worked
     /// out now and again after each change to what it reads, which the
@@ -797,9 +820,15 @@ impl Program {
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
             TExprKind::MakeOk(a) => a.iter().copied().collect(),
-            TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
+            TExprKind::MakeErr(a)
+            | TExprKind::Try(a)
+            | TExprKind::TryCall(a)
+            | TExprKind::Catch(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
-            TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
+            TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
+                vec![*a]
+            }
+            TExprKind::Tuple(items) => items.clone(),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::Child(a, _, _)
@@ -868,6 +897,7 @@ impl Program {
             | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
             | TExprKind::Error => true,
             TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's

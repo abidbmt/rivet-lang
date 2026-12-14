@@ -64,10 +64,12 @@ pub fn check_names(
         pkg_uses: vec![HashSet::new(); modules],
         game_names: HashMap::new(),
         in_defaults: false,
+        below: Vec::new(),
         turned_away: Vec::new(),
         in_test: false,
         pinned: HashMap::new(),
         type_params: HashMap::new(),
+        prelude: Vec::new(),
         names: Names {
             at,
             ..Names::default()
@@ -217,6 +219,9 @@ struct Checker<'a> {
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
+    /// Functions declared further down the blocks being checked, which a
+    /// line above can't call yet.
+    below: Vec<String>,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
     /// Checking a `test`'s block, where `expect` may be called.
@@ -226,6 +231,9 @@ struct Checker<'a> {
     pinned: HashMap<ExprId, TExprId>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
+    /// The `let`s a pattern's tuple adds at the start of its arm:
+    /// `Ok((value, info))` binds the tuple, then takes it apart.
+    prelude: Vec<TStmt>,
     /// What each name means, for the editor.
     names: Names,
     /// The Luau packages each module brings in with `use astar`.
@@ -306,6 +314,13 @@ fn sym_of(b: Binding) -> Sym {
         Binding::Struct(s) => Sym::Struct(s),
         Binding::Enum(e) => Sym::Enum(e),
     }
+}
+
+/// A value of a call, in its parameter's place: written, or the default.
+#[derive(Debug, Clone, Copy)]
+enum Slot {
+    Given(ExprId),
+    Default(TExprId),
 }
 
 impl<'a> Checker<'a> {
@@ -825,8 +840,12 @@ impl<'a> Checker<'a> {
                 format!("`{name}` is a package of this game, not used here"),
             )
             .help(format!("write `use {name}` at the top of this file"));
+        } else if self.below.iter().any(|n| n == name) {
+            d = d.help(format!(
+                "`{name}` is made further down: a function inside a block is called after it"
+            ));
         } else if self.in_defaults && a_let {
-            d = d.help("a field's default is worked out before any `let`: write the value itself");
+            d = d.help("a default is worked out before any `let`: write the value itself");
         } else if let Some(m) = elsewhere {
             let module = &self.parts[m].module;
             d = d.help(if self.declared[m][name].1 {
@@ -951,9 +970,13 @@ impl<'a> Checker<'a> {
                 let t = self.ty(*t);
                 self.p.types.optional(t)
             }
-            TypeKind::Tuple(_) => {
-                self.planned(span, "a tuple type");
-                ERROR
+            TypeKind::Tuple(ts) => {
+                let ts: Vec<TypeId> = ts.iter().map(|t| self.ty(*t)).collect();
+                if ts.contains(&UNIT) {
+                    self.error(span, "a tuple holds values, and `()` is none");
+                    return ERROR;
+                }
+                self.p.types.add(Ty::Tuple(ts))
             }
             TypeKind::Fn(ps, r) => {
                 let ps = ps.iter().map(|p| self.ty(*p)).collect();
@@ -991,6 +1014,18 @@ impl<'a> Checker<'a> {
                 self.name_of(u)
             );
             self.error(span, msg);
+            return false;
+        }
+        if matches!(self.p.types.get(u), Ty::Tuple(_)) {
+            let msg = format!(
+                "`{}` would be {}, and a type parameter can't stand for a tuple",
+                self.name_of(t),
+                self.name_of(u)
+            );
+            self.diags.push(
+                Diagnostic::new(span, msg)
+                    .help("a struct names what it holds: `struct Pair { a: int  b: string }`"),
+            );
             return false;
         }
         if matches!(self.p.types.get(u), Ty::Result(..)) {
@@ -1892,13 +1927,11 @@ impl<'a> Checker<'a> {
         self.type_params = self.named_params(&sparams);
         let me = self.p.types.add(Ty::Struct(sid, sparams.clone()));
         let mut params = Vec::new();
+        let mut defaults = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
             if p.is_self && i > 0 {
                 self.error(p.name.span, "`self` is a method's first value");
                 continue;
-            }
-            if p.default.is_some() {
-                self.planned(p.name.span, "a parameter's default value");
             }
             let ty = if i == 0 && has_self {
                 if let Some(t) = p.ty {
@@ -1921,6 +1954,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             };
+            defaults.push(self.param_default(p, ty));
             let id = self.p.locals.len() as LocalId;
             self.p.locals.push(Local {
                 name: p.name.text.clone(),
@@ -1939,6 +1973,7 @@ impl<'a> Checker<'a> {
             name: format!("{sname}.{}", f.name.text),
             generics: sparams,
             params,
+            defaults,
             ret,
             body: Block::default(),
             span: f.name.span,
@@ -1953,6 +1988,16 @@ impl<'a> Checker<'a> {
         self.p.structs[sid as usize]
             .methods
             .push((f.name.text.clone(), fid));
+    }
+
+    /// A parameter's default, `radius: number = 10`: worked out before any
+    /// `let`, as a field's is, and anew at each call that leaves it out.
+    fn param_default(&mut self, p: &tree::Param, ty: TypeId) -> Option<TExprId> {
+        let d = p.default?;
+        self.in_defaults = true;
+        let v = self.expr_to(d, ty);
+        self.in_defaults = false;
+        Some(v)
     }
 
     /// A function's parameters and result, before its body is checked.
@@ -1972,13 +2017,14 @@ impl<'a> Checker<'a> {
             );
         }
         let mut params = Vec::new();
+        let mut defaults = Vec::new();
         for p in &f.params {
             if p.is_self {
                 self.planned(p.name.span, "`self`");
                 return None;
             }
-            if p.default.is_some() {
-                self.planned(p.name.span, "a parameter's default value");
+            if p.default.is_some() && remote != Remote::No {
+                self.planned(p.name.span, "a default value for a remote's parameter");
             }
             let ty = match p.ty {
                 Some(t) => self.ty(t),
@@ -2000,6 +2046,12 @@ impl<'a> Checker<'a> {
                 made: Made::No,
             });
             params.push(id);
+            if remote == Remote::No {
+                defaults.push(self.param_default(p, ty));
+            }
+        }
+        if defaults.iter().all(Option::is_none) {
+            defaults.clear();
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
         self.type_params.clear();
@@ -2013,6 +2065,7 @@ impl<'a> Checker<'a> {
             name: f.name.text.clone(),
             generics,
             params,
+            defaults,
             ret,
             body: Block::default(),
             span: f.name.span,
@@ -2217,7 +2270,29 @@ impl<'a> Checker<'a> {
     ) {
         if ret != UNIT {
             let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
-            self.planned(at, "a remote that gives back a value");
+            if remote == Remote::Client {
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "a client remote gives back nothing: the server would wait on a client, which could keep it waiting forever",
+                    )
+                    .help("the client answers with a `server remote fn` of its own"),
+                );
+            } else if !self.sendable_to_client(ret, &mut Vec::new()) {
+                let msg = format!(
+                    "a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; this is {}",
+                    self.name_of(ret)
+                );
+                self.diags.push(Diagnostic::new(at, msg));
+            } else if let Some(case) = self.cut_reply(ret, &mut Vec::new()) {
+                let msg = format!(
+                    "a remote can't give back a case with a value that may be `nil`, as `{case}`: an answer goes as Roblox copies it, and a case's values go as a list, which a `nil` cuts short"
+                );
+                self.diags.push(
+                    Diagnostic::new(at, msg)
+                        .help("give the case a value that is never `nil`, or give back a struct, whose fields may be"),
+                );
+            }
         }
         let mut given = params;
         if remote == Remote::Server {
@@ -2316,6 +2391,45 @@ impl<'a> Checker<'a> {
                 ok
             }
             _ => self.sendable(ty),
+        }
+    }
+
+    /// A case in a remote's answer with a value that may be `nil`, which
+    /// Roblox's copy of the case's list would cut short: the answer goes as
+    /// it is, not packed as a remote's values are.
+    fn cut_reply(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        match self.p.types.get(ty) {
+            Ty::List(t) | Ty::Optional(t) => self.cut_reply(*t, seen),
+            Ty::Map(k, v) => self
+                .cut_reply(*k, seen)
+                .or_else(|| self.cut_reply(*v, seen)),
+            Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => None,
+            Ty::Struct(s, _) => {
+                seen.push(ty);
+                let found = self.p.structs[*s as usize]
+                    .fields
+                    .iter()
+                    .find_map(|(_, t, _)| self.cut_reply(*t, seen));
+                seen.pop();
+                found
+            }
+            Ty::OwnEnum(e, _) => {
+                seen.push(ty);
+                let def = &self.p.enums[*e as usize];
+                let found = def.cases.iter().find_map(|c| {
+                    if c.fields
+                        .iter()
+                        .any(|f| matches!(self.p.types.get(f.1), Ty::Optional(_)))
+                    {
+                        Some(format!("{}.{}", def.name, c.name))
+                    } else {
+                        c.fields.iter().find_map(|f| self.cut_reply(f.1, seen))
+                    }
+                });
+                seen.pop();
+                found
+            }
+            _ => None,
         }
     }
 
@@ -2466,6 +2580,18 @@ impl<'a> Checker<'a> {
 
     fn block_stmts(&mut self, stmts: &[StmtId], want: Want, _span: Span) -> Block {
         let mut out = Block::default();
+        let mark = self.below.len();
+        if !self.at_top() {
+            for &id in stmts {
+                if let StmtKind::Decl {
+                    decl: DeclKind::Fn(f),
+                    ..
+                } = &self.tree.stmt(id).kind
+                {
+                    self.below.push(f.name.text.clone());
+                }
+            }
+        }
         for (i, &id) in stmts.iter().enumerate() {
             let last = i + 1 == stmts.len();
             if last
@@ -2501,6 +2627,7 @@ impl<'a> Checker<'a> {
             }
             self.stmt(id, &mut out);
         }
+        self.below.truncate(mark);
         out
     }
 
@@ -2644,7 +2771,10 @@ impl<'a> Checker<'a> {
         if matches!(self.p.types.get(x.ty), Ty::Result(..))
             && matches!(
                 x.kind,
-                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+                TExprKind::Call(..)
+                    | TExprKind::Method(..)
+                    | TExprKind::Static(..)
+                    | TExprKind::Catch(_)
             )
         {
             let span = x.span;
@@ -2679,6 +2809,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_), _)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
             | TExprKind::Error => true,
             TExprKind::Coalesce(_, b) | TExprKind::OrElse(_, b) => self.p.expr(*b).ty == NEVER,
             _ => x.ty == ERROR,
@@ -2710,7 +2841,14 @@ impl<'a> Checker<'a> {
                 value,
                 children,
             } => {
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
+                if let PatKind::Tuple(_) = &pat.kind
+                    && children.is_none()
+                {
+                    self.let_parts(pat_id, *ty, *value, client, span, out);
+                    return;
+                }
                 let PatKind::Name(name) = &pat.kind else {
                     self.planned(pat.span, "a pattern after `let`");
                     return;
@@ -2789,6 +2927,10 @@ impl<'a> Checker<'a> {
                 let fid = match self.top.get(&f.name.text) {
                     Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => *fid,
                     _ if self.turned_away.contains(&f.name.span) => return,
+                    _ if !self.at_top() => {
+                        self.inner_fn(f, body, span, out);
+                        return;
+                    }
                     _ => {
                         self.planned(f.name.span, "a function inside a block");
                         return;
@@ -2854,6 +2996,151 @@ impl<'a> Checker<'a> {
             }
             other => self.planned(span, decl_name(other)),
         }
+    }
+
+    /// `let (a, b) = f()`: the tuple in a name of its own, then a `let` for
+    /// each part, which the Luau writes as `local a, b = f()`.
+    #[allow(clippy::too_many_arguments)]
+    fn let_parts(
+        &mut self,
+        pat: tree::PatId,
+        ty: Option<tree::TypeId>,
+        value: ExprId,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let declared = ty.map(|t| self.ty(t));
+        let v = match declared {
+            Some(t) => self.expr_to(value, t),
+            None => self.expr(value, None),
+        };
+        let vty = declared.unwrap_or(self.p.expr(v).ty);
+        let side = if !self.at_top() {
+            Side::Both
+        } else if client {
+            Side::Client
+        } else if self.shareable(v) {
+            Side::Both
+        } else {
+            Side::Server
+        };
+        let whole = self.parts_local(pat, vty);
+        self.p.locals[whole as usize].side = side;
+        out.stmts.push(TStmt::Let {
+            local: whole,
+            value: v,
+            span,
+        });
+        self.take_apart(pat, whole, side, span, out);
+    }
+
+    /// A name for a whole tuple a pattern takes apart, named for its parts.
+    fn parts_local(&mut self, pat: tree::PatId, ty: TypeId) -> LocalId {
+        let name = match &self.tree.pat(pat).kind {
+            PatKind::Tuple(ps) => ps
+                .iter()
+                .map(|&q| match &self.tree.pat(q).kind {
+                    PatKind::Name(n) if n != "_" => n.clone(),
+                    _ => "x".to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("_"),
+            _ => "parts".to_string(),
+        };
+        let id = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name,
+            ty,
+            mutable: false,
+            span: self.tree.pat(pat).span,
+            side: Side::Both,
+            made: Made::Parts,
+        });
+        id
+    }
+
+    /// A `let` for each name of a tuple pattern, reading its part of
+    /// `whole`, which holds the tuple.
+    fn take_apart(
+        &mut self,
+        pat: tree::PatId,
+        whole: LocalId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let p = self.tree.pat(pat);
+        let ty = self.p.locals[whole as usize].ty;
+        let PatKind::Tuple(ps) = &p.kind else {
+            return;
+        };
+        let ts = match self.p.types.get(ty).clone() {
+            Ty::Tuple(ts) => ts,
+            Ty::Error => vec![ERROR; ps.len()],
+            _ => {
+                let msg = format!(
+                    "this is {}, and `(a, b)` takes a tuple apart",
+                    self.name_of(ty)
+                );
+                self.error(p.span, msg);
+                vec![ERROR; ps.len()]
+            }
+        };
+        if ts.len() != ps.len() {
+            let msg = format!(
+                "this tuple holds {} values, and the pattern names {}",
+                ts.len(),
+                ps.len()
+            );
+            self.error(p.span, msg);
+        }
+        for (i, (&q, &t)) in ps
+            .iter()
+            .zip(ts.iter().chain(std::iter::repeat(&ERROR)))
+            .enumerate()
+        {
+            let qp = self.tree.pat(q);
+            let qspan = qp.span;
+            let held = self.p.add(TExprKind::Local(whole), ty, qspan);
+            let part = self.p.add(TExprKind::TupleGet(held, i as u32), t, qspan);
+            match &qp.kind {
+                PatKind::Name(n) if n == "_" => {}
+                PatKind::Name(n) => {
+                    let n = n.clone();
+                    let l = self.new_local(&n, t, false, qspan);
+                    self.p.locals[l as usize].side = side;
+                    out.stmts.push(TStmt::Let {
+                        local: l,
+                        value: part,
+                        span,
+                    });
+                }
+                PatKind::Tuple(_) => {
+                    let inner = self.parts_local(q, t);
+                    self.p.locals[inner as usize].side = side;
+                    out.stmts.push(TStmt::Let {
+                        local: inner,
+                        value: part,
+                        span,
+                    });
+                    self.take_apart(q, inner, side, span, out);
+                }
+                _ => self.planned(qspan, "this pattern inside a tuple"),
+            }
+        }
+    }
+
+    /// A tuple pattern among a case's values, `Ok((value, info))`: a name
+    /// for the whole, and its parts taken apart at the start of the arm.
+    fn tuple_in_pattern(&mut self, q: tree::PatId, ty: TypeId) -> LocalId {
+        let whole = self.parts_local(q, ty);
+        self.p.locals[whole as usize].made = Made::Read;
+        let span = self.tree.pat(q).span;
+        let mut pre = Block::default();
+        self.take_apart(q, whole, Side::Both, span, &mut pre);
+        self.prelude.extend(pre.stmts);
+        whole
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2924,6 +3211,105 @@ impl<'a> Checker<'a> {
             value: v,
             span,
         });
+    }
+
+    /// `x as? T`: the Instance as the class, tag struct or type with
+    /// children, or `nil`.
+    fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
+        let v = self.expr(value, None);
+        let to = self.ty(ty);
+        let vty = self.p.expr(v).ty;
+        let from = self.p.types.strip_optional(vty);
+        let from_class = match self.p.types.class_of(from) {
+            Some(c) => Ty::Class(c),
+            None => self.p.types.get(from).clone(),
+        };
+        match (from_class, self.p.types.get(to).clone()) {
+            (Ty::Class(a), Ty::Tag(sid)) => {
+                let b = self.p.types.tag_bases[&sid];
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsTag(v, sid), ty, span)
+            }
+            (Ty::Class(a), Ty::Kids(sid)) => {
+                let b = self.p.types.tag_bases[&sid];
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsKids(v, sid), ty, span)
+            }
+            (Ty::Class(a), Ty::Class(b)) => {
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let name = api.classes[b as usize].name.clone();
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsClass(v, name), ty, span)
+            }
+            (Ty::Error, _) | (_, Ty::Error) => self.err_expr(span),
+            _ => {
+                self.planned(
+                    span,
+                    &format!("{word} other than from one Roblox class to another"),
+                );
+                self.err_expr(span)
+            }
+        }
+    }
+
+    /// `fn name(...) { }` inside a block: a function value in a local, which
+    /// the code after it and its own body can call, as Luau's `local function`.
+    fn inner_fn(&mut self, f: &tree::FnDecl, body: &tree::Block, span: Span, out: &mut Block) {
+        if !f.generics.is_empty() {
+            self.planned(f.name.span, "a generic function inside a block");
+            return;
+        }
+        if let Some(p) = f.params.iter().find(|p| p.default.is_some()) {
+            self.planned(p.name.span, "a default value in a function inside a block");
+            return;
+        }
+        let mut types = Vec::new();
+        for p in &f.params {
+            if p.is_self {
+                self.error(
+                    p.name.span,
+                    "`self` is a method's first value, inside a struct",
+                );
+                return;
+            }
+            types.push(match p.ty {
+                Some(t) => self.ty(t),
+                None => {
+                    let n = &p.name.text;
+                    self.error(p.name.span, format!("`{n}` needs a type: `{n}: int`"));
+                    ERROR
+                }
+            });
+        }
+        let ret = f.ret.map_or(UNIT, |r| self.ty(r));
+        let fty = self.p.types.add(Ty::Fn(types, ret));
+        let local = self.new_local(&f.name.text, fty, false, f.name.span);
+        // Its types are worked out once, above, and given as the place's.
+        let params: Vec<tree::Param> = f
+            .params
+            .iter()
+            .map(|p| tree::Param {
+                ty: None,
+                ..p.clone()
+            })
+            .collect();
+        let body = tree::ClosureBody::Block(body.clone());
+        let value = self.closure(&params, None, &body, Some(fty), f.name.span);
+        out.stmts.push(TStmt::Let { local, value, span });
     }
 
     /// `rock.hits = v` and `rock.hits -= 1`: the attribute is set. For a
@@ -3439,6 +3825,7 @@ impl<'a> Checker<'a> {
             name: "test".to_string(),
             generics: Vec::new(),
             params: Vec::new(),
+            defaults: Vec::new(),
             ret: UNIT,
             body: Block::default(),
             span,
@@ -3937,14 +4324,28 @@ impl<'a> Checker<'a> {
                 }
             };
             let p = self.tree.pat(pat);
-            let PatKind::Name(name) = &p.kind else {
-                self.planned(p.span, "this pattern after `for`");
-                return;
-            };
             self.scopes.push(HashMap::new());
-            let var = (name != "_").then(|| self.new_local(name, item, false, p.span));
+            let mut pre = Block::default();
+            let var = match &p.kind {
+                PatKind::Name(name) => {
+                    (name != "_").then(|| self.new_local(name, item, false, p.span))
+                }
+                // `for (name, score) in scores`, over a list of tuples.
+                PatKind::Tuple(_) => {
+                    let whole = self.parts_local(pat, item);
+                    self.p.locals[whole as usize].made = Made::Read;
+                    self.take_apart(pat, whole, Side::Both, span, &mut pre);
+                    Some(whole)
+                }
+                _ => {
+                    self.planned(p.span, "this pattern after `for`");
+                    self.scopes.pop();
+                    return;
+                }
+            };
             self.fns.last_mut().unwrap().loops += 1;
-            let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+            let mut body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+            body.stmts.splice(0..0, pre.stmts);
             self.fns.last_mut().unwrap().loops -= 1;
             self.scopes.pop();
             out.stmts.push(TStmt::Each {
@@ -4125,6 +4526,7 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Not(a), BOOL, span)
             }
             ExprKind::Prefix(PrefixOp::Try, a) => self.try_(*a, span),
+            ExprKind::Prefix(PrefixOp::Catch, a) => self.catch_(*a, span),
             ExprKind::OptField(obj, field) => self.opt_field(*obj, field, None, span),
             ExprKind::Unwrap(a) => {
                 let h = hint.map(|t| self.p.types.optional(t));
@@ -4168,55 +4570,50 @@ impl<'a> Checker<'a> {
                 }
                 self.p.add(TExprKind::Await(a), ty, span)
             }
-            ExprKind::AsOpt(value, ty) => {
-                let v = self.expr(*value, None);
-                let to = self.ty(*ty);
-                let vty = self.p.expr(v).ty;
-                let from = self.p.types.strip_optional(vty);
-                let from_class = match self.p.types.class_of(from) {
-                    Some(c) => Ty::Class(c),
-                    None => self.p.types.get(from).clone(),
-                };
-                match (from_class, self.p.types.get(to).clone()) {
-                    (Ty::Class(a), Ty::Tag(sid)) => {
-                        let b = self.p.types.tag_bases[&sid];
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsTag(v, sid), ty, span)
-                    }
-                    (Ty::Class(a), Ty::Kids(sid)) => {
-                        let b = self.p.types.tag_bases[&sid];
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsKids(v, sid), ty, span)
-                    }
-                    (Ty::Class(a), Ty::Class(b)) => {
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let name = api.classes[b as usize].name.clone();
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsClass(v, name), ty, span)
-                    }
-                    (Ty::Error, _) | (_, Ty::Error) => self.err_expr(span),
-                    _ => {
-                        self.planned(span, "`as?` other than from one Roblox class to another");
-                        self.err_expr(span)
-                    }
+            ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
+            ExprKind::Is(value, ty) => {
+                // `x is T` is `(x as? T) != nil`, which Luau tests in place.
+                let v = self.as_opt(*value, *ty, "`is`", span);
+                if self.p.expr(v).ty == ERROR {
+                    return v;
                 }
+                let nil = self.p.add(TExprKind::Nil, NIL, span);
+                self.p.add(TExprKind::Binary(BinOp::Ne, v, nil), BOOL, span)
+            }
+            ExprKind::Tuple(items) => {
+                let want = hint.map(|h| self.p.types.strip_optional(h));
+                let hints: Vec<Option<TypeId>> = match want.map(|h| self.p.types.get(h).clone()) {
+                    Some(Ty::Tuple(ts)) if ts.len() == items.len() => {
+                        ts.into_iter().map(Some).collect()
+                    }
+                    _ => vec![None; items.len()],
+                };
+                let mut vs = Vec::new();
+                let mut ts = Vec::new();
+                for (&it, h) in items.iter().zip(hints) {
+                    let v = match h {
+                        Some(h) => self.expr_to(it, h),
+                        None => self.expr(it, None),
+                    };
+                    let t = match h {
+                        Some(h) => h,
+                        None => self.p.expr(v).ty,
+                    };
+                    if t == UNIT {
+                        let at = self.p.expr(v).span;
+                        self.error(at, "this gives no value, so a tuple can't hold it");
+                    } else if t == NIL {
+                        let at = self.p.expr(v).span;
+                        self.error(
+                            at,
+                            "a `nil` in a tuple needs its type: `let p: (int, Part?) = (1, nil)`",
+                        );
+                    }
+                    vs.push(v);
+                    ts.push(t);
+                }
+                let ty = self.p.types.add(Ty::Tuple(ts));
+                self.p.add(TExprKind::Tuple(vs), ty, span)
             }
             ExprKind::SelfValue => {
                 if let Some(Binding::Local(_)) = self.lookup("self") {
@@ -5341,6 +5738,11 @@ impl<'a> Checker<'a> {
                         self.name_of(bty)
                     );
                     self.error(span, msg);
+                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_)) {
+                    self.diags.push(
+                        Diagnostic::new(span, "two tuples are compared value by value")
+                            .help("take them apart first: `let (a, b) = pair`"),
+                    );
                 } else if let Ty::Result(ok, err) = t.get(aty).clone() {
                     let other = self.p.expr(b).ty;
                     let (ok2, err2) = match t.get(other) {
@@ -5727,9 +6129,8 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Name(name) = &c.kind
             && let Some(Binding::Fn(f)) = self.lookup(name)
-            && !self.p.fns[f as usize].generics.is_empty()
         {
-            return self.generic_call(f, callee, args, hint, span);
+            return self.fn_call(f, None, c.span, args, hint, span);
         }
         let f = self.expr(callee, None);
         let fty = self.p.expr(f).ty;
@@ -5745,6 +6146,159 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The values of a call of function `f`, in the order of its parameters
+    /// after the first `skip`: each given, in order or by its name, or the
+    /// parameter's default. Named values follow the order the function
+    /// names them, so they run in the order written. None after an error.
+    fn arrange(&mut self, f: FnId, skip: usize, args: &[Arg], span: Span) -> Option<Vec<Slot>> {
+        let func = &self.p.fns[f as usize];
+        let fname = func.name.clone();
+        let names: Vec<String> = func.params[skip..]
+            .iter()
+            .map(|&l| self.p.locals[l as usize].name.clone())
+            .collect();
+        let defaults: Vec<Option<TExprId>> = (skip..func.params.len())
+            .map(|i| func.defaults.get(i).copied().flatten())
+            .collect();
+        let mut slots: Vec<Option<Slot>> = vec![None; names.len()];
+        let mut next = 0;
+        let mut named = false;
+        let mut ok = true;
+        for a in args {
+            match &a.name {
+                None if named => {
+                    let at = self.tree.expr(a.value).span;
+                    self.diags.push(
+                        Diagnostic::new(at, "a value after a named one is named too")
+                            .help("values without names come first, in order"),
+                    );
+                    ok = false;
+                }
+                None if next >= names.len() => {
+                    ok = false;
+                    next += 1;
+                }
+                None => {
+                    slots[next] = Some(Slot::Given(a.value));
+                    next += 1;
+                }
+                Some(n) => {
+                    named = true;
+                    let Some(j) = names.iter().position(|m| *m == n.text) else {
+                        let near = Self::nearest(&n.text, names.iter().map(String::as_str));
+                        let mut d = Diagnostic::new(
+                            n.span,
+                            format!("`{fname}` has no value named `{}`", n.text),
+                        );
+                        if let Some(near) = near {
+                            d = d.help(format!("did you mean `{near}`?"));
+                        }
+                        self.diags.push(d);
+                        ok = false;
+                        continue;
+                    };
+                    if slots[j].is_some() {
+                        self.error(n.span, format!("`{}` is given twice", n.text));
+                        ok = false;
+                    } else if j < next {
+                        let after = &names[next - 1];
+                        let msg = format!(
+                            "`{}` goes before `{after}`: named values come in the order `{fname}` names them",
+                            n.text
+                        );
+                        self.error(n.span, msg);
+                        ok = false;
+                    } else {
+                        slots[j] = Some(Slot::Given(a.value));
+                        next = j + 1;
+                    }
+                }
+            }
+        }
+        let given = args.iter().filter(|a| a.name.is_none()).count();
+        if given > names.len() && !named {
+            let n = names.len();
+            let msg = format!(
+                "`{fname}` takes {n} value{}, and is given {given}",
+                if n == 1 { "" } else { "s" }
+            );
+            self.error(span, msg);
+            ok = false;
+        }
+        let mut missing = Vec::new();
+        for (i, s) in slots.iter_mut().enumerate() {
+            if s.is_none() {
+                match defaults[i] {
+                    Some(d) => *s = Some(Slot::Default(d)),
+                    None => missing.push(format!("`{}`", names[i])),
+                }
+            }
+        }
+        if !missing.is_empty() && ok {
+            let msg = if named || defaults.iter().any(Option::is_some) {
+                format!("`{fname}` needs {}", missing.join(", "))
+            } else {
+                let n = names.len();
+                format!(
+                    "`{fname}` takes {n} value{}, and is given {given}",
+                    if n == 1 { "" } else { "s" }
+                )
+            };
+            self.error(span, msg);
+            ok = false;
+        }
+        if !ok {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return None;
+        }
+        Some(slots.into_iter().map(Option::unwrap).collect())
+    }
+
+    /// A call of a named function, given in order, by name or left to its
+    /// defaults; with `recv`, a method, its struct first.
+    fn fn_call(
+        &mut self,
+        f: FnId,
+        recv: Option<TExprId>,
+        callee_span: Span,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        let skip = usize::from(recv.is_some());
+        let Some(slots) = self.arrange(f, skip, args, span) else {
+            return self.err_expr(span);
+        };
+        let func = &self.p.fns[f as usize];
+        if recv.is_none() && !func.generics.is_empty() {
+            return self.generic_call(f, callee_span, &slots, hint, span);
+        }
+        let ret = func.ret;
+        let mut params: Vec<TypeId> = func
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        let mut ret = ret;
+        if let Some(o) = recv {
+            let oty = self.p.expr(o).ty;
+            params = params.iter().map(|&t| self.of_args(oty, t)).collect();
+            ret = self.of_args(oty, ret);
+        }
+        let mut values: Vec<TExprId> = recv.into_iter().collect();
+        for (slot, &want) in slots.iter().zip(&params[skip..]) {
+            values.push(match *slot {
+                Slot::Given(e) => self.expr_to(e, want),
+                Slot::Default(d) => d,
+            });
+        }
+        let fty = self.p.types.add(Ty::Fn(params, ret));
+        let fe = self.p.add(TExprKind::Fn(f), fty, callee_span);
+        self.p.add(TExprKind::Call(fe, values), ret, span)
+    }
+
     /// A call of a function value: a local, or a field that holds one.
     fn call_value(
         &mut self,
@@ -5756,7 +6310,10 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-            self.planned(a.span, "a named value in a call to a Rivet function");
+            self.error(
+                a.span,
+                "a function value's values have no names: give them in order",
+            );
         }
         if args.len() != params.len() {
             let msg = format!(
@@ -5805,23 +6362,7 @@ impl<'a> Checker<'a> {
                 }
                 return self.err_expr(span);
             }
-            let fret = func.ret;
-            let fparams: Vec<TypeId> = func
-                .params
-                .iter()
-                .map(|&l| self.p.locals[l as usize].ty)
-                .collect();
-            let params: Vec<TypeId> = fparams.iter().map(|&t| self.of_args(oty, t)).collect();
-            let ret = self.of_args(oty, fret);
-            let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
-            let fe = self.p.add(TExprKind::Fn(fid), fty, name.span);
-            let what = format!("`{}`", name.text);
-            let call = self.call_value(fe, &params[1..], ret, args, &what, span);
-            // The struct goes first.
-            if let TExprKind::Call(_, given) = &mut self.p.exprs[call as usize].kind {
-                given.insert(0, o);
-            }
-            return call;
+            return self.fn_call(fid, Some(o), name.span, args, None, span);
         }
         if let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) {
             let fty = self.of_args(oty, fty);
@@ -5912,21 +6453,8 @@ impl<'a> Checker<'a> {
             }
             return self.err_expr(span);
         }
-        if !func.generics.is_empty() {
-            return self.generic_call(fid, callee, args, hint, span);
-        }
-        let (ret, params): (TypeId, Vec<TypeId>) = (
-            func.ret,
-            func.params
-                .iter()
-                .map(|&l| self.p.locals[l as usize].ty)
-                .collect(),
-        );
-        let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
-        let fe = self.p.add(TExprKind::Fn(fid), fty, cspan);
-        let what = format!("`{sname}.{}`", name.text);
-        self.call_value(fe, &params, ret, args, &what, span)
+        self.fn_call(fid, None, cspan, args, hint, span)
     }
 
     /// Whether a `math` function gives a whole number here: `math.round`
@@ -5949,14 +6477,11 @@ impl<'a> Checker<'a> {
     fn generic_call(
         &mut self,
         f: FnId,
-        callee: ExprId,
-        args: &[Arg],
+        callee_span: Span,
+        slots: &[Slot],
         hint: Option<TypeId>,
         span: Span,
     ) -> TExprId {
-        if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-            self.planned(a.span, "a named value in a call to a Rivet function");
-        }
         let func = &self.p.fns[f as usize];
         let (fname, generics, ret) = (func.name.clone(), func.generics.clone(), func.ret);
         let params: Vec<TypeId> = func
@@ -5964,48 +6489,52 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
-        if args.len() != params.len() {
-            let msg = format!(
-                "`{fname}` takes {} value{}, and is given {}",
-                params.len(),
-                if params.len() == 1 { "" } else { "s" },
-                args.len()
-            );
-            self.error(span, msg);
-        }
         let mut found: HashMap<TypeId, TypeId> = HashMap::new();
-        let mut values: Vec<Option<TExprId>> = vec![None; args.len()];
-        let mut told = vec![false; args.len()];
+        let mut values: Vec<Option<TExprId>> = vec![None; slots.len()];
+        // A default is the parameter's own type, checked where it is written.
+        let mut told: Vec<bool> = slots
+            .iter()
+            .map(|s| matches!(s, Slot::Default(_)))
+            .collect();
         let closure =
-            |this: &Self, a: &Arg| matches!(this.tree.expr(a.value).kind, ExprKind::Closure { .. });
+            |this: &Self, e: ExprId| matches!(this.tree.expr(e).kind, ExprKind::Closure { .. });
         // Values first, then calls of generic functions, which may need to
-        // know their type, then function values, so `|c| c.weight` knows `c`.
-        let rank = |this: &Self, a: &Arg| match &this.tree.expr(a.value).kind {
-            ExprKind::Closure { .. } => 2,
-            ExprKind::Call(c, _) => match &this.tree.expr(*c).kind {
-                ExprKind::Name(n) => match this.lookup(n) {
-                    Some(Binding::Fn(g)) if !this.p.fns[g as usize].generics.is_empty() => 1,
+        // know their type, then function values, so `|c| c.weight` knows `c`,
+        // and empty lists and maps, which say nothing of theirs.
+        let rank = |this: &Self, s: &Slot| match s {
+            Slot::Default(_) => 3,
+            Slot::Given(e) => match &this.tree.expr(*e).kind {
+                ExprKind::Closure { .. } => 2,
+                ExprKind::List(items) if items.is_empty() => 2,
+                ExprKind::Map(entries) if entries.is_empty() => 2,
+                ExprKind::Call(c, _) => match &this.tree.expr(*c).kind {
+                    ExprKind::Name(n) => match this.lookup(n) {
+                        Some(Binding::Fn(g)) if !this.p.fns[g as usize].generics.is_empty() => 1,
+                        _ => 0,
+                    },
                     _ => 0,
                 },
                 _ => 0,
             },
-            _ => 0,
         };
-        let mut order: Vec<usize> = (0..args.len()).collect();
-        order.sort_by_key(|&i| rank(self, &args[i]));
+        let mut order: Vec<usize> = (0..slots.len()).collect();
+        order.sort_by_key(|&i| rank(self, &slots[i]));
         for i in order {
-            let a = &args[i];
-            let Some(&want) = params.get(i) else {
-                values[i] = Some(self.expr(a.value, None));
-                continue;
+            let a = match slots[i] {
+                Slot::Given(e) => e,
+                Slot::Default(d) => {
+                    values[i] = Some(d);
+                    continue;
+                }
             };
+            let want = params[i];
             let known = self.p.types.subst(want, &found);
             let hint = if self.p.types.has_param(known) && !closure(self, a) {
                 None
             } else {
                 Some(known)
             };
-            let v = self.expr(a.value, hint);
+            let v = self.expr(a, hint);
             let have = self.p.expr(v).ty;
             if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
                 let s = self.p.expr(v).span;
@@ -6057,8 +6586,7 @@ impl<'a> Checker<'a> {
             ERROR
         };
         let fty = self.p.types.add(Ty::Fn(param_tys, ret));
-        let cspan = self.tree.expr(callee).span;
-        let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
+        let fe = self.p.add(TExprKind::Fn(f), fty, callee_span);
         self.p.add(TExprKind::Call(fe, out), ret, span)
     }
 
@@ -6112,10 +6640,11 @@ impl<'a> Checker<'a> {
                 );
                 return self.err_expr(span);
             }
+            let ret = func.ret;
             let values = self.args_to(&params, args, span);
             return self
                 .p
-                .add(TExprKind::Play(Play::Call(f), values), UNIT, span);
+                .add(TExprKind::Play(Play::Call(f), values), ret, span);
         }
         let mut params: Vec<TypeId> = func
             .params
@@ -6137,11 +6666,17 @@ impl<'a> Checker<'a> {
             }
             _ => {}
         }
-        let fty = self.p.types.add(Ty::Fn(params.clone(), UNIT));
+        // A server remote that gives back a value is waited on by its client.
+        let ret = if func.remote == Remote::Server {
+            func.ret
+        } else {
+            UNIT
+        };
+        let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
         let values = self.args_to(&params, args, span);
-        self.p.add(TExprKind::Call(fe, values), UNIT, span)
+        self.p.add(TExprKind::Call(fe, values), ret, span)
     }
 
     /// `join("Ana")`, `join("Ana", at: spot)` and `leave(ana)` in a test:
@@ -6246,7 +6781,7 @@ impl<'a> Checker<'a> {
         let arg = self.expr(args[0].value, None);
         let ty = self.p.expr(arg).ty;
         let ok = match b {
-            Builtin::Print => matches!(
+            Builtin::Print | Builtin::Warn => matches!(
                 self.p.types.get(ty),
                 Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
             ),
@@ -6256,7 +6791,7 @@ impl<'a> Checker<'a> {
         };
         if !ok {
             let wants = match b {
-                Builtin::Print => "a number, a string or a bool",
+                Builtin::Print | Builtin::Warn => "a number, a string or a bool",
                 Builtin::Error => "a string",
                 Builtin::Expect => "a bool, what the test expects to be true",
                 Builtin::ExpectCmp(_) => unreachable!(),
@@ -6355,16 +6890,7 @@ impl<'a> Checker<'a> {
             };
             out.push(self.expr_to(a.value, want));
         }
-        let ret = match &sig.ret {
-            roblox::ApiType::Tuple(ts) if !ts.is_empty() => {
-                self.planned(
-                    span,
-                    "a Roblox function that gives back more than one value",
-                );
-                ERROR
-            }
-            r => self.p.types.from_api(r),
-        };
+        let ret = self.p.types.from_api(&sig.ret);
         (out, ret)
     }
 
@@ -7030,12 +7556,19 @@ impl<'a> Checker<'a> {
         for arm in arms {
             self.scopes.push(HashMap::new());
             let mut pats = Vec::new();
+            let outer = std::mem::take(&mut self.prelude);
             for &p in &arm.pats {
                 let pat = self.pattern(p, sty, arm.pats.len() > 1);
                 pats.push(pat);
             }
+            let prelude = std::mem::replace(&mut self.prelude, outer);
+            if let (Some(g), false) = (arm.guard, prelude.is_empty()) {
+                let at = self.tree.expr(g).span;
+                self.planned(at, "an `if` on an arm that takes a tuple apart");
+            }
             let guard = arm.guard.map(|g| self.expr_to(g, BOOL));
-            let body = self.arm_body(arm.body, want);
+            let mut body = self.arm_body(arm.body, want);
+            body.stmts.splice(0..0, prelude);
             self.scopes.pop();
             if guard.is_none() {
                 for p in &pats {
@@ -7240,6 +7773,9 @@ impl<'a> Checker<'a> {
                             }
                             binds.push(Some(self.new_local(n, ty, false, ap.span)));
                         }
+                        PatKind::Tuple(_) if !alternatives => {
+                            binds.push(Some(self.tuple_in_pattern(a, ty)));
+                        }
                         _ => {
                             self.planned(ap.span, "a pattern inside a case's values");
                             binds.push(None);
@@ -7333,6 +7869,10 @@ impl<'a> Checker<'a> {
                 let n = n.clone();
                 let aspan = ap.span;
                 Pattern::Case(c, vec![Some(self.new_local(&n, ty, false, aspan))])
+            }
+            PatKind::Tuple(_) if !alternatives => {
+                let whole = self.tuple_in_pattern(args[0], ty);
+                Pattern::Case(c, vec![Some(whole)])
             }
             _ => {
                 self.planned(ap.span, "a pattern inside a case's values");
@@ -7526,6 +8066,39 @@ impl<'a> Checker<'a> {
             }
         }
         self.p.add(kind, ty, span)
+    }
+
+    /// `catch call`: a Roblox call's value as `Ok`, or what Roblox stopped
+    /// it with as `Err`, a string, where the call is made.
+    fn catch_(&mut self, a: ExprId, span: Span) -> TExprId {
+        let v = self.expr(a, None);
+        let vty = self.p.expr(v).ty;
+        if vty == ERROR {
+            return v;
+        }
+        let mut call = v;
+        while let TExprKind::Await(inner) = self.p.expr(call).kind {
+            call = inner;
+        }
+        if !matches!(
+            self.p.expr(call).kind,
+            TExprKind::Method(..) | TExprKind::Static(..)
+        ) {
+            let msg = format!(
+                "`catch` goes before a Roblox call that can fail, and this is {}",
+                self.name_of(vty)
+            );
+            let mut d = Diagnostic::new(span, msg);
+            if matches!(self.p.types.get(vty), Ty::Result(..)) {
+                d = d.help(
+                    "a Result already holds its error: `match` it, or give a value with `??`",
+                );
+            }
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.add(Ty::Result(vty, STRING));
+        self.p.add(TExprKind::Catch(v), ty, span)
     }
 
     /// `value?.field` and `value?.method(...)`: nil when the value is nil,
