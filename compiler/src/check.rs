@@ -277,6 +277,7 @@ fn expr_name(e: &ExprKind) -> &'static str {
         ExprKind::Closure { .. } => "a function value, `|x| ...`",
         ExprKind::Prefix(PrefixOp::Await, _) => "`await`",
         ExprKind::Prefix(PrefixOp::Try, _) => "`try`",
+        ExprKind::Prefix(PrefixOp::Catch, _) => "`catch`",
         ExprKind::Is(..) => "`is`",
         ExprKind::As(..) => "`as`",
         ExprKind::OptField(..) => "`?.`",

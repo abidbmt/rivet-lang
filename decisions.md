@@ -1210,3 +1210,43 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            }
   why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`, two test players, real data store): at the notice both saves were written within 0.5 s, with the handler's change, still locked. The notice there is stood in: no script can fire it, and Roblox sends it only to game servers of the published version. On 2026-12-14 a delayed restart of the test place through Open Cloud (`POST /server-management/v1/universes/{id}/restarts`, beta) restarted the one live server, of published version 13 with one player, while a Luau execution task of version 17 running at the same time never heard the notice, and the restart forecast lists no execution server; so the real notice needs a played server.
   undo:    easy: runtime.rs SAVED, the ServerRestartScheduled connection
+
+2026-12-14  Structs and enums take type parameters, as functions do (planned)
+  before:  struct Request {
+               done: fn(Outcome)        -- one struct per type a queue holds, or none checked
+           }
+  after:   struct Request[T] {
+               done: fn(Outcome[T])
+           }
+           enum Outcome[T] {
+               Done(value: T?)
+               Failed(error: StoreError)
+           }
+           let clicks: Signal[int] = Signal()
+  why:     the syntax on real code (research/real-code.md): 3 of 6 files need a type that holds another, Lapis's request queue, UpsideEngine's listeners, luau_scheduler's Set[Node]. `[T]` after the name, as for functions and Result, so one form; the parser already read it and the checker already called it planned, but language.md showed no sample. Built when a game needs it.
+  undo:    easy: language.md's sample
+
+2026-12-14  `catch` before a Roblox call gives its error as a value (planned)
+  before:  fn get_once[T](store: DataStore, key: string) -> Result[(T?, DataStoreKeyInfo?), string] {
+               Ok(try await store.GetAsync(key))
+           }
+           match await get_once(request.store, request.key) {
+               Ok((value, info)) => request.done(.Done(value, info))
+               Err(message) => await self.retry(request, StoreError.roblox(message))
+           }
+  after:   match catch await request.store.GetAsync(request.key) {
+               Ok((value, info)) => request.done(.Done(value, info))
+               Err(message) => await self.retry(request, StoreError.roblox(message))
+           }
+           let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+  why:     real code mostly handles a failed call where it happens: `pcall` 2.2 times per 1,000 lines and a function given to it 1.3 (research/forms/counts.md), while `try` only passes the error up, so Lapis's queue needed three functions that existed only to turn a failure into a value. A word in front, as `try` and `await` are, giving the Result that `match` and `??` already take apart: one error value, no new form after it. Zig's `f() catch |e| { }` puts a block form after the call that nothing else uses; Swift's `try?` loses the message. `catch` is now reserved: it was a plain name only in tests/cases/luau-soft-words, which now says `implements`, and `x.catch(...)` on a Luau library still reads.
+  undo:    easy: lexer.rs, parser.rs, tree.rs, rivet.y
+
+2026-12-14  A function that makes an Instance takes a block of children (planned)
+  before:  let list = scroll_area(theme: theme, size: props.size)
+           Frame(Name: "VirtualHost", Parent: list) { ... }   -- outside the tree, after it is made
+  after:   scroll_area(theme: theme, size: props.size) {
+               Frame(Name: "VirtualHost") { ... }
+           }
+  why:     Pantheon's VirtualList gives its rows to a ScrollArea component, as React, yaruil and make-jsx pass children to a component function (research/screens.md); Rivet's block after a call made only a constructor's children. The rule screens already have, "an Instance's children go in a block after it", now reaches the function that makes it: the block's Instances go into what it gives, after its own children, and the tree goes into its parent at once as before. A block after a function that gives nothing stays a passed block (`after(5) { }`), so the two read apart by what the call gives, and the parser already read both.
+  undo:    easy: language.md's sample

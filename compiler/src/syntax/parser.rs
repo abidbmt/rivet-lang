@@ -67,6 +67,7 @@ fn starts_expr(t: &Tok) -> bool {
                 | Tok::Minus
                 | Tok::Await
                 | Tok::Try
+                | Tok::Catch
         )
 }
 
@@ -1018,6 +1019,7 @@ impl Parser {
             Tok::Minus => Some((PrefixOp::Neg, L_UNARY)),
             Tok::Await => Some((PrefixOp::Await, L_UNARY)),
             Tok::Try => Some((PrefixOp::Try, L_UNARY)),
+            Tok::Catch => Some((PrefixOp::Catch, L_UNARY)),
             _ => None,
         };
         let (left, level) = match prefix {

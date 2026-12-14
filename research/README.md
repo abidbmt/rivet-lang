@@ -14,12 +14,15 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 | [types-and-checks.md](types-and-checks.md) | Every library in the collection on pains 1, 2, 3, 10 and 11: 15 runtime type checkers on the same remote payload with nine wrong copies, and 9 helpers for missing values, timed on Roblox; Luau's two solvers compared on 2,240 files; type-level libraries on both solvers; and reliability | each at the commit or npm version read, 2026-12-14 |
 | [screens.md](screens.md) | Every library in the collection on pain 40: 46 UI, state and builder libraries timed on the same three jobs on Roblox, with reliability, and the other 162 projects under the pain with why each was not run | each at the commit or npm version read, 2026-12-14 |
 | [packing.md](packing.md) | Every library in the collection on pain 13: 53 IDL compilers, networking and schema libraries, bit buffers and the rest, by design; 13 serializers timed beside two by hand, packing game 7's round and board on Roblox, the round and board weighed as Roblox sends them, and reliability | each at the commit or npm version read, 2026-12-14 |
+| [real-code.md](real-code.md) | Rivet's syntax on six files from six collected projects (research way 5): what read better, what had no form, and what Rivet's checker said | each at the commit counted, 2026-12-14 |
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
 
 [bench/](bench/README.md) times the libraries of each note on the same work, on real Roblox and off it. `scripts/reliability.py` prints a reliability table for any projects in the census, or for one folder of a larger repository; `--any-language` counts a tool in the language it is written in.
 
 [pains/](pains/README.md) ranks plan.md's 40 pains by how much code each takes and how many bug fixes each caused in the 1,046 collected projects, per kind of project (2026-12-14). Its counting scripts and their output are beside it.
+
+[forms/](forms/README.md) counts the forms real code is written in, in the same projects, per 1,000 lines of each kind of project, beside Rivet's spelling of each (research way 3, 2026-12-14).
 
 ## Checking the links
 

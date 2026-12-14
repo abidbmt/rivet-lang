@@ -79,6 +79,7 @@ pub enum PrefixOp {
     Neg,
     Await,
     Try,
+    Catch,
 }
 
 impl PrefixOp {
@@ -88,6 +89,7 @@ impl PrefixOp {
             PrefixOp::Neg => "-",
             PrefixOp::Await => "await",
             PrefixOp::Try => "try",
+            PrefixOp::Catch => "catch",
         }
     }
 }
