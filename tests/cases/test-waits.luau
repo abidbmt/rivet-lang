@@ -2,10 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from test-waits.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 206 7 207 8 208 9 209 10 211 12 212 13 213 14 215 16 216 17 217 18 218 19 221 22 225 26 226 27 227 28 230 31 233 34 234 35 236 37 237 38 240 41 241 42 242 41 244 45 245 46 246 47 247 48 251 52 252 53 255 54 256 53 257 55 258 53 259 56 260 53 261 52 263 60 264 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 150 7 151 8 152 9 153 10 155 12 156 13 157 14 159 16 160 17 161 18 162 19 165 22 169 26 170 27 171 28 174 31 177 34 178 35 180 37 181 38 184 41 185 42 186 41 188 45 189 46 190 47 191 48 195 52 196 53 199 54 200 53 201 55 202 53 203 56 204 53 205 52 207 60 208 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -75,44 +75,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -133,7 +95,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -172,25 +135,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -203,13 +147,13 @@ do
 	end
 end
 
-local phase: string = "Lobby"
+local phase: number = 0
 local seconds_left: number = 0
 local heard: {any} = {}
 local last_hit: number = -100
 
 local function start_round(length: number)
-	phase = "Playing"
+	phase = 1
 	seconds_left = length
 
 	task.spawn(rivet_thread("`spawn` at test-waits.rivet:16", @native function()
@@ -218,7 +162,7 @@ local function start_round(length: number)
 			seconds_left -= 1
 		end
 
-		phase = "Over"
+		phase = 2
 	end))
 end
 
@@ -251,9 +195,9 @@ end
 local function round_text()
 	local _1 = phase
 
-	if _1 == "Lobby" then
+	if _1 == 0 then
 		return "waiting for players"
-	elseif _1 == "Playing" then
+	elseif _1 == 1 then
 		return `{seconds_left} s left`
 	else
 		return "round over"

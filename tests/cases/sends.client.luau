@@ -2,10 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from sends.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 581 44 582 45 585 44 589 48 590 49 591 50 594 0", {"sends.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 521 44 522 45 525 44 529 48 530 49 531 50 534 0", {"sends.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -75,44 +75,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -133,7 +95,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -172,25 +135,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -333,9 +277,6 @@ do
 		return nil, at
 	end
 
-	local names_Hull = {"Raft", "Sloop"}
-	local names_Fitting = {"Sail", "Flag", "Lantern"}
-
 	@native function rivet_pack.launch(a1)
 		local at = 0
 
@@ -352,57 +293,56 @@ do
 			grow(at + 1)
 		end
 
-		local c1 = a1.hull
-		buffer.writeu8(out, at, if c1 == "Raft" then 0 else 1)
+		buffer.writeu8(out, at, a1.hull)
 		at += 1
-		local l2 = a1.fittings
-		local n5 = #l2
+		local l1 = a1.fittings
+		local n4 = #l1
 
 		if at + 8 > room then
 			grow(at + 8)
 		end
 
-		at = uint(out, at, n5)
+		at = uint(out, at, n4)
 
-		for i3 = 1, n5 do
-			local v4 = l2[i3]
-			local c6 = v4[1]
+		for i2 = 1, n4 do
+			local v3 = l1[i2]
+			local c5 = v3[1]
 
 			if at + 1 > room then
 				grow(at + 1)
 			end
 
-			buffer.writeu8(out, at, if c6 == "Sail" then 0 elseif c6 == "Flag" then 1 else 2)
+			buffer.writeu8(out, at, if c5 == "Sail" then 0 elseif c5 == "Flag" then 1 else 2)
 			at += 1
 
-			if c6 == "Sail" then
+			if c5 == "Sail" then
 				if at + 16 > room then
 					grow(at + 16)
 				end
 
-				at = int(at, v4[2])
-			elseif c6 == "Flag" then
+				at = int(at, v3[2])
+			elseif c5 == "Flag" then
 				if at + 12 > room then
 					grow(at + 12)
 				end
 
-				local p7 = v4[2]
-				buffer.writef32(out, at, p7.R)
-				buffer.writef32(out, at + 4, p7.G)
-				buffer.writef32(out, at + 8, p7.B)
+				local p6 = v3[2]
+				buffer.writef32(out, at, p6.R)
+				buffer.writef32(out, at + 4, p6.G)
+				buffer.writef32(out, at + 8, p6.B)
 				at += 12
 
 				if at + 1 > room then
 					grow(at + 1)
 				end
 
-				if v4[3] == nil then
+				if v3[3] == nil then
 					buffer.writeu8(out, at, 0)
 					at += 1
 				else
 					buffer.writeu8(out, at, 1)
 					at += 1
-					at = str(at, v4[3])
+					at = str(at, v3[3])
 				end
 			end
 		end
@@ -534,22 +474,22 @@ do
 				v1 = v3
 			end
 
-			local v5 = names_Hull[buffer.readu8(b, at) + 1]
+			local v5 = buffer.readu8(b, at)
 			at += 1
 			local n7
 			n7, at = readuint(b, at, len)
 			local v6 = table.create(n7)
 
 			for i8 = 1, n7 do
-				local c10 = names_Fitting[buffer.readu8(b, at) + 1]
+				local c10 = buffer.readu8(b, at)
 				at += 1
 				local v9
 
-				if c10 == "Sail" then
+				if c10 == 0 then
 					local v11
 					v11, at = readint(b, at, len)
 					v9 = {"Sail", v11}
-				elseif c10 == "Flag" then
+				elseif c10 == 1 then
 					local v12 = Color3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 					local v13
 					local t14 = buffer.readu8(b, at + 12)
@@ -579,7 +519,7 @@ do
 end
 
 local function shown(design: {any})
-	print(`shown {design.hull == "Sloop"}`)
+	print(`shown {design.hull == 1}`)
 end
 
 remote_shown.OnClientEvent:Connect(rivet_thread("remote `shown`", function(...)
@@ -587,7 +527,7 @@ remote_shown.OnClientEvent:Connect(rivet_thread("remote `shown`", function(...)
 end, true))
 
 do
-	remote_launch:FireServer(rivet_pack.launch({name = "Gull", hull = "Sloop", fittings = {{"Sail", 2}, {"Flag", Color3.new(1, 0, 0), nil}, Fitting_Lantern}}))
+	remote_launch:FireServer(rivet_pack.launch({name = "Gull", hull = 1, fittings = {{"Sail", 2}, {"Flag", Color3.new(1, 0, 0), nil}, Fitting_Lantern}}))
 	remote_mark:FireServer(rivet_pack.mark({{at = Vector3.new(1, 2, 3), part = nil}}, {["a"] = 1}, Fitting_Lantern))
 end
 

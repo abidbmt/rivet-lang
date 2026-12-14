@@ -2339,6 +2339,133 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 14 December: the code is "bunched together with no empty lines in between, making it harder to read". The formatter kept the author's blank lines but added none, and every game was written with few. Now, among the statements of a block or the file, and the members of a struct, an enum or an `impl`, one that takes more than one line has a blank line before and after it, and so does a comment of its own after code; one-line statements stay together, so a run of settings still reads as one group. Line breaks are still kept as written; only blank lines are added. A `match`'s arms stay as written, since an arm is one case, not a step. Every game, case, check and language.md sample is reformatted, and every Instance line past 100 columns takes one property a line; `cargo test` fails on a file or sample out of the layout. `-(a + b)` no longer gets a space after its sign.
   undo:    easy: compiler/src/syntax/format.rs `apart`, compiler/src/luau.rs `space_luau`
 
+2026-12-14  An enum without values is its case's number in Luau; saves, attributes, stops and checks still show its name
+  before:  enum Seed { Carrot, Pumpkin, Sunflower }
+           server remote fn pick(player: Player, seed: Seed) { garden.chosen = seed }
+           -- Luau: local function pick(player, seed: string)           -- "Carrot", "Pumpkin" or "Sunflower"
+           --       return {coins = 10, seeds = {["Carrot"] = 5}, chosen = "Carrot", ...}
+           --       buffer.writeu8(out, at, if a1 == "Fire" then 0 elseif a1 == "Ice" then 1 else 2)
+           --       local e_state = rivet_names_State[buffer.readu8(rivet_b, rivet_at + 15) + 1]
+           --       if e_state == "Attacking" then
+  after:   -- the same Rivet
+           -- Luau: local seed = buffer.readu8(rivet_b, rivet_at)        -- 0, 1 or 2, kept as it is
+           --       return {coins = 10, seeds = {[0] = 5}, chosen = 0, ...}
+           --       buffer.writeu8(out, at, a1)
+           --       local e_state = buffer.readu8(rivet_b, rivet_at + 15)
+           --       if e_state == 2 then
+           -- saved as before: {"seeds": {"Carrot": 5}, "chosen": "Carrot"}
+           -- a stop: cast(.Heal, Vector3(1, 2, 3)); expect(seed == .Pumpkin) fails with .Carrot
+  why:     step 12, networking (the brief "Enums as case numbers in Luau"): the server picked each case's byte by comparing names and the client looked each name up, which hand-written Luau never does. A case is its place from 0, so the wire carries it as it is and a `match` compares numbers. Everything a person or an older program reads keeps the name: a save and the `.mine` mirror (`rivet_encode` and `rivet_decode` turn numbers into names and back through `{cases = {...}}`, so every save already written loads, and cases can be reordered or added in any place without touching saves), an attribute or a tag (Studio shows them, a person sets them; `attr_value` and `rivet_names_<Enum>`), a stop's values, an `expect` that fails and a test's report (`shows_as`). An attribute a person set to a name that is no case reads as the default, as before. A check of a value sent from outside is `type(v) == "number" and v // 1 == v and v >= 0 and v < 3`. Enums with values keep their tables, whose first item is the case's name. `tests/roblox/run.py saving`, `garden`, `workshop`, `keep`, `beacons`, `lanterns`, `harbor`, `quarry`, `regatta`, `wire` and `sends` pass on real Roblox, their checks now reading numbers where the server holds them and names in saves, attributes and mirrors.
+  undo:    medium: luau.rs `case_names`, `plain_enum`, `attr_value`, NewCase and `pat_cond`; runtime.rs `rivet_encode`, `rivet_decode`; wire.rs `Shape::Case`
+
+2026-12-14  The calls a server heard are rows of a ring, read only when a stop shows them
+  before:  -- Luau: rivet_heard(player, "cast", "ev", spell, at)
+           --       function rivet_heard(player, name, how, ...)
+           --           local call = { os.clock(), player, name, how, table.pack(...) }   -- two tables a call
+           --           at = at % 12 + 1
+           --           heard[at] = call
+           --           hearing[coroutine.running()] = call
+  after:   -- Luau: local rivet_r = rivet_ring
+           --       rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+           --       rivet_said[1] = {"cast", rivet_unpack.cast, {"Fire", "Ice", "Heal"}, "v"}
+           -- a stop, as before:
+           --   in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)
+           --   the last calls the server heard, oldest first:
+           --     Bo (9942): pay(Workspace.Quarry.Iron Gate), 3.1 s before
+  why:     the brief "A remote call that costs less to hear": the record made two tables and called `os.clock` and `coroutine.running` on every call, which put a cast at 2.6 times the target off Roblox. Now twelve rows are made once, linked in a ring by their first slot, and a call fills the next: the player, one number for the time and the remote (the frame's clock in ms, kept by a Heartbeat handler, times 4096, plus the remote's number), and its values as they came, a buffer unread. Only a stop reads them back, through `rivet_said[n]`: the name, the reader of a packed remote, and how to show each value. A stop in a remote names its own call from the values its thread was given (`rivet_thread`'s fifth value is the remote's number) instead of `coroutine.running`. What a stop shows is the same, but the time is the frame's, so calls in one frame show the same "s before". On Roblox the row costs a cast about 10 ns (157 against 148 ns, a probe of the cast's own Luau). `tests/roblox/run.py quarry` and `threads` pass on real Roblox, naming the calls as before.
+  undo:    easy: runtime.rs `HEARD`, `SENT`, `LAST` and `threads`; luau.rs `heard_row_line`, `said_line`, `said_how`
+
+2026-12-14  A server remote that can neither stop nor run long is connected as it is, with no thread around it
+  before:  server remote fn cast(player: Player, spell: Spell, at: Vector3) {
+               casts += 1
+               aim += math.floor(at.X * 4) + math.floor(at.Z * 4)
+           }
+           -- Luau: remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ...)
+           --           ...
+           --       end, true))
+           --       local _2 = aim + (math.floor(at.X * 4) + math.floor(at.Z * 4))
+           --       if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+  after:   -- the same Rivet
+           -- Luau: remote_cast.OnServerEvent:Connect(cast)
+           --       aim = aim + (math.floor(at_X * 4) + math.floor(at_Z * 4))
+  why:     `rivet_thread` names a stop's Rivet lines and times a run for the slow warning and the MicroProfiler: `xpcall`, two `os.clock`s, `profilebegin` and `profileend`, 150 ns a call on Roblox's fast machines and 290 on its slow ones, against 13 and 26 for the call alone (a probe, 200,000 calls). A server remote whose body has no loop, no call but `math`'s and `Vector3.new`, and nothing of Roblox's (`plain_remote`) can't stop and can't run near 4 ms, so the thread did nothing for it. Its sum of `math.floor` calls is tested for NaN only when a value in it could be one: here every value is a number the remote's reading checked finite, times a written number (`finite_bound`), which the check `whole_chain` adds no longer writes. The call is still a row of the ring. A remote with a loop, a call or a Roblox value keeps its thread, and its slow warning (`tests/roblox/run.py threads`, `crunch`).
+  undo:    easy: luau.rs `plain_remote`, `plain_luau`, `finite_bound`
+
+2026-12-14  A server remote whose values all have fixed sizes reads its buffer itself
+  before:  -- Luau: remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ...)
+           --           local rivet_ok, spell, at = rivet_unpack.cast(...)       -- a call, and a Vector3 made
+           --           if not rivet_ok then return end
+           --           rivet_heard(player, "cast", "ev", spell, at)
+           --           cast(player, spell, at)
+  after:   -- Luau: @native local function cast(player, rivet_b)
+           --           if type(rivet_b) ~= "buffer" then return end
+           --           if buffer.len(rivet_b) ~= 13 then return end
+           --           local spell = buffer.readu8(rivet_b, 0)
+           --           if spell > 2 then return end
+           --           local at_X, at_Y, at_Z = buffer.readf32(rivet_b, 1), buffer.readf32(rivet_b, 5), buffer.readf32(rivet_b, 9)
+           --           if (at_X + at_Y + at_Z) * 0 ~= 0 then return end
+           --           ...
+  why:     as the client's `show` already did (`Fuse`), the server's `cast` takes the buffer, with its checked reading as its first lines: the same checks, in the same order, and a misfit still drops the call. A Vector3 the body reads only by its parts is three locals, checked finite together, and no Vector3 is made. It holds for a server remote with no `@latest`, no answer, outside a test, whose values all have fixed sizes (`plan_hears`); the rest keep `rivet_unpack`. A remote whose name is the function's is named "the remote `cast`" in a profile, as in a stop.
+  undo:    easy: wire.rs `Hear`, `plan_hears`, `hear_head`; luau.rs `heard_fn`
+
+2026-12-14  A client's call of a server remote whose values have fixed sizes writes them into the buffer where it is
+  before:  cast(spells[c % 3 + 1], Vector3(c % 200 * 0.5 - 50, 2, c % 300 * 0.25))
+           -- Luau: remote_cast:FireServer(rivet_pack.cast(spells[_2] or rivet_past_end(spells, _2), Vector3.new(c % 200 * 0.5 - 50, 2, c % 300 * 0.25)))
+  after:   -- the same Rivet
+           -- Luau: local _3 = buffer.create(13)
+           --       buffer.writeu8(_3, 0, spells[_2] or rivet_past_end(spells, _2))
+           --       buffer.writef32(_3, 1, c % 200 * 0.5 - 50)
+           --       buffer.writef32(_3, 5, 2)
+           --       buffer.writef32(_3, 9, c % 300 * 0.25)
+           --       remote_cast:FireServer(_3)
+  why:     the target makes a Vector3 and calls its packing function; Rivet now does neither: a call of a remote whose values all have fixed sizes (`in_place`) writes each where the call is, and a `Vector3(...)` written in the call goes in as its three numbers. A value given as a name is read once into a local. `rivet_pack.cast` stays, for the checks and the tests.
+  undo:    easy: wire.rs `in_place`; luau.rs `pack_in_place`
+
+2026-12-14  A remote of one list of fixed-size items sends no count: the buffer's length is the count
+  before:  -- Luau: local out, at = buffer.create(uintsize(n1) + n1 * 16), 0
+           --       at = uint(out, at, n1)                                    -- 1,613 bytes a snapshot
+           --       rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+  after:   -- Luau: local out, at = buffer.create(n1 * 16), 0                 -- 1,612, as the target
+           --       local rivet_n = rivet_len // 16
+           --       if rivet_len % 16 ~= 0 or rivet_n > 200 then return end  -- on the server, which can't trust it
+  why:     the target sends the snapshot with no count, as its length says it; so does Rivet now when a remote's one value is a list of items of one size (`lone_list`), and a list of none is an empty buffer. The server still drops a buffer whose length is not a whole number of items, or more than 200 of them (`tests/roblox/run.py wire`: every cut that is not whole, a byte past the end, 201 cells).
+  undo:    easy: wire.rs `lone_list`
+
+2026-12-14  A function's loop keeps the top-level vars it changes in locals, and writes them back after, and before any stop
+  before:  client var seen = 0
+           client remote fn show(snaps: [Snap]) {
+               for e in snaps {
+                   seen += e.id + e.health
+                   spot += math.floor(e.position.X * 4) + ...
+               }
+           }
+           -- Luau: seen = seen + (e_id + e_health)                          -- an upvalue, read and set each item
+           --       local _1 = spot + (...)
+           --       if _1 * 0 ~= 0 then rivet_whole("math.floor") end
+  after:   -- the same Rivet
+           -- Luau: local seen_ = seen
+           --       local spot_ = spot
+           --       for ... do
+           --           seen_ = seen_ + (e_id + e_health)
+           --           local _1 = spot_ + (...)
+           --           if _1 * 0 ~= 0 then seen = seen_; spot = spot_; rivet_whole("math.floor") end
+           --           spot_ = _1
+           --       end
+           --       seen = seen_
+           --       spot = spot_
+  why:     a top-level `var` is an upvalue of every function that names it, which Luau reads and sets slower than a local; the target keeps its sums in the same upvalues, so this is a step past it. A loop in a function whose body calls nothing, waits for nothing and touches nothing of Roblox's (so nothing else can read the var meanwhile) holds each top-level int, number or bool it sets in a local, and writes them back after the loop and before any stop inside it, so a stop shows the values it had. The body may hold `let`, sets, `if`, loops, `break`, `continue`, arithmetic, cases without values and `math.floor`, `ceil`, `round`, `abs` and `sqrt` (`promote`); an int `//` or `%` that may stop on 0 keeps the var where it is. A var a screen follows, a column of a list of structs and a spilled top-level name are left as they are. `tests/cases/loop-vars.rivet` stops part way through such a loop and prints the vars after.
+  undo:    easy: luau.rs `promote`, `unpromote`, `write_back`
+
+2026-12-14  The speed check runs the stand-ins native with the form, and on Roblox runs the forms in turns in one task
+  before:  -- run.py: on Roblox, each form in tasks of its own; the middle of nine tasks
+           -- off Roblox, --codegen compiled the stand-ins natively only for a form with no @native function
+  after:   -- run.py: each task runs Rivet and the target seven times each, in turns (A B B A A B ...),
+           --         a task's time for a form is the middle of its seven, and the middle of nine tasks is reported
+           --         with each form's time over the target's, task by task
+           -- a form with @native functions gets @native stand-ins too
+  why:     Roblox lands a task on one of two speeds of machine, so the middle of nine separate tasks said mostly which kind each form drew: Rivet ran 15.7 to 16.8 µs a snapshot on the fast ones and 27.1 to 32.5 on the slow. Run in one task, both forms get the same machine. Seven turns, not three, since one turn on a slow machine moved by a tenth; the report's task-by-task line says how often each form was faster. Off Roblox, Luau compiles natively only the `@native` functions of a module that has any: the target has none, so all of its module was native, stand-ins included, and Rivet's stand-ins were interpreted beside its native code.
+  undo:    easy: bench/targets/run.py `together`, `native`, `paired_with_target`
+
 2026-12-14  A Luau package's generic function or type is a Rivet generic one; a type pack is one type
   before:  $ rivet add game sleitnick/signal
            sleitnick/signal@2.0.3: `use signal`, then signal.Is()

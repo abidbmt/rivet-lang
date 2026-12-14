@@ -110,6 +110,8 @@ local function rgb(c)
 end
 local COLORS = { Stone = "140,136,130", Copper = "200,110,60", Iron = "170,150,140", Silver = "210,220,235", Gold = "250,200,60", Crystal = "150,110,255" }
 local TOUGH = { Stone = 3, Copper = 5, Iron = 8, Silver = 12, Gold = 18, Crystal = 30 }
+-- An ore is its case's number in the server's own tables, its name in attributes and saves.
+local ORE = { Stone = 0, Copper = 1, Iron = 2, Silver = 3, Gold = 4, Crystal = 5 }
 local ZONE_ORES = { { Stone = true, Copper = true, Iron = true }, { Iron = true, Silver = true, Gold = true }, { Gold = true, Crystal = true } }
 
 -- A test player with a body: a Model whose root stands at `at`.
@@ -230,7 +232,7 @@ local ore = rock:GetAttribute("ore")
 task.wait(0.3)
 A.fire("strike", bo, rock)
 A.fire("strike", ava, rock)
-check("of two strikes at a rock's last, the first breaks it and takes the ore", b.bag[ore] == 1 and a.bag[ore] == nil and b.mined == 1 and a.mined == 0 and A.last("tell", bo) == `+1 {ore}`)
+check("of two strikes at a rock's last, the first breaks it and takes the ore", b.bag[ORE[ore]] == 1 and a.bag[ORE[ore]] == nil and b.mined == 1 and a.mined == 0 and A.last("tell", bo) == `+1 {ore}`)
 check("a broken rock shows as broken", rock:GetAttribute("hits") == 0 and rock.Transparency > 0.5 and not rock.CanCollide)
 local broken = rock
 
@@ -263,10 +265,10 @@ A.fire("strike", ava, deep)
 check("past the open gate, rocks can be mined", deep:GetAttribute("hits") == before - 1)
 
 -- Selling.
-a.bag = { Stone = 4, Gold = 1 }
+a.bag = { [ORE.Stone] = 4, [ORE.Gold] = 1 }
 task.wait(0.6)
 A.fire("sell", ava, cart(100))
-check("selling far from a cart is turned away", A.last("tell", ava) == "Walk up to the cart to sell" and a.bag.Stone == 4)
+check("selling far from a cart is turned away", A.last("tell", ava) == "Walk up to the cart to sell" and a.bag[ORE.Stone] == 4)
 ava_root.CFrame = CFrame.new(cart(150).Position + Vector3.new(0, 0, 4))
 task.wait(0.6)
 A.fire("sell", ava, cart(150))
@@ -274,7 +276,7 @@ check("the deep cart pays half again: 4 Stone and 1 Gold sell for 54", A.last("t
 check("the leaderboard shows the coins", stats.Coins.Value == a.coins)
 
 -- A full bag, and a better pick.
-a.bag = { Stone = 20 }
+a.bag = { [ORE.Stone] = 20 }
 ava_root.CFrame = CFrame.new(deep.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
 A.fire("strike", ava, deep)

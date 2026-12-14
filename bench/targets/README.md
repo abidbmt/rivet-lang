@@ -46,8 +46,8 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 |---|---|---|---|
 | swarm | Rivet 1.107, target 1.216 | Rivet 0.258, target 0.290 | Rivet 1.524, target 1.751 |
 | towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
-| snapshot, µs a snapshot | Rivet 18.86, target 17.08 | Rivet 3.95, target 3.70 | Rivet 27.48, target 15.12 |
-| snapshot, µs a cast | Rivet 0.814, target 0.312 | Rivet 0.794, target 0.165 | Rivet 3.105, target 1.279 |
+| snapshot, µs a snapshot | Rivet 13.63, target 14.65 | Rivet 2.86, target 3.19 | Rivet 14.67, target 15.59 |
+| snapshot, µs a cast | Rivet 0.251, target 0.258 | Rivet 0.121, target 0.135 | Rivet 1.365, target 1.337 (even) |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
@@ -57,24 +57,27 @@ Mob`, which the compiler keeps in groups by `burning` and `frozen` as the target
 once per group with those known; columns carry their type for native code; `math.abs(x) > 500` is
 two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
 to the index test; `towers[t]` is tested once for `nearest[t]` and `best[t]` too, since the three
-only ever grow together. Screens are still behind (the screens brief), and so is networking.
+only ever grow together. Screens are still behind (the screens brief); networking is below.
 
 Networking ([snapshot/step12.out](snapshot/step12.out), nine runs each, off Roblox and on it) is
-close on the snapshot and behind on casts. A snapshot went from 61.7 µs to 18.9 interpreted against
-17.1 by hand, and from 54.4 to 3.95 native against 3.70. Each Snap is 16 bytes, as by hand: its int
-fields are a u16 and a u8, the widths the program's own values need (`ranges.rs`); the server writes
-them at fixed offsets into a buffer of the snapshot's size; the client's `show` reads the buffer
-itself, each field into a local, with no table for the list or its Snaps (decisions.md, 2026-12-14).
-On Roblox each task ran on one of two speeds of machine, so the middle of nine says which kind most
-runs got. Counting the `--!native` runs too, which run the same in a task: on the fast machines Rivet
-took 15.7 to 16.8 µs a snapshot (6 of 18 runs) and the target 14.3 to 15.9 (9 of 18), on the slow
-ones 27.1 to 32.5 against 24.8 to 32.6. What is left is Rivet's own: an enum is
-its case's name in Luau, so the server picks the byte by comparing names (`if c == "Idle" then 0
-elseif ...`) and the client looks the name up; a sum of `math.floor` calls is checked once for NaN,
-since an int is whole; and the remote's function runs inside `rivet_thread`, which times it for the
-slow-thread warning and names it in a stop. A cast costs 2.6 times the target off Roblox and 1.4 on
-the fast machines on Roblox, for the same reasons and one more: the server keeps each call it hears
-(`rivet_heard`, two tables, `os.clock` and `coroutine.running`) so a stop can name the last twelve.
+ahead off Roblox on both, ahead on Roblox on the snapshot, and even on Roblox on casts. On Roblox each
+task runs Rivet and the target seven times each, in turns, so both get the same machine (Roblox has
+two speeds), and the report gives Rivet over the target task by task. A snapshot: 13.6 µs against
+14.6 interpreted (faster in 8 of 9 runs), 2.86 against 3.19 native (8 of 9), and on Roblox 14.7
+against 15.6 (8 of 9 tasks, middle 0.95; with `--!native` 14.4 against 15.3, 5 of 9, middle 0.96).
+Rivet is about 5% faster on every fast machine and about even on the slow ones. A cast: 0.251 against
+0.258 interpreted (9 of 9), 0.121 against 0.135 native (9 of 9), and on Roblox 1.365 against 1.337
+(4 of 9 tasks, middle 1.003; with `--!native` 1.351 against 1.327, 6 of 9, middle 0.985). On Roblox a
+cast is mostly Roblox copying the buffer from one script to the other, the same for both: a probe of
+the cast's own Luau there gives 157 ns for Rivet's and 156 for the target's, of 1,290.
+
+What changed in the Luau, each in decisions.md 2026-12-14: an enum without values is its case's
+number, so the wire carries it as it is; the server keeps the calls it heard in a ring of twelve rows
+made once, read only when a stop shows them; a server remote that can neither stop nor run long is
+connected as it is, with no thread; the server's `cast` reads its own buffer, three numbers for the
+vector, and the client writes the cast into its buffer where the call is; a snapshot's list goes
+with no count; and the client's `show` keeps the top-level sums in locals through its loop. Before,
+a snapshot was 18.9 µs interpreted against 17.1, and a cast 0.814 against 0.312, 2.6 times.
 
 ## Running
 
@@ -84,7 +87,7 @@ sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
 sh bench/targets/fetch-npm.sh                    # the npm packages forms mount, checked by sha256
 (cd compiler && cargo build --release)           # Rivet's form is compiled at -O1
 python3 bench/targets/run.py swarm               # off Roblox, nine runs each, in turns
-python3 bench/targets/run.py swarm --roblox 3 rivet target jecs   # and on Roblox, three each
+python3 bench/targets/run.py swarm --roblox 3 rivet target jecs   # and on Roblox: three tasks, each form seven times in each
 ```
 
 [run.py](run.py)'s docstring says how a form is built: the library mounted from its clone at the

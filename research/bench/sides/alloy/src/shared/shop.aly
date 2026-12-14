@@ -1,0 +1,6 @@
+export const PRICES: { [string]: number } = { Sword = 50, Bow = 30 }
+
+export function can_afford(coins: number, item: string) -> boolean
+  local price = PRICES[item]
+  return price ~= nil and coins >= price
+end

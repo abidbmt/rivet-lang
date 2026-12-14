@@ -662,7 +662,7 @@ digging.rivet:7: the body is gone
 
 On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; all of it is the warning just before. `rivet errors` shows them as one, with the last stop's calls.
 
-A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name:
+A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name. A server remote with no loop and no call but `math`'s can't run that long, and isn't timed:
 
 ```text
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)

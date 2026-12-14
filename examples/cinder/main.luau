@@ -10,10 +10,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1495 310 1505 0 1506 1 1507 2 1508 3 1509 4 1510 5 1511 6 1512 7 1513 8 1514 9 1515 10 1516 11 1517 12 1518 13 1519 16 1521 21 1522 22 1528 23 1529 24 1530 25 1531 26 1532 28 1536 29 1538 30 1539 31 1540 32 1541 33 1542 34 1543 35 1544 29 1547 38 1549 39 1550 40 1551 41 1552 42 1553 43 1554 44 1555 45 1556 38 1559 48 1561 49 1562 50 1563 51 1564 52 1565 53 1566 54 1567 55 1568 48 1571 58 1573 59 1574 60 1575 61 1576 62 1577 63 1578 64 1579 58 1582 67 1583 68 1584 69 1585 70 1586 71 1587 72 1588 73 1589 74 1590 75 1592 76 1593 77 1602 67 1604 80 1606 81 1607 82 1608 83 1609 84 1610 85 1611 86 1612 80 1616 28 1618 90 1619 91 1620 92 1622 94 1624 95 1625 96 1626 97 1627 98 1628 99 1629 100 1630 101 1631 94 1634 105 1635 106 1636 107 1638 109 1640 110 1641 111 1642 112 1643 113 1644 114 1645 115 1646 116 1647 109 1649 119 1650 120 1651 121 1652 122 1653 123 1654 124 1655 125 1657 127 1658 128 1667 119 1669 131 1671 132 1672 133 1673 134 1674 135 1675 136 1676 137 1677 138 1678 131 1681 142 1682 143 1683 144 1684 145 1685 146 1686 147 1687 148 1688 149 1689 150 1690 151 1692 153 1693 154 1701 155 1711 142 1712 158 1713 142 1715 187 1716 188 1717 189 1719 191 1720 192 1721 193 1722 194 1725 197 1726 198 1730 202 1733 203 1734 204 1738 208 1741 209 1742 210 1746 214 1758 215 1762 214 1764 218 1765 219 1769 220 1770 219 1771 221 1772 219 1774 222 1775 219 1777 223 1778 219 1779 218 1781 228 1782 229 1783 228 1785 232 1786 233 1787 232 1789 247 1790 248 1793 249 1796 252 1797 253 1800 256 1802 258 1803 259 1806 262 1807 259 1809 333 1810 334 1814 335 1826 336 1839 334 1842 341 1843 342 1849 343 1855 345 1862 346 1865 349 1872 350 1876 354 1877 355 1893 354 1895 380 1898 383 1899 384 1903 385 1904 384 1905 386 1906 384 1907 387 1908 384 1910 388 1911 384 1913 389 1914 384 1915 383 1917 393 1918 394 1919 395 1920 396 1921 397 1922 398 1924 400 1925 401 1926 402 1927 403 1931 407 1932 403 1934 410 1935 411 1937 413 1938 414 1942 417 1943 414 1945 420 1946 421 1960 420 1962 425 1963 426 1964 427 1965 428 1966 429 1968 430 1970 431 1974 435 1975 436 1976 437 1978 439 1979 440 1980 441 1984 445 1985 446 1987 447 1989 448 1992 450 1993 451 1996 452 2001 456 2006 460 2007 461 2008 462 2011 465 2012 466 2013 467 2015 468 2018 470 2019 471 2020 472 2022 474 2023 475 2026 478 2027 479 2029 480 2032 483 2036 486 2040 491 2041 493 2042 494 2043 495 2046 498 2047 499 2065 500 2067 501 2070 504 2071 505 2073 506 2076 492 2085 510 2086 511 2087 512 2089 514 2090 515 2091 516 2094 519 2109 520 2112 523 2113 520 2115 526 2116 527 2117 528 2118 529 2122 533 2123 529 2125 537 2126 539 2127 540 2128 541 2131 544 2142 546 2146 548 2152 549 2153 550 2154 551 2156 552 2158 554 2162 538 2171 559 2172 560 2174 561 2176 562 2178 563 2179 565 2182 566 2185 567 2188 568 2191 571 2192 572 2194 574 2195 575 2197 576 2199 577 2205 582 2206 583 2207 584 2208 585 2211 587 2212 588 2213 589 2215 591 2216 592 2219 595 2223 598 2227 603 2228 604 2234 605 2236 606 2254 607 2256 608 2258 609 2260 610 2262 612 2265 613 2269 616 2271 618 2272 619 2275 620 2278 621 2280 622 2284 626 2285 627 2286 628 2289 631 2292 633 2293 634 2296 635 2305 641 2306 642 2324 643 2327 645 2328 646 2331 649 2333 650 2351 651 2354 653 2355 654 2356 655 2359 658 2360 659 2362 660 2365 663 2366 664 2371 665 2373 666 2378 669 2379 670 2394 674 2395 675 2398 679 2399 680 2400 681 2401 682 2402 683 2405 685 2406 686 2410 690 2419 691 2423 993 2424 994 2425 0", {"look.rivet", 0, "courtyard.rivet", 13, "rules.rivet", 159, "keeper.rivet", 306, "round.rivet", 356, "screen.rivet", 788, "main.rivet", 989}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1525 310 1535 0 1536 1 1537 2 1538 3 1539 4 1540 5 1541 6 1542 7 1543 8 1544 9 1545 10 1546 11 1547 12 1548 13 1549 16 1551 21 1552 22 1558 23 1559 24 1560 25 1561 26 1562 28 1566 29 1568 30 1569 31 1570 32 1571 33 1572 34 1573 35 1574 29 1577 38 1579 39 1580 40 1581 41 1582 42 1583 43 1584 44 1585 45 1586 38 1589 48 1591 49 1592 50 1593 51 1594 52 1595 53 1596 54 1597 55 1598 48 1601 58 1603 59 1604 60 1605 61 1606 62 1607 63 1608 64 1609 58 1612 67 1613 68 1614 69 1615 70 1616 71 1617 72 1618 73 1619 74 1620 75 1622 76 1623 77 1632 67 1634 80 1636 81 1637 82 1638 83 1639 84 1640 85 1641 86 1642 80 1646 28 1648 90 1649 91 1650 92 1652 94 1654 95 1655 96 1656 97 1657 98 1658 99 1659 100 1660 101 1661 94 1664 105 1665 106 1666 107 1668 109 1670 110 1671 111 1672 112 1673 113 1674 114 1675 115 1676 116 1677 109 1679 119 1680 120 1681 121 1682 122 1683 123 1684 124 1685 125 1687 127 1688 128 1697 119 1699 131 1701 132 1702 133 1703 134 1704 135 1705 136 1706 137 1707 138 1708 131 1711 142 1712 143 1713 144 1714 145 1715 146 1716 147 1717 148 1718 149 1719 150 1720 151 1722 153 1723 154 1731 155 1741 142 1742 158 1743 142 1745 187 1746 188 1747 189 1749 191 1750 192 1751 193 1752 194 1755 197 1756 198 1760 202 1763 203 1764 204 1768 208 1771 209 1772 210 1776 214 1788 215 1792 214 1794 218 1795 219 1799 220 1800 219 1801 221 1802 219 1804 222 1805 219 1807 223 1808 219 1809 218 1811 228 1812 229 1813 228 1815 232 1816 233 1817 232 1819 247 1820 248 1823 249 1826 252 1827 253 1830 256 1832 258 1833 259 1836 262 1837 259 1839 333 1840 334 1844 335 1856 336 1869 334 1872 341 1873 342 1879 343 1885 345 1892 346 1895 349 1902 350 1906 354 1907 355 1923 354 1925 380 1928 383 1929 384 1933 385 1934 384 1935 386 1936 384 1937 387 1938 384 1940 388 1941 384 1943 389 1944 384 1945 383 1947 393 1948 394 1949 395 1950 396 1951 397 1952 398 1954 400 1955 401 1956 402 1957 403 1961 407 1962 403 1964 410 1965 411 1967 413 1968 414 1972 417 1973 414 1975 420 1976 421 1990 420 1992 425 1993 426 1994 427 1995 428 1996 429 1998 430 2000 431 2004 435 2005 436 2006 437 2008 439 2009 440 2010 441 2014 445 2015 446 2017 447 2019 448 2022 450 2023 451 2026 452 2031 456 2036 460 2037 461 2038 462 2041 465 2042 466 2043 467 2045 468 2048 470 2049 471 2050 472 2052 474 2053 475 2056 478 2057 479 2059 480 2062 483 2066 486 2070 491 2071 493 2072 494 2073 495 2076 498 2077 499 2095 500 2097 501 2100 504 2101 505 2103 506 2106 492 2118 510 2119 511 2120 512 2122 514 2123 515 2124 516 2127 519 2142 520 2145 523 2146 520 2148 526 2149 527 2150 528 2151 529 2155 533 2156 529 2158 537 2159 539 2160 540 2161 541 2164 544 2175 546 2179 548 2185 549 2186 550 2187 551 2189 552 2191 554 2195 538 2207 559 2208 560 2210 561 2212 562 2214 563 2215 565 2218 566 2221 567 2224 568 2227 571 2228 572 2230 574 2231 575 2233 576 2235 577 2241 582 2242 583 2243 584 2244 585 2247 587 2248 588 2249 589 2251 591 2252 592 2255 595 2259 598 2263 603 2264 604 2270 605 2272 606 2290 607 2292 608 2294 609 2296 610 2298 612 2301 613 2305 616 2307 618 2308 619 2311 620 2314 621 2316 622 2320 626 2321 627 2322 628 2325 631 2328 633 2329 634 2332 635 2341 641 2342 642 2360 643 2363 645 2364 646 2367 649 2369 650 2387 651 2390 653 2391 654 2392 655 2395 658 2396 659 2398 660 2401 663 2402 664 2407 665 2409 666 2414 669 2415 670 2430 674 2431 675 2434 679 2435 680 2436 681 2437 682 2438 683 2441 685 2442 686 2446 690 2455 691 2459 993 2460 994 2461 0", {"look.rivet", 0, "courtyard.rivet", 13, "rules.rivet", 159, "keeper.rivet", 306, "round.rivet", 356, "screen.rivet", 788, "main.rivet", 989}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -83,25 +83,38 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	do
+		local first = table.create(3, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(3, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
 	end
 
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -111,14 +124,28 @@ do
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 
-	local function call_text(call: { any }): string
-		local values = {}
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
 
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
 
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -141,7 +168,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -180,23 +208,25 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
 
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
+				local rows, row, now = {}, rivet_ring, os.clock()
 
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 3))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
@@ -704,7 +734,6 @@ do
 	end
 
 	local cases_Stage = {Waiting = 0, Starting = 1, Burning = 2, Flared = 3, Won = 4}
-	local names_Stage = {"Waiting", "Starting", "Burning", "Flared", "Won"}
 
 	@native function rivet_pack.synced_round(a1)
 		local at = 0
@@ -828,7 +857,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -854,8 +885,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -917,7 +947,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -948,7 +978,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -2078,9 +2108,12 @@ remote_ready.OnServerEvent:Connect(rivet_thread("remote `ready`", function(playe
 		return
 	end
 
-	rivet_heard(player, "ready", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 1
 	ready(player)
-end, true))
+end, true, nil, 1))
+
+rivet_said[1] = {"ready", false}
 
 @native local function others(player)
 	local from: vector? = root_of(player)
@@ -2164,9 +2197,12 @@ remote_pass.OnServerEvent:Connect(rivet_thread("remote `pass`", function(player)
 		return
 	end
 
-	rivet_heard(player, "pass", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 2
 	pass(player)
-end, true))
+end, true, nil, 2))
+
+rivet_said[2] = {"pass", false}
 
 local function win(player)
 	round.stage = {"Won", player.DisplayName}

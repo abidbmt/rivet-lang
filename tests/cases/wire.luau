@@ -3,10 +3,10 @@
 --!optimize 2
 -- Written by Rivet from wire.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 854 18 855 19 858 18 869 22 870 23 873 22 884 26 885 28 888 27 897 46 898 47 899 46 901 50 902 51 905 50 916 60 917 61 920 0", {"wire.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 880 18 1066 19 1069 18 1072 22 1103 23 1106 22 1109 26 1110 28 1113 27 1125 46 1126 47 1127 46 1129 50 1178 51 1181 50 1184 60 1185 61 1188 0", {"wire.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -76,25 +76,38 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	do
+		local first = table.create(5, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(5, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
 	end
 
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -104,14 +117,28 @@ do
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
 
-	local function call_text(call: { any }): string
-		local values = {}
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
 
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
 
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -134,7 +161,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -173,23 +201,25 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
 
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
+				local rows, row, now = {}, rivet_ring, os.clock()
 
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 5))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
@@ -225,6 +255,7 @@ local remote_shown_cells = Instance.new("RemoteEvent")
 remote_shown_cells.Name = "shown_cells"
 remote_shown_cells.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -350,7 +381,7 @@ do
 		return nil, at
 	end
 
-	local names_Kind = {"Small", "Big"}
+	rivet_readuint, rivet_readint = readuint, readint
 
 	function rivet_unpack.every(b, x)
 		if type(b) ~= "buffer" then
@@ -411,9 +442,9 @@ do
 			return false
 		end
 
-		local a5 = names_Kind[buffer.readu8(b, at + 1) + 1]
+		local a5 = buffer.readu8(b, at + 1)
 
-		if a5 == nil then
+		if a5 > 1 then
 			return false
 		end
 
@@ -520,9 +551,9 @@ do
 				return false
 			end
 
-			local v18 = names_Kind[buffer.readu8(b, at) + 1]
+			local v18 = buffer.readu8(b, at)
 
-			if v18 == nil then
+			if v18 > 1 then
 				return false
 			end
 
@@ -549,9 +580,9 @@ do
 		end
 
 		local at = 0
-		local a1 = names_Kind[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 
-		if a1 == nil then
+		if a1 > 1 then
 			return false
 		end
 
@@ -586,14 +617,13 @@ do
 				grow(at + 29)
 			end
 
-			local c5 = v3.kind
-			buffer.writeu8(out, at, if c5 == "Small" then 0 else 1)
+			buffer.writeu8(out, at, v3.kind)
 			at += 1
 			at = int(at, v3.score)
-			local p6 = v3.at
-			buffer.writef32(out, at, p6.X)
-			buffer.writef32(out, at + 4, p6.Y)
-			buffer.writef32(out, at + 8, p6.Z)
+			local p5 = v3.at
+			buffer.writef32(out, at, p5.X)
+			buffer.writef32(out, at + 4, p5.Y)
+			buffer.writef32(out, at + 8, p5.Z)
 			at += 12
 
 			if at + 1 > room then
@@ -610,47 +640,47 @@ do
 			end
 		end
 
-		local m7, n8 = a2, 0
+		local m6, n7 = a2, 0
 
-		for _ in m7 do
-			n8 += 1
+		for _ in m6 do
+			n7 += 1
 		end
 
 		if at + 8 > room then
 			grow(at + 8)
 		end
 
-		at = uint(out, at, n8)
+		at = uint(out, at, n7)
 
-		for k9, v10 in m7 do
-			at = str(at, k9)
+		for k8, v9 in m6 do
+			at = str(at, k8)
 
 			if at + 16 > room then
 				grow(at + 16)
 			end
 
-			at = int(at, v10)
+			at = int(at, v9)
 		end
 
-		local m11, n12 = a3, 0
+		local m10, n11 = a3, 0
 
-		for _ in m11 do
-			n12 += 1
+		for _ in m10 do
+			n11 += 1
 		end
 
 		if at + 8 > room then
 			grow(at + 8)
 		end
 
-		at = uint(out, at, n12)
+		at = uint(out, at, n11)
 
-		for k13, v14 in m11 do
+		for k12, v13 in m10 do
 			if at + 9 > room then
 				grow(at + 9)
 			end
 
-			buffer.writeu8(out, at, if k13 == "Small" then 0 else 1)
-			buffer.writef64(out, at + 1, v14)
+			buffer.writeu8(out, at, k12)
+			buffer.writef64(out, at + 1, v13)
 			at += 9
 		end
 
@@ -660,14 +690,13 @@ do
 			grow(at + 29)
 		end
 
-		local c15 = a4.kind
-		buffer.writeu8(out, at, if c15 == "Small" then 0 else 1)
+		buffer.writeu8(out, at, a4.kind)
 		at += 1
 		at = int(at, a4.score)
-		local p16 = a4.at
-		buffer.writef32(out, at, p16.X)
-		buffer.writef32(out, at + 4, p16.Y)
-		buffer.writef32(out, at + 8, p16.Z)
+		local p14 = a4.at
+		buffer.writef32(out, at, p14.X)
+		buffer.writef32(out, at + 4, p14.Y)
+		buffer.writef32(out, at + 8, p14.Z)
 		at += 12
 
 		if at + 1 > room then
@@ -699,14 +728,13 @@ do
 				grow(at + 29)
 			end
 
-			local c17 = a5.kind
-			buffer.writeu8(out, at, if c17 == "Small" then 0 else 1)
+			buffer.writeu8(out, at, a5.kind)
 			at += 1
 			at = int(at, a5.score)
-			local p18 = a5.at
-			buffer.writef32(out, at, p18.X)
-			buffer.writef32(out, at + 4, p18.Y)
-			buffer.writef32(out, at + 8, p18.Z)
+			local p15 = a5.at
+			buffer.writef32(out, at, p15.X)
+			buffer.writef32(out, at + 4, p15.Y)
+			buffer.writef32(out, at + 8, p15.Z)
 			at += 12
 
 			if at + 1 > room then
@@ -723,45 +751,45 @@ do
 			end
 		end
 
-		local l19 = a6
-		local n22 = #l19
+		local l16 = a6
+		local n19 = #l16
 
 		if at + 8 > room then
 			grow(at + 8)
 		end
 
-		at = uint(out, at, n22)
+		at = uint(out, at, n19)
 
-		for i20 = 1, n22 do
-			local v21 = l19[i20]
-			local l23 = v21
-			local n26 = #l23
+		for i17 = 1, n19 do
+			local v18 = l16[i17]
+			local l20 = v18
+			local n23 = #l20
 
-			if at + 8 + n26 * 16 > room then
-				grow(at + 8 + n26 * 16)
+			if at + 8 + n23 * 16 > room then
+				grow(at + 8 + n23 * 16)
 			end
 
-			at = uint(out, at, n26)
+			at = uint(out, at, n23)
 
-			for i24 = 1, n26 do
-				local v25 = l23[i24]
-				at = int(at, v25)
+			for i21 = 1, n23 do
+				local v22 = l20[i21]
+				at = int(at, v22)
 			end
 		end
 
-		local l27 = a7
-		local n30 = #l27
+		local l24 = a7
+		local n27 = #l24
 
 		if at + 8 > room then
 			grow(at + 8)
 		end
 
-		at = uint(out, at, n30)
+		at = uint(out, at, n27)
 
-		for i28 = 1, n30 do
-			local v29 = l27[i28]
+		for i25 = 1, n27 do
+			local v26 = l24[i25]
 			xn += 1
-			x[xn] = v29
+			x[xn] = v26
 		end
 
 		return taken(at), x
@@ -773,10 +801,9 @@ do
 		end
 
 		local len, at = buffer.len(b), 0
-		local n1
-		n1, at = readuint(b, at, len)
+		local n1 = len // 27
 
-		if n1 == nil or n1 > 200 or n1 * 27 > len - at then
+		if len % 27 ~= 0 or n1 > 200 then
 			return false
 		end
 
@@ -798,9 +825,9 @@ do
 					return false
 				end
 
-				local v11 = names_Kind[buffer.readu8(b, at + 26) + 1]
+				local v11 = buffer.readu8(b, at + 26)
 
-				if v11 == nil then
+				if v11 > 1 then
 					return false
 				end
 
@@ -842,8 +869,7 @@ do
 			buffer.writef32(out, at + 14, p5.X)
 			buffer.writef32(out, at + 18, p5.Y)
 			buffer.writef32(out, at + 22, p5.Z)
-			local c6 = v3.kind
-			buffer.writeu8(out, at + 26, if c6 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 26, v3.kind)
 			at += 27
 		end
 
@@ -851,35 +877,234 @@ do
 	end
 end
 
-local function every(player, i: number, n: number, s: string, b: boolean, k: string, v: vector, v2: Vector2, c: Color3, f: CFrame, m, part, spot, u: UDim2, maybe: number?, none: string?)
+local function every(player, rivet_b, rivet_x)
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	if type(rivet_x) ~= "table" then
+		return
+	end
+
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local rivet_xn = 0
+	local i
+	i, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+
+	if i == nil then
+		return
+	end
+
+	if rivet_at + 8 > rivet_len then
+		return
+	end
+
+	local n = buffer.readf64(rivet_b, rivet_at)
+
+	if n * 0 ~= 0 then
+		return
+	end
+
+	rivet_at += 8
+	local rivet_n1
+	rivet_n1, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+
+	if rivet_n1 == nil or rivet_n1 > 800 or rivet_at + rivet_n1 > rivet_len then
+		return
+	end
+
+	local s = buffer.readstring(rivet_b, rivet_at, rivet_n1)
+	rivet_at += rivet_n1
+
+	if (utf8.len(s) or 201) > 200 then
+		return
+	end
+
+	if rivet_at + 1 > rivet_len then
+		return
+	end
+
+	local rivet_c2 = buffer.readu8(rivet_b, rivet_at)
+
+	if rivet_c2 > 1 then
+		return
+	end
+
+	local b = rivet_c2 == 1
+
+	if rivet_at + 2 > rivet_len then
+		return
+	end
+
+	local k = buffer.readu8(rivet_b, rivet_at + 1)
+
+	if k > 1 then
+		return
+	end
+
+	if rivet_at + 14 > rivet_len then
+		return
+	end
+
+	local v = vector.create(buffer.readf32(rivet_b, rivet_at + 2), buffer.readf32(rivet_b, rivet_at + 6), buffer.readf32(rivet_b, rivet_at + 10))
+
+	if (v.X + v.Y + v.Z) * 0 ~= 0 then
+		return
+	end
+
+	if rivet_at + 22 > rivet_len then
+		return
+	end
+
+	local v2 = Vector2.new(buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18))
+
+	if (v2.X + v2.Y) * 0 ~= 0 then
+		return
+	end
+
+	if rivet_at + 34 > rivet_len then
+		return
+	end
+
+	local c = Color3.new(buffer.readf32(rivet_b, rivet_at + 22), buffer.readf32(rivet_b, rivet_at + 26), buffer.readf32(rivet_b, rivet_at + 30))
+
+	if (c.R + c.G + c.B) * 0 ~= 0 then
+		return
+	end
+
+	if rivet_at + 82 > rivet_len then
+		return
+	end
+
+	local rivet_c3, rivet_c4, rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14 = buffer.readf32(rivet_b, rivet_at + 34), buffer.readf32(rivet_b, rivet_at + 38), buffer.readf32(rivet_b, rivet_at + 42), buffer.readf32(rivet_b, rivet_at + 46), buffer.readf32(rivet_b, rivet_at + 50), buffer.readf32(rivet_b, rivet_at + 54), buffer.readf32(rivet_b, rivet_at + 58), buffer.readf32(rivet_b, rivet_at + 62), buffer.readf32(rivet_b, rivet_at + 66), buffer.readf32(rivet_b, rivet_at + 70), buffer.readf32(rivet_b, rivet_at + 74), buffer.readf32(rivet_b, rivet_at + 78)
+
+	if (rivet_c3 + rivet_c4 + rivet_c5 + rivet_c6 + rivet_c7 + rivet_c8 + rivet_c9 + rivet_c10 + rivet_c11 + rivet_c12 + rivet_c13 + rivet_c14) * 0 ~= 0 then
+		return
+	end
+
+	local f = CFrame.new(rivet_c3, rivet_c4, rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14)
+	rivet_xn += 1
+	local m = rivet_x[rivet_xn]
+
+	if not (typeof(m) == "EnumItem" and m.EnumType == Enum.Material) then
+		return
+	end
+
+	rivet_xn += 1
+	local part = rivet_x[rivet_xn]
+
+	if not (typeof(part) == "Instance" and part:IsA("Part")) then
+		return
+	end
+
+	rivet_xn += 1
+	local spot = rivet_x[rivet_xn]
+
+	if not (typeof(spot) == "Instance" and spot:IsA("Part") and spot:HasTag("Spot")) then
+		return
+	end
+
+	rivet_xn += 1
+	local u = rivet_x[rivet_xn]
+
+	if not (typeof(u) == "UDim2") then
+		return
+	end
+
+	if rivet_at + 83 > rivet_len then
+		return
+	end
+
+	local maybe
+	local rivet_t15 = buffer.readu8(rivet_b, rivet_at + 82)
+	rivet_at += 83
+
+	if rivet_t15 == 1 then
+		local rivet_v16
+		rivet_v16, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+
+		if rivet_v16 == nil then
+			return
+		end
+
+		maybe = rivet_v16
+	elseif rivet_t15 ~= 0 then
+		return false
+	end
+
+	if rivet_at + 1 > rivet_len then
+		return
+	end
+
+	local none
+	local rivet_t17 = buffer.readu8(rivet_b, rivet_at)
+	rivet_at += 1
+
+	if rivet_t17 == 1 then
+		if rivet_at + 1 > rivet_len then
+			return
+		end
+
+		local rivet_v18 = buffer.readu8(rivet_b, rivet_at)
+
+		if rivet_v18 > 1 then
+			return
+		end
+
+		none = rivet_v18
+		rivet_at += 1
+	elseif rivet_t17 ~= 0 then
+		return false
+	end
+
+	if rivet_at ~= rivet_len then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4], rivet_r[5] = rivet_r[1], player, rivet_stamp + 1, rivet_b, rivet_x
 	print(`every {i}`)
 end
 
-remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", function(player, ...)
-	local rivet_ok, i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none = rivet_unpack.every(...)
+remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", every, true, nil, 1))
+rivet_said[1] = {"every", rivet_unpack.every, "v", "v", "s", "v", {"Small", "Big"}, "v", "v", "v", "v", "v", "i", "i", "v", "v", {"Small", "Big"}}
 
-	if not rivet_ok then
+local function aim(player, rivet_b)
+	if type(rivet_b) ~= "buffer" then
 		return
 	end
 
-	rivet_heard(player, "every", "vvsvevvvvviivve", i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none)
-	every(player, i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none)
-end, true))
+	if buffer.len(rivet_b) ~= 14 then
+		return
+	end
 
-local function aim(player, k: string, at: vector, held: boolean)
-	print(`aim {at.X}`)
+	local rivet_at = 0
+	local k = buffer.readu8(rivet_b, rivet_at)
+
+	if k > 1 then
+		return
+	end
+
+	local at_X, at_Y, at_Z = buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9)
+
+	if (at_X + at_Y + at_Z) * 0 ~= 0 then
+		return
+	end
+
+	local rivet_c1 = buffer.readu8(rivet_b, rivet_at + 13)
+
+	if rivet_c1 > 1 then
+		return
+	end
+
+	local held = rivet_c1 == 1
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
+	print(`aim {at_X}`)
 end
 
-remote_aim.OnServerEvent:Connect(rivet_thread("remote `aim`", function(player, ...)
-	local rivet_ok, k, at, held = rivet_unpack.aim(...)
-
-	if not rivet_ok then
-		return
-	end
-
-	rivet_heard(player, "aim", "evv", k, at, held)
-	aim(player, k, at, held)
-end, true))
+remote_aim.OnServerEvent:Connect(rivet_thread("remote `aim`", aim, true, nil, 2))
+rivet_said[2] = {"aim", rivet_unpack.aim, {"Small", "Big"}, "v", "v"}
 
 local function long(player, text: string)
 	print(`long {string.len(text)}`)
@@ -890,28 +1115,71 @@ remote_long.OnServerEvent:Connect(rivet_thread("remote `long`", function(player,
 		return
 	end
 
-	rivet_heard(player, "long", "s", text)
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 3, text
 	long(player, text)
-end, true))
+end, true, nil, 3))
+
+rivet_said[3] = {"long", false, "s"}
 
 local function cell(k: number)
-	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = "Big"}
+	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
 end
 
-local function cells(player, list: {any})
-	print(`cells {#list}`)
-end
-
-remote_cells.OnServerEvent:Connect(rivet_thread("remote `cells`", function(player, ...)
-	local rivet_ok, list = rivet_unpack.cells(...)
-
-	if not rivet_ok then
+local function cells(player, rivet_b)
+	if type(rivet_b) ~= "buffer" then
 		return
 	end
 
-	rivet_heard(player, "cells", "v", list)
-	cells(player, list)
-end, true))
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local rivet_n1 = rivet_len // 27
+
+	if rivet_len % 27 ~= 0 or rivet_n1 > 200 then
+		return
+	end
+
+	local list = table.create(rivet_n1)
+
+	for rivet_i2 = 1, rivet_n1 do
+		local rivet_v3
+
+		do
+			local rivet_v4 = buffer.readu8(rivet_b, rivet_at)
+			local rivet_v5 = buffer.readi8(rivet_b, rivet_at + 1)
+			local rivet_v6 = buffer.readu16(rivet_b, rivet_at + 2)
+			local rivet_v7 = buffer.readi16(rivet_b, rivet_at + 4)
+			local rivet_v8 = buffer.readu32(rivet_b, rivet_at + 6)
+			local rivet_v9 = buffer.readi32(rivet_b, rivet_at + 10)
+			local rivet_v10 = vector.create(buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18), buffer.readf32(rivet_b, rivet_at + 22))
+
+			if (rivet_v10.X + rivet_v10.Y + rivet_v10.Z) * 0 ~= 0 then
+				return
+			end
+
+			local rivet_v11 = buffer.readu8(rivet_b, rivet_at + 26)
+
+			if rivet_v11 > 1 then
+				return
+			end
+
+			rivet_v3 = {a = rivet_v4, b = rivet_v5, c = rivet_v6, d = rivet_v7, e = rivet_v8, f = rivet_v9, at = rivet_v10, kind = rivet_v11}
+		end
+
+		list[rivet_i2] = rivet_v3
+		rivet_at += 27
+	end
+
+	if rivet_at ~= rivet_len then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, rivet_b
+	print(`cells {#list}`)
+end
+
+remote_cells.OnServerEvent:Connect(rivet_thread("remote `cells`", cells, true, nil, 4))
+rivet_said[4] = {"cells", rivet_unpack.cells, "v"}
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire.rivet:60", function(player)
 	remote_shown_cells:FireClient(player, rivet_pack.shown_cells(1, {cell(7), cell(-9)}))

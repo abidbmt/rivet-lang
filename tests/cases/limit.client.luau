@@ -132,11 +132,9 @@ do
 		return nil, at
 	end
 
-	local names_Ability = {"Sword", "Heal"}
-
 	function rivet_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, if a1 == "Sword" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -145,7 +143,12 @@ do
 end
 
 do
-	remote_cast:FireServer(rivet_pack.cast("Heal", Vector3.new(1, 2, 3)))
+	local _1 = buffer.create(13)
+	buffer.writeu8(_1, 0, 1)
+	buffer.writef32(_1, 1, 1)
+	buffer.writef32(_1, 5, 2)
+	buffer.writef32(_1, 9, 3)
+	remote_cast:FireServer(_1)
 	remote_report:FireServer("hello")
 	remote_free:FireServer()
 	remote_rename:FireServer("Ana", "Onward", nil)

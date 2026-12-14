@@ -4,10 +4,10 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 469 31 470 32 471 33 472 32 473 34 474 32 475 35 476 32 477 31 479 39 480 40 481 41 482 40 483 42 484 40 485 43 486 40 487 44 488 40 489 39 491 440 492 441 493 442 494 443 495 444 496 447 497 448 498 449 499 450 500 451 501 452 502 453 503 454 504 457 506 459 507 460 510 459 514 463 515 464 518 463 520 467 521 468 523 469 531 468 533 472 535 473 541 474 547 475 551 476 552 477 553 478 559 480 560 481 566 482 576 483 582 484 585 487 586 488 587 489 594 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 411 31 412 32 413 33 414 32 415 34 416 32 417 35 418 32 419 31 421 39 422 40 423 41 424 40 425 42 426 40 427 43 428 40 429 44 430 40 431 39 433 440 434 441 435 442 436 443 437 444 438 447 439 448 440 449 441 450 442 451 443 452 444 453 445 454 446 457 448 459 449 460 452 459 456 463 457 464 460 463 462 467 463 468 465 469 473 468 475 472 477 473 483 474 489 475 493 476 494 477 495 478 501 480 502 481 508 482 518 483 524 484 533 487 534 488 535 489 542 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -77,44 +77,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -135,7 +97,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -174,25 +137,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -447,11 +391,9 @@ do
 		return nil, at
 	end
 
-	local names_Ability = {"Sword", "Fireball", "Heal"}
-
 	function rivet_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, if a1 == "Sword" then 0 elseif a1 == "Fireball" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -460,16 +402,16 @@ do
 
 	function rivet_unpack.cooled(b, x)
 		local at = 0
-		local a1 = names_Ability[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 		local a2 = buffer.readf64(b, at + 1)
 		return a1, a2
 	end
 end
 
-local function label(ability: string)
-	if ability == "Sword" then
+local function label(ability: number)
+	if ability == 0 then
 		return "Sword"
-	elseif ability == "Fireball" then
+	elseif ability == 1 then
 		return "Fireball"
 	else
 		return "Heal"
@@ -478,11 +420,11 @@ end
 
 local function ability_named(name: string)
 	if name == "Sword" then
-		return "Sword"
+		return 0
 	elseif name == "Fireball" then
-		return "Fireball"
+		return 1
 	elseif name == "Heal" then
-		return "Heal"
+		return 2
 	else
 		return nil
 	end
@@ -503,7 +445,7 @@ feed.TextStrokeTransparency = 0
 feed.Text = "Pick a tool with 1, 2 or 3, then click to use it"
 local ready_at: {any} = {}
 
-local function cooled(ability: string, seconds: number)
+local function cooled(ability: number, seconds: number)
 	ready_at[ability] = os.clock() + seconds
 end
 
@@ -517,7 +459,7 @@ end
 
 remote_told.OnClientEvent:Connect(rivet_thread("remote `told`", told, true))
 
-local function waiting(ability: string, now: number)
+local function waiting(ability: number, now: number)
 	local left: number = (ready_at[ability] or 0) - now
 
 	if left <= 0 then
@@ -573,18 +515,24 @@ do
 				return
 			end
 
-			local ability: string = ability_named(tool.Name)
+			local ability: number = ability_named(tool.Name)
 
 			if ability == nil then
 				return
 			end
 
-			remote_cast:FireServer(rivet_pack.cast(ability, mouse.Hit.Position))
+			local _4 = buffer.create(13)
+			buffer.writeu8(_4, 0, ability)
+			local _5 = mouse.Hit.Position
+			buffer.writef32(_4, 1, _5.X)
+			buffer.writef32(_4, 5, _5.Y)
+			buffer.writef32(_4, 9, _5.Z)
+			remote_cast:FireServer(_4)
 		end, true))
 
 		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:487", @native function(dt: number)
 			local now: number = os.clock()
-			bar.Text = `{waiting("Sword", now)}    {waiting("Fireball", now)}    {waiting("Heal", now)}`
+			bar.Text = `{waiting(0, now)}    {waiting(1, now)}    {waiting(2, now)}`
 		end, true))
 	end
 

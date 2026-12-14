@@ -3,10 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 907 228 917 68 918 69 919 70 920 69 921 71 922 69 923 72 924 69 925 73 926 69 927 68 929 77 930 78 931 79 932 78 933 80 934 78 935 81 936 78 937 82 938 78 939 77 941 87 942 88 943 89 944 88 945 90 946 88 947 91 948 88 949 87 951 131 952 132 953 131 955 236 956 237 958 239 959 240 961 241 962 242 964 244 965 245 966 246 972 239 973 276 974 277 975 278 976 279 978 284 979 285 980 286 981 285 982 287 983 285 984 288 985 285 986 289 987 285 988 284 990 588 991 589 993 591 994 592 995 591 996 593 1003 594 1004 593 1005 596 1006 593 1007 598 1008 593 1009 591 1010 589 1012 602 1013 603 1015 604 1020 605 1021 606 1022 607 1024 608 1029 609 1030 610 1031 611 1033 612 1034 613 1041 616 1042 617 1045 620 1046 617 1048 623 1050 624 1051 625 1057 627 1062 629 1065 630 1070 631 1071 632 1072 633 1073 634 1074 635 1075 636 1076 637 1077 638 1078 629 1081 641 1083 642 1084 643 1085 644 1086 645 1087 646 1088 647 1089 648 1090 649 1091 641 1094 653 1095 654 1096 655 1097 656 1098 657 1100 658 1101 659 1107 661 1108 662 1109 663 1110 664 1111 665 1112 666 1113 667 1114 668 1115 669 1117 670 1118 671 1125 661 1126 674 1127 675 1128 676 1129 677 1131 678 1136 679 1137 680 1138 681 1140 682 1141 683 1148 674 1150 686 1151 687 1152 688 1155 691 1156 692 1157 693 1158 694 1160 695 1161 696 1162 697 1163 698 1164 699 1167 691 1170 653 1171 703 1173 704 1179 705 1184 706 1185 707 1186 708 1187 709 1188 710 1189 711 1191 712 1192 713 1199 703 1202 627 1208 0", {"rules.rivet", 0, "keeper.rivet", 224, "look.rivet", 272, "meadow.rivet", 291, "lanterns.rivet", 397, "screen.rivet", 582, "main.rivet", 716}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 850 228 860 68 861 69 862 70 863 69 864 71 865 69 866 72 867 69 868 73 869 69 870 68 872 77 873 78 874 79 875 78 876 80 877 78 878 81 879 78 880 82 881 78 882 77 884 87 885 88 886 89 887 88 888 90 889 88 890 91 891 88 892 87 894 131 895 132 896 131 898 236 899 237 901 239 902 240 904 241 905 242 907 244 908 245 909 246 915 239 916 276 917 277 918 278 919 279 921 284 922 285 923 286 924 285 925 287 926 285 927 288 928 285 929 289 930 285 931 284 933 588 934 589 936 591 937 592 938 591 939 593 946 594 947 593 948 596 949 593 950 598 951 593 952 591 953 589 955 602 956 603 958 604 963 605 964 606 965 607 967 608 972 609 973 610 974 611 976 612 977 613 984 616 985 617 990 620 991 617 993 623 995 624 996 625 1002 627 1007 629 1010 630 1015 631 1016 632 1017 633 1018 634 1019 635 1020 636 1021 637 1022 638 1023 629 1026 641 1028 642 1029 643 1030 644 1031 645 1032 646 1033 647 1034 648 1035 649 1036 641 1039 653 1040 654 1041 655 1042 656 1043 657 1045 658 1046 659 1052 661 1053 662 1054 663 1055 664 1056 665 1057 666 1058 667 1059 668 1060 669 1062 670 1063 671 1070 661 1071 674 1072 675 1073 676 1074 677 1076 678 1081 679 1082 680 1083 681 1085 682 1086 683 1093 674 1095 686 1096 687 1097 688 1100 691 1101 692 1102 693 1103 694 1105 695 1106 696 1107 697 1108 698 1109 699 1112 691 1115 653 1116 703 1118 704 1124 705 1129 706 1130 707 1131 708 1132 709 1133 710 1134 711 1136 712 1137 713 1144 703 1147 627 1153 0", {"rules.rivet", 0, "keeper.rivet", 224, "look.rivet", 272, "meadow.rivet", 291, "lanterns.rivet", 397, "screen.rivet", 582, "main.rivet", 716}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -76,44 +76,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -134,7 +96,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -173,25 +136,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -641,11 +585,9 @@ do
 		return nil, at
 	end
 
-	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
-
 	function rivet_pack.pick_hue(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Gold" then 0 elseif a1 == "Rose" then 1 elseif a1 == "Jade" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -689,7 +631,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -715,8 +659,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -778,7 +721,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -809,7 +752,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -905,43 +848,43 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 end
 
 local Keeper = rivet_mine("Keeper", function()
-	return {sparks = 20, hues = {["Gold"] = true}, hue = "Gold", released = 0, lit = 0}
+	return {sparks = 20, hues = {[0] = true}, hue = 0, released = 0, lit = 0}
 end, {
 	{"sparks", "int", nil},
-	{"hues", {key = {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, map = "bool"}, nil},
-	{"hue", {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, nil},
+	{"hues", {key = {cases = {"Gold", "Rose", "Jade", "Sky"}}, map = "bool"}, nil},
+	{"hue", {cases = {"Gold", "Rose", "Jade", "Sky"}}, nil},
 	{"released", "int", nil},
 	{"lit", "int", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
-local function hue_name(hue: string)
-	if hue == "Gold" then
+local function hue_name(hue: number)
+	if hue == 0 then
 		return "Gold"
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return "Rose"
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return "Jade"
 	else
 		return "Sky"
 	end
 end
 
-local function hue_price(hue: string)
-	if hue == "Gold" then
+local function hue_price(hue: number)
+	if hue == 0 then
 		return 0
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return 20
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 40
 	else
 		return 80
 	end
 end
 
-local function hue_needs(hue: string)
-	if hue == "Gold" or hue == "Rose" then
+local function hue_needs(hue: number)
+	if hue == 0 or hue == 1 then
 		return 0
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 2
 	else
 		return 5
@@ -975,19 +918,19 @@ local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
 local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
 local GREY: Color3 = Color3.fromRGB(86, 88, 104)
 
-local function hue_color(hue: string)
-	if hue == "Gold" then
+local function hue_color(hue: number)
+	if hue == 0 then
 		return Color3.fromRGB(255, 176, 64)
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return Color3.fromRGB(255, 110, 140)
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return Color3.fromRGB(90, 220, 150)
 	else
 		return Color3.fromRGB(110, 170, 255)
 	end
 end
 
-local function hue_text(hue: string)
+local function hue_text(hue: number)
 	local keeper: {any} = Keeper.record
 
 	if keeper.hue == hue then
@@ -1009,7 +952,7 @@ local function hue_text(hue: string)
 	end
 end
 
-local function hue_button(hue: string, x: number)
+local function hue_button(hue: number, x: number)
 	local button = Instance.new("TextButton")
 
 	local function _2()
@@ -1039,14 +982,16 @@ local function hue_button(hue: string, x: number)
 	end
 
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:34", function()
-		remote_pick_hue:FireServer(rivet_pack.pick_hue(hue))
+		local _5 = buffer.create(1)
+		buffer.writeu8(_5, 0, hue)
+		remote_pick_hue:FireServer(_5)
 	end, true))
 
 	return button
 end
 
 do
-	local function _5()
+	local function _6()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:43")
 
@@ -1060,35 +1005,35 @@ do
 
 		do
 			do
-				local _6 = Instance.new("TextLabel")
+				local _7 = Instance.new("TextLabel")
 
-				local function _7()
+				local function _8()
 					return `{Keeper.record.sparks} sparks    {glow_title(Keeper.record.lit)}: {Keeper.record.lit} lit`
 				end
 
-				rivet_follow(_6, "Text", _7, rivet_shows[4], rivet_shows[6])
-				_6.Position = UDim2.new(0, 16, 0, 16)
-				_6.Size = UDim2.new(0, 380, 0, 32)
-				_6.BackgroundTransparency = 1
-				_6.TextColor3 = GOLD
-				_6.TextStrokeTransparency = 0.4
-				_6.TextScaled = true
-				_6.TextXAlignment = Enum.TextXAlignment.Left
-				_6.Font = Enum.Font.BuilderSansBold
-				_6.Parent = screengui
+				rivet_follow(_7, "Text", _8, rivet_shows[4], rivet_shows[6])
+				_7.Position = UDim2.new(0, 16, 0, 16)
+				_7.Size = UDim2.new(0, 380, 0, 32)
+				_7.BackgroundTransparency = 1
+				_7.TextColor3 = GOLD
+				_7.TextStrokeTransparency = 0.4
+				_7.TextScaled = true
+				_7.TextXAlignment = Enum.TextXAlignment.Left
+				_7.Font = Enum.Font.BuilderSansBold
+				_7.Parent = screengui
 			end
 
 			do
-				local _8 = Instance.new("TextLabel")
-				_8.Text = "Walk into sparks to gather them. Click a lantern in the sky to light it"
-				_8.Position = UDim2.new(0, 16, 0, 50)
-				_8.Size = UDim2.new(0, 480, 0, 22)
-				_8.BackgroundTransparency = 1
-				_8.TextColor3 = LIGHT
-				_8.TextStrokeTransparency = 0.6
-				_8.TextScaled = true
-				_8.TextXAlignment = Enum.TextXAlignment.Left
-				_8.Parent = screengui
+				local _9 = Instance.new("TextLabel")
+				_9.Text = "Walk into sparks to gather them. Click a lantern in the sky to light it"
+				_9.Position = UDim2.new(0, 16, 0, 50)
+				_9.Size = UDim2.new(0, 480, 0, 22)
+				_9.BackgroundTransparency = 1
+				_9.TextColor3 = LIGHT
+				_9.TextStrokeTransparency = 0.6
+				_9.TextScaled = true
+				_9.TextXAlignment = Enum.TextXAlignment.Left
+				_9.Parent = screengui
 			end
 
 			local frame = Instance.new("Frame")
@@ -1099,9 +1044,9 @@ do
 
 			do
 				do
-					local _9 = Instance.new("UICorner")
-					_9.CornerRadius = UDim.new(0, 12)
-					_9.Parent = frame
+					local _10 = Instance.new("UICorner")
+					_10.CornerRadius = UDim.new(0, 12)
+					_10.Parent = frame
 				end
 
 				local wish = Instance.new("TextBox")
@@ -1116,9 +1061,9 @@ do
 
 				do
 					do
-						local _10 = Instance.new("UICorner")
-						_10.CornerRadius = UDim.new(0, 8)
-						_10.Parent = wish
+						local _11 = Instance.new("UICorner")
+						_11.CornerRadius = UDim.new(0, 8)
+						_11.Parent = wish
 					end
 				end
 
@@ -1128,20 +1073,20 @@ do
 				send.Position = UDim2.new(1, -164, 0, 12)
 				send.Size = UDim2.new(0, 152, 0, 50)
 
-				local function _11()
+				local function _12()
 					return if Keeper.record.sparks >= 10 then GOLD else GREY
 				end
 
-				rivet_follow(send, "BackgroundColor3", _11, rivet_shows[6])
+				rivet_follow(send, "BackgroundColor3", _12, rivet_shows[6])
 				send.TextColor3 = PANEL
 				send.TextScaled = true
 				send.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _12 = Instance.new("UICorner")
-						_12.CornerRadius = UDim.new(0, 8)
-						_12.Parent = send
+						local _13 = Instance.new("UICorner")
+						_13.CornerRadius = UDim.new(0, 8)
+						_13.Parent = send
 					end
 				end
 
@@ -1158,10 +1103,10 @@ do
 				frame_.BackgroundTransparency = 1
 
 				do
-					hue_button("Gold", 0).Parent = frame_
-					hue_button("Rose", 0.25).Parent = frame_
-					hue_button("Jade", 0.5).Parent = frame_
-					hue_button("Sky", 0.75).Parent = frame_
+					hue_button(0, 0).Parent = frame_
+					hue_button(1, 0.25).Parent = frame_
+					hue_button(2, 0.5).Parent = frame_
+					hue_button(3, 0.75).Parent = frame_
 				end
 
 				frame_.Parent = frame
@@ -1170,17 +1115,17 @@ do
 			frame.Parent = screengui
 			local textlabel = Instance.new("TextLabel")
 
-			local function _13()
+			local function _14()
 				return note
 			end
 
-			rivet_follow(textlabel, "Text", _13, rivet_shows[1])
+			rivet_follow(textlabel, "Text", _14, rivet_shows[1])
 
-			local function _14()
+			local function _15()
 				return note ~= ""
 			end
 
-			rivet_follow(textlabel, "Visible", _14, rivet_shows[1])
+			rivet_follow(textlabel, "Visible", _15, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -280, 1, -196)
 			textlabel.Size = UDim2.new(0, 560, 0, 36)
 			textlabel.BackgroundColor3 = PANEL
@@ -1190,9 +1135,9 @@ do
 
 			do
 				do
-					local _15 = Instance.new("UICorner")
-					_15.CornerRadius = UDim.new(0, 8)
-					_15.Parent = textlabel
+					local _16 = Instance.new("UICorner")
+					_16.CornerRadius = UDim.new(0, 8)
+					_16.Parent = textlabel
 				end
 			end
 
@@ -1202,7 +1147,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_5()
+	_6()
 end
 
 return nil

@@ -185,7 +185,7 @@ if PART == "three" then
 			table.insert(slow, text)
 		end
 	end)
-	local kinds = { "Blaster", "Scatter", "Lance", "Mortar" }
+	local kinds = { 0, 1, 2, 3 }
 	local all = {}
 	for i = 1, 20 do
 		local p, root = fighter(9810 + i, "P" .. i, Vector3.new(i, 164, 0), true)
@@ -204,10 +204,10 @@ if PART == "three" then
 		local kind = kinds[(i - 1) % 4 + 1]
 		save.guns[kind] = 1
 		save.weapon = kind
-		A.fire("pick", f.p, if i % 2 == 0 then "Blue" else "Red")
+		A.fire("pick", f.p, if i % 2 == 0 then 1 else 0)
 		A.fire("set_ready", f.p, true)
 	end
-	check("the match starts with ten a side", wait_for(function() return round().stage == "Fighting" end, 10) and round().red_players == 10 and round().blue_players == 10)
+	check("the match starts with ten a side", wait_for(function() return round().stage == 2 end, 10) and round().red_players == 10 and round().blue_players == 10)
 	local most = 0
 	local frames, longest, started = 0, 0, os.clock()
 	local last = os.clock()
@@ -291,57 +291,57 @@ local bo, bo_root, bo_body = fighter(9802, "Bo", Vector3.new(4, 164, 0), true)
 check("two fighters load", wait_for(function() return F.saves[ava] ~= nil and F.saves[bo] ~= nil end, 15))
 local a, b = F.saves[ava], F.saves[bo]
 check("each beacon glows", workspace.BlueBeacon:FindFirstChild("Core") ~= nil and workspace.BlueBeacon.Core.Transparency == 0)
-check("with no coins, the Blaster and Dash", a.coins == 0 and a.guns.Blaster == 1 and a.weapon == "Blaster" and a.ability == "Dash" and a.powers.Dash == true)
+check("with no coins, the Blaster and Dash", a.coins == 0 and a.guns[0] == 1 and a.weapon == 0 and a.ability == 0 and a.powers[0] == true)
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and kills", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Kills") ~= nil)
 check("a joining player hears the match", A.last("show_round", ava) ~= nil)
 
 -- The shop.
-A.fire("buy_weapon", ava, "Scatter")
-check("the Scatter costs 60, and 0 is short", a.guns.Scatter == nil and A.last("tell", ava) == "The Scatter: 60 coins, and you have 0")
+A.fire("buy_weapon", ava, 1)
+check("the Scatter costs 60, and 0 is short", a.guns[1] == nil and A.last("tell", ava) == "The Scatter: 60 coins, and you have 0")
 a.coins = 1000
 b.coins = 200
 task.wait(1.1)
-A.fire("buy_weapon", ava, "Scatter")
-check("with coins it is bought and held", a.guns.Scatter == 1 and a.weapon == "Scatter" and a.coins == 940)
-A.fire("buy_weapon", ava, "Mortar")
-A.fire("buy_weapon", ava, "Mortar")
-A.fire("buy_weapon", ava, "Mortar")
-check("the Mortar is bought, then raised twice", a.guns.Mortar == 3 and a.coins == 940 - 200 - 30 - 60)
+A.fire("buy_weapon", ava, 1)
+check("with coins it is bought and held", a.guns[1] == 1 and a.weapon == 1 and a.coins == 940)
+A.fire("buy_weapon", ava, 3)
+A.fire("buy_weapon", ava, 3)
+A.fire("buy_weapon", ava, 3)
+check("the Mortar is bought, then raised twice", a.guns[3] == 3 and a.coins == 940 - 200 - 30 - 60)
 task.wait(1.1)
-A.fire("buy_ability", ava, "Turret")
-A.fire("buy_ability", bo, "Shield")
-check("abilities are bought and put on Q", a.ability == "Turret" and a.powers.Turret == true and b.ability == "Shield" and b.coins == 120)
-A.fire("hold", ava, "Lance")
-check("a weapon not owned can't be held", a.weapon == "Mortar" and A.last("tell", ava) == "Buy the Lance in the shop (B) first")
-A.fire("hold", ava, "Blaster")
-check("one owned can", a.weapon == "Blaster")
+A.fire("buy_ability", ava, 3)
+A.fire("buy_ability", bo, 1)
+check("abilities are bought and put on Q", a.ability == 3 and a.powers[3] == true and b.ability == 1 and b.coins == 120)
+A.fire("hold", ava, 2)
+check("a weapon not owned can't be held", a.weapon == 3 and A.last("tell", ava) == "Buy the Lance in the shop (B) first")
+A.fire("hold", ava, 0)
+check("one owned can", a.weapon == 0)
 A.fire("fire", ava, Vector3.new(0, 0, 0))
 check("nobody fires in the lobby", A.last("shots_flew", false) == nil)
 
 -- The lobby: both pick Red, and both are ready.
-A.fire("pick", ava, "Red")
-A.fire("pick", bo, "Red")
-check("each hears their pick", A.last("show_pick", ava) == "Red" and A.last("show_pick", bo) == "Red")
-check("the lobby counts the picks", wait_for(function() return round().stage == "Starting" and round().red_players == 2 end, 3))
+A.fire("pick", ava, 0)
+A.fire("pick", bo, 0)
+check("each hears their pick", A.last("show_pick", ava) == 0 and A.last("show_pick", bo) == 0)
+check("the lobby counts the picks", wait_for(function() return round().stage == 1 and round().red_players == 2 end, 3))
 A.fire("set_ready", ava, true)
 A.fire("set_ready", bo, true)
 check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and round().seconds <= 3 end, 3))
-check("the match starts", wait_for(function() return round().stage == "Fighting" end, 6))
-check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", A.last("show_side", ava) == "Red" and A.last("show_side", bo) == "Blue")
+check("the match starts", wait_for(function() return round().stage == 2 end, 6))
+check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", A.last("show_side", ava) == 0 and A.last("show_side", bo) == 1)
 check("each joins Roblox's team", ava.Team ~= nil and ava.Team.Name == "Red" and bo.Team ~= nil and bo.Team.Name == "Blue")
 check("and goes to its base", ava_root.Position.X < -90 and bo_root.Position.X > 90)
 check("the clock runs from 4:00", round().seconds > 230)
 
 -- Pellets: the Scatter fires six at once.
 local humanoid = bo_body:FindFirstChildOfClass("Humanoid")
-A.fire("hold", ava, "Scatter")
+A.fire("hold", ava, 1)
 ava_root.CFrame = CFrame.new(30, 3, 20)
 bo_root.CFrame = CFrame.new(45, 3, 20)
 A.fire("fire", ava, bo_root.Position)
 wait_for(function() return A.last("shots_flew", false) ~= nil end, 1)
 local flew = A.last("shots_flew", false)
-check("a scatter shot sends six pellets to every client", flew ~= nil and #flew == 6 and flew[1].weapon == "Scatter" and flew[1].side == "Red")
+check("a scatter shot sends six pellets to every client", flew ~= nil and #flew == 6 and flew[1].weapon == 1 and flew[1].side == 0)
 check("pellets hit Bo up close", wait_for(function() return humanoid.Health < 100 end, 2) and humanoid.Health <= 100 - 8 * 4)
 check("the client hears the weapon charge", A.last("fired", ava) == 0.9)
 check("pellets land and the clients hear it", wait_for(function() return A.last("shots_landed", false) ~= nil end, 2))
@@ -354,7 +354,7 @@ check("a second shot before the Scatter charges does nothing", humanoid.Health =
 humanoid.Health = 100
 A.fire("use_ability", bo)
 check("Bo's shield goes up", workspace:FindFirstChild("Shield") ~= nil and A.last("ability_used", bo) == 14)
-A.fire("hold", ava, "Blaster")
+A.fire("hold", ava, 0)
 for _ = 1, 4 do
 	A.fire("fire", ava, bo_root.Position)
 	task.wait(0.4)
@@ -377,7 +377,7 @@ check("Bo falls", humanoid.Health <= 0)
 check("the kill is Red's and Ava's, with coins", wait_for(function() return round().red_kills == 1 end, 2) and a.kills == 1 and b.deaths == 1)
 check("Ava hears it", A.last("tell", ava) == "You took down Bo: +5 coins")
 local line = A.last("fell", false)
-check("every client's feed hears who took down whom", line ~= nil and line.by == "Ava" and line.who == "Bo" and line.side == "Red")
+check("every client's feed hears who took down whom", line ~= nil and line.by == "Ava" and line.who == "Bo" and line.side == 0)
 check("the board counts it", wait_for(function()
 	local rows = A.last("show_board", false)
 	for _, row in rows or {} do
@@ -398,7 +398,7 @@ check("a shield on cooldown does nothing", workspace:FindFirstChild("Shield") ==
 for _, t in tagged("Turret") do
 	t:Destroy()
 end
-A.fire("hold", ava, "Mortar")
+A.fire("hold", ava, 3)
 ava_root.CFrame = CFrame.new(40, 3, 0)
 local relays = of_side("Relay", "Blue")
 local beacon = workspace.BlueBeacon
@@ -414,12 +414,12 @@ check("a broken relay goes dim", relays[1].Transparency > 0.5 and not relays[1].
 beacon:SetAttribute("hp", 120)
 local fell = wait_for(function()
 	A.fire("fire", ava, beacon.Position)
-	return round().stage == "Over"
+	return round().stage == 3
 end, 20)
 check("shells break the Blue beacon and end the match", fell and beacon:GetAttribute("hp") == 0)
 check("its glow goes out", beacon.Core.Transparency == 1)
 local results = A.last("show_results", false)
-check("every client hears Red won, with Ava the best player", results ~= nil and results.winner == "Red" and results.best == "Ava" and #results.rows == 2)
+check("every client hears Red won, with Ava the best player", results ~= nil and results.winner == 0 and results.best == "Ava" and #results.rows == 2)
 check("the win is paid and saved", a.wins == 1 and b.losses == 1 and stats.Wins.Value == 1)
 check("Ava hears she won", string.find(A.last("tell", ava), "^Your beacon held. You win! %+40 coins$") ~= nil)
 check("Bo gets 10 for losing", A.last("tell", bo) == "Blue lost this one +10 coins")
@@ -428,7 +428,7 @@ local sent = #(A.last("shots_flew", false) or {})
 A.fire("fire", ava, Vector3.new(0, 0, 0))
 check("and no new ones fly", #(A.last("shots_flew", false) or {}) == sent)
 check("after the results, everyone goes back to the lobby", wait_for(function() return ava.Team == nil end, 14) and ava_root.Position.Y > 140)
-check("on no side", ava.Team == nil and bo.Team == nil and round().stage ~= "Fighting")
+check("on no side", ava.Team == nil and bo.Team == nil and round().stage ~= 2)
 
 -- A purchase of the coin pack, as Roblox delivers it.
 local coins = a.coins
@@ -456,12 +456,12 @@ local function find(pattern)
 	return nil
 end
 check("it starts in the lobby", find("^Waiting for players$") ~= nil and find("^In the lobby$") ~= nil and find("^Pick a side$") ~= nil)
-heard.show_round({ stage = "Starting", seconds = 12, red_kills = 0, blue_kills = 0, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
+heard.show_round({ stage = 1, seconds = 12, red_kills = 0, blue_kills = 0, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
 check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 12   1 of 3 ready$") ~= nil)
-heard.show_pick("Blue", true)
+heard.show_pick(1, true)
 check("your pick and ready show", find("^Ready!$") ~= nil)
-heard.show_round({ stage = "Fighting", seconds = 75, red_kills = 2, blue_kills = 1, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
-heard.show_side("Red")
+heard.show_round({ stage = 2, seconds = 75, red_kills = 2, blue_kills = 1, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.show_side(0)
 check("the clock follows the match", find("^1:15$") ~= nil)
 check("your side shows", find("^You are Red: break the other beacon$") ~= nil)
 check("each beacon's bar reads its attributes", find("^Blue 0   relays down   1 kills$") ~= nil and find("^Red 1000   2 relays   2 kills$") ~= nil)
@@ -478,7 +478,7 @@ heard.ability_used(0.3)
 check("the weapon and ability show charging", find("^Q: Dash, charging$") ~= nil)
 task.wait(0.5)
 check("and ready again", find("^Q: Dash$") ~= nil)
-heard.fell({ by = "Ava", who = "Bo", with = "Mortar", side = "Red" })
+heard.fell({ by = "Ava", who = "Bo", with = "Mortar", side = 0 })
 check("the kill feed shows it", find("^Ava  %[Mortar%]  Bo$") ~= nil)
 for _, f in character_added do
 	local body = RealInstance.new("Model")
@@ -492,11 +492,11 @@ for _, f in character_added do
 end
 task.wait(0.1)
 check("health follows your Humanoid", find("^30$") ~= nil)
-heard.show_round({ stage = "Over", seconds = 0, red_kills = 2, blue_kills = 4, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
-heard.show_results({ winner = "Blue", best = "Bo", rows = { { name = "Bo", side = "Blue", kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
+heard.show_round({ stage = 3, seconds = 0, red_kills = 2, blue_kills = 4, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.show_results({ winner = 1, best = "Bo", rows = { { name = "Bo", side = 1, kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
 check("the results show the winner and the best player", find("^Blue wins$") ~= nil and find("^Best player: Bo$") ~= nil)
 check("and everyone's part", find("^Bo    4 / 0    300 hurt    900 broken$") ~= nil)
-heard.show_board({ { name = "Ava", side = "Red", kills = 1, deaths = 2, hurt = 40, broke = 0 } })
+heard.show_board({ { name = "Ava", side = 0, kills = 1, deaths = 2, hurt = 40, broke = 0 } })
 check("the board (Tab) follows what the server sends", find("^Ava    1 / 2    40 hurt    0 broken$") ~= nil)
 heard.tell("Thank you! +250 coins")
 check("notes show", find("^Thank you! %+250 coins$") ~= nil)
