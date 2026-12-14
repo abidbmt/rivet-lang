@@ -236,8 +236,12 @@ fn write_with(
     let testing = tests.is_some();
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
+    // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
     let remotes: Vec<FnId> = (0..program.fns.len() as FnId)
-        .filter(|&f| program.fns[f as usize].remote != Remote::No)
+        .filter(|&f| {
+            program.fns[f as usize].remote != Remote::No
+                && program.fns[f as usize].product.is_none()
+        })
         .collect();
     let mut remote_names = vec![None; program.fns.len()];
     for &f in &remotes {
@@ -709,7 +713,39 @@ fn write_with(
             .iter()
             .map(|&s| w.saved_names[s as usize].as_str())
             .collect();
-        w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
+        // Each product, by its id: the saved struct that records its
+        // purchases, its name, and its function.
+        let products: Vec<String> = program
+            .fns
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                let id = f.product?;
+                let l = *f.params.get(1)?;
+                let Ty::Struct(s) = program.types.get(program.locals[l as usize].ty) else {
+                    return None;
+                };
+                let mut name = String::new();
+                string(&mut name, &f.name);
+                let mut started = String::new();
+                string(&mut started, &format!("product `{}`", f.name));
+                Some(format!(
+                    "[{}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
+                    number(id),
+                    w.saved_names[*s as usize],
+                    w.fn_names[i]
+                ))
+            })
+            .collect();
+        if products.is_empty() {
+            w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
+        } else {
+            w.line(&format!(
+                "rivet_saved_start({{{}}}, {{ {} }})",
+                kinds.join(", "),
+                products.join(", ")
+            ));
+        }
     }
     // A ModuleScript must give exactly one value.
     w.line("return nil");
@@ -3665,6 +3701,15 @@ impl Writer<'_> {
                     text,
                     prec: P_UNARY,
                 }
+            }
+            TExprKind::Call(f, _)
+                if let TExprKind::Fn(fid) = self.p.expr(*f).kind
+                    && let Some(id) = self.p.fns[fid as usize].product =>
+            {
+                Val::atom(format!(
+                    "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {})",
+                    number(id)
+                ))
             }
             TExprKind::Call(f, args)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind

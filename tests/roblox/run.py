@@ -6,7 +6,7 @@
     python3 tests/roblox/run.py screens   # screens that follow, on a server
     python3 tests/roblox/run.py workshop  # game 6 played by a test player, with its screen
     python3 tests/roblox/run.py keep      # game 7 played by a test player, with its screen
-    python3 tests/roblox/run.py beacons   # game 8 played by two test players, with a screen
+    python3 tests/roblox/run.py beacons   # the whole game: a match by two test players, and a purchase
     python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
@@ -32,7 +32,7 @@ CHECKS = {
     "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
     "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
     "keep": ("examples/keep/main.rivet", "Hero", ["one"]),
-    "beacons": ("examples/beacons/main.rivet", "Fighter", ["one"]),
+    "beacons": ("examples/beacons/main.rivet", "Fighter", ["one", "two", "three"]),
     "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
@@ -57,7 +57,7 @@ if marker in luau:
     client += f"\nexpose_client({saved})"
 # The server's part, up to the line a ModuleScript ends with.
 luau = luau[: luau.index("\nreturn nil\n")]
-start = f"rivet_saved_start({{{saved}}})"
+start = f"rivet_saved_start({{{saved}}}"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
 prelude = open(os.path.join(HERE, "servers.luau")).read()
