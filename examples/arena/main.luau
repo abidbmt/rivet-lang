@@ -516,7 +516,7 @@ end
 		end
 	end
 	do
-		local dummies_humanoid: {any}, dummies_root: {any}, dummies_next_swing: {any} = dummies.humanoid, dummies.root, dummies.next_swing
+		local dummies_humanoid: {any}, dummies_root: {any}, dummies_next_swing: {number} = dummies.humanoid, dummies.root, dummies.next_swing
 		for dummy = 1, #dummies.home do
 			if dummies_humanoid[dummy].Health <= 0 then
 				continue
@@ -551,7 +551,7 @@ end
 end
 @native local function clear_dummies()
 	do
-		local dummies_home: {any}, dummies_model: {any}, dummies_humanoid: {any}, dummies_root: {any} = dummies.home, dummies.model, dummies.humanoid, dummies.root
+		local dummies_home: {vector}, dummies_model: {any}, dummies_humanoid: {any}, dummies_root: {any} = dummies.home, dummies.model, dummies.humanoid, dummies.root
 		for dummy = 1, #dummies_home do
 			if dummies_humanoid[dummy].Health > 0 then
 				continue
@@ -565,7 +565,7 @@ end
 		end
 	end
 	do
-		local dummies_home: {any}, dummies_model: {any}, dummies_humanoid: {any}, dummies_root: {any}, dummies_next_swing: {any} = dummies.home, dummies.model, dummies.humanoid, dummies.root, dummies.next_swing
+		local dummies_home: {vector}, dummies_model: {any}, dummies_humanoid: {any}, dummies_root: {any}, dummies_next_swing: {number} = dummies.home, dummies.model, dummies.humanoid, dummies.root, dummies.next_swing
 		local _7 = 0
 		local _8 = #dummies_home
 		for dummy = 1, _8 do
@@ -676,7 +676,7 @@ end, true))
 @native local function step_fireballs(now: number, dt: number)
 	local targets: {any} = bodies()
 	do
-		local fireballs_part: {any}, fireballs_position: {any}, fireballs_velocity: {any}, fireballs_owner: {any}, fireballs_ends: {any} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
+		local fireballs_part: {any}, fireballs_position: {vector}, fireballs_velocity: {vector}, fireballs_owner: {any}, fireballs_ends: {number} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
 		for ball = 1, #fireballs_part do
 			local ball_position: vector = fireballs_position[ball] + fireballs_velocity[ball] * dt
 			fireballs_position[ball] = ball_position
@@ -700,7 +700,7 @@ end, true))
 		end
 	end
 	do
-		local fireballs_part: {any}, fireballs_position: {any}, fireballs_velocity: {any}, fireballs_owner: {any}, fireballs_ends: {any} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
+		local fireballs_part: {any}, fireballs_position: {vector}, fireballs_velocity: {vector}, fireballs_owner: {any}, fireballs_ends: {number} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
 		local _13 = 0
 		local _14 = #fireballs_part
 		for ball = 1, _14 do

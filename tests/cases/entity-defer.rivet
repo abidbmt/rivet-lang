@@ -1,0 +1,33 @@
+entity struct Ant {
+    load: int
+    tired: bool = false
+}
+
+for k in 1..12 {
+    Ant.add(load: k, tired: k % 3 == 0)
+}
+
+var log = 0
+for ant in Ant {
+    defer {
+        log += Ant.len()
+    }
+    if ant.tired {
+        Ant.remove(ant)
+        continue
+    }
+    ant.load += 1
+}
+print(log)
+print(Ant.len())
+
+var carried = 0
+for ant in Ant {
+    if ant.load > 8 {
+        Ant.remove(ant)
+        continue
+    }
+    carried += ant.load
+}
+print(carried)
+print(Ant.len())
