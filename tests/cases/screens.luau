@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1173 16 1174 19 1175 20 1176 21 1177 22 1179 24 1180 22 1181 28 1182 29 1183 30 1184 31 1187 32 1197 33 1206 34 1208 35 1217 36 1220 37 1234 31 1235 41 1237 51 1238 52 1241 53 1244 54 1256 55 1258 56 1273 52 1274 61 1275 62 1278 61 1286 65 1287 66 1290 65 1298 69 1299 70 1302 69 1306 73 1307 74 1310 73 1317 77 1318 78 1321 77 1325 81 1326 82 1330 83 1332 84 1336 81 1340 129 1341 130 1343 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1194 16 1195 19 1196 20 1197 21 1198 22 1200 24 1201 22 1202 28 1203 29 1204 30 1205 31 1208 32 1218 33 1227 34 1229 35 1238 36 1241 37 1255 31 1256 41 1258 51 1259 52 1262 53 1265 54 1277 55 1279 56 1294 52 1295 61 1296 62 1299 61 1307 65 1308 66 1311 65 1319 69 1320 70 1323 69 1327 73 1328 74 1331 73 1338 77 1339 78 1342 77 1346 81 1347 82 1351 83 1353 84 1357 81 1361 129 1362 130 1364 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -191,12 +191,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -319,12 +334,18 @@ local function rivet_field(instance: Instance, property: string, value: (any) ->
 	end
 end
 local function rivet_show_item(item: any, field: string, ...: RivetSet)
-	for i = 1, select("#", ...) do
+	local n = select("#", ...)
+	-- What follows several of the changes runs once.
+	local ran = if n > 1 then {} else nil
+	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
-			if live[show] then
+			if live[show] and (ran == nil or not ran[show]) then
+				if ran ~= nil then
+					ran[show] = true
+				end
 				local patch = rivet_patches[show]
 				if patch == nil or not patch(item, field) then
 					show()

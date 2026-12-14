@@ -964,8 +964,15 @@ impl<'a> Checker<'a> {
                         )
                     }
                     _ if name == "Set" => {
-                        self.planned(span, "a set, `Set[T]`");
-                        return ERROR;
+                        if args.len() != 1 {
+                            self.error(span, "a set names what it holds: `Set[Part]`");
+                            return ERROR;
+                        }
+                        let t = self.ty(args[0]);
+                        if !self.set_item_ok(t, span) {
+                            return ERROR;
+                        }
+                        return self.p.types.add(Ty::Set(t));
                     }
                     _ if !self.named_type_exists(&name)
                         && !self.type_params.contains_key(&name) =>
@@ -2501,7 +2508,7 @@ impl<'a> Checker<'a> {
     fn has_entity(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Entity(_) => true,
-            Ty::Optional(t) | Ty::List(t) => self.has_entity(*t),
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_entity(*t),
             Ty::Map(k, v) => self.has_entity(*k) || self.has_entity(*v),
             _ => false,
         }
@@ -2763,7 +2770,7 @@ impl<'a> Checker<'a> {
                     params: None,
                     block,
                 } = &self.tree.stmt(id).kind
-                && self.instance_class(*callee).is_some()
+                && self.makes_instance(*callee)
             {
                 let span = self.tree.stmt(id).span;
                 if let Some(l) = self.with_children(*callee, block, None, false, span, &mut out) {
@@ -2962,6 +2969,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Static(..)
             | TExprKind::Builtin(..)
             | TExprKind::Remove(..)
+            | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
             | TExprKind::Break
@@ -3027,12 +3035,14 @@ impl<'a> Checker<'a> {
                 };
                 let (name, name_span) = (name.clone(), pat.span);
                 if let Some(block) = children {
-                    if self.instance_class(*value).is_none() {
+                    if !self.makes_instance(*value) {
                         let at = self.tree.expr(*value).span;
-                        self.error(
-                            at,
-                            "a block after `let x = ...` holds an Instance's children: `let panel = Frame(...) { ... }`",
-                        );
+                        if !self.not_component(*value, at) {
+                            self.error(
+                                at,
+                                "a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one",
+                            );
+                        }
                         return;
                     }
                     if let Some(t) = ty {
@@ -3704,6 +3714,13 @@ impl<'a> Checker<'a> {
                         (Place::ListIndex(o, key), v)
                     }
                     Ty::Error => return,
+                    Ty::Set(_) => {
+                        self.diags.push(
+                            Diagnostic::new(tspan, "a set's values are put in with `add`")
+                                .help("`set.add(value)`, and `set.remove(value)` takes one out"),
+                        );
+                        return;
+                    }
                     _ => {
                         let msg = format!("{} cannot be indexed", self.name_of(oty));
                         self.error(tspan, msg);
@@ -3847,7 +3864,7 @@ impl<'a> Checker<'a> {
             self.test(args, params, until, block, span, out);
             return;
         }
-        if self.instance_class(callee).is_some() {
+        if self.makes_instance(callee) {
             if params.is_some() {
                 self.error(
                     span,
@@ -3863,7 +3880,10 @@ impl<'a> Checker<'a> {
             self.with_children(callee, block, None, false, span, out);
             return;
         }
-        self.planned(span, "this call followed by a block");
+        let at = self.tree.expr(callee).span;
+        if !self.not_component(callee, at) {
+            self.planned(span, "this call followed by a block");
+        }
     }
 
     /// `defer { ... }`: lines that run when the block it is in ends, however
@@ -4035,16 +4055,73 @@ impl<'a> Checker<'a> {
         api().class(name)
     }
 
+    /// Whether a call makes an Instance that a block after it can hold
+    /// children of: `Frame(...)`, or a call of a Rivet function that gives
+    /// one back, `scroll_area(...)`.
+    fn makes_instance(&self, callee: ExprId) -> bool {
+        if self.instance_class(callee).is_some() {
+            return true;
+        }
+        let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
+            return false;
+        };
+        let ExprKind::Name(name) = &self.tree.expr(*f).kind else {
+            return false;
+        };
+        match self.lookup(name) {
+            Some(Binding::Fn(fid)) => {
+                let func = &self.p.fns[fid as usize];
+                func.generics.is_empty() && matches!(self.p.types.get(func.ret), Ty::Class(_))
+            }
+            _ => false,
+        }
+    }
+
+    /// A block after a call of a Rivet function that gives no Instance, or
+    /// one that may be nil: says so, and whether it did.
+    fn not_component(&mut self, callee: ExprId, at: Span) -> bool {
+        let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
+            return false;
+        };
+        let ExprKind::Name(name) = &self.tree.expr(*f).kind else {
+            return false;
+        };
+        let Some(Binding::Fn(fid)) = self.lookup(name) else {
+            return false;
+        };
+        let ret = self.p.fns[fid as usize].ret;
+        if ret == UNIT {
+            return false;
+        }
+        let name = name.clone();
+        let inner = self.p.types.strip_optional(ret);
+        let d = if ret != inner && matches!(self.p.types.get(inner), Ty::Class(_)) {
+            Diagnostic::new(
+                at,
+                format!("`{name}` may give nil ({}), so a block after it has nothing to hold its children", self.name_of(ret)),
+            )
+            .help(format!("give back the Instance itself: `-> {}`", self.name_of(inner)))
+        } else {
+            Diagnostic::new(
+                at,
+                format!(
+                    "a block after a call holds the children of the Instance it gives, and `{name}` gives {}",
+                    self.name_of(ret)
+                ),
+            )
+        };
+        self.diags.push(d);
+        true
+    }
+
     /// Whether a value is an Instance made where it is written: `Frame(...)`,
-    /// or a Rivet function's call that gives one back.
+    /// or a call of a Rivet function, or of a function value, that gives
+    /// one back.
     fn made_here(&self, v: TExprId) -> bool {
         let x = self.p.expr(v);
         match &x.kind {
             TExprKind::NewInstance(..) => true,
-            TExprKind::Call(f, _) => {
-                matches!(self.p.expr(*f).kind, TExprKind::Fn(_))
-                    && matches!(self.p.types.get(x.ty), Ty::Class(_))
-            }
+            TExprKind::Call(..) => matches!(self.p.types.get(x.ty), Ty::Class(_)),
             _ => false,
         }
     }
@@ -4450,6 +4527,40 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `for x in set`: each value once, in no set order.
+    fn for_set(
+        &mut self,
+        pat: tree::PatId,
+        set: TExprId,
+        t: TypeId,
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let p = self.tree.pat(pat);
+        let PatKind::Name(name) = &p.kind else {
+            self.diags.push(
+                Diagnostic::new(p.span, "`for` over a set names each value")
+                    .help("`for part in parts`"),
+            );
+            return;
+        };
+        let name = name.clone();
+        self.scopes.push(HashMap::new());
+        let key = (name != "_").then(|| self.new_local(&name, t, false, p.span));
+        self.fns.last_mut().unwrap().loops += 1;
+        let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+        self.fns.last_mut().unwrap().loops -= 1;
+        self.scopes.pop();
+        out.stmts.push(TStmt::Each {
+            key,
+            var: None,
+            list: set,
+            body,
+            span,
+        });
+    }
+
     fn for_(
         &mut self,
         pat: tree::PatId,
@@ -4486,6 +4597,10 @@ impl<'a> Checker<'a> {
                 Ty::Error => ERROR,
                 Ty::Map(k, v) => {
                     self.for_map(pat, list, k, v, body, span, out);
+                    return;
+                }
+                Ty::Set(t) => {
+                    self.for_set(pat, list, t, body, span, out);
                     return;
                 }
                 _ => {
@@ -4875,6 +4990,17 @@ impl<'a> Checker<'a> {
                         self.p.add(TExprKind::ListIndex(o, key), v, span)
                     }
                     Ty::Error => self.err_expr(span),
+                    Ty::Set(_) => {
+                        for &k in keys {
+                            self.expr(k, None);
+                        }
+                        let msg = format!("{} cannot be indexed", self.name_of(oty));
+                        self.diags.push(
+                            Diagnostic::new(span, msg)
+                                .help("`set.has(value)` asks whether it holds a value"),
+                        );
+                        self.err_expr(span)
+                    }
                     _ => {
                         let msg = format!("{} cannot be indexed", self.name_of(oty));
                         self.error(span, msg);
@@ -6260,6 +6386,9 @@ impl<'a> Checker<'a> {
             {
                 return self.result_case(name == "Ok", args, hint, span);
             }
+            ExprKind::Name(name) if self.lookup(name).is_none() && name == "Set" => {
+                return self.new_set(args, hint, span);
+            }
             ExprKind::Name(name)
                 if self.lookup(name).is_none()
                     && self.in_test
@@ -7419,6 +7548,7 @@ impl<'a> Checker<'a> {
                 self.error(name.span, format!("a map has no method `{}`", name.text));
                 self.err_expr(span)
             }
+            Ty::Set(t) => self.set_method(o, t, name, args, span),
             Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
             Ty::Optional(_) => {
                 let msg = format!(
@@ -7746,6 +7876,137 @@ impl<'a> Checker<'a> {
         }
         let ty = self.p.types.add(Ty::Map(k, v));
         self.p.add(TExprKind::NewMap(out), ty, span)
+    }
+
+    /// A set cannot hold nil: Luau's tables take no nil key.
+    fn set_item_ok(&mut self, item: TypeId, span: Span) -> bool {
+        if matches!(self.p.types.get(item), Ty::Optional(_) | Ty::Nil) {
+            let msg = format!(
+                "a set cannot hold nil, and this holds {}",
+                self.name_of(item)
+            );
+            self.diags
+                .push(Diagnostic::new(span, msg).help("hold the values themselves: `Set[Part]`"));
+            return false;
+        }
+        true
+    }
+
+    /// `Set([a, b])`, or `Set([])` where the type it should have says what
+    /// it holds.
+    fn new_set(&mut self, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
+        let want = hint.and_then(|t| match self.p.types.get(self.p.types.strip_optional(t)) {
+            Ty::Set(t) => Some(*t),
+            _ => None,
+        });
+        let [a] = args else {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(span, "a set is made from a list: `Set([a, b])`")
+                    .help("`Set([])` makes an empty one"),
+            );
+            return self.err_expr(span);
+        };
+        if let Some(n) = &a.name {
+            self.error(n.span, "a set is made from a list, given without a name");
+        }
+        let empty =
+            matches!(&self.tree.expr(a.value).kind, ExprKind::List(items) if items.is_empty());
+        if empty && want.is_none() {
+            if hint != Some(ERROR) {
+                self.error(
+                    span,
+                    "an empty set needs its type: `let seen: Set[string] = Set([])`",
+                );
+            }
+            return self.err_expr(span);
+        }
+        let list = match want {
+            Some(t) => {
+                let lt = self.p.types.add(Ty::List(t));
+                self.expr_to(a.value, lt)
+            }
+            None => self.expr(a.value, None),
+        };
+        let lty = self.p.expr(list).ty;
+        let item = match self.p.types.get(lty) {
+            Ty::List(t) => *t,
+            Ty::Error => return self.err_expr(span),
+            _ => {
+                let msg = format!(
+                    "a set is made from a list, and this is {}",
+                    self.name_of(lty)
+                );
+                let at = self.p.expr(list).span;
+                self.error(at, msg);
+                return self.err_expr(span);
+            }
+        };
+        if !self.set_item_ok(item, span) {
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.add(Ty::Set(item));
+        self.p.add(TExprKind::NewSet(list), ty, span)
+    }
+
+    /// `set.add(x)`, `remove(x)`, `has(x)`, `len()` and `clear()`.
+    fn set_method(
+        &mut self,
+        o: TExprId,
+        t: TypeId,
+        name: &tree::Name,
+        args: &[Arg],
+        span: Span,
+    ) -> TExprId {
+        const METHODS: [&str; 5] = ["add", "remove", "has", "len", "clear"];
+        let want = match name.text.as_str() {
+            "add" | "remove" | "has" => 1,
+            "len" | "clear" => 0,
+            other => {
+                let mut d = Diagnostic::new(name.span, format!("a set has no method `{other}`"));
+                if let Some(near) = Self::nearest(other, METHODS.into_iter()) {
+                    d = d.help(format!("did you mean `{near}`?"));
+                }
+                self.diags.push(d);
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                return self.err_expr(span);
+            }
+        };
+        if args.len() != want || args.iter().any(|a| a.name.is_some()) {
+            let form = if want == 1 { "(value)" } else { "()" };
+            self.error(
+                span,
+                format!("`{}` is written `set.{}{form}`", name.text, name.text),
+            );
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return self.err_expr(span);
+        }
+        match name.text.as_str() {
+            "add" => {
+                let v = self.expr_to(args[0].value, t);
+                self.p.add(TExprKind::SetAdd(o, v), UNIT, span)
+            }
+            "remove" => {
+                let v = self.expr_to(args[0].value, t);
+                self.p.add(TExprKind::Remove(o, v), UNIT, span)
+            }
+            "has" => {
+                let v = self.expr_to(args[0].value, t);
+                let held = self.p.types.optional(BOOL);
+                let read = self.p.add(TExprKind::Index(o, v), held, span);
+                let nil = self.p.add(TExprKind::Nil, NIL, span);
+                self.p
+                    .add(TExprKind::Binary(BinOp::Ne, read, nil), BOOL, span)
+            }
+            "len" => self.p.add(TExprKind::MapLen(o), INT, span),
+            _ => self.p.add(TExprKind::Clear(o), UNIT, span),
+        }
     }
 
     /// A list cannot hold nil: Luau's lists end at the first nil.

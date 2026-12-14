@@ -449,6 +449,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Retain(..)
         | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
+        | TExprKind::SetAdd(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
         | TExprKind::ListIndex(..)
