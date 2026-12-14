@@ -1,0 +1,487 @@
+//! What running a piece of code can change, for the optimizer's passes.
+//!
+//! A value read once can be used again only if nothing between the two reads
+//! can change it, and a list can be kept one list per field only if nothing
+//! changes its length while a loop goes over it. Both questions need to know
+//! what code changes: directly, through the Rivet functions it calls, and
+//! through Rivet code Roblox may run before a call returns.
+//!
+//! Changes are told apart by type, not by value: a write to one Enemy's
+//! `health` counts as a write to every Enemy's `health`. That is never wrong,
+//! only careful.
+//!
+//! Roblox runs Rivet code inside a call in two ways. Under Immediate signals,
+//! Roblox's default, an event a script's own change causes, such as a
+//! property's `Changed` or a child added, runs its handlers before the call
+//! returns. And a call that yields, such as `WaitForChild` or any `...Async`
+//! (the API marks them), lets every other handler run. Events of the frame,
+//! input, touches, players joining, remotes and timers never run inside a
+//! call that does not yield.
+
+use std::collections::HashSet;
+
+use crate::roblox::{Member, api};
+use crate::typed::*;
+use crate::types::{Ty, TypeId};
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Effects {
+    /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
+    pub fields: HashSet<(StructId, String)>,
+    /// Lists whose length or order may change (push, clear, retain), by the
+    /// list's type.
+    pub resized: HashSet<TypeId>,
+    /// Lists whose places are set, `list[i] = v`, by the list's type.
+    pub items: HashSet<TypeId>,
+    /// Maps whose entries are set or removed, by the map's type.
+    pub maps: HashSet<TypeId>,
+    /// Names set: `x = 1`.
+    pub locals: HashSet<LocalId>,
+    /// Rivet functions called.
+    pub calls: HashSet<FnId>,
+    /// A call into Roblox, which may run the handlers of events it causes.
+    pub roblox: bool,
+    /// A call that may yield, which lets any handler run.
+    pub yields: bool,
+    /// A call of a function value nobody can name: anything may change.
+    pub all: bool,
+}
+
+impl Effects {
+    /// Adds `other`'s changes; whether anything was new.
+    pub fn add(&mut self, other: &Effects) -> bool {
+        let before = (
+            self.fields.len(),
+            self.resized.len(),
+            self.items.len(),
+            self.maps.len(),
+            self.locals.len(),
+            self.calls.len(),
+            self.roblox,
+            self.yields,
+            self.all,
+        );
+        self.fields.extend(other.fields.iter().cloned());
+        self.resized.extend(other.resized.iter().copied());
+        self.items.extend(other.items.iter().copied());
+        self.maps.extend(other.maps.iter().copied());
+        self.locals.extend(other.locals.iter().copied());
+        self.calls.extend(other.calls.iter().copied());
+        self.roblox |= other.roblox;
+        self.yields |= other.yields;
+        self.all |= other.all;
+        before
+            != (
+                self.fields.len(),
+                self.resized.len(),
+                self.items.len(),
+                self.maps.len(),
+                self.locals.len(),
+                self.calls.len(),
+                self.roblox,
+                self.yields,
+                self.all,
+            )
+    }
+
+    pub fn sets_field(&self, s: StructId, f: &str) -> bool {
+        self.all || self.fields.contains(&(s, f.to_string()))
+    }
+
+    pub fn resizes(&self, list_ty: TypeId) -> bool {
+        self.all || self.resized.contains(&list_ty)
+    }
+
+    pub fn sets_items(&self, list_ty: TypeId) -> bool {
+        self.all || self.items.contains(&list_ty)
+    }
+
+    pub fn sets_map(&self, map_ty: TypeId) -> bool {
+        self.all || self.maps.contains(&map_ty)
+    }
+
+    pub fn sets_local(&self, l: LocalId) -> bool {
+        self.all || self.locals.contains(&l)
+    }
+}
+
+/// Every function's and every handler's changes, with what they call and
+/// what Roblox may run inside them.
+pub struct Analysis {
+    /// Each function's changes, everything it calls included.
+    fns: Vec<Effects>,
+    /// What handlers that may run inside any call into Roblox can change.
+    inside_calls: Effects,
+    /// What any handler at all can change, inside a call that yields.
+    any_handler: Effects,
+}
+
+/// A block of code an event runs: a handler, a timer, a remote.
+struct Entry<'a> {
+    body: &'a Block,
+    /// It runs only between steps, or inside a call that yields.
+    between_steps: bool,
+}
+
+impl Analysis {
+    pub fn new(p: &Program) -> Analysis {
+        let direct: Vec<Effects> = p.fns.iter().map(|f| direct_block(p, &f.body)).collect();
+        let mut entries = Vec::new();
+        for b in all_blocks(p) {
+            for s in &b.stmts {
+                match s {
+                    TStmt::On { signal, body, .. } => entries.push(Entry {
+                        body,
+                        between_steps: between_steps(p, *signal),
+                    }),
+                    TStmt::After { body, .. } => entries.push(Entry {
+                        body,
+                        between_steps: true,
+                    }),
+                    _ => {}
+                }
+            }
+        }
+        let entry_direct: Vec<Effects> = entries.iter().map(|e| direct_block(p, e.body)).collect();
+        // Remote functions run when a message arrives, between steps; they are
+        // in `fns` already, and named here as entries too.
+        let remotes: Vec<FnId> = (0..p.fns.len() as FnId)
+            .filter(|&f| p.fns[f as usize].remote != Remote::No)
+            .collect();
+        let mut a = Analysis {
+            fns: direct.clone(),
+            inside_calls: Effects::default(),
+            any_handler: Effects::default(),
+        };
+        let mut entry_total = entry_direct.clone();
+        loop {
+            let mut changed = false;
+            for f in 0..p.fns.len() {
+                let t = a.resolve(&direct[f]);
+                changed |= a.fns[f].add(&t);
+            }
+            for (i, e) in entries.iter().enumerate() {
+                let t = a.resolve(&entry_direct[i]);
+                changed |= entry_total[i].add(&t);
+                if !e.between_steps {
+                    let t = entry_total[i].clone();
+                    changed |= a.inside_calls.add(&t);
+                }
+                let t = entry_total[i].clone();
+                changed |= a.any_handler.add(&t);
+            }
+            for &f in &remotes {
+                let t = a.fns[f as usize].clone();
+                changed |= a.any_handler.add(&t);
+            }
+            if !changed {
+                break;
+            }
+        }
+        a
+    }
+
+    /// Direct changes, with what the calls among them change.
+    fn resolve(&self, direct: &Effects) -> Effects {
+        let mut out = direct.clone();
+        for &f in &direct.calls {
+            out.add(&self.fns[f as usize]);
+        }
+        if direct.roblox {
+            out.add(&self.inside_calls);
+        }
+        if direct.yields {
+            out.add(&self.any_handler);
+        }
+        out
+    }
+
+    /// What running a block can change.
+    pub fn block(&self, p: &Program, b: &Block) -> Effects {
+        self.resolve(&direct_block(p, b))
+    }
+
+    /// What running a statement can change.
+    pub fn stmt(&self, p: &Program, s: &TStmt) -> Effects {
+        let mut d = Effects::default();
+        direct_stmt(p, s, &mut d);
+        self.resolve(&d)
+    }
+
+    /// What working out an expression can change, the blocks inside it
+    /// included.
+    pub fn expr(&self, p: &Program, e: TExprId) -> Effects {
+        let mut d = Effects::default();
+        direct_expr(p, e, &mut d);
+        self.resolve(&d)
+    }
+
+    /// What one expression node does itself, without its children: the call
+    /// or the change it makes.
+    pub fn node(&self, p: &Program, e: TExprId) -> Effects {
+        let mut d = Effects::default();
+        node(p, e, &mut d);
+        if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+            && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
+        {
+            d.add(&direct_block(p, body));
+        }
+        self.resolve(&d)
+    }
+
+    /// What the write of an assignment does itself, its values aside.
+    pub fn write(&self, p: &Program, place: &Place) -> Effects {
+        let mut d = Effects::default();
+        write(p, place, &mut d);
+        self.resolve(&d)
+    }
+}
+
+/// Every block of the program, function bodies, handlers and the blocks
+/// inside expressions included.
+pub fn all_blocks(p: &Program) -> Vec<&Block> {
+    let mut out = blocks_within(p, &p.body);
+    for f in &p.fns {
+        out.extend(blocks_within(p, &f.body));
+    }
+    out
+}
+
+/// A block and every block inside it, those inside expressions included,
+/// but not the bodies of functions it declares.
+pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
+    fn walk<'a>(p: &'a Program, b: &'a Block, out: &mut Vec<&'a Block>) {
+        out.push(b);
+        for s in &b.stmts {
+            match s {
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. }
+                | TStmt::On { body, .. }
+                | TStmt::After { body, .. }
+                | TStmt::Client { body, .. } => walk(p, body, out),
+                TStmt::Fn { .. }
+                | TStmt::Let { .. }
+                | TStmt::Expr { .. }
+                | TStmt::Assign { .. } => {}
+            }
+            for e in stmt_roots(s) {
+                expr_blocks(p, e, out);
+            }
+        }
+        if let Some(t) = b.tail {
+            expr_blocks(p, t, out);
+        }
+    }
+    fn expr_blocks<'a>(p: &'a Program, e: TExprId, out: &mut Vec<&'a Block>) {
+        for c in p.children(e) {
+            expr_blocks(p, c, out);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                if let Some(g) = arm.guard {
+                    expr_blocks(p, g, out);
+                }
+            }
+        }
+        for b in p.inner_blocks(e) {
+            walk(p, b, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(p, b, &mut out);
+    out
+}
+
+/// The expressions a statement holds directly, in the order they run.
+pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
+    match s {
+        TStmt::Let { value, .. } => vec![*value],
+        TStmt::Expr { expr, .. } => vec![*expr],
+        TStmt::Assign { place, value, .. } => {
+            let mut v = match place {
+                Place::Local(_) => vec![],
+                Place::Field(o, _) => vec![*o],
+                Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
+            };
+            v.push(*value);
+            v
+        }
+        TStmt::While { cond, .. } => vec![*cond],
+        TStmt::Range { from, to, .. } => vec![*from, *to],
+        TStmt::Each { list, .. } => vec![*list],
+        TStmt::On { signal, .. } => vec![*signal],
+        TStmt::After { delay, .. } => vec![*delay],
+        TStmt::Fn { .. } | TStmt::Client { .. } => vec![],
+    }
+}
+
+/// Whether an event is one Roblox fires only between steps, never inside a
+/// script's call that does not yield.
+fn between_steps(p: &Program, signal: TExprId) -> bool {
+    let api = api();
+    match &p.expr(signal).kind {
+        TExprKind::SavedLoaded(_) => true,
+        TExprKind::Field(o, event) => {
+            let Ty::Class(c) = p.types.get(p.expr(*o).ty) else {
+                return false;
+            };
+            let c = *c as usize;
+            let class = |name: &str| api.class(name).is_some_and(|k| api.is_a(c, k));
+            (class("RunService")
+                && matches!(
+                    event.as_str(),
+                    "Heartbeat"
+                        | "Stepped"
+                        | "RenderStepped"
+                        | "PreRender"
+                        | "PreAnimation"
+                        | "PreSimulation"
+                        | "PostSimulation"
+                ))
+                || class("UserInputService")
+                || (class("BasePart") && matches!(event.as_str(), "Touched" | "TouchEnded"))
+                || (class("Players") && event == "PlayerAdded")
+                || (class("RemoteEvent")
+                    && matches!(event.as_str(), "OnServerEvent" | "OnClientEvent"))
+        }
+        _ => false,
+    }
+}
+
+fn direct_block(p: &Program, b: &Block) -> Effects {
+    let mut d = Effects::default();
+    for s in &b.stmts {
+        direct_stmt(p, s, &mut d);
+    }
+    if let Some(t) = b.tail {
+        direct_expr(p, t, &mut d);
+    }
+    d
+}
+
+fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
+    for e in stmt_roots(s) {
+        direct_expr(p, e, d);
+    }
+    match s {
+        TStmt::Assign { place, .. } => write(p, place, d),
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            d.add(&direct_block(p, body));
+        }
+        // A handler or a timer runs later, not here; a function runs when
+        // called; a client block runs on another machine.
+        TStmt::On { .. }
+        | TStmt::After { .. }
+        | TStmt::Fn { .. }
+        | TStmt::Client { .. }
+        | TStmt::Let { .. }
+        | TStmt::Expr { .. } => {}
+    }
+}
+
+fn write(p: &Program, place: &Place, d: &mut Effects) {
+    match place {
+        Place::Local(l) => {
+            d.locals.insert(*l);
+        }
+        Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
+            Ty::Struct(s) => {
+                d.fields.insert((*s, f.clone()));
+            }
+            // Setting a property fires its `Changed`.
+            _ => d.roblox = true,
+        },
+        Place::Index(m, _) => {
+            d.maps.insert(p.expr(*m).ty);
+        }
+        Place::ListIndex(l, _) => {
+            d.items.insert(p.expr(*l).ty);
+        }
+    }
+}
+
+fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
+    node(p, e, d);
+    for c in p.children(e) {
+        direct_expr(p, c, d);
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+        for arm in arms {
+            if let Some(g) = arm.guard {
+                direct_expr(p, g, d);
+            }
+        }
+    }
+    match &p.expr(e).kind {
+        // A function value runs where it is called: in place, for `retain`.
+        TExprKind::Closure { .. } => {}
+        _ => {
+            for b in p.inner_blocks(e) {
+                d.add(&direct_block(p, b));
+            }
+        }
+    }
+    if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+        && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
+    {
+        d.add(&direct_block(p, body));
+    }
+}
+
+/// What one node does itself.
+fn node(p: &Program, e: TExprId, d: &mut Effects) {
+    let api = api();
+    match &p.expr(e).kind {
+        TExprKind::Call(f, _) => match p.expr(*f).kind {
+            TExprKind::Fn(g) if p.fns[g as usize].remote == Remote::No => {
+                d.calls.insert(g);
+            }
+            // A remote sends a message; the other side runs it later.
+            TExprKind::Fn(_) => d.roblox = true,
+            _ => d.all = true,
+        },
+        TExprKind::Method(o, name, _) => {
+            if let Ty::Class(c) = p.types.get(p.expr(*o).ty) {
+                d.roblox = true;
+                if let Some((_, Member::Method(sig))) = api.member(*c as usize, name)
+                    && sig.yields
+                {
+                    d.yields = true;
+                }
+            }
+        }
+        TExprKind::Static(path, _) => {
+            let lib = path.split('.').next().unwrap();
+            let plain = api.datatype_index.contains_key(lib)
+                || matches!(
+                    lib,
+                    "math" | "string" | "table" | "bit32" | "utf8" | "buffer" | "vector" | "os"
+                );
+            if !plain {
+                d.roblox = true;
+                d.yields |= matches!(lib, "task" | "coroutine");
+            }
+        }
+        // Printing fires LogService.MessageOut.
+        TExprKind::Builtin(Builtin::Print, _) => d.roblox = true,
+        TExprKind::NewInstance(..) | TExprKind::FireAll(..) => d.roblox = true,
+        TExprKind::Push(l, _) | TExprKind::Clear(l) => {
+            d.resized.insert(p.expr(*l).ty);
+        }
+        TExprKind::Retain(l, keep) => {
+            d.resized.insert(p.expr(*l).ty);
+            match &p.expr(*keep).kind {
+                TExprKind::Closure { .. } => {}
+                TExprKind::Fn(g) => {
+                    d.calls.insert(*g);
+                }
+                _ => d.all = true,
+            }
+        }
+        TExprKind::Remove(m, _) => {
+            d.maps.insert(p.expr(*m).ty);
+        }
+        _ => {}
+    }
+}

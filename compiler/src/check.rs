@@ -303,6 +303,7 @@ impl<'a> Checker<'a> {
             mutable,
             span,
             side: Side::Both,
+            made: Made::No,
         });
         if name != "_" {
             self.scopes.last_mut().unwrap().insert(name.to_string(), id);
@@ -649,6 +650,7 @@ impl<'a> Checker<'a> {
                 mutable: false,
                 span: p.name.span,
                 side: Side::Both,
+                made: Made::No,
             });
             params.push(id);
         }
@@ -1351,6 +1353,7 @@ impl<'a> Checker<'a> {
                 mutable: false,
                 span: p.name.span,
                 side: Side::Both,
+                made: Made::No,
             });
             locals.push((id, p.name.text.clone()));
         }

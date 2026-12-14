@@ -45,12 +45,12 @@ class AdPortal Instance creatable
   prop Status: Enum.AdUnitStatus readonly
 class AdService Instance service
   fn CreateAdRewardFromDevProductId(devProductId: int) -> AdReward
-  fn GetAdAvailabilityNowAsync(adFormat: Enum.AdFormat) -> any
-  fn GetCampaignEligibilityAsync(campaignId: string, player: Player? = default) -> any
-  fn RegisterAdOpportunityAsync(instance: Instance, placementId: any) -> ()
+  fn GetAdAvailabilityNowAsync(adFormat: Enum.AdFormat) -> any yields
+  fn GetCampaignEligibilityAsync(campaignId: string, player: Player? = default) -> any yields
+  fn RegisterAdOpportunityAsync(instance: Instance, placementId: any) -> () yields
   fn RegisterDisclosureButton(disclosureButton: GuiButton, adIntegrationPlacementId: string) -> ()
   fn RegisterImpressionSource(instance: Instance, adIntegrationPlacementId: string) -> ()
-  fn ShowRewardedVideoAdAsync(player: Player, reward: AdReward, placementId: any) -> Enum.ShowAdResult
+  fn ShowRewardedVideoAdAsync(player: Player, reward: AdReward, placementId: any) -> Enum.ShowAdResult yields
   fn UnregisterAdOpportunity(instance: Instance) -> ()
 class AdvancedDragger Instance creatable
 class AirController ControllerBase creatable
@@ -89,7 +89,7 @@ class AlignPosition Constraint creatable
   prop RigidityEnabled: bool
 class AnalyticsService Instance service
   fn GetDurationLoggerTimestamp() -> int
-  fn GetPlayerSegmentsAsync(player: Player) -> any
+  fn GetPlayerSegmentsAsync(player: Player) -> any yields
   fn LogCustomEvent(player: Player, eventName: string, value: number = default, customFields: any = default) -> ()
   fn LogEconomyEvent(player: Player, flowType: Enum.AnalyticsEconomyFlowType, currencyType: string, amount: number, endingBalance: number, transactionType: string, itemSku: string = default, customFields: any = default) -> ()
   fn LogFunnelStepEvent(player: Player, funnelName: string, funnelSessionId: string = default, step: int = default, stepName: string = default, customFields: any = default) -> ()
@@ -113,14 +113,14 @@ class AnimationClip Instance
   prop Loop: bool
   prop Priority: Enum.AnimationPriority
 class AnimationClipProvider Instance service
-  fn AddAnimatedImageClipAsync(content: Content, clipName: string, frames: any) -> ()
-  fn GetAnimatedImageClipFramesAsync(content: Content, clipName: string) -> any
-  fn GetAnimatedImageClipsAsync(content: Content) -> [string]
+  fn AddAnimatedImageClipAsync(content: Content, clipName: string, frames: any) -> () yields
+  fn GetAnimatedImageClipFramesAsync(content: Content, clipName: string) -> any yields
+  fn GetAnimatedImageClipsAsync(content: Content) -> [string] yields
   fn GetAnimatedImageClipsChangedSignal(content: Content) -> RBXScriptSignal
-  fn GetAnimatedImageFrameIndexAtTimeAsync(content: Content, clipName: string, timePosition: number) -> int
-  fn GetAnimationClipAsync(assetId: any) -> AnimationClip?
-  fn GetAnimationsAsync(userId: User) -> Instance?
-  fn GetClipEvaluatorAsync(assetId: any) -> any
+  fn GetAnimatedImageFrameIndexAtTimeAsync(content: Content, clipName: string, timePosition: number) -> int yields
+  fn GetAnimationClipAsync(assetId: any) -> AnimationClip? yields
+  fn GetAnimationsAsync(userId: User) -> Instance? yields
+  fn GetClipEvaluatorAsync(assetId: any) -> any yields
   fn RegisterActiveAnimationClip(animationClip: AnimationClip) -> any
   fn RegisterAnimationClip(animationClip: AnimationClip) -> any
 class AnimationConstraint Constraint creatable
@@ -249,31 +249,31 @@ class AssetPatchSettings Instance
   prop PatchId: string
 class AssetQualityService Instance service
 class AssetService Instance service
-  fn ComposeDecalAsync(decal: Decal, layers: any) -> ()
-  fn CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> any
-  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> any
-  fn CreateDataModelContentAsync(content: Content, options: any) -> any
-  fn CreateDecalAsync(content: any) -> Decal?
+  fn ComposeDecalAsync(decal: Decal, layers: any) -> () yields
+  fn CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> any yields
+  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> any yields
+  fn CreateDataModelContentAsync(content: Content, options: any) -> any yields
+  fn CreateDecalAsync(content: any) -> Decal? yields
   fn CreateEditableImage(editableImageOptions: any) -> EditableImage?
-  fn CreateEditableImageAsync(content: Content, editableImageOptions: any) -> EditableImage?
+  fn CreateEditableImageAsync(content: Content, editableImageOptions: any) -> EditableImage? yields
   fn CreateEditableMesh(editableMeshOptions: any) -> EditableMesh?
-  fn CreateEditableMeshAsync(content: Content, editableMeshOptions: any) -> EditableMesh?
-  fn CreateMeshPartAsync(meshContent: Content, options: any = default) -> MeshPart?
-  fn CreatePlaceAsync(placeName: string, templatePlaceID: int, description: string = default) -> int
-  fn CreatePlaceInPlayerInventoryAsync(player: Instance, placeName: string, templatePlaceID: int, description: string = default) -> int
-  fn CreateSurfaceAppearanceAsync(content: any) -> SurfaceAppearance?
-  fn CreateTextureAsync(content: any) -> Texture?
-  fn GetAssetIdsForPackageAsync(packageAssetId: int) -> any
-  fn GetAudioMetadataAsync(idList: any) -> any
-  fn GetBundleDetailsAsync(bundleId: int) -> any
+  fn CreateEditableMeshAsync(content: Content, editableMeshOptions: any) -> EditableMesh? yields
+  fn CreateMeshPartAsync(meshContent: Content, options: any = default) -> MeshPart? yields
+  fn CreatePlaceAsync(placeName: string, templatePlaceID: int, description: string = default) -> int yields
+  fn CreatePlaceInPlayerInventoryAsync(player: Instance, placeName: string, templatePlaceID: int, description: string = default) -> int yields
+  fn CreateSurfaceAppearanceAsync(content: any) -> SurfaceAppearance? yields
+  fn CreateTextureAsync(content: any) -> Texture? yields
+  fn GetAssetIdsForPackageAsync(packageAssetId: int) -> any yields
+  fn GetAudioMetadataAsync(idList: any) -> any yields
+  fn GetBundleDetailsAsync(bundleId: int) -> any yields
   fn GetComposedDecalLayers(decal: Decal) -> any
-  fn GetGamePlacesAsync() -> Instance?
-  fn GetLatestVersionUriAsync(asset: Content) -> Content
-  fn LoadAssetAsync(assetId: int) -> Instance?
-  fn PromptCreatePlatformContentAsync(player: Player, object: Object, assetType: Enum.AssetType) -> any
-  fn PromptImportAnimationClipFromVideoAsync(player: Player, progressCallback: any) -> any
-  fn SavePlaceAsync(requestParameters: any) -> ()
-  fn SearchAudioAsync(searchParameters: AudioSearchParams) -> AudioPages?
+  fn GetGamePlacesAsync() -> Instance? yields
+  fn GetLatestVersionUriAsync(asset: Content) -> Content yields
+  fn LoadAssetAsync(assetId: int) -> Instance? yields
+  fn PromptCreatePlatformContentAsync(player: Player, object: Object, assetType: Enum.AssetType) -> any yields
+  fn PromptImportAnimationClipFromVideoAsync(player: Player, progressCallback: any) -> any yields
+  fn SavePlaceAsync(requestParameters: any) -> () yields
+  fn SearchAudioAsync(searchParameters: AudioSearchParams) -> AudioPages? yields
 class AssetSoundEffect CustomSoundEffect
 class Atmosphere Instance creatable
   prop Color: Color3
@@ -487,7 +487,7 @@ class AudioPlayer Instance creatable
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
-  fn GetWaveformAsync(timeRange: NumberRange, samples: int) -> [number]
+  fn GetWaveformAsync(timeRange: NumberRange, samples: int) -> [number] yields
   fn Play(atTime: any) -> any
   fn Stop(atTime: any) -> any
   prop Asset: any
@@ -505,14 +505,14 @@ class AudioPlayer Instance creatable
   prop Volume: number
 class AudioRecorder Instance creatable
   event WiringChanged(connected: bool, pin: string, wire: Wire, instance: Instance)
-  fn CanRecordAsync() -> bool
+  fn CanRecordAsync() -> bool yields
   fn Clear() -> ()
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
   fn GetTemporaryContent() -> Content
-  fn GetUnrecordableInstancesAsync() -> [Instance]
-  fn RecordAsync() -> ()
+  fn GetUnrecordableInstancesAsync() -> [Instance] yields
+  fn RecordAsync() -> () yields
   fn Stop() -> ()
   prop IsRecording: bool readonly
   prop Layout: Enum.AudioChannelLayout
@@ -583,8 +583,8 @@ class AudioTextToSpeech Instance creatable
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
-  fn GetWaveformAsync(timeRange: NumberRange, samples: int) -> [number]
-  fn LoadAsync() -> Enum.AssetFetchStatus
+  fn GetWaveformAsync(timeRange: NumberRange, samples: int) -> [number] yields
+  fn LoadAsync() -> Enum.AssetFetchStatus yields
   fn Pause() -> ()
   fn Play() -> ()
   fn Unload() -> ()
@@ -704,24 +704,24 @@ class AvatarCreationService Instance service
   event AvatarAssetModerationCompleted(assetId: int, moderationStatus: Enum.ModerationStatus)
   event AvatarModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus)
   event AvatarOutfitModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus, outfitType: Enum.OutfitType)
-  fn AutoSetupAvatarAsync(player: Player, autoSetupParams: any, progressCallback: any) -> string
+  fn AutoSetupAvatarAsync(player: Player, autoSetupParams: any, progressCallback: any) -> string yields
   fn ClearMockSelfieInput() -> ()
-  fn GenerateAvatar2DPreviewAsync(avatarGeneration2dPreviewParams: any, progressCallback: any) -> string
-  fn GenerateAvatarAsync(avatarGenerationParams: any, progressCallback: any) -> string
-  fn GetBatchTokenDetailsAsync(tokenIds: any) -> any
+  fn GenerateAvatar2DPreviewAsync(avatarGeneration2dPreviewParams: any, progressCallback: any) -> string yields
+  fn GenerateAvatarAsync(avatarGenerationParams: any, progressCallback: any) -> string yields
+  fn GetBatchTokenDetailsAsync(tokenIds: any) -> any yields
   fn GetValidationRules() -> any
-  fn LoadAvatar2DPreviewAsync(previewId: string) -> EditableImage?
-  fn LoadGeneratedAvatarAsync(generationId: string) -> HumanoidDescription?
-  fn PrepareAvatarForPreviewAsync(humanoidModel: Model) -> ()
-  fn PromptCreateAvatarAssetAsync(tokenId: string, player: Player, assetInstance: Instance, assetType: Enum.AvatarAssetType) -> any
-  fn PromptCreateAvatarAsync(tokenId: string, player: Player, humanoidDescription: HumanoidDescription) -> any
-  fn PromptCreateMakeupAsync(player: Player, makeupAssetEntries: any, thumbnailHeadColor: any = default) -> any
-  fn PromptSelectAvatarGenerationImageAsync(player: Player) -> string
-  fn RequestAvatarGenerationSessionAsync(player: Player, callback: any) -> any
+  fn LoadAvatar2DPreviewAsync(previewId: string) -> EditableImage? yields
+  fn LoadGeneratedAvatarAsync(generationId: string) -> HumanoidDescription? yields
+  fn PrepareAvatarForPreviewAsync(humanoidModel: Model) -> () yields
+  fn PromptCreateAvatarAssetAsync(tokenId: string, player: Player, assetInstance: Instance, assetType: Enum.AvatarAssetType) -> any yields
+  fn PromptCreateAvatarAsync(tokenId: string, player: Player, humanoidDescription: HumanoidDescription) -> any yields
+  fn PromptCreateMakeupAsync(player: Player, makeupAssetEntries: any, thumbnailHeadColor: any = default) -> any yields
+  fn PromptSelectAvatarGenerationImageAsync(player: Player) -> string yields
+  fn RequestAvatarGenerationSessionAsync(player: Player, callback: any) -> any yields
   fn SetMockSelfieInput(mockImage: EditableImage) -> ()
-  fn ValidateUGCAccessoryAsync(player: Player? = default, accessory: Instance = default, accessoryType: Enum.AccessoryType = default) -> any
-  fn ValidateUGCBodyPartAsync(player: Player? = default, instance: Instance = default, bodyPart: Enum.BodyPart = default) -> any
-  fn ValidateUGCFullBodyAsync(player: Player? = default, humanoidDescription: HumanoidDescription = default) -> any
+  fn ValidateUGCAccessoryAsync(player: Player? = default, accessory: Instance = default, accessoryType: Enum.AccessoryType = default) -> any yields
+  fn ValidateUGCBodyPartAsync(player: Player? = default, instance: Instance = default, bodyPart: Enum.BodyPart = default) -> any yields
+  fn ValidateUGCFullBodyAsync(player: Player? = default, humanoidDescription: HumanoidDescription = default) -> any yields
 class AvatarEditorService Instance service
   event PromptAllowInventoryReadAccessCompleted(result: Enum.AvatarPromptResult)
   event PromptCreateOutfitCompleted(result: Enum.AvatarPromptResult, failureType: any)
@@ -730,20 +730,20 @@ class AvatarEditorService Instance service
   event PromptSaveAvatarCompleted(result: Enum.AvatarPromptResult, humanoidDescription: HumanoidDescription)
   event PromptSetFavoriteCompleted(result: Enum.AvatarPromptResult)
   event PromptUpdateOutfitCompleted(result: Enum.AvatarPromptResult)
-  fn CheckApplyDefaultClothingAsync(humanoidDescription: HumanoidDescription) -> HumanoidDescription?
-  fn ConformToAvatarRulesAsync(humanoidDescription: HumanoidDescription) -> HumanoidDescription?
+  fn CheckApplyDefaultClothingAsync(humanoidDescription: HumanoidDescription) -> HumanoidDescription? yields
+  fn ConformToAvatarRulesAsync(humanoidDescription: HumanoidDescription) -> HumanoidDescription? yields
   fn GetAccessoryType(avatarAssetType: Enum.AvatarAssetType) -> Enum.AccessoryType
-  fn GetAvatarRulesAsync() -> any
-  fn GetBatchItemDetailsAsync(itemIds: any, itemType: Enum.AvatarItemType) -> any
-  fn GetBundlesByAssetIdAsync(assetId: int, limit: int = default) -> CatalogPages?
-  fn GetFavoriteAsync(itemId: int, itemType: Enum.AvatarItemType) -> bool
-  fn GetHeadShapesAsync() -> any
-  fn GetInventoryAsync(assetTypes: any) -> InventoryPages?
-  fn GetItemDetailsAsync(itemId: int, itemType: Enum.AvatarItemType) -> any
-  fn GetOutfitDetailsAsync(outfitId: int) -> any
-  fn GetOutfitsAsync(outfitSource: Enum.OutfitSource = default, outfitType: Enum.OutfitType = default) -> OutfitPages?
-  fn GetRecommendedAssetsAsync(assetType: Enum.AvatarAssetType, contextAssetId: int = default) -> any
-  fn GetRecommendedBundlesAsync(bundleId: int) -> any
+  fn GetAvatarRulesAsync() -> any yields
+  fn GetBatchItemDetailsAsync(itemIds: any, itemType: Enum.AvatarItemType) -> any yields
+  fn GetBundlesByAssetIdAsync(assetId: int, limit: int = default) -> CatalogPages? yields
+  fn GetFavoriteAsync(itemId: int, itemType: Enum.AvatarItemType) -> bool yields
+  fn GetHeadShapesAsync() -> any yields
+  fn GetInventoryAsync(assetTypes: any) -> InventoryPages? yields
+  fn GetItemDetailsAsync(itemId: int, itemType: Enum.AvatarItemType) -> any yields
+  fn GetOutfitDetailsAsync(outfitId: int) -> any yields
+  fn GetOutfitsAsync(outfitSource: Enum.OutfitSource = default, outfitType: Enum.OutfitType = default) -> OutfitPages? yields
+  fn GetRecommendedAssetsAsync(assetType: Enum.AvatarAssetType, contextAssetId: int = default) -> any yields
+  fn GetRecommendedBundlesAsync(bundleId: int) -> any yields
   fn PromptAllowInventoryReadAccess() -> ()
   fn PromptCreateOutfit(outfit: HumanoidDescription, rigType: Enum.HumanoidRigType, outfitOptions: any = default, outfitType: any) -> ()
   fn PromptDeleteOutfit(outfitId: int) -> ()
@@ -751,7 +751,7 @@ class AvatarEditorService Instance service
   fn PromptSaveAvatar(humanoidDescription: HumanoidDescription, rigType: Enum.HumanoidRigType) -> ()
   fn PromptSetFavorite(itemId: int, itemType: Enum.AvatarItemType, shouldFavorite: bool) -> ()
   fn PromptUpdateOutfit(outfitId: int, updatedOutfit: HumanoidDescription, rigType: Enum.HumanoidRigType) -> ()
-  fn SearchCatalogAsync(searchParameters: CatalogSearchParams) -> CatalogPages?
+  fn SearchCatalogAsync(searchParameters: CatalogSearchParams) -> CatalogPages? yields
 class AvatarEffectDescription Instance creatable
   prop AssetId: int
   prop EffectType: Enum.AvatarEffectType
@@ -766,11 +766,11 @@ class BackpackItem Model
   prop TextureContent: Content
   prop TextureId: any
 class BadgeService Instance service
-  fn AwardBadgeAsync(userId: User, badgeId: int) -> bool
-  fn CheckUserBadgesAsync(userId: User, badgeIds: any) -> any
-  fn GetBadgeInfoAsync(badgeId: int) -> any
-  fn GetUserBadgesAsync(userId: User, badgeIds: any) -> any
-  fn UserHasBadgeAsync(userId: User, badgeId: int) -> bool
+  fn AwardBadgeAsync(userId: User, badgeId: int) -> bool yields
+  fn CheckUserBadgesAsync(userId: User, badgeIds: any) -> any yields
+  fn GetBadgeInfoAsync(badgeId: int) -> any yields
+  fn GetUserBadgesAsync(userId: User, badgeIds: any) -> any yields
+  fn UserHasBadgeAsync(userId: User, badgeId: int) -> bool yields
 class BallSocketConstraint Constraint creatable
   prop LimitsEnabled: bool
   prop MaxFrictionTorque: number
@@ -808,14 +808,14 @@ class BasePart PVInstance
   fn GetNoCollisionConstraints() -> [Instance]
   fn GetTouchingParts() -> [Instance]
   fn GetVelocityAtPosition(position: Vector3) -> Vector3
-  fn IntersectAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance?
+  fn IntersectAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance? yields
   fn IsGrounded() -> bool
   fn Resize(normalId: Enum.NormalId, deltaAmount: int) -> bool
   fn SetNetworkOwner(playerInstance: Player = default) -> ()
   fn SetNetworkOwnershipAuto() -> ()
-  fn SubtractAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance?
+  fn SubtractAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance? yields
   fn TorqueToAngularAcceleration(torque: Vector3, angVelocity: Vector3 = default) -> Vector3
-  fn UnionAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance?
+  fn UnionAsync(parts: [Instance], collisionfidelity: Enum.CollisionFidelity = default, renderFidelity: Enum.RenderFidelity = default) -> Instance? yields
   prop Anchored: bool
   prop AssemblyAngularVelocity: Vector3
   prop AssemblyCenterOfMass: Vector3 readonly
@@ -922,7 +922,7 @@ class BindableEvent Instance creatable
   fn Fire(arguments: any) -> ()
 class BindableFunction Instance creatable
   callback OnInvoke(arguments: any) -> any
-  fn Invoke(arguments: any) -> any
+  fn Invoke(arguments: any) -> any yields
 class BlockMesh BevelMesh creatable
 class BloomEffect PostEffect creatable
   prop Intensity: number
@@ -1071,19 +1071,19 @@ class CaptureService Instance service
   event CaptureEnded(captureType: Enum.CaptureType)
   event UserCaptureSaved(captureContentId: any)
   fn CaptureScreenshot(onCaptureReady: any) -> ()
-  fn CheckUploadCaptureStatusAsync(token: string) -> any
+  fn CheckUploadCaptureStatusAsync(token: string) -> any yields
   fn GetDeviceInfo() -> any
-  fn InternalCheckPlayabilityAsync(universeId: int) -> bool
-  fn InternalGetStartPlaceIdAsync(universeId: int) -> int
-  fn PromptCaptureGalleryPermissionAsync(captureGalleryPermission: Enum.CaptureGalleryPermission) -> bool
+  fn InternalCheckPlayabilityAsync(universeId: int) -> bool yields
+  fn InternalGetStartPlaceIdAsync(universeId: int) -> int yields
+  fn PromptCaptureGalleryPermissionAsync(captureGalleryPermission: Enum.CaptureGalleryPermission) -> bool yields
   fn PromptSaveCapturesToGallery(captures: any, resultCallback: any) -> ()
   fn PromptShareCapture(captureContent: Content, launchData: string, onAcceptedCallback: any, onDeniedCallback: any) -> ()
-  fn ReadCapturesFromGalleryAsync(captureTypeFilters: any = default, readFromAllEligibleExperiences: bool = default) -> any
-  fn StartUploadCaptureAsync(capture: Capture) -> any
-  fn StartVideoCaptureAsync(onCaptureReady: any, captureParams: any = default) -> Enum.VideoCaptureStartedResult
+  fn ReadCapturesFromGalleryAsync(captureTypeFilters: any = default, readFromAllEligibleExperiences: bool = default) -> any yields
+  fn StartUploadCaptureAsync(capture: Capture) -> any yields
+  fn StartVideoCaptureAsync(onCaptureReady: any, captureParams: any = default) -> Enum.VideoCaptureStartedResult yields
   fn StopVideoCapture() -> ()
   fn TakeScreenshotCaptureAsync(onCaptureReady: any, captureParams: any = default) -> ()
-  fn UploadCaptureAsync(capture: Capture) -> any
+  fn UploadCaptureAsync(capture: Capture) -> any yields
 class CapturesPages Pages
 class CapturesViewConfiguration BaseCoreGuiConfiguration
   prop Open: bool
@@ -1116,11 +1116,11 @@ class CharacterMesh CharacterAppearance creatable
   prop OverlayTextureId: int
 class Chat Instance service
   event Chatted(part: Instance, message: string, color: Enum.ChatColor)
-  fn CanUserChatAsync(userId: int) -> bool
-  fn CanUsersChatAsync(userIdFrom: int, userIdTo: int) -> bool
+  fn CanUserChatAsync(userId: int) -> bool yields
+  fn CanUsersChatAsync(userIdFrom: int, userIdTo: int) -> bool yields
   fn Chat(partOrCharacter: Instance, message: string, color: Enum.ChatColor = default) -> ()
-  fn FilterStringAsync(stringToFilter: string, playerFrom: Player, playerTo: Player) -> string
-  fn FilterStringForBroadcast(stringToFilter: string, playerFrom: Player) -> string
+  fn FilterStringAsync(stringToFilter: string, playerFrom: Player, playerTo: Player) -> string yields
+  fn FilterStringForBroadcast(stringToFilter: string, playerFrom: Player) -> string yields
   fn InvokeChatCallback(callbackType: Enum.ChatCallbackType, callbackArguments: any) -> any
   fn RegisterChatCallback(callbackType: Enum.ChatCallbackType, callbackFunction: any) -> ()
   fn SetBubbleChatSettings(settings: any) -> ()
@@ -1235,10 +1235,10 @@ class ColorGradingEffect PostEffect creatable
   prop TonemapperPreset: Enum.TonemapperPreset
 class CommerceService Instance service
   event PromptCommerceProductPurchaseFinished(user: Player, productId: string)
-  fn GetCommerceProductInfoAsync(commerceProductId: string) -> any
+  fn GetCommerceProductInfoAsync(commerceProductId: string) -> any yields
   fn PromptCommerceProductPurchase(user: Player, commerceProductId: string) -> ()
   fn PromptRealWorldCommerceBrowser(player: Player, url: string) -> ()
-  fn UserEligibleForRealWorldCommerceAsync() -> bool
+  fn UserEligibleForRealWorldCommerceAsync() -> bool yields
 class CompositeValueCurve Instance creatable
   fn GetComponentCurves() -> [FloatCurve]
   fn GetValueAtTime(time: number) -> any
@@ -1260,8 +1260,8 @@ class ConeHandleAdornment HandleAdornment creatable
   prop Shading: Enum.AdornShading
 class ConfigService Instance service
   fn ClearTestingValue(key: string) -> ()
-  fn GetConfigAsync() -> ConfigSnapshot?
-  fn GetConfigForPlayerAsync(player: Player) -> ConfigSnapshot?
+  fn GetConfigAsync() -> ConfigSnapshot? yields
+  fn GetConfigForPlayerAsync(player: Player) -> ConfigSnapshot? yields
   fn SetTestingValue(key: string, value: any) -> ()
 class ConfigSnapshot Object
   event UpdateAvailable()
@@ -1285,7 +1285,7 @@ class ContentProvider Instance service
   fn GetAssetFetchStatus(contentId: any) -> Enum.AssetFetchStatus
   fn GetAssetFetchStatusChangedSignal(contentId: any) -> RBXScriptSignal
   fn ListEncryptedAssets() -> any
-  fn PreloadAsync(contentIdList: any, callbackFunction: any = default) -> ()
+  fn PreloadAsync(contentIdList: any, callbackFunction: any = default) -> () yields
   fn RegisterDefaultEncryptionKey(encryptionKey: string) -> ()
   fn RegisterDefaultSessionKey(sessionKey: string) -> ()
   fn RegisterEncryptedAsset(assetId: any, encryptionKey: string) -> ()
@@ -1302,7 +1302,7 @@ class ContextActionService Instance service
   fn BindActivate(userInputTypeForActivation: Enum.UserInputType, keyCodesForActivation: any) -> ()
   fn GetAllBoundActionInfo() -> any
   fn GetBoundActionInfo(actionName: string) -> any
-  fn GetButton(actionName: string) -> Instance?
+  fn GetButton(actionName: string) -> Instance? yields
   fn GetCurrentLocalToolIcon() -> string
   fn SetDescription(actionName: string, description: string) -> ()
   fn SetImage(actionName: string, image: string) -> ()
@@ -1453,10 +1453,10 @@ class DataModelMesh Instance
   prop VertexColor: Vector3
 class DataModelSession Instance
 class DataStore GlobalDataStore
-  fn GetVersionAsync(key: string, version: string) -> any
-  fn GetVersionAtTimeAsync(key: string, timestamp: int) -> any
-  fn ListKeysAsync(prefix: string = default, pageSize: int = default, cursor: string = default, excludeDeleted: bool = default) -> DataStoreKeyPages?
-  fn ListVersionsAsync(key: string, sortDirection: Enum.SortDirection = default, minDate: int = default, maxDate: int = default, pageSize: int = default) -> DataStoreVersionPages?
+  fn GetVersionAsync(key: string, version: string) -> any yields
+  fn GetVersionAtTimeAsync(key: string, timestamp: int) -> any yields
+  fn ListKeysAsync(prefix: string = default, pageSize: int = default, cursor: string = default, excludeDeleted: bool = default) -> DataStoreKeyPages? yields
+  fn ListVersionsAsync(key: string, sortDirection: Enum.SortDirection = default, minDate: int = default, maxDate: int = default, pageSize: int = default) -> DataStoreVersionPages? yields
 class DataStoreGetOptions Instance creatable
   prop UseCache: bool
 class DataStoreIncrementOptions Instance creatable
@@ -1491,7 +1491,7 @@ class DataStoreService Instance service
   fn GetGlobalDataStore() -> DataStore?
   fn GetOrderedDataStore(name: string, scope: string = default) -> OrderedDataStore?
   fn GetRequestBudgetForRequestType(requestType: Enum.DataStoreRequestType) -> int
-  fn ListDataStoresAsync(prefix: string = default, pageSize: int = default, cursor: string = default) -> DataStoreListingPages?
+  fn ListDataStoresAsync(prefix: string = default, pageSize: int = default, cursor: string = default) -> DataStoreListingPages? yields
   fn SetRateLimitForRequestType(requestType: Enum.DataStoreRequestType, baseLimit: int, perPlayerLimit: int) -> ()
 class DataStoreSetOptions Instance creatable
   fn GetMetadata() -> any
@@ -1838,7 +1838,7 @@ class ExperienceInviteOptions Instance creatable
   prop PromptMessage: string
 class ExperienceNotificationService Instance service
   event OptInPromptClosed()
-  fn CanPromptOptInAsync() -> bool
+  fn CanPromptOptInAsync() -> bool yields
   fn PromptOptIn() -> ()
 class ExperienceService Instance service
 class ExperienceStateCaptureService Instance service
@@ -1927,7 +1927,7 @@ class FeatureMatchingService Instance service
   fn CreateSearchParams() -> FeatureSearchParams?
   fn CreateTable(schema: any, rawFeatures: any, offset: any, scale: any, metadataColumns: any = default) -> FeatureMatchingTable?
   fn Load(featureTable: FeatureMatchingTable) -> FeatureMatchingSession?
-  fn LoadAsync(source: Content) -> FeatureMatchingSession?
+  fn LoadAsync(source: Content) -> FeatureMatchingSession? yields
 class FeatureMatchingSession Object
   fn GetChannels() -> any
   fn GetDimensionCount() -> int
@@ -2009,7 +2009,7 @@ class FloorWire GuiBase3d creatable deprecated
   prop Velocity: number
   prop WireRadius: number
 class FluidForceSensor SensorBase creatable
-  fn EvaluateAsync(linearVelocity: Vector3, angularVelocity: Vector3, cframe: CFrame) -> any
+  fn EvaluateAsync(linearVelocity: Vector3, angularVelocity: Vector3, cframe: CFrame) -> any yields
   prop BuoyancyForce: Vector3 readonly
   prop BuoyancyTorque: Vector3 readonly
   prop CenterOfPressure: Vector3 readonly
@@ -2058,40 +2058,40 @@ class GamepadService Instance service
 class GeneratedFolder Folder creatable
   fn SetPrimaryPart(part: BasePart) -> ()
 class GenerationService Instance service
-  fn ConnectAsync(sessionId: string, sdp: string, type: string, relay: string) -> any
-  fn DisconnectAsync(sessionId: string) -> bool
-  fn GenerateMeshAsync(inputs: any, player: Player, options: any, intermediateResultCallback: any) -> any
-  fn GenerateModelAsync(inputs: any, schema: any, options: any) -> any
-  fn GetGenerationBalanceAsync() -> string
-  fn GetGenerationDetailsAsync(modelIds: any, input: any) -> string
-  fn GetGenerationModelSchemaAsync(modelId: string) -> string
+  fn ConnectAsync(sessionId: string, sdp: string, type: string, relay: string) -> any yields
+  fn DisconnectAsync(sessionId: string) -> bool yields
+  fn GenerateMeshAsync(inputs: any, player: Player, options: any, intermediateResultCallback: any) -> any yields
+  fn GenerateModelAsync(inputs: any, schema: any, options: any) -> any yields
+  fn GetGenerationBalanceAsync() -> string yields
+  fn GetGenerationDetailsAsync(modelIds: any, input: any) -> string yields
+  fn GetGenerationModelSchemaAsync(modelId: string) -> string yields
   fn GetModelGenerationStatus(jobIdOrKey: string) -> any
-  fn GetVideoGenSessionAsync() -> any
-  fn GetVideoGenTriggersAsync(sessionId: string, lookbackSeconds: int) -> any
-  fn ListGenerationModelsAsync(query: any) -> string
-  fn LoadGeneratedMeshAsync(generationId: string) -> MeshPart?
-  fn LoadModelGenerationResultAsync(jobIdOrKey: string) -> Instance?
-  fn SegmentMeshAsync(meshPart: MeshPart, schema: any, options: any) -> any
-  fn StartModelGenerationAsync(request: any) -> string
-  fn StartVideoGenSessionAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, triggers: any) -> bool
-  fn UpdateVideoGenSessionPromptAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, mode: string) -> bool
-  fn UpdateVideoGenSessionTriggersAsync(sessionId: string, triggers: any) -> bool
+  fn GetVideoGenSessionAsync() -> any yields
+  fn GetVideoGenTriggersAsync(sessionId: string, lookbackSeconds: int) -> any yields
+  fn ListGenerationModelsAsync(query: any) -> string yields
+  fn LoadGeneratedMeshAsync(generationId: string) -> MeshPart? yields
+  fn LoadModelGenerationResultAsync(jobIdOrKey: string) -> Instance? yields
+  fn SegmentMeshAsync(meshPart: MeshPart, schema: any, options: any) -> any yields
+  fn StartModelGenerationAsync(request: any) -> string yields
+  fn StartVideoGenSessionAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, triggers: any) -> bool yields
+  fn UpdateVideoGenSessionPromptAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, mode: string) -> bool yields
+  fn UpdateVideoGenSessionTriggersAsync(sessionId: string, triggers: any) -> bool yields
 class GenericChallengeService Instance service
 class GenericSettings ServiceProvider
 class Geometry Instance service
 class GeometryService Instance service
-  fn BakeToMeshAsync(input: Instance, options: any = default) -> MeshPart?
+  fn BakeToMeshAsync(input: Instance, options: any = default) -> MeshPart? yields
   fn CalculateConstraintsToPreserve(source: Instance, destination: any, options: any = default) -> any
   fn CreateBasicMeshPart(shape: Enum.BasicMeshPartShape, options: any = default) -> MeshPart?
-  fn FragmentAsync(part: BasePart, sites: any, options: any = default) -> any
+  fn FragmentAsync(part: BasePart, sites: any, options: any = default) -> any yields
   fn GenerateFragmentSites(part: BasePart, options: any = default) -> any
-  fn IntersectAsync(part: Instance, parts: any, options: any = default) -> any
-  fn NegateAsync(parts: any) -> any
-  fn SeparateAsync(parts: any) -> any
-  fn SplitApartAsync(parts: any, options: any = default) -> any
-  fn SubtractAsync(part: Instance, parts: any, options: any = default) -> any
-  fn SweepPartAsync(part: BasePart, cframes: any, options: any = default) -> MeshPart?
-  fn UnionAsync(part: Instance, parts: any, options: any = default) -> any
+  fn IntersectAsync(part: Instance, parts: any, options: any = default) -> any yields
+  fn NegateAsync(parts: any) -> any yields
+  fn SeparateAsync(parts: any) -> any yields
+  fn SplitApartAsync(parts: any, options: any = default) -> any yields
+  fn SubtractAsync(part: Instance, parts: any, options: any = default) -> any yields
+  fn SweepPartAsync(part: BasePart, cframes: any, options: any = default) -> MeshPart? yields
+  fn UnionAsync(part: Instance, parts: any, options: any = default) -> any yields
 class GetTextBoundsParams Instance creatable
   prop Font: Font
   prop RichText: bool
@@ -2099,12 +2099,12 @@ class GetTextBoundsParams Instance creatable
   prop Text: string
   prop Width: number
 class GlobalDataStore Instance
-  fn BatchGetAsync(keys: any, options: any = default) -> any
-  fn GetAsync(key: string, options: DataStoreGetOptions = default) -> any
-  fn IncrementAsync(key: string, delta: int = default, userIds: any = default, options: DataStoreIncrementOptions = default) -> any
-  fn RemoveAsync(key: string) -> any
-  fn SetAsync(key: string, value: any, userIds: any = default, options: DataStoreSetOptions = default) -> any
-  fn UpdateAsync(key: string, transformFunction: any) -> any
+  fn BatchGetAsync(keys: any, options: any = default) -> any yields
+  fn GetAsync(key: string, options: DataStoreGetOptions = default) -> any yields
+  fn IncrementAsync(key: string, delta: int = default, userIds: any = default, options: DataStoreIncrementOptions = default) -> any yields
+  fn RemoveAsync(key: string) -> any yields
+  fn SetAsync(key: string, value: any, userIds: any = default, options: DataStoreSetOptions = default) -> any yields
+  fn UpdateAsync(key: string, transformFunction: any) -> any yields
 class GlobalSettings GenericSettings
   fn GetFFlag(name: string) -> bool
   fn GetFVariable(name: string) -> string
@@ -2131,12 +2131,12 @@ class GroupImportData BaseImportData
   prop ImportAsModelAsset: bool
   prop InsertInWorkspace: bool
 class GroupService Instance service
-  fn GetAlliesAsync(groupId: int) -> StandardPages?
-  fn GetEnemiesAsync(groupId: int) -> StandardPages?
-  fn GetGroupInfoAsync(groupId: int) -> any
-  fn GetGroupsAsync(userId: User) -> any
-  fn GetRolesInGroupAsync(userId: User, groupId: int) -> any
-  fn PromptJoinAsync(groupId: int) -> Enum.GroupMembershipStatus
+  fn GetAlliesAsync(groupId: int) -> StandardPages? yields
+  fn GetEnemiesAsync(groupId: int) -> StandardPages? yields
+  fn GetGroupInfoAsync(groupId: int) -> any yields
+  fn GetGroupsAsync(userId: User) -> any yields
+  fn GetRolesInGroupAsync(userId: User, groupId: int) -> any yields
+  fn PromptJoinAsync(groupId: int) -> Enum.GroupMembershipStatus yields
 class GuiBase Instance
 class GuiBase2d GuiBase
   event SelectionChanged(amISelected: bool, previousSelection: GuiObject, newSelection: GuiObject)
@@ -2319,18 +2319,18 @@ class HopperBin BackpackItem creatable deprecated
   prop Active: bool
   prop BinType: Enum.BinType
 class HttpRbxApiService Instance service
-  fn RequestLimitedAsync(requestOptions: any, priority: Enum.ThrottlingPriority = default, content_type: Enum.HttpContentType = default, httpRequestType: Enum.HttpRequestType = default) -> string
+  fn RequestLimitedAsync(requestOptions: any, priority: Enum.ThrottlingPriority = default, content_type: Enum.HttpContentType = default, httpRequestType: Enum.HttpRequestType = default) -> string yields
 class HttpRequest Instance
 class HttpService Instance service
   fn CreateWebStreamClient(streamClientType: Enum.WebStreamClientType, requestOptions: any) -> WebStreamClient?
   fn GenerateGUID(wrapInCurlyBraces: bool = default) -> string
-  fn GetAsync(url: any, nocache: bool = default, headers: any) -> string
+  fn GetAsync(url: any, nocache: bool = default, headers: any) -> string yields
   fn GetSecret(key: string) -> Secret
   fn JSONDecode(input: string) -> any
   fn JSONEncode(input: any) -> string
-  fn PostAsync(url: any, data: string, content_type: Enum.HttpContentType = default, compress: bool = default, headers: any) -> string
-  fn RequestAccessTokenScopesAsync(requiredScopes: any) -> Secret
-  fn RequestAsync(requestOptions: any) -> any
+  fn PostAsync(url: any, data: string, content_type: Enum.HttpContentType = default, compress: bool = default, headers: any) -> string yields
+  fn RequestAccessTokenScopesAsync(requiredScopes: any) -> Secret yields
+  fn RequestAsync(requestOptions: any) -> any yields
   fn UrlEncode(input: string) -> string
   prop HttpEnabled: bool readonly
 class Humanoid Instance creatable
@@ -2353,9 +2353,9 @@ class Humanoid Instance creatable
   event Swimming(speed: number)
   event Touched(touchingPart: BasePart, humanoidPart: BasePart)
   fn AddAccessory(accessory: Instance) -> ()
-  fn ApplyAvatarRulesAsync(avatarRules: any) -> ()
-  fn ApplyDescriptionAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> ()
-  fn ApplyDescriptionResetAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> ()
+  fn ApplyAvatarRulesAsync(avatarRules: any) -> () yields
+  fn ApplyDescriptionAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> () yields
+  fn ApplyDescriptionResetAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> () yields
   fn BuildRigFromAttachments() -> ()
   fn ChangeState(state: Enum.HumanoidStateType = default) -> ()
   fn EquipTool(tool: Instance) -> ()
@@ -2370,7 +2370,7 @@ class Humanoid Instance creatable
   fn GetStateEnabled(state: Enum.HumanoidStateType) -> bool
   fn Move(moveDirection: Vector3, relativeToCamera: bool = default) -> ()
   fn MoveTo(location: Vector3, part: Instance = default) -> ()
-  fn PlayEmoteAsync(emoteName: string) -> bool
+  fn PlayEmoteAsync(emoteName: string) -> bool yields
   fn RemoveAccessories() -> ()
   fn ReplaceBodyPartR15(bodyPart: Enum.BodyPartR15, part: BasePart) -> bool
   fn SetStateEnabled(state: Enum.HumanoidStateType, enabled: bool) -> ()
@@ -2709,12 +2709,12 @@ class InputObject Instance
   prop UserInputType: Enum.UserInputType
 class InputReplayService Instance service
 class InsertService Instance service
-  fn CreateMeshPartAsync(meshId: any, collisionFidelity: Enum.CollisionFidelity, renderFidelity: Enum.RenderFidelity) -> MeshPart?
-  fn GetFreeDecalsAsync(searchText: string, pageNum: int) -> any
-  fn GetFreeModelsAsync(searchText: string, pageNum: int) -> any
-  fn GetLatestAssetVersionAsync(assetId: int) -> int
-  fn LoadAsset(assetId: int) -> Instance?
-  fn LoadAssetVersion(assetVersionId: int) -> Instance?
+  fn CreateMeshPartAsync(meshId: any, collisionFidelity: Enum.CollisionFidelity, renderFidelity: Enum.RenderFidelity) -> MeshPart? yields
+  fn GetFreeDecalsAsync(searchText: string, pageNum: int) -> any yields
+  fn GetFreeModelsAsync(searchText: string, pageNum: int) -> any yields
+  fn GetLatestAssetVersionAsync(assetId: int) -> int yields
+  fn LoadAsset(assetId: int) -> Instance? yields
+  fn LoadAssetVersion(assetVersionId: int) -> Instance? yields
 class Instance Object
   event AncestryChanged(child: Instance, parent: Instance)
   event AttributeChanged(attribute: string)
@@ -2753,7 +2753,7 @@ class Instance Object
   fn RemoveTag(tag: string) -> ()
   fn ResetPropertyToDefault(property: string) -> ()
   fn SetAttribute(attribute: string, value: any) -> ()
-  fn WaitForChild(childName: string, timeOut: number) -> Instance?
+  fn WaitForChild(childName: string, timeOut: number) -> Instance? yields
   prop Archivable: bool
   prop Capabilities: SecurityCapabilities
   prop Name: string
@@ -2811,12 +2811,12 @@ class KeyframeSequence AnimationClip creatable
   fn GetKeyframes() -> [Keyframe]
   fn RemoveKeyframe(keyframe: Instance) -> ()
 class KeyframeSequenceProvider Instance service
-  fn GetAnimationsAsync(userId: User) -> Instance?
-  fn GetKeyframeSequenceAsync(assetId: any) -> Instance?
+  fn GetAnimationsAsync(userId: User) -> Instance? yields
+  fn GetKeyframeSequenceAsync(assetId: any) -> Instance? yields
   fn RegisterActiveKeyframeSequence(keyframeSequence: Instance) -> any
   fn RegisterKeyframeSequence(keyframeSequence: Instance) -> any
 class LanguageService Instance service
-  fn GetCapabilitiesUsedInPackageAsync(instances: any) -> any
+  fn GetCapabilitiesUsedInPackageAsync(instances: any) -> any yields
 class LayerCollector GuiBase2d
   fn GetGuiObjectsAtPosition(x: int, y: int) -> any
   prop Enabled: bool
@@ -2886,10 +2886,10 @@ class LinkedInstanceService Instance service
   fn GetLinkedInstances(source: Content, options: any = default) -> any
   fn GetOverrides(scopeRoot: Instance) -> DataModelDiff?
   fn IsLinked(instance: Instance) -> bool
-  fn RevertAttributeOverridesAsync(scopeRoot: Instance, identities: any, attributeNames: any) -> ()
-  fn RevertInstanceOverridesAsync(scopeRoot: Instance, identities: any) -> ()
-  fn RevertPackageOverridesAsync(packageRoots: any) -> ()
-  fn RevertPropertyOverridesAsync(scopeRoot: Instance, identities: any, propertyNames: any) -> ()
+  fn RevertAttributeOverridesAsync(scopeRoot: Instance, identities: any, attributeNames: any) -> () yields
+  fn RevertInstanceOverridesAsync(scopeRoot: Instance, identities: any) -> () yields
+  fn RevertPackageOverridesAsync(packageRoots: any) -> () yields
+  fn RevertPropertyOverridesAsync(scopeRoot: Instance, identities: any, propertyNames: any) -> () yields
   fn Unlink(root: Instance) -> ()
 class LinkingService Instance service
 class LiveScriptingService Instance service
@@ -2904,10 +2904,10 @@ class LocalScript Script creatable
 class LocalStorageService Instance service
 class LocalizationService Instance service
   fn GetCorescriptLocalizations() -> [Instance]
-  fn GetCountryRegionForPlayerAsync(player: Instance) -> string
+  fn GetCountryRegionForPlayerAsync(player: Instance) -> string yields
   fn GetTableEntries(instance: Instance = default) -> any
-  fn GetTranslatorForLocaleAsync(locale: string) -> Instance?
-  fn GetTranslatorForPlayerAsync(player: Instance) -> Instance?
+  fn GetTranslatorForLocaleAsync(locale: string) -> Instance? yields
+  fn GetTranslatorForPlayerAsync(player: Instance) -> Instance? yields
   prop RobloxLocaleId: string readonly
   prop SystemLocaleId: string readonly
 class LocalizationTable Instance creatable
@@ -2932,7 +2932,7 @@ class LogService Instance service
   fn ClearOutput() -> ()
   fn Error(message: string, context: any = default) -> ()
   fn GetLogHistory() -> any
-  fn GetLogHistoryAsync(user: User) -> any
+  fn GetLogHistoryAsync(user: User) -> any yields
   fn GetLogger(name: string) -> Logger?
   fn Info(message: string, context: any = default) -> ()
   fn Log(messageType: Enum.MessageType, message: string, context: any = default) -> ()
@@ -2957,12 +2957,12 @@ class LuauExpressionService Instance service
 class LuauScriptAnalyzerService Instance service
 class MLModelDeliveryService Instance service
 class MLService Instance service
-  fn CreateSessionAsync(assetId: string) -> MLSession?
+  fn CreateSessionAsync(assetId: string) -> MLSession? yields
   fn IsPostProcessReady() -> bool
-  fn LoadPostProcessModelAsync(assetId: int) -> ()
+  fn LoadPostProcessModelAsync(assetId: int) -> () yields
   fn SetPostProcessEnabled(enabled: bool) -> ()
 class MLSession Object
-  fn ForwardAsync(data: any) -> any
+  fn ForwardAsync(data: any) -> any yields
 class MakeupDescription Instance creatable
   fn GetAppliedInstance() -> Instance?
   prop AssetId: int
@@ -2989,19 +2989,19 @@ class MarketplaceService Instance service
   event PromptRobloxSubscriptionPurchaseFinished(user: Player, didTryPurchasing: bool)
   event PromptSubscriptionPurchaseFinished(user: Player, subscriptionId: string, didTryPurchasing: bool)
   fn BindReceiptHandler(transactionType: Enum.ReceiptType, handler: any, filter: any) -> RBXScriptConnection
-  fn CanUsersTransferRobuxAsync(sender: Player, receiverUser: User) -> Enum.RobuxTransferEligibility
-  fn GetDeveloperProductsAsync() -> Instance?
-  fn GetPassOwnershipAsync(user: Player, gamePassId: int) -> any
-  fn GetProductInfoAsync(assetId: int, infoType: Enum.InfoType = default) -> any
-  fn GetRobloxSubscriptionDetailsAsync(user: Player) -> any
-  fn GetSubscriptionProductInfoAsync(subscriptionId: string) -> any
-  fn GetUserSubscriptionDetailsAsync(user: Player, subscriptionId: string) -> any
-  fn GetUserSubscriptionPaymentHistoryAsync(user: Player, subscriptionId: string) -> any
-  fn GetUserSubscriptionStatusAsync(user: Player, subscriptionId: string) -> any
-  fn GetUsersPriceLevelsAsync(userIds: [number]) -> any
+  fn CanUsersTransferRobuxAsync(sender: Player, receiverUser: User) -> Enum.RobuxTransferEligibility yields
+  fn GetDeveloperProductsAsync() -> Instance? yields
+  fn GetPassOwnershipAsync(user: Player, gamePassId: int) -> any yields
+  fn GetProductInfoAsync(assetId: int, infoType: Enum.InfoType = default) -> any yields
+  fn GetRobloxSubscriptionDetailsAsync(user: Player) -> any yields
+  fn GetSubscriptionProductInfoAsync(subscriptionId: string) -> any yields
+  fn GetUserSubscriptionDetailsAsync(user: Player, subscriptionId: string) -> any yields
+  fn GetUserSubscriptionPaymentHistoryAsync(user: Player, subscriptionId: string) -> any yields
+  fn GetUserSubscriptionStatusAsync(user: Player, subscriptionId: string) -> any yields
+  fn GetUsersPriceLevelsAsync(userIds: [number]) -> any yields
   fn OpenShop(player: Player) -> ()
-  fn PlayerOwnsAssetAsync(player: Instance, assetId: int) -> bool
-  fn PlayerOwnsBundleAsync(player: Player, bundleId: int) -> bool
+  fn PlayerOwnsAssetAsync(player: Instance, assetId: int) -> bool yields
+  fn PlayerOwnsBundleAsync(player: Player, bundleId: int) -> bool yields
   fn PromptBulkPurchase(player: Player, lineItems: any, options: any) -> ()
   fn PromptBundlePurchase(player: Instance, bundleId: int) -> ()
   fn PromptCancelSubscription(user: Player, subscriptionId: string) -> ()
@@ -3009,12 +3009,12 @@ class MarketplaceService Instance service
   fn PromptProductPurchase(player: Instance, productId: int, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
   fn PromptPurchase(player: Instance, assetId: int, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
   fn PromptRobloxSubscriptionPurchase(user: Player) -> ()
-  fn PromptRobuxTransferAsync(sender: Player, receiverUserId: int, amount: int) -> string
+  fn PromptRobuxTransferAsync(sender: Player, receiverUserId: int, amount: int) -> string yields
   fn PromptSubscriptionPurchase(user: Player, subscriptionId: string) -> ()
   fn PromptVIPServerPurchase(player: Player) -> ()
-  fn RankProductsAsync(productIdentifiers: any) -> any
-  fn RecommendTopProductsAsync(infoTypes: [Enum.InfoType]) -> any
-  fn UserOwnsGamePassAsync(userId: User, gamePassId: int) -> bool
+  fn RankProductsAsync(productIdentifiers: any) -> any yields
+  fn RecommendTopProductsAsync(infoTypes: [Enum.InfoType]) -> any yields
+  fn UserOwnsGamePassAsync(userId: User, gamePassId: int) -> bool yields
 class MatchmakingService Instance service
   fn GetServerAttribute(name: string) -> any
   fn InitializeServerAttributesForStudio(serverAttributes: any) -> any
@@ -3047,32 +3047,32 @@ class MaterialVariant Instance creatable
 class MemStorageConnection Instance
 class MemStorageService Instance service
 class MemoryStoreDistributedCounter Instance
-  fn GetAsync() -> int
-  fn IncrementAsync(delta: int, expiration: int) -> int
+  fn GetAsync() -> int yields
+  fn IncrementAsync(delta: int, expiration: int) -> int yields
 class MemoryStoreHashMap Instance
-  fn GetAsync(key: string) -> any
-  fn ListItemsAsync(count: int) -> MemoryStoreHashMapPages?
-  fn RemoveAsync(key: string) -> ()
-  fn SetAsync(key: string, value: any, expiration: int) -> bool
-  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> any
+  fn GetAsync(key: string) -> any yields
+  fn ListItemsAsync(count: int) -> MemoryStoreHashMapPages? yields
+  fn RemoveAsync(key: string) -> () yields
+  fn SetAsync(key: string, value: any, expiration: int) -> bool yields
+  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> any yields
 class MemoryStoreHashMapPages Pages
 class MemoryStoreQueue Instance
-  fn AddAsync(value: any, expiration: int, priority: number = default) -> ()
-  fn GetSizeAsync(excludeInvisible: bool = default) -> int
-  fn ReadAsync(count: int, allOrNothing: bool = default, waitTimeout: number = default) -> any
-  fn RemoveAsync(id: string) -> ()
+  fn AddAsync(value: any, expiration: int, priority: number = default) -> () yields
+  fn GetSizeAsync(excludeInvisible: bool = default) -> int yields
+  fn ReadAsync(count: int, allOrNothing: bool = default, waitTimeout: number = default) -> any yields
+  fn RemoveAsync(id: string) -> () yields
 class MemoryStoreService Instance service
   fn GetDistributedCounter(name: string) -> MemoryStoreDistributedCounter?
   fn GetHashMap(name: string) -> MemoryStoreHashMap?
   fn GetQueue(name: string, invisibilityTimeout: int = default) -> MemoryStoreQueue?
   fn GetSortedMap(name: string) -> MemoryStoreSortedMap?
 class MemoryStoreSortedMap Instance
-  fn GetAsync(key: string) -> any
-  fn GetRangeAsync(direction: Enum.SortDirection, count: int, exclusiveLowerBound: any, exclusiveUpperBound: any) -> any
-  fn GetSizeAsync() -> int
-  fn RemoveAsync(key: string) -> ()
-  fn SetAsync(key: string, value: any, expiration: int, sortKey: any) -> bool
-  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> any
+  fn GetAsync(key: string) -> any yields
+  fn GetRangeAsync(direction: Enum.SortDirection, count: int, exclusiveLowerBound: any, exclusiveUpperBound: any) -> any yields
+  fn GetSizeAsync() -> int yields
+  fn RemoveAsync(key: string) -> () yields
+  fn SetAsync(key: string, value: any, expiration: int, sortKey: any) -> bool yields
+  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> any yields
 class MeshContentProvider CacheableContentProvider service
 class MeshImportData BaseImportData
   prop Anchored: bool
@@ -3098,7 +3098,7 @@ class MeshImportData BaseImportData
   prop VersionedAssetId: int
 class MeshPart TriangleMeshPart creatable
   fn ApplyMesh(meshPart: Instance) -> ()
-  fn GetSurfaceSlotsAsync() -> any
+  fn GetSurfaceSlotsAsync() -> any yields
   prop DoubleSided: bool
   prop HasSkinnedMesh: bool readonly
   prop MeshContent: Content readonly
@@ -3111,8 +3111,8 @@ class Message Instance creatable deprecated
 class MessageBusConnection Instance
 class MessageBusService Instance service
 class MessagingService Instance service
-  fn PublishAsync(topic: string, message: any) -> ()
-  fn SubscribeAsync(topic: string, callback: any) -> RBXScriptConnection
+  fn PublishAsync(topic: string, message: any) -> () yields
+  fn SubscribeAsync(topic: string, callback: any) -> RBXScriptConnection yields
 class MetaBreakpoint Instance
 class MetaBreakpointContext Instance
 class MetaBreakpointManager Instance service
@@ -3140,9 +3140,9 @@ class ModelInfoService Instance service
 class ModerationService Instance service
   fn BindReviewableContentEventProcessor(priority: int, callback: any) -> RBXScriptConnection
   fn BindViolationProcessor(priority: int, callback: any) -> RBXScriptConnection
-  fn CreateReviewableContentAsync(config: any) -> string
+  fn CreateReviewableContentAsync(config: any) -> string yields
   fn CreateReviewableContentKey(content: Content) -> string
-  fn InternalRequestReviewableContentReviewAsync(config: any) -> ()
+  fn InternalRequestReviewableContentReviewAsync(config: any) -> () yields
   fn MockViolationCallbackAsync(report: any) -> ()
 class ModuleScript LuaSourceContainer creatable
   prop Source: any
@@ -3230,7 +3230,7 @@ class OpenCloudApiV1 Instance deprecated
 class OpenCloudService Instance service deprecated
 class OperationGraph Instance creatable
 class OrderedDataStore GlobalDataStore
-  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: any, maxValue: any) -> DataStorePages?
+  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: any, maxValue: any) -> DataStorePages? yields
 class OutfitPages Pages
 class OutputLink Object
 class PVAdornment GuiBase3d
@@ -3248,7 +3248,7 @@ class PackageService Instance service
 class PackageUIService Instance service
 class Packages Instance service
 class Pages Instance
-  fn AdvanceToNextPageAsync() -> ()
+  fn AdvanceToNextPageAsync() -> () yields
   fn GetCurrentPage() -> any
   prop IsFinished: bool readonly
 class Pants Clothing creatable
@@ -3396,8 +3396,8 @@ class PatchMapping Instance
 class Path Instance
   event Blocked(blockedWaypointIdx: int)
   event Unblocked(unblockedWaypointIdx: int)
-  fn CheckOcclusionAsync(start: int) -> int
-  fn ComputeAsync(start: Vector3, finish: Vector3) -> ()
+  fn CheckOcclusionAsync(start: int) -> int yields
+  fn ComputeAsync(start: Vector3, finish: Vector3) -> () yields
   fn GetWaypoints() -> any
   prop Status: Enum.PathStatus readonly
 class Path2D GuiBase creatable
@@ -3431,7 +3431,7 @@ class PathfindingModifier Instance creatable
   prop PassThrough: bool
 class PathfindingService Instance service
   fn CreatePath(agentParameters: any = default) -> Path?
-  fn FindPathAsync(start: Vector3, finish: Vector3) -> Path?
+  fn FindPathAsync(start: Vector3, finish: Vector3) -> Path? yields
 class PausedState Instance
 class PausedStateBreakpoint PausedState
 class PausedStateException PausedState
@@ -3662,25 +3662,25 @@ class Player Instance creatable
   fn ClearCharacterAppearance() -> ()
   fn DistanceFromCharacter(point: Vector3) -> number
   fn GetCameraState() -> any
-  fn GetFriendsInServerAsync() -> [Player]
-  fn GetFriendsInUniverseAsync() -> any
-  fn GetFriendsOnlineAsync(maxFriends: int = default) -> any
-  fn GetFriendsWhoPlayedAsync() -> any
+  fn GetFriendsInServerAsync() -> [Player] yields
+  fn GetFriendsInUniverseAsync() -> any yields
+  fn GetFriendsOnlineAsync(maxFriends: int = default) -> any yields
+  fn GetFriendsWhoPlayedAsync() -> any yields
   fn GetJoinData() -> any
   fn GetMouse() -> Mouse?
   fn GetNetworkPing() -> number
   fn HasAppearanceLoaded() -> bool
-  fn IsFriendsWithAsync(userId: User) -> bool
-  fn IsInGroupAsync(groupId: int) -> bool
+  fn IsFriendsWithAsync(userId: User) -> bool yields
+  fn IsInGroupAsync(groupId: int) -> bool yields
   fn IsVerified(level: Enum.VerifiedLevel = default) -> bool
   fn Kick(message: string = default) -> ()
-  fn LoadCharacterAsync() -> ()
-  fn LoadCharacterWithAvatarRulesAsync(avatarRules: any) -> ()
-  fn LoadCharacterWithHumanoidDescriptionAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> ()
+  fn LoadCharacterAsync() -> () yields
+  fn LoadCharacterWithAvatarRulesAsync(avatarRules: any) -> () yields
+  fn LoadCharacterWithHumanoidDescriptionAsync(humanoidDescription: HumanoidDescription, assetTypeVerification: Enum.AssetTypeVerification = default) -> () yields
   fn Move(walkDirection: Vector3, relativeToCamera: bool = default) -> ()
   fn PromptAgeCheck() -> ()
   fn RemoveReplicationFocus(part: BasePart) -> ()
-  fn RequestStreamAroundAsync(position: Vector3, timeOut: number = default) -> ()
+  fn RequestStreamAroundAsync(position: Vector3, timeOut: number = default) -> () yields
   prop AccountAge: int readonly
   prop AgeChecked: Enum.AgeCheckStatus readonly
   prop AutoJumpEnabled: bool
@@ -3743,22 +3743,22 @@ class Players Instance service
   event PlayerMembershipChanged(player: Player)
   event PlayerRemoving(player: Player, reason: Enum.PlayerExitReason)
   event UserSubscriptionStatusChanged(user: Player, subscriptionId: string)
-  fn BanAsync(config: any) -> ()
-  fn CreateHumanoidModelFromDescriptionAsync(description: HumanoidDescription, rigType: Enum.HumanoidRigType, assetTypeVerification: Enum.AssetTypeVerification = default) -> Model?
-  fn CreateHumanoidModelFromUserIdAsync(userId: User) -> Model?
-  fn GetBanHistoryAsync(userId: User) -> BanHistoryPages?
-  fn GetCharacterAppearanceInfoAsync(userId: User) -> any
-  fn GetFriendsAsync(userId: User) -> FriendPages?
-  fn GetHumanoidDescriptionFromOutfitIdAsync(outfitId: int) -> HumanoidDescription?
-  fn GetHumanoidDescriptionFromUserIdAsync(userId: User) -> HumanoidDescription?
-  fn GetNameFromUserIdAsync(userId: User) -> string
+  fn BanAsync(config: any) -> () yields
+  fn CreateHumanoidModelFromDescriptionAsync(description: HumanoidDescription, rigType: Enum.HumanoidRigType, assetTypeVerification: Enum.AssetTypeVerification = default) -> Model? yields
+  fn CreateHumanoidModelFromUserIdAsync(userId: User) -> Model? yields
+  fn GetBanHistoryAsync(userId: User) -> BanHistoryPages? yields
+  fn GetCharacterAppearanceInfoAsync(userId: User) -> any yields
+  fn GetFriendsAsync(userId: User) -> FriendPages? yields
+  fn GetHumanoidDescriptionFromOutfitIdAsync(outfitId: int) -> HumanoidDescription? yields
+  fn GetHumanoidDescriptionFromUserIdAsync(userId: User) -> HumanoidDescription? yields
+  fn GetNameFromUserIdAsync(userId: User) -> string yields
   fn GetPlayerByUserId(userId: User) -> Player?
   fn GetPlayerFromCharacter(character: Model) -> Player?
   fn GetPlayers() -> [Player]
-  fn GetProfileConfigurationFromUserIdAsync(userId: User) -> any
-  fn GetUserIdFromNameAsync(userName: string) -> int
-  fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> any
-  fn UnbanAsync(config: any) -> ()
+  fn GetProfileConfigurationFromUserIdAsync(userId: User) -> any yields
+  fn GetUserIdFromNameAsync(userName: string) -> int yields
+  fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> any yields
+  fn UnbanAsync(config: any) -> () yields
   prop BanningEnabled: bool
   prop BubbleChat: bool readonly
   prop CharacterAutoLoads: bool
@@ -3807,8 +3807,8 @@ class PointLight Light creatable
 class PointsService Instance service deprecated
   event PointsAwarded(userId: int, pointsAwarded: int, userBalanceInGame: int, userTotalBalance: int)
 class PolicyService Instance service
-  fn CanViewBrandProjectAsync(player: Player, brandProjectId: string) -> bool
-  fn GetPolicyInfoForPlayerAsync(player: Instance) -> any
+  fn CanViewBrandProjectAsync(player: Player, brandProjectId: string) -> bool yields
+  fn GetPolicyInfoForPlayerAsync(player: Instance) -> any yields
 class PopLatencyService Instance service
 class Pose PoseBase creatable
   fn AddSubPose(pose: Instance) -> ()
@@ -3826,7 +3826,7 @@ class PrismaticConstraint SlidingBallConstraint creatable
 class ProceduralBehaviorSchedulerService Instance service
 class ProceduralModel Model creatable
   fn ForceGeneration() -> bool
-  fn WaitForGenerationAsync() -> bool
+  fn WaitForGenerationAsync() -> bool yields
   prop GenerationError: string readonly
   prop Generator: ModuleScript?
   prop Size: Vector3
@@ -3903,7 +3903,7 @@ class RealtimeMedia Instance creatable
   event Disconnected(expected: bool, reason: string)
   event OnMessage(message: string, binary: bool)
   event WiringChanged(connected: bool, pin: string, wire: Wire, instance: Instance)
-  fn ConnectAsync(serverUrl: string, connectParams: any = default) -> bool
+  fn ConnectAsync(serverUrl: string, connectParams: any = default) -> bool yields
   fn Disconnect() -> ()
   fn GetConnectedWires(pin: string) -> any
   fn GetInputPins() -> any
@@ -3914,14 +3914,14 @@ class RealtimeMedia Instance creatable
   prop IsConnectionWeak: bool readonly
 class RecommendationPages Pages
 class RecommendationService Instance service
-  fn GenerateItemListAsync(generateRecommendationItemListRequest: any) -> RecommendationPages?
-  fn GetRecommendationItemAsync(itemId: string) -> any
+  fn GenerateItemListAsync(generateRecommendationItemListRequest: any) -> RecommendationPages? yields
+  fn GetRecommendationItemAsync(itemId: string) -> any yields
   fn LogActionEvent(actionType: Enum.RecommendationActionType, itemId: string, tracingId: string, actionEventDetails: any = default) -> ()
   fn LogImpressionEvent(impressionType: Enum.RecommendationImpressionType, itemId: string, tracingId: string, impressionEventDetails: any = default) -> ()
   fn LogPreferenceEvent(preferenceType: Enum.RecommendationPreferenceType, targetType: Enum.RecommendationPreferenceTargetType, targetId: string, tracingId: string = default, itemId: string = default) -> ()
-  fn RegisterItemAsync(player: Player, registerRecommendationItemsRequest: any) -> any
-  fn RemoveItemAsync(itemId: string) -> ()
-  fn UpdateItemAsync(updateRecommendationItemRequest: any) -> ()
+  fn RegisterItemAsync(player: Player, registerRecommendationItemsRequest: any) -> any yields
+  fn RemoveItemAsync(itemId: string) -> () yields
+  fn UpdateItemAsync(updateRecommendationItemRequest: any) -> () yields
 class ReflectionMetadata Instance creatable
 class ReflectionMetadataCallbacks Instance creatable
 class ReflectionMetadataClass ReflectionMetadataItem creatable
@@ -3978,8 +3978,8 @@ class RemoteEvent BaseRemoteEvent creatable
 class RemoteFunction Instance creatable
   callback OnClientInvoke(arguments: any) -> any
   callback OnServerInvoke(player: Player, arguments: any) -> any
-  fn InvokeClient(player: Player, arguments: any) -> any
-  fn InvokeServer(arguments: any) -> any
+  fn InvokeClient(player: Player, arguments: any) -> any yields
+  fn InvokeServer(arguments: any) -> any yields
 class RenderSettings Instance service
 class RenderingTest Instance creatable
   event TestFramesCountdownAboutToStart()
@@ -4129,13 +4129,13 @@ class RuntimeContentService Instance service
 class RuntimeScriptService Instance service
 class SafetyService Instance service
 class SceneAnalysisService Instance service
-  fn GetAnimationMemoryAsync() -> any
-  fn GetAudioMemoryAsync() -> any
-  fn GetCollisionGeometryMemoryAsync() -> any
-  fn GetInstanceCompositionAsync() -> any
-  fn GetScriptMemoryAsync() -> any
-  fn GetTriangleCompositionAsync() -> any
-  fn GetUnparentedInstancesAsync() -> any
+  fn GetAnimationMemoryAsync() -> any yields
+  fn GetAudioMemoryAsync() -> any yields
+  fn GetCollisionGeometryMemoryAsync() -> any yields
+  fn GetInstanceCompositionAsync() -> any yields
+  fn GetScriptMemoryAsync() -> any yields
+  fn GetTriangleCompositionAsync() -> any yields
+  fn GetUnparentedInstancesAsync() -> any yields
 class SceneSnapshot Object
 class ScreenGui LayerCollector creatable
   prop ClipToDeviceSafeArea: bool
@@ -4247,9 +4247,9 @@ class SensorBase Instance
   event OnSensorOutputChanged()
   prop UpdateType: Enum.SensorUpdateType
 class SerializationService Instance service
-  fn DeserializeInstancesAsync(buffer: any) -> [Instance]
+  fn DeserializeInstancesAsync(buffer: any) -> [Instance] yields
   fn DeserializeValue(buffer: any, format: Enum.SerializationFormat = default) -> any
-  fn SerializeInstancesAsync(inputInstances: [Instance]) -> any
+  fn SerializeInstancesAsync(inputInstances: [Instance]) -> any yields
   fn SerializeValue(value: any, format: Enum.SerializationFormat = default) -> any
 class ServerReplicator NetworkReplicator
 class ServerScriptService Instance service
@@ -4346,18 +4346,18 @@ class Snap JointInstance creatable deprecated
 class SocialService Instance service
   event GameInvitePromptClosed(player: Instance, recipientIds: any)
   event ShareSheetClosed(player: Player)
-  fn CanSendGameInviteAsync(player: Instance, recipientId: User = default) -> bool
-  fn GetEventRsvpStatusAsync(eventId: string) -> Enum.RsvpStatus
-  fn GetExperienceEventAsync(eventId: string) -> any
-  fn GetPartyAsync(partyId: string) -> any
+  fn CanSendGameInviteAsync(player: Instance, recipientId: User = default) -> bool yields
+  fn GetEventRsvpStatusAsync(eventId: string) -> Enum.RsvpStatus yields
+  fn GetExperienceEventAsync(eventId: string) -> any yields
+  fn GetPartyAsync(partyId: string) -> any yields
   fn GetPlayersByPartyId(partyId: string) -> [Player]
-  fn GetUpcomingExperienceEventsAsync() -> any
+  fn GetUpcomingExperienceEventsAsync() -> any yields
   fn HideSelfView() -> ()
-  fn PromptFeedbackSubmissionAsync(options: any) -> ()
+  fn PromptFeedbackSubmissionAsync(options: any) -> () yields
   fn PromptGameInvite(player: Instance, experienceInviteOptions: Instance = default) -> ()
-  fn PromptLinkSharingAsync(player: Player, options: any = default) -> any
-  fn PromptRateExperienceAsync() -> Enum.ExperienceRatingResult
-  fn PromptRsvpToEventAsync(eventId: string) -> Enum.RsvpStatus
+  fn PromptLinkSharingAsync(player: Player, options: any = default) -> any yields
+  fn PromptRateExperienceAsync() -> Enum.ExperienceRatingResult yields
+  fn PromptRsvpToEventAsync(eventId: string) -> Enum.RsvpStatus yields
   fn ShowSelfView(selfViewPosition: Enum.SelfViewPosition = default) -> ()
 class SolidModelContentProvider CacheableContentProvider service
 class Sound Instance creatable
@@ -4459,15 +4459,15 @@ class StackFrame Instance
 class StandalonePluginScripts Instance creatable
 class StandardPages Pages
 class StandardQueue Instance
-  fn BatchCommitAsync(group: string, messageIds: any) -> ()
-  fn PublishAsync(messageValue: any, messageKey: string = default) -> ()
-  fn SubscribeAsync(group: string, callback: any) -> RBXScriptConnection
+  fn BatchCommitAsync(group: string, messageIds: any) -> () yields
+  fn PublishAsync(messageValue: any, messageKey: string = default) -> () yields
+  fn SubscribeAsync(group: string, callback: any) -> RBXScriptConnection yields
 class StartPageService Instance service
 class StarterCharacterScripts StarterPlayerScripts
 class StarterGear Instance creatable
   prop Loaded: bool readonly
 class StarterGui BasePlayerGui service
-  fn GetCore(parameterName: string) -> any
+  fn GetCore(parameterName: string) -> any yields
   fn GetCoreGuiEnabled(coreGuiType: Enum.CoreGuiType) -> bool
   fn SetCore(parameterName: string, value: any) -> ()
   fn SetCoreGuiEnabled(coreGuiType: Enum.CoreGuiType, enabled: bool) -> ()
@@ -4565,8 +4565,8 @@ class StudioCaptureService Instance service
 class StudioData Instance service
 class StudioDeviceEmulatorService Instance service
 class StudioDeviceSimulatorService Instance service
-  fn GetSimulatorStateAsync(simulatorName: string) -> any
-  fn SetSimulatorControlAsync(simulatorName: string, controlId: string, value: any) -> ()
+  fn GetSimulatorStateAsync(simulatorName: string) -> any yields
+  fn SetSimulatorControlAsync(simulatorName: string, controlId: string, value: any) -> () yields
 class StudioObjectBase Instance
 class StudioPublishService Instance service
 class StudioScreenshotCapture Instance
@@ -4703,13 +4703,13 @@ class TeleportService Instance service
   event TeleportInitFailed(player: Instance, teleportResult: Enum.TeleportResult, errorMessage: string, placeId: int, teleportOptions: Instance)
   fn GetArrivingTeleportGui() -> Instance?
   fn GetLocalPlayerTeleportData() -> any
-  fn GetPlayerPlaceInstanceAsync(userId: User) -> any
+  fn GetPlayerPlaceInstanceAsync(userId: User) -> any yields
   fn GetTeleportSetting(setting: string) -> any
-  fn PromptExperienceDetailsAsync(player: Player, universeId: int) -> Enum.PromptExperienceDetailsResult
+  fn PromptExperienceDetailsAsync(player: Player, universeId: int) -> Enum.PromptExperienceDetailsResult yields
   fn SetTeleportGui(gui: Instance) -> ()
   fn SetTeleportSetting(setting: string, value: any) -> ()
   fn Teleport(placeId: int, player: Instance = default, teleportData: any, customLoadingScreen: Instance = default) -> ()
-  fn TeleportAsync(placeId: int, players: [Player], teleportOptions: Instance = default) -> Instance?
+  fn TeleportAsync(placeId: int, players: [Player], teleportOptions: Instance = default) -> Instance? yields
 class TemporaryCageMeshProvider Instance service
 class TemporaryScriptService Instance service
 class Terrain BasePart
@@ -4783,10 +4783,10 @@ class TestCase Object
   prop TestName: string readonly
   prop TimeoutSec: number readonly
 class TestCoordinatorService Instance service
-  fn AwaitAllAsync(pendingIds: any) -> any
-  fn AwaitAnyAsync(pendingIds: any) -> any
-  fn AwaitSignalAsync(topic: string) -> any
-  fn BarrierAsync(name: string, participantIds: any) -> ()
+  fn AwaitAllAsync(pendingIds: any) -> any yields
+  fn AwaitAnyAsync(pendingIds: any) -> any yields
+  fn AwaitSignalAsync(topic: string) -> any yields
+  fn BarrierAsync(name: string, participantIds: any) -> () yields
   fn Participant(id: string) -> ParticipantHandle?
   fn Signal(topic: string, payload: any = default) -> ()
 class TestExecutionContext Object
@@ -4824,35 +4824,35 @@ class TestService Instance service
   event ServerCollectConditionalResult(condition: bool, text: string, script: Instance, line: int)
   event ServerCollectResult(text: string, script: Instance, line: int)
   event TestRegistryChanged()
-  fn CaptureScreenshotAsync(artifactName: string = default, options: any = default) -> any
+  fn CaptureScreenshotAsync(artifactName: string = default, options: any = default) -> any yields
   fn Check(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
   fn Checkpoint(text: string, source: Instance = default, line: int = default) -> ()
   fn Done() -> ()
   fn Error(description: string, source: Instance = default, line: int = default) -> ()
   fn Fail(description: string, source: Instance = default, line: int = default) -> ()
-  fn FetchTestControlsAsync(category: string) -> any
+  fn FetchTestControlsAsync(category: string) -> any yields
   fn GetTestControlSchema(providerName: string) -> any
   fn GetTestControls(providerName: string) -> any
   fn ListTests() -> any
   fn Message(text: string, source: Instance = default, line: int = default) -> ()
   fn RegisterSuite(suiteName: string, options: any = default) -> TestSuite?
   fn RegisterTest(testName: string, callback: any, options: any = default) -> TestCase?
-  fn RequestValidationAsync(module: string, artifactName: string, options: any) -> any
+  fn RequestValidationAsync(module: string, artifactName: string, options: any) -> any yields
   fn Require(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
   fn ResetTestControl(providerName: string, controlName: string) -> ()
   fn ResetTestRegistry() -> ()
-  fn RunTestsAsync(filter: any = default) -> TestRunResult?
+  fn RunTestsAsync(filter: any = default) -> TestRunResult? yields
   fn ScopeTime() -> any
   fn SetTestControl(providerName: string, controlName: string, value: any) -> ()
   fn SignalProfilingCapture(target: string = default, options: any = default) -> ()
   fn SignalProfilingStart(target: string = default, options: any = default) -> ()
   fn SignalProfilingStop(target: string = default) -> ()
-  fn StartAudioCaptureAsync(artifactName: string = default, options: any = default) -> any
+  fn StartAudioCaptureAsync(artifactName: string = default, options: any = default) -> any yields
   fn StartTestSession() -> ()
-  fn StartVideoCaptureAsync(artifactName: string = default, options: any = default) -> any
-  fn StopAudioCaptureAsync() -> any
+  fn StartVideoCaptureAsync(artifactName: string = default, options: any = default) -> any yields
+  fn StopAudioCaptureAsync() -> any yields
   fn StopTestSession() -> ()
-  fn StopVideoCaptureAsync() -> any
+  fn StopVideoCaptureAsync() -> any yields
   fn TakeSnapshot(snapshotname: string, source: Instance = default) -> ()
   fn Warn(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
   fn getTestSessionProviderStats(providerName: string) -> any
@@ -4941,9 +4941,9 @@ class TextChannel Instance creatable
   callback OnIncomingMessage(message: TextChatMessage) -> any
   callback ShouldDeliverCallback(message: TextChatMessage, textSource: TextSource) -> any
   event MessageReceived(incomingMessage: TextChatMessage)
-  fn AddUserAsync(userId: User) -> any
+  fn AddUserAsync(userId: User) -> any yields
   fn DisplaySystemMessage(systemMessage: string, metadata: string = default) -> TextChatMessage?
-  fn SendAsync(message: string, metadata: string = default) -> TextChatMessage?
+  fn SendAsync(message: string, metadata: string = default) -> TextChatMessage? yields
   fn SetDirectChatRequester(requester: Player) -> ()
   prop AddPlayersOnJoin: bool
   prop DirectChatRequester: Player? readonly
@@ -4984,28 +4984,28 @@ class TextChatService Instance service
   event BubbleDisplayed(partOrCharacter: Instance, textChatMessage: TextChatMessage)
   event MessageReceived(textChatMessage: TextChatMessage)
   event SendingMessage(textChatMessage: TextChatMessage)
-  fn CanUserChatAsync(userId: User) -> bool
-  fn CanUsersChatAsync(userIdFrom: User, userIdTo: User) -> bool
-  fn CanUsersDirectChatAsync(requesterUserId: User, userIds: any) -> any
+  fn CanUserChatAsync(userId: User) -> bool yields
+  fn CanUsersChatAsync(userIdFrom: User, userIdTo: User) -> bool yields
+  fn CanUsersDirectChatAsync(requesterUserId: User, userIds: any) -> any yields
   fn DisplayBubble(partOrCharacter: Instance, message: string) -> ()
-  fn GetChatGroupsAsync(players: [Instance]) -> any
+  fn GetChatGroupsAsync(players: [Instance]) -> any yields
   prop ChatTranslationEnabled: bool
   prop ChatVersion: Enum.ChatVersion readonly
   prop CreateDefaultCommands: bool
   prop CreateDefaultTextChannels: bool
 class TextDocument Instance creatable
-  fn ReadAsync() -> string
+  fn ReadAsync() -> string yields
   prop TextContent: Content
 class TextFilterResult Instance
-  fn GetNonChatStringForBroadcastAsync() -> string
-  fn GetNonChatStringForUserAsync(toUserId: int) -> string
+  fn GetNonChatStringForBroadcastAsync() -> string yields
+  fn GetNonChatStringForUserAsync(toUserId: int) -> string yields
 class TextFilterTranslatedResult Instance
   fn GetTranslationForLocale(locale: string) -> TextFilterResult?
   fn GetTranslations() -> any
   prop SourceLanguage: string readonly
   prop SourceText: TextFilterResult? readonly
 class TextGenerator Instance creatable
-  fn GenerateTextAsync(request: any) -> any
+  fn GenerateTextAsync(request: any) -> any yields
   prop Seed: int
   prop SystemPrompt: string
   prop Temperature: number
@@ -5035,12 +5035,12 @@ class TextLabel GuiLabel creatable
   prop TextXAlignment: Enum.TextXAlignment
   prop TextYAlignment: Enum.TextYAlignment
 class TextService Instance service
-  fn FilterAndTranslateStringAsync(stringToFilter: string, fromUserId: int, targetLocales: any, textContext: Enum.TextFilterContext = default) -> TextFilterTranslatedResult?
-  fn FilterStringAsync(stringToFilter: string, fromUserId: int, textContext: Enum.TextFilterContext = default) -> TextFilterResult?
-  fn GetFamilyInfoAsync(assetId: any) -> any
-  fn GetTextBoundsAsync(params: GetTextBoundsParams) -> Vector2
+  fn FilterAndTranslateStringAsync(stringToFilter: string, fromUserId: int, targetLocales: any, textContext: Enum.TextFilterContext = default) -> TextFilterTranslatedResult? yields
+  fn FilterStringAsync(stringToFilter: string, fromUserId: int, textContext: Enum.TextFilterContext = default) -> TextFilterResult? yields
+  fn GetFamilyInfoAsync(assetId: any) -> any yields
+  fn GetTextBoundsAsync(params: GetTextBoundsParams) -> Vector2 yields
   fn GetTextSize(string: string, fontSize: int, font: Enum.Font, frameSize: Vector2) -> Vector2
-  fn GetTextSizeOffsetAsync(fontSize: int, font: Font) -> number
+  fn GetTextSizeOffsetAsync(fontSize: int, font: Font) -> number yields
 class TextSource Instance
   prop CanSend: bool
   prop UserId: int readonly
@@ -5396,8 +5396,8 @@ class UserInputService Instance service
   prop TouchEnabled: bool readonly
   prop VREnabled: bool readonly
 class UserService Instance service
-  fn GetUserFromGlobalUserIdAsync(userId: int) -> User
-  fn GetUserInfosByUserIdsAsync(userIds: any) -> any
+  fn GetUserFromGlobalUserIdAsync(userId: int) -> User yields
+  fn GetUserInfosByUserIdsAsync(userIds: any) -> any yields
 class UserSettings GenericSettings
   fn IsUserFeatureEnabled(name: string) -> bool
   fn Reset() -> ()
@@ -5470,7 +5470,7 @@ class VideoCapture Capture
   prop TimeLength: number readonly
 class VideoCaptureService Instance service
   fn ClearMockInput() -> ()
-  fn SetMockInputAsync(videoContent: Content) -> any
+  fn SetMockInputAsync(videoContent: Content) -> any yields
 class VideoDeviceInput Instance creatable
   prop Active: bool
   prop CameraId: string
@@ -5520,7 +5520,7 @@ class VideoPlayer Instance creatable
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
-  fn LoadAsync() -> Enum.AssetFetchStatus
+  fn LoadAsync() -> Enum.AssetFetchStatus yields
   fn Pause() -> ()
   fn Play() -> ()
   fn Unload() -> ()
@@ -5537,12 +5537,12 @@ class VideoPlayer Instance creatable
   prop VideoContent: Content
   prop Volume: number
 class VideoSampler Object
-  fn GetSamplesAtTimesAsync(times: [number]) -> any
+  fn GetSamplesAtTimesAsync(times: [number]) -> any yields
   prop TimeLength: number readonly
   prop VideoContent: Content readonly
 class VideoScreenCaptureService Instance service
 class VideoService Instance service
-  fn CreateVideoSamplerAsync(content: Content, options: any) -> VideoSampler?
+  fn CreateVideoSamplerAsync(content: Content, options: any) -> VideoSampler? yields
 class ViewportCamera Camera creatable
 class ViewportFrame GuiObject creatable
   prop Ambient: Color3
@@ -5569,10 +5569,10 @@ class VisualizationMode Instance creatable
 class VisualizationModeCategory Instance creatable
 class VisualizationModeService Instance service
 class VoiceChatInternal Instance service
-  fn IsVoiceEnabledForUserIdAsync(userId: int) -> bool
+  fn IsVoiceEnabledForUserIdAsync(userId: int) -> bool yields
 class VoiceChatService Instance service
-  fn GetChatGroupsAsync(players: [Instance]) -> any
-  fn IsVoiceEnabledForUserIdAsync(userId: User) -> bool
+  fn GetChatGroupsAsync(players: [Instance]) -> any yields
+  fn IsVoiceEnabledForUserIdAsync(userId: User) -> bool yields
   prop DefaultDistanceAttenuation: Enum.VoiceChatDistanceAttenuationType
   prop EnableDefaultVoice: bool
   prop UseAudioApi: Enum.AudioApiRollout
@@ -5674,8 +5674,8 @@ class WorldRoot Model
   fn UnregisterCollisionGroup(name: string) -> ()
 class WrapContentProvider CacheableContentProvider service
 class WrapDeformer BaseWrap creatable
-  fn CreateEditableMeshAsync() -> EditableMesh?
-  fn GetDeformedCFrameAsync(originalCFrame: CFrame) -> CFrame
+  fn CreateEditableMeshAsync() -> EditableMesh? yields
+  fn GetDeformedCFrameAsync(originalCFrame: CFrame) -> CFrame yields
   fn SetCageMeshContent(content: Content, cageOrigin: any) -> ()
 class WrapLayer BaseWrap creatable
   prop AutoSkin: Enum.WrapLayerAutoSkin
@@ -5691,10 +5691,10 @@ class WrapLayer BaseWrap creatable
   prop TargetShaping: number
   prop UniformScaleContent: Content
 class WrapTarget BaseWrap creatable
-  fn CreateTextureInCageSpaceAsync(texture: EditableImage, options: any) -> EditableImage?
-  fn CreateTextureInTargetSpaceAsync(texture: EditableImage, wrapTextureTransfer: WrapTextureTransfer) -> EditableImage?
+  fn CreateTextureInCageSpaceAsync(texture: EditableImage, options: any) -> EditableImage? yields
+  fn CreateTextureInTargetSpaceAsync(texture: EditableImage, wrapTextureTransfer: WrapTextureTransfer) -> EditableImage? yields
 class WrapTextureTransfer Instance creatable
-  fn PrepareProjectionMeshDataAsync() -> ()
+  fn PrepareProjectionMeshDataAsync() -> () yields
   prop ReferenceCageMeshContent: Content
   prop UVMaxBound: Vector2
   prop UVMinBound: Vector2

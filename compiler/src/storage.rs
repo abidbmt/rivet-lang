@@ -1,0 +1,498 @@
+//! Where values live in the Luau, at `-O1`: the layout the writer follows.
+//!
+//! Two choices, each invisible to the Rivet program:
+//!
+//! - **An enum field keeps its case in the struct's own fields.** A struct
+//!   field holding an enum whose cases have values is the case's name, and
+//!   each value sits in a field of its own beside it: `enemy.goal = "Hitting"`,
+//!   `enemy.goal_1 = building`, `enemy.goal_2 = 3`. Making a case is then no
+//!   table, and reading it no extra step. Only a read of the whole value, such
+//!   as passing it to a function, builds the case's table.
+//!
+//! - **A list of structs is kept one list per field** when no item is ever
+//!   used apart from the list: the list is a `let` at the top level, made
+//!   empty, and every use of it is `for`, `push`, `retain`, `clear` or `len`;
+//!   a `for`'s name and `retain`'s function value only read and set fields; a
+//!   pushed struct is made in place, or is a `let` used for nothing else and
+//!   not after the push; and nothing a loop over the list runs can change its
+//!   length. Then no code can tell the two layouts apart, and the item is its
+//!   place in the list. This is the layout fast hand-written Luau uses (pain
+//!   36): `enemies.position[i]` instead of `enemies[i].position`.
+//!
+//! `-O0` keeps a table per struct and per case, so every test checks the two
+//! layouts give the same results (hard limit 1).
+
+use std::collections::{HashMap, HashSet};
+
+use crate::effects::{Analysis, all_blocks, stmt_roots};
+use crate::typed::*;
+use crate::types::Ty;
+
+#[derive(Debug, Default)]
+pub struct Storage {
+    /// Struct fields whose enum keeps its case in the struct's own fields,
+    /// with the Luau key of each value's slot, one per place a case can hold.
+    pub flat: HashMap<(StructId, String), Vec<String>>,
+    /// Enums read whole from such a field somewhere, so the writer needs the
+    /// shared table of each of their cases with no values.
+    pub whole: HashSet<EnumId>,
+    /// Cases made straight into such a field, or compared with one, which
+    /// need no table.
+    pub in_parts: HashSet<TExprId>,
+    /// Top-level lists kept one list per field, with their struct.
+    pub columns: HashMap<LocalId, StructId>,
+    /// Names that stand for a place in such a list: a `for`'s name, the value
+    /// of `retain`'s function, by the list.
+    pub items: HashMap<LocalId, LocalId>,
+}
+
+impl Storage {
+    /// The slots of a field kept flat, if it is.
+    pub fn slots(&self, p: &Program, o: TExprId, field: &str) -> Option<&Vec<String>> {
+        match p.types.get(p.expr(o).ty) {
+            Ty::Struct(s) => self.flat.get(&(*s, field.to_string())),
+            _ => None,
+        }
+    }
+
+    /// The list a name holds a place of, if it does.
+    pub fn item_list(&self, p: &Program, o: TExprId) -> Option<LocalId> {
+        match p.expr(o).kind {
+            TExprKind::Local(l) => self.items.get(&l).copied(),
+            _ => None,
+        }
+    }
+
+    /// The Luau keys of a struct's columns, in field order, with a flat
+    /// field's slots after it.
+    pub fn keys(&self, p: &Program, s: StructId) -> Vec<String> {
+        let mut out = Vec::new();
+        for (name, _, _) in &p.structs[s as usize].fields {
+            out.push(name.clone());
+            if let Some(slots) = self.flat.get(&(s, name.clone())) {
+                out.extend(slots.iter().cloned());
+            }
+        }
+        out
+    }
+
+    /// The column whose length is the list's: the first field that is
+    /// never nil.
+    pub fn length_key(&self, p: &Program, s: StructId) -> String {
+        p.structs[s as usize]
+            .fields
+            .iter()
+            .find(|(_, t, _)| never_nil(p, *t))
+            .map(|(n, _, _)| n.clone())
+            .expect("a list kept by field has a field that is never nil")
+    }
+}
+
+fn never_nil(p: &Program, t: crate::types::TypeId) -> bool {
+    !matches!(
+        p.types.get(t),
+        Ty::Optional(_) | Ty::Any | Ty::Nil | Ty::Unit | Ty::Error | Ty::Never
+    )
+}
+
+/// How an expression node is used, as far as the layout cares.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Parent {
+    /// A child of this expression.
+    Expr(TExprId),
+    /// The list of a `for`.
+    Each,
+    /// The object of an assignment to a field: `x.f = v`.
+    PlaceField,
+    /// The value of an assignment to a field: `x.f = v`.
+    AssignedTo,
+    /// Anything else a statement holds.
+    Stmt,
+}
+
+/// Every reference to an expression node, by node; a node shared by two
+/// places is listed twice.
+fn parents(p: &Program) -> HashMap<TExprId, Vec<Parent>> {
+    let mut out: HashMap<TExprId, Vec<Parent>> = HashMap::new();
+    fn visit(p: &Program, e: TExprId, parent: Parent, out: &mut HashMap<TExprId, Vec<Parent>>) {
+        out.entry(e).or_default().push(parent);
+        for c in p.children(e) {
+            visit(p, c, Parent::Expr(e), out);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                for pat in &arm.pats {
+                    if let Pattern::Value(v) = pat {
+                        visit(p, *v, Parent::Expr(e), out);
+                    }
+                }
+                if let Some(g) = arm.guard {
+                    visit(p, g, Parent::Expr(e), out);
+                }
+            }
+        }
+    }
+    for b in all_blocks(p) {
+        for s in &b.stmts {
+            match s {
+                TStmt::Each { list, .. } => visit(p, *list, Parent::Each, &mut out),
+                TStmt::Assign {
+                    place: Place::Field(o, _),
+                    value,
+                    ..
+                } => {
+                    visit(p, *o, Parent::PlaceField, &mut out);
+                    visit(p, *value, Parent::AssignedTo, &mut out);
+                }
+                _ => {
+                    for e in stmt_roots(s) {
+                        visit(p, e, Parent::Stmt, &mut out);
+                    }
+                }
+            }
+        }
+        if let Some(t) = b.tail {
+            visit(p, t, Parent::Stmt, &mut out);
+        }
+    }
+    out
+}
+
+/// Calls `f` on every reference to an expression node in a block, with
+/// whether it sits in code that runs later or elsewhere: a function value,
+/// a handler, a timer, a declared function.
+fn each_ref(p: &Program, b: &Block, later: bool, f: &mut dyn FnMut(TExprId, bool)) {
+    fn expr(p: &Program, e: TExprId, later: bool, f: &mut dyn FnMut(TExprId, bool)) {
+        f(e, later);
+        for c in p.children(e) {
+            expr(p, c, later, f);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                for pat in &arm.pats {
+                    if let Pattern::Value(v) = pat {
+                        expr(p, *v, later, f);
+                    }
+                }
+                if let Some(g) = arm.guard {
+                    expr(p, g, later, f);
+                }
+            }
+        }
+        let inner_later = later || matches!(p.expr(e).kind, TExprKind::Closure { .. });
+        for b in p.inner_blocks(e) {
+            each_ref(p, b, inner_later, f);
+        }
+    }
+    for s in &b.stmts {
+        for e in stmt_roots(s) {
+            expr(p, e, later, f);
+        }
+        match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                each_ref(p, body, later, f)
+            }
+            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Client { body, .. } => {
+                each_ref(p, body, true, f)
+            }
+            TStmt::Fn { f: id, .. } => each_ref(p, &p.fns[*id as usize].body, true, f),
+            TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
+        }
+    }
+    if let Some(t) = b.tail {
+        expr(p, t, later, f);
+    }
+}
+
+pub fn storage(p: &Program) -> Storage {
+    let mut out = Storage::default();
+    flat_fields(p, &mut out);
+    let parents = parents(p);
+    whole_reads(p, &parents, &mut out);
+    cases_in_parts(p, &parents, &mut out);
+    columns(p, &parents, &mut out);
+    out
+}
+
+/// Every struct field holding an enum whose cases have values keeps them in
+/// the struct's own fields.
+fn flat_fields(p: &Program, out: &mut Storage) {
+    for (s, def) in p.structs.iter().enumerate() {
+        if def.saved {
+            continue;
+        }
+        let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
+        for (name, ty, _) in &def.fields {
+            let Ty::OwnEnum(e) = p.types.get(*ty) else {
+                continue;
+            };
+            let en = &p.enums[*e as usize];
+            if !en.has_data() {
+                continue;
+            }
+            let most = en.cases.iter().map(|c| c.fields.len()).max().unwrap_or(0);
+            let mut slots = Vec::new();
+            for k in 1..=most {
+                let mut key = format!("{name}_{k}");
+                while taken.contains(&key) {
+                    key.push('_');
+                }
+                taken.insert(key.clone());
+                slots.push(key);
+            }
+            out.flat.insert((s as StructId, name.clone()), slots);
+        }
+    }
+}
+
+/// The enums whose value is read whole out of a flat field somewhere: not as
+/// a `match`'s value, an `==` with a case, or a value put straight into
+/// another flat field.
+fn whole_reads(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
+    for (&e, ps) in parents {
+        let TExprKind::Field(o, f) = &p.expr(e).kind else {
+            continue;
+        };
+        if out.slots(p, *o, f).is_none() {
+            continue;
+        }
+        let Ty::OwnEnum(en) = p.types.get(p.expr(e).ty) else {
+            continue;
+        };
+        for parent in ps {
+            if !read_in_parts(p, out, e, *parent) {
+                out.whole.insert(*en);
+            }
+        }
+    }
+}
+
+/// The cases made straight into a flat field, or compared with one.
+fn cases_in_parts(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
+    for (&e, ps) in parents {
+        let TExprKind::NewCase(en, _, _) = &p.expr(e).kind else {
+            continue;
+        };
+        if !p.enums[*en as usize].has_data() {
+            continue;
+        }
+        let fits = ps.iter().all(|parent| match parent {
+            Parent::AssignedTo => true,
+            Parent::Expr(x) => match &p.expr(*x).kind {
+                TExprKind::NewStruct(s, fields) => fields
+                    .iter()
+                    .any(|(n, v)| *v == e && out.flat.contains_key(&(*s, n.clone()))),
+                TExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) => {
+                    let other = if *a == e { *b } else { *a };
+                    matches!(&p.expr(other).kind, TExprKind::Field(o, f) if out.slots(p, *o, f).is_some())
+                }
+                _ => false,
+            },
+            _ => false,
+        });
+        if fits {
+            out.in_parts.insert(e);
+        }
+    }
+}
+
+/// Whether a flat field's read is used where its parts do: the case and its
+/// values, without a table.
+pub fn read_in_parts_kind(p: &Program, storage: &Storage, e: TExprId, parent: TExprId) -> bool {
+    match &p.expr(parent).kind {
+        TExprKind::Match { scrutinee, .. } => *scrutinee == e,
+        TExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) => {
+            let other = if *a == e { *b } else { *a };
+            matches!(&p.expr(other).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())
+        }
+        TExprKind::NewStruct(s, fields) => fields
+            .iter()
+            .any(|(n, v)| *v == e && storage.flat.contains_key(&(*s, n.clone()))),
+        _ => false,
+    }
+}
+
+fn read_in_parts(p: &Program, storage: &Storage, e: TExprId, parent: Parent) -> bool {
+    match parent {
+        Parent::Expr(x) => read_in_parts_kind(p, storage, e, x),
+        // Set into a field of the same enum's type, which is a struct's
+        // field and so flat too: Roblox's fields hold no Rivet enum.
+        Parent::AssignedTo => true,
+        _ => false,
+    }
+}
+
+/// Which top-level lists of structs can be kept one list per field.
+fn columns(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
+    let analysis = Analysis::new(p);
+    // Every reference to each local, by local.
+    let mut refs: HashMap<LocalId, Vec<TExprId>> = HashMap::new();
+    for (&e, ps) in parents {
+        if let TExprKind::Local(l) = p.expr(e).kind {
+            for _ in ps {
+                refs.entry(l).or_default().push(e);
+            }
+        }
+    }
+    let count = |l: LocalId| refs.get(&l).map_or(0, Vec::len);
+    // A reference that only reads or sets one of the struct's fields.
+    let field_base = |e: TExprId| -> bool {
+        parents[&e].iter().all(|parent| match parent {
+            Parent::PlaceField => true,
+            Parent::Expr(x) => matches!(&p.expr(*x).kind, TExprKind::Field(o, _) if *o == e),
+            _ => false,
+        })
+    };
+    // References to `l` in a block, all of them field reads or sets in code
+    // that runs there and then.
+    let only_fields_in = |b: &Block, l: LocalId| -> Option<usize> {
+        let mut n = 0;
+        let mut ok = true;
+        each_ref(p, b, false, &mut |e, later| {
+            if p.expr(e).kind == TExprKind::Local(l) {
+                n += 1;
+                ok &= !later && field_base(e);
+            }
+        });
+        ok.then_some(n)
+    };
+    for s in &p.body.stmts {
+        let TStmt::Let { local, value, .. } = s else {
+            continue;
+        };
+        let l = *local;
+        let list_ty = p.locals[l as usize].ty;
+        let Ty::List(item) = p.types.get(list_ty) else {
+            continue;
+        };
+        let Ty::Struct(sid) = p.types.get(*item) else {
+            continue;
+        };
+        let sid = *sid;
+        let def = &p.structs[sid as usize];
+        if p.locals[l as usize].mutable
+            || def.saved
+            || !def.fields.iter().any(|(_, t, _)| never_nil(p, *t))
+            || !matches!(&p.expr(*value).kind, TExprKind::NewList(items) if items.is_empty())
+        {
+            continue;
+        }
+        let mut ok = true;
+        let mut allowed = 0;
+        let mut items = Vec::new();
+        for &e in refs.get(&l).map_or(&[][..], |v| &v[..]) {
+            for parent in &parents[&e] {
+                let fits = match parent {
+                    Parent::Each => {
+                        // Its `for`: the name only reads and sets fields, and
+                        // nothing in the loop changes the list's length.
+                        let mut found = false;
+                        for b in all_blocks(p) {
+                            for st in &b.stmts {
+                                if let TStmt::Each {
+                                    var, list, body, ..
+                                } = st
+                                    && *list == e
+                                {
+                                    found = true;
+                                    let var_ok = match var {
+                                        None => true,
+                                        Some(v) => {
+                                            only_fields_in(body, *v).is_some_and(|n| n == count(*v))
+                                        }
+                                    };
+                                    let steady = !analysis.block(p, body).resizes(list_ty);
+                                    if var_ok && steady {
+                                        if let Some(v) = var {
+                                            items.push(*v);
+                                        }
+                                    } else {
+                                        ok = false;
+                                    }
+                                }
+                            }
+                        }
+                        found
+                    }
+                    Parent::Expr(x) => match &p.expr(*x).kind {
+                        TExprKind::ListLen(_) | TExprKind::Clear(_) => true,
+                        TExprKind::Push(list, v) if *list == e => match &p.expr(*v).kind {
+                            TExprKind::NewStruct(..) => true,
+                            TExprKind::Local(fresh) => {
+                                pushed_fresh(p, &only_fields_in, *x, *fresh, &count)
+                            }
+                            _ => false,
+                        },
+                        TExprKind::Retain(list, keep) if *list == e => match &p.expr(*keep).kind {
+                            TExprKind::Closure { params, body } if params.len() == 1 => {
+                                let x = params[0];
+                                let uses_ok =
+                                    only_fields_in(body, x).is_some_and(|n| n == count(x));
+                                let steady = !analysis.block(p, body).resizes(list_ty);
+                                if uses_ok && steady {
+                                    items.push(x);
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            _ => false,
+                        },
+                        _ => false,
+                    },
+                    _ => false,
+                };
+                if fits {
+                    allowed += 1;
+                } else {
+                    ok = false;
+                }
+            }
+        }
+        if ok && allowed == count(l) {
+            out.columns.insert(l, sid);
+            for x in items {
+                out.items.insert(x, l);
+            }
+        }
+    }
+}
+
+/// Whether `list.push(fresh)` copies a struct no other code can see: `fresh`
+/// is a `let` of a struct made in place, in the same block as the push,
+/// above it, and used between the two only to read and set its fields.
+fn pushed_fresh(
+    p: &Program,
+    only_fields_in: &dyn Fn(&Block, LocalId) -> Option<usize>,
+    push: TExprId,
+    fresh: LocalId,
+    count: &dyn Fn(LocalId) -> usize,
+) -> bool {
+    if p.locals[fresh as usize].mutable {
+        return false;
+    }
+    for b in all_blocks(p) {
+        let Some(at) = b.stmts.iter().position(|s| {
+            matches!(s, TStmt::Let { local, value, .. } if *local == fresh
+                && matches!(p.expr(*value).kind, TExprKind::NewStruct(..)))
+        }) else {
+            continue;
+        };
+        let Some(end) = b
+            .stmts
+            .iter()
+            .position(|s| matches!(s, TStmt::Expr { expr, .. } if *expr == push))
+        else {
+            return false;
+        };
+        if end <= at {
+            return false;
+        }
+        let between = Block {
+            stmts: b.stmts[at + 1..end].to_vec(),
+            tail: None,
+        };
+        return only_fields_in(&between, fresh).is_some_and(|n| n + 1 == count(fresh));
+    }
+    false
+}

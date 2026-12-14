@@ -117,6 +117,20 @@ pub struct Local {
     /// For a name at the top level, the side it lives on; `Both` inside
     /// functions, where scopes keep the sides apart.
     pub side: Side,
+    /// Made by the optimizer, not written in the Rivet.
+    pub made: Made,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Made {
+    /// Written in the Rivet.
+    No,
+    /// Holds a value read once: its Luau name differs from every other, so
+    /// it hides none.
+    Read,
+    /// Holds a top-level name's value, which never changes, for a loop to
+    /// read without going outside its function: it takes that name.
+    Copy(LocalId),
 }
 
 #[derive(Debug, Clone)]

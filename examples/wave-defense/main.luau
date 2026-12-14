@@ -5,7 +5,6 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local Goal_Walking = table.freeze({"Walking"})
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_build = Instance.new("RemoteEvent")
@@ -179,7 +178,7 @@ local function name(kind)
 		return "wall"
 	end
 end
-local enemies = {}
+local enemies = {part = {}, position = {}, next = {}, health = {}, goal = {}, goal_1 = {}, goal_2 = {}}
 local buildings = {}
 local grid = {}
 local base_health = 10
@@ -259,8 +258,9 @@ local function build(player, kind, at)
 		return
 	end
 	local cost = price(kind)
-	if progress.coins < cost then
-		remote_say:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress.coins}`)
+	local progress_coins = progress.coins
+	if progress_coins < cost then
+		remote_say:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)
 		return
 	end
 	local key = key_of(at)
@@ -293,39 +293,48 @@ remote_build.OnServerEvent:Connect(function(player, kind, at)
 end)
 local function step(now, dt)
 	local reach = 6 * dt
-	for _, enemy in enemies do
-		local _4 = enemy.goal
-		local _5 = _4[1]
-		if _5 == "Walking" then
-			if enemy.next > #PATH then
-				base_health -= 1
-				enemy.health = 0
-				continue
-			end
-			local building = grid[key_of(enemy.position)]
-			if building ~= nil then
-				enemy.goal = {"Hitting", building, now + 1}
-				continue
-			end
-			local offset = (PATH[enemy.next] or rivet_past_end(PATH, enemy.next)) - enemy.position
-			if vector.magnitude(offset) <= reach then
-				enemy.position = PATH[enemy.next] or rivet_past_end(PATH, enemy.next)
-				enemy.next += 1
+	local PATH = PATH
+	local PATH_len = #PATH
+	local grid = grid
+	do
+		local enemies_position, enemies_next, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+		for enemy = 1, #enemies.part do
+			local _4 = enemies_goal[enemy]
+			if _4 == "Walking" then
+				local enemy_next = enemies_next[enemy]
+				if enemy_next > PATH_len then
+					base_health -= 1
+					enemies_health[enemy] = 0
+					continue
+				end
+				local enemy_position = enemies_position[enemy]
+				local building = grid[key_of(enemy_position)]
+				if building ~= nil then
+					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Hitting", building, now + 1
+					continue
+				end
+				local PATH_item = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)
+				local offset = PATH_item - enemy_position
+				if vector.magnitude(offset) <= reach then
+					enemies_position[enemy] = PATH_item
+					enemies_next[enemy] = enemy_next + 1
+				else
+					enemies_position[enemy] = enemy_position + vector.normalize(offset) * reach
+				end
+			elseif _4 == "Hitting" then
+				local building, next_swing = enemies_goal_1[enemy], enemies_goal_2[enemy]
+				local building_health = building.health
+				if building_health <= 0 then
+					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Walking", false, false
+				elseif now >= next_swing then
+					building.health = building_health - 10
+					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Hitting", building, now + 1
+				end
 			else
-				enemy.position += vector.normalize(offset) * reach
-			end
-		elseif _5 == "Hitting" then
-			local building, next_swing = _4[2], _4[3]
-			if building.health <= 0 then
-				enemy.goal = Goal_Walking
-			elseif now >= next_swing then
-				building.health -= 10
-				enemy.goal = {"Hitting", building, now + 1}
-			end
-		else
-			local until_ = _4[2]
-			if now >= until_ then
-				enemy.goal = Goal_Walking
+				local until_ = enemies_goal_1[enemy]
+				if now >= until_ then
+					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Walking", false, false
+				end
 			end
 		end
 	end
@@ -335,50 +344,74 @@ local function fire(now)
 		if turret.kind ~= "Turret" or now < turret.next_shot then
 			continue
 		end
-		for _, enemy in enemies do
-			if enemy.health <= 0 or vector.magnitude(enemy.position - turret.center) > 20 then
-				continue
+		local turret_center = turret.center
+		local turret_owner = turret.owner
+		do
+			local enemies_position, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.position, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+			for enemy = 1, #enemies.part do
+				local enemy_health = enemies_health[enemy]
+				if enemy_health <= 0 or vector.magnitude(enemies_position[enemy] - turret_center) > 20 then
+					continue
+				end
+				turret.next_shot = now + 0.6
+				enemies_health[enemy] = enemy_health - 5
+				enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Stunned", now + 0.3, false
+				if enemies_health[enemy] <= 0 then
+					pay(turret_owner, 2)
+				end
+				local enemy_position_ = enemies_position[enemy]
+				local shot = Instance.new("Part")
+				shot.Size = Vector3.new(0.3, 0.3, vector.magnitude(enemy_position_ - turret_center))
+				shot.CFrame = CFrame.lookAt((enemy_position_ + turret_center) / 2, enemy_position_)
+				shot.Color = Color3.fromRGB(255, 240, 120)
+				shot.Material = Enum.Material.Neon
+				shot.Anchored = true
+				shot.CanCollide = false
+				shot.Parent = workspace
+				task.delay(0.1, function()
+					shot:Destroy()
+				end)
+				break
 			end
-			turret.next_shot = now + 0.6
-			enemy.health -= 5
-			enemy.goal = {"Stunned", now + 0.3}
-			if enemy.health <= 0 then
-				pay(turret.owner, 2)
-			end
-			local shot = Instance.new("Part")
-			shot.Size = Vector3.new(0.3, 0.3, vector.magnitude(enemy.position - turret.center))
-			shot.CFrame = CFrame.lookAt((enemy.position + turret.center) / 2, enemy.position)
-			shot.Color = Color3.fromRGB(255, 240, 120)
-			shot.Material = Enum.Material.Neon
-			shot.Anchored = true
-			shot.CanCollide = false
-			shot.Parent = workspace
-			task.delay(0.1, function()
-				shot:Destroy()
-			end)
-			break
 		end
 	end
 end
 local function clear()
-	for _, enemy in enemies do
-		if enemy.health <= 0 then
-			enemy.part:Destroy()
+	do
+		local enemies_part, enemies_health = enemies.part, enemies.health
+		for enemy = 1, #enemies_part do
+			if enemies_health[enemy] <= 0 then
+				enemies_part[enemy]:Destroy()
+			end
 		end
 	end
 	do
-		local _6 = 0
-		for _7 = 1, #enemies do
-			local enemy = enemies[_7]
-			if enemy.health > 0 then
-				_6 += 1
-				enemies[_6] = enemy
+		local enemies_part, enemies_position, enemies_next, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.part, enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+		local _5 = 0
+		local _6 = #enemies_part
+		for enemy = 1, _6 do
+			if enemies_health[enemy] > 0 then
+				_5 += 1
+				enemies_part[_5] = enemies_part[enemy]
+				enemies_position[_5] = enemies_position[enemy]
+				enemies_next[_5] = enemies_next[enemy]
+				enemies_health[_5] = enemies_health[enemy]
+				enemies_goal[_5] = enemies_goal[enemy]
+				enemies_goal_1[_5] = enemies_goal_1[enemy]
+				enemies_goal_2[_5] = enemies_goal_2[enemy]
 			end
 		end
-		for _7 = #enemies, _6 + 1, -1 do
-			enemies[_7] = nil
+		for _7 = _6, _5 + 1, -1 do
+			enemies_part[_7] = nil
+			enemies_position[_7] = nil
+			enemies_next[_7] = nil
+			enemies_health[_7] = nil
+			enemies_goal[_7] = nil
+			enemies_goal_1[_7] = nil
+			enemies_goal_2[_7] = nil
 		end
 	end
+	local grid = grid
 	for _, building in buildings do
 		if building.health <= 0 then
 			building.part:Destroy()
@@ -400,14 +433,18 @@ local function clear()
 	end
 end
 local function draw()
-	for _, enemy in enemies do
-		enemy.part.CFrame = CFrame.new(enemy.position)
+	do
+		local enemies_part, enemies_position = enemies.part, enemies.position
+		for enemy = 1, #enemies_part do
+			enemies_part[enemy].CFrame = CFrame.new(enemies_position[enemy])
+		end
 	end
 end
 local function spawn_wave(wave)
-	local back = vector.normalize((PATH[1] or rivet_past_end(PATH, 1)) - (PATH[2] or rivet_past_end(PATH, 2)))
+	local PATH_item_ = PATH[1] or rivet_past_end(PATH, 1)
+	local back = vector.normalize(PATH_item_ - (PATH[2] or rivet_past_end(PATH, 2)))
 	for i = 1, WAVES[wave] or rivet_past_end(WAVES, wave) do
-		local position = (PATH[1] or rivet_past_end(PATH, 1)) + back * (i * 4)
+		local position = PATH_item_ + back * (i * 4)
 		local part = Instance.new("Part")
 		part.Name = "Enemy"
 		part.Shape = Enum.PartType.Ball
@@ -418,7 +455,16 @@ local function spawn_wave(wave)
 		part.CanCollide = false
 		part.CFrame = CFrame.new(position)
 		part.Parent = workspace
-		table.insert(enemies, {part = part, position = position, next = 1, health = 20, goal = Goal_Walking})
+		do
+			local _10 = #enemies.part + 1
+			enemies.part[_10] = part
+			enemies.position[_10] = position
+			enemies.next[_10] = 1
+			enemies.health[_10] = 20
+			enemies.goal[_10] = "Walking"
+			enemies.goal_1[_10] = false
+			enemies.goal_2[_10] = false
+		end
 	end
 end
 local function end_round(now, waves_held)
@@ -434,8 +480,11 @@ local function end_round(now, waves_held)
 	local won = waves_held == #WAVES
 	remote_say:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
 	show(if won then "The base held!" else "The base fell")
-	for _, enemy in enemies do
-		enemy.health = 0
+	do
+		local enemies_health = enemies.health
+		for enemy = 1, #enemies.part do
+			enemies_health[enemy] = 0
+		end
 	end
 	for _, building in buildings do
 		building.health = 0
@@ -443,20 +492,20 @@ local function end_round(now, waves_held)
 	round = {"Over", now + 10}
 end
 local function step_round(now)
-	local _10 = round
-	local _11 = _10[1]
-	if _11 == "Lobby" then
-		local starts = _10[2]
+	local _11 = round
+	local _12 = _11[1]
+	if _12 == "Lobby" then
+		local starts = _11[2]
 		show(`Wave 1 in {math.ceil(starts - now)}`)
 		if now >= starts then
 			round = {"Fighting", 1}
 			spawn_wave(1)
 		end
-	elseif _11 == "Fighting" then
-		local wave = _10[2]
+	elseif _12 == "Fighting" then
+		local wave = _11[2]
 		if base_health <= 0 then
 			end_round(now, wave - 1)
-		elseif #enemies == 0 then
+		elseif #enemies.part == 0 then
 			for _, player in Players:GetPlayers() do
 				pay(player, 10)
 			end
@@ -468,15 +517,15 @@ local function step_round(now)
 		else
 			show(`Wave {wave} of {#WAVES}, base {base_health}`)
 		end
-	elseif _11 == "Resting" then
-		local wave, until_ = _10[2], _10[3]
+	elseif _12 == "Resting" then
+		local wave, until_ = _11[2], _11[3]
 		show(`Wave {wave + 1} in {math.ceil(until_ - now)}`)
 		if now >= until_ then
 			round = {"Fighting", wave + 1}
 			spawn_wave(wave + 1)
 		end
 	else
-		local again = _10[2]
+		local again = _11[2]
 		if now >= again then
 			base_health = 10
 			round = {"Lobby", now + 15}

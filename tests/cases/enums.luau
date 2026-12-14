@@ -27,16 +27,16 @@ print(price("Turret") + price("Wall"))
 local kind = "Wall"
 print(kind == "Wall")
 print(kind ~= "Wall")
-local enemy = {name = "Grub", health = 20, goal = Goal_Walking}
-print(describe(enemy.goal))
-print(enemy.goal == Goal_Walking)
-enemy.goal = {"Hitting", "the wall", 3}
-print(describe(enemy.goal))
-enemy.goal = {"Hitting", "the gate", 12}
-print(describe(enemy.goal))
-enemy.goal = {"Stunned", 2.5}
-print(describe(enemy.goal))
-print(enemy.goal == Goal_Walking)
+local enemy = {name = "Grub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false}
+print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
+print(enemy.goal == "Walking")
+enemy.goal, enemy.goal_1, enemy.goal_2 = "Hitting", "the wall", 3
+print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
+enemy.goal, enemy.goal_1, enemy.goal_2 = "Hitting", "the gate", 12
+print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
+enemy.goal, enemy.goal_1, enemy.goal_2 = "Stunned", 2.5, false
+print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
+print(enemy.goal == "Walking")
 enemy.health -= 6
 enemy.name = enemy.name .. " the Second"
 print(`{enemy.name} has {enemy.health} health`)

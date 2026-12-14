@@ -1,0 +1,737 @@
+//! Shared reads: a value read again, when nothing between could have changed
+//! it, is read once into a local, and a value a loop reads that the loop
+//! cannot change is read once before it.
+//!
+//! The reads shared are a struct's field, a data type's field, a list's
+//! length and a list's place: `enemy.next`, `offset.Magnitude`,
+//! `PATH.len()`, `PATH[next]`. Each is written down as a key; two
+//! expressions with the same key read the same value while the key lives.
+//! A key dies when code that could change it runs ([`crate::effects`] says
+//! what): `enemy.next += 1` kills every Enemy's `next`, a call kills what
+//! the function sets, `enemies.push(e)` kills every `[Enemy]`'s length.
+//!
+//! A read is moved up to the line before the statement it first runs in,
+//! then every later read while the key lives uses the local:
+//!
+//! - **Within a block**, when the first read runs every time that statement
+//!   does, before any branch, and the key is read at least twice.
+//! - **Out of a loop**, when the loop cannot change the key and the key's
+//!   names are all from outside it. The read then runs once, even if the loop
+//!   runs no turn or the branch that reads it never runs: these reads never
+//!   fail and have no effects, so that changes nothing a program can see.
+//!
+//! A list's place, `PATH[next]`, can fail past the list's end. It is shared
+//! only within a block, and only when it is the first thing its statement
+//! does: the error comes at the same line, after the same effects (hard
+//! limit 1).
+//!
+//! The top level runs once, and its lines are split between the server and
+//! each client, so nothing is moved there; the blocks inside it are done.
+
+use std::collections::HashSet;
+
+use crate::effects::{Analysis, Effects, stmt_roots};
+use crate::typed::*;
+use crate::types::{Ty, TypeId};
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+enum Key {
+    Local(LocalId),
+    Num(u64),
+    /// A field, with the struct it belongs to; none for a data type's, such
+    /// as a Vector3's, which never changes.
+    Field(Box<Key>, Option<StructId>, String),
+    /// A list's length, with the list's type.
+    Len(Box<Key>, TypeId),
+    /// A list's place, with the list's type.
+    Item(Box<Key>, Box<Key>, TypeId),
+}
+
+impl Key {
+    /// Whether reading it can stop with an error.
+    fn fails(&self) -> bool {
+        match self {
+            Key::Local(_) | Key::Num(_) => false,
+            Key::Field(b, _, _) | Key::Len(b, _) => b.fails(),
+            Key::Item(..) => true,
+        }
+    }
+
+    fn mentions(&self, ls: &HashSet<LocalId>) -> bool {
+        match self {
+            Key::Local(l) => ls.contains(l),
+            Key::Num(_) => false,
+            Key::Field(b, _, _) | Key::Len(b, _) => b.mentions(ls),
+            Key::Item(b, i, _) => b.mentions(ls) || i.mentions(ls),
+        }
+    }
+
+    fn killed_by(&self, e: &Effects) -> bool {
+        if e.all {
+            return true;
+        }
+        match self {
+            Key::Local(l) => e.sets_local(*l),
+            Key::Num(_) => false,
+            Key::Field(b, s, f) => s.is_some_and(|s| e.sets_field(s, f)) || b.killed_by(e),
+            Key::Len(b, t) => e.resizes(*t) || b.killed_by(e),
+            Key::Item(b, i, t) => {
+                e.resizes(*t) || e.sets_items(*t) || b.killed_by(e) || i.killed_by(e)
+            }
+        }
+    }
+
+    /// A name for the local that holds it.
+    fn name(&self, p: &Program) -> String {
+        let base = |k: &Key| match k {
+            Key::Local(l) => p.locals[*l as usize].name.clone(),
+            Key::Field(_, _, f) => f.clone(),
+            _ => "value".to_string(),
+        };
+        match self {
+            Key::Field(b, _, f) => format!("{}_{f}", base(b)),
+            Key::Len(b, _) => format!("{}_len", base(b)),
+            Key::Item(b, _, _) => format!("{}_item", base(b)),
+            _ => "value".to_string(),
+        }
+    }
+}
+
+/// The key of a read that can be shared, if `e` is one.
+fn key(p: &Program, e: TExprId) -> Option<Key> {
+    match &p.expr(e).kind {
+        TExprKind::Local(l) => Some(Key::Local(*l)),
+        TExprKind::Number(n) => Some(Key::Num(n.to_bits())),
+        TExprKind::Field(o, f) => {
+            // An enum with values lives in its struct's fields, read in parts.
+            if let Ty::OwnEnum(en) = p.types.get(p.expr(e).ty)
+                && p.enums[*en as usize].has_data()
+            {
+                return None;
+            }
+            match p.types.get(p.expr(*o).ty) {
+                Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
+                _ => None,
+            }
+        }
+        TExprKind::ListLen(l) => Some(Key::Len(Box::new(key(p, *l)?), p.expr(*l).ty)),
+        TExprKind::ListIndex(l, i) => Some(Key::Item(
+            Box::new(key(p, *l)?),
+            Box::new(key(p, *i)?),
+            p.expr(*l).ty,
+        )),
+        _ => None,
+    }
+}
+
+fn candidate(p: &Program, e: TExprId) -> Option<Key> {
+    key(p, e).filter(|k| !matches!(k, Key::Local(_) | Key::Num(_)))
+}
+
+pub fn share_reads(p: &mut Program) {
+    let a = Analysis::new(p);
+    // Struct defaults are one expression for every struct made: never
+    // touched.
+    let mut shared = HashSet::new();
+    for s in &p.structs {
+        for (_, _, d) in &s.fields {
+            if let Some(d) = d {
+                p.each_expr(*d, &mut |e| {
+                    shared.insert(e);
+                });
+            }
+        }
+    }
+    // The top level's names that never change: inside a function they are
+    // read from outside it, so a loop there reads them once before it. A
+    // list kept by field is left alone: its loops read its columns once.
+    let columns = crate::storage::storage(p).columns;
+    let top = p
+        .body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Let { local, .. }
+                if !p.locals[*local as usize].mutable && !columns.contains_key(local) =>
+            {
+                Some(*local)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut s = Sharer {
+        a,
+        shared,
+        top,
+        in_function: false,
+    };
+    let mut body = std::mem::take(&mut p.body);
+    s.nested_in_block(p, &mut body);
+    p.body = body;
+    s.in_function = true;
+    for f in 0..p.fns.len() {
+        let mut body = std::mem::take(&mut p.fns[f].body);
+        s.block(p, &mut body);
+        p.fns[f].body = body;
+    }
+}
+
+struct Sharer {
+    a: Analysis,
+    shared: HashSet<TExprId>,
+    top: HashSet<LocalId>,
+    /// In a function, a handler's or timer's body or a closure, where the
+    /// top level's names are read from outside.
+    in_function: bool,
+}
+
+/// A read of a key, where the walk found it.
+struct Occ {
+    node: TExprId,
+    /// The statement it sits in, counted from the walk's first.
+    stmt: usize,
+    /// It may not run: in a branch, or in a loop.
+    conditional: bool,
+    in_loop: bool,
+    /// Something that acts (a call, a write, a check) ran before it.
+    after_act: bool,
+}
+
+/// A walk over code in the order it runs, finding the reads of one key while
+/// it lives.
+struct Scan<'a> {
+    p: &'a Program,
+    a: &'a Analysis,
+    shared: &'a HashSet<TExprId>,
+    k: &'a Key,
+    live: bool,
+    cond: u32,
+    looped: u32,
+    acted: bool,
+    stmt: usize,
+    found: Vec<Occ>,
+}
+
+impl Scan<'_> {
+    fn stmts(&mut self, stmts: &[TStmt], tail: Option<TExprId>) {
+        for (i, s) in stmts.iter().enumerate() {
+            self.stmt = i;
+            self.statement(s);
+        }
+        if let Some(t) = tail {
+            self.stmt = stmts.len();
+            self.expr(t);
+        }
+    }
+
+    fn block(&mut self, b: &Block) {
+        for s in &b.stmts {
+            self.statement(s);
+        }
+        if let Some(t) = b.tail {
+            self.expr(t);
+        }
+    }
+
+    fn statement(&mut self, s: &TStmt) {
+        match s {
+            TStmt::Let { value, .. } => self.expr(*value),
+            TStmt::Expr { expr, .. } => self.expr(*expr),
+            TStmt::Assign { place, .. } => {
+                for e in stmt_roots(s) {
+                    self.expr(e);
+                }
+                self.acted = true;
+                let eff = self.a.write(self.p, place);
+                if self.k.killed_by(&eff) {
+                    self.live = false;
+                }
+            }
+            TStmt::While { cond, body, .. } => {
+                let mut eff = self.a.expr(self.p, *cond);
+                eff.add(&self.a.block(self.p, body));
+                self.looped(&eff, |s| {
+                    s.expr(*cond);
+                    s.block(body);
+                });
+            }
+            TStmt::Range { from, to, body, .. } => {
+                self.expr(*from);
+                self.expr(*to);
+                let eff = self.a.block(self.p, body);
+                self.looped(&eff, |s| s.block(body));
+            }
+            TStmt::Each { list, body, .. } => {
+                self.expr(*list);
+                let eff = self.a.block(self.p, body);
+                self.looped(&eff, |s| s.block(body));
+            }
+            TStmt::On { signal, .. } => self.expr(*signal),
+            TStmt::After { delay, .. } => self.expr(*delay),
+            TStmt::Fn { .. } | TStmt::Client { .. } => {}
+        }
+    }
+
+    /// A loop: a key it can change is dead in it and after it; else its
+    /// reads count, as reads that may run many times or none.
+    fn looped(&mut self, eff: &Effects, walk: impl FnOnce(&mut Self)) {
+        if self.k.killed_by(eff) {
+            self.live = false;
+        }
+        self.looped += 1;
+        self.cond += 1;
+        walk(self);
+        self.cond -= 1;
+        self.looped -= 1;
+        self.acted = true;
+    }
+
+    /// Branches that run in place of each other, from the same start; the
+    /// key lives after only if it lives at the end of each. `none` adds the
+    /// way that runs no branch.
+    fn branches(&mut self, ways: &[&dyn Fn(&mut Self)], none: bool) {
+        let start = self.live;
+        let mut end = start;
+        self.cond += 1;
+        for way in ways {
+            self.live = start;
+            way(self);
+            end &= self.live;
+        }
+        self.cond -= 1;
+        self.live = if none { end && start } else { end };
+    }
+
+    fn expr(&mut self, e: TExprId) {
+        if self.live && !self.shared.contains(&e) && key(self.p, e).as_ref() == Some(self.k) {
+            self.found.push(Occ {
+                node: e,
+                stmt: self.stmt,
+                conditional: self.cond > 0,
+                in_loop: self.looped > 0,
+                after_act: self.acted,
+            });
+            return;
+        }
+        let p = self.p;
+        match &p.expr(e).kind {
+            TExprKind::If {
+                cond, then, els, ..
+            } => {
+                self.expr(*cond);
+                match els {
+                    Some(els) => self.branches(
+                        &[&|s: &mut Self| s.block(then), &|s: &mut Self| s.block(els)],
+                        false,
+                    ),
+                    None => self.branches(&[&|s: &mut Self| s.block(then)], true),
+                }
+            }
+            TExprKind::Match { scrutinee, arms } => {
+                self.expr(*scrutinee);
+                // Guards run in turn until an arm fits; each arm's body runs
+                // after the guards above it.
+                let start = self.live;
+                let mut end = true;
+                self.cond += 1;
+                for arm in arms {
+                    if let Some(g) = arm.guard {
+                        self.expr(g);
+                    }
+                    let guarded = self.live;
+                    self.block(&arm.body);
+                    end &= self.live;
+                    self.live = guarded;
+                }
+                self.cond -= 1;
+                self.live = start && end && self.live;
+            }
+            TExprKind::Binary(BinOp::And | BinOp::Or, a, b) | TExprKind::Coalesce(a, b) => {
+                self.expr(*a);
+                let b = *b;
+                self.branches(&[&|s: &mut Self| s.expr(b)], true);
+            }
+            TExprKind::Retain(l, keep) => {
+                self.expr(*l);
+                match &p.expr(*keep).kind {
+                    TExprKind::Closure { body, .. } => {
+                        let eff = self.a.block(p, body);
+                        self.looped(&eff, |s| s.block(body));
+                    }
+                    _ => self.expr(*keep),
+                }
+                self.act(e);
+            }
+            // Runs only where it is called, which is `retain`, above.
+            TExprKind::Closure { .. } => {}
+            _ => {
+                for c in p.children(e) {
+                    self.expr(c);
+                }
+                self.act(e);
+            }
+        }
+    }
+
+    /// What the node does itself, after its values.
+    fn act(&mut self, e: TExprId) {
+        if acts(self.p, e) {
+            self.acted = true;
+        }
+        let eff = self.a.node(self.p, e);
+        if self.k.killed_by(&eff) {
+            self.live = false;
+        }
+    }
+}
+
+/// Whether a node does something whose order counts: a call, a change, a
+/// check that can stop with an error, a jump.
+fn acts(p: &Program, e: TExprId) -> bool {
+    match &p.expr(e).kind {
+        TExprKind::Call(..)
+        | TExprKind::Method(..)
+        | TExprKind::Static(..)
+        | TExprKind::Builtin(..)
+        | TExprKind::NewInstance(..)
+        | TExprKind::Push(..)
+        | TExprKind::Clear(_)
+        | TExprKind::Retain(..)
+        | TExprKind::Remove(..)
+        | TExprKind::FireAll(..)
+        | TExprKind::SavedOf(..)
+        | TExprKind::ListIndex(..)
+        | TExprKind::AsClass(..)
+        | TExprKind::Return(_)
+        | TExprKind::Break
+        | TExprKind::Continue => true,
+        TExprKind::Field(o, _) => {
+            !matches!(p.types.get(p.expr(*o).ty), Ty::Struct(_) | Ty::Data(_))
+        }
+        TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
+            p.types.get(p.expr(e).ty),
+            Ty::Int | Ty::Number | Ty::Bool | Ty::String
+        ),
+        _ => false,
+    }
+}
+
+impl Sharer {
+    /// One block: at each statement, the reads moved up before it, then the
+    /// blocks inside it.
+    fn block(&mut self, p: &mut Program, b: &mut Block) {
+        let mut j = 0;
+        while j <= b.stmts.len() {
+            if j == b.stmts.len() && b.tail.is_none() {
+                break;
+            }
+            while let Some((k, first)) = self.hoist(p, b, j) {
+                let span = match b.stmts.get(j) {
+                    Some(s) => s.span(),
+                    None => p.expr(b.tail.unwrap()).span,
+                };
+                let ty = p.expr(first).ty;
+                let local = p.locals.len() as LocalId;
+                let (name, made) = match k {
+                    Key::Local(l) => (p.locals[l as usize].name.clone(), Made::Copy(l)),
+                    _ => (k.name(p), Made::Read),
+                };
+                p.locals.push(Local {
+                    name,
+                    ty,
+                    mutable: false,
+                    span,
+                    side: Side::Both,
+                    made,
+                });
+                let value = copy(p, first);
+                let occs = self.scan(p, b, j, &k);
+                for o in occs {
+                    p.exprs[o.node as usize].kind = TExprKind::Local(local);
+                }
+                b.stmts.insert(j, TStmt::Let { local, value, span });
+                j += 1;
+            }
+            match b.stmts.get_mut(j) {
+                Some(s) => {
+                    let mut s = std::mem::replace(
+                        s,
+                        TStmt::Fn {
+                            f: 0,
+                            span: crate::source::Span { start: 0, end: 0 },
+                        },
+                    );
+                    self.nested_in_stmt(p, &mut s);
+                    b.stmts[j] = s;
+                }
+                None => {
+                    if let Some(t) = b.tail {
+                        self.nested_in_expr(p, t);
+                    }
+                }
+            }
+            j += 1;
+        }
+    }
+
+    /// The live reads of `k` from statement `j` on.
+    fn scan(&self, p: &Program, b: &Block, j: usize, k: &Key) -> Vec<Occ> {
+        let mut s = Scan {
+            p,
+            a: &self.a,
+            shared: &self.shared,
+            k,
+            live: true,
+            cond: 0,
+            looped: 0,
+            acted: false,
+            stmt: 0,
+            found: Vec::new(),
+        };
+        s.stmts(&b.stmts[j.min(b.stmts.len())..], b.tail);
+        s.found
+    }
+
+    /// A read to move before statement `j` (or the block's last value), with
+    /// the read the local's value is copied from.
+    fn hoist(&self, p: &Program, b: &Block, j: usize) -> Option<(Key, TExprId)> {
+        let (roots, is_loop, declared) = match b.stmts.get(j) {
+            Some(s) => (
+                stmt_nodes(p, s),
+                matches!(
+                    s,
+                    TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. }
+                ),
+                declared_in_stmt(p, s),
+            ),
+            None => {
+                let t = b.tail?;
+                let mut nodes = Vec::new();
+                post_order(p, t, &mut nodes);
+                (nodes, false, declared_in_expr(p, t))
+            }
+        };
+        // A top-level name is read once before a loop that cannot let the
+        // top level run on, which only a yield does.
+        let top = is_loop && self.in_function && {
+            let e = self.a.stmt(p, &b.stmts[j]);
+            !e.all && !e.yields
+        };
+        let mut tried = HashSet::new();
+        for e in roots {
+            if self.shared.contains(&e) {
+                continue;
+            }
+            let k = match (&p.expr(e).kind, candidate(p, e)) {
+                (_, Some(k)) => k,
+                (TExprKind::Local(l), None) if top && self.top.contains(l) => Key::Local(*l),
+                _ => continue,
+            };
+            if k.mentions(&declared) || !tried.insert(k.clone()) {
+                continue;
+            }
+            let occs = self.scan(p, b, j, &k);
+            let Some(first) = occs.first() else { continue };
+            if first.stmt != 0 {
+                continue;
+            }
+            let lifted = is_loop && first.in_loop && !k.fails();
+            let weight: usize = occs.iter().map(|o| if o.in_loop { 2 } else { 1 }).sum();
+            let shared = !matches!(k, Key::Local(_))
+                && !first.conditional
+                && !first.in_loop
+                && weight >= 2
+                && (!k.fails() || !first.after_act);
+            if lifted || shared {
+                return Some((k, first.node));
+            }
+        }
+        None
+    }
+
+    /// The blocks inside a statement, each done as a block of its own. The
+    /// bodies of handlers, timers and client blocks run on their own, later.
+    fn nested_in_stmt(&mut self, p: &mut Program, s: &mut TStmt) {
+        for e in stmt_roots(s) {
+            self.nested_in_expr(p, e);
+        }
+        match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                self.block(p, body)
+            }
+            TStmt::On { body, .. } | TStmt::After { body, .. } => self.function(p, body),
+            TStmt::Client { body, .. } => self.block(p, body),
+            TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
+        }
+    }
+
+    /// The top level's statements: only the blocks inside them.
+    fn nested_in_block(&mut self, p: &mut Program, b: &mut Block) {
+        for j in 0..b.stmts.len() {
+            let mut s = std::mem::replace(
+                &mut b.stmts[j],
+                TStmt::Fn {
+                    f: 0,
+                    span: crate::source::Span { start: 0, end: 0 },
+                },
+            );
+            self.nested_in_stmt(p, &mut s);
+            b.stmts[j] = s;
+        }
+        if let Some(t) = b.tail {
+            self.nested_in_expr(p, t);
+        }
+    }
+
+    fn nested_in_expr(&mut self, p: &mut Program, e: TExprId) {
+        for c in p.children(e) {
+            self.nested_in_expr(p, c);
+        }
+        let mut kind = std::mem::replace(&mut p.exprs[e as usize].kind, TExprKind::Error);
+        match &mut kind {
+            TExprKind::If { then, els, .. } => {
+                self.block(p, then);
+                if let Some(els) = els {
+                    self.block(p, els);
+                }
+            }
+            TExprKind::Match { arms, .. } => {
+                for arm in arms.iter_mut() {
+                    if let Some(g) = arm.guard {
+                        self.nested_in_expr(p, g);
+                    }
+                    self.block(p, &mut arm.body);
+                }
+            }
+            TExprKind::Closure { body, .. } => self.function(p, body),
+            _ => {}
+        }
+        p.exprs[e as usize].kind = kind;
+    }
+
+    /// The body of a function of its own in the Luau.
+    fn function(&mut self, p: &mut Program, body: &mut Block) {
+        let outer = std::mem::replace(&mut self.in_function, true);
+        self.block(p, body);
+        self.in_function = outer;
+    }
+}
+
+/// The expression nodes a statement holds, children before parents, in the
+/// blocks inside it too, but not in handlers, timers or declared functions.
+fn stmt_nodes(p: &Program, s: &TStmt) -> Vec<TExprId> {
+    let mut out = Vec::new();
+    for e in stmt_roots(s) {
+        post_order(p, e, &mut out);
+    }
+    match s {
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            block_nodes(p, body, &mut out)
+        }
+        _ => {}
+    }
+    out
+}
+
+fn block_nodes(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
+    for s in &b.stmts {
+        out.extend(stmt_nodes(p, s));
+    }
+    if let Some(t) = b.tail {
+        post_order(p, t, out);
+    }
+}
+
+fn post_order(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+    for c in p.children(e) {
+        post_order(p, c, out);
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+        for arm in arms {
+            if let Some(g) = arm.guard {
+                post_order(p, g, out);
+            }
+        }
+    }
+    match &p.expr(e).kind {
+        TExprKind::Closure { .. } => {}
+        _ => {
+            for b in p.inner_blocks(e) {
+                block_nodes(p, b, out);
+            }
+        }
+    }
+    if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+        && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
+    {
+        block_nodes(p, body, out);
+    }
+    out.push(e);
+}
+
+/// Every name a statement declares, in the blocks inside it too.
+fn declared_in_stmt(p: &Program, s: &TStmt) -> HashSet<LocalId> {
+    let mut out = HashSet::new();
+    let b = Block {
+        stmts: vec![s.clone()],
+        tail: None,
+    };
+    declared_in_block(p, &b, &mut out);
+    out
+}
+
+fn declared_in_expr(p: &Program, e: TExprId) -> HashSet<LocalId> {
+    let b = Block {
+        stmts: Vec::new(),
+        tail: Some(e),
+    };
+    let mut out = HashSet::new();
+    declared_in_block(p, &b, &mut out);
+    out
+}
+
+fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
+    for inner in crate::effects::blocks_within(p, b) {
+        for s in &inner.stmts {
+            match s {
+                TStmt::Let { local, .. } => {
+                    out.insert(*local);
+                }
+                TStmt::Range { var, .. } | TStmt::Each { var, .. } => out.extend(*var),
+                TStmt::On { params, .. } => out.extend(params.iter().copied()),
+                _ => {}
+            }
+        }
+    }
+    p.each_expr_in_block(b, &mut |e| match &p.expr(e).kind {
+        TExprKind::If { bind, .. } => out.extend(*bind),
+        TExprKind::Match { arms, .. } => {
+            for arm in arms {
+                for pat in &arm.pats {
+                    if let Pattern::Case(_, binds) = pat {
+                        out.extend(binds.iter().flatten().copied());
+                    }
+                }
+            }
+        }
+        TExprKind::Closure { params, .. } => out.extend(params.iter().copied()),
+        _ => {}
+    });
+}
+
+/// A new copy of a read, node for node.
+fn copy(p: &mut Program, e: TExprId) -> TExprId {
+    let x = p.expr(e).clone();
+    let kind = match x.kind {
+        TExprKind::Field(o, f) => TExprKind::Field(copy(p, o), f),
+        TExprKind::ListLen(l) => TExprKind::ListLen(copy(p, l)),
+        TExprKind::ListIndex(l, i) => {
+            let l = copy(p, l);
+            TExprKind::ListIndex(l, copy(p, i))
+        }
+        k @ (TExprKind::Local(_) | TExprKind::Number(_)) => k,
+        _ => unreachable!("only reads with a key are copied"),
+    };
+    p.add(kind, x.ty, x.span)
+}
