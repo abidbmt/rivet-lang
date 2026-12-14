@@ -14,6 +14,12 @@ REPOS=${REPOS:-/tmp/rc/repos}
 T=${TMPDIR:-/tmp}/rivet-bench/screens
 mkdir -p "$T"
 specs=$(awk '$1 == "screens" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
+# Rivet's own screens: screens.rivet as the compiler writes it at -O1. A Rivet program is a module
+# that returns nothing, so its last line is changed to hand the bench its four functions.
+(cd "$root/compiler" && cargo run --release -q -- luau "$here/screens.rivet") |
+  sed 's/^return nil$/return { shop = shop, coins_label = coins_label, set_coins = set_coins, set_price = set_price }/' > "$T/rivet.luau"
+grep -q '^return { shop' "$T/rivet.luau" || { echo "screens.sh: the Rivet module did not end in return nil"; exit 1; }
+specs="$specs Rivet=$T/rivet.luau"
 python3 "$here/bundle.py" "$T/all.luau" "$here/screens.luau" $specs
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"
 echo "== interpreted, -O2"

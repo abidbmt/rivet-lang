@@ -24,6 +24,7 @@ ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: 
 | `stand-in-data.luau` | data stores, ordered stores, MemoryStore, MessagingService and one player, off Roblox, counting every request; a benchmark asks for it with `--!stand-in stand-in-data.luau` on its first line |
 | `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
 | `screens.sh` | runs `screens.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library |
+| `screens.rivet` | the same three jobs in Rivet; `screens.sh` compiles it at -O1 and mounts it as `Rivet` |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, and one Wally package) |
 
