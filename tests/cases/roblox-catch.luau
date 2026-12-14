@@ -33,19 +33,19 @@ local function load(key: string)
 	if store == nil then
 		return -1
 	end
-	local _3, _2 = pcall(store.GetAsync, store, key)
-	if not _3 then _2 = {rivet_err, tostring(_2)} end
-	local _4 = _2
-	if not (type(_4) == "table" and _4[1] == rivet_err) then
+	local _3, _4, _5 = pcall(store.GetAsync, store, key)
+	local _2 = if _3 then {_4, _5} else {rivet_err, tostring(_4)}
+	local _6 = _2
+	if not (type(_6) == "table" and _6[1] == rivet_err) then
 		return 1
 	else
-		local message = _4[2]
+		local message = _6[2]
 		warn(`not loaded: {message}`)
 		return 0
 	end
 end
-local _5, found = pcall(workspace.FindFirstChild, workspace, "Box")
-if not _5 then found = {rivet_err, tostring(found)} end
+local _7, found = pcall(workspace.FindFirstChild, workspace, "Box")
+if not _7 then found = {rivet_err, tostring(found)} end
 if type(found) ~= "table" then
 	local box = found
 	print((if box ~= nil then box.Name else nil) or "none")
@@ -53,16 +53,16 @@ else
 	local message = found[2]
 	print(message)
 end
-local _6, bad = pcall(HttpService.JSONDecode, HttpService, "{not json")
-if not _6 then bad = {rivet_err, tostring(bad)} end
+local _8, bad = pcall(HttpService.JSONDecode, HttpService, "{not json")
+if not _8 then bad = {rivet_err, tostring(bad)} end
 if not (type(bad) == "table" and bad[1] == rivet_err) then
 	print("decoded")
 else
 	local message = bad[2]
 	print(`failed: {string.len(message) > 0}`)
 end
-local _7, _8, _9 = pcall(model.GetBoundingBox, model)
-local size = if _7 then {_8, _9} else {rivet_err, tostring(_8)}
+local _9, _10, _11 = pcall(model.GetBoundingBox, model)
+local size = if _9 then {_10, _11} else {rivet_err, tostring(_10)}
 if not (type(size) == "table" and size[1] == rivet_err) then
 	local frame_extent = size
 	local frame: CFrame = frame_extent[1]
@@ -72,10 +72,10 @@ else
 	local message = size[2]
 	print(message)
 end
-local _11, _10 = pcall(Players.GetUserIdFromNameAsync, Players, "")
-if not _11 then _10 = {rivet_err, tostring(_10)} end
-local _12 = _10
-if type(_12) ~= "table" then
+local _13, _12 = pcall(Players.GetUserIdFromNameAsync, Players, "")
+if not _13 then _12 = {rivet_err, tostring(_12)} end
+local _14 = _12
+if type(_14) ~= "table" then
 	print("found nobody")
 else
 	print("no such player")

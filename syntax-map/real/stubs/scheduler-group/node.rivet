@@ -1,0 +1,9 @@
+use scheduler_group.{Node}
+
+pub fn path_name(node: Node) -> string {
+    node.name
+}
+
+pub fn mark_order_dirty(group: Node) {
+    group.order_dirty = true
+}

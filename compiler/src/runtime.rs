@@ -35,6 +35,16 @@ pub const SET_OF: &str = r#"local function rivet_set_of(list: { any }): { [any]:
 	return set
 end"#;
 
+/// A call of a function that gives an optional tuple, `(A, B)?`, held as
+/// one value: the function gives its values, or one `nil`, so fewer values
+/// than the tuple has is `nil`, and a tuple is a table of its values.
+pub const TUPLE: &str = r##"local function rivet_tuple(n: number, ...): { any }?
+	if select("#", ...) < n then
+		return nil
+	end
+	return { ... }
+end"##;
+
 /// An int's `//` or `%` by a value that may be 0: Luau would give an
 /// infinity or NaN, which no int can be.
 pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number

@@ -1,0 +1,5 @@
+use virtual_list.{virtual_list, VirtualListProps}
+
+client {
+    let rows = virtual_list(VirtualListProps(item_height: 20, item_count: 100, render_item: |index| Frame(Name: "Row")))
+}

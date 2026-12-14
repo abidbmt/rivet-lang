@@ -1,0 +1,3 @@
+use scheduler_group.{group}
+
+let root = group("root")

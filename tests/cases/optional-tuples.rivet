@@ -1,0 +1,73 @@
+fn cell(row: int) -> (int, string)? {
+    if row > 0 {
+        return (row, "row {row}")
+    }
+    nil
+}
+
+fn pick(n: int) -> (int, string)? {
+    match n {
+        1 => (1, "one")
+        2 => cell(5)
+        _ => nil
+    }
+}
+
+fn kept(row: int) -> (int, string)? {
+    let found = cell(row)
+    found
+}
+
+fn logged(n: int) -> (int, string)? {
+    defer {
+        print("looked for {n}")
+    }
+    let found = pick(n)
+    found
+}
+
+fn owner(id: int) -> (string?, int)? {
+    match id {
+        0 => nil
+        1 => (nil, 1)
+        _ => ("Ana", id)
+    }
+}
+
+fn twice(find: fn(int) -> (int, string)?, n: int) -> (int, string)? {
+    let (got, _) = find(n) ?? return nil
+    find(got * 2)
+}
+
+for n in [2, 0] {
+    let (row, label) = cell(n) ?? (0, "none")
+    print("{row} {label}")
+}
+for n in [1, 2, 3] {
+    let (row, label) = pick(n) ?? (0, "none")
+    print("{row} {label}")
+}
+let (a, b) = kept(4) ?? (0, "none")
+print("{a} {b}")
+let (c, d) = kept(-1) ?? (0, "none")
+print("{c} {d}")
+let (e, f) = logged(1) ?? (0, "none")
+print("{e} {f}")
+let (g, h) = logged(9) ?? (0, "none")
+print("{g} {h}")
+for id in [0, 1, 7] {
+    let (name, seat) = owner(id) ?? ("nobody", 0)
+    print("{name ?? "unnamed"} {seat}")
+}
+let halve: fn(int) -> (int, string)? = |n| {
+    if n % 2 == 1 {
+        return nil
+    }
+    (n // 2, "half of {n}")
+}
+let (i, j) = twice(halve, 8) ?? (0, "none")
+print("{i} {j}")
+let (k, l) = twice(halve, 6) ?? (0, "none")
+print("{k} {l}")
+let (m, o) = twice(halve, 3) ?? (0, "none")
+print("{m} {o}")
