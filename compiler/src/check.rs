@@ -2327,6 +2327,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
+            | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
@@ -4600,7 +4601,12 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
-            Ty::List(_) if matches!(field.text.as_str(), "len" | "push" | "clear" | "retain") => {
+            Ty::List(_)
+                if matches!(
+                    field.text.as_str(),
+                    "len" | "push" | "clear" | "retain" | "remove" | "join"
+                ) =>
+            {
                 self.error(
                     field.span,
                     format!(
@@ -5832,7 +5838,16 @@ impl<'a> Checker<'a> {
             Ty::Class(c) => match api.member(c as usize, &name.text) {
                 Some((_, Member::Method(sig))) => {
                     let path = format!("{}.{}", api.classes[c as usize].name, name.text);
-                    let (args, ret) = self.sig_args(&path, &[sig], args, span);
+                    let (args, mut ret) = self.sig_args(&path, &[sig], args, span);
+                    // `part.Clone()` gives a Part: the class it is called on.
+                    if let roblox::ApiType::Optional(t) = &sig.ret
+                        && **t == roblox::ApiType::Same
+                    {
+                        let me = self.p.types.add(Ty::Class(c));
+                        ret = self.p.types.optional(me);
+                    } else if sig.ret == roblox::ApiType::Same {
+                        ret = self.p.types.add(Ty::Class(c));
+                    }
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
@@ -5887,10 +5902,31 @@ impl<'a> Checker<'a> {
                         let f = self.expr_to(args[0].value, keep);
                         self.p.add(TExprKind::Retain(o, f), UNIT, span)
                     }
-                    "len" | "push" | "clear" | "retain" => self.err_expr(span),
+                    "remove" if arity(self, 1, "list.remove(i)") => {
+                        let i = self.expr_to(args[0].value, INT);
+                        self.p.add(TExprKind::ListRemove(o, i), t, span)
+                    }
+                    "join" if arity(self, 1, "list.join(\", \")") => {
+                        if !matches!(self.p.types.get(t), Ty::String | Ty::Error) {
+                            let msg = format!(
+                                "`join` makes one string of a list of strings, and this is a list of {}",
+                                self.name_of(t)
+                            );
+                            let at = self.p.expr(o).span;
+                            self.diags.push(
+                                Diagnostic::new(at, msg)
+                                    .help("make each a string first, as in `\"{n}\"` for an int"),
+                            );
+                        }
+                        let sep = self.expr_to(args[0].value, STRING);
+                        self.p.add(TExprKind::Join(o, sep), STRING, span)
+                    }
+                    "len" | "push" | "clear" | "retain" | "remove" | "join" => self.err_expr(span),
                     other => {
-                        let near =
-                            Self::nearest(other, ["len", "push", "clear", "retain"].into_iter());
+                        let near = Self::nearest(
+                            other,
+                            ["len", "push", "clear", "retain", "remove", "join"].into_iter(),
+                        );
                         let mut d =
                             Diagnostic::new(name.span, format!("a list has no method `{other}`"));
                         if let Some(near) = near {
@@ -5900,6 +5936,13 @@ impl<'a> Checker<'a> {
                         self.err_expr(span)
                     }
                 }
+            }
+            Ty::Map(..) if name.text == "len" => {
+                if !args.is_empty() {
+                    self.error(span, "`len` takes no values: `map.len()`");
+                    return self.err_expr(span);
+                }
+                self.p.add(TExprKind::MapLen(o), INT, span)
             }
             Ty::Map(..) if name.text == "clear" => {
                 if !args.is_empty() {

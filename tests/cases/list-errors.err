@@ -28,3 +28,13 @@ list-errors.rivet:10:13: error: a list cannot hold nil, and this holds nil
   10 | let maybe = [nil, nil]
      |             ^^^^^^^^^^
     help: a map, `[int: Part]`, can leave places empty
+list-errors.rivet:12:7: error: `join` makes one string of a list of strings, and this is a list of int
+  12 | print(counts.join(", "))
+     |       ^^^^^^
+    help: make each a string first, as in `"{n}"` for an int
+list-errors.rivet:13:15: error: expected int, and this is string
+  13 | counts.remove("first")
+     |               ^^^^^^^
+list-errors.rivet:14:14: error: `remove` is a method of a list: call it, `remove(...)`
+  14 | print(counts.remove)
+     |              ^^^^^^

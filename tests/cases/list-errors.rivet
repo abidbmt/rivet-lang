@@ -8,3 +8,7 @@ primes[1] += 1
 let first: string = primes[1]
 print(primes.len)
 let maybe = [nil, nil]
+let counts = [1, 2]
+print(counts.join(", "))
+counts.remove("first")
+print(counts.remove)

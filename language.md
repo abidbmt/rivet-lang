@@ -196,7 +196,7 @@ print(rare.size)
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings.
 
 ```rivet
 let primes = [2, 3, 5, 7]
@@ -210,6 +210,9 @@ for p in primes {
 }
 primes.retain(|p| p > 2)
 print(primes.len())
+let first = primes.remove(1)
+let names = ["Ana", "Bo"]
+print(names.join(", "))
 spots.clear()
 let prices = ["wall": 5, "turret": 20]
 ```
@@ -256,13 +259,14 @@ let size = match score {
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
 ages["Ana"] = 9
 print(ages["Ana"] ?? 0)
 ages.remove("Ana")
+print(ages.len())
 ages.clear()
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
@@ -278,7 +282,7 @@ if let age = ages["Ana"] {
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`. `as?` checks the class of an Instance.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance.
 
 ```rivet
 let coin = Part(
@@ -303,6 +307,9 @@ let head = model?.FindFirstChild("Head") as? BasePart
 let at = head?.Position ?? coin.Position
 head?.Destroy()
 let sure = model!
+if let copy = coin.Clone() {
+    copy.Parent = workspace
+}
 ```
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
@@ -322,7 +329,7 @@ type Chest = Model {
 on workspace.ChildAdded |child| {
     let chest = child as? Chest ?? return
     let track = chest.Controller.Animator.LoadAnimation(chest.Open)
-    track?.Play()
+    track.Play()
     chest.Glow?.Sparks?.Emit(10)
     if let glow = chest.Glow {
         glow.Transparency = 1
@@ -332,7 +339,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. `after(n)` runs its block once, `n` seconds later.
 
 ```rivet
 on coin.Touched |hit| {
@@ -346,6 +353,9 @@ on coin.Touched |hit| {
 }
 on Players.PlayerAdded |player| {
     print(player.Name)
+}
+on coin.GetPropertyChangedSignal("Position") {
+    print(coin.Position.Y)
 }
 ```
 
