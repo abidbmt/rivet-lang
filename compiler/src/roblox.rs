@@ -21,6 +21,8 @@ pub enum ApiType {
     Unit,
     /// A type Rivet cannot say yet, such as a union.
     Any,
+    /// Luau's `buffer`.
+    Buffer,
     /// A class, or a data type such as `Vector3`.
     Named(String),
     /// `Enum.PartType`.
@@ -636,6 +638,7 @@ fn ty_of(text: &str) -> Result<ApiType, String> {
         "string" => ApiType::String,
         "bool" => ApiType::Bool,
         "any" => ApiType::Any,
+        "buffer" => ApiType::Buffer,
         "Self" => ApiType::Same,
         _ => match text.strip_prefix("Enum.") {
             Some(e) => ApiType::Enum(e.to_string()),

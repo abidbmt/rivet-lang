@@ -1,1 +1,0 @@
--- No stand-in for Roblox: SHA-256 calls only Luau's own libraries, bit32 and buffer.

@@ -405,6 +405,13 @@ fn write_with(
         "rivet_remove",
         "rivet_has",
         "rivet_slot",
+        "rivet_syncs",
+        "rivet_synced",
+        "rivet_sync",
+        "rivet_sync_due",
+        "rivet_sync_going",
+        "rivet_sync_send",
+        "rivet_sync_copy",
     ] {
         reserved.insert(n.to_string());
     }
@@ -732,8 +739,12 @@ fn write_with(
         && !testing
         && !program.mine_shows.is_empty()
         && program.structs.iter().any(|s| s.saved);
-    if keyed_rows || mine_sent {
+    let syncs = side == Side::Server && !testing && !program.synced.is_empty();
+    if keyed_rows || mine_sent || syncs {
         w.lines(crate::runtime::SAME);
+    }
+    if syncs {
+        w.lines(crate::runtime::SYNC);
     }
     if tags && followed.is_empty() {
         w.lines(crate::runtime::TAGS);
@@ -2188,6 +2199,23 @@ impl Writer<'_> {
         }
     }
 
+    /// A synced name's sender, `rivet_syncs[i]`: what it holds now, how it
+    /// goes to every client, and to one who joins.
+    fn sync_setup(&mut self, i: usize) {
+        let (l, f) = self.p.synced[i];
+        let name = self.names[l as usize].clone();
+        let r = self.remote_names[f as usize].clone().unwrap();
+        let pack = if self.packs(f) {
+            format!("rivet_pack.{}(v)", self.p.fns[f as usize].name)
+        } else {
+            "v".to_string()
+        };
+        self.line(&format!(
+            "rivet_syncs[{}] = rivet_sync(function() return {name} end, function(v) {r}:FireAllClients({pack}) end, function(p, v) {r}:FireClient(p, {pack}) end)",
+            i + 1
+        ));
+    }
+
     /// Whether a remote gives back a value, which its client waits for.
     fn asks(&self, f: FnId) -> bool {
         let func = &self.p.fns[f as usize];
@@ -2200,6 +2228,9 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
+        // The lines are the struct's, so a line map names it.
+        let outer = self.at;
+        self.at = self.rivet_line(fresh);
         self.line(&format!(
             "local {name} = rivet_saved(\"{}\", function()",
             def.name
@@ -2217,6 +2248,7 @@ impl Writer<'_> {
         self.indent -= 1;
         let mirror = if mirror { "rivet_dirty" } else { "false" };
         self.line(&format!("}}, {mirror})"));
+        self.at = outer;
     }
 
     /// A client's copy of its player's saved struct, `Progress.mine`: its
@@ -2225,6 +2257,9 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
+        // The lines are the struct's, so a line map names it.
+        let outer = self.at;
+        self.at = self.rivet_line(fresh);
         self.line(&format!(
             "local {name} = rivet_mine(\"{}\", function()",
             def.name
@@ -2256,6 +2291,7 @@ impl Writer<'_> {
         } else {
             self.line(&format!("}}, {})", shows.join(", ")));
         }
+        self.at = outer;
     }
 
     /// `rivet_Rock_hits(rock)`: a tag struct's field, read from its
@@ -4477,6 +4513,12 @@ impl Writer<'_> {
     fn let_(&mut self, local: LocalId, value: TExprId) {
         let typed = self.typed_name(local);
         self.let_as(local, value, typed);
+        if self.side == Side::Server
+            && !self.testing
+            && let Some(i) = self.p.synced.iter().position(|(l, _)| *l == local)
+        {
+            self.sync_setup(i);
+        }
         if let Some(n) = self.own_shows.get(&local) {
             let line = format!("local {n} = rivet_set()");
             self.line(&line);
@@ -4806,6 +4848,14 @@ impl Writer<'_> {
                     }
                 }
             }
+            TExprKind::Synced(l) => {
+                // Only the server sends; a client's copy is the server's.
+                // Off Roblox, in tests, there is no client to send to.
+                if self.side != Side::Client && !self.testing {
+                    let i = self.p.synced.iter().position(|(s, _)| s == l).unwrap() + 1;
+                    self.line(&format!("rivet_synced({i})"));
+                }
+            }
             TExprKind::Remake {
                 owner,
                 shows,
@@ -5058,6 +5108,7 @@ impl Writer<'_> {
             Ty::Int | Ty::Number => "number".into(),
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
+            Ty::Buffer => "buffer".into(),
             Ty::Data(d, _) => {
                 let data = &crate::roblox::api().datatypes[*d as usize];
                 let name = &data.name;
@@ -5375,6 +5426,16 @@ impl Writer<'_> {
         tail: &Tail,
     ) {
         if self.known_if(cond, bind, then, els, tail) {
+            return;
+        }
+        if let Some(l) = bind
+            && let Some(skip) = self.parts_if(l, cond, then)
+        {
+            let rest = Block {
+                stmts: then.stmts[skip..].to_vec(),
+                tail: then.tail,
+            };
+            self.if_rest(&rest, els, tail);
             return;
         }
         match bind {
@@ -5835,6 +5896,78 @@ impl Writer<'_> {
     /// `let (a, b) = f()`, which the checker makes a `let` of the tuple and
     /// one `let` for each part, written `local a, b = f()` when nothing else
     /// reads the tuple. Gives how many `let`s after the first it wrote.
+    /// `if let (a, b) = f()` where `f` gives Luau's several values or one
+    /// `nil`, and the first part is never `nil`: the parts straight into
+    /// locals, `local a, b = f()`, then `if a ~= nil then`, with no table
+    /// made. Writes both lines and gives how many of the block's first
+    /// lines took the parts, or writes nothing.
+    fn parts_if(&mut self, whole: LocalId, cond: TExprId, then: &Block) -> Option<usize> {
+        if self.p.locals[whole as usize].made != Made::Parts || !is_call(self.p, cond) {
+            return None;
+        }
+        let ts = match self.p.types.get(self.p.expr(unawaited(self.p, cond)).ty) {
+            Ty::Optional(t) => match self.p.types.get(*t) {
+                Ty::Tuple(ts) => ts.clone(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if self.p.types.is_optional(ts[0]) {
+            return None;
+        }
+        let mut parts: Vec<Option<LocalId>> = vec![None; ts.len()];
+        let mut k = 0;
+        for s in &then.stmts {
+            let TStmt::Let { local, value, .. } = s else {
+                break;
+            };
+            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
+                break;
+            };
+            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == whole) {
+                break;
+            }
+            parts[at as usize] = Some(*local);
+            k += 1;
+        }
+        let mut reads = 0;
+        self.p.each_expr_in_block(then, &mut |x| {
+            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == whole) {
+                reads += 1;
+            }
+        });
+        let plain =
+            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
+        if reads != k || !parts.iter().flatten().all(plain) {
+            return None;
+        }
+        let first = match parts[0] {
+            Some(l) => self.names[l as usize].clone(),
+            None => self.temp(),
+        };
+        let names: Vec<String> = parts
+            .iter()
+            .enumerate()
+            .map(|(i, l)| match l {
+                // Each part is `nil` when the tuple isn't there, so each is typed optional.
+                Some(l) => match self.typed_name(*l).split_once(": ") {
+                    Some((name, ty)) if ty.ends_with('?') => format!("{name}: {ty}"),
+                    Some((name, ty)) if ty.chars().all(|c| c.is_alphanumeric() || c == '_') => {
+                        format!("{name}: {ty}?")
+                    }
+                    Some((name, ty)) => format!("{name}: ({ty})?"),
+                    None => self.names[*l as usize].clone(),
+                },
+                None if i == 0 => first.clone(),
+                None => "_".to_string(),
+            })
+            .collect();
+        let v = self.value_raw(cond).text;
+        self.line(&format!("local {} = {v}", names.join(", ")));
+        self.line(&format!("if {first} ~= nil then"));
+        Some(k)
+    }
+
     fn parts_let(&mut self, b: &Block, i: usize) -> Option<usize> {
         let TStmt::Let {
             local: whole,
@@ -6622,7 +6755,8 @@ impl Writer<'_> {
             TExprKind::Show(_)
             | TExprKind::ShowItem(..)
             | TExprKind::Remake { .. }
-            | TExprKind::Dirty(..) => {
+            | TExprKind::Dirty(..)
+            | TExprKind::Synced(_) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }

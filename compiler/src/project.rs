@@ -215,25 +215,8 @@ pub fn load_using(
         };
         texts.insert(name.clone(), text);
     }
-    // Depth first, main.rivet last: a file goes in once every file it uses
-    // is in, or is already being read (a circle of `use`s, which `check`
-    // then orders by what runs at the start).
-    let mut order: Vec<String> = Vec::new();
-    let mut open: Vec<String> = Vec::new();
     let names = Aliases { scopes: &scopes };
-    for name in all.iter().filter(|n| *n != "main.rivet") {
-        visit(name, &texts, &mut order, &mut open, uses, &names)?;
-    }
-    visit("main.rivet", &texts, &mut order, &mut open, uses, &names)?;
-    let mut file = SourceFile::join(
-        order
-            .into_iter()
-            .map(|n| {
-                let t = texts.remove(&n).unwrap();
-                (n, t)
-            })
-            .collect(),
-    );
+    let mut file = in_order(&all, texts, uses, &names)?;
     file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
     let has_packages = scopes.values().any(|s| !s.is_empty());
     if has_packages {
@@ -250,6 +233,51 @@ pub fn load_using(
     }
     file.scopes = scopes;
     Ok(file)
+}
+
+/// A game's files given as text, by their path in the game, as one source
+/// in the order they run: the playground's games, which have no folder.
+/// There are no packages.
+pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError> {
+    let mut all: Vec<String> = files.iter().map(|(n, _)| n.clone()).collect();
+    all.sort();
+    if !all.iter().any(|n| n == "main.rivet") {
+        return Err(LoadError::Io("no main.rivet".into()));
+    }
+    let none = std::collections::HashMap::new();
+    let names = Aliases { scopes: &none };
+    in_order(
+        &all,
+        files.into_iter().collect(),
+        &mut |t| uses_of(t),
+        &names,
+    )
+}
+
+/// Depth first, main.rivet last: a file goes in once every file it uses is
+/// in, or is already being read (a circle of `use`s, which `check` then
+/// orders by what runs at the start).
+fn in_order(
+    all: &[String],
+    mut texts: std::collections::HashMap<String, String>,
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+    names: &Aliases,
+) -> Result<SourceFile, LoadError> {
+    let mut order: Vec<String> = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    for name in all.iter().filter(|n| *n != "main.rivet") {
+        visit(name, &texts, &mut order, &mut open, uses, names)?;
+    }
+    visit("main.rivet", &texts, &mut order, &mut open, uses, names)?;
+    Ok(SourceFile::join(
+        order
+            .into_iter()
+            .map(|n| {
+                let t = texts.remove(&n).unwrap();
+                (n, t)
+            })
+            .collect(),
+    ))
 }
 
 /// What the names of packages stand for, in the game's files and in each

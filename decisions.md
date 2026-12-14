@@ -2056,6 +2056,125 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
 
+2026-12-14  Game 17 is Gavel: an auction hall where every screen shows the same lot, bids and board
+  before:  -- open pains after game 16, by rank: 40 (4th overall, 1st in games) in part: screens follow what
+           -- a client holds since game 6, but what the server holds still goes by a remote written for it
+           -- (decisions: game 7 sends the round four times a second by hand; compiler/README "Left over
+           -- from game 7")
+  after:   examples/gavel: about 830 lines in seven files; the lot on sale, the last six sales and the
+           board are `synced var`s, and no remote is written for any of them
+  why:     Track 1 picks the highest-ranked open pain. An auction is the plainest game made of state every player must see the same, at once: the bid, the leader and the clock change every second, a late bid puts the clock back, and a player who walks in mid-lot must see the lot as it is. Played on real Roblox by two test players (tests/roblox/run.py gavel, 33 checks).
+  undo:    easy: examples/gavel
+
+2026-12-14  `synced var`: server state every client reads, with no remote written for it
+  before:  pub client var view = RoundView()
+           @latest
+           client remote fn show_round(round: RoundView) {
+               view = round
+           }
+           var sent = RoundView()
+           spawn {
+               loop {
+                   await task.wait(0.25)
+                   let round = now_view()
+                   if not same(round, sent) {
+                       sent = round
+                       show_round.all(round)
+                   }
+               }
+           }
+           on Players.PlayerAdded |player| {
+               show_round(player, now_view())
+           }
+  after:   pub synced var lot = Lot()
+           fn place(name: string, price: int) {
+               lot.bid = price           -- the server changes it as any var
+               lot.leader = name
+           }
+           -- every client: TextLabel(Text: "{lot.bid} coins, {lot.leader ?? ""}") follows it
+  why:     pain 40, with 12 and 14. research/synced.md reads all 34 state replication projects in the collection, with charm-sync and Reflex's broadcaster. They agree on a snapshot for a joiner, batching, sending only what changed, and a name both sides spell; Rivet takes the first three and leaves the string out. The send goes when the code that changed it is done (`task.defer`, as Replion and DataStream), not once a frame, so it leaves with its change and nothing runs when nothing changed; the whole value, packed by its type (PR 64), and only when it differs from the copy last sent (`rivet_same`), so a race of five fields went in 8 bytes on real Roblox. A joiner gets each name at once unless it still holds what it was declared with, which every client starts with: so the declared value may use only what both sides have (plain values and literals). A client write is a compile error, since the next send would undo it. Every client gets the same value: state for one player stays a client remote or `.mine`. Checked on real Roblox (tests/roblox/run.py synced, 13 checks): five changes in one remote send once per name, a change through another name or a function is sent, a change to the same value sends nothing, a late joiner gets each name once and holds what everyone else does.
+           Left out: state for one player or a few, a long list sent as a patch, and a send rate cap for a value that changes every frame (none of our games has one).
+  undo:    easy: check.rs `synced`, follow.rs (synced keys, client writes), luau.rs Synced, runtime.rs SYNC
+
+2026-12-14  A block's rows stop at once when it is made again
+  before:  rivet_rows(frame, body, shows)     -- joined after its rows, so a change ran row 2's Text first
+           -- board shrinks to 1 row: "screen.rivet:66: no place 2 in a list of 1"
+           -- and a row's property left its set only at Destroying, which Deferred signals fire later
+  after:   rivet_join(sets, run)
+           run()                              -- the block runs first and stops the rows it takes away
+  why:     found by game 17 on real Roblox: a board read by index (`for i in 1..board.len()`, `board[i]`) stopped with a past-end error each time a player left. With Deferred signals (Roblox's default) Destroying fires after the change has run every follower, so a follower inside a remade block now also leaves when the block clears it, and the block joins before its body so it runs first. No change to how Rivet looks; every program's runtime changes by these lines.
+  undo:    easy: runtime.rs FOLLOW rivet_follow, rivet_remake; ROWS
+
+2026-12-14  One JSON module in the compiler, not three
+  before:  // compiler/src/json.rs      Json::Num(String), get -> Option<&Json>   (archives, Open Cloud)
+           // compiler/src/editor/json.rs  Json::Num(f64), get -> &Json, obj!    (the language server)
+           // compiler/src/profile.rs   its own Json and JsonReader               (Script Profiler exports)
+  after:   // compiler/src/json.rs, used by all:
+           let line = m.at("params.position.line").num();           // Null where a key is missing
+           let id = json.get("universe");                            // Option<&Json>
+           send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
+  why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
+  undo:    easy: compiler/src/json.rs
+
+2026-12-14  The owner sees Rivet in one page: a playground, and each game beside Luau with its slips
+  before:  -- language.md and the games, read only on GitHub
+  after:   https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#playground   -- type Rivet, see its Luau as you type
+           https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#keep         -- key lines: Rivet | Luau Rivet writes | Luau by hand; 3 slips, each with the error
+           https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq              -- language.md as a doc, a comment on any line
+           -- site/games/keep.md
+           ## beside: A purchase, in a file of its own
+           rivet: hero.rivet "@limit(per_second: 6)"
+           ## slip: A name another file doesn't have
+           main.rivet: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, HEART_MAX, hearts}`
+  why:     plan.md's "Seeing Rivet and saying what you think". The compiler itself runs in the page, as WebAssembly (site/playground, 1.9 MB, a game of seven files in about 100 ms), so the playground is the real compiler at -O0 or -O1, and a click on a Rivet line lights the Luau it wrote, through the line map. A game's page is cut from the game by its spec, so `cargo test --test site` compiles every game, checks each slip fails, and keeps site/pages.json true: a compiler change that moves a page shows in its pull request. The hand-written Luau is what a careful Roblox programmer writes, with ProfileStore read at 45c9847 for saves. One artifact holds the playground and every game, so a new game adds a spec, not a page. The doc mirrors language.md by section, so a change replaces only its sections and the owner's comments on the rest stay.
+  undo:    easy: site/, compiler/tests/site.rs, project.rs `load_files`
+
+2026-12-14  A saved struct's setup maps to the struct's line
+  before:  saved struct Garden { coins: int = 40 }
+           -- Luau: local Garden = rivet_saved("Garden", ...)   -- mapped to no Rivet line
+  after:   -- the same Rivet and Luau; the map gives the `local Garden` line the struct's line
+  why:     the game pages cut a struct's Luau through the line map, and the playground lights it when the struct's line is picked; a stop there names the struct too. Only the map strings of the games' Luau changed.
+  undo:    easy: luau.rs `saved` and `mine`, two lines each
+
+2026-12-14  `string.match` and `string.find` are typed by their pattern
+  before:  let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`, though Luau gives nil when nothing matches
+           let parts = string.match(text, "^(%d+)%.(%d*)$")       -- a `string`: the second capture lost
+  after:   let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`: every piece may be left out, so it always matches
+           let (whole, fraction) = string.match(text, "^(%d+)%.(%d*)$") ?? return fail("invalid")
+           let (first, last) = string.find(text, "%d+") ?? (0, 0)
+  why:     decimal's parse reads four captures; Roblox's API dump types `match` as one `string`, which is wrong both ways. A written pattern says how many captures it has, each a `string` (`()` an `int`), so the result is a tuple of them, or the whole match where there are none, optional. A pattern every piece of which may be left out (`*`, `-`, `?`, with a `.*` or `.-` where it is held at both ends) always matches when no start is given, so it is not optional, and game 9's `string.match(text, "^%s*(.-)%s*$")` reads as before. A pattern that isn't written gives `string?`.
+  undo:    easy: check.rs `pattern_result`; tools/roblox-api.py OVERRIDES
+
+2026-12-14  `buffer` is a type, and `bit32` calls and `buffer`'s integer reads give an int
+  before:  -- no way to name a buffer; bit32.band(a, b, c) refused: "takes 1 value"; buffer.readu8 gives a number
+  after:   fn compress(words: buffer, state: buffer) { ... }
+           let w = bit32.bxor(bit32.rrotate(x, 7), bit32.rrotate(x, 18), bit32.rshift(x, 3))   -- an int
+           buffer.fill(b, 0, 0)                                       -- the count may be left out, as Luau's docs say
+  why:     SHA-256 keeps its state in buffers and is all `bit32`. Luau's `bit32` takes any count of values (the dump wrote one), and every call but `btest` gives a whole number from 0 to 2^32, as do `buffer.len`, `readbits` and `readi8` to `readu32`. A parameter the dump types `T?` may be left out. Regenerating api.txt from the same dump with no change to the tool gives the same file.
+  undo:    easy: types.rs `Ty::Buffer`; tools/roblox-api.py WHOLE_RESULTS and OVERRIDES
+
+2026-12-14  `if let (a, b) = ...` and `while let` are built
+  before:  loop {                                                     -- `while let` planned, and `if let` took one name
+               let (e, p, v) = moving.next() ?? break
+               set(world, e, position, p + v * DT)
+           }
+  after:   while let (e, p, v) = moving.next() {
+               set(world, e, position, p + v * DT)
+           }
+           if let (step_up, pos, vel) = self.do_step_up(state.pos, state.vel, dt) { ... }
+           -- Luau: local e: number?, p: vector?, v: vector? = Query2_next(moving)
+           --       if e ~= nil then ... else break end
+  why:     jecs's query is walked once per step, and Chickynoid's step-up gives three values or nil. An optional tuple is Luau's several values or one nil, so the parts are taken straight into locals and the first tested, with no table, when the tuple is read only by them and its first part is never nil. `while let` is a `while true` whose `if let` breaks on nil. With it the jecs port's step is level with jecs interpreted.
+  undo:    easy: check.rs `if_` (PatKind::Tuple) and the While arm; luau.rs `parts_if`
+
+2026-12-14  The carried ports run beside their originals in `cargo test`
+  before:  carried/ports/: decimal, jecs, rbx-cryptography, Chickynoid in the old Rivet, which this compiler doesn't read
+  after:   ports/decimal, ports/sha256, ports/chickynoid, ports/jecs: the original unchanged, `expected.out`, the port in this Rivet
+           cargo test                        -- compiler/tests/ports.rs: each original's drive.luau and each port, at every level
+           python3 ports/run.py chickynoid   -- both on real Roblox
+  why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
+  undo:    easy: delete ports/ and compiler/tests/ports.rs
+
 2026-12-14  A Luau package's generic function or type is a Rivet generic one; a type pack is one type
   before:  $ rivet add game sleitnick/signal
            sleitnick/signal@2.0.3: `use signal`, then signal.Is()

@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
-use super::json::{self, Json, obj};
 use crate::diag::Diagnostic;
+use crate::json::{self, Json, obj};
 use crate::names::{Recv, Sym};
 use crate::project::Use;
 use crate::source::{SourceFile, Span};
@@ -124,9 +124,9 @@ struct Failed(String);
 impl Server {
     /// Handles one message. `Some(code)` when the server should exit.
     fn handle(&mut self, m: Json) -> Option<i32> {
-        let method = m.get("method").str().unwrap_or("").to_string();
-        let id = m.get("id").clone();
-        let params = m.get("params");
+        let method = m.at("method").str().unwrap_or("").to_string();
+        let id = m.at("id").clone();
+        let params = m.at("params");
         if id.is_null() {
             match method.as_str() {
                 "exit" => return Some(if self.shutdown { 0 } else { 1 }),
@@ -151,8 +151,8 @@ impl Server {
                         .str()
                         .unwrap_or("")
                         .to_string();
-                    if let Some(c) = params.get("contentChanges").arr().last()
-                        && let Some(t) = c.get("text").str()
+                    if let Some(c) = params.at("contentChanges").arr().last()
+                        && let Some(t) = c.at("text").str()
                     {
                         self.docs.insert(uri.clone(), t.to_string());
                     }
@@ -222,7 +222,7 @@ impl Server {
                 (
                     "error",
                     obj![
-                        ("code", Json::Num(-32601.0)),
+                        ("code", Json::from(-32601)),
                         ("message", format!("rivet lsp has no `{method}`"))
                     ]
                 ),
@@ -236,7 +236,7 @@ impl Server {
                 ("id", id),
                 (
                     "error",
-                    obj![("code", Json::Num(-32803.0)), ("message", msg)]
+                    obj![("code", Json::from(-32803)), ("message", msg)]
                 ),
             ]),
         }
@@ -416,7 +416,7 @@ impl Server {
     fn offset(&self, params: &Json) -> Option<(String, &Unit, &Analysis, u32)> {
         let uri = params.at("textDocument.uri").str()?.to_string();
         let (unit, a, part) = self.find(&uri)?;
-        let local = position_to_offset(a.part_text(part), params.get("position"));
+        let local = position_to_offset(a.part_text(part), params.at("position"));
         Some((uri, unit, a, a.file.parts[part].start + local))
     }
 
@@ -465,7 +465,7 @@ impl Server {
             }
             let dl = line - last_line;
             let dc = if dl == 0 { col - last_col } else { col };
-            data.extend([dl, dc, len, c.kind as u32, c.mods].map(|n| Json::Num(n as f64)));
+            data.extend([dl, dc, len, c.kind as u32, c.mods].map(Json::from));
             (last_line, last_col) = (line, col);
         }
         obj![("data", data)]
@@ -598,7 +598,7 @@ impl Server {
         let Some((uri, unit, a, at)) = self.offset(params) else {
             return Ok(Json::Null);
         };
-        let new = params.get("newName").str().unwrap_or("");
+        let new = params.at("newName").str().unwrap_or("");
         let ok = new
             .chars()
             .next()
@@ -736,7 +736,7 @@ impl Server {
         let Some(text) = self.docs.get(uri) else {
             return empty();
         };
-        let cursor = position_to_offset(text, params.get("position")) as usize;
+        let cursor = position_to_offset(text, params.at("position")) as usize;
         let bytes = text.as_bytes();
         let mut start = cursor;
         while start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_') {
@@ -792,7 +792,7 @@ impl Server {
                 .map(|(label, kind, detail)| {
                     obj![
                         ("label", label),
-                        ("kind", Json::Num(completion_kind(kind) as f64)),
+                        ("kind", Json::from(completion_kind(kind))),
                         ("detail", detail),
                     ]
                 })
@@ -1070,8 +1070,8 @@ fn range_in(a: &Analysis, span: Span) -> Json {
 
 /// The byte of a text an editor position names.
 fn position_to_offset(text: &str, pos: &Json) -> u32 {
-    let line = pos.get("line").num().unwrap_or(0.0) as usize;
-    let col = pos.get("character").num().unwrap_or(0.0) as u32;
+    let line = pos.at("line").num().unwrap_or(0.0) as usize;
+    let col = pos.at("character").num().unwrap_or(0.0) as u32;
     let start = text
         .split_inclusive('\n')
         .take(line)

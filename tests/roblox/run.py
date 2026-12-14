@@ -20,6 +20,8 @@
     python3 tests/roblox/run.py sends     # structs, lists and cases a client sends, read whole, and cheats dropped
     python3 tests/roblox/run.py answers   # remotes that give back a value: answered, dropped, stopped
     python3 tests/roblox/run.py latest    # @latest remotes: lost and late calls, the newest still arrives
+    python3 tests/roblox/run.py synced    # synced names: sent once per moment, only when changed, to who joins
+    python3 tests/roblox/run.py gavel     # game 17: two test players at an auction, every screen on the same lot
     python3 tests/roblox/run.py quarry --server-authority
 
 With --server-authority the check runs under Roblox's Server Authority, as
@@ -67,6 +69,8 @@ CHECKS = {
     "sends": ("tests/cases/sends.rivet", "", ["one"]),
     "answers": ("tests/cases/answers.rivet", "", ["one"]),
     "latest": ("tests/cases/latest.rivet", "", ["one"]),
+    "synced": ("tests/cases/synced.rivet", "", ["one"]),
+    "gavel": ("examples/gavel/main.rivet", "Collector", ["one"]),
 }
 
 args = sys.argv[1:]

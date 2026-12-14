@@ -19,7 +19,7 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -133,7 +133,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
             words.as_slice(),
             ["saved"] | ["tag"] | ["entity"] | ["client", "entity"]
         ),
-        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"],
+        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
     }
 }
@@ -1223,6 +1223,7 @@ impl<'a> Checker<'a> {
             ["number"] => NUMBER,
             ["string"] => STRING,
             ["bool"] => BOOL,
+            ["buffer"] => BUFFER,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -3003,7 +3004,27 @@ impl<'a> Checker<'a> {
             } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
-                    self.planned(span, "`while let`");
+                    // `while let x = v { ... }` is `loop { if let x = v
+                    // { ... } else { break } }`.
+                    self.fns.last_mut().unwrap().loops += 1;
+                    let test = self.if_(cond, body, None, None, false, span);
+                    self.fns.last_mut().unwrap().loops -= 1;
+                    let stop = self.p.add(TExprKind::Break, NEVER, span);
+                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
+                        *els = Some(Block {
+                            stmts: vec![TStmt::Expr { expr: stop, span }],
+                            tail: None,
+                        });
+                    }
+                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
+                    out.stmts.push(TStmt::While {
+                        cond: always,
+                        body: Block {
+                            stmts: vec![TStmt::Expr { expr: test, span }],
+                            tail: None,
+                        },
+                        span,
+                    });
                     return;
                 };
                 let cond = self.expr_to(*c, BOOL);
@@ -3096,7 +3117,14 @@ impl<'a> Checker<'a> {
             return;
         }
         let client = !mods.is_empty() && mods[0].text == "client";
+        let synced = !mods.is_empty() && mods[0].text == "synced";
         match decl {
+            DeclKind::Let { .. } if synced => {
+                self.error(
+                    mods[0].span,
+                    "a synced name is the server's, sent to every client each time it changes, so it is a `var`",
+                );
+            }
             DeclKind::Let {
                 pat,
                 ty,
@@ -3168,16 +3196,21 @@ impl<'a> Checker<'a> {
                 name,
                 ty,
                 value: Some(value),
-            } => self.binding(
-                &name.text,
-                name.span,
-                *ty,
-                Some(*value),
-                true,
-                client,
-                span,
-                out,
-            ),
+            } => {
+                self.binding(
+                    &name.text,
+                    name.span,
+                    *ty,
+                    Some(*value),
+                    true,
+                    client,
+                    span,
+                    out,
+                );
+                if synced {
+                    self.synced(name, span, out);
+                }
+            }
             DeclKind::Enum { name, .. } => {
                 if !self.at_top() {
                     self.planned(name.span, "an enum inside a block");
@@ -3475,6 +3508,139 @@ impl<'a> Checker<'a> {
             value: v,
             span,
         });
+    }
+
+    /// `synced var round = ...`: the server's name, which every client reads
+    /// as the server last sent it. The client starts with the value as
+    /// declared, worked out on its own side; then a client remote the
+    /// checker makes here, `synced_round`, sets its copy each time the server
+    /// sends one (`crate::follow` marks each change on the server).
+    fn synced(&mut self, name: &tree::Name, span: Span, out: &mut Block) {
+        let Some(&TStmt::Let { local, value, .. }) = out.stmts.last() else {
+            return;
+        };
+        if self.p.locals[local as usize].name != name.text {
+            return;
+        }
+        let ty = self.p.locals[local as usize].ty;
+        self.p.locals[local as usize].side = Side::Both;
+        if !self.sendable_to_client(ty, &mut Vec::new()) {
+            let msg = format!(
+                "a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
+                name.text,
+                self.name_of(ty)
+            );
+            let mut d = Diagnostic::new(name.span, msg);
+            if self.has_entity(ty) {
+                d = d
+                    .help("an entity's handle means nothing on the other side: sync what it holds");
+            }
+            self.diags.push(d);
+            return;
+        }
+        if let Some(at) = self.not_both(value, &mut Vec::new()) {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("every client starts with `{}` as it is declared, until the server first sends it, so its value can use only what both sides have", name.text),
+                )
+                .help("start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server"),
+            );
+            return;
+        }
+        let remote = format!("synced_{}", name.text);
+        if let Some(f) = self
+            .p
+            .fns
+            .iter()
+            .find(|f| f.remote != Remote::No && f.name == remote)
+        {
+            let at = f.span;
+            self.diags.push(Diagnostic::new(
+                at,
+                format!(
+                    "`{remote}` is the remote that sends `{}`: give this one another name",
+                    name.text
+                ),
+            ));
+            return;
+        }
+        if !self.game_name(name, "synced name") {
+            return;
+        }
+        // The client's copy is set by the remote's one line, `round = value`.
+        let param = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "value".to_string(),
+            ty,
+            mutable: false,
+            span: name.span,
+            side: Side::Both,
+            made: Made::No,
+        });
+        let given = self.p.add(TExprKind::Local(param), ty, name.span);
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: remote,
+            generics: Vec::new(),
+            params: vec![param],
+            defaults: Vec::new(),
+            ret: UNIT,
+            body: Block {
+                stmts: vec![TStmt::Assign {
+                    place: Place::Local(local),
+                    value: given,
+                    span: name.span,
+                }],
+                tail: None,
+            },
+            span: name.span,
+            side: Side::Client,
+            remote: Remote::Client,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            latest: false,
+            test: None,
+        });
+        self.p.synced.push((local, fid));
+        out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// Where a synced name's first value reads what only one side has:
+    /// anything but plain values, `nil`, and structs, lists and maps made of
+    /// them, with each struct's defaults.
+    fn not_both(&self, v: TExprId, seen: &mut Vec<StructId>) -> Option<Span> {
+        let x = self.p.expr(v);
+        let ok = match &x.kind {
+            TExprKind::Nil | TExprKind::NewList(_) | TExprKind::NewMap(_) => true,
+            TExprKind::NewStruct(sid, _) => {
+                if !seen.contains(sid) {
+                    seen.push(*sid);
+                    let defaults: Vec<TExprId> = self.p.structs[*sid as usize]
+                        .fields
+                        .iter()
+                        .filter_map(|(_, _, d)| *d)
+                        .collect();
+                    for d in defaults {
+                        if let Some(at) = self.not_both(d, seen) {
+                            return Some(at);
+                        }
+                    }
+                }
+                true
+            }
+            _ => self.pure_here(v),
+        };
+        if !ok {
+            return Some(x.span);
+        }
+        for c in self.p.children(v) {
+            if let Some(at) = self.not_both(c, seen) {
+                return Some(at);
+            }
+        }
+        None
     }
 
     /// `x as? T`: the Instance as the class, tag struct or type with
@@ -6074,9 +6240,28 @@ impl<'a> Checker<'a> {
                         .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
                 }
                 let inner = self.p.types.strip_optional(vty);
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
                 let name = match &pat.kind {
                     PatKind::Name(n) if n != "_" => n.clone(),
+                    // `if let (a, b) = f()`: the tuple in a name of its own,
+                    // taken apart at the start of the block.
+                    PatKind::Tuple(_) => {
+                        self.scopes.push(HashMap::new());
+                        let whole = self.parts_local(pat_id, inner);
+                        let mut parts = Block {
+                            stmts: Vec::new(),
+                            tail: None,
+                        };
+                        let pspan = pat.span;
+                        self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
+                        let mut b = self.block(then, want);
+                        self.scopes.pop();
+                        parts.stmts.append(&mut b.stmts);
+                        b.stmts = parts.stmts;
+                        let els_b = self.else_block(els, hint, as_value);
+                        return self.finish_if(v, Some(whole), b, els_b, as_value, span);
+                    }
                     _ => {
                         self.planned(pat.span, "this pattern after `if let`");
                         return self.err_expr(span);
@@ -6089,7 +6274,23 @@ impl<'a> Checker<'a> {
                 (v, Some(l), b)
             }
         };
-        let els_b = match els {
+        let els_b = self.else_block(els, hint, as_value);
+        self.finish_if(c, bind, then_b, els_b, as_value, span)
+    }
+
+    /// The `else` of an `if`: a block, or an `if` of its own.
+    fn else_block(
+        &mut self,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+    ) -> Option<Block> {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        match els {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
@@ -6105,7 +6306,19 @@ impl<'a> Checker<'a> {
                     tail: Some(inner),
                 })
             }
-        };
+        }
+    }
+
+    /// An `if` made of its parts, given the type of a value when it is one.
+    fn finish_if(
+        &mut self,
+        c: TExprId,
+        bind: Option<LocalId>,
+        then_b: Block,
+        els_b: Option<Block>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
         let ty = if as_value {
             let tt = self.block_type(&then_b);
             let et = match &els_b {
@@ -6572,11 +6785,24 @@ impl<'a> Checker<'a> {
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
                         }
-                        let (args, mut ret) =
+                        let pattern = match (path.as_str(), args.get(1)) {
+                            ("string.match" | "string.find", Some(a)) => {
+                                match &self.tree.expr(a.value).kind {
+                                    ExprKind::String(p) => Some(p.clone()),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        let (targs, mut ret) =
                             self.sig_args_in(&path, &forms, args, &HashMap::new(), hint, span);
-                        if ret == NUMBER && self.whole_math(&path, &args) {
+                        if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
                         }
+                        if path == "string.match" || path == "string.find" {
+                            ret = self.pattern_result(&path, pattern.as_deref(), args.len());
+                        }
+                        let args = targs;
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
                     Some(Space::DataType(d)) => {
@@ -7333,6 +7559,111 @@ impl<'a> Checker<'a> {
 
     /// Checks positional values against the forms a Roblox function has, by
     /// count; gives the checked values and what the call gives back.
+    /// What `string.match` and `string.find` give, from the pattern when it is
+    /// written: each capture a `string`, or an `int` for a position capture
+    /// `()`, all `nil` when nothing matches. `match` gives the whole match
+    /// when the pattern has no capture; `find` gives where the match starts
+    /// and ends first. A pattern not written gives what any pattern gives
+    /// first: `string?`, or `(int, int)?` from `find`.
+    fn pattern_result(&mut self, path: &str, pattern: Option<&str>, given: usize) -> TypeId {
+        let find = path == "string.find";
+        // `find` with `plain` given looks for the text itself.
+        let pattern = if find && given >= 4 {
+            Some("")
+        } else {
+            pattern
+        };
+        let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
+        let mut caps: Vec<TypeId> = Vec::new();
+        // A pattern every item of which may be left out matches every text, so it never gives `nil`:
+        // `^%s*(.-)%s*$` does; held at both ends, only when a `.*` or `.-` can take the rest (`^%s*$` can't).
+        let mut all_optional = pattern.is_some() && given == 2;
+        let mut takes_any = false;
+        if let Some(p) = pattern {
+            let b = p.as_bytes();
+            let anchored = b.first() == Some(&b'^');
+            let mut i = usize::from(anchored);
+            let end = if b.len() > i && b.ends_with(b"$") && !b.ends_with(b"%$") {
+                b.len() - 1
+            } else {
+                b.len()
+            };
+            while i < end {
+                let start = i;
+                match b[i] {
+                    b'%' => {
+                        let c = b.get(i + 1).copied();
+                        // `%b()` and `%f[set]` take what follows them, and either can fail.
+                        if c == Some(b'b') {
+                            i += 4;
+                            all_optional = false;
+                            continue;
+                        }
+                        i += 2;
+                        // A frontier or a capture read again: the frontier's set follows as an item.
+                        if c == Some(b'f') || c.is_some_and(|c| c.is_ascii_digit()) {
+                            all_optional = false;
+                            continue;
+                        }
+                    }
+                    b'[' => {
+                        i += 1;
+                        if b.get(i) == Some(&b'^') {
+                            i += 1;
+                        }
+                        // A `]` first in a set is the character itself.
+                        if b.get(i) == Some(&b']') {
+                            i += 1;
+                        }
+                        while i < b.len() && b[i] != b']' {
+                            i += if b[i] == b'%' { 2 } else { 1 };
+                        }
+                        i += 1;
+                    }
+                    b'(' => {
+                        caps.push(if b.get(i + 1) == Some(&b')') {
+                            INT
+                        } else {
+                            STRING
+                        });
+                        i += 1;
+                        continue;
+                    }
+                    b')' => {
+                        i += 1;
+                        continue;
+                    }
+                    _ => i += 1,
+                }
+                match b.get(i) {
+                    Some(b'*' | b'-') if i < end => {
+                        takes_any |= b[start] == b'.';
+                        i += 1;
+                    }
+                    Some(b'?') if i < end => i += 1,
+                    _ => all_optional = false,
+                }
+            }
+            if anchored && end < b.len() && !takes_any {
+                all_optional = false;
+            }
+        }
+        if caps.is_empty() && !find {
+            caps.push(STRING);
+        }
+        parts.extend(caps);
+        let inner = if parts.len() == 1 {
+            parts[0]
+        } else {
+            self.p.types.add(Ty::Tuple(parts))
+        };
+        if all_optional {
+            inner
+        } else {
+            self.p.types.optional(inner)
+        }
+    }
+
     fn sig_args(
         &mut self,
         path: &str,
@@ -9079,8 +9410,13 @@ impl<'a> Checker<'a> {
     }
 
     fn pure(&self, v: TExprId) -> bool {
+        self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c))
+    }
+
+    /// Whether `v` itself, not what it reads, gives the same on each side.
+    fn pure_here(&self, v: TExprId) -> bool {
         let api = api();
-        let ok = match &self.p.expr(v).kind {
+        match &self.p.expr(v).kind {
             TExprKind::Number(_)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
@@ -9099,8 +9435,7 @@ impl<'a> Checker<'a> {
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(..)),
             _ => false,
-        };
-        ok && self.p.children(v).into_iter().all(|c| self.pure(c))
+        }
     }
 
     /// Checks that each side uses only what lives on it, and works out what
@@ -9300,6 +9635,10 @@ impl<'a> Checker<'a> {
             }
         }
         self.diags.extend(errors);
+        // Each client keeps its own copy of a synced name, which its remote sets.
+        for &(l, _) in &self.p.synced {
+            client_locals[l as usize] = true;
+        }
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
     }
