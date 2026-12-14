@@ -190,7 +190,7 @@ fn publish_then_read_errors() {
     };
     let world = Arc::new(Mutex::new(World {
         place: rivet::project::baseplate().write().unwrap(),
-        server_line: line_of("main.luau", "first run stops"),
+        server_line: line_of("main.luau", "coins //"),
         client_line: line_of("client.luau", "client stops"),
         ..World::default()
     }));
@@ -243,13 +243,13 @@ fn publish_then_read_errors() {
         out,
         "place 77, version 7: 3 errors on 1 server, 1 play session\n\
          \n\
-         main.rivet:20: Ana's client stops\n  \
+         main.rivet:13: Ana's client stops\n  \
            1 time on the client, last at 2026-12-14T15:40:05Z\n\
          \n\
-         main.rivet:24: the server stops\n  \
+         rules.rivet:2: the server stops\n  \
            2 times on the server, last at 2026-12-14T15:40:03Z\n  \
            stack:\n    \
-             main.rivet:24\n\
+             rules.rivet:2\n\
          \n"
     );
     let _ = std::fs::remove_dir_all(&dir);
