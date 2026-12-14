@@ -1,0 +1,11 @@
+coverage: 49 of 71 lines ran
+  rules.rivet:24-26  match side {
+  arena.rivet:17-19  match side {
+  arena.rivet:24-26  match side {
+  arena.rivet:31-33  match side {
+  arena.rivet:38-40  match side {
+  arena.rivet:45-47  match side {
+  fighter.rivet:26   "{orb_damage(level, 0)} damage, a shot every {fire_wait(level)} s"
+  orbs.rivet:191     orbs.len()
+  round.rivet:43     RoundView(
+  round.rivet:55     a.stage == b.stage and a.seconds == b.seconds and a.red == b.red and a.blue == b.blue

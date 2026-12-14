@@ -584,7 +584,7 @@ fn name_of(id: User) -> Result[string, string] {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, a player's saved struct or a wait, is a compile error at the test, naming the path to it.
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, is a compile error at the test, naming the path to it.
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -596,6 +596,18 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
+A test can wait. It runs on a clock of its own: `await task.wait(30)` moves the clock 30 seconds on at once, running every `spawn` block, `after` timer and `task` thread due before then, in order, so a minute of a round takes no time. `os.clock()` and `os.time()` read that clock. A stop in any of those threads fails the test, naming the thread. The test ends when its own lines do.
+
+```rivet
+test("a round ends when its time runs out") {
+    start_round(60)
+    await task.wait(30.5)
+    expect(seconds_left == 30)
+    await task.wait(30)
+    expect(phase == .Over)
+}
+```
+
 ```text
 $ rivet test examples/beacons
 ok    a newcomer joins the smaller side
@@ -604,6 +616,16 @@ FAIL  an orb hits hardest up close
         left:  13
         right: 14
 2 tests: 1 passed, 1 failed
+```
+
+`--coverage` adds the lines no test ran, among every function a test could call:
+
+```text
+$ rivet test examples/beacons --coverage
+...
+coverage: 49 of 71 lines ran
+  arena.rivet:17-19  match side {
+  orbs.rivet:191     orbs.len()
 ```
 
 ## Planned

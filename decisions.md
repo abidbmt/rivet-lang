@@ -991,3 +991,32 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            tests: all 9 passed
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
+
+2026-12-14  A test can wait: it runs on a clock of its own, which its waits move
+  before:  test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30)
+           }
+           -- error: this test reaches `task.wait` ...: tests run off Roblox, without its services, Instances or waits
+  after:   test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30.5)
+               expect(seconds_left == 30)
+               await task.wait(30)
+               expect(phase == .Over)
+           }
+           ok    a round ends when its time runs out        -- 60 s of game time, 53 ms for all 7 tests of the case
+  why:     pains 28 and 31. Round timers, cooldowns and `after` are game logic, and were the part tests couldn't reach. The tests' module gets a scheduler (runtime.rs TESTS, about 80 lines of Luau): frames of 1/60 s, `task.wait`/`delay`/`spawn`/`defer`/`cancel` on it, `os.clock` and `os.time` reading it; a wait jumps the clock to the next thread due, so a test waits no real time and runs the same every time. Lute 1.0 also has `task`, but its `task.wait` is a libuv timer on the wall clock (lute/task/src/task.cpp at 6de7175, 2026-12-13), so a test of a 60-second round would take 60 seconds, and it would be a second runtime to install beside Luau. A wait resumes on the first frame at or past its time and never on the frame it began, as Roblox's does; threads due on one frame run in the order they began to wait. A stop in any thread fails the test, naming the thread as stops on Roblox do; a wait nothing can end, or past a day of game time, fails it too. `on` handlers stay out: their events are Roblox's.
+  undo:    easy: runtime.rs TESTS, TEST_RUNNER; tests.rs OFF_ROBLOX, Walk
+
+2026-12-14  `rivet test --coverage` lists the Rivet lines no test ran
+  before:  $ rivet test examples/beacons
+           9 tests: 9 passed, 0 failed
+  after:   $ rivet test examples/beacons --coverage
+           9 tests: 9 passed, 0 failed
+           coverage: 49 of 71 lines ran
+             rules.rivet:24-26  match side {
+             fighter.rivet:26   "{orb_damage(level, 0)} damage, a shot every {fire_wait(level)} s"
+             orbs.rivet:191     orbs.len()
+  why:     pain 28: a passing run says nothing about what it left untested. Luau's own `luau --coverage` (since 0.507) counts each Luau line; the line map turns them into Rivet lines, and a Rivet line ran when any Luau written for it did. The count is over every function a test could call, not only those tests do call, so a function nobody tests shows as not run rather than vanishing: with coverage on, the tests' module also holds each function that needs nothing from Roblox and takes no Instance. The tests' own lines are left out. Lines in a row are one entry, shown with the first one's text. The count is at the level given: at -O0 the lines the optimizer folds away, such as a constant `let`, count too (beacons: 55 of 77 at -O0, 49 of 71 at -O1), and the lines listed as not run are the same at both for all four games with tests.
+  undo:    easy: tests.rs run_counting, testable, coverage_report

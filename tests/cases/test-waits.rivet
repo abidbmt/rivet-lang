@@ -1,0 +1,112 @@
+enum Phase {
+    Lobby
+    Playing
+    Over
+}
+var phase = Phase.Lobby
+var seconds_left = 0
+var heard: [string] = []
+var last_hit = -100.0
+
+fn start_round(length: int) {
+    phase = .Playing
+    seconds_left = length
+    spawn {
+        while seconds_left > 0 {
+            await task.wait(1)
+            seconds_left -= 1
+        }
+        phase = .Over
+    }
+}
+
+fn ring_later() {
+    after(2.5) {
+        heard.push("ring")
+    }
+    heard.push("now")
+}
+
+fn can_hit() -> bool {
+    let now = os.clock()
+    if now - last_hit < 1 {
+        return false
+    }
+    last_hit = now
+    true
+}
+
+fn countdown(from: int) {
+    for i in 1..from {
+        await task.wait(1)
+        heard.push("{from - i}")
+    }
+}
+
+fn round_text() -> string {
+    match phase {
+        Lobby => "waiting for players"
+        Playing => "{seconds_left} s left"
+        Over => "round over"
+    }
+}
+
+print("the game runs; its tests do not")
+
+test("a round ends when its time runs out") {
+    start_round(60)
+    expect(phase == .Playing)
+    await task.wait(30.5)
+    expect(seconds_left == 30)
+    await task.wait(30)
+    expect(phase == .Over)
+}
+
+test("a timer runs once its time has passed") {
+    ring_later()
+    expect(heard.len() == 1)
+    await task.wait(2)
+    expect(heard.len() == 1)
+    await task.wait(1)
+    expect(heard[2] == "ring")
+}
+
+test("a cooldown reads the test's clock") {
+    expect(can_hit())
+    expect(not can_hit())
+    await task.wait(0.5)
+    expect(not can_hit())
+    await task.wait(0.5)
+    expect(can_hit())
+}
+
+test("a wait gives the time that passed") {
+    expect(await task.wait(0.5) == 0.5)
+    let before = os.clock()
+    await countdown(3)
+    expect(os.clock() - before == 3)
+    expect(heard.len() == 3)
+}
+
+test("a stop in a thread fails the test and names the thread") {
+    spawn {
+        await task.wait(1)
+        let none: [int] = []
+        print(none[1])
+    }
+    await task.wait(5)
+    print("never reached")
+}
+
+test("a failed expect in a timer names the timer") {
+    after(1) {
+        expect(phase == .Over)
+    }
+    await task.wait(2)
+}
+
+test("a test that waits forever stops after a day") {
+    while true {
+        await task.wait(3600)
+    }
+}
