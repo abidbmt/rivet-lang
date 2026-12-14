@@ -523,8 +523,27 @@ pub enum TExprKind {
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
     Dirty(StructId, Option<TExprId>),
+    /// In a test on Roblox, what its players do (`crate::tests`): its values
+    /// are the player's name and where their body stands, for `Join`; the
+    /// player, then the remote's values, for the rest.
+    Play(Play, Vec<TExprId>),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
+}
+
+/// What a test on Roblox does as its players.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Play {
+    /// `await join("Ana")`, or `await join("Ana", at: spot)` with a body: a
+    /// test player joins, and the call waits until their saves have loaded.
+    Join,
+    /// `await leave(ana)`: the player leaves, and the call waits until their
+    /// saves are written.
+    Leave,
+    /// `sell(ana, 3)`: a server remote, called from that player's client.
+    Call(FnId),
+    /// `tell.last(ana)`: the value a client remote last sent that player.
+    Last(FnId),
 }
 
 /// What a property or block can follow: a change to it runs them again.
@@ -656,7 +675,8 @@ impl Program {
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
-            | TExprKind::FireAll(_, items) => items.clone(),
+            | TExprKind::FireAll(_, items)
+            | TExprKind::Play(_, items) => items.clone(),
             TExprKind::Interp(pieces) => pieces
                 .iter()
                 .filter_map(|p| match p {
@@ -734,6 +754,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
+            | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Error => true,

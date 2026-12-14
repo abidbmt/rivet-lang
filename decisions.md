@@ -1418,3 +1418,29 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
   why:     the typed locals of step 12 wrote a Roblox data type's name; a package's type has a name only Rivet knows (`astar` is a value in the Luau), and `{any}` still tells native code it holds a table.
   undo:    easy: luau.rs luau_type
+
+2026-12-14  Game 14 is Orchard: players pick fruit, bake pies at the stall, and trade with each other
+  before:  -- open pains after games 12 and 13, by rank: 28 (12th: testing means opening Studio), 29 (26th: multiplayer bugs are hard to reproduce), 34 (answered by game 13, Hedge, with `rivet add`), 13 (held by the remotes thread)
+  after:   examples/orchard: 708 lines in eight files, answering 28 and 29 with tests that run on real Roblox, with players
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds: 28. research/testing.md found every stand-in for data stores wrong on Roblox's own checks, and Rivet refused any test that reached Roblox, so each game's play on Roblox was a Luau file written by hand (tests/roblox, 2,678 lines). A game where players trade with each other shows 29 too: a trade is two players, a remote each, and a player who leaves halfway.
+  undo:    easy: examples/orchard
+
+2026-12-14  A test that reaches Roblox runs on Roblox, and plays players there
+  before:  test("the stall pays for a basket") {
+               let stall = the_stall()!     -- error: this test reaches the tag struct `Stall`, by way of `the_stall`
+           }
+           -- tests/roblox/orchard.luau, by hand: a stand-in Players, a fake player table, FireServer on the remote,
+           -- the data store read back by key, and the Luau line numbers to find the Rivet line
+  after:   test("the stall bakes pies and sells the rest, and the coins are there next visit") {
+               let stall = the_stall()!
+               let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
+               Grower.of(cy)!.basket = [.Apple: 4, .Pear: 2, .Plum: 2]
+               sell(cy, stall)                                  -- the remote, with its checks and @limit
+               expect(tell.last(cy) == "Baked 1 pies and sold the rest: +47 coins")
+               await leave(cy)                                  -- the save is written
+               expect(Grower.of(await join("Cy"))!.coins == 47) -- and loads back
+           }
+           $ rivet test examples/orchard            -- runs the 5 off Roblox, lists the 7 others as skip, with why
+           $ rivet test examples/orchard --roblox   -- 12 passed, 7 on a real server each, in 1 min 24 s
+  why:     pain 28: no stand-in acts like Roblox (research/testing.md: the best data store stand-in gets 11 of 16 checks), so a test on Roblox is the one that tells the truth, and Open Cloud runs one without Studio. Each test gets a fresh server (a Luau execution task), so tests can't leak into each other; Roblox allows 5 tasks a minute per key owner, so 5 run at once and a 429 waits. Roblox can't make a Player from a script ("lacking capability WritePlayer"), so a test player is a table the program's Players, remotes and saves accept, with a Folder for its children; values given to Roblox are swapped for it. Which tests run there is inferred from what they reach, the path the old error named, so nothing marks them: attributes can't stand before a `test`, and a mark would only repeat what the compiler knows. `join`, `leave` and `.last` exist only in tests, so the game's forms don't change. A stop anywhere on that server fails the test with its Rivet line. Not built: one task for all tests, each given a fresh copy of the program inside it. It would start one server instead of seven, but the server's Players, workspace and data stores are shared, so one test's handlers and parts would meet the next's.
+  undo:    medium: tests.rs run_on_roblox, runtime.rs PLAY, luau.rs write_roblox_tests, check.rs play

@@ -48,10 +48,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
-    if diags.is_empty() {
-        diags = crate::tests::reach(&program, &file).1;
-    }
+    let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
     Analysis {
         file,
         program,
@@ -147,7 +144,7 @@ const MODIFIERS: &[&str] = &[
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "error", "expect", "spawn", "after", "test", "client", "Ok", "Err",
+    "print", "error", "expect", "join", "leave", "spawn", "after", "test", "client", "Ok", "Err",
 ];
 
 impl Analysis {
@@ -380,12 +377,17 @@ impl Analysis {
             }
             Recv::Remote(f) => {
                 let f = &p.fns[f as usize];
-                (name == "all").then(|| {
-                    (
+                match name {
+                    "all" => Some((
                         Kind::Method,
                         format!("{}.all(...): to every player", f.name),
-                    )
-                })
+                    )),
+                    "last" => Some((
+                        Kind::Method,
+                        format!("{}.last(player): what it last sent them, in a test", f.name),
+                    )),
+                    _ => None,
+                }
             }
             Recv::OwnEnum(_) => None,
         }
@@ -599,6 +601,10 @@ impl Analysis {
                             .or_else(|| Self::global_kind(name))
                     } else if prev == Some(&Tok::Dot) || prev == Some(&Tok::QDot) {
                         None
+                    } else if depth > 0 && next == Some(&Tok::Colon) {
+                        // A label no function of the program declares, as in
+                        // `join("Ana", at: spot)`.
+                        Some((Kind::Parameter, 0))
                     } else {
                         Self::global_kind(name)
                     };
@@ -933,7 +939,7 @@ impl Analysis {
                         .collect();
                 }
             }
-            Recv::Remote(_) => names = vec!["all".to_string()],
+            Recv::Remote(_) => names = vec!["all".to_string(), "last".to_string()],
             Recv::Struct(s) => {
                 let d = &p.structs[s as usize];
                 names = if d.entity.is_some() {
