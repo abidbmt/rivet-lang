@@ -27,7 +27,7 @@ A new rule has to earn its place here.
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
 | `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report. A Roblox program has `x.luau` alone. A folder with `main.rivet` is a game of several files. |
-| `tests/roblox/` | Checks on real Roblox that need players or two servers: `python3 tests/roblox/run.py saving` (or `garden`, `screens`, `workshop`, `keep`, `beacons`, `lanterns`, `harbor`, `quarry`, `threads`). |
+| `tests/roblox/` | Checks on real Roblox that need players or two servers, and `oops/`, the game that stops on purpose for `rivet errors`: `python3 tests/roblox/run.py saving` (or `garden`, `screens`, `workshop`, `keep`, `beacons`, `lanterns`, `harbor`, `quarry`, `threads`). |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2; `examples/arena` is game 3; `examples/lobby` is game 4; `examples/garden` is game 5; `examples/workshop` is game 6; `examples/keep` is game 7, in seven files; `examples/beacons` is game 8, with tests written in Rivet; `examples/lanterns` is game 9, with Results and `rivet fmt`; `examples/harbor` is game 10, with whole ints, generic functions and stops that name their Rivet lines; `examples/quarry` is game 11, with tag structs, remote calls named in stops and slow threads reported. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar. |
 | `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
@@ -48,11 +48,14 @@ cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Ri
 python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives
 cargo run -- place ../examples/hello --template ~/.cache/rivet/template   # the place the owner gets; --archive makes it build/place.rbx
 python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
+cargo run -- publish ../tests/roblox/oops 126266032320624   # save a version of the check place; --live publishes it
+cargo run -- errors ../tests/roblox/oops   # its live errors, in Rivet lines
 ```
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
 - **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff.
 - **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
+- **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **Stand-ins**, when a community tool does a job Rivet doesn't yet, say STAND-IN and never shape Rivet: nobody writes their files by hand. None is left: Rivet writes its own place files since step 8.
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.

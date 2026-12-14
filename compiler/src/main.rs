@@ -17,6 +17,15 @@ usage:
                                     place is it with Rivet's scripts put in; with --archive
                                     or an archive as the template, the place is
                                     build/place.rbx, an archive
+  rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]
+                                    build into the place as it is on Roblox and upload it
+                                    through Open Cloud: a saved version, or with --live a
+                                    published one; --restart then moves players on older
+                                    versions to it. The key is $ROBLOX_API_KEY
+  rivet errors <project> [<versions>]
+                                    the live errors of the last versions published from here
+                                    (3 unless given), from server and client logs, named by
+                                    the Rivet lines each version was built from
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1]
                                     run the program's tests off Roblox, each on its own
@@ -49,6 +58,12 @@ fn main() -> ExitCode {
                     .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
             }
             None => Err(USAGE.to_string()),
+        },
+        ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
+        ["errors", dir] => rivet::publish::errors(Path::new(dir), 3).map(|r| print!("{r}")),
+        ["errors", dir, n] => match n.parse() {
+            Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
+            _ => Err(USAGE.to_string()),
         },
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
@@ -91,6 +106,35 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet publish`: the place, then `--live` and `--restart`.
+fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), String> {
+    let place: u64 = place.parse().map_err(|_| {
+        format!(
+            "`{place}` is not a place id: copy it from the place's page on Creator Hub\n\n{USAGE}"
+        )
+    })?;
+    let (mut live, mut restart) = (false, false);
+    for flag in flags {
+        match *flag {
+            "--live" if !live => live = true,
+            "--restart" if !restart => restart = true,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
+    println!(
+        "{} version {} of place {} (game {})",
+        if p.live { "published" } else { "saved" },
+        p.version,
+        p.place,
+        p.universe
+    );
+    if let Some((servers, players)) = p.restarted {
+        println!("restarting {servers} servers on older versions, with {players} players");
+    }
+    Ok(())
 }
 
 /// `rivet place`'s flags after the project: `--template <place>` and

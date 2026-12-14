@@ -9,15 +9,18 @@
 
 pub mod archive;
 pub mod check;
+pub mod cloud;
 pub mod dev;
 pub mod diag;
 pub mod effects;
 pub mod follow;
+pub mod json;
 pub mod linemap;
 pub mod luau;
 pub mod optimize;
 pub mod place;
 pub mod project;
+pub mod publish;
 pub mod roblox;
 pub mod runtime;
 pub mod share;
