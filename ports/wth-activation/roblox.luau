@@ -1,10 +1,13 @@
 -- A stand-in for the Roblox names Welcome To Hell's activation uses, so that the original (original/, put
--- together by assemble.py) and the port (activation.rivet) run on Luau's command-line tool against the same
--- world and print what they do. Every result read from it is the stand-in's, not Roblox's. Signals run their
--- handlers at once, each in a thread of its own (Roblox's immediate mode). `task.delay` waits on the stand-in's
--- clock, which play.luau moves. What it prints is the world's side of each effect: an instance made, put in
--- place, renamed or destroyed, a prompt switched on or off, an attribute set. `world.live()` counts the
--- connections still held, so a leak shows in both programs alike.
+-- together by drive.luau) and the port (the .rivet files, run by stand-in.luau) run on Luau's command-line
+-- tool against the same world and print what they do. Every result read from it is the stand-in's, not
+-- Roblox's. Instances and enum items are userdata, as Roblox's are. Signals run their handlers at once, each
+-- in a thread of its own (Roblox's immediate mode). `task.delay` and `task.wait` wait on the stand-in's clock,
+-- which play.luau moves. What it prints is the world's side of each effect: an instance put in place, renamed
+-- or destroyed, a prompt switched on or off, an attribute set. `Destroy` drops every connection to the
+-- destroyed instances' events, as Roblox does. `world.live()` counts the connections still held to the
+-- world's events, so a leak shows in both programs alike; it leaves out `Destroying`, which each program
+-- uses its own way to tie what it holds to an instance's life (a Trove's connection, Rivet's `until`).
 
 local QUIET = QUIET or false
 local function say(...)
@@ -36,35 +39,64 @@ local function advance_to(to)
 	clock = to
 end
 local task = {
-	spawn = function(f, ...) resume(coroutine.create(f), ...) end,
+	spawn = function(f, ...)
+		local thread = if type(f) == "thread" then f else coroutine.create(f)
+		resume(thread, ...)
+		return thread
+	end,
 	delay = function(seconds, f, ...)
 		order += 1
 		local args = table.pack(...)
 		table.insert(sleeping, { thread = coroutine.create(function() f(table.unpack(args, 1, args.n)) end),
 			at = clock + seconds, order = order })
 	end,
+	wait = function(seconds)
+		order += 1
+		table.insert(sleeping, { thread = coroutine.running(), at = clock + (seconds or 0), order = order })
+		coroutine.yield()
+		return seconds
+	end,
+	cancel = function(thread)
+		for i, s in sleeping do
+			if s.thread == thread then table.remove(sleeping, i) break end
+		end
+		coroutine.close(thread)
+	end,
 }
+task.defer = task.spawn
+
+-- What Roblox's `typeof` says of each of the stand-in's userdata.
+local kinds = setmetatable({}, { __mode = "k" })
+-- A userdata, as Roblox's values are, whose fields are `fields` and which shows as `shown`.
+local function userdata(kind, fields, shown)
+	local self = newproxy(true)
+	local meta = getmetatable(self)
+	meta.__index = fields
+	meta.__tostring = function() return shown end
+	kinds[self] = kind
+	return self
+end
 
 -- Enums: each item knows its type, as Roblox's do.
-local EnumMeta = { __tostring = function(e) return "Enum." .. e.Name end }
-local ItemMeta = { __tostring = function(i) return "Enum." .. i.EnumType.Name .. "." .. i.Name end }
 local enum_types = {}
 local Enum = setmetatable({}, {
 	__index = function(_, kind)
 		local e = enum_types[kind]
 		if e == nil then
 			local items = {}
-			e = setmetatable({ Name = kind }, {
-				__tostring = EnumMeta.__tostring,
-				__index = function(self, name)
-					local item = items[name]
-					if item == nil then
-						item = setmetatable({ Name = name, EnumType = self }, ItemMeta)
-						items[name] = item
-					end
-					return item
-				end,
-			})
+			e = newproxy(true)
+			kinds[e] = "Enum"
+			local meta = getmetatable(e)
+			meta.__tostring = function() return "Enum." .. kind end
+			meta.__index = function(_, name)
+				if name == "Name" then return kind end
+				local item = items[name]
+				if item == nil then
+					item = userdata("EnumItem", { Name = name, EnumType = e }, "Enum." .. kind .. "." .. name)
+					items[name] = item
+				end
+				return item
+			end
 			enum_types[kind] = e
 		end
 		return e
@@ -85,13 +117,13 @@ end
 function Signal:Connect(f)
 	local c = setmetatable({ signal = self, f = f, Connected = true }, Connection)
 	table.insert(self.handlers, c)
-	live += 1
+	if self.name ~= "Destroying" then live += 1 end
 	return c
 end
 function Connection:Disconnect()
 	if not self.Connected then return end
 	self.Connected = false
-	live -= 1
+	if self.signal.name ~= "Destroying" then live -= 1 end
 	local list = self.signal.handlers
 	for i, c in list do
 		if c == self then table.remove(list, i) break end
@@ -108,7 +140,7 @@ local ABOVE = {
 	Part = "BasePart", BasePart = "PVInstance", PVInstance = "Instance", Model = "PVInstance",
 	Folder = "Instance", ClickDetector = "Instance", ProximityPrompt = "Instance", Player = "Instance",
 	Workspace = "Model", Players = "Instance", UserInputService = "Instance", CollectionService = "Instance",
-	InputObject = "Instance", DataModel = "Instance",
+	InputObject = "Instance", DataModel = "Instance", Humanoid = "Instance",
 }
 local SIGNALS = {
 	BasePart = { "Touched" }, ClickDetector = { "MouseClick" }, ProximityPrompt = { "Triggered" },
@@ -130,6 +162,7 @@ local InstMeta = {
 		if v ~= nil then return v end
 		local method = Inst[key]
 		if method ~= nil then return method end
+		if key == "Parent" or key == "Character" then return nil end
 		error(key .. " is not a valid member of " .. f.ClassName .. ' "' .. full_name(self) .. '"', 2)
 	end,
 	__newindex = function(self, key, value)
@@ -158,7 +191,11 @@ local InstMeta = {
 	__tostring = function(self) return instances[self].Name end,
 }
 local function make(class, name)
-	local self = setmetatable({}, InstMeta)
+	-- A userdata, as Roblox's Instances are.
+	local self = newproxy(true)
+	local meta = getmetatable(self)
+	meta.__index, meta.__newindex, meta.__tostring = InstMeta.__index, InstMeta.__newindex, InstMeta.__tostring
+	kinds[self] = "Instance"
 	local f = { ClassName = class, Name = name or class, children = {}, attributes = {}, changed = {},
 		Destroying = newSignal("Destroying") }
 	instances[self] = f
@@ -200,14 +237,26 @@ function Inst:IsAncestorOf(other)
 	end
 	return false
 end
+-- Each signal of an instance, to drop its connections when it is destroyed.
+local function signals_of(f)
+	local all = { f.Destroying }
+	for _, v in f do
+		if getmetatable(v) == Signal and v ~= f.Destroying then table.insert(all, v) end
+	end
+	for _, s in f.changed do table.insert(all, s) end
+	return all
+end
 function Inst:Destroy()
 	local f = instances[self]
 	if f.destroyed then return end
 	f.destroyed = true
-	say("  - " .. full_name(self))
+	if f.Parent ~= nil then say("  - " .. full_name(self)) end
 	f.Destroying:Fire()
 	for _, k in table.clone(f.children) do k:Destroy() end
 	InstMeta.__newindex(self, "Parent", nil)
+	for _, s in signals_of(f) do
+		for _, c in table.clone(s.handlers) do c:Disconnect() end
+	end
 end
 function Inst:SetAttribute(key, value)
 	local f = instances[self]
@@ -228,13 +277,12 @@ local Instance = { new = function(class) return make(class) end }
 -- Roblox's `typeof`, for the stand-in's instances, enums, signals and connections.
 local luau_typeof = typeof
 local function typeof(v)
+	local kind = kinds[v]
+	if kind ~= nil then return kind end
 	if type(v) == "table" then
 		local mt = getmetatable(v)
-		if mt == InstMeta then return "Instance" end
-		if mt == ItemMeta then return "EnumItem" end
 		if mt == Connection then return "RBXScriptConnection" end
 		if mt == Signal then return "RBXScriptSignal" end
-		if enum_types[v.Name] == v then return "Enum" end
 	end
 	return luau_typeof(v)
 end
@@ -273,12 +321,14 @@ local character = make("Model", "Ana")
 place(character, Workspace)
 local leg = make("Part", "LeftFoot")
 place(leg, character)
+place(make("Humanoid", "Humanoid"), character)
+place(make("Part", "HumanoidRootPart"), character)
 instances[localPlayer].Character = character
 instances[Players].LocalPlayer = localPlayer
 
 local world = {
 	say = say, instances = instances, make = make, place = place, tag = tag, task = task,
-	advance_to = advance_to, Workspace = Workspace, localPlayer = localPlayer, otherPlayer = otherPlayer,
+	advance_to = advance_to, typeof = typeof, Enum = Enum, Instance = Instance, game = game, Workspace = Workspace, localPlayer = localPlayer, otherPlayer = otherPlayer,
 	leg = leg, UserInputService = UserInputService, newSignal = newSignal,
 	live = function() return live end,
 	input = function(key) local i = make("InputObject", "InputObject"); instances[i].KeyCode = key; return i end,

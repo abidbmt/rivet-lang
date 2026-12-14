@@ -6985,7 +6985,13 @@ impl Writer<'_> {
 fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
     match class.strip_prefix("type:") {
         Some("int") => (format!("type({v}) == \"number\" and {v} % 1 == 0"), true),
-        Some(luau) => (format!("type({v}) == \"{luau}\""), true),
+        Some(luau) => match luau.strip_prefix("enum:") {
+            Some(e) => (
+                format!("typeof({v}) == \"EnumItem\" and {v}.EnumType == Enum.{e}"),
+                true,
+            ),
+            None => (format!("type({v}) == \"{luau}\""), true),
+        },
         None if optional => (format!("{v} ~= nil and {v}:IsA(\"{class}\")"), true),
         None => (format!("{v}:IsA(\"{class}\")"), false),
     }
@@ -6996,7 +7002,10 @@ fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
 fn class_test_fails(v: &str, class: &str, optional: bool) -> String {
     match class.strip_prefix("type:") {
         Some("int") => format!("not (type({v}) == \"number\" and {v} % 1 == 0)"),
-        Some(luau) => format!("type({v}) ~= \"{luau}\""),
+        Some(luau) => match luau.strip_prefix("enum:") {
+            Some(e) => format!("not (typeof({v}) == \"EnumItem\" and {v}.EnumType == Enum.{e})"),
+            None => format!("type({v}) ~= \"{luau}\""),
+        },
         None if optional => format!("{v} ~= nil and not {v}:IsA(\"{class}\")"),
         None => format!("not {v}:IsA(\"{class}\")"),
     }

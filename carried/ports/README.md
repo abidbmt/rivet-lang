@@ -8,4 +8,4 @@ Each folder is one piece of someone else's real Luau ported to Rivet, as [../../
 |---|---|---|
 | [jecs/](jecs/README.md) | Ukendio/jecs, MIT | The archetype table and query walk |
 | [decimal/](decimal/README.md) | omarcoaraujo/decimal, MIT | The whole of it: exact money in whole cents |
-| [wth-activation/](wth-activation/README.md) | welcomestohell/wth-poc, zlib | How a tower's parts switch on, `kit/std/activation.luau`; and the Luau Blink wrote for its networking, read as a bar |
+| [wth-activation/](wth-activation/README.md) | welcomestohell/wth-poc, zlib | The Luau Blink wrote for its networking, read as a bar; its activation moved to [ports/wth-activation](../../ports/wth-activation/README.md) |
