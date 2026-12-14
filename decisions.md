@@ -2055,3 +2055,14 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            --           return out
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
+
+2026-12-14  One JSON module in the compiler, not three
+  before:  // compiler/src/json.rs      Json::Num(String), get -> Option<&Json>   (archives, Open Cloud)
+           // compiler/src/editor/json.rs  Json::Num(f64), get -> &Json, obj!    (the language server)
+           // compiler/src/profile.rs   its own Json and JsonReader               (Script Profiler exports)
+  after:   // compiler/src/json.rs, used by all:
+           let line = m.at("params.position.line").num();           // Null where a key is missing
+           let id = json.get("universe");                            // Option<&Json>
+           send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
+  why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
+  undo:    easy: compiler/src/json.rs
