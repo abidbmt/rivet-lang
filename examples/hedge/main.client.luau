@@ -470,20 +470,20 @@ end, {
 	{"banked", "int", nil},
 	{"jar", "int", nil},
 }, rivet_shows[3], rivet_shows[4])
-local function title(banked)
+local function title(banked: number)
 	return if banked >= 200 then "Lamplighter" else if banked >= 60 then "Night Warden" else if banked >= 15 then "Moth Friend" else "Wanderer"
 end
-local FIREFLY = Color3.fromRGB(220, 255, 120)
-local PANEL = Color3.fromRGB(24, 28, 34)
-local LIGHT = Color3.fromRGB(232, 236, 226)
-local GOLD = Color3.fromRGB(246, 210, 110)
-local note = ""
-local notes = 0
-local function tell(text)
+local FIREFLY: Color3 = Color3.fromRGB(220, 255, 120)
+local PANEL: Color3 = Color3.fromRGB(24, 28, 34)
+local LIGHT: Color3 = Color3.fromRGB(232, 236, 226)
+local GOLD: Color3 = Color3.fromRGB(246, 210, 110)
+local note: string = ""
+local notes: number = 0
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at keeper.rivet:16", function()
 		if notes == this_note then
 			note = ""

@@ -59,9 +59,9 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
         "let end = 5\nlet end_ = 1\nlet print = 2\nerror(\"x\")\n",
     );
     let out = rivet::compile(&file, Level::O0).unwrap().text;
-    assert!(out.contains("local end__ = 5"), "{out}");
-    assert!(out.contains("local end_ = 1"), "{out}");
-    assert!(out.contains("local print_ = 2"), "{out}");
+    assert!(out.contains("local end__: number = 5"), "{out}");
+    assert!(out.contains("local end_: number = 1"), "{out}");
+    assert!(out.contains("local print_: number = 2"), "{out}");
 }
 
 /// The built forms in language.md compile, so the sheet never shows a built

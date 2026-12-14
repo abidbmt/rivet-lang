@@ -62,7 +62,7 @@ local second = rivet_add_Spark(10, 2, 3)
 local third = rivet_add_Spark(20, 1, 1)
 print(Spark[2])
 Spark_next[rivet_slot(Spark, second)] = first
-local function step(dt)
+@native local function step(dt: number)
 	do
 		local _1, Spark_at_, Spark_speed_, Spark_life_ = Spark[5], Spark.at, Spark.speed, Spark.life
 		for _2 = 1, Spark[1] do
@@ -93,7 +93,7 @@ do
 	end
 end
 print(Spark[2])
-local seen = 0
+local seen: number = 0
 do
 	local _5 = Spark[5]
 	for _6 = 1, Spark[1] do
@@ -108,12 +108,12 @@ do
 end
 print(seen)
 print(rivet_has(Spark, second))
-local names = {}
+local names: {any} = {}
 names[first] = "first"
-local kept = {first, third}
+local kept: {any} = {first, third}
 print(names[first] or "none")
 print(#kept)
-local close = 0
+local close: number = 0
 do
 	local _7, Spark_at_ = Spark[5], Spark.at
 	for _8 = 1, Spark[1] do
@@ -143,7 +143,7 @@ local function older(s, s_slot)
 	end
 	return Spark_life[s_slot or rivet_slot(Spark, s)] < 2
 end
-local old = 0
+local old: number = 0
 do
 	local _11 = Spark[5]
 	for _12 = 1, Spark[1] do

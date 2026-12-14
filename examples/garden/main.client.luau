@@ -149,7 +149,7 @@ help.Position = UDim2.new(0.5, -320, 1, -56)
 help.BackgroundTransparency = 0.6
 help.TextScaled = true
 help.Text = "Click your plot to plant or harvest. 1, 2, 3 pick a seed. B buys one. C paints your plot."
-local function say(text)
+@native local function say(text: string)
 	message.Text = text
 end
 remote_say.OnClientEvent:Connect(rivet_thread("remote `say`", say, true))
@@ -176,7 +176,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:301", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:301", function(input, typing: boolean)
 			if typing then
 				return
 			end

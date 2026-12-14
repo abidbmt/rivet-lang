@@ -1296,6 +1296,57 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     tests.rs took every global a test reaches for Roblox's; Luau's own libraries are there off Roblox too.
   undo:    easy: tests.rs
 
+2026-12-14  The Luau Rivet writes carries each local's type, so native code takes the fast path
+  before:  local function hurt(body, amount, by)
+           for _, g in goals do
+               local e_health = enemies_health[e]
+  after:   local function hurt(body: {any}, amount: number, by)
+           for _, g: {any} in goals do
+               local e_health: number = enemies_health[e]
+  why:     step 12 and hard limit 2. Luau's native code reads a local's annotation and drops the checks it makes redundant (platform/luau.md, 0.703; Roblox 701: property reads "up to 20x faster when locals are properly type-annotated"). Off Roblox, Luau 0.750: the swarm's move loop takes 0.77 ms native untyped and 0.17 to 0.20 typed; the towers went from 4.13 to 2.44 ms native, ahead of the target's 2.84. Interpreted Luau ignores the types. Rivet writes a type only where it knows it: `number`, `boolean`, `string`, `vector`, a Roblox class by name, `{any}` for a list, map or struct, `T?` for an optional; a function or an unknown Roblox value stays bare. A wrong annotation in Luau only costs speed, never changes a result.
+  undo:    easy: luau.rs luau_type, typed_name
+
+2026-12-14  An optional field in a list of structs holds `false` for nothing, so its column has no holes
+  before:  mobs.burning[_5] = burning                -- nil leaves a hole: the column turns into a hash table
+           local ends = mobs_burning[mob]
+           if ends ~= nil then
+               mobs_burning[mob] = nil
+  after:   mobs.burning[_5] = burning or false
+           local ends: number? = mobs_burning[mob]
+           if ends then
+               mobs_burning[mob] = false
+  why:     step 12. A Luau array with a nil in it moves the rest into its hash part, and every read and write after pays for it: the swarm's `burning` column cost most of its step (10.1 ms to 3.5 interpreted, 8.2 to 1.7 native, off Roblox). Only optionals of a value that is never `false` are stored this way (not `bool?`, not `any?`); `if let`, `== nil` and `~= nil` test against `false` directly, and any other read gives back nil (`col[i] or nil`). A struct alone, or a map, still holds nil: no array to keep.
+  undo:    easy: storage.rs nil_as_false, luau.rs false_column
+
+2026-12-14  `math.floor(a / b)` is written as Luau's `a // b`; `x // y` of two constants is folded
+  before:  local _1 = math.floor((x + 500) / 30) + 1
+  after:   local _1 = (x + 500) // 30 + 1
+  why:     step 12. Luau defines `//` as `floor(a / b)` (VM/src/lnumutils.h `luai_numidiv`, 0.750), so the result is the same bit for bit, without a global read and a call. The towers' cell lookup ran in every inner loop.
+  undo:    easy: luau.rs floor division, optimize.rs FloorDiv
+
+2026-12-14  A field set and read again in the same block is read from a local
+  before:  enemies_health[e] = e_health + 1
+           local _9 = pick(enemies_health[e] % 4)
+  after:   local e_health_: number = e_health + 1
+           enemies_health[e] = e_health_
+           local _9 = pick(e_health_ % 4)
+  why:     step 12. The read was a table read the write had just made. The value goes in a local first, the field takes it, and later reads in the block take the local, until anything in between could change the field (a call, a wait, a write through another name), as the existing sharing of reads already decides. Same at -O0 and -O1 by the case tests.
+  undo:    easy: share.rs forward
+
+2026-12-14  `@native` on functions with a loop, the functions they call in it, and every-frame handlers
+  before:  local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", function(dt: number)
+  after:   @native local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", @native function(dt: number)
+  why:     step 12. Roblox runs native code only where it is asked for, on servers, Android and Studio (platform/luau.md, "manually placed `--!native` comments are currently required"). Rivet asks for it where the time goes: a function or closure with a loop of its own, the functions called inside those loops, `on` handlers of Heartbeat, Stepped, RenderStepped, PreSimulation, PostSimulation, PreAnimation or PreRender, and `after` and `spawn` bodies with a loop. Not the whole script (`--!native`): code that runs once would spend the native budget for nothing (platform/luau.md, 0.602: past the limits a function runs as bytecode). Luau execution tasks through Open Cloud run no native code (`--!native` changed nothing there, 1.08 against 1.06 ms, 2026-12-14), so native is measured off Roblox.
+  undo:    easy: luau.rs native_fns, native_head
+
+2026-12-14  Vector3 methods that give the same result on Roblox are written as `vector` calls
+  before:  if vector.magnitude(offset) <= 8 and vector.normalize(offset):Dot(front) > 0.3 then
+  after:   if vector.magnitude(offset) <= 8 and vector.dot(vector.normalize(offset), front) > 0.3 then
+  why:     step 12. `vector.dot` and its kin are fast calls; `:Dot` goes through Roblox's method lookup. Checked on Roblox 0.750.0.7502040 (bench/vector-twins, 2026-12-14) over 78,400 pairs of vectors with zeros, negatives, infinities and NaN: Abs, Ceil, Floor, Sign, Cross and Dot give the same bits as `vector.abs`, `ceil`, `floor`, `sign`, `cross` and `dot`, in 18 to 20 ns against 29 to 38. Angle, Lerp, Max and Min differ on some pairs (Angle by rounding, Lerp at 1 with an infinity, Max and Min with NaN), so they stay methods.
+  undo:    easy: luau.rs VECTOR_TWINS
+
 2026-12-14  `rivet add`: one command puts a package in a game, from Wally's registry, a folder or git
   before:  # wally.toml
            [dependencies]
@@ -1333,3 +1384,9 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            let path = astar.AStar(grid: grid).findPath(1, 1, 13, 13) ?? return cells
   why:     `use astar` alone, then `astar.name`, as a library such as `math` is: a package's names never mix with the game's, and each file says what it uses (`use astar.{Grid}` is an error that says so). Its types are read from the package's own Luau type annotations, through its requires, so a wrong call is a compile error, hard limit 3, where Luau would find it at run time: a function, its values and what it gives, a table type with methods (a first value named `self`) is a type with methods, a field can be set, `T?` and `{T}` and `{[K]: V}` are Rivet's optional, list and map. A value with no annotation is `any`; what Rivet can't read yet (a generic function, an intersection, a table of its own) is left out, and `rivet add` lists it with why, as Signal's `new` is (Start now: generic package functions). A function whose one value is a table of fields takes them named, as Rivet makes a struct, and a type of fields alone is made the same way (`vec.Vec(x: 1, y: 2)`): the Luau convention of a props table reads as Rivet's own form. A method is called with `.`, as Roblox's are. The optimizer treats every package call as able to change anything, and never shares a read of a package's field.
   undo:    medium: packages/luau.rs, check.rs import and fields_call, roblox.rs with
+
+2026-12-14  A package's table is typed `{any}` in the Luau
+  before:  local grid: astar.Grid = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  after:   local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  why:     the typed locals of step 12 wrote a Roblox data type's name; a package's type has a name only Rivet knows (`astar` is a value in the Luau), and `{any}` still tells native code it holds a table.
+  undo:    easy: luau.rs luau_type

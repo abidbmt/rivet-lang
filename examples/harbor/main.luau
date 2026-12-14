@@ -913,16 +913,16 @@ end, {
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_dirty)
 local end_line, reel, splash, post, stall, price_row, chest_box
-local STALL = Vector3.new(-34, 0, 14)
-local CHEST = Vector3.new(7, 3, -16)
-local function in_water(at)
-	local at_Z = at.Z
+local STALL: vector = Vector3.new(-34, 0, 14)
+local CHEST: vector = Vector3.new(7, 3, -16)
+local function in_water(at: vector)
+	local at_Z: number = at.Z
 	return at_Z < -12 and at_Z > -170 and math.abs(at.X) < 118 and at.Y < 3
 end
 local function fishes()
 	return {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}
 end
-local function fish_name(fish)
+local function fish_name(fish: string)
 	if fish == "Sardine" then
 		return "Sardine"
 	elseif fish == "Mackerel" then
@@ -939,7 +939,7 @@ local function fish_name(fish)
 		return "Moonfish"
 	end
 end
-local function rarity(fish)
+local function rarity(fish: string)
 	if fish == "Sardine" then
 		return 0
 	elseif fish == "Mackerel" then
@@ -956,8 +956,8 @@ local function rarity(fish)
 		return 6
 	end
 end
-local function chance(fish, rod)
-	local base
+local function chance(fish: string, rod: number)
+	local base: number
 	if fish == "Sardine" then
 		base = 40
 	elseif fish == "Mackerel" then
@@ -975,7 +975,7 @@ local function chance(fish, rod)
 	end
 	return base * (1 + (rod - 1) * rarity(fish) / 4)
 end
-local function weight_range(fish)
+local function weight_range(fish: string)
 	if fish == "Sardine" then
 		return Vector3.new(0.1, 0.3, 0)
 	elseif fish == "Mackerel" then
@@ -992,14 +992,14 @@ local function weight_range(fish)
 		return Vector3.new(1, 3, 0)
 	end
 end
-local function weigh(fish, roll)
-	local range = weight_range(fish)
-	local range_X = range.X
+local function weigh(fish: string, roll: number)
+	local range: vector = weight_range(fish)
+	local range_X: number = range.X
 	local _1 = math.round((range_X + (range.Y - range_X) * roll) * 10)
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(0.1, _1 / 10)
 end
-local function per_kg(fish)
+local function per_kg(fish: string)
 	if fish == "Sardine" then
 		return 20
 	elseif fish == "Mackerel" then
@@ -1016,68 +1016,68 @@ local function per_kg(fish)
 		return 400
 	end
 end
-local function worth(c, want_)
+local function worth(c: {any}, want_: number)
 	local _2 = math.round(c.weight * per_kg(c.fish) * want_ / 100)
 	if _2 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(1, _2)
 end
-local function tax(sale)
+local function tax(sale: number)
 	return sale * 10 // 100
 end
-local function share(chest, people)
+local function share(chest: number, people: number)
 	if people == 0 then
 		return {each = 0, left = chest}
 	end
 	return {each = chest // (if people == 0 then rivet_nonzero(0, "//") else people), left = chest % (if people == 0 then rivet_nonzero(0, "%") else people)}
 end
-local function drift(want_, roll)
+@native local function drift(want_: number, roll: number)
 	local _3 = want_ + (100 - want_) // 4 + math.round((roll - 0.5) * 30)
 	if _3 * 0 ~= 0 then rivet_whole("math.round") end
-	local pushed = _3
+	local pushed: number = _3
 	return math.clamp(pushed, 60, 180)
 end
-local function bite_wait(rod, roll)
+local function bite_wait(rod: number, roll: number)
 	return (2 + roll * 5) * (1 - (rod - 1) * 0.12)
 end
-local function bite_window(rod)
+local function bite_window(rod: number)
 	return 1.2 + rod * 0.25
 end
-local function bucket_size(rod)
+local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
-local function rod_price(rod)
-	local p = 60
+@native local function rod_price(rod: number)
+	local p: number = 60
 	for _ = 3, rod do
 		p = p * 5 // 2
 	end
 	return p
 end
-local function title(caught)
+local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
-local function pick(items, chance_, roll)
-	local all = 0
+@native local function pick(items: {any}, chance_, roll: number)
+	local all: number = 0
 	for _, item in items do
 		all = all + chance_(item)
 	end
-	local left = roll * all
+	local left: number = roll * all
 	for _, item in items do
 		left = left - chance_(item)
 		if left < 0 then
 			return item
 		end
 	end
-	local items_len = #items
+	local items_len: number = #items
 	if items_len == 0 then
 		return nil
 	end
 	return items[items_len] or rivet_past_end(items, items_len)
 end
-local function best(items, score)
+@native local function best(items: {any}, score)
 	local top = nil
-	local high = 0
+	local high: number = 0
 	for _, item in items do
-		local s = score(item)
+		local s: number = score(item)
 		if top == nil or s > high then
 			top = item
 			high = s
@@ -1085,15 +1085,15 @@ local function best(items, score)
 	end
 	return top
 end
-local function total(items, value)
-	local sum = 0
+@native local function total(items: {any}, value)
+	local sum: number = 0
 	for _, item in items do
 		sum = sum + value(item)
 	end
 	return sum
 end
-local function count(items, keep)
-	local n = 0
+@native local function count(items: {any}, keep)
+	local n: number = 0
 	for _, item in items do
 		if keep(item) then
 			n += 1
@@ -1102,7 +1102,7 @@ local function count(items, keep)
 	return n
 end
 local function buy_rod(player)
-	local angler = Angler.saves[player]
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
@@ -1110,7 +1110,7 @@ local function buy_rod(player)
 		remote_tell:FireClient(player, "Your rod is the best on the coast")
 		return
 	end
-	local price = rod_price(angler.rod + 1)
+	local price: number = rod_price(angler.rod + 1)
 	if angler.coins < price then
 		remote_tell:FireClient(player, `The next rod costs {price} coins`)
 		return
@@ -1129,7 +1129,7 @@ remote_buy_rod.OnServerEvent:Connect(rivet_thread("remote `buy_rod`", function(p
 	rivet_heard(player, "buy_rod", "")
 	buy_rod(player)
 end, true))
-Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, angler)
+Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, angler: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1154,17 +1154,17 @@ Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, a
 	end
 	folder.Parent = player
 end, true))
-local PANEL = Color3.fromRGB(22, 30, 42)
-local LIGHT = Color3.fromRGB(238, 234, 222)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(96, 100, 112)
-local SEA = Color3.fromRGB(36, 92, 128)
-local SAND = Color3.fromRGB(214, 190, 140)
-local WOOD = Color3.fromRGB(110, 80, 54)
-local AWNING = Color3.fromRGB(196, 72, 60)
-local FLOAT = Color3.fromRGB(240, 240, 240)
-local BITE = Color3.fromRGB(255, 70, 50)
-local function fish_color(fish)
+local PANEL: Color3 = Color3.fromRGB(22, 30, 42)
+local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(96, 100, 112)
+local SEA: Color3 = Color3.fromRGB(36, 92, 128)
+local SAND: Color3 = Color3.fromRGB(214, 190, 140)
+local WOOD: Color3 = Color3.fromRGB(110, 80, 54)
+local AWNING: Color3 = Color3.fromRGB(196, 72, 60)
+local FLOAT: Color3 = Color3.fromRGB(240, 240, 240)
+local BITE: Color3 = Color3.fromRGB(255, 70, 50)
+local function fish_color(fish: string)
 	if fish == "Sardine" then
 		return Color3.fromRGB(170, 190, 210)
 	elseif fish == "Mackerel" then
@@ -1181,23 +1181,23 @@ local function fish_color(fish)
 		return Color3.fromRGB(250, 240, 160)
 	end
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local wants = {}
-local wanted = "Cod"
-local chest = 0
-local last_cast = {}
-local function want(fish)
+local wants: {any} = {}
+local wanted: string = "Cod"
+local chest: number = 0
+local last_cast: {any} = {}
+@native local function want(fish: string)
 	return wants[fish] or 100
 end
-local function move_market()
-	for _, fish in fishes() do
+@native local function move_market()
+	for _, fish: string in fishes() do
 		wants[fish] = drift(want(fish), math.random())
 		rivet_show(rivet_shows[14], rivet_shows[2])
 		rivet_dirty(Angler)
 	end
-	local function _8(f)
+	local function _8(f: string)
 		return if f == wanted then 0 else 1
 	end
 	wanted = pick(fishes(), _8, math.random()) or "Cod"
@@ -1206,14 +1206,14 @@ local function move_market()
 	rivet_show(rivet_shows[14], rivet_shows[2])
 	rivet_dirty(Angler)
 end
-local function share_chest()
-	local now = os.clock()
-	local anglers = Players:GetPlayers()
+@native local function share_chest()
+	local now: number = os.clock()
+	local anglers: {any} = Players:GetPlayers()
 	local function _9(p)
 		return now - (last_cast[p] or -1000) < 90
 	end
-	local fishing = count(anglers, _9)
-	local parts = share(chest, fishing)
+	local fishing: number = count(anglers, _9)
+	local parts: {any} = share(chest, fishing)
 	chest = parts.left
 	rivet_show(rivet_shows[4])
 	if parts.each == 0 then
@@ -1221,7 +1221,7 @@ local function share_chest()
 	end
 	for _, player in anglers do
 		if now - (last_cast[player] or -1000) < 90 then
-			local angler = Angler.saves[player]
+			local angler: {any} = Angler.saves[player]
 			if angler == nil then
 				continue
 			end
@@ -1233,7 +1233,7 @@ local function share_chest()
 	end
 end
 local function sell(player)
-	local angler = Angler.saves[player]
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
@@ -1258,11 +1258,11 @@ local function sell(player)
 		remote_tell:FireClient(player, "Your bucket is empty")
 		return
 	end
-	local function _10(c)
+	local function _10(c: {any})
 		return worth(c, want(c.fish))
 	end
-	local sale = total(angler.bucket, _10)
-	local cut = tax(sale)
+	local sale: number = total(angler.bucket, _10)
+	local cut: number = tax(sale)
 	angler.coins += sale - cut
 	rivet_show(rivet_shows[9])
 	rivet_dirty(Angler, angler)
@@ -1284,26 +1284,26 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at market.rivet:61", function(
 end, true))
 local function open_market()
 	move_market()
-	task.spawn(rivet_thread("`spawn` at market.rivet:67", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:67", @native function()
 		while true do
 			task.wait(30)
 			move_market()
 		end
 	end))
-	task.spawn(rivet_thread("`spawn` at market.rivet:73", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:73", @native function()
 		while true do
 			task.wait(90)
 			share_chest()
 		end
 	end))
 end
-local lines = {}
-local function cast(player, at)
-	local angler = Angler.saves[player]
+local lines: {any} = {}
+local function cast(player, at: vector)
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
-	local line = lines[player]
+	local line: {any}? = lines[player]
 	if line ~= nil then
 		reel(player, angler, line)
 		return
@@ -1334,7 +1334,7 @@ local function cast(player, at)
 		return
 	end
 	last_cast[player] = os.clock()
-	local spot = Vector3.new(at.X, 0.7, at.Z)
+	local spot: vector = Vector3.new(at.X, 0.7, at.Z)
 	local float = Instance.new("Part")
 	float.Name = "Float"
 	float.Shape = Enum.PartType.Ball
@@ -1346,9 +1346,9 @@ local function cast(player, at)
 	float.CanCollide = false
 	float.CanQuery = false
 	float.Parent = workspace
-	local line = {float = float, biting = false}
+	local line: {any} = {float = float, biting = false}
 	lines[player] = line
-	local rod = angler.rod
+	local rod: number = angler.rod
 	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at fishing.rivet:51", function()
 		task.wait(bite_wait(rod, math.random()))
 		line.biting = true
@@ -1370,34 +1370,34 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	cast(player, at)
 end, true))
 function end_line(player)
-	local line = lines[player]
+	local line: {any} = lines[player]
 	if line == nil then
 		return
 	end
 	lines[player] = nil
 	line.float:Destroy()
 end
-function reel(player, angler, line)
+function reel(player, angler: {any}, line: {any})
 	end_line(player)
 	if not line.biting then
 		remote_tell:FireClient(player, "Too soon: wait for the float to dip")
 		return
 	end
-	local function _11(f)
+	local function _11(f: string)
 		return chance(f, angler.rod)
 	end
-	local fish = pick(fishes(), _11, math.random()) or "Sardine"
-	local caught = {fish = fish, weight = weigh(fish, math.random())}
+	local fish: string = pick(fishes(), _11, math.random()) or "Sardine"
+	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
 	table.insert(angler.bucket, caught)
 	rivet_dirty(Angler, angler)
-	local angler_caught = angler.caught
+	local angler_caught: {any} = angler.caught
 	angler_caught[fish] = (angler_caught[fish] or 0) + 1
 	rivet_show(rivet_shows[14])
 	rivet_dirty(Angler, angler)
 	angler.landed += 1
 	rivet_show(rivet_shows[10])
 	rivet_dirty(Angler, angler)
-	local record_ = angler.record
+	local record_: {any}? = angler.record
 	if record_ == nil or worth(caught, 100) > worth(record_ or caught, 100) then
 		angler.record = caught
 		rivet_dirty(Angler, angler)
@@ -1405,7 +1405,7 @@ function reel(player, angler, line)
 	remote_tell:FireClient(player, `A {caught.weight} kg {fish_name(fish)}!`)
 	splash(line.float.Position, fish)
 end
-function splash(at, fish)
+function splash(at: vector, fish: string)
 	local drop = Instance.new("Part")
 	drop.Name = "Splash"
 	drop.Shape = Enum.PartType.Ball
@@ -1425,7 +1425,7 @@ end
 Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:106", function(player)
 	end_line(player)
 end, true))
-local function build_harbor()
+@native local function build_harbor()
 	Lighting.ClockTime = 17.6
 	local harbor = Instance.new("Folder")
 	harbor.Name = "Harbor"
@@ -1480,7 +1480,7 @@ local function build_harbor()
 	stall(harbor)
 	chest_box(harbor)
 end
-function post(at, harbor)
+@native function post(at: vector, harbor)
 	do
 		local _16 = Instance.new("Part")
 		_16.Name = "Post"
@@ -1581,7 +1581,7 @@ function stall(harbor)
 	end
 	part_.Parent = harbor
 end
-function price_row(fish, i)
+function price_row(fish: string, i: number)
 	local _24 = Instance.new("TextLabel")
 	local function _25()
 		return `{fish_name(fish)}   {per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`

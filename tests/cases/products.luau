@@ -626,7 +626,7 @@ end, {
 	{"coins", "int", nil},
 	{"crates", "int", nil},
 }, false)
-local function coin_pack(player, wallet)
+local function coin_pack(player, wallet: {any})
 	wallet.coins += 250
 	wallet.crates += 1
 end

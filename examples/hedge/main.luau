@@ -859,13 +859,13 @@ end, {
 	{"jar", "int", nil},
 }, rivet_dirty)
 local hedge, fountain, firefly, hunted, catch_near
-local function index(x, y)
+@native local function index(x: number, y: number)
 	return (y - 1) * 13 + x
 end
-local function inside(x, y)
+@native local function inside(x: number, y: number)
 	return x >= 1 and x <= 13 and y >= 1 and y <= 13
 end
-local function is_open(open, x, y)
+@native local function is_open(open: {any}, x: number, y: number)
 	local _1 = inside(x, y)
 	if _1 then
 		local _2 = index(x, y)
@@ -875,42 +875,42 @@ local function is_open(open, x, y)
 	end
 	return _1
 end
-local function next(seed)
+@native local function next(seed: number)
 	return seed * 16807 % 2147483647
 end
-local function carve(seed)
-	local open = {}
+@native local function carve(seed: number)
+	local open: {any} = {}
 	for _ = 1, 169 do
 		table.insert(open, false)
 	end
-	local roll = seed % 2147483646 + 1
-	local stack = {{x = 7, y = 7}}
-	local depth = 1
+	local roll: number = seed % 2147483646 + 1
+	local stack: {any} = {{x = 7, y = 7}}
+	local depth: number = 1
 	local _4 = index(7, 7)
 	if open[_4] == nil then rivet_past_end(open, _4) end
 	open[_4] = true
 	while depth > 0 do
-		local at = stack[depth] or rivet_past_end(stack, depth)
-		local ways = {}
-		local at_x = at.x
-		local at_y = at.y
-		for _, way in {{x = 2, y = 0}, {x = -2, y = 0}, {x = 0, y = 2}, {x = 0, y = -2}} do
-			local way_x = way.x
-			local way_y = way.y
+		local at: {any} = stack[depth] or rivet_past_end(stack, depth)
+		local ways: {any} = {}
+		local at_x: number = at.x
+		local at_y: number = at.y
+		for _, way: {any} in {{x = 2, y = 0}, {x = -2, y = 0}, {x = 0, y = 2}, {x = 0, y = -2}} do
+			local way_x: number = way.x
+			local way_y: number = way.y
 			if inside(at_x + way_x, at_y + way_y) and not is_open(open, at_x + way_x, at_y + way_y) then
 				table.insert(ways, way)
 			end
 		end
-		local ways_len = #ways
+		local ways_len: number = #ways
 		if ways_len == 0 then
 			depth -= 1
 			continue
 		end
 		roll = next(roll)
 		local _5 = roll % (if ways_len == 0 then rivet_nonzero(0, "%") else ways_len) + 1
-		local way = ways[_5] or rivet_past_end(ways, _5)
-		local way_x_ = way.x
-		local way_y_ = way.y
+		local way: {any} = ways[_5] or rivet_past_end(ways, _5)
+		local way_x_: number = way.x
+		local way_y_: number = way.y
 		local _6 = index(at_x + way_x_ // 2, at_y + way_y_ // 2)
 		if open[_6] == nil then rivet_past_end(open, _6) end
 		open[_6] = true
@@ -918,7 +918,7 @@ local function carve(seed)
 		if open[_7] == nil then rivet_past_end(open, _7) end
 		open[_7] = true
 		depth += 1
-		local room = {x = at_x + way_x_, y = at_y + way_y_}
+		local room: {any} = {x = at_x + way_x_, y = at_y + way_y_}
 		if depth > #stack then
 			table.insert(stack, room)
 		else
@@ -936,13 +936,13 @@ local function carve(seed)
 	end
 	return open
 end
-local function dead_ends(open)
-	local ends = {}
+@native local function dead_ends(open: {any})
+	local ends: {any} = {}
 	for y = 1, 13 do
 		for x = 1, 13 do
 			if x % 2 == 1 and y % 2 == 1 and is_open(open, x, y) and math.abs(x - 7) + math.abs(y - 7) > 4 then
-				local ways = 0
-				for _, way in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
+				local ways: number = 0
+				for _, way: {any} in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
 					if is_open(open, x + way.x, y + way.y) then
 						ways += 1
 					end
@@ -955,10 +955,10 @@ local function dead_ends(open)
 	end
 	return ends
 end
-local function spot_of(cell, height)
+@native local function spot_of(cell: {any}, height: number)
 	return Vector3.new((cell.x - 7) * 8, height, (cell.y - 7) * 8)
 end
-local function cell_of(at)
+local function cell_of(at: vector)
 	local _10 = math.round(at.X / 8) + 7
 	if _10 * 0 ~= 0 then rivet_whole("math.round") end
 	local _11 = _10
@@ -966,11 +966,11 @@ local function cell_of(at)
 	if _12 * 0 ~= 0 then rivet_whole("math.round") end
 	return {x = _11, y = _12}
 end
-local function grid_of(open)
-	local grid = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+@native local function grid_of(open: {any})
+	local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
 	for y = 1, 13 do
 		for x = 1, 13 do
-			local node = grid:getNode(x, y)
+			local node: {any} = grid:getNode(x, y)
 			if node == nil then
 				continue
 			end
@@ -982,26 +982,26 @@ local function grid_of(open)
 	end
 	return grid
 end
-local function route(grid, open, from, to)
-	local cells = {}
-	local path = astar.AStar({["grid"] = grid}):findPath(from.x, from.y, to.x, to.y)
+@native local function route(grid: {any}, open: {any}, from: {any}, to: {any})
+	local cells: {any} = {}
+	local path: {any} = astar.AStar({["grid"] = grid}):findPath(from.x, from.y, to.x, to.y)
 	if path == nil then
 		return cells
 	end
-	for _, node in path do
+	for _, node: {any} in path do
 		local _15 = math.round(node.x)
 		if _15 * 0 ~= 0 then rivet_whole("math.round") end
 		local _16 = _15
 		local _17 = math.round(node.y)
 		if _17 * 0 ~= 0 then rivet_whole("math.round") end
-		local cell = {x = _16, y = _17}
-		local cells_len = #cells
+		local cell: {any} = {x = _16, y = _17}
+		local cells_len: number = #cells
 		if cells_len > 0 then
-			local last = cells[cells_len] or rivet_past_end(cells, cells_len)
-			local last_x = last.x
-			local cell_x = cell.x
+			local last: {any} = cells[cells_len] or rivet_past_end(cells, cells_len)
+			local last_x: number = last.x
+			local cell_x: number = cell.x
 			if last_x ~= cell_x and last.y ~= cell.y then
-				local last_y = last.y
+				local last_y: number = last.y
 				if is_open(open, cell_x, last_y) then
 					table.insert(cells, {x = cell_x, y = last_y})
 				else
@@ -1013,30 +1013,30 @@ local function route(grid, open, from, to)
 	end
 	return cells
 end
-local function room_in_jar(carried)
+local function room_in_jar(carried: number)
 	return math.max(0, 5 - carried)
 end
-local function title(banked)
+local function title(banked: number)
 	return if banked >= 200 then "Lamplighter" else if banked >= 60 then "Night Warden" else if banked >= 15 then "Moth Friend" else "Wanderer"
 end
-local function reached(open)
-	local seen = {}
+@native local function reached(open: {any})
+	local seen: {any} = {}
 	for _ = 1, 169 do
 		table.insert(seen, false)
 	end
-	local todo = {{x = 7, y = 7}}
+	local todo: {any} = {{x = 7, y = 7}}
 	local _18 = index(7, 7)
 	if seen[_18] == nil then rivet_past_end(seen, _18) end
 	seen[_18] = true
-	local at = 1
+	local at: number = 1
 	while at <= #todo do
-		local cell = todo[at] or rivet_past_end(todo, at)
+		local cell: {any} = todo[at] or rivet_past_end(todo, at)
 		at += 1
-		local cell_x_ = cell.x
-		local cell_y = cell.y
-		for _, way in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
-			local x = cell_x_ + way.x
-			local y = cell_y + way.y
+		local cell_x_: number = cell.x
+		local cell_y: number = cell.y
+		for _, way: {any} in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
+			local x: number = cell_x_ + way.x
+			local y: number = cell_y + way.y
 			local _19 = is_open(open, x, y)
 			if _19 then
 				local _20 = index(x, y)
@@ -1054,17 +1054,17 @@ local function reached(open)
 	end
 	return #todo
 end
-local HEDGE = Color3.fromRGB(46, 84, 50)
-local LAWN = Color3.fromRGB(70, 104, 62)
-local STONE = Color3.fromRGB(150, 146, 156)
-local WATER = Color3.fromRGB(90, 150, 200)
-local FIREFLY = Color3.fromRGB(220, 255, 120)
-local LANTERN = Color3.fromRGB(255, 120, 70)
-local PANEL = Color3.fromRGB(24, 28, 34)
-local LIGHT = Color3.fromRGB(232, 236, 226)
-local GOLD = Color3.fromRGB(246, 210, 110)
+local HEDGE: Color3 = Color3.fromRGB(46, 84, 50)
+local LAWN: Color3 = Color3.fromRGB(70, 104, 62)
+local STONE: Color3 = Color3.fromRGB(150, 146, 156)
+local WATER: Color3 = Color3.fromRGB(90, 150, 200)
+local FIREFLY: Color3 = Color3.fromRGB(220, 255, 120)
+local LANTERN: Color3 = Color3.fromRGB(255, 120, 70)
+local PANEL: Color3 = Color3.fromRGB(24, 28, 34)
+local LIGHT: Color3 = Color3.fromRGB(232, 236, 226)
+local GOLD: Color3 = Color3.fromRGB(246, 210, 110)
 local function catch_firefly(player)
-	local keeper = Keeper.saves[player]
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return false
 	end
@@ -1080,28 +1080,28 @@ local function catch_firefly(player)
 	return true
 end
 local function bank(player)
-	local keeper = Keeper.saves[player]
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
 	end
-	local keeper_jar = keeper.jar
+	local keeper_jar: number = keeper.jar
 	if keeper_jar == 0 then
 		return
 	end
-	local keeper_banked = keeper.banked
-	local was = title(keeper_banked)
+	local keeper_banked: number = keeper.banked
+	local was: string = title(keeper_banked)
 	keeper.banked = keeper_banked + keeper_jar
 	rivet_show(rivet_shows[3])
 	rivet_dirty(Keeper, keeper)
 	remote_tell:FireClient(player, `{keeper.jar} fireflies set free at the fountain`)
 	keeper.jar = 0
 	rivet_dirty(Keeper, keeper)
-	local keeper_banked_ = keeper.banked
+	local keeper_banked_: number = keeper.banked
 	if title(keeper_banked_) ~= was then
 		remote_tell:FireClient(player, `You are now a {title(keeper_banked_)}`)
 	end
 end
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:50", function(player, keeper)
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:50", function(player, keeper: {any})
 	keeper.jar = 0
 	rivet_dirty(Keeper, keeper)
 	local folder = Instance.new("Folder")
@@ -1119,8 +1119,8 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:50", function(player, k
 	end
 	folder.Parent = player
 end, true))
-local GATE = {x = 7, y = 16}
-local function build_garden(open)
+local GATE: {any} = {x = 7, y = 16}
+@native local function build_garden(open: {any})
 	Lighting.ClockTime = 18.4
 	Lighting.Brightness = 1.2
 	local garden = Instance.new("Folder")
@@ -1148,20 +1148,20 @@ local function build_garden(open)
 	garden.Parent = workspace
 	for y = 0, 14 do
 		for x = 0, 14 do
-			local ring = x == 0 or y == 0 or x == 14 or y == 14
-			local gate = x == 7 and y == 14
+			local ring: boolean = x == 0 or y == 0 or x == 14 or y == 14
+			local gate: boolean = x == 7 and y == 14
 			if ring and not gate or not ring and not is_open(open, x, y) then
 				hedge({x = x, y = y}, garden)
 			end
 		end
 	end
 	fountain(garden)
-	for _, cell in dead_ends(open) do
+	for _, cell: {any} in dead_ends(open) do
 		firefly(cell, garden)
 	end
 	return garden
 end
-function hedge(cell, garden)
+@native function hedge(cell: {any}, garden)
 	do
 		local _27 = Instance.new("Part")
 		_27.Name = "Hedge"
@@ -1174,7 +1174,7 @@ function hedge(cell, garden)
 	end
 end
 function fountain(garden)
-	local at = spot_of({x = 7, y = 7}, 0)
+	local at: vector = spot_of({x = 7, y = 7}, 0)
 	do
 		local _28 = Instance.new("Part")
 		_28.Name = "Basin"
@@ -1220,7 +1220,7 @@ function fountain(garden)
 		bank(player)
 	end, true))
 end
-function firefly(cell, garden)
+@native function firefly(cell: {any}, garden)
 	local fly = Instance.new("Part")
 	fly.Name = "Firefly"
 	fly.Shape = Enum.PartType.Ball
@@ -1262,9 +1262,9 @@ function firefly(cell, garden)
 		end, true))
 	end, true))
 end
-local function start_gardener(open, garden)
-	local grid = grid_of(open)
-	local at = {x = 7, y = 8}
+local function start_gardener(open: {any}, garden)
+	local grid: {any} = grid_of(open)
+	local at: {any} = {x = 7, y = 8}
 	local body = Instance.new("Part")
 	body.Name = "Gardener"
 	body.Size = Vector3.new(3, 7, 3)
@@ -1304,15 +1304,15 @@ local function start_gardener(open, garden)
 		billboardgui.Parent = body
 	end
 	body.Parent = garden
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:29", function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:29", @native function()
 		while true do
-			local way = route(grid, open, at, hunted(open, body.Position) or {x = 7, y = 8})
+			local way: {any} = route(grid, open, at, hunted(open, body.Position) or {x = 7, y = 8})
 			if #way < 2 then
 				task.wait(0.55)
 				continue
 			end
-			local from = spot_of(at, 3.5)
-			local to = spot_of(way[2] or rivet_past_end(way, 2), 3.5)
+			local from: vector = spot_of(at, 3.5)
+			local to: vector = spot_of(way[2] or rivet_past_end(way, 2), 3.5)
 			for i = 1, 5 do
 				body.CFrame = CFrame.lookAt(from:Lerp(to, i / 5), to + (to - from))
 				task.wait(0.11000000000000001)
@@ -1323,7 +1323,7 @@ local function start_gardener(open, garden)
 		end
 	end)), garden))
 end
-local function cell_of_player(player, open)
+@native local function cell_of_player(player, open: {any})
 	local root
 	local it = player.Character
 	if it ~= nil then
@@ -1337,24 +1337,24 @@ local function cell_of_player(player, open)
 	if root == nil then
 		return nil
 	end
-	local cell = cell_of(root.Position)
-	local cell_x__ = cell.x
-	local cell_y_ = cell.y
+	local cell: {any} = cell_of(root.Position)
+	local cell_x__: number = cell.x
+	local cell_y_: number = cell.y
 	return if inside(cell_x__, cell_y_) and is_open(open, cell_x__, cell_y_) then cell else nil
 end
-function hunted(open, from)
-	local best = nil
-	local near = 0
+@native function hunted(open: {any}, from: vector)
+	local best: {any}? = nil
+	local near: number = 0
 	for _, player in Players:GetPlayers() do
-		local keeper = Keeper.saves[player]
+		local keeper: {any} = Keeper.saves[player]
 		if keeper == nil then
 			continue
 		end
-		local cell = cell_of_player(player, open)
+		local cell: {any} = cell_of_player(player, open)
 		if cell == nil then
 			continue
 		end
-		local far = vector.magnitude(spot_of(cell, from.Y) - from)
+		local far: number = vector.magnitude(spot_of(cell, from.Y) - from)
 		if keeper.jar > 0 and (best == nil or far < near) then
 			best = cell
 			near = far
@@ -1362,9 +1362,9 @@ function hunted(open, from)
 	end
 	return best
 end
-function catch_near(at)
+@native function catch_near(at: vector)
 	for _, player in Players:GetPlayers() do
-		local keeper = Keeper.saves[player]
+		local keeper: {any} = Keeper.saves[player]
 		if keeper == nil then
 			continue
 		end
@@ -1379,7 +1379,7 @@ function catch_near(at)
 		if root == nil then
 			continue
 		end
-		local keeper_jar_ = keeper.jar
+		local keeper_jar_: number = keeper.jar
 		if keeper_jar_ > 0 and vector.magnitude(root.Position - at) < 5 then
 			remote_tell:FireClient(player, `The gardener caught you: your {keeper_jar_} fireflies flew off`)
 			keeper.jar = 0
@@ -1388,7 +1388,7 @@ function catch_near(at)
 		end
 	end
 end
-local open = carve(os.time())
+local open: {any} = carve(os.time())
 start_gardener(open, build_garden(open))
 rivet_saved_start({Keeper})
 return nil

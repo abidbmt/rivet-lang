@@ -363,8 +363,8 @@ local function rivet_await_Rock_vein(i: Instance): any
 end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_hit = rivet_remotes:WaitForChild("hit")
-local function count()
-	local n = 0
+@native local function count()
+	local n: number = 0
 	for _, _ in rivet_tagged("Rock", "BasePart") do
 		n += 1
 	end

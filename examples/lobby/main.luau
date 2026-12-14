@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 675 4 676 5 677 14 679 15 680 16 681 17 682 18 683 19 684 20 685 21 686 14 687 23 689 24 690 25 691 26 692 27 693 23 694 36 695 38 696 39 699 40 705 43 706 44 708 47 709 48 713 49 714 50 718 51 720 54 721 55 725 56 727 60 728 61 732 62 739 63 740 64 742 66 743 64 744 69 745 70 749 71 751 76 752 77 755 79 756 80 757 81 758 82 759 83 760 84 761 85 762 86 763 87 764 88 765 89 766 91 767 92 768 93 769 94 771 96 778 97 780 98 781 99 782 100 783 101 784 102 790 108 791 102 792 113 793 114 794 115 795 116 796 117 798 118 799 119 800 120 803 123 804 124 805 125 807 127 808 129 809 130 823 135 824 136 825 137 826 138 827 139 828 140 829 141 830 142 831 143 832 145 833 146 834 147 835 148 836 149 837 150 838 151 839 152 840 153 841 154 842 155 844 157 848 158 849 159 850 160 851 161 852 162 853 163 854 164 858 169 859 170 860 171 861 172 862 173 863 174 876 175 878 176 880 178 884 181 885 182 886 183 887 184 889 186 894 188 896 189 897 190 899 192 900 193 901 194 904 197 906 188 907 199 908 200 909 201 912 206 913 207 917 208 918 209 920 211 921 212 922 213 923 212 924 218 925 219 926 220 927 221 928 222 929 223 931 225 932 226 934 228 937 280 938 281 939 282 940 283 941 284 944 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 675 4 676 5 677 14 679 15 680 16 681 17 682 18 683 19 684 20 685 21 686 14 687 23 689 24 690 25 691 26 692 27 693 23 694 36 695 38 696 39 699 40 705 43 706 44 708 47 709 48 713 49 715 50 719 51 721 54 722 55 726 56 728 60 729 61 733 62 740 63 741 64 743 66 744 64 745 69 746 70 750 71 752 76 753 77 756 79 757 80 758 81 759 82 760 83 761 84 762 85 763 86 764 87 765 88 766 89 767 91 768 92 769 93 770 94 772 96 779 97 781 98 782 99 783 100 784 101 785 102 791 108 792 102 793 113 794 114 795 115 796 116 797 117 799 118 800 119 801 120 804 123 805 124 806 125 808 127 809 129 810 130 824 135 825 136 826 137 827 138 828 139 829 140 830 141 831 142 832 143 833 145 834 146 835 147 836 148 837 149 838 150 839 151 840 152 841 153 842 154 843 155 845 157 849 158 850 159 851 160 852 161 853 162 854 163 855 164 859 169 860 170 861 171 862 172 863 173 864 174 877 175 879 176 881 178 885 181 886 182 887 183 888 184 890 186 895 188 897 189 898 190 900 192 901 193 902 194 905 197 907 188 908 199 909 200 910 201 913 206 914 207 918 208 919 209 921 211 922 212 923 213 924 212 925 218 926 219 927 220 928 221 929 222 930 223 932 225 933 226 935 228 938 280 939 281 940 282 941 283 942 284 945 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -672,8 +672,8 @@ end, {
 	{"played", "int", nil},
 }, false)
 local standing
-local LOBBY = Vector3.new(0, 3, 0)
-local ARENA = Vector3.new(0, 80, 160)
+local LOBBY: vector = Vector3.new(0, 3, 0)
+local ARENA: vector = Vector3.new(0, 80, 160)
 do
 	local _1 = Instance.new("Part")
 	_1.Name = "Lobby"
@@ -691,8 +691,8 @@ do
 	_2.Anchored = true
 	_2.Parent = workspace
 end
-local counters = {}
-Record.loaded:Connect(rivet_thread("`on` at main.rivet:38", function(player, record)
+local counters: {any} = {}
+Record.loaded:Connect(rivet_thread("`on` at main.rivet:38", function(player, record: {any})
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	stats.Parent = player
@@ -705,26 +705,27 @@ end, true))
 Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:43", function(player)
 	counters[player] = nil
 end, true))
-local function add_win(player)
-	local record = Record.saves[player]
+@native local function add_win(player)
+	local record: {any} = Record.saves[player]
 	if record == nil then
 		return
 	end
-	record.wins += 1
+	local record_wins: number = record.wins + 1
+	record.wins = record_wins
 	local counter = counters[player]
 	if counter == nil then
 		return
 	end
-	counter.Value = record.wins
+	counter.Value = record_wins
 end
-local function add_played(player)
-	local record = Record.saves[player]
+@native local function add_played(player)
+	local record: {any} = Record.saves[player]
 	if record == nil then
 		return
 	end
 	record.played += 1
 end
-local function root_of(player)
+@native local function root_of(player)
 	local character = player.Character
 	if character == nil then
 		return nil
@@ -741,20 +742,20 @@ local function root_of(player)
 	end
 	return humanoid.RootPart
 end
-local function send(player, to)
+@native local function send(player, to: vector)
 	local character = player.Character
 	if character == nil then
 		return
 	end
 	character:PivotTo(CFrame.new(to))
 end
-local function build_arena()
+@native local function build_arena()
 	local arena = Instance.new("Folder")
 	arena.Name = "Arena"
 	arena.Parent = workspace
 	for x = 1, 9 do
 		for z = 1, 9 do
-			local light = (x + z) % 2 == 0
+			local light: boolean = (x + z) % 2 == 0
 			local tile = Instance.new("Part")
 			tile.Name = "Tile"
 			tile.Size = Vector3.new(7.7, 1, 7.7)
@@ -763,7 +764,7 @@ local function build_arena()
 			tile.Material = Enum.Material.SmoothPlastic
 			tile.Anchored = true
 			tile.Parent = arena
-			local stepped = false
+			local stepped: boolean = false
 			tile.Touched:Connect(rivet_thread("`on` at main.rivet:92", function(hit)
 				if stepped then
 					return
@@ -789,9 +790,9 @@ local function build_arena()
 	end
 	return arena
 end
-local function play(players)
+@native local function play(players: {any})
 	local arena = build_arena()
-	local alive = {}
+	local alive: {any} = {}
 	for _, player in players do
 		local root = root_of(player)
 		if root ~= nil then
@@ -804,8 +805,8 @@ local function play(players)
 		arena:Destroy()
 		return
 	end
-	local alone = #alive == 1
-	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:129", function(player)
+	local alone: boolean = #alive == 1
+	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:129", @native function(player)
 		do
 			local _4 = 0
 			for _5 = 1, #alive do
@@ -829,14 +830,14 @@ local function play(players)
 	sweeper.Anchored = true
 	sweeper.CanCollide = false
 	sweeper.Parent = arena
-	local angle = 0
-	local speed = 0.5
-	local hit_at = {}
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:148", function(dt)
+	local angle: number = 0
+	local speed: number = 0.5
+	local hit_at: {any} = {}
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:148", @native function(dt: number)
 		speed += dt * 0.02
 		angle += speed * dt
 		sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
-		local now = os.clock()
+		local now: number = os.clock()
 		for _, player in alive do
 			if now < (hit_at[player] or 0) then
 				continue
@@ -845,19 +846,19 @@ local function play(players)
 			if root == nil then
 				continue
 			end
-			local offset = root.Position - sweeper.Position
-			local along = offset:Dot(sweeper.CFrame.RightVector)
-			local across = offset:Dot(sweeper.CFrame.LookVector)
+			local offset: vector = root.Position - sweeper.Position
+			local along: number = vector.dot(offset, sweeper.CFrame.RightVector)
+			local across: number = vector.dot(offset, sweeper.CFrame.LookVector)
 			if math.abs(along) < 18 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 then
 				hit_at[player] = now + 1
-				local side = if across > 0 then 1 else -1
+				local side: number = if across > 0 then 1 else -1
 				remote_knocked:FireClient(player, sweeper.CFrame.LookVector * side * 70 + Vector3.new(0, 35, 0))
 			end
 		end
 	end, true)), arena)
 	remote_shout:FireAllClients("Go! Don't fall")
-	local start = os.clock()
-	local ends = start + 90
+	local start: number = os.clock()
+	local ends: number = start + 90
 	while os.clock() < ends do
 		task.wait(0.25)
 		do
@@ -873,7 +874,7 @@ local function play(players)
 				alive[_7] = nil
 			end
 		end
-		local alive_len = #alive
+		local alive_len: number = #alive
 		if alive_len == 0 or not alone and alive_len == 1 then
 			break
 		end
@@ -891,7 +892,7 @@ local function play(players)
 			remote_shout:FireAllClients(`You lasted {_9} s`)
 		end
 	else
-		local alive_len_ = #alive
+		local alive_len_: number = #alive
 		if alive_len_ == 1 then
 			remote_shout:FireAllClients(`{(alive[1] or rivet_past_end(alive, 1)).Name} wins!`)
 			add_win(alive[1] or rivet_past_end(alive, 1))
@@ -909,7 +910,7 @@ local function play(players)
 		send(player, LOBBY)
 	end
 end
-function standing(player)
+@native function standing(player)
 	local root = root_of(player)
 	if root == nil then
 		return false
@@ -921,8 +922,8 @@ function standing(player)
 	send(player, LOBBY)
 	return false
 end
-local function wait_in_lobby()
-	local left = 15
+@native local function wait_in_lobby()
+	local left: number = 15
 	while left > 0 do
 		if #Players:GetPlayers() < 1 then
 			remote_status:FireAllClients("Waiting for players")
@@ -934,7 +935,7 @@ local function wait_in_lobby()
 		task.wait(1)
 	end
 end
-task.spawn(rivet_thread("`spawn` at main.rivet:280", function()
+task.spawn(rivet_thread("`spawn` at main.rivet:280", @native function()
 	while true do
 		wait_in_lobby()
 		remote_status:FireAllClients("Match on")

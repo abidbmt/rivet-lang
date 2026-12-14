@@ -473,19 +473,19 @@ end, {
 	{"banked", "int", nil},
 	{"most", "int", nil},
 }, rivet_shows[3], rivet_shows[4])
-local function title(banked)
+local function title(banked: number)
 	return if banked >= 5000 then "Keeper of the Sky" else if banked >= 1500 then "Star Shepherd" else if banked >= 400 then "Dust Gatherer" else if banked >= 60 then "Night Walker" else "Stargazer"
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 10000 then `{n // 1000}k` else `{n}`
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at gatherer.rivet:17", function()
 		if notes == this_note then
 			note = ""
@@ -494,7 +494,7 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local function shaken(from)
+local function shaken(from: vector)
 	local root
 	local it_
 	local it = Players.LocalPlayer
@@ -514,17 +514,17 @@ local function shaken(from)
 	if root == nil then
 		return
 	end
-	local away = root.Position - from
-	local flat = Vector3.new(away.X, 0, away.Z)
-	local push = if vector.magnitude(flat) > 0.1 then vector.normalize(flat) else Vector3.new(1, 0, 0)
+	local away: vector = root.Position - from
+	local flat: vector = Vector3.new(away.X, 0, away.Z)
+	local push: vector = if vector.magnitude(flat) > 0.1 then vector.normalize(flat) else Vector3.new(1, 0, 0)
 	root.AssemblyLinearVelocity = push * 55 + Vector3.new(0, 45, 0)
 end
 remote_shaken.OnClientEvent:Connect(rivet_thread("remote `shaken`", shaken, true))
-local STAR = Color3.fromRGB(255, 236, 170)
-local LIGHT = Color3.fromRGB(236, 238, 248)
-local GOLD = Color3.fromRGB(255, 214, 120)
-local shower = false
-local function shower_now(now)
+local STAR: Color3 = Color3.fromRGB(255, 236, 170)
+local LIGHT: Color3 = Color3.fromRGB(236, 238, 248)
+local GOLD: Color3 = Color3.fromRGB(255, 214, 120)
+local shower: boolean = false
+local function shower_now(now: boolean)
 	shower = now
 	rivet_show(rivet_shows[2])
 end

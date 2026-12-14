@@ -942,45 +942,45 @@ end, {
 	{"most", "int", nil},
 }, rivet_dirty)
 local tree
-local WELL_AT = Vector3.new(0, 0.5, -26)
-local function in_shower(t)
+local WELL_AT: vector = Vector3.new(0, 0.5, -26)
+local function in_shower(t: number)
 	return t % 100 >= 80
 end
-local function stars_per_second(t)
-	local base = math.min(0.5 + t / 400, 1.5)
+local function stars_per_second(t: number)
+	local base: number = math.min(0.5 + t / 400, 1.5)
 	return if in_shower(t) then base * 4 else base
 end
-local function motes_of(size)
+local function motes_of(size: number)
 	local _1 = math.round(6 + size * 6)
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return _1
 end
-local function burst(i, n, up)
-	local turn = i / n * math.pi * 2
+@native local function burst(i: number, n: number, up: number)
+	local turn: number = i / n * math.pi * 2
 	return Vector3.new(math.cos(turn) * 16, up, math.sin(turn) * 16)
 end
-local function bounce(speed)
+local function bounce(speed: vector)
 	return Vector3.new(speed.X * 0.6, -speed.Y * 0.35, speed.Z * 0.6)
 end
-local function settled(speed)
+local function settled(speed: vector)
 	return vector.magnitude(speed) < 2
 end
-local function dropped(carried)
+local function dropped(carried: number)
 	return carried // 3
 end
-local function spot(a, b)
-	local reach = math.sqrt(a) * 62
-	local turn = b * math.pi * 2
+@native local function spot(a: number, b: number)
+	local reach: number = math.sqrt(a) * 62
+	local turn: number = b * math.pi * 2
 	return Vector3.new(math.cos(turn) * reach, 0.5, math.sin(turn) * reach)
 end
-local function title(banked)
+local function title(banked: number)
 	return if banked >= 5000 then "Keeper of the Sky" else if banked >= 1500 then "Star Shepherd" else if banked >= 400 then "Dust Gatherer" else if banked >= 60 then "Night Walker" else "Stargazer"
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 10000 then `{n // 1000}k` else `{n}`
 end
-local function gather(player)
-	local gatherer = Gatherer.saves[player]
+@native local function gather(player)
+	local gatherer: {any} = Gatherer.saves[player]
 	if gatherer == nil then
 		return
 	end
@@ -988,12 +988,12 @@ local function gather(player)
 	rivet_show(rivet_shows[4])
 	rivet_dirty(Gatherer, gatherer)
 end
-local function bank(player)
-	local gatherer = Gatherer.saves[player]
+@native local function bank(player)
+	local gatherer: {any} = Gatherer.saves[player]
 	if gatherer == nil then
 		return
 	end
-	local dust = gatherer.carried
+	local dust: number = gatherer.carried
 	if dust == 0 then
 		return
 	end
@@ -1007,14 +1007,14 @@ local function bank(player)
 	rivet_dirty(Gatherer, gatherer)
 	remote_tell:FireClient(player, `You poured {dust} dust into the well`)
 end
-local function knock(player, from)
+@native local function knock(player, from: vector)
 	remote_shaken:FireClient(player, from)
-	local gatherer = Gatherer.saves[player]
+	local gatherer: {any} = Gatherer.saves[player]
 	if gatherer == nil then
 		return 0
 	end
-	local gatherer_carried = gatherer.carried
-	local lost = dropped(gatherer_carried)
+	local gatherer_carried: number = gatherer.carried
+	local lost: number = dropped(gatherer_carried)
 	gatherer.carried = gatherer_carried - lost
 	rivet_show(rivet_shows[4])
 	rivet_dirty(Gatherer, gatherer)
@@ -1025,7 +1025,7 @@ local function knock(player, from)
 	end
 	return lost
 end
-Gatherer.loaded:Connect(rivet_thread("`on` at gatherer.rivet:64", function(player, gatherer)
+Gatherer.loaded:Connect(rivet_thread("`on` at gatherer.rivet:64", function(player, gatherer: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1050,18 +1050,18 @@ Gatherer.loaded:Connect(rivet_thread("`on` at gatherer.rivet:64", function(playe
 	end
 	folder.Parent = player
 end, true))
-local NIGHT = Color3.fromRGB(70, 84, 130)
-local GRASS = Color3.fromRGB(38, 70, 52)
-local EDGE = Color3.fromRGB(28, 50, 40)
-local STONE = Color3.fromRGB(120, 124, 136)
-local BARK = Color3.fromRGB(70, 52, 40)
-local LEAVES = Color3.fromRGB(32, 60, 48)
-local STAR = Color3.fromRGB(255, 236, 170)
-local MOTE = Color3.fromRGB(170, 220, 255)
-local POOL = Color3.fromRGB(120, 180, 255)
-local LIGHT = Color3.fromRGB(236, 238, 248)
-local GOLD = Color3.fromRGB(255, 214, 120)
-local function flash(at, size)
+local NIGHT: Color3 = Color3.fromRGB(70, 84, 130)
+local GRASS: Color3 = Color3.fromRGB(38, 70, 52)
+local EDGE: Color3 = Color3.fromRGB(28, 50, 40)
+local STONE: Color3 = Color3.fromRGB(120, 124, 136)
+local BARK: Color3 = Color3.fromRGB(70, 52, 40)
+local LEAVES: Color3 = Color3.fromRGB(32, 60, 48)
+local STAR: Color3 = Color3.fromRGB(255, 236, 170)
+local MOTE: Color3 = Color3.fromRGB(170, 220, 255)
+local POOL: Color3 = Color3.fromRGB(120, 180, 255)
+local LIGHT: Color3 = Color3.fromRGB(236, 238, 248)
+local GOLD: Color3 = Color3.fromRGB(255, 214, 120)
+local function flash(at: vector, size: number)
 	local part = Instance.new("Part")
 	part.Name = "Flash"
 	part.Shape = Enum.PartType.Ball
@@ -1087,7 +1087,7 @@ local function flash(at, size)
 		part:Destroy()
 	end, true))
 end
-local function build_meadow()
+@native local function build_meadow()
 	Lighting.ClockTime = 0.5
 	Lighting.Brightness = 1
 	Lighting.OutdoorAmbient = NIGHT
@@ -1150,13 +1150,13 @@ local function build_meadow()
 	end
 	meadow.Parent = workspace
 	for i = 0, 13 do
-		local turn = i / 14 * math.pi * 2 + 0.2
-		local reach = 60 + i % 3 * 3
+		local turn: number = i / 14 * math.pi * 2 + 0.2
+		local reach: number = 60 + i % 3 * 3
 		tree(Vector3.new(math.cos(turn) * reach, 0.5, math.sin(turn) * reach), 9 + i % 4 * 2, meadow)
 	end
 	return meadow
 end
-function tree(at, height, meadow)
+@native function tree(at: vector, height: number, meadow)
 	do
 		local _11 = Instance.new("Part")
 		_11.Name = "Trunk"
@@ -1167,7 +1167,7 @@ function tree(at, height, meadow)
 		_11.Anchored = true
 		_11.Parent = meadow
 	end
-	local crown = height * 0.7
+	local crown: number = height * 0.7
 	do
 		local _12 = Instance.new("Part")
 		_12.Name = "Leaves"
@@ -1180,12 +1180,12 @@ function tree(at, height, meadow)
 		_12.Parent = meadow
 	end
 end
-local walkers = {}
-local spots = {}
-local clock = 0
-local owed = 0
-local showering = false
-local function drift(mote, dt, mote_slot)
+local walkers: {any} = {}
+local spots: {any} = {}
+local clock: number = 0
+local owed: number = 0
+local showering: boolean = false
+@native local function drift(mote, dt: number, mote_slot)
 	if not mote_slot then
 		mote_slot = mote % 16777216
 		if Mote[5][mote_slot] ~= mote then
@@ -1195,8 +1195,8 @@ local function drift(mote, dt, mote_slot)
 	if Mote_resting[mote_slot or rivet_slot(Mote, mote)] then
 		return
 	end
-	local speed = Mote_speed[mote_slot] - Vector3.new(0, 70 * dt, 0)
-	local at = Mote_at[mote_slot] + speed * dt
+	local speed: vector = Mote_speed[mote_slot] - Vector3.new(0, 70 * dt, 0)
+	local at: vector = Mote_at[mote_slot] + speed * dt
 	if at.Y <= 0.95 then
 		at = Vector3.new(at.X, 0.95, at.Z)
 		speed = bounce(speed)
@@ -1208,7 +1208,7 @@ local function drift(mote, dt, mote_slot)
 	Mote_at[mote_slot] = at
 	Mote_speed[mote_slot] = speed
 end
-local function throw(at, speed, sky)
+@native local function throw(at: vector, speed: vector, sky)
 	local part = Instance.new("Part")
 	part.Name = "Mote"
 	part.Shape = Enum.PartType.Ball
@@ -1224,14 +1224,14 @@ local function throw(at, speed, sky)
 	rivet_add_Mote(at, speed, 0, false, false, part)
 end
 local function drop_star(sky)
-	local size = 1.4 + math.random() * 1.6
-	local aim = spot(math.random(), math.random())
+	local size: number = 1.4 + math.random() * 1.6
+	local aim: vector = spot(math.random(), math.random())
 	if #walkers > 0 and math.random() < 0.35 then
 		local _13 = math.random(1, #spots)
-		local near = spots[_13] or rivet_past_end(spots, _13)
+		local near: vector = spots[_13] or rivet_past_end(spots, _13)
 		aim = Vector3.new(near.X + math.random(-6, 6), 0.5, near.Z + math.random(-6, 6))
 	end
-	local from = aim + Vector3.new(math.random(-70, 70), 170, math.random(-70, 70))
+	local from: vector = aim + Vector3.new(math.random(-70, 70), 170, math.random(-70, 70))
 	local part = Instance.new("Part")
 	part.Name = "Star"
 	part.Shape = Enum.PartType.Ball
@@ -1264,23 +1264,23 @@ local function drop_star(sky)
 	part.Parent = sky
 	rivet_add_Star(part, from, vector.normalize(aim - from) * 85, size)
 end
-local function land(at, size, sky)
+@native local function land(at: vector, size: number, sky)
 	flash(at, size * 3)
-	local n = motes_of(size)
+	local n: number = motes_of(size)
 	for i = 1, n do
 		throw(at + Vector3.new(0, 1, 0), burst(i, n, 16 + math.random() * 12), sky)
 	end
 	for i = 1, #walkers do
 		if vector.magnitude((spots[i] or rivet_past_end(spots, i)) - at) < 9 then
-			local lost = knock(walkers[i] or rivet_past_end(walkers, i), at)
-			local spots = spots
+			local lost: number = knock(walkers[i] or rivet_past_end(walkers, i), at)
+			local spots: {any} = spots
 			for j = 1, lost do
 				throw(spots[i] or rivet_past_end(spots, i), burst(j, lost, 22), sky)
 			end
 		end
 	end
 end
-local function step_stars(dt, sky)
+@native local function step_stars(dt: number, sky)
 	do
 		local _16, Star_part_, Star_at_, Star_speed_, Star_size_ = Star[5], Star.part, Star.at, Star.speed, Star.size
 		for _17 = 1, Star[1] do
@@ -1291,8 +1291,8 @@ local function step_stars(dt, sky)
 					Star_part_[_17].Position = Star_at_[_17]
 					continue
 				end
-				local at = Vector3.new(Star_at_[_17].X, 0.5, Star_at_[_17].Z)
-				local size = Star_size_[_17]
+				local at: vector = Vector3.new(Star_at_[_17].X, 0.5, Star_at_[_17].Z)
+				local size: number = Star_size_[_17]
 				Star_part_[_17]:Destroy()
 				rivet_remove(Star, star)
 				land(at, size, sky)
@@ -1300,7 +1300,7 @@ local function step_stars(dt, sky)
 		end
 	end
 end
-local function step_motes(dt)
+@native local function step_motes(dt: number)
 	do
 		local _18, Mote_at_, Mote_speed_, Mote_age_, Mote_resting_, Mote_dim_, Mote_part_ = Mote[5], Mote.at, Mote.speed, Mote.age, Mote.resting, Mote.dim, Mote.part
 		for _19 = 1, Mote[1] do
@@ -1315,11 +1315,11 @@ local function step_motes(dt)
 					rivet_remove(Mote, mote)
 					continue
 				end
-				local best = 0
-				local near = 11
+				local best: number = 0
+				local near: number = 11
 				if Mote_age_[_19] > 0.6 then
 					for i = 1, #spots do
-						local d = vector.magnitude((spots[i] or rivet_past_end(spots, i)) - Mote_at_[_19])
+						local d: number = vector.magnitude((spots[i] or rivet_past_end(spots, i)) - Mote_at_[_19])
 						if d < near then
 							near = d
 							best = i
@@ -1335,7 +1335,7 @@ local function step_motes(dt)
 					rivet_remove(Mote, mote)
 					continue
 				end
-				local moving = best > 0 or not Mote_resting_[_19]
+				local moving: boolean = best > 0 or not Mote_resting_[_19]
 				if best > 0 then
 					Mote_speed_[_19] = vector.normalize((spots[best] or rivet_past_end(spots, best)) - Mote_at_[_19]) * 38
 					Mote_at_[_19] += Mote_speed_[_19] * dt
@@ -1358,7 +1358,7 @@ local function step_motes(dt)
 		end
 	end
 end
-local function find_walkers()
+@native local function find_walkers()
 	table.clear(walkers)
 	table.clear(spots)
 	for _, player in Players:GetPlayers() do
@@ -1386,7 +1386,7 @@ local function run_sky()
 	local sky = Instance.new("Folder")
 	sky.Name = "Sky"
 	sky.Parent = workspace
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at sky.rivet:201", function(dt)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at sky.rivet:201", @native function(dt: number)
 		clock += dt
 		if in_shower(clock) ~= showering then
 			showering = in_shower(clock)

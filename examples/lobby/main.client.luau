@@ -148,11 +148,11 @@ shout_label.TextScaled = true
 shout_label.TextColor3 = Color3.fromRGB(255, 255, 255)
 shout_label.TextStrokeTransparency = 0
 shout_label.Text = ""
-local function status(text)
+local function status(text: string)
 	status_label.Text = text
 end
 remote_status.OnClientEvent:Connect(rivet_thread("remote `status`", status, true))
-local function shout(text)
+local function shout(text: string)
 	shout_label.Text = text
 	task.delay(3, rivet_thread("`after` at main.rivet:256", function()
 		if shout_label.Text == text then
@@ -161,7 +161,7 @@ local function shout(text)
 	end, true))
 end
 remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
-local function knocked(push)
+@native local function knocked(push: vector)
 	local player = Players.LocalPlayer
 	if player == nil then
 		return
