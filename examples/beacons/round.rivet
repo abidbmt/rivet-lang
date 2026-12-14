@@ -1,0 +1,140 @@
+use rules.{Side, ROUND_SECONDS, BEACON_MAX, over, winner, reward, side_name}
+use fighter.{Fighter, tell}
+use arena.{sides, red_beacon, blue_beacon, red_kills, blue_kills, split_sides, stand_down, back_to_lobby}
+use orbs.{clear_orbs, step_orbs}
+
+let COUNTDOWN = 10      -- seconds in the lobby before a round, once someone is here
+let AFTER = 8           -- seconds the result shows before the lobby
+
+pub enum Stage {
+    Waiting
+    Starting
+    Fighting
+    Over
+}
+
+-- What every screen shows about the round.
+pub struct RoundView {
+    stage: Stage = .Waiting
+    seconds: int = 0
+    red: int = 0
+    blue: int = 0
+    red_kills: int = 0
+    blue_kills: int = 0
+    winner: Side? = nil
+}
+
+pub client var view = RoundView()
+pub client var mine: Side? = nil
+
+client remote fn show_round(round: RoundView) {
+    view = round
+}
+
+client remote fn show_side(side: Side?) {
+    mine = side
+}
+
+var stage = Stage.Waiting
+var seconds = 0
+var won: Side? = nil
+
+fn now_view() -> RoundView {
+    RoundView(
+        stage: stage,
+        seconds: seconds,
+        red: red_beacon,
+        blue: blue_beacon,
+        red_kills: red_kills,
+        blue_kills: blue_kills,
+        winner: won,
+    )
+}
+
+fn same(a: RoundView, b: RoundView) -> bool {
+    a.stage == b.stage and a.seconds == b.seconds and a.red == b.red and a.blue == b.blue
+        and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills and a.winner == b.winner
+}
+
+fn finish() {
+    stage = .Over
+    won = winner(red_beacon, blue_beacon, red_kills, blue_kills)
+    for player in Players.GetPlayers() {
+        let side = sides[player] ?? continue
+        let fighter = Fighter.of(player) ?? continue
+        let coins = reward(won == side, won == nil)
+        fighter.coins += coins
+        if won == side {
+            fighter.wins += 1
+        }
+        let result = if won == nil {
+            "A draw"
+        } else if won == side {
+            "Your beacon held. You win!"
+        } else {
+            "{side_name(side)} lost this one"
+        }
+        tell(player, "{result} +{coins} coins")
+    }
+}
+
+fn play_round() {
+    won = nil
+    split_sides()
+    for player in Players.GetPlayers() {
+        show_side(player, sides[player])
+    }
+    stage = .Fighting
+    seconds = ROUND_SECONDS
+    var left = ROUND_SECONDS * 1.0
+    let fight = Folder(Name: "Fight", Parent: workspace)
+    on RunService.Heartbeat until fight |dt| {
+        step_orbs(dt)
+    }
+    while not over(red_beacon, blue_beacon, seconds) {
+        let dt = await task.wait(0.1)
+        left -= dt
+        seconds = math.floor(math.max(0, left) + 0.99)
+    }
+    finish()
+    stand_down()
+    fight.Destroy()
+    clear_orbs()
+    await task.wait(AFTER)
+    back_to_lobby()
+    show_side.all(nil)
+}
+
+pub fn run_rounds() {
+    loop {
+        stage = .Waiting
+        seconds = 0
+        while Players.GetPlayers().len() == 0 {
+            await task.wait(1)
+        }
+        stage = .Starting
+        for s in 1..COUNTDOWN {
+            seconds = COUNTDOWN + 1 - s
+            await task.wait(1)
+        }
+        await play_round()
+    }
+}
+
+-- Four times a second, every screen hears the round when it changed; a player who joins hears it at once.
+var sent = RoundView()
+
+spawn {
+    loop {
+        await task.wait(0.25)
+        let round = now_view()
+        if not same(round, sent) {
+            sent = round
+            show_round.all(round)
+        }
+    }
+}
+
+on Players.PlayerAdded |player| {
+    show_round(player, now_view())
+}

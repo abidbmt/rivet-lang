@@ -1,0 +1,144 @@
+-- The rules of a round, on plain values, so the tests below run them off Roblox.
+
+pub enum Side {
+    Red
+    Blue
+}
+
+pub let BEACON_MAX = 600
+pub let ROUND_SECONDS = 150
+pub let ORB_SPEED = 90
+pub let ORB_REACH = 160
+pub let FULL_REACH = 40    -- an orb hits for full damage this far, then less
+pub let MAX_LEVEL = 8
+pub let KILL_COINS = 5
+
+pub fn other(side: Side) -> Side {
+    match side {
+        Red => .Blue
+        Blue => .Red
+    }
+}
+
+pub fn side_name(side: Side) -> string {
+    match side {
+        Red => "Red"
+        Blue => "Blue"
+    }
+}
+
+-- Who a newcomer joins: the smaller side, Red when they are even.
+pub fn pick_side(red: int, blue: int) -> Side {
+    if blue < red { .Blue } else { .Red }
+}
+
+-- An orb's damage: its blaster's full damage for the first stretch, then less, down to half at its reach.
+pub fn orb_damage(level: int, flown: number) -> int {
+    let full = 10 + level * 3
+    if flown <= FULL_REACH {
+        return full
+    }
+    let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_REACH))
+    math.floor(full * (1 - past / 2) + 0.5)
+}
+
+-- Seconds between shots.
+pub fn fire_wait(level: int) -> number {
+    math.max(0.2, 0.55 - level * 0.05)
+}
+
+-- What raising the blaster to `level` costs: 30 for level 2, then half as much again each level.
+pub fn price(level: int) -> int {
+    var p = 30
+    for _ in 3..level {
+        p = p * 3 // 2
+    }
+    p
+}
+
+-- Where an orb is after `dt` seconds.
+pub fn fly(at: Vector3, dir: Vector3, dt: number) -> Vector3 {
+    at + dir * ORB_SPEED * dt
+}
+
+pub fn over(red: int, blue: int, seconds_left: int) -> bool {
+    red <= 0 or blue <= 0 or seconds_left <= 0
+}
+
+-- Who won: the side whose beacon stands, else the one with more of it left, else more kills; nil for a draw.
+pub fn winner(red: int, blue: int, red_kills: int, blue_kills: int) -> Side? {
+    if red != blue {
+        return if red > blue { .Red } else { .Blue }
+    }
+    if red_kills != blue_kills {
+        return if red_kills > blue_kills { .Red } else { .Blue }
+    }
+    nil
+}
+
+pub fn reward(won: bool, draw: bool) -> int {
+    if won {
+        40
+    } else if draw {
+        20
+    } else {
+        10
+    }
+}
+
+test("a newcomer joins the smaller side") {
+    expect(pick_side(0, 0) == .Red)
+    expect(pick_side(3, 2) == .Blue)
+    expect(pick_side(2, 3) == .Red)
+}
+
+test("each side's other is the enemy") {
+    expect(other(.Red) == .Blue)
+    expect(other(other(.Red)) == .Red)
+}
+
+test("an orb hits hardest up close and half as hard at its reach") {
+    expect(orb_damage(1, 0) == 13)
+    expect(orb_damage(1, FULL_REACH) == 13)
+    expect(orb_damage(1, 100) == 10)
+    expect(orb_damage(1, ORB_REACH) == 7)
+    expect(orb_damage(1, ORB_REACH * 2) == 7)
+    expect(orb_damage(4, 0) == 22)
+}
+
+test("a better blaster fires faster, down to five shots a second") {
+    expect(fire_wait(1) == 0.5)
+    expect(fire_wait(3) < fire_wait(2))
+    expect(fire_wait(MAX_LEVEL) == 0.2)
+}
+
+test("each level costs half as much again") {
+    expect(price(2) == 30)
+    expect(price(3) == 45)
+    expect(price(4) == 67)
+}
+
+test("an orb flies along its way") {
+    let at = fly(Vector3(0, 5, 0), Vector3(1, 0, 0), 0.5)
+    expect(at == Vector3(45, 5, 0))
+}
+
+test("a round ends when a beacon falls or time runs out") {
+    expect(not over(BEACON_MAX, BEACON_MAX, 10))
+    expect(over(0, 300, 10))
+    expect(over(300, 0, 10))
+    expect(over(300, 300, 0))
+}
+
+test("the standing beacon wins, then the one with more left, then kills") {
+    expect(winner(0, 50, 9, 0) == .Blue)
+    expect(winner(400, 300, 0, 5) == .Red)
+    expect(winner(300, 300, 2, 5) == .Blue)
+    expect(winner(300, 300, 4, 4) == nil)
+}
+
+test("winners get the most coins, a draw half") {
+    expect(reward(true, false) == 40)
+    expect(reward(false, true) == 20)
+    expect(reward(false, false) == 10)
+}
