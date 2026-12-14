@@ -4,7 +4,7 @@
 -- Written by Rivet from test-roblox.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 769 1 773 2 774 3 776 5 777 6 778 5 779 14 780 16 784 17 786 18 787 19 789 21 790 22 792 15 803 24 804 25 808 26 810 24 814 28 815 29 818 30 825 29 827 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 836 1 840 2 841 3 843 5 844 6 845 5 846 14 847 16 851 17 853 18 854 19 856 21 857 22 859 15 870 28 871 29 875 30 877 31 879 28 883 33 884 34 887 35 894 34 896 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -137,10 +137,72 @@ remote_tell.Parent = rivet_remotes
 local remote_buy = Instance.new("RemoteEvent")
 remote_buy.Name = "buy"
 remote_buy.Parent = rivet_remotes
+local remote_show_coins = Instance.new("UnreliableRemoteEvent")
+remote_show_coins.Name = "show_coins"
+remote_show_coins.Parent = rivet_remotes
+local remote_show_coins_sure = Instance.new("RemoteEvent")
+remote_show_coins_sure.Name = "show_coins!"
+remote_show_coins_sure.Parent = rivet_remotes
 local remote_find = Instance.new("RemoteEvent")
 remote_find.Name = "find"
 remote_find.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local function rivet_latest(fast: any, sure: any)
+	local count, everyone, waiting, known = 0, nil, {}, {}
+	local function fire(remote: any, player: any, b: buffer, x: any)
+		if player and x then
+			remote:FireClient(player, b, x)
+		elseif player then
+			remote:FireClient(player, b)
+		elseif x then
+			remote:FireAllClients(b, x)
+		else
+			remote:FireAllClients(b)
+		end
+	end
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(function(player)
+		if everyone ~= nil then
+			known[player] = true
+			fire(sure, player, everyone[1], everyone[2])
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		waiting[player] = nil
+		known[player] = nil
+	end)
+	return function(player: any, b: buffer, x: any)
+		count = (count + 1) % 65536
+		buffer.writeu16(b, 0, count)
+		local key = player or true
+		local call = { b, x }
+		if not player then
+			everyone = call
+		end
+		-- An unreliable message holds at most 997 bytes; each value beside
+		-- the buffer is counted as 16.
+		if buffer.len(b) + (if x then 16 * #x else 0) > 997 or (player and not known[player]) then
+			if player then
+				known[player] = true
+			end
+			waiting[key] = nil
+			fire(sure, player, b, x)
+			return
+		end
+		fire(fast, player, b, x)
+		if waiting[key] == nil then
+			task.delay(2, function()
+				local c = waiting[key]
+				waiting[key] = nil
+				if c ~= nil then
+					fire(sure, player, c[1], c[2])
+				end
+			end)
+		end
+		waiting[key] = call
+	end
+end
+local remote_show_coins_latest = rivet_latest(remote_show_coins, remote_show_coins_sure)
 local function rivet_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
 	local buckets = {}
@@ -268,6 +330,11 @@ do
 			return false
 		end
 		return true, a1
+	end
+	function rivet_pack.show_coins(a1)
+		local at = 2
+		at = int(at, a1)
+		return taken(at)
 	end
 end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -805,13 +872,15 @@ local function find(player)
 	if wallet == nil then
 		return
 	end
-	wallet.coins += 25
+	local wallet_coins_: number = wallet.coins + 25
+	wallet.coins = wallet_coins_
+	remote_show_coins_latest(player, rivet_pack.show_coins(wallet_coins_))
 end
 remote_find.OnServerEvent:Connect(rivet_thread("remote `find`", function(player)
 	rivet_heard(player, "find", "")
 	find(player)
 end, true))
-Wallet.loaded:Connect(rivet_thread("`on` at test-roblox.rivet:28", function(player, wallet: {any})
+Wallet.loaded:Connect(rivet_thread("`on` at test-roblox.rivet:33", function(player, wallet: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do

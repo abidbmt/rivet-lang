@@ -1,0 +1,78 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== Rivet's compiler, on classes.rivet with each mistake made
+rivet | dot |
+  dot.rivet:31:9: error: `fire` is called on a Gun: `gun.fire(...)`
+    31 |     Gun.fire()
+       |         ^^^^
+rivet | typo |
+  typo.rivet:31:7: error: `Gun` has no field `ammmo`
+    31 |     g.ammmo = 5
+       |       ^^^^^
+      help: did you mean `ammo`?
+== luau-analyze, on checks-luau/classes/
+luau-analyze | use-classev2.luau | new solver | use-classev2.luau(4,13): TypeError: Type function instance getmetatable<unknown> is uninhabited
+use-classev2.luau(13,2): TypeError: Cannot add property 'ammo' to table 'Self'
+use-classev2.luau(13,2): TypeError: Type 'Self' does not have key 'ammo'
+use-classev2.luau(14,9): TypeError: Type 'Self' does not have key 'ammo'
+use-classev2.luau(19,1): TypeError: Cannot call a value of type *error-type* in union:
+use-classev2.luau(20,1): TypeError: Cannot add property 'ammmo' to table 'any & { ammo: number } & { construct: ({ ammo: number }, ...any) -> { ammo: number }, fire: (setmetatable<{  }, {  }>, ...any) -> number }'
+luau-analyze | use-classev2.luau | old solver | says nothing
+luau-analyze | use-classpp.luau | new solver | use-classpp.luau(8,4): TypeError: Property ammo of table '{ read ammo: number }' is read-only
+use-classpp.luau(14,1): TypeError: Argument count mismatch. Function expects at least 1 argument, but none are specified
+luau-analyze | use-classpp.luau | old solver | use-classpp.luau(8,4): TypeError: Unknown type used in - operation; consider adding a type annotation to 'self'
+luau-analyze | use-hand.luau | new solver | use-hand.luau(16,1): TypeError: Argument count mismatch. Function expects 1 argument, but none are specified
+use-hand.luau(17,1): TypeError: Cannot add property 'ammmo' to table 'Gun'
+luau-analyze | use-hand.luau | old solver | use-hand.luau(16,1): TypeError: Argument count mismatch. Function 'gun.fire' expects 1 argument, but none are specified
+use-hand.luau(17,1): TypeError: Cannot add property 'ammmo' to table 'Gun'
+luau-analyze | use-petra.luau | new solver | use-petra.luau(18,1): TypeError: Argument count mismatch. Function expects 1 argument, but none are specified
+use-petra.luau(19,1): TypeError: Cannot add property 'ammmo' to table 't1 where t1 = { read AsFires: { read fire: (t1) -> number }, ammo: number, read fire: (t1) -> number }'
+luau-analyze | use-petra.luau | old solver | use-petra.luau(12,4): TypeError: Unknown type used in - operation; consider adding a type annotation to 'self'
+== interpreted, -O2
+right | by hand | right
+. for : | by hand | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | by hand | goes on, gives 9
+right | Rivet | right
+right | Class++ (ClassPP) | right
+. for : | Class++ (ClassPP) | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | Class++ (ClassPP) | stops, names no line: {Class++}: This class has no member named "ammmo". {ID: classMemberNotFound} / --- Stack Trace --- / /tmp/rivet-bench/classes/all.luau:3360 function typo / /tmp/rivet-bench/classes/all.luau:3494 funct
+right | Class++, its own destroy on (the default) | right
+right | ClasseV2 | right
+. for : | ClasseV2 | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | ClasseV2 | goes on, gives 9
+right | petra | right
+. for : | petra | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | petra | goes on, gives 9
+a gun made, fired three times and reloaded | by hand | 0.286 us
+a gun made, fired three times and reloaded | Rivet | 0.123 us
+a gun made, fired three times and reloaded | Class++ (ClassPP) | 5.073 us
+a gun made, fired three times and reloaded | Class++, its own destroy on (the default) | 7.189 us
+a gun made, fired three times and reloaded | ClasseV2 | 0.294 us
+a gun made, fired three times and reloaded | petra | 0.401 us
+== native, --codegen -O2
+a gun made, fired three times and reloaded | by hand | 0.234 us
+a gun made, fired three times and reloaded | Rivet | 0.088 us
+a gun made, fired three times and reloaded | Class++ (ClassPP) | 4.339 us
+a gun made, fired three times and reloaded | Class++, its own destroy on (the default) | 6.218 us
+a gun made, fired three times and reloaded | ClasseV2 | 0.274 us
+a gun made, fired three times and reloaded | petra | 0.340 us
+== on Roblox, a Luau execution task
+right | by hand | right
+. for : | by hand | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | by hand | goes on, gives 9
+right | Rivet | right
+right | Class++ (ClassPP) | right
+. for : | Class++ (ClassPP) | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | Class++ (ClassPP) | stops, names no line: {Class++}: This class has no member named "ammmo". {ID: classMemberNotFound} / --- Stack Trace --- / TaskScript:2794 function typo / TaskScript:2928 function said / TaskScript:2945 / 
+right | Class++, its own destroy on (the default) | right
+right | ClasseV2 | right
+. for : | ClasseV2 | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | ClasseV2 | goes on, gives 9
+right | petra | right
+. for : | petra | stops, names the bench's line: attempt to index nil with 'ammo'
+a misspelled field | petra | goes on, gives 9
+a gun made, fired three times and reloaded | by hand | 0.358 us
+a gun made, fired three times and reloaded | Rivet | 0.165 us
+a gun made, fired three times and reloaded | Class++ (ClassPP) | 7.270 us
+a gun made, fired three times and reloaded | Class++, its own destroy on (the default) | 13.095 us
+a gun made, fired three times and reloaded | ClasseV2 | 0.441 us
+a gun made, fired three times and reloaded | petra | 0.496 us

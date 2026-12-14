@@ -35,6 +35,7 @@ pub struct Line {
 pub client var view = RoundView()
 pub client var board: [Line] = []
 
+@latest
 client remote fn show_round(round: RoundView) {
     view = round
 }

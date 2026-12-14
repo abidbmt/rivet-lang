@@ -69,3 +69,26 @@ remote-errors.rivet:62:24: error: `kinds` takes a whole number of items, from 1 
   62 | @limit(many: 0, kinds: 5000000)
      |                        ^^^^^^^
     help: `@limit(kinds: 500)`
+remote-errors.rivet:66:1: error: `@latest` goes before a `client remote fn`
+  66 | @latest
+     | ^^^^^^^
+    help: the server sends it unreliably, for state where only the newest value matters
+remote-errors.rivet:70:1: error: `@latest` takes nothing
+  70 | @latest(2)
+     | ^^^^^^^^^^
+    help: write `@latest` alone before the `client remote fn`
+remote-errors.rivet:75:1: error: a remote takes one `@latest`
+  75 | @latest
+     | ^^^^^^^
+remote-errors.rivet:79:1: error: `too_big` packs into at least 1,010 bytes a call, past the 997 an unreliable message holds
+  79 | @latest
+     | ^^^^^^^
+    help: send fewer values, or leave out `@latest` to send it reliably
+remote-errors.rivet:84:1: error: `@limit` goes before a `server remote fn`
+  84 | @limit(per_second: 2)
+     | ^^^^^^^^^^^^^^^^^^^^^
+    help: it limits what each player sends it: how often, and how long its strings are
+remote-errors.rivet:92:1: error: `poses` packs into at least 1,031 bytes a call, past the 997 an unreliable message holds
+  92 | @latest
+     | ^^^^^^^
+    help: send fewer values, or leave out `@latest` to send it reliably

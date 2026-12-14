@@ -1,0 +1,18 @@
+{
+	"name": "rivet-research-checks",
+	"private": true,
+	"dependencies": {
+		"@rbxts/better-variant": "0.0.9",
+		"@rbxts/compiler-types": "3.0.0-types.0",
+		"@rbxts/ez-log": "1.0.3",
+		"@rbxts/fp-source": "0.1.0",
+		"@rbxts/oxalate": "0.1.4",
+		"@rbxts/rbxts-pattern": "1.0.2",
+		"@rbxts/result": "1.1.0",
+		"@rbxts/rust-classes": "0.13.0",
+		"@rbxts/ts-pattern": "0.0.1",
+		"@rbxts/types": "1.0.965",
+		"@rbxts/variant": "1.0.2",
+		"typescript": "5.5.3"
+	}
+}

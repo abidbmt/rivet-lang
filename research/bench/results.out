@@ -1,0 +1,139 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== Rivet's compiler, on results.rivet with a failure nobody looks at
+rivet | dropped |
+  dropped.rivet:31:1: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+    31 | buy(5, 9)
+       | ^^^^^^^^^
+      help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose
+== luau-analyze, on checks-luau/results/
+luau-analyze | dropped.luau | new solver | says nothing
+luau-analyze | dropped.luau | old solver | says nothing
+== TypeScript, on checks-ts/results
+TypeScript 5.5.3, 2026-12-14
+results/fp-source-dropped.ts | errors: 0, 0 characters
+results/fp-source-import.ts | errors: 1, 101 characters
+  (1,24): error TS2307: Cannot find module '@rbxts/fp-source' or its corresponding type declarations.
+results/oxalate-dropped.ts | errors: 0, 0 characters
+results/result-dropped.ts | errors: 0, 0 characters
+results/rust-classes-dropped.ts | errors: 0, 0 characters
+== interpreted, -O2
+builds | try (@rbxts/try) | no | attempt to index nil with 'WaitForChild'
+right | by hand, a second return | right
+a failure passed up | by hand, a second return | need more coins, with no line
+unwrap a failure | by hand, a second return | stops, names the bench's line: need more coins
+right | by hand, error and pcall | right
+a failure passed up | by hand, error and pcall | need more coins, with a line: the bench's
+unwrap a failure | by hand, error and pcall | stops, names the bench's line: need more coins
+right | Rivet | right
+a failure passed up | Rivet | need more coins, with no line
+right | Result (util.luau) | right
+a failure passed up | Result (util.luau) | need more coins, with no line
+unwrap a failure | Result (util.luau) | stops, names the bench's line: need more coins
+right | Resulty | right
+a failure passed up | Resulty | need more coins, with no line
+unwrap a failure | Resulty | stops, names the library's line: Called unwrap on an Err value: need more coins
+right | Result (rust-classes) | right
+a failure passed up | Result (rust-classes) | need more coins, with no line
+unwrap a failure | Result (rust-classes) | stops, names the library's line: called `Result.unwrap()` on an `Err` value: need more coins
+right | Result (oxalate) | right
+a failure passed up | Result (oxalate) | need more coins, with no line
+unwrap a failure | Result (oxalate) | stops, names the library's line: need more coins
+right | Result (@rbxts/result) | right
+a failure passed up | Result (@rbxts/result) | need more coins, with no line
+unwrap a failure | Result (@rbxts/result) | stops, names no line: a table, not a string: table: 0x...
+right | Result (fp-source) | right
+a failure passed up | Result (fp-source) | need more coins, with no line
+unwrap a failure | Result (fp-source) | stops, names the library's line: Tried to unwrap Err: need more coins
+right | try (@rbxts/try), with pack where it looks | right
+a failure passed up | try (@rbxts/try), with pack where it looks | need more coins, with a line: the bench's
+buy two, both bought | by hand, a second return | 0.017 us
+buy two, both bought | by hand, error and pcall | 0.041 us
+buy two, both bought | Rivet | 0.116 us
+buy two, both bought | Result (util.luau) | 0.536 us
+buy two, both bought | Resulty | 0.311 us
+buy two, both bought | Result (rust-classes) | 0.612 us
+buy two, both bought | Result (oxalate) | 0.615 us
+buy two, both bought | Result (@rbxts/result) | 0.469 us
+buy two, both bought | Result (fp-source) | 0.238 us
+buy two, both bought | try (@rbxts/try), with pack where it looks | 0.578 us
+buy two, the second fails | by hand, a second return | 0.014 us
+buy two, the second fails | by hand, error and pcall | 2.250 us
+buy two, the second fails | Rivet | 0.208 us
+buy two, the second fails | Result (util.luau) | 0.459 us
+buy two, the second fails | Resulty | 0.275 us
+buy two, the second fails | Result (rust-classes) | 0.574 us
+buy two, the second fails | Result (oxalate) | 0.574 us
+buy two, the second fails | Result (@rbxts/result) | 0.435 us
+buy two, the second fails | Result (fp-source) | 0.234 us
+buy two, the second fails | try (@rbxts/try), with pack where it looks | 3.085 us
+== native, --codegen -O2
+buy two, both bought | by hand, a second return | 0.015 us
+buy two, both bought | by hand, error and pcall | 0.043 us
+buy two, both bought | Rivet | 0.113 us
+buy two, both bought | Result (util.luau) | 0.483 us
+buy two, both bought | Resulty | 0.299 us
+buy two, both bought | Result (rust-classes) | 0.653 us
+buy two, both bought | Result (oxalate) | 0.598 us
+buy two, both bought | Result (@rbxts/result) | 0.562 us
+buy two, both bought | Result (fp-source) | 0.238 us
+buy two, both bought | try (@rbxts/try), with pack where it looks | 0.500 us
+buy two, the second fails | by hand, a second return | 0.014 us
+buy two, the second fails | by hand, error and pcall | 2.305 us
+buy two, the second fails | Rivet | 0.193 us
+buy two, the second fails | Result (util.luau) | 0.452 us
+buy two, the second fails | Resulty | 0.294 us
+buy two, the second fails | Result (rust-classes) | 0.628 us
+buy two, the second fails | Result (oxalate) | 0.596 us
+buy two, the second fails | Result (@rbxts/result) | 0.529 us
+buy two, the second fails | Result (fp-source) | 0.245 us
+buy two, the second fails | try (@rbxts/try), with pack where it looks | 2.958 us
+== on Roblox, a Luau execution task
+builds | try (@rbxts/try) | no | attempt to index nil with 'WaitForChild'
+right | by hand, a second return | right
+a failure passed up | by hand, a second return | need more coins, with no line
+unwrap a failure | by hand, a second return | stops, names the bench's line: need more coins
+right | by hand, error and pcall | right
+a failure passed up | by hand, error and pcall | need more coins, with a line: the bench's
+unwrap a failure | by hand, error and pcall | stops, names the bench's line: need more coins
+right | Rivet | right
+a failure passed up | Rivet | need more coins, with no line
+right | Result (util.luau) | right
+a failure passed up | Result (util.luau) | need more coins, with no line
+unwrap a failure | Result (util.luau) | stops, names the bench's line: need more coins
+right | Resulty | right
+a failure passed up | Resulty | need more coins, with no line
+unwrap a failure | Resulty | stops, names the library's line: Called unwrap on an Err value: need more coins
+right | Result (rust-classes) | right
+a failure passed up | Result (rust-classes) | need more coins, with no line
+unwrap a failure | Result (rust-classes) | stops, names the library's line: called `Result.unwrap()` on an `Err` value: need more coins
+right | Result (oxalate) | right
+a failure passed up | Result (oxalate) | need more coins, with no line
+unwrap a failure | Result (oxalate) | stops, names the library's line: need more coins
+right | Result (@rbxts/result) | right
+a failure passed up | Result (@rbxts/result) | need more coins, with no line
+unwrap a failure | Result (@rbxts/result) | stops, names no line: a table, not a string: table: 0x...
+right | Result (fp-source) | right
+a failure passed up | Result (fp-source) | need more coins, with no line
+unwrap a failure | Result (fp-source) | stops, names the library's line: Tried to unwrap Err: need more coins
+right | try (@rbxts/try), with pack where it looks | right
+a failure passed up | try (@rbxts/try), with pack where it looks | need more coins, with a line: the bench's
+buy two, both bought | by hand, a second return | 0.018 us
+buy two, both bought | by hand, error and pcall | 0.081 us
+buy two, both bought | Rivet | 0.033 us
+buy two, both bought | Result (util.luau) | 0.782 us
+buy two, both bought | Resulty | 0.442 us
+buy two, both bought | Result (rust-classes) | 0.922 us
+buy two, both bought | Result (oxalate) | 0.915 us
+buy two, both bought | Result (@rbxts/result) | 0.754 us
+buy two, both bought | Result (fp-source) | 0.374 us
+buy two, both bought | try (@rbxts/try), with pack where it looks | 1.017 us
+buy two, the second fails | by hand, a second return | 0.015 us
+buy two, the second fails | by hand, error and pcall | 10.316 us
+buy two, the second fails | Rivet | 0.108 us
+buy two, the second fails | Result (util.luau) | 0.722 us
+buy two, the second fails | Resulty | 0.470 us
+buy two, the second fails | Result (rust-classes) | 0.908 us
+buy two, the second fails | Result (oxalate) | 0.934 us
+buy two, the second fails | Result (@rbxts/result) | 0.694 us
+buy two, the second fails | Result (fp-source) | 0.403 us
+buy two, the second fails | try (@rbxts/try), with pack where it looks | 10.905 us

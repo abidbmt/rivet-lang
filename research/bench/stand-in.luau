@@ -368,6 +368,25 @@ if __standin then
 		local s = string.format("%08X-0000-4000-8000-%012X", guid, guid)
 		return braces == false and s or "{" .. s .. "}"
 	end
+	local function json(v)
+		local t = type(v)
+		if t == "string" then
+			return '"' .. string.gsub(v, '[%c"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end) .. '"'
+		elseif t == "number" or t == "boolean" then
+			return tostring(v)
+		elseif t == "table" then
+			local parts = {}
+			if #v > 0 or next(v) == nil then
+				for _, x in v do table.insert(parts, json(x)) end
+				return "[" .. table.concat(parts, ",") .. "]"
+			end
+			for k, x in v do table.insert(parts, json(tostring(k)) .. ":" .. json(x)) end
+			table.sort(parts)
+			return "{" .. table.concat(parts, ",") .. "}"
+		end
+		return "null"
+	end
+	methods.JSONEncode = function(_, v) return json(v) end
 	services.ReplicatedStorage = service("ReplicatedStorage")
 	services.ServerStorage = service("ServerStorage")
 	-- The classes a UI library may ask about by name (Vide's jsx lists them through ReflectionService).
@@ -480,13 +499,15 @@ if __standin then
 	local enumMeta = { __type = "EnumItem" }
 	enumMeta.__index = enumMeta
 	local enumItems = {}
+	-- The values that a library compares; every other item's Value is 0.
+	local enumValues = { AnalyticsLogLevel = { Trace = 0, Debug = 1, Information = 2, Warning = 3, Error = 4, Fatal = 5 } }
 	Enum = setmetatable({}, { __index = function(_, enumName)
 		if enumName == "GetEnums" then return function() return {} end end
 		local e = setmetatable({}, { __type = "Enum", __index = function(t, item)
 			if item == "FromName" then return function(_, name) return t[name] end end
 			if item == "GetEnumItems" then return function() return {} end end
 			local key = enumName .. "." .. item
-			enumItems[key] = enumItems[key] or setmetatable({ Name = item, Value = 0, EnumType = enumName }, enumMeta)
+			enumItems[key] = enumItems[key] or setmetatable({ Name = item, Value = enumValues[enumName] and enumValues[enumName][item] or 0, EnumType = enumName }, enumMeta)
 			return enumItems[key]
 		end })
 		rawset(Enum, enumName, e)
@@ -512,7 +533,39 @@ if __standin then
 			NextInteger = function(_, a, b) return math.random(a, b) end,
 		}
 	end }
-	DateTime = { now = function() return { UnixTimestamp = 1765700000 + math.floor(now), UnixTimestampMillis = (1765700000 + now) * 1000 } end }
+	local dateTime = {}
+	dateTime.__index = dateTime
+	function dateTime.ToUniversalTime(self)
+		local t = realos.date("!*t", self.UnixTimestamp)
+		return { Year = t.year, Month = t.month, Day = t.day, Hour = t.hour, Minute = t.min, Second = t.sec, Millisecond = self.UnixTimestampMillis % 1000 }
+	end
+	dateTime.ToLocalTime = dateTime.ToUniversalTime -- a server's clock is UTC
+	function dateTime.ToIsoDate(self)
+		return realos.date("!%Y-%m-%dT%H:%M:%SZ", self.UnixTimestamp)
+	end
+	function dateTime.FormatUniversalTime(self, format)
+		local t = self:ToUniversalTime()
+		local out = string.gsub(format, "YYYY", string.format("%04d", t.Year))
+		for token, value in { MM = t.Month, DD = t.Day, HH = t.Hour, mm = t.Minute, ss = t.Second } do
+			out = string.gsub(out, token, string.format("%02d", value))
+		end
+		return out
+	end
+	dateTime.FormatLocalTime = dateTime.FormatUniversalTime
+	local function fromMillis(ms)
+		return setmetatable({ UnixTimestamp = ms // 1000, UnixTimestampMillis = ms }, dateTime)
+	end
+	DateTime = {
+		now = function() return fromMillis(math.floor((1765700000 + now) * 1000)) end,
+		fromUnixTimestampMillis = fromMillis,
+		fromUnixTimestamp = function(s) return fromMillis(s * 1000) end,
+		fromIsoDate = function(text)
+			local y, mo, d, h, mi, s = string.match(text, "^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
+			if not y then return nil end
+			local days = realos.time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 }) // 86400
+			return fromMillis((days * 86400 + tonumber(h) * 3600 + tonumber(mi) * 60 + tonumber(s)) * 1000)
+		end,
+	}
 	local realdebug = debug
 	debug = setmetatable({ profilebegin = function() end, profileend = function() end, setmemorycategory = function() end,
 		resetmemorycategory = function() end, getmemorycategory = function() return "" end }, { __index = realdebug })

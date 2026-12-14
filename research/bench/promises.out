@@ -38,20 +38,20 @@ promises, three steps on a resolved value | Promise (Nevermore) | 2.964 us
 promises, three steps on a resolved value | Vow | 5.216 us
 sink 936000
 == on Roblox, a Luau execution task
-promises, a wait and one step | callback | 0.052 us
-promises, a wait and one step | thread | 1.899 us
-promises, a wait and one step | Promise (evaera) | 11.525 us
-promises, a wait and one step | LeanPromise | 9.442 us
-promises, a wait and one step | light-promise | 14.118 us
-promises, a wait and one step | Promise (red-blox) | 7.901 us
-promises, a wait and one step | Promise (Nevermore) | 1.303 us
-promises, a wait and one step | Vow | 2.816 us
-promises, a wait and one step | Future (red-blox) | 2.876 us
-promises, a wait and one step | Future (util.luau) | 0.708 us
-promises, three steps on a resolved value | by hand | 0.053 us
-promises, three steps on a resolved value | Promise (evaera) | 29.480 us
-promises, three steps on a resolved value | LeanPromise | 18.354 us
-promises, three steps on a resolved value | light-promise | 26.331 us
-promises, three steps on a resolved value | Promise (red-blox) | 13.274 us
-promises, three steps on a resolved value | Promise (Nevermore) | 3.132 us
-promises, three steps on a resolved value | Vow | 4.340 us
+promises, a wait and one step | callback | 0.071 us
+promises, a wait and one step | thread | 2.675 us
+promises, a wait and one step | Promise (evaera) | 20.449 us
+promises, a wait and one step | LeanPromise | 16.799 us
+promises, a wait and one step | light-promise | 25.997 us
+promises, a wait and one step | Promise (red-blox) | 15.623 us
+promises, a wait and one step | Promise (Nevermore) | 1.799 us
+promises, a wait and one step | Vow | 3.939 us
+promises, a wait and one step | Future (red-blox) | 4.152 us
+promises, a wait and one step | Future (util.luau) | 1.322 us
+promises, three steps on a resolved value | by hand | 0.062 us
+promises, three steps on a resolved value | Promise (evaera) | 43.875 us
+promises, three steps on a resolved value | LeanPromise | 25.963 us
+promises, three steps on a resolved value | light-promise | 38.135 us
+promises, three steps on a resolved value | Promise (red-blox) | 19.026 us
+promises, three steps on a resolved value | Promise (Nevermore) | 4.689 us
+promises, three steps on a resolved value | Vow | 5.146 us
