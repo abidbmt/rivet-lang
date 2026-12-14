@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 177 17 178 18 182 19 183 20 187 21 189 22 191 24 201 25 203 28 204 29 208 30 209 29 210 33 211 34 212 35 213 36 214 37 218 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 167 17 168 18 172 19 173 20 177 21 179 22 181 24 191 25 193 28 194 29 198 30 199 29 200 33 201 34 202 35 203 36 204 37 208 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -130,30 +130,22 @@ do
 		end
 	end
 end
-local rivet_fits
-local function rivet_kid_fits(c: Instance, kind: any): boolean
-	if type(kind) == "string" then
-		return c:IsA(kind)
-	end
-	return rivet_fits(c, kind)
-end
-function rivet_fits(x: Instance, kids: { any }): boolean
-	if not x:IsA(kids[1]) then
-		return false
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
 	end
 	for i = 2, #kids, 2 do
 		local c = x:FindFirstChild(kids[i])
-		if c == nil or not rivet_kid_fits(c, kids[i + 1]) then
-			return false
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
 		end
 	end
-	return true
-end
-local function rivet_as_kids(x: Instance?, kids: { any }): Instance?
-	if x ~= nil and rivet_fits(x, kids) then
-		return x
-	end
-	return nil
+	return x
 end
 local function rivet_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
@@ -162,12 +154,10 @@ local function rivet_child(x: Instance, name: string, class: string): Instance?
 	end
 	return nil
 end
-local function rivet_child_sure(x: Instance, name: string, class: string, ...): Instance
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 	if c == nil then
 		error(`{x:GetFullName()} has no {name}`, 2)
-	elseif not c:IsA(class) then
-		error(`{c:GetFullName()} is a {c.ClassName}, not a {class}`, 2)
 	end
 	return c
 end
@@ -179,7 +169,7 @@ local function open(found)
 	if chest == nil then
 		return
 	end
-	local track = rivet_child_sure(rivet_child_sure(chest, "Controller", "AnimationController"), "Animator", "Animator"):LoadAnimation(rivet_child_sure(chest, "Open", "Animation"))
+	local track = rivet_child_sure(rivet_child_sure(chest, "Controller"), "Animator"):LoadAnimation(rivet_child_sure(chest, "Open"))
 	local it = track
 	if it ~= nil then
 		it:Play()
@@ -201,11 +191,11 @@ local function open(found)
 	print(chest.Name)
 end
 local function near(player, at)
-	local body = rivet_as_kids(player.Character, rivet_kids_Body)
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
 	if body == nil then
 		return false
 	end
-	return rivet_child_sure(body, "Humanoid", "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart", "BasePart").Position - at) < 10
+	return rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) < 10
 end
 workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:33", function(child)
 	open(child)

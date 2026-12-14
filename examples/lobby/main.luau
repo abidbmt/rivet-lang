@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 675 4 676 5 677 14 679 15 680 16 681 17 682 18 683 19 684 20 685 21 686 14 687 23 689 24 690 25 691 26 692 27 693 23 694 36 695 38 696 39 699 40 705 43 706 44 708 47 709 48 713 49 714 50 718 51 720 54 721 55 725 56 727 60 728 61 732 62 739 63 740 64 742 66 743 64 744 69 745 70 749 71 751 76 752 77 755 79 756 80 757 81 758 82 759 83 760 84 761 85 762 86 763 87 764 88 765 89 766 91 767 92 768 93 769 94 771 96 778 97 780 98 781 99 782 100 783 101 784 102 790 108 791 102 792 113 793 114 794 115 795 116 796 117 798 118 799 119 800 120 803 123 804 124 805 125 807 127 808 129 809 130 823 135 824 136 825 137 826 138 827 139 828 140 829 141 830 142 831 143 832 145 833 146 834 147 835 148 836 149 837 150 838 151 839 152 840 153 841 154 842 155 844 157 848 158 849 159 850 160 851 161 852 162 853 163 854 164 858 169 859 170 860 171 861 172 862 173 863 174 876 175 878 176 880 178 884 181 885 182 886 183 887 184 889 186 894 188 896 189 897 190 899 192 900 193 901 194 904 197 906 188 907 199 908 200 909 201 912 206 913 207 917 208 918 209 920 211 921 212 922 213 923 212 924 218 925 219 926 220 927 221 928 222 929 223 931 225 932 226 934 228 937 280 938 281 939 282 940 283 941 284 944 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 700 4 701 5 702 14 704 15 705 16 706 17 707 18 708 19 709 20 710 21 711 14 712 23 714 24 715 25 716 26 717 27 718 23 719 36 720 38 721 39 724 40 730 43 731 44 733 47 734 48 738 49 739 50 743 51 745 54 746 55 750 56 752 66 753 67 757 68 758 67 759 71 760 72 764 73 766 78 767 79 770 81 771 82 772 83 773 84 774 85 775 86 776 87 777 88 778 89 779 90 780 91 781 93 782 94 783 95 784 96 786 98 793 99 795 100 796 101 797 102 798 103 799 104 805 110 806 104 807 115 808 116 809 117 810 118 811 119 813 120 814 121 815 122 818 125 819 126 820 127 822 129 823 131 824 132 838 137 839 138 840 139 841 140 842 141 843 142 844 143 845 144 846 145 847 147 848 148 849 149 850 150 851 151 852 152 853 153 854 154 855 155 856 156 857 157 859 159 863 160 864 161 865 162 866 163 867 164 868 165 869 166 873 171 874 172 875 173 876 174 877 175 878 176 891 177 893 178 895 180 899 183 900 184 901 185 902 186 904 188 909 190 911 191 912 192 914 194 915 195 916 196 919 199 921 190 922 201 923 202 924 203 927 208 928 209 932 210 933 211 935 213 936 214 937 215 938 214 939 220 940 221 941 222 942 223 943 224 944 225 946 227 947 228 949 230 952 282 953 283 954 284 955 285 956 286 959 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -162,6 +162,31 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+	return c
+end
+local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_status = Instance.new("RemoteEvent")
@@ -725,21 +750,11 @@ local function add_played(player)
 	record.played += 1
 end
 local function root_of(player)
-	local character = player.Character
-	if character == nil then
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
+	if body == nil then
 		return nil
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid ~= nil and not humanoid:IsA("Humanoid") then
-		humanoid = nil
-	end
-	if humanoid == nil then
-		return nil
-	end
-	if humanoid.Health <= 0 then
-		return nil
-	end
-	return humanoid.RootPart
+	return if rivet_child_sure(body, "Humanoid").Health > 0 then rivet_child_sure(body, "HumanoidRootPart") else nil
 end
 local function send(player, to)
 	local character = player.Character
@@ -764,7 +779,7 @@ local function build_arena()
 			tile.Anchored = true
 			tile.Parent = arena
 			local stepped = false
-			tile.Touched:Connect(rivet_thread("`on` at main.rivet:92", function(hit)
+			tile.Touched:Connect(rivet_thread("`on` at main.rivet:94", function(hit)
 				if stepped then
 					return
 				end
@@ -779,7 +794,7 @@ local function build_arena()
 				if player ~= nil then
 					stepped = true
 					tile.Color = Color3.fromRGB(230, 70, 60)
-					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:100", function()
+					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:102", function()
 						tile.Anchored = false
 						tile.CanCollide = false
 					end, true)), arena)
@@ -805,7 +820,7 @@ local function play(players)
 		return
 	end
 	local alone = #alive == 1
-	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:129", function(player)
+	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:131", function(player)
 		do
 			local _4 = 0
 			for _5 = 1, #alive do
@@ -832,7 +847,7 @@ local function play(players)
 	local angle = 0
 	local speed = 0.5
 	local hit_at = {}
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:148", function(dt)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:150", function(dt)
 		speed += dt * 0.02
 		angle += speed * dt
 		sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
@@ -934,7 +949,7 @@ local function wait_in_lobby()
 		task.wait(1)
 	end
 end
-task.spawn(rivet_thread("`spawn` at main.rivet:280", function()
+task.spawn(rivet_thread("`spawn` at main.rivet:282", function()
 	while true do
 		wait_in_lobby()
 		remote_status:FireAllClients("Match on")

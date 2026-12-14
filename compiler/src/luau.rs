@@ -642,20 +642,33 @@ fn write_with(
     // ones a table names first.
     let mut kids: Vec<StructId> = Vec::new();
     for &e in &used {
-        match program.expr(e).kind {
-            TExprKind::AsKids(_, s) => w.kids_order(s, &mut kids),
-            _ => {}
+        if let TExprKind::AsKids(_, s) = program.expr(e).kind {
+            w.kids_order(s, &mut kids);
         }
     }
-    if !testing
-        && used.iter().any(|&e| {
-            matches!(
-                program.expr(e).kind,
-                TExprKind::AsKids(..) | TExprKind::Child(..)
-            )
-        })
-    {
-        w.lines(crate::runtime::KIDS);
+    if !testing {
+        // Each helper only when this side uses it: every one is a local, and
+        // a big game is near Luau's limit.
+        let (mut child, mut sure) = (false, false);
+        for &e in &used {
+            if let TExprKind::Child(_, s, i) = program.expr(e).kind {
+                let ty = program.structs[s as usize].fields[i as usize].1;
+                if program.types.is_optional(ty) {
+                    child = true;
+                } else {
+                    sure = true;
+                }
+            }
+        }
+        if !kids.is_empty() {
+            w.lines(crate::runtime::AS_KIDS);
+        }
+        if child {
+            w.lines(crate::runtime::CHILD);
+        }
+        if sure {
+            w.lines(crate::runtime::CHILD_SURE);
+        }
     }
     for s in kids {
         w.kids_table(s);
@@ -4542,17 +4555,30 @@ impl Writer<'_> {
                 Val::atom(format!("rivet_as_tag({}, \"{tag}\", \"{class}\")", v.text))
             }
             TExprKind::AsKids(v, s) => {
+                // `player.Character as? Body`: a Model already, so only its
+                // children are looked at.
+                let from = self.p.types.strip_optional(self.p.expr(*v).ty);
+                let class = self.p.structs[*s as usize].children.unwrap();
+                let known = self
+                    .p
+                    .types
+                    .class_of(from)
+                    .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
                 let v = self.value(*v);
-                Val::atom(format!("rivet_as_kids({}, {})", v.text, self.kids_name(*s)))
+                let kids = self.kids_name(*s);
+                if known {
+                    Val::atom(format!("rivet_as_kids({}, {kids}, false)", v.text))
+                } else {
+                    Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
+                }
             }
             TExprKind::Child(o, s, i) => {
                 let o = self.value(*o);
                 let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
-                let read = if self.p.types.is_optional(*ty) {
-                    "rivet_child"
-                } else {
-                    "rivet_child_sure"
-                };
+                if !self.p.types.is_optional(*ty) {
+                    // `as?` looked at its class: a read finds it by name.
+                    return Val::atom(format!("rivet_child_sure({}, \"{name}\")", o.text));
+                }
                 // Only the class: a child's own children are looked at when
                 // they are read.
                 let class = self
@@ -4561,7 +4587,7 @@ impl Writer<'_> {
                     .class_of(self.p.types.strip_optional(*ty))
                     .unwrap();
                 let class = &crate::roblox::api().classes[class as usize].name;
-                Val::atom(format!("{read}({}, \"{name}\", \"{class}\")", o.text))
+                Val::atom(format!("rivet_child({}, \"{name}\", \"{class}\")", o.text))
             }
             TExprKind::Attr(o, s, i) => {
                 let o = self.value(*o);

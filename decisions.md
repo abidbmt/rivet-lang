@@ -1295,3 +1295,31 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   -- runs off Roblox, as math.floor does
   why:     tests.rs took every global a test reaches for Roblox's; Luau's own libraries are there off Roblox too.
   undo:    easy: tests.rs
+
+2026-12-14  A child found by its name: a `type` names what an Instance holds
+  before:  let models = assets.FindFirstChild("chests") ?? return
+           let template = models.FindFirstChild(root.model) as? Model ?? models.FindFirstChild("defaultChest") as? Model ?? return
+           let controller = await model.WaitForChild("AnimationController", 10) ?? return
+           let animator = controller.FindFirstChildOfClass("Animator") as? Animator ?? return
+           let open_animation = await model.WaitForChild("chestOpen", 10) as? Animation ?? return
+           if let glow = model.FindFirstChild("Glow") as? BasePart { ... }
+  after:   type ChestModel = Model {
+               AnimationController: AnimationController { Animator: Animator }
+               chestOpen: Animation, chestOpenLoop: Animation
+               Glow: BasePart? { ParticleEmitter: ParticleEmitter? }
+           }
+           type Assets = Folder { chests: Folder { defaultChest: ChestModel } }
+           let template = assets.chests.FindFirstChild(root.model) as? ChestModel ?? assets.chests.defaultChest
+           let animator = model.AnimationController.Animator
+           let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+           if let glow = model.Glow { ... }
+  why:     pains 19 and 26, and Rivet's longest common form (research/forms: a child by name is 34.7 per 1,000 game lines). One check, `as?`, for the whole tree, then reads with no string, no class and no `?? return`; a misspelt child is a compile error with "did you mean". Read beside every library in the collection that types an Instance's children: Validark's validate-tree, promise-tree and promise-character (a tree table checked at run time, the promise ones waiting for it), t's `t.children` (the same, refusing two children of one name), Flamework's guards from `Model & { Glow: BasePart }` and flamework-instance-parser, @rbxts/atomic-binding, the .d.ts files roblox-ts games write for their place (zombie-strike, Blackout, eatventure: `interface ReplicatedStorage { Assets: Folder & {...} }`), and luau-lsp's sourcemaps from Rojo, Argon, Azul and rbxsync, which type children from the place itself. Loom only finds a child by class and Alloy has none; strict-instances types classes, not children. Rivet takes the declared tree that t, Flamework and the .d.ts files share, since it types what a place can't: a parameter, a clone, a character, a model picked by an attribute's string (the chest is one), and it needs no place downloaded to build. The declaration is a `type` with a block of children, the same braces as a struct's fields, so it reads as what it is: a class and what it holds. A child named like a member of its class (`Name`) is an error, since `x.Name` must mean one thing. The first child of a name is taken, as `FindFirstChild` takes it. Tried on the same code: treasure-chests.rivet 4,811 characters to 4,616, 22 child names in strings to 6, one line longer for the 9 lines that declare it; Beacons 596 lines to 592, its `humanoid_of` and `root_of` one `body_of`; Keep and Lobby the same. Checked on real Roblox 2026-12-14: Beacons (tests/roblox/run.py beacons, a match by twenty players) and Keep pass; a model with a child of the wrong class is not a chest, a missing optional child reads nil, and a required child taken away after the check stops with "Full has no Controller" at main.rivet:22.
+           Speed, on real Roblox, 100,000 calls each: finding a player's root through `body_of` costs 0.81 µs against the old helper's 0.44 and hand-written Luau's 0.30-0.34, which checks no class. The rest is `as?` looking at each child's class, which stays, and each read finding the child again. `as?` skips the class it already knows (`player.Character` is a Model), and a required child's read does not look at its class again.
+           Left out: `as?` looks once and does not wait for children to stream in (the original chest code waited up to 10 seconds; `await x.WaitForChild("A", 10) as? T` still does); a type with children over a remote; the children Roblox makes itself, such as a Player's Backpack, which are still found by name; `type X = int` without children.
+  undo:    medium: parser.rs children, check.rs kid_fields, luau.rs kids_table, runtime.rs AS_KIDS, CHILD, CHILD_SURE
+
+2026-12-14  "Did you mean" counts two swapped letters as one slip
+  before:  chest.Glwo   -- error: `Chest` has no child `Glwo`, and Model has no `Glwo`
+  after:   chest.Glwo   -- the same, and: help: did you mean `Glow`?
+  why:     the distance behind every suggestion counted a swap as two changes, too far for a four-letter name. Optimal string alignment counts it once; tag-errors gained a suggestion it lacked.
+  undo:    easy: check.rs edit_distance

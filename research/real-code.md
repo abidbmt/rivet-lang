@@ -32,7 +32,7 @@ Picked by [forms/pick.py](forms/pick.py): for each kind of project, the licensed
 
 | Rivet | Original | Kind | What it does | Luau lines, characters | Rivet lines, characters |
 |---|---|---|---|---:|---:|
-| [treasure-chests.rivet](../syntax-map/real/treasure-chests.rivet) | Vesteria, `treasureChests.client.lua` (Apache-2.0) | game | chests that open with animations and stay open for the day | 197, 6,382 | 168, 4,811 |
+| [treasure-chests.rivet](../syntax-map/real/treasure-chests.rivet) | Vesteria, `treasureChests.client.lua` (Apache-2.0) | game | chests that open with animations and stay open for the day | 197, 6,382 | 169, 4,616 (168, 4,811 before its children were typed, 2026-12-14) |
 | [physics.rivet](../syntax-map/real/physics.rivet) | Miner's Haven, `Physics.client.lua` (Apache-2.0) | game | a tycoon's conveyors, teleporters, boosters and cannons | 161, 4,139 | 153, 4,022 |
 | [throttle.rivet](../syntax-map/real/throttle.rivet) | Lapis, `Data/Throttle.luau` (MIT) | library | data store requests queued to Roblox's budget, retried | 227, 5,305 | 163, 3,363 |
 | [virtual-list.rivet](../syntax-map/real/virtual-list.rivet) | Pantheon, `Components/VirtualList.luau` (MIT) | library | a long list that makes only the rows in view | 124, 2,861 | 86, 1,614 |
