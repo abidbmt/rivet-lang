@@ -28,6 +28,11 @@ pub enum ApiType {
     Optional(Box<ApiType>),
     List(Box<ApiType>),
     Tuple(Vec<ApiType>),
+    /// `[K: V]`: a package's `{[K]: V}`.
+    Map(Box<ApiType>, Box<ApiType>),
+    /// `fn(A) -> R`: a package's function type, which a Rivet function
+    /// value fits.
+    Fn(Vec<ApiType>, Box<ApiType>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -83,11 +88,19 @@ pub struct DataType {
     pub statics: Vec<(String, Sig)>,
     /// `(left, op, right) -> result`.
     pub ops: Vec<(ApiType, String, ApiType, ApiType)>,
+    /// A Luau package's type (`packages::luau`): a table the package's
+    /// code can change at any call, so the optimizer never keeps a field's
+    /// value across one, and a method is called with `:`.
+    pub package: bool,
+    /// Fields a game may set: a package's, which are plain table fields.
+    pub settable: std::collections::HashSet<String>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     pub name: String,
+    /// A Luau package's (`with`), which the game's Luau requires.
+    pub package: bool,
     pub consts: HashMap<String, ApiType>,
     /// Several forms of one name are kept in order: `math.random`.
     pub functions: Vec<(String, Sig)>,
@@ -114,9 +127,101 @@ pub struct Api {
     pub source: String,
 }
 
-pub fn api() -> &'static Api {
+/// Roblox's API alone, as api.txt has it.
+pub fn base() -> &'static Api {
     static API: OnceLock<Api> = OnceLock::new();
     API.get_or_init(|| parse(API_TEXT).unwrap_or_else(|e| panic!("compiler/roblox/api.txt: {e}")))
+}
+
+thread_local! {
+    /// The API of the game being compiled on this thread: Roblox's, and
+    /// its Luau packages' (`with`).
+    static CURRENT: std::cell::Cell<Option<&'static Api>> = const { std::cell::Cell::new(None) };
+}
+
+/// What a game can use: Roblox's API, and while a game with Luau packages
+/// is being compiled (`with`), each package as a library of its own and its
+/// types as data types named `alias.Name`.
+pub fn api() -> &'static Api {
+    CURRENT.with(|c| c.get()).unwrap_or_else(base)
+}
+
+/// The Luau packages a game uses, as the checker sees them: each by the
+/// game's name for it.
+#[derive(Debug, Clone, Default)]
+pub struct Packages {
+    pub luau: Vec<crate::packages::luau::Read>,
+    /// What names this set of packages: each name and the exact package it
+    /// stands for, so two builds of the same game share one API.
+    pub key: String,
+    /// Where the packages go in the place, and beside the tests.
+    pub layout: crate::packages::Layout,
+}
+
+/// Runs `f` with the API of a game that uses `packages`: Roblox's, with the
+/// packages' added. The same set of packages gives the same API, made once,
+/// so the editor checking a game on every change makes it once.
+pub fn with<R>(packages: Option<&Packages>, f: impl FnOnce() -> R) -> R {
+    let merged = packages.filter(|p| !p.luau.is_empty()).map(|p| {
+        use std::sync::Mutex;
+        static MADE: OnceLock<Mutex<HashMap<String, &'static Api>>> = OnceLock::new();
+        let key = p.key.clone();
+        let made = MADE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(&a) = made.lock().unwrap().get(&key) {
+            return a;
+        }
+        let a: &'static Api = Box::leak(Box::new(merge(base(), p)));
+        made.lock().unwrap().insert(key, a);
+        a
+    });
+    let before = CURRENT.with(|c| c.replace(merged));
+    struct Restore(Option<&'static Api>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let b = self.0;
+            CURRENT.with(|c| c.set(b));
+        }
+    }
+    let _restore = Restore(before);
+    f()
+}
+
+/// Roblox's API with packages added after everything it holds, so every
+/// index of Roblox's own stays the same.
+fn merge(base: &Api, p: &Packages) -> Api {
+    let mut api = Api {
+        classes: base.classes.clone(),
+        class_index: base.class_index.clone(),
+        enums: base.enums.clone(),
+        enum_index: base.enum_index.clone(),
+        datatypes: base.datatypes.clone(),
+        datatype_index: base.datatype_index.clone(),
+        libraries: base.libraries.clone(),
+        library_index: base.library_index.clone(),
+        globals: base.globals.clone(),
+        source: base.source.clone(),
+    };
+    for r in &p.luau {
+        api.library_index
+            .insert(r.library.name.clone(), api.libraries.len());
+        api.libraries.push(Library {
+            package: true,
+            ..r.library.clone()
+        });
+        for t in &r.types {
+            api.datatype_index
+                .insert(t.name.clone(), api.datatypes.len());
+            api.datatypes.push(t.clone());
+        }
+    }
+    api
+}
+
+impl Library {
+    /// Whether this library is a Luau package's, which the game requires.
+    pub fn is_package(&self) -> bool {
+        self.package
+    }
 }
 
 impl Api {

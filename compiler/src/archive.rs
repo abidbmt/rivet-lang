@@ -377,6 +377,14 @@ fn u64_at(b: &[u8], at: usize) -> Option<u64> {
 
 /// Every entry of a ZIP file, by its central directory, ZIP64 included.
 fn zip_read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    zip_entries(b, false)
+}
+
+/// Every file a ZIP file holds, by its path, in order. A Roblox Archive
+/// stores each as it is; with `deflated`, entries compressed with DEFLATE
+/// (method 8), as Wally's packages are, are read too. A folder's own entry
+/// (a path ending in `/`) is left out.
+pub fn zip_entries(b: &[u8], deflated: bool) -> Result<Vec<(String, Vec<u8>)>, String> {
     let bad = |what: &str| format!("the archive is not a valid ZIP file: {what}");
     // The end of central directory record: 22 bytes and a comment of at most 65,535.
     let lowest = b.len().saturating_sub(22 + 0xFFFF);
@@ -463,7 +471,8 @@ fn zip_read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         if flags & 1 != 0 {
             return Err(bad(&format!("`{name}` is encrypted")));
         }
-        if method != 0 || csize != size {
+        let deflate = deflated && method == 8;
+        if !deflate && (method != 0 || csize != size) {
             return Err(format!(
                 "the archive's entry `{name}` is compressed; Roblox Archives store every entry as it is"
             ));
@@ -485,13 +494,26 @@ fn zip_read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let lextra = u16_at(b, local + 28).unwrap_or(0) as usize;
         let start = local + 30 + lname + lextra;
         let data = start
-            .checked_add(size as usize)
+            .checked_add(csize as usize)
             .and_then(|end| b.get(start..end))
             .ok_or_else(|| bad(&format!("`{name}` runs past the end")))?;
-        if crc32(data) != crc {
+        let data = if deflate {
+            let out = crate::packages::inflate::inflate(data, size as usize)
+                .map_err(|e| bad(&format!("`{name}`: {e}")))?;
+            if out.len() != size as usize {
+                return Err(bad(&format!("`{name}` is not the size its entry says")));
+            }
+            out
+        } else {
+            data.to_vec()
+        };
+        if crc32(&data) != crc {
             return Err(bad(&format!("`{name}` fails its CRC-32")));
         }
-        entries.push((name, data.to_vec()));
+        if deflated && name.ends_with('/') {
+            continue;
+        }
+        entries.push((name, data));
     }
     Ok(entries)
 }

@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 13 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 14 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -643,6 +643,57 @@ pub var gems_sold = 0
 ```rivet
 use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
+```
+
+### Packages
+
+`rivet add` puts a package in a game with one command: a Luau one from Wally's registry, or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+
+```text
+$ rivet add examples/hedge daemon6109/astar-pathfinding as astar
+fetching daemon6109/astar-pathfinding@1.1.8
+added astar = "daemon6109/astar-pathfinding@1.1.8" to rivet.toml
+daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(), astar.Node(), astar.containsNode(), astar.getHeuristic()
+  types: astar.NodeProps, astar.Node, astar.GridProps, astar.Grid, astar.AStarProps, astar.AStar
+  left out: astar.version: a table of its own
+$ rivet add examples/hedge ../shapes
+$ rivet remove examples/hedge shapes
+```
+
+A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a generic function, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
+
+```rivet
+use astar
+
+let grid = astar.Grid(width: 8, height: 8, blockProbability: 0)
+if let wall = grid.getNode(2, 2) {
+    wall.walkable = false
+}
+let path: [astar.Node] = astar.AStar(grid: grid).findPath(1, 1, 8, 8) ?? []
+print(path.len())
+```
+
+A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
+
+```rivet
+-- packages/shapes/lib.rivet
+use geo.{times}
+pub fn area(w: int, h: int) -> int {
+    times(w, h)
+}
+```
+
+```rivet
+-- packages/shapes/geo.rivet
+pub fn times(a: int, b: int) -> int {
+    a * b
+}
+```
+
+```rivet
+use shapes.{area}
+use shapes.geo.{times}
+print(area(3, 4) + times(1, 2))
 ```
 
 ### Errors

@@ -240,13 +240,32 @@ fn a_missing_property_takes_its_default() {
 }
 
 /// The tree Studio's Script Sync makes of a folder, by its naming rules
-/// (create.roblox.com/docs/scripting/sync, updated 2026-12-11): class, name
-/// and source of each script, sorted.
+/// (create.roblox.com/docs/scripting/sync, updated 2026-12-11): class, path
+/// and source of each script, and each folder, sorted. A folder holding
+/// `init.luau` is a ModuleScript with children.
 fn synced(folder: &Path) -> Vec<(String, String, Vec<u8>)> {
     let mut out = Vec::new();
+    synced_into(folder, "", &mut out);
+    out.sort();
+    out
+}
+
+fn synced_into(folder: &Path, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_dir() {
+            let inside = format!("{at}{file}/");
+            match std::fs::read(path.join("init.luau")) {
+                Ok(source) => out.push(("ModuleScript".into(), format!("{at}{file}"), source)),
+                Err(_) => out.push(("Folder".into(), format!("{at}{file}"), Vec::new())),
+            }
+            synced_into(&path, &inside, out);
+            continue;
+        }
+        if file == "init.luau" && !at.is_empty() {
+            continue;
+        }
         let (name, class) = if let Some(n) = file.strip_suffix(".legacy.luau") {
             (n, "Script")
         } else if let Some(n) = file.strip_suffix(".local.luau") {
@@ -260,26 +279,31 @@ fn synced(folder: &Path) -> Vec<(String, String, Vec<u8>)> {
         } else {
             panic!("{file}: Script Sync leaves it out");
         };
-        out.push((class.into(), name.into(), std::fs::read(&path).unwrap()));
+        out.push((
+            class.into(),
+            format!("{at}{name}"),
+            std::fs::read(&path).unwrap(),
+        ));
     }
+}
+
+fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
+    let mut out = Vec::new();
+    folder_into(dom, i, "", &mut out);
     out.sort();
     out
 }
 
-fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
-    let mut out: Vec<_> = dom.instances[i]
-        .children
-        .iter()
-        .map(|&c| {
-            let inst = &dom.instances[c];
-            let Some(Value::String(source)) = inst.get("Source") else {
-                panic!()
-            };
-            (inst.class.clone(), inst.name(), source.clone())
-        })
-        .collect();
-    out.sort();
-    out
+fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
+    for &c in &dom.instances[i].children {
+        let inst = &dom.instances[c];
+        let source = match inst.get("Source") {
+            Some(Value::String(source)) => source.clone(),
+            _ => Vec::new(),
+        };
+        out.push((inst.class.clone(), format!("{at}{}", inst.name()), source));
+        folder_into(dom, c, &format!("{at}{}/", inst.name()), out);
+    }
 }
 
 /// Every example: the scripts Studio syncs from `build/studio/` are the
@@ -443,7 +467,12 @@ fn copy(from: &Path, to: &Path) {
             if name != "build" {
                 copy(&path, &to.join(name));
             }
-        } else if path.extension().is_some_and(|x| x == "rivet") {
+        } else if path.extension().is_some_and(|x| x == "rivet")
+            || name == "rivet.toml"
+            || name == "rivet.lock"
+            || to.components().any(|c| c.as_os_str() == "packages")
+        {
+            // The game's files, and its packages as `rivet add` left them.
             std::fs::copy(&path, to.join(name)).unwrap();
         }
     }

@@ -117,6 +117,8 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
             }
             match p.types.get(p.expr(*o).ty) {
                 Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                // A Luau package's table can change at any call.
+                Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
                 Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }

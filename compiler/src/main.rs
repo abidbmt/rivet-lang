@@ -26,6 +26,13 @@ usage:
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
+  rivet add [<project>] <package> [as <name>]
+                                    add a package to the game: Wally's `scope/name`, with
+                                    `@1.2` for a version, for a Luau package; a folder or a
+                                    git address (`#tag` for a tag) for a Rivet one. Its code
+                                    then writes `use <name>`, by default the package's own
+                                    name. rivet.toml asks for it, rivet.lock pins it
+  rivet remove [<project>] <name>   take a package out of the game
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
                                     run the program's tests off Roblox, each on its own;
@@ -69,6 +76,13 @@ fn main() -> ExitCode {
             None => Err(USAGE.to_string()),
         },
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
+        ["add", args @ ..] => add(args),
+        ["remove", name] => {
+            rivet::packages::remove(Path::new("."), name, &mut log).map(|r| println!("{r}"))
+        }
+        ["remove", dir, name] => {
+            rivet::packages::remove(Path::new(dir), name, &mut log).map(|r| println!("{r}"))
+        }
         ["errors", dir] => rivet::publish::errors(Path::new(dir), 3).map(|r| print!("{r}")),
         ["errors", dir, n] => match n.parse() {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
@@ -124,6 +138,27 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// What `rivet add` and a build say as they fetch packages.
+fn log(line: &str) {
+    eprintln!("{line}");
+}
+
+/// `rivet add [<project>] <package> [as <name>]`.
+fn add(args: &[&str]) -> Result<(), String> {
+    let (dir, rest) = match args {
+        [first, rest @ ..] if !rest.is_empty() && Path::new(first).join("main.rivet").is_file() => {
+            (Path::new(*first), rest)
+        }
+        _ => (Path::new("."), args),
+    };
+    let (spec, alias) = match rest {
+        [spec] => (*spec, None),
+        [spec, "as", name] => (*spec, Some(*name)),
+        _ => return Err(USAGE.to_string()),
+    };
+    rivet::packages::add(dir, spec, alias, &mut log).map(|r| println!("{r}"))
 }
 
 /// `rivet publish`: the place, then `--live` and `--restart`.
@@ -384,7 +419,7 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
 /// fails, or when there are none.
 fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
     let file = if path.is_dir() {
-        rivet::project::load(path)
+        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
     } else {
         read(path)
     };

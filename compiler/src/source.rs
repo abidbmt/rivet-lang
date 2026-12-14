@@ -32,6 +32,9 @@ pub struct SourceFile {
     line_starts: Vec<u32>,
     /// The files in `text`, in order. A single file is one part.
     pub parts: Vec<Part>,
+    /// The Luau packages the game uses (`packages`), which add to Roblox's
+    /// API while it compiles; none for a file alone.
+    pub packages: Option<std::sync::Arc<crate::roblox::Packages>>,
 }
 
 /// One file of a project inside a `SourceFile`'s text.
@@ -39,12 +42,40 @@ pub struct SourceFile {
 pub struct Part {
     /// Its name in errors and line maps: `main.rivet`, `shared/look.rivet`.
     pub name: String,
-    /// Its name after `use`: `main`, `shared.look`.
+    /// Its name after `use`: `main`, `shared.look`; for a file of a Rivet
+    /// package, the package's name first: `shapes` for its `lib.rivet`,
+    /// `shapes.geo` for `geo.rivet`.
     pub module: String,
+    /// What the file's own `use`s start from: nothing for the game's files,
+    /// `shapes.` for a file of the package `shapes`, whose `use geo` reads
+    /// its own `geo.rivet`.
+    pub root: String,
     /// Its first byte in the text.
     pub start: u32,
     /// How many lines of the text come before it.
     pub lines_before: u32,
+}
+
+/// The Rivet package a file belongs to, by its path in the game:
+/// `packages/shapes/geo.rivet` is the package `shapes`'s.
+pub fn package_of(name: &str) -> Option<&str> {
+    let rest = name.strip_prefix("packages/")?;
+    Some(rest.split('/').next().unwrap_or(rest))
+}
+
+/// A file's name after `use`, by its path in the game.
+pub fn module_of(name: &str) -> String {
+    let plain = name.trim_end_matches(".rivet");
+    match package_of(name) {
+        Some(p) => {
+            let rest = &plain["packages/".len() + p.len()..];
+            match rest.trim_start_matches('/') {
+                "lib" => p.to_string(),
+                r => format!("{p}.{}", r.replace('/', ".")),
+            }
+        }
+        None => plain.replace('/', "."),
+    }
 }
 
 impl SourceFile {
@@ -62,12 +93,14 @@ impl SourceFile {
             parts: vec![Part {
                 name: name.clone(),
                 module,
+                root: String::new(),
                 start: 0,
                 lines_before: 0,
             }],
             name,
             text,
             line_starts,
+            packages: None,
         }
     }
 
@@ -80,7 +113,10 @@ impl SourceFile {
             let lines_before = text.bytes().filter(|&b| b == b'\n').count() as u32;
             parts.push(Part {
                 name: name.clone(),
-                module: name.trim_end_matches(".rivet").replace('/', "."),
+                module: module_of(name),
+                root: package_of(name)
+                    .map(|p| format!("{p}."))
+                    .unwrap_or_default(),
                 start: text.len() as u32,
                 lines_before,
             });

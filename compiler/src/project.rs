@@ -50,6 +50,9 @@ pub struct Layout {
     /// Scripts in `StarterPlayer.StarterPlayerScripts.Rivet`, which Roblox
     /// copies to each player's client; empty when no code runs there.
     pub client_scripts: Vec<Script>,
+    /// The game's Luau packages, in each Rivet folder as `Packages`.
+    pub packages: Option<crate::packages::tree::Item>,
+    pub client_packages: Option<crate::packages::tree::Item>,
 }
 
 /// One script in a Rivet folder.
@@ -144,11 +147,12 @@ pub fn load_with(
     load_using(dir, given, &mut |text| uses_of(text))
 }
 
-/// A file's `use` of another: the file's path in the project, and where
-/// its path and its first name are.
+/// A file's `use` of another: the file's path in the project, the names
+/// of its path, and where its path and its first name are.
 #[derive(Debug, Clone)]
 pub struct Use {
     pub file: String,
+    pub path: Vec<String>,
     pub span: crate::source::Span,
     pub first: crate::source::Span,
 }
@@ -166,6 +170,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
             out.push(Use {
                 file: format!("{}.rivet", used.join("/")),
+                path: used.iter().map(|s| s.to_string()).collect(),
                 span: path[0].span.to(path[path.len() - 1].span),
                 first: path[0].span,
             });
@@ -181,8 +186,15 @@ pub fn load_using(
     given: &std::collections::HashMap<String, String>,
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<SourceFile, LoadError> {
+    let installed = crate::packages::installed(dir).map_err(LoadError::Io)?;
+    let luau_aliases: Vec<String> = installed.luau_roots().into_iter().map(|(a, _)| a).collect();
+    let rivet_aliases = installed.rivet();
     let mut all = Vec::new();
     rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
+    for alias in &rivet_aliases {
+        let at = dir.join(crate::packages::FOLDER).join(alias);
+        rivet_files(dir, &at, &mut all).map_err(LoadError::Io)?;
+    }
     for name in given.keys() {
         if !all.contains(name) {
             all.push(name.clone());
@@ -209,11 +221,15 @@ pub fn load_using(
     // then orders by what runs at the start).
     let mut order: Vec<String> = Vec::new();
     let mut open: Vec<String> = Vec::new();
+    let names = Aliases {
+        luau: &luau_aliases,
+        rivet: &rivet_aliases,
+    };
     for name in all.iter().filter(|n| *n != "main.rivet") {
-        visit(name, &texts, &mut order, &mut open, uses)?;
+        visit(name, &texts, &mut order, &mut open, uses, &names)?;
     }
-    visit("main.rivet", &texts, &mut order, &mut open, uses)?;
-    Ok(SourceFile::join(
+    visit("main.rivet", &texts, &mut order, &mut open, uses, &names)?;
+    let mut file = SourceFile::join(
         order
             .into_iter()
             .map(|n| {
@@ -221,7 +237,89 @@ pub fn load_using(
                 (n, t)
             })
             .collect(),
-    ))
+    );
+    file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
+    Ok(file)
+}
+
+/// The names of a game's packages, which a `use` may start with.
+struct Aliases<'a> {
+    luau: &'a [String],
+    rivet: &'a [String],
+}
+
+impl Aliases<'_> {
+    /// The file a `use` in file `from` reads, by its path in the game; none
+    /// for a Luau package, which has no Rivet file.
+    fn file(&self, from: &str, used: &Use) -> Option<String> {
+        let path = &used.path;
+        if let Some(p) = crate::source::package_of(from) {
+            return Some(format!(
+                "{}/{p}/{}.rivet",
+                crate::packages::FOLDER,
+                path.join("/")
+            ));
+        }
+        if self.luau.contains(&path[0]) {
+            return None;
+        }
+        if self.rivet.contains(&path[0]) {
+            let rest = if path.len() == 1 {
+                "lib".to_string()
+            } else {
+                path[1..].join("/")
+            };
+            return Some(format!(
+                "{}/{}/{rest}.rivet",
+                crate::packages::FOLDER,
+                path[0]
+            ));
+        }
+        Some(used.file.clone())
+    }
+}
+
+/// Each Luau package the game names, read for the checker, once per
+/// version and name.
+pub fn luau_packages(
+    installed: &crate::packages::Installed,
+) -> Result<Option<std::sync::Arc<crate::roblox::Packages>>, String> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    static READ: OnceLock<Mutex<HashMap<String, Arc<crate::packages::luau::Read>>>> =
+        OnceLock::new();
+    let roots = installed.luau_roots();
+    if roots.is_empty() {
+        return Ok(None);
+    }
+    let mut luau = Vec::new();
+    let mut key = String::new();
+    for (alias, l) in roots {
+        let dir = installed.luau_dir(l);
+        let k = format!("{}={}", alias, dir.display());
+        key.push_str(&k);
+        key.push('\n');
+        let cache = READ.get_or_init(|| Mutex::new(HashMap::new()));
+        let found = cache.lock().unwrap().get(&k).cloned();
+        let read = match found {
+            Some(r) => r,
+            None => {
+                let r = Arc::new(
+                    crate::packages::luau::read_package(&dir, &alias)
+                        .map_err(|e| format!("{}: {e}", l.id()))?,
+                );
+                cache.lock().unwrap().insert(k, r.clone());
+                r
+            }
+        };
+        luau.push((*read).clone());
+    }
+    let layout = crate::packages::layout(installed)?;
+    Ok(Some(Arc::new(crate::roblox::Packages {
+        luau,
+        key,
+        layout,
+    })))
 }
 
 /// Every `.rivet` file under `at`, by its path from `root` with `/`, leaving
@@ -230,7 +328,11 @@ fn rivet_files(root: &Path, at: &Path, out: &mut Vec<String>) -> Result<(), Stri
     for entry in std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))? {
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.is_dir() {
-            if path.file_name().is_some_and(|n| n != "build") {
+            // The build folder is Rivet's; `packages` holds what `rivet add`
+            // put in, which `load` reads package by package.
+            if path.file_name().is_some_and(|n| n != "build")
+                && path != root.join(crate::packages::FOLDER)
+            {
                 rivet_files(root, &path, out)?;
             }
         } else if path.extension().is_some_and(|x| x == "rivet") {
@@ -251,6 +353,7 @@ fn visit(
     order: &mut Vec<String>,
     open: &mut Vec<String>,
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+    names: &Aliases,
 ) -> Result<(), LoadError> {
     if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
         return Ok(());
@@ -263,12 +366,19 @@ fn visit(
         diag,
     };
     for used in uses(text).map_err(at)? {
-        if !texts.contains_key(&used.file) {
-            return Err(at(crate::diag::Diagnostic::new(
-                used.span,
-                format!("no file `{}` in this project", used.file),
-            )));
+        let Some(file) = names.file(name, &used) else {
+            continue;
+        };
+        if !texts.contains_key(&file) {
+            let msg = match crate::source::package_of(&file) {
+                Some(p) if names.rivet.contains(&p.to_string()) => {
+                    format!("no file `{file}` in the package `{p}`")
+                }
+                _ => format!("no file `{file}` in this project"),
+            };
+            return Err(at(crate::diag::Diagnostic::new(used.span, msg)));
         }
+        let used = Use { file, ..used };
         if used.file == "main.rivet" {
             return Err(at(crate::diag::Diagnostic::new(
                 used.first,
@@ -278,7 +388,7 @@ fn visit(
                 "move what this file needs from main.rivet into a file of its own",
             )));
         }
-        visit(&used.file, texts, order, open, uses)?;
+        visit(&used.file, texts, order, open, uses, names)?;
     }
     open.pop();
     order.push(name.to_string());
@@ -296,6 +406,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         .and_then(|n| n.to_str())
         .unwrap_or("rivet")
         .to_string();
+    crate::packages::install(&dir, &mut |line| eprintln!("{line}"))?;
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
@@ -342,12 +453,32 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
             ));
         }
     }
+    let layout = file
+        .packages
+        .as_ref()
+        .map(|p| p.layout.clone())
+        .unwrap_or_default();
+    let client_packages = if client_scripts.is_empty() {
+        None
+    } else {
+        layout.client.clone()
+    };
+    for (folder, item) in [
+        (STUDIO_SERVER, &layout.server),
+        (STUDIO_CLIENT, &client_packages),
+    ] {
+        if let Some(item) = item {
+            item.sync_files(folder, &mut files);
+        }
+    }
     let build = dir.join("build");
     let changed = write_folder(&build, &files)?;
     let layout = Layout {
         name,
         scripts,
         client_scripts,
+        packages: layout.server,
+        client_packages,
     };
     Ok(Built {
         build,
@@ -415,8 +546,13 @@ pub struct Outputs {
     pub model: PathBuf,
 }
 
-/// A Rivet folder of scripts, as instances.
-fn folder(dom: &mut Dom, scripts: &[Script], parent: Option<usize>) -> usize {
+/// A Rivet folder of scripts, and its `Packages`, as instances.
+fn folder(
+    dom: &mut Dom,
+    scripts: &[Script],
+    packages: Option<&crate::packages::tree::Item>,
+    parent: Option<usize>,
+) -> usize {
     let f = dom.add(Instance::new("Folder", "Rivet"), parent);
     for s in scripts {
         let mut inst = Instance::new(s.kind.class(), &s.name);
@@ -427,7 +563,30 @@ fn folder(dom: &mut Dom, scripts: &[Script], parent: Option<usize>) -> usize {
         inst.set("Source", Value::String(s.source.as_bytes().to_vec()));
         dom.add(inst, Some(f));
     }
+    if let Some(p) = packages {
+        item(dom, p, f);
+    }
     f
+}
+
+/// A package's instance and everything in it.
+fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
+    use crate::packages::tree::Kind;
+    let mut inst = Instance::new(it.kind.class(), &it.name);
+    match it.kind {
+        Kind::Folder => {}
+        Kind::Script => {
+            inst.set("RunContext", Value::Enum(0));
+            inst.set("Source", Value::String(it.source.as_bytes().to_vec()));
+        }
+        Kind::Module | Kind::Local => {
+            inst.set("Source", Value::String(it.source.as_bytes().to_vec()));
+        }
+    }
+    let at = dom.add(inst, Some(parent));
+    for c in &it.children {
+        item(dom, c, at);
+    }
 }
 
 /// A place with nothing but a baseplate, for a game with no template.
@@ -475,7 +634,7 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
             dom.remove(old);
         }
     }
-    folder(dom, &layout.scripts, Some(sss));
+    folder(dom, &layout.scripts, layout.packages.as_ref(), Some(sss));
     if !layout.client_scripts.is_empty() {
         let player = player.unwrap();
         let scripts = *scripts.get_or_insert_with(|| {
@@ -484,7 +643,12 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
                 Some(player),
             )
         });
-        folder(dom, &layout.client_scripts, Some(scripts));
+        folder(
+            dom,
+            &layout.client_scripts,
+            layout.client_packages.as_ref(),
+            Some(scripts),
+        );
     }
 }
 
@@ -576,7 +740,12 @@ pub fn place(
         model: built.build.join("rivet.rbxm"),
     };
     let mut model = Dom::default();
-    folder(&mut model, &built.layout.scripts, None);
+    folder(
+        &mut model,
+        &built.layout.scripts,
+        built.layout.packages.as_ref(),
+        None,
+    );
     let mut wrapper = None;
     let mut place = match template {
         Some(t) => {
