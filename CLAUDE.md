@@ -31,7 +31,7 @@ A new rule has to earn its place here.
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2; `examples/arena` is game 3; `examples/lobby` is game 4; `examples/garden` is game 5; `examples/workshop` is game 6; `examples/keep` is game 7, in seven files; `examples/beacons` is game 8, with tests written in Rivet; `examples/lanterns` is game 9, with Results and `rivet fmt`; `examples/harbor` is game 10, with whole ints, generic functions and stops that name their Rivet lines; `examples/quarry` is game 11, with tag structs, remote calls named in stops and slow threads reported. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar. |
 | `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
-| [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the weekly watch's log, and its steps ([watch.md](platform/watch.md)). |
+| [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the daily watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
 ## Day to day
