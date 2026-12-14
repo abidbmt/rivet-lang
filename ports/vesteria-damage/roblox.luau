@@ -2,13 +2,13 @@
 -- Luau's command-line tool with the same world. Every result read from it is the stand-in's, not Roblox's.
 -- The line before this file sets VECTORS: "table" for the original, which reads a Vector3's lowercase
 -- `.magnitude`, `.unit` and `:Dot` as Roblox did in 2020, and "vector" for the port, whose Luau reads a
--- Vector3 as Luau's `vector` (release 650, platform/log.md). Each prints a Vector3 the same way.
+-- Vector3 as Luau's `vector`. Each prints a Vector3 the same way.
 --
--- As on Roblox with deferred signals (as tests/stage2/roblox.luau takes them): a connected function runs at
--- the frame's next resumption point, in the order fired, in a thread of its own; an error in it is printed.
--- A BindableFunction's Invoke runs at once. Firing anything prints a line, so the two programs can be
--- compared on what they send. `Random.new()` with no seed takes the next of 101, 102, 103, so the
--- original's three randoms and the port's are the same sequences; it is not Roblox's sequence.
+-- An Instance is a userdata, as Roblox's are, so `typeof` names it "Instance". As on Roblox with deferred
+-- signals: a connected function runs at the frame's next resumption point, in the order fired, in a thread of
+-- its own; an error in it is printed. A BindableFunction's Invoke runs at once. Firing anything prints a
+-- line, so the two programs can be compared on what they send. `Random.new()` with no seed takes the next of
+-- 101, 102, 103, so the original's three randoms and the port's are the same sequences; it is not Roblox's.
 
 local real_typeof = typeof
 local Vector3
@@ -36,13 +36,16 @@ else
 	Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0, _vector3 = true }, V) end }
 end
 
-local Instance = {}
+local instances = {} -- the fields of each Instance
+
+-- Roblox's `typeof`: a Vector3 is "Vector3" on either side, an Instance "Instance" (Luau's own `typeof` reads
+-- no `__type` of a `newproxy`).
 local function typeof(v)
 	local t = real_typeof(v)
 	if t == "vector" then return "Vector3" end
+	if t == "userdata" and instances[v] ~= nil then return "Instance" end
 	if t == "table" then
 		if rawget(v, "_vector3") then return "Vector3" end
-		if rawget(v, "_instance") then return "Instance" end
 		if rawget(v, "_cframe") then return "CFrame" end
 	end
 	return t
@@ -55,7 +58,7 @@ local function fmt(v)
 	if t == "string" then return v end
 	if t == "boolean" then return tostring(v) end
 	if t == "Vector3" then return `({fmt(v.X)}, {fmt(v.Y)}, {fmt(v.Z)})` end
-	if t == "Instance" then return v.Name end
+	if t == "Instance" then return instances[v].Name end
 	if t == "table" and rawget(v, "_text") then return v._text end
 	if t == "table" then
 		local keys = {}
@@ -90,7 +93,18 @@ end
 local Signal = {}
 Signal.__index = Signal
 local function newSignal() return setmetatable({ handlers = {} }, Signal) end
-function Signal:Connect(f) table.insert(self.handlers, f) end
+local Connection = {}
+Connection.__index = Connection
+function Connection:Disconnect()
+	self.Connected = false
+	for i, f in self.signal.handlers do
+		if f == self.f then table.remove(self.signal.handlers, i) break end
+	end
+end
+function Signal:Connect(f)
+	table.insert(self.handlers, f)
+	return setmetatable({ signal = self, f = f, Connected = true }, Connection)
+end
 Signal.connect = Signal.Connect
 local deferred = {}
 function Signal:Fire(...)
@@ -112,7 +126,7 @@ end
 local clock = 0
 local function tick() return clock end
 local function time() return clock end
-local os = { time = function() return 1600000000 + clock // 1 end }
+local os = { time = function() return 1600000000 + clock // 1 end, clock = function() return clock end }
 local sleeping = {}
 local function wake_due()
 	local due = {}
@@ -126,7 +140,7 @@ local function wake_due()
 			local ok, e = coroutine.resume(s.thread, clock - s.from)
 			if not ok then print("  error: " .. tostring(e)) end
 		else
-			run(s.f)
+			run(s.f, table.unpack(s.args, 1, s.args.n))
 		end
 	end
 end
@@ -134,74 +148,81 @@ local function wait(s)
 	table.insert(sleeping, { at = clock + (s or 0.03), from = clock, thread = coroutine.running() })
 	return coroutine.yield()
 end
-local function delay(s, f) table.insert(sleeping, { at = clock + s, f = f }) end
-local function spawn(f) run(f) end
-local task = { wait = wait, delay = delay, spawn = spawn }
+local function delay(s, f, ...) table.insert(sleeping, { at = clock + s, f = f, args = table.pack(...) }) end
+local function spawn(f, ...) run(f, ...) end
+local function defer(f, ...) table.insert(deferred, { f = f, n = select("#", ...), ... }) end
+local task = { wait = wait, delay = delay, spawn = spawn, defer = defer }
 
 local function warn(...)
-	if not BENCH then print("  warn: " .. fmtAll(...)) end
+	print("  warn: " .. fmtAll(...))
 end
 
 -- Instances. A property is a field; a child is read by name after the properties and methods, and a read
 -- of a name that is neither errors as Roblox's does.
 local above = {
 	Part = "BasePart", MeshPart = "BasePart", BasePart = "PVInstance", Model = "PVInstance", PVInstance = "Instance",
-	Folder = "Instance", RemoteEvent = "Instance", BindableEvent = "Instance", BindableFunction = "Instance",
-	ModuleScript = "Instance", StringValue = "ValueBase", NumberValue = "ValueBase", IntValue = "ValueBase",
-	ObjectValue = "ValueBase", BoolValue = "ValueBase", ValueBase = "Instance", Animation = "Instance",
-	AnimationController = "Instance", Animator = "Instance", AnimationTrack = "Instance", Player = "Instance", Players = "Instance",
-	ReplicatedStorage = "Instance", Workspace = "Instance", StarterPlayer = "Instance",
-	StarterPlayerScripts = "Instance", BadgeService = "Instance", DataModel = "Instance",
+	Folder = "Instance", RemoteEvent = "BaseRemoteEvent", BaseRemoteEvent = "Instance", BindableEvent = "Instance",
+	BindableFunction = "Instance", ModuleScript = "LuaSourceContainer", LuaSourceContainer = "Instance",
+	StringValue = "ValueBase", NumberValue = "ValueBase", IntValue = "ValueBase", ObjectValue = "ValueBase",
+	BoolValue = "ValueBase", ValueBase = "Instance", Animation = "Instance", AnimationController = "Instance",
+	Animator = "Instance", AnimationTrack = "Instance", Player = "Instance", Players = "Instance",
+	ReplicatedStorage = "Instance", Workspace = "Model", StarterPlayer = "Instance",
+	StarterPlayerScripts = "Instance", BadgeService = "Instance", DataModel = "ServiceProvider",
+	ServiceProvider = "Instance",
 }
 local methods = {}
-local IMeta = {}
-IMeta.__index = function(self, k)
+local function index(self, k)
+	local f = instances[self]
+	if k == "Parent" then return f.Parent end
+	if k == "DistributedGameTime" and f.ClassName == "Workspace" then return clock end
+	local v = f[k]
+	if v ~= nil then return v end
+	if k == "Value" then return nil end
 	local m = methods[k]
 	if m ~= nil then return m end
-	for _, c in rawget(self, "_children") do
-		if c.Name == k then return c end
+	for _, c in f.children do
+		if instances[c].Name == k then return c end
 	end
-	error(`{k} is not a valid member of {rawget(self, "ClassName")} "{rawget(self, "Name")}"`, 2)
+	error(`{k} is not a valid member of {f.ClassName} "{f.Name}"`, 2)
 end
-IMeta.__newindex = function(self, k, v)
+local function newindex(self, k, v)
+	local f = instances[self]
 	if k == "Parent" then
-		local old = rawget(self, "_parent")
+		local old = f.Parent
 		if old ~= nil then
-			local list = rawget(old, "_children")
+			local list = instances[old].children
 			for i, c in list do
 				if c == self then table.remove(list, i) break end
 			end
 		end
-		rawset(self, "_parent", v)
-		if v ~= nil then table.insert(rawget(v, "_children"), self) end
+		f.Parent = v
+		if v ~= nil then table.insert(instances[v].children, self) end
 		return
 	end
-	rawset(self, k, v)
+	f[k] = v
 end
+local Instance = {}
 function Instance.new(class, parent)
-	local i = setmetatable({ _instance = true, ClassName = class, Name = class, _children = {} }, IMeta)
-	if class == "RemoteEvent" then rawset(i, "OnServerEvent", newSignal()) end
-	if class == "BindableEvent" then rawset(i, "Event", newSignal()) end
+	local i = newproxy(true)
+	local meta = getmetatable(i)
+	meta.__index, meta.__newindex = index, newindex
+	meta.__tostring = function(self) return instances[self].Name end
+	instances[i] = { ClassName = class, Name = class, children = {} }
+	if class == "RemoteEvent" then instances[i].OnServerEvent = newSignal() end
+	if class == "BindableEvent" then instances[i].Event = newSignal() end
 	if parent ~= nil then i.Parent = parent end
 	return i
 end
--- `Parent` is kept apart so that setting it runs __newindex; reading it goes through here.
-local plainIndex = IMeta.__index
-IMeta.__index = function(self, k)
-	if k == "Parent" then return rawget(self, "_parent") end
-	if k == "Value" then return nil end
-	return plainIndex(self, k)
-end
 function methods.FindFirstChild(self, name)
-	for _, c in rawget(self, "_children") do
-		if c.Name == name then return c end
+	for _, c in instances[self].children do
+		if instances[c].Name == name then return c end
 	end
 	return nil
 end
 methods.WaitForChild = methods.FindFirstChild
-function methods.GetChildren(self) return table.clone(rawget(self, "_children")) end
+function methods.GetChildren(self) return table.clone(instances[self].children) end
 function methods.IsA(self, class)
-	local k = rawget(self, "ClassName")
+	local k = instances[self].ClassName
 	while k ~= nil do
 		if k == class then return true end
 		k = above[k]
@@ -209,52 +230,51 @@ function methods.IsA(self, class)
 	return false
 end
 function methods.IsDescendantOf(self, other)
-	local p = rawget(self, "_parent")
+	local p = instances[self].Parent
 	while p ~= nil do
 		if p == other then return true end
-		p = rawget(p, "_parent")
+		p = instances[p].Parent
 	end
 	return false
 end
 function methods.GetFullName(self)
-	local p = rawget(self, "_parent")
-	if p == nil or rawget(p, "ClassName") == "DataModel" then return self.Name end
+	local p = instances[self].Parent
+	if p == nil or instances[p].ClassName == "DataModel" then return self.Name end
 	return p:GetFullName() .. "." .. self.Name
 end
 function methods.Destroy(self) self.Parent = nil end
 function methods.SetPrimaryPartCFrame(self, cf) end
 methods.PivotTo = methods.SetPrimaryPartCFrame
 function methods.Clone(self)
-	local c = Instance.new(rawget(self, "ClassName"))
-	for k, v in self do
-		if k ~= "_children" and k ~= "_parent" then rawset(c, k, v) end
+	local c = Instance.new(instances[self].ClassName)
+	for k, v in instances[self] do
+		if k ~= "children" and k ~= "Parent" then instances[c][k] = v end
 	end
-	for _, child in rawget(self, "_children") do child:Clone().Parent = c end
+	for _, child in instances[self].children do child:Clone().Parent = c end
 	return c
 end
--- Under the bench (bench.py sets BENCH), nothing is written out, so that the bench times the game.
 function methods.FireAllClients(self, ...)
-	if not BENCH then print(`  to all: {self.Name}: {fmtAll(...)}`) end
+	print(`  to all: {self.Name}: {fmtAll(...)}`)
 end
 function methods.FireClient(self, player, ...)
-	if not BENCH then print(`  to {player.Name}: {self.Name}: {fmtAll(...)}`) end
+	print(`  to {player.Name}: {self.Name}: {fmtAll(...)}`)
 end
 function methods.Fire(self, ...)
-	if not BENCH then print(`  fire {self.Name}: {fmtAll(...)}`) end
-	rawget(self, "Event"):Fire(...)
+	print(`  fire {self.Name}: {fmtAll(...)}`)
+	instances[self].Event:Fire(...)
 end
-function methods.Invoke(self, ...) return rawget(self, "OnInvoke")(...) end
+function methods.Invoke(self, ...) return instances[self].OnInvoke(...) end
 -- An animation's length and its keyframes' times, by its id: the world sets them (world.luau).
 local ANIMATIONS = {}
 -- An AnimationController's or an Animator's track: its length is 0 until it plays.
 function methods.LoadAnimation(self, animation)
 	local track = Instance.new("AnimationTrack")
-	rawset(track, "Length", 0)
-	rawset(track, "_animation", ANIMATIONS[animation.AnimationId])
+	instances[track].Length = 0
+	instances[track].animation = ANIMATIONS[animation.AnimationId]
 	return track
 end
-function methods.Play(self) rawset(self, "Length", rawget(self, "_animation").length) end
-function methods.GetTimeOfKeyframe(self, name) return rawget(self, "_animation").keys[name] end
+function methods.Play(self) instances[self].Length = instances[self].animation.length end
+function methods.GetTimeOfKeyframe(self, name) return instances[self].animation.keys[name] end
 function methods.Kick(self, text) print(`  {self.Name} is sent away: {text}`) end
 function methods.AwardBadge(self, userId, badge) print(`  badge {badge} to {userId}`) end
 methods.AwardBadgeAsync = methods.AwardBadge
@@ -264,32 +284,33 @@ local Color3 = { fromRGB = function(r, g, b) return { _text = `rgb({r}, {g}, {b}
 local Enum = { Font = { SourceSansBold = { _text = "Enum.Font.SourceSansBold" } } }
 
 -- The services.
+local function service(class, parent)
+	local s = Instance.new(class, parent)
+	s.Name = class
+	return s
+end
 local game = Instance.new("DataModel")
-rawset(game, "Name", "game")
-rawset(game, "PlaceId", 2061558182)
-local Players = Instance.new("Players", game)
-rawset(Players, "Name", "Players")
-rawset(Players, "PlayerRemoving", newSignal())
+game.Name = "game"
+game.PlaceId = 2061558182
+local Players = service("Players", game)
+Players.PlayerRemoving = newSignal()
 function methods.GetPlayerFromCharacter(self, character)
-	for _, p in rawget(self, "_children") do
-		if rawget(p, "Character") == character and character ~= nil then return p end
+	for _, p in instances[self].children do
+		if instances[p].Character == character and character ~= nil then return p end
 	end
 	return nil
 end
-function methods.GetPlayers(self) return table.clone(rawget(self, "_children")) end
-local ReplicatedStorage = Instance.new("ReplicatedStorage", game)
-rawset(ReplicatedStorage, "Name", "ReplicatedStorage")
-local workspace = Instance.new("Workspace", game)
-rawset(workspace, "Name", "Workspace")
-local StarterPlayer = Instance.new("StarterPlayer", game)
-rawset(StarterPlayer, "Name", "StarterPlayer")
-local BadgeService = Instance.new("BadgeService", game)
-rawset(BadgeService, "Name", "BadgeService")
+function methods.GetPlayers(self) return table.clone(instances[self].children) end
+local ReplicatedStorage = service("ReplicatedStorage", game)
+local workspace = service("Workspace", game)
+local StarterPlayer = service("StarterPlayer", game)
+local BadgeService = service("BadgeService", game)
 local services = { ReplicatedStorage = ReplicatedStorage, Players = Players, Workspace = workspace,
 	BadgeService = BadgeService, StarterPlayer = StarterPlayer }
 function methods.GetService(self, name) return services[name] end
 
-local function require(module) return rawget(module, "_module") end
+-- A ModuleScript's value, which the world sets: what `require` gives.
+local function require(module) return instances[module].value end
 
 local Random = {}
 Random.__index = Random

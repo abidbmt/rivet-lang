@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 195 17 196 18 200 19 201 20 202 21 204 22 206 24 216 25 218 28 219 29 223 30 224 29 225 33 226 34 227 35 228 36 229 37 233 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 194 17 195 18 199 19 200 20 201 21 203 22 205 24 215 25 217 28 218 29 222 30 223 29 224 33 225 34 226 35 227 36 228 37 232 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -191,7 +191,6 @@ end
 local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
 local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
 local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local function open(found)
 	local chest = rivet_as_kids(found, rivet_kids_Chest)
 	if chest == nil then
@@ -216,7 +215,7 @@ local function open(found)
 	print(chest.Name)
 end
 local function near(player, at: vector)
-	local body = rivet_as_kids(rivet_as_kids(player.Character, rivet_kids_Character, false), rivet_kids_Body, false)
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
 	if body == nil then
 		return false
 	end

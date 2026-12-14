@@ -1,0 +1,1407 @@
+-- How a hit becomes damage in Vesteria, written again in Rivet from original/manager_damage.lua
+-- (Vesteria, Inc., 2020, Apache-2.0). Changed from the original: written in Rivet; Vesteria's other
+-- modules are vesteria.rivet's; code the original comments out, and the sampling of each monster's
+-- attack animations at start, which fills a table nothing reads, are left out.
+
+use vesteria.{
+    ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
+        abilityLookup, abilityPVPDampening, bowMaxChargeDamageMultiplier, bowPullBackTime,
+        calculateNumArrowsFromDex, calculatePierceFromStr, canPlayerDamageTarget, doNotApplyLevelMultiToPVP,
+        doUseAbilitySecurityData, getEXPToNextLevel, getEntityGUIDByEntityManifest,
+        getEntityManifestByEntityGUID, getIsPlayerOfClass, getMonsterData, getPlayerData,
+        getPlayerEquipmentDataByEquipmentPosition, getStatusEffectsOnEntityManifestByEntityGUID,
+        getUnitVelocityToImpact_predictive, itemLookup, maxBowChargeTime, minBowChargeTime, monsterDamageRequest,
+        monsterLookup, network, perkLookup, projection_Box, safeJSONDecode, tradeItemsBetweenPlayerAndNPC,
+        validateAbilityGUID, weaponAnimations,
+}
+
+-- What Vesteria's network module made, by name.
+pub type Network = Folder {
+    playerRequest_damageEntity: RemoteEvent
+    signal_playerKilledByPlayer: RemoteEvent
+    signal_damageModificationByActiveAbility: RemoteEvent
+    signal_damage: RemoteEvent
+    signal_alertChatMessage: RemoteEvent
+    replicatePlayerAnimationSequence: RemoteEvent
+    effects_requestEffect: RemoteEvent
+    entityKillingBlow: BindableEvent
+    playerKilledByPlayer: BindableEvent
+    playerRequest_damageEntity_server: BindableEvent
+    reportMonsterInDamageState_server: BindableEvent
+    playerAnimationReplicated: BindableEvent
+    abilityDealtDamageToEntity: BindableEvent
+    events: BindableEvent
+    log: BindableEvent
+}
+
+-- What the game hits: a monster's part, or the part a character's model holds.
+pub type Hitbox = BasePart {
+    health: NumberValue
+    maxHealth: NumberValue
+    entityType: StringValue
+    state: StringValue
+    level: IntValue?
+    isDamageImmune: BoolValue?
+    killingBlow: StringValue?
+    activeAbilityExecutionData: StringValue?
+    mana: NumberValue?
+    maxMana: NumberValue?
+    stamina: NumberValue?
+    maxStamina: NumberValue?
+}
+
+type VesteriaPlayer = Player {
+    level: IntValue
+}
+
+-- What a hit does, as the clients and the other modules read it.
+pub struct DamageData {
+    damage: number
+    sourceType: string
+    sourceId: any = nil
+    damageType: string? = nil
+    category: string? = nil
+    isDamageDirect: bool? = nil
+    sourcePlayerId: int? = nil
+    damageTime: int? = nil
+    sourceEntityGUID: string
+    equipmentType: string? = nil
+    position: Vector3? = nil
+    isCritical: bool? = nil
+    supressed: bool? = nil
+    target: BasePart? = nil
+}
+
+-- An attacker's or a defender's numbers: a player's stats, or a monster's.
+struct Fighter {
+    level: int
+    str: number
+    int: number
+    dex: number
+    vit: number
+    defense: number
+    damage: number = 0
+    damageMulti: number? = nil
+    criticalStrikeChance: number? = nil
+    blockChance: number? = nil
+    rangedDamage: number? = nil
+}
+
+struct ChatMessage {
+    Text: string
+    Font: Enum.Font
+    Color: Color3
+}
+
+struct Effect {
+    player: Player
+    playerManifest: BasePart
+    target: BasePart
+}
+
+struct ArrowNeed {
+    needsArrow: bool
+}
+
+struct AnimationState {
+    weaponType: string
+    state: string
+    timestamp: number
+}
+
+-- An arrow shot, or a magic ball: what a later hit is checked against.
+struct Arrow {
+    serverCharacterPosition: Vector3
+    shot: Shot
+    timestamp: number
+    chargeTimeMultiplier: number
+    piercesRemaining: int
+    canAOE: bool
+    sourceWeaponBaseData: Item
+    arrowId: int? = nil
+    damageMultiplier: number = 1
+}
+
+-- A melee strike's animation, as the server measures it at start.
+struct Strike {
+    animationLength: number
+    startDamageSequence: number
+    stopDamageSequence: number
+    slashPeriodStart: number = 0
+}
+
+let itemFolderLookup = ReplicatedStorage.FindFirstChild("assets")?.FindFirstChild("items")
+
+let rand = Random.new()
+let critChanceRandom = Random.new()
+let dodgeChanceRandom = Random.new()
+
+let weaponValidationData: [string: [string: Strike]] = [:]
+let playerDamageAnimationState: [Player: AnimationState] = [:]
+let arrowsShotByPlayers: [Player: [Arrow]] = [:]
+let magicBallsByPlayer: [Player: [Arrow]] = [:]
+
+let WEAPON_TYPES_TO_SCAN = ["dagger", "staff", "sword", "greatsword", "dual", "swordAndShield"]
+
+-- how long client has to call for damage of an arrow
+-- note: lifetime of projectile is 3 sec, but allow some latency!
+let ARROW_DATA_MAX_LIFETIME = 3.5
+
+-- time players have to chain another slash
+let SLASH_CHAIN_WINDOW = 0.3
+
+-- 125 ms forgiveness
+let DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS = 0.125
+
+let CRIT_DAMAGE_MULTIPLIER = 2
+
+-- base value to decide how effective defensive stats are (VIT + DEX)
+let DEFENSE_MODULATOR = 100
+
+struct Mitigation {
+    threshold: number
+    value: number
+}
+struct Passed {
+    threshold: number
+    damageMarker: number
+    value: number
+}
+-- note for the future: THIS MUST BE IN ORDER (INDEX WISE) BY ORDER OF THRESHOLDS FROM GREATEST TO LEAST!!!!
+let thresholds = [
+    Mitigation(threshold: 1.0, value: 0.0 / 3),
+    Mitigation(threshold: 0.4, value: 0.5 / 3),
+    Mitigation(threshold: 0.2, value: 1.0 / 3),
+    Mitigation(threshold: 0.1, value: 2.0 / 3),
+]
+
+fn getThresholdForRatio(ratio: number) -> number {
+    var currThreshold: number? = nil
+    for mitigationData in thresholds {
+        if currThreshold == nil or ratio <= mitigationData.threshold {
+            currThreshold = mitigationData.threshold
+        } else {
+            break
+        }
+    }
+    currThreshold ?? 0
+}
+
+fn getNextThreshold(threshold: number) -> number? {
+    for i in 1..thresholds.len() {
+        if thresholds[i].threshold == threshold {
+            if i + 1 > thresholds.len() {
+                return nil
+            }
+            return thresholds[i + 1].threshold
+        }
+    }
+    nil
+}
+
+fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBeingDone: number, vit: number) -> number {
+    let startRatio = math.clamp(currentHealth / maxHealth, 0, 1)
+    let startRatioThreshold = getThresholdForRatio(startRatio)
+    let damageRatio = math.clamp((currentHealth - damageBeingDone) / maxHealth, 0, 1)
+    let damageRatioThreshold = getThresholdForRatio(damageRatio)
+
+    let thresholdsPassed: [Passed] = []
+    for mitigationData in thresholds {
+        if mitigationData.threshold <= startRatioThreshold and mitigationData.threshold >= damageRatioThreshold {
+            thresholdsPassed.push(Passed(threshold: mitigationData.threshold, damageMarker: mitigationData.threshold * maxHealth, value: mitigationData.value))
+        }
+    }
+
+    var damageMitigation = 0.0
+    var vitRemaining = vit
+
+    var i = thresholdsPassed.len()
+    while i >= 1 {
+        let mitigationData = thresholdsPassed[i]
+        if vitRemaining > 0 {
+            let healthInThisThreshold = if i == thresholdsPassed.len() {
+                -- this is processed first since we're doing it reverse order
+                math.abs(maxHealth * mitigationData.threshold - (currentHealth - damageBeingDone))
+            } else if i == 1 {
+                -- this is processed last since we're doing reverse order
+                currentHealth - maxHealth * (getNextThreshold(mitigationData.threshold) ?? 0)
+            } else {
+                mitigationData.threshold * maxHealth - (getNextThreshold(mitigationData.threshold) ?? 0) * maxHealth
+            }
+            let vitConsumed = math.clamp(healthInThisThreshold / mitigationData.value, 0, vitRemaining)
+            vitRemaining -= vitConsumed
+            damageMitigation += vitConsumed * mitigationData.value
+        }
+        i -= 1
+    }
+    damageMitigation
+}
+
+-- The player whose character holds a part.
+fn playerOf(part: BasePart) -> Player? {
+    let character = part.Parent as? Model ?? return nil
+    Players.GetPlayerFromCharacter(character)
+}
+
+-- The part a player's character holds, which the game hits.
+fn manifestOf(player: Player) -> Hitbox? {
+    let character = player.Character as? Model ?? return nil
+    character.PrimaryPart as? Hitbox
+}
+
+fn playerStats(data: PlayerData) -> Fighter {
+    let stats = data.stats
+    Fighter(
+        level: data.level,
+        str: stats.str,
+        int: stats.int,
+        dex: stats.dex,
+        vit: stats.vit,
+        defense: stats.defense,
+        damage: stats.damage,
+        criticalStrikeChance: stats.criticalStrikeChance,
+        blockChance: stats.blockChance,
+        rangedDamage: stats.rangedDamage,
+    )
+}
+
+fn monsterStats(hitbox: Hitbox) -> Fighter {
+    let data = getMonsterData(hitbox)
+    Fighter(
+        level: hitbox.level!.Value,
+        dex: data?.dex ?? 0,
+        vit: data?.vit ?? 0,
+        str: data?.str ?? 0,
+        int: data?.int ?? 0,
+        defense: data?.defense ?? 0,
+    )
+}
+
+-- called when killing damage is applied to any entity
+fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: number, damageType: string?, isCritical: bool, damageData: any) {
+    var killedMonster: MonsterData? = nil
+    var killedPlayer: Player? = nil
+    if serverHitbox.entityType.Value == "monster" {
+        killedMonster = getMonsterData(serverHitbox)
+    } else if serverHitbox.entityType.Value == "character" {
+        killedPlayer = playerOf(serverHitbox)
+    }
+
+    let killer = killer ?? return
+
+    var sourcePlayer: Player? = nil
+    if killer.entityType.Value == "character" {
+        sourcePlayer = playerOf(killer)
+    }
+
+    var sendNotification = true
+
+    let notable = if let m = killedMonster { m.boss or m.resilient or m.giant or m.superGiant or m.gigaGiant } else { false }
+    if killedPlayer == nil and not notable {
+        return
+    }
+
+    var possibleVerbs = ["defeated", "felled", "purged", "vanquished", "ended", "wiped", "finished"]
+    if damage >= serverHitbox.maxHealth.Value * 0.5 {
+        possibleVerbs = ["absolutely obliterated", "completely demolished", "undeniably destroyed", "OOF`d"]
+    } else if damageType == "magical" {
+        possibleVerbs = ["disintegrated", "melted", "burned to a crisp", "blasted", "vaporized"]
+    } else if damageType == "ranged" {
+        possibleVerbs = ["sniped", "popped", "silenced", "struck"]
+    }
+
+    var verb = possibleVerbs[rand.NextInteger(1, possibleVerbs.len())]
+
+    if isCritical {
+        verb = "critically {verb}"
+    }
+
+    var killerName = "???"
+    if killer.entityType.Value == "character" {
+        killerName = killer.Parent!.Name
+    } else if killer.entityType.Value == "monster" {
+        killerName = killer.Name
+        let monster = getMonsterData(killer) ?? return
+        killerName = monster.specialName ?? killerName
+        if monster.gigaGiant {
+            killerName = "Colossal {killerName}"
+        } else if monster.superGiant {
+            killerName = "Super Giant {killerName}"
+        } else if monster.giant {
+            killerName = "Giant {killerName}"
+        }
+    }
+
+    if killer.state.Value == "dead" or killer.health.Value <= 0 or killer.Parent == nil {
+        killerName = "the late {killerName}"
+    }
+
+    var killedName = ""
+    if let p = killedPlayer {
+        killedName = p.Name
+    } else if let m = killedMonster {
+        killedName = m.specialName ?? serverHitbox.Name
+        if m.gigaGiant {
+            killedName = "Colossal {killedName}"
+        } else if m.superGiant {
+            killedName = "Super Giant {killedName}"
+        } else if m.giant {
+            killedName = "Giant {killedName}"
+        }
+    }
+
+    var text = "☠ {killedName} was {verb} by {killerName} ☠"
+
+    -- i just killed myself... should i be doing something different?
+    if let me = sourcePlayer {
+        if killedPlayer == me {
+            if let deathTrapKillMessage = me.FindFirstChild("deathTrapKillMessage") as? StringValue {
+                sendNotification = false
+                text = deathTrapKillMessage.Value
+                deathTrapKillMessage.Destroy()
+            }
+        }
+    }
+
+    network.signal_alertChatMessage.FireAllClients(ChatMessage(
+        Text: text,
+        Font: Enum.Font.SourceSansBold,
+        Color: if killedPlayer != nil { Color3.fromRGB(255, 130, 100) } else { Color3.fromRGB(0, 255, 170) },
+    ))
+
+    let killed = killedPlayer ?? return
+    if sendNotification and killer.entityType.Value == "character" {
+        network.playerKilledByPlayer.Fire(killed, sourcePlayer, damageData)
+        if game.PlaceId == 2103419922 {
+            -- level up on kill (Fight to survive!)
+            let killedData = getPlayerData(killed)
+            let gold = (killedData?.gold ?? 0) + (killedData?.level ?? 1) * 100
+            let source = sourcePlayer ?? return
+            let playerData = getPlayerData(source) ?? return
+            let expForNextLevel = getEXPToNextLevel(playerData.level)
+            playerData.incrementPlayerData("exp", expForNextLevel + 1)
+            if playerData.level == 10 {
+                let _ = catch await BadgeService.AwardBadgeAsync(User.fromId(source.UserId), 2124528259)
+                network.signal_alertChatMessage.FireAllClients(ChatMessage(
+                    Text: "{source.Name} is in purgatory.",
+                    Font: Enum.Font.SourceSansBold,
+                    Color: Color3.fromRGB(200, 200, 100),
+                ))
+            } else if playerData.level == 100 {
+                let _ = catch await BadgeService.AwardBadgeAsync(User.fromId(source.UserId), 2124528261)
+                network.signal_alertChatMessage.FireAllClients(ChatMessage(
+                    Text: "{source.Name} is ALIVE!",
+                    Font: Enum.Font.SourceSansBold,
+                    Color: Color3.fromRGB(150, 255, 30),
+                ))
+                source.Kick("YOU ARE ALIVE!")
+            }
+            playerData.incrementPlayerData("gold", gold)
+        }
+        network.signal_playerKilledByPlayer.FireAllClients(killed, sourcePlayer, damageData, verb)
+    }
+}
+
+-- monster is dealing damage to a player
+-- player is dealing damage to a player
+-- monster is dealing damage to a monster
+fn playerDamageRequest_server(sourcePlayer: Player?, serverHitbox: Hitbox, damageData: DamageData) -> bool {
+    if serverHitbox.health.Value > 0 and serverHitbox.killingBlow == nil {
+        if let player = playerOf(serverHitbox) {
+            network.events.Fire("playerWillTakeDamage", player, damageData)
+        }
+
+        network.events.Fire("entityWillDealDamage", sourcePlayer, serverHitbox, damageData)
+
+        let newHealth = serverHitbox.health.Value - damageData.damage
+
+        if newHealth <= 0 {
+            let killer = getEntityManifestByEntityGUID(damageData.sourceEntityGUID)
+
+            let killingBlowTag = StringValue(Name: "killingBlow", Value: "damage")
+            ObjectValue(Name: "source", Value: killer, Parent: killingBlowTag)
+
+            killingBlowTag.Parent = serverHitbox
+            await processEntityKillingBlow(serverHitbox, killer as? Hitbox, damageData.damage, damageData.damageType, damageData.isCritical ?? false, damageData)
+        }
+
+        serverHitbox.health.Value = newHealth
+
+        if serverHitbox.health.Value <= 0 {
+            network.events.Fire("entityDiedTakingDamage", sourcePlayer, serverHitbox, damageData)
+        }
+
+        network.signal_damage.FireAllClients(serverHitbox, damageData)
+    }
+
+    true
+}
+
+fn isWithinBounds(value: number, b1: number, b2: number, atkspd: number = 1) -> bool {
+    value / atkspd >= b1 / atkspd and value / atkspd <= b2 / atkspd
+}
+
+-- ber: removed for causing issues with fast attack speeds
+fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
+    true
+}
+
+fn isMagicBallDataUsableForDamageRequest(magicBallData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
+    if workspace.DistributedGameTime - magicBallData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+        return false
+    }
+
+    let playerPositionFromServerAtFiring = magicBallData.serverCharacterPosition
+    let playerPositionFromClientAtFiring = magicBallData.shot.castOrigin
+
+    -- the original reads `projectileSeeed`, which no item has, so its speed is always 50
+    let (unitDirection, targetPositionFromClientPredictive) = getUnitVelocityToImpact_predictive(playerPositionFromClientAtFiring, 50, magicBallData.shot)
+
+    let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+    let degreesOffPredictedCourse2 = math.deg(math.acos((targetPositionFromClientPredictive - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+    let flat = Vector3(1, 0, 1)
+    let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
+
+    -- accept if its within 7 degrees off of perfect
+    degreesOffPredictedCourse2 <= 7
+}
+
+fn isArrowDataUsableForDamageRequest(arrowData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
+    if workspace.DistributedGameTime - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+        return false
+    }
+
+    let playerPositionFromServerAtFiring = arrowData.serverCharacterPosition
+    let playerPositionFromClientAtFiring = arrowData.shot.castOrigin
+
+    -- the original reads `projectileSeeed`, which no item has, so its speed is always 200
+    let (unitDirection, targetPositionFromClientPredictive) = getUnitVelocityToImpact_predictive(
+        playerPositionFromClientAtFiring,
+        200 * math.clamp(arrowData.shot.bowChargeTime / maxBowChargeTime, 0.1, 1),
+        arrowData.shot,
+    )
+
+    let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+    let degreesOffPredictedCourse2 = math.deg(math.acos((targetPositionFromClientPredictive - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+    let flat = Vector3(1, 0, 1)
+    let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
+
+    -- accept if its within 7 degrees off of perfect
+    degreesOffPredictedCourse2 <= 7
+}
+
+-- The original takes the damage's type and reads `stats[damageType .. "Damage"]`; it is always "physical".
+fn calculatePlayerDamage(player: Player, targetLevel: int, isTargetPlayer: bool) -> int {
+    let playerData = getPlayerData(player)!
+
+    let levelDifference = playerData.level - targetLevel
+    var levelMulti = math.clamp((10 + levelDifference / 2) / 10, 0.2, 2)
+    let damageRangeMultiplier = rand.NextInteger(95, 105) / 100
+    let stats = playerData.stats
+
+    -- pvp has no level difference multiplier
+    -- very unfair with level differences otherwise.
+    if isTargetPlayer and doNotApplyLevelMultiToPVP {
+        levelMulti = 1
+    }
+
+    math.ceil(stats.physicalDamage * levelMulti * damageRangeMultiplier)
+}
+
+let arrowMultiHitCache: [string: [BasePart: int]] = [:]
+
+fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePosition: Vector3, sourceType: string, abilityId: int?, attack: string?, sourceTag: string?, guid: string?) {
+    let playerData = getPlayerData(player) ?? return
+    var sourceId: any = attack
+    if let id = abilityId {
+        sourceId = id
+    }
+    let stats = playerData.stats
+    let character = manifestOf(player) ?? return
+    let collection = workspace.FindFirstChild("entityManifestCollection") ?? return
+    if not serverHitbox.IsDescendantOf(collection) {
+        return
+    }
+    -- can this person even attack the target...?
+    if sourceType != "monster" and not canPlayerDamageTarget(player, serverHitbox) {
+        return
+    }
+
+    if serverHitbox.isDamageImmune?.Value ?? false {
+        return
+    }
+    var damageData: DamageData? = nil
+    var attackerStats: Fighter? = nil
+    var defenderStats: Fighter? = nil
+    let isServerHitboxPlayer = serverHitbox.entityType.Value == "character"
+    var abilityDamageMulti = 1
+    let hitsDoneToEntityManifestBySourceTag = 0
+
+    var isPlayerAttacker = false
+
+    if sourceType == "ability" or sourceType == "equipment" {
+        isPlayerAttacker = true
+        if sourceType == "ability" {
+            let id = abilityId ?? return
+            -- if guid is valid then player casted ability properly
+            if let abilityDamageGUIDData = validateAbilityGUID(player, id, guid) {
+                print("2")
+                let abilityBaseData = abilityLookup[id] ?? return
+
+                attackerStats = playerStats(playerData)
+
+                var targetLevel = 0
+                if isServerHitboxPlayer {
+                    if let targetPlayer = playerOf(serverHitbox) {
+                        if let targetPlayerData = getPlayerData(targetPlayer) {
+                            defenderStats = playerStats(targetPlayerData)
+                        }
+                        targetLevel = (targetPlayer as? VesteriaPlayer)!.level.Value
+                    }
+                } else {
+                    targetLevel = serverHitbox.level!.Value
+                    defenderStats = monsterStats(serverHitbox)
+                }
+                abilityDamageMulti = 1
+                -- note: this stuff does literally nothing with the dmg changes
+                let baseDamage = calculatePlayerDamage(player, targetLevel, isServerHitboxPlayer)
+                let abilityDamage = math.ceil(baseDamage * abilityDamageMulti)
+
+                -- todo: turn this into something more elegant.
+                if doUseAbilitySecurityData {
+                    if let security = abilityBaseData.securityData {
+                        let adjustServerHitboxPosition = projection_Box(serverHitbox.CFrame, serverHitbox.Size, character.Position)
+
+                        if let maxHitLockout = security.maxHitLockout {
+                            var sumHits = 0
+                            for v in abilityDamageGUIDData.previousEntityHits {
+                                sumHits += v.hitData.len()
+                            }
+
+                            if sumHits >= maxHitLockout {
+                                warn("{player.Name}, {abilityBaseData.name}, hit maxHitLockout")
+                                return
+                            }
+                        }
+
+                        if let projectileSpeed = abilityBaseData.projectileSpeed {
+                            if let origin = security.projectileOrigin {
+                                var posDiff = 0.0
+                                if origin == "character" {
+                                    posDiff = (adjustServerHitboxPosition - character.Position).Magnitude
+                                }
+
+                                if posDiff > 3 * projectileSpeed * (workspace.DistributedGameTime - abilityDamageGUIDData.timestamp) {
+                                    warn("{player.Name}, {abilityBaseData.name}, projectile hit way too fast")
+                                    return
+                                }
+                            }
+                        }
+
+                        if (security.playerHitMaxPerTag ?? math.huge) <= hitsDoneToEntityManifestBySourceTag {
+                            warn("{player.Name}, {abilityBaseData.name}, hit same entity too many times")
+                            return
+                        }
+                    }
+                }
+
+                damageData = DamageData(
+                    damage: abilityDamage,
+                    sourceType: sourceType,
+                    sourceId: sourceId,
+                    damageType: "physical",
+                    isDamageDirect: false,
+                    sourcePlayerId: player.UserId,
+                    damageTime: os.time(),
+                    category: "direct",
+                    sourceEntityGUID: getEntityGUIDByEntityManifest(character),
+                )
+            }
+        } else if sourceType == "equipment" {
+            if let equipmentData = getPlayerEquipmentDataByEquipmentPosition(player, WEAPON_POSITION) {
+                let weaponBaseData = itemLookup[equipmentData.id] ?? return
+                let weaponManfiestFolder = itemFolderLookup?.FindFirstChild(weaponBaseData.module)
+
+                var DAMAGE_TYPE_OVERRIDE: string? = nil
+
+                var passesSecurityCheck = false
+                if weaponBaseData.equipmentType == "bow" {
+                    let arrows = arrowsShotByPlayers[player] ?? []
+                    let playerPositionAtDamageRequestTime = character.Position
+                    let targetPositionAtDamageRequestTime = serverHitbox.Position
+
+                    for i in 1..arrows.len() {
+                        let arrowData = arrows[i]
+                        if isArrowDataUsableForDamageRequest(arrowData, playerPositionAtDamageRequestTime, targetPositionAtDamageRequestTime) {
+                            passesSecurityCheck = true
+                            if not arrowData.canAOE {
+                                if arrowData.piercesRemaining <= 0 {
+                                    arrows.remove(i)
+                                } else {
+                                    arrowData.piercesRemaining -= 1
+                                }
+                            } else {
+                                DAMAGE_TYPE_OVERRIDE = "magical"
+                            }
+
+                            -- lived too long; the original takes out the item at `i` again, which may be the next
+                            if workspace.DistributedGameTime - arrowData.timestamp > 5 and i <= arrows.len() {
+                                arrows.remove(i)
+                            }
+
+                            break
+                        }
+                    }
+                } else if weaponBaseData.equipmentType == "staff" and sourceTag == "magic-ball" {
+                    let balls = magicBallsByPlayer[player] ?? []
+                    let playerPositionAtDamageRequestTime = character.Position
+                    let targetPositionAtDamageRequestTime = serverHitbox.Position
+
+                    for i in 1..balls.len() {
+                        if isMagicBallDataUsableForDamageRequest(balls[i], playerPositionAtDamageRequestTime, targetPositionAtDamageRequestTime) {
+                            passesSecurityCheck = true
+                            balls.remove(i)
+                            break
+                        }
+                    }
+                } else {
+                    var manifest = weaponManfiestFolder?.FindFirstChild("manifest") as? BasePart
+                    if manifest == nil {
+                        if let container = weaponManfiestFolder?.FindFirstChild("container") {
+                            if let hand = (container.FindFirstChild("RightHand") ?? container.FindFirstChild("LeftHand")) as? Model {
+                                manifest = hand.FindFirstChild("manifest") as? BasePart ?? hand.PrimaryPart
+                            }
+                        }
+                    }
+                    if let m = manifest {
+                        let diameter = math.max(m.Size.X, m.Size.Y, m.Size.Z) + 6 -- add 6 to pad for laggy players
+                        let adjusted_position = projection_Box(serverHitbox.CFrame, serverHitbox.Size, character.Position)
+                        let distFromMonster = (adjusted_position - character.Position).Magnitude
+
+                        if distFromMonster <= diameter * (1.75 + stats.attackRangeIncrease) and isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player, serverHitbox) {
+                            passesSecurityCheck = true
+                        }
+                    }
+                }
+                if passesSecurityCheck {
+                    let EQUIPMENT_DAMAGE_TYPE = DAMAGE_TYPE_OVERRIDE ?? "physical"
+
+                    if isServerHitboxPlayer {
+                        -- temporarily no difference when attacking players!
+                        if let targetPlayer = playerOf(serverHitbox) {
+                            if let targetPlayerData = getPlayerData(targetPlayer) {
+                                defenderStats = playerStats(targetPlayerData)
+                            }
+                        }
+                    } else {
+                        defenderStats = monsterStats(serverHitbox)
+                    }
+
+                    attackerStats = playerStats(playerData)
+
+                    damageData = DamageData(
+                        damage: 0, -- gets overwritten later
+                        damageType: if sourceTag == "magic-ball" { "magical" } else { EQUIPMENT_DAMAGE_TYPE },
+                        sourceType: sourceType,
+                        sourceId: sourceId,
+                        sourcePlayerId: player.UserId,
+                        damageTime: os.time(),
+                        category: if weaponBaseData.equipmentType == "bow" { "projectile" } else { "direct" },
+                        sourceEntityGUID: getEntityGUIDByEntityManifest(character),
+                        equipmentType: weaponBaseData.equipmentType,
+                    )
+                }
+            }
+        }
+    } else if sourceType == "monster" {
+        if character.health.Value > 0 {
+            defenderStats = playerStats(playerData)
+
+            let monster = monsterStats(serverHitbox)
+            monster.damage = getMonsterData(serverHitbox)?.damage ?? 0
+            monster.damageMulti = 1
+            attackerStats = monster
+
+            damageData = DamageData(
+                damage: monster.damage,
+                sourceType: "monster",
+                sourceId: sourceId,
+                sourceEntityGUID: getEntityGUIDByEntityManifest(serverHitbox),
+            )
+        }
+    }
+    let damageData = damageData ?? return
+    let attackerStats = attackerStats!
+    let defenderStats = defenderStats!
+
+    let atk = attackerStats.damage
+    let def = defenderStats.defense
+
+    var coeffecient = 1.0
+
+    if let multi = attackerStats.damageMulti {
+        coeffecient *= multi
+    }
+
+    damageData.damage = math.max(0, math.floor(coeffecient * (atk - def)))
+
+    -- stuff for monsters idk --
+    if sourceType == "monster" {
+        var monsterDamage: (number, string, string)? = nil
+        if let process = monsterLookup[serverHitbox.Name]?.processDamageRequest {
+            monsterDamage = process(attack, damageData.damage)
+        }
+
+        if let (damage, damageType, damageCategory) = monsterDamage {
+            damageData.damage = damage
+            damageData.damageType = damageType
+            damageData.category = damageCategory
+        } else {
+            damageData.damageType = "physical"
+            damageData.category = "direct"
+        }
+    } else if sourceType == "ability" {
+        -- if this causes problems add abilityExecutionData after playerData
+        if let process = abilityLookup[abilityId ?? 0]?.serverProcessDamageRequest {
+            if let (abilityDamage, abilityDamageType, abilityDamageCategory) = process(sourceTag, damageData.damage, serverHitbox, hitsDoneToEntityManifestBySourceTag, player) {
+                damageData.damage = abilityDamage
+                damageData.damageType = abilityDamageType
+                damageData.category = abilityDamageCategory
+            } else {
+                warn("FAILED TO PASS VALID SOURCE-TAG")
+                return
+            }
+        }
+    }
+    damageData.position = damagePosition
+
+    -- ranged damage bonus?
+    if sourceType == "equipment" {
+        if let equipmentData = getPlayerEquipmentDataByEquipmentPosition(player, WEAPON_POSITION) {
+            if itemLookup[equipmentData.id]?.equipmentType == "bow" {
+                damageData.damage += attackerStats.rangedDamage ?? 0
+            }
+        }
+    }
+    -- CRIT!
+    let crit = attackerStats.criticalStrikeChance ?? 0
+    if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {
+        damageData.damage *= CRIT_DAMAGE_MULTIPLIER
+        damageData.isCritical = true
+    }
+
+    -- ABILITY DMG
+    damageData.damage *= abilityDamageMulti
+
+    -- BLOCKED!
+    if damageData.damageType != "magical" {
+        if let blockChance = defenderStats.blockChance {
+            if dodgeChanceRandom.NextNumber(0, 1) <= blockChance {
+                damageData.damage *= 0.25
+                damageData.supressed = true
+                network.replicatePlayerAnimationSequence.FireAllClients(player, "emoteAnimations", "block")
+            }
+        }
+    }
+
+    -- PERKS
+    if sourceType == "equipment" and playerDamageAnimationState[player]?.state == "strike3" {
+        var hasTripleSlash = false
+
+        for ability in getPlayerData(player)?.abilities ?? [] {
+            if ability.id == 3 and ability.variant == "tripleSlash" {
+                hasTripleSlash = true
+            }
+        }
+
+        if hasTripleSlash {
+            if getIsPlayerOfClass(player, "berserker") {
+                damageData.damage *= 2
+            }
+
+            damageData.damage *= 1.4
+        }
+    }
+    -- PARRY
+    if damageData.category != nil {
+        let targetPlayer = if sourceType == "monster" { player } else { playerOf(serverHitbox) }
+
+        if let target = targetPlayer {
+            let active = manifestOf(target)?.activeAbilityExecutionData?.Value ?? ""
+            if let id = safeJSONDecode(active) {
+                if id == 8 {
+                    if damageData.category == "direct" or damageData.category == "projectile" {
+                        damageData.damage *= 0.5
+                        damageData.supressed = true
+                    }
+                } else if id == 17 {
+                    if damageData.category == "direct" or damageData.category == "projectile" {
+                        damageData.damage *= 0.35
+                        damageData.supressed = true
+
+                        network.signal_damageModificationByActiveAbility.FireAllClients(
+                            -- player that is using the ability that modified
+                            target,
+                            id,
+                            damageData,
+                            -- thing damaging you
+                            character,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    -- working with this is actually giving me so much anxiety
+
+    let attackerData: PlayerData? = if isPlayerAttacker { playerData } else { nil }
+    let noPerks: [string: bool] = [:]
+    let sourceManifest: BasePart = if isPlayerAttacker { character } else { serverHitbox }
+    let targetManifest: BasePart = if sourceType == "monster" { character } else { serverHitbox }
+    let targetPlayer = if sourceType == "monster" { player } else { playerOf(serverHitbox) }
+    let targetPlayerData = if let t = targetPlayer { getPlayerData(t) } else { nil }
+
+    -- go through attacker perks (if applicable)
+    for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {
+        if active {
+            let perkData = perkLookup[perkName]!
+            if let onDamageGiven = perkData.onDamageGiven {
+                onDamageGiven(sourceManifest, sourceType, sourceId, targetManifest, damageData)
+            }
+
+            if damageData.isCritical ?? false {
+                if let onCritGiven = perkData.onCritGiven {
+                    onCritGiven(sourceManifest, sourceType, sourceId, targetManifest, damageData)
+                }
+            }
+        }
+    }
+    if let multi = attackerData?.stats?.damageGivenMulti {
+        damageData.damage *= multi
+    }
+
+    -- go through defender perks (if applicable)
+    for (perkName, active) in targetPlayerData?.stats?.activePerks ?? noPerks {
+        if active {
+            if let onDamageTaken = perkLookup[perkName]!.onDamageTaken {
+                onDamageTaken(sourceManifest, sourceType, sourceId, targetManifest, damageData)
+            }
+        }
+    }
+
+    if let multi = targetPlayerData?.stats?.damageTakenMulti {
+        damageData.damage *= multi
+    }
+
+    if damageData.damageType == "magical" {
+        -- INT BOOST
+        damageData.damage *= 1 + attackerStats.int * 1 / 160
+    } else {
+        -- STR BOOST
+        damageData.damage *= 1 + attackerStats.str * 1 / 160
+    }
+
+    -- nerf rangers
+    if let arrowGuid = guid {
+        if damageData.equipmentType == "bow" {
+            let damageLossPerMultiHit = 0.5
+
+            if arrowMultiHitCache[arrowGuid] == nil {
+                arrowMultiHitCache[arrowGuid] = [:]
+
+                -- clear this cache to save memory
+                after(5) {
+                    arrowMultiHitCache.remove(arrowGuid)
+                }
+            }
+            let hits = arrowMultiHitCache[arrowGuid]!
+            hits[targetManifest] = (hits[targetManifest] ?? 0) + 1
+
+            let loss = damageLossPerMultiHit ^ (hits[targetManifest]! - 1)
+            damageData.damage *= loss
+        }
+    }
+    -- ranger's stance damage implementation
+    if damageData.equipmentType == "bow" and sourceTag == "ranger stance" {
+        let guid = getEntityGUIDByEntityManifest(character)
+
+        for status in getStatusEffectsOnEntityManifestByEntityGUID(guid) {
+            if status.statusEffectType == "ranger stance" {
+                damageData.damage *= status.damageBonus ?? 1
+                break
+            }
+        }
+    }
+    -- fire out on the event system to let other things modify the damage at will
+    damageData.target = serverHitbox
+    network.events.Fire("playerWillDealDamage", player, damageData)
+    var successfullyDealtDamage = false
+    if sourceType == "monster" {
+        -- monster is damaging player
+        successfullyDealtDamage = await playerDamageRequest_server(nil, character, damageData)
+    } else if isServerHitboxPlayer {
+        damageData.damage *= abilityPVPDampening
+
+        -- player is damaging player
+        successfullyDealtDamage = await playerDamageRequest_server(player, serverHitbox, damageData)
+    } else {
+        -- player is damaging monster
+        successfullyDealtDamage = monsterDamageRequest(player, serverHitbox, damageData)
+    }
+
+    if not successfullyDealtDamage {
+        return
+    }
+    if sourceType == "ability" {
+        network.abilityDealtDamageToEntity.Fire(player, sourceId, guid, serverHitbox, sourceTag)
+    }
+
+    -- VIT LEACH ON BOWS
+    if sourceType == "equipment" {
+        if let equipmentData = getPlayerEquipmentDataByEquipmentPosition(player, WEAPON_POSITION) {
+            if itemLookup[equipmentData.id]?.equipmentType == "bow" {
+                var healAmt = 0
+
+                if stats.vit >= 30 {
+                    healAmt = 25
+                }
+                if stats.vit >= 70 {
+                    healAmt = 40
+                }
+                if stats.vit >= 120 {
+                    healAmt = 100
+                }
+
+                -- 10% proc chance
+                if math.random() < 1 / 10 and healAmt != 0 {
+                    let manifest = manifestOf(player) ?? return
+
+                    manifest.health.Value = math.min(manifest.health.Value + healAmt, manifest.maxHealth.Value)
+
+                    network.effects_requestEffect.FireAllClients("bloodHeal", Effect(
+                        player: player,
+                        playerManifest: manifest,
+                        target: serverHitbox,
+                    ))
+                }
+            }
+            let class = playerData.class
+            if class == "Warrior" or class == "Knight" or class == "Paladin" or class == "Berserker" {
+                var healAmt = 0
+                var manaAmt = 0
+                var stamAmt = 0.0
+
+                if stats.vit >= 30 {
+                    healAmt = 2
+                }
+                if stats.vit >= 70 {
+                    healAmt = 4
+                }
+                if stats.vit >= 120 {
+                    healAmt = 6
+                }
+
+                if stats.int >= 30 {
+                    manaAmt = 1
+                }
+                if stats.int >= 70 {
+                    manaAmt = 2
+                }
+                if stats.int >= 150 {
+                    manaAmt = 3
+                }
+
+                if stats.dex >= 50 {
+                    stamAmt = 0.5
+                }
+                if stats.dex >= 120 {
+                    stamAmt = 1
+                }
+
+                let manifest = manifestOf(player) ?? return
+                let mana = manifest.mana ?? return
+                let maxMana = manifest.maxMana ?? return
+                let stamina = manifest.stamina ?? return
+                let maxStamina = manifest.maxStamina ?? return
+
+                manifest.health.Value = math.min(manifest.health.Value + healAmt, manifest.maxHealth.Value)
+                mana.Value = math.min(mana.Value + manaAmt, maxMana.Value)
+                stamina.Value = math.min(stamina.Value + stamAmt, maxStamina.Value)
+            }
+        }
+    }
+
+    playerData.setNonSerializeDataValue("lastTimeInCombat", workspace.DistributedGameTime)
+}
+
+-- The two doors a hit comes in by: a client's remote, with an ability's number, and the monster
+-- manager's bindable, with an attack's name.
+on network.playerRequest_damageEntity.OnServerEvent |player, hitbox, position, sourceType, sourceId, sourceTag, guid| {
+    let part = hitbox as? BasePart ?? return
+    let target = part as? Hitbox ?? return
+    let at = position as? Vector3 ?? return
+    let kind = sourceType as? string ?? return
+    if kind == "monster" {
+        return
+    }
+    await playerRequest_damageEntity(player, target, at, kind, sourceId as? int, nil, sourceTag as? string, guid as? string)
+}
+on network.playerRequest_damageEntity_server.Event |who, hitbox, position, sourceType, sourceId| {
+    let player = who as? Player ?? return
+    let part = hitbox as? BasePart ?? return
+    let target = part as? Hitbox ?? return
+    let at = position as? Vector3 ?? return
+    let kind = sourceType as? string ?? return
+    await playerRequest_damageEntity(player, target, at, kind, nil, sourceId as? string, nil, nil)
+}
+
+fn isDamageAnimationSequence(animationSequence: string) -> bool {
+    for weaponType in WEAPON_TYPES_TO_SCAN {
+        if animationSequence == "{weaponType}Animations" {
+            return true
+        }
+    }
+
+    false
+}
+
+fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
+    let current = playerDamageAnimationState[player] ?? return true
+    let attackSpeed = 1 + (getPlayerData(player)?.stats?.attackSpeed ?? 0)
+    let since = workspace.DistributedGameTime - current.timestamp
+    let timing = weaponValidationData[weaponType]
+
+    if let strikes = timing {
+        if animationName == "strike1" or animationName == "strike2" {
+            if since >= strikes[animationName]!.animationLength / attackSpeed {
+                return true
+            }
+        }
+    }
+
+    if animationName == "strike1" {
+        if current.state == "strike2" {
+            -- compare: minTimeForStrike2ToGetToStrike1
+            let strikes = timing ?? return true
+            let start = strikes["strike1"]!.slashPeriodStart
+            return isWithinBounds(
+                since,
+                start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                attackSpeed,
+            )
+        } else if current.state == "strike3" {
+            let strikes = timing ?? return true
+            let stop = strikes["strike3"]!.stopDamageSequence
+            return isWithinBounds(
+                since,
+                stop - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                stop + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                attackSpeed,
+            )
+        }
+    } else if animationName == "strike2" {
+        if current.state == "strike1" {
+            -- compare: minTimeForStrike1ToGetToStrike2
+            let strikes = timing ?? return true
+            let start = strikes["strike2"]!.slashPeriodStart
+            return isWithinBounds(
+                since,
+                start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                attackSpeed,
+            )
+        } else if current.state == "strike2" {
+            return false
+        }
+    } else if animationName == "strike3" {
+        if current.state == "strike2" {
+            return true
+        }
+    }
+
+    false
+}
+
+-- The arrow a player has to shoot, or nil: the original gives `true, id`, or `false, "arrow not primed"`.
+fn playerHasArrowToShoot(player: Player) -> int? {
+    let playerData = getPlayerData(player)!
+
+    var equipmentData: (int, int)? = nil
+    for slot in playerData.equipment {
+        if slot.position == ARROW_POSITION {
+            equipmentData = (slot.position, slot.id)
+        }
+    }
+
+    let (_, id) = equipmentData ?? return nil
+    for inventorySlotData in playerData.inventory {
+        if inventorySlotData.id == id and inventorySlotData.stacks >= 1 {
+            return id
+        }
+    }
+    nil
+}
+
+fn getChargeTimeMultiplierFromChargeTime(chargeTime: number) -> number {
+    let chargeTime = if chargeTime < 0 { 0.0 } else { chargeTime }
+
+    let chargeTime_a = maxBowChargeTime
+    let multiplier_a = 1
+    var chargeTime_b = 0.0
+    var multiplier_b = 0.0
+
+    if chargeTime >= maxBowChargeTime {
+        chargeTime_b = bowPullBackTime
+        multiplier_b = bowMaxChargeDamageMultiplier
+    }
+    let m = (multiplier_b - multiplier_a) / (chargeTime_b - chargeTime_a)
+    let b = multiplier_a - m * chargeTime_a
+
+    math.clamp(chargeTime * m + b, 0.1, bowMaxChargeDamageMultiplier)
+}
+
+-- A bow's shot, from what the client sent.
+fn shotOf(executionData: [string: any]) -> Shot? {
+    Shot(
+        castOrigin: executionData["cast-origin"] as? Vector3 ?? return nil,
+        mouseWorldPosition: executionData["mouse-world-position"] as? Vector3 ?? return nil,
+        bowChargeTime: executionData["bowChargeTime"] as? number ?? return nil,
+        canceled: executionData["canceled"] as? bool ?? false,
+    )
+}
+
+let playerBowAnimationStateData: [Player: AnimationState] = [:]
+fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animationName: string, executionData: [string: any]) {
+    let character = manifestOf(player) ?? return
+
+    if not isDamageAnimationSequence(animationSequence) and animationSequence != "bowAnimations" {
+        return
+    }
+    let equipmentData = getPlayerEquipmentDataByEquipmentPosition(player, WEAPON_POSITION) ?? return
+    let itemBaseData = itemLookup[equipmentData.id]!
+    if itemBaseData.category != "equipment" {
+        return
+    }
+    let weaponType = itemBaseData.equipmentType ?? ""
+    if weaponType != "bow" {
+        if isPlayerDamageAnimationStateTransitionValid(player, weaponType, animationSequence, animationName) {
+            playerDamageAnimationState[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
+        }
+        return
+    }
+
+    if playerHasArrowToShoot(player) == nil {
+        playerBowAnimationStateData.remove(player)
+        return
+    }
+    if animationName == "stretching_bow" {
+        playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
+    } else if animationName == "firing_bow_stance" {
+        if tradeItemsBetweenPlayerAndNPC(player, [Stack(id: 87, stacks: 1)]) {
+            let shot = shotOf(executionData) ?? return
+            let arrows = arrowsShotByPlayers[player] ?? []
+            arrowsShotByPlayers[player] = arrows
+
+            arrows.push(Arrow(
+                serverCharacterPosition: character.Position,
+                shot: shot,
+                timestamp: workspace.DistributedGameTime,
+                chargeTimeMultiplier: 1,
+                piercesRemaining: 999,
+                canAOE: false,
+                sourceWeaponBaseData: itemBaseData,
+            ))
+        }
+    } else if animationName == "firing_bow" {
+        if executionData["canceled"] as? bool ?? false {
+            return
+        }
+        if playerBowAnimationStateData[player]?.state != "stretching_bow" {
+            return
+        }
+        let playerData = getPlayerData(player)!
+        let stats = playerData.stats
+
+        let isMagical = stats.int >= 30
+
+        let attackSpeedScalar = 1 + stats.attackSpeed
+
+        let timeElapsed = (workspace.DistributedGameTime - playerBowAnimationStateData[player]!.timestamp) * attackSpeedScalar
+
+        if timeElapsed < minBowChargeTime {
+            return
+        }
+        let playerCurrentPosition = character.Position
+
+        playerBowAnimationStateData.remove(player)
+
+        -- let other parts of the system make sure we need arrows, eh?
+        let arrowData = ArrowNeed(needsArrow: true)
+        network.events.Fire("playerWillUseArrow", player, arrowData)
+
+        let maxNumArrows = calculateNumArrowsFromDex(stats.dex)
+
+        var arrowsOwned = 0
+        for inventorySlotData in getPlayerData(player)?.inventory ?? [] {
+            if inventorySlotData.id == 87 {
+                arrowsOwned = inventorySlotData.stacks
+            }
+        }
+
+        let numArrows = math.min(arrowsOwned, maxNumArrows)
+
+        let info = playerHasArrowToShoot(player)
+        var success = info != nil
+
+        if let id = info {
+            if arrowData.needsArrow {
+                success = tradeItemsBetweenPlayerAndNPC(player, [Stack(id: id, stacks: numArrows)])
+            }
+        }
+
+        if not success {
+            warn("failed to take arrow(s) from player!")
+            return
+        }
+        let shot = shotOf(executionData) ?? return
+        let arrows = arrowsShotByPlayers[player] ?? []
+        arrowsShotByPlayers[player] = arrows
+
+        for _ in 1..numArrows {
+            arrows.push(Arrow(
+                serverCharacterPosition: playerCurrentPosition,
+                shot: shot,
+                timestamp: workspace.DistributedGameTime,
+                chargeTimeMultiplier: getChargeTimeMultiplierFromChargeTime(timeElapsed),
+                piercesRemaining: calculatePierceFromStr(stats.str),
+                canAOE: isMagical,
+                sourceWeaponBaseData: itemBaseData,
+                arrowId: info,
+                damageMultiplier: math.clamp(1 - (numArrows - 1) * 0.15, 0.10, 1),
+            ))
+        }
+    } else {
+        playerBowAnimationStateData.remove(player)
+    }
+}
+
+fn onPlayerRemoving(player: Player) {
+    playerBowAnimationStateData.remove(player)
+    playerDamageAnimationState.remove(player)
+    arrowsShotByPlayers.remove(player)
+    magicBallsByPlayer.remove(player)
+
+    -- clear data from arrowsShotByPlayers
+    for (_, arrowCollectionData) in arrowsShotByPlayers {
+        arrowCollectionData.retain(|arrow| workspace.DistributedGameTime - arrow.timestamp < ARROW_DATA_MAX_LIFETIME)
+    }
+
+    -- clear data from magicBallsByPlayer
+    for (_, magicBallCollectionData) in magicBallsByPlayer {
+        magicBallCollectionData.retain(|ball| workspace.DistributedGameTime - ball.timestamp < ARROW_DATA_MAX_LIFETIME)
+    }
+}
+
+-- The killing blow the monster manager reports, from Luau: its damage is a table.
+on network.entityKillingBlow.Event |hitbox, killer, damageData| {
+    let target = (hitbox as? BasePart) as? Hitbox ?? return
+    let data = damageData as? [string: any] ?? return
+    await processEntityKillingBlow(
+        target,
+        (killer as? BasePart) as? Hitbox,
+        data["damage"] as? number ?? 0,
+        data["damageType"] as? string,
+        data["isCritical"] as? bool ?? false,
+        damageData,
+    )
+}
+
+type BaseCharacter = Model {
+    AnimationController: AnimationController {
+        Animator: Animator
+    }
+}
+
+-- listen to player animation replication
+on network.playerAnimationReplicated.Event |who, sequence, name, data| {
+    let player = who as? Player ?? return
+    let animationSequence = sequence as? string ?? return
+    let animationName = name as? string ?? return
+    let executionData = data as? [string: any] ?? [:]
+    onPlayerAnimationReplicated(player, animationSequence, animationName, executionData)
+}
+
+on Players.PlayerRemoving |player| {
+    onPlayerRemoving(player)
+}
+
+-- What the server measures at start: each melee weapon's strikes, then each monster's model.
+pub fn init() {
+    spawn {
+        -- process player animations here :smile:
+        let base = ReplicatedStorage.FindFirstChild("playerBaseCharacter") as? BaseCharacter ?? return
+        let playerBaseCharacter = base.Clone() as? BaseCharacter ?? return
+        playerBaseCharacter.Parent = workspace
+
+        for obj in playerBaseCharacter.GetChildren() {
+            let part = obj as? BasePart ?? continue
+            part.Anchored = obj.Name == "HumanoidRootPart"
+            part.CanCollide = true
+            part.Transparency = 0.75
+        }
+
+        -- generic melee weapons
+        for i in 1..WEAPON_TYPES_TO_SCAN.len() {
+            let weaponType = WEAPON_TYPES_TO_SCAN[i]
+            let validationTable: [string: Strike] = [:]
+
+            -- startDamageSequence stopDamageSequence
+            for (name, animationId) in weaponAnimations(i) {
+                let animation = Animation(AnimationId: animationId)
+
+                let animationTrack = playerBaseCharacter.AnimationController.Animator.LoadAnimation(animation)
+
+                animationTrack.Play()
+
+                while animationTrack.Length == 0 {
+                    await task.wait(0.1)
+                }
+
+                let chain = if name == "strike1" { "slash2PeriodStart" } else { "slash1PeriodStart" }
+                validationTable[name] = Strike(
+                    animationLength: animationTrack.Length,
+                    startDamageSequence: animationTrack.GetTimeOfKeyframe("startDamageSequence"),
+                    stopDamageSequence: animationTrack.GetTimeOfKeyframe("stopDamageSequence"),
+                    slashPeriodStart: if name == "strike3" { 0 } else { animationTrack.GetTimeOfKeyframe(chain) },
+                )
+            }
+
+            weaponValidationData[weaponType] = validationTable
+        }
+
+        -- process monster animations here :smile:
+        for (monsterName, monsterData) in monsterLookup {
+            let monsterModel = monsterData.entity?.Clone() ?? continue
+
+            for obj in monsterModel.GetChildren() {
+                let part = obj as? BasePart ?? continue
+                part.Anchored = obj.Name == "HumanoidRootPart"
+                part.CanCollide = true
+                part.Transparency = 0.75
+            }
+
+            monsterModel.Parent = workspace
+            monsterModel.PivotTo(CFrame.new(0, 100, 0))
+
+            if monsterModel.FindFirstChild("animations") == nil {
+                warn("invalid monster, {monsterName}")
+            }
+
+            monsterModel.Destroy()
+        }
+
+        playerBaseCharacter.Destroy()
+    }
+}

@@ -17,11 +17,9 @@ end
 local function anim(player, sequence, name, executionData)
 	net.playerAnimationReplicated:Fire(player, sequence, name, executionData or {})
 end
--- What a client sends with a bow's shot. A Rivet field can't be named `cast-origin`, so the same table
--- also carries each value under a name the port can declare (README, "Where Rivet hurt", hyphen-keys).
+-- What a client sends with a bow's shot.
 local function shot(origin, target, charge)
-	return { ["cast-origin"] = origin, castOrigin = origin, ["mouse-world-position"] = target,
-		mouseWorldPosition = target, bowChargeTime = charge, canceled = false }
+	return { ["cast-origin"] = origin, ["mouse-world-position"] = target, bowChargeTime = charge, canceled = false }
 end
 local ann, bo, cy = P.Ann, P.Bo, P.Cy
 local annBox, boBox, cyBox = ann.Character.PrimaryPart, bo.Character.PrimaryPart, cy.Character.PrimaryPart

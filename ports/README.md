@@ -9,6 +9,7 @@ Real Roblox code, written by others under a license, written again in Rivet. Eac
 | [chickynoid](chickynoid/README.md) | Chickynoid's movement step | 427, and 106 for its world | 567 |
 | [jecs](jecs/README.md) | jecs's archetype table and query walk | 252 | a piece of its 7,224 |
 | [simple-game](simple-game/README.md) | Simple Roblox Game's server: coins, saves, a leaderboard | 241, and 11 standing in for two modules | 277 |
+| [vesteria-damage](vesteria-damage/README.md) | Vesteria's damage manager: how a hit becomes damage in an MMORPG, one Rivet module in a Luau game | 1,134, and 336 standing in for its other modules | 1,247 |
 | [wth-activation](wth-activation/README.md) | Welcome To Hell's activation: how a tower's parts switch on, on a client | 149, and 22 for the game's side | 174, with its Attribute class, Trove and t |
 
 Lines are lines of code, without blanks and comments, without each port's `main.rivet`, which drives it.
