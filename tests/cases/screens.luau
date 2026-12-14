@@ -3,9 +3,12 @@
 --!optimize 2
 -- Written by Rivet from screens.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+local function rivet_past_end(list: { any }, i: number, ...): never
+	error(`no place {i} in a list of {#list}`, 2)
+end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1048 16 1049 19 1050 20 1051 21 1052 22 1054 24 1055 22 1056 28 1057 29 1058 30 1059 31 1062 32 1072 33 1081 34 1083 35 1092 36 1095 37 1109 31 1110 41 1112 43 1113 44 1116 43 1123 47 1124 48 1127 47 1131 51 1132 52 1136 53 1138 54 1142 51 1146 99 1147 100 1149 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1164 16 1165 19 1166 20 1167 21 1168 22 1170 24 1171 22 1172 28 1173 29 1174 30 1175 31 1178 32 1188 33 1197 34 1199 35 1208 36 1211 37 1225 31 1226 41 1228 51 1229 52 1232 53 1235 54 1247 55 1249 56 1264 52 1265 61 1266 62 1269 61 1277 65 1278 66 1281 65 1289 69 1290 70 1293 69 1297 73 1298 74 1301 73 1308 77 1309 78 1312 77 1316 81 1317 82 1321 83 1323 84 1327 81 1331 129 1332 130 1334 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -287,9 +290,45 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 local rivet_row: (any, () -> ()) -> () = nil :: any
-local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+local rivet_making: any = nil
+local rivet_patches: { [() -> ()]: (any, string) -> boolean } = {}
+local function rivet_field(instance: Instance, property: string, value: (any) -> any, item: any, ...: string)
+	(instance :: any)[property] = value(item)
+	local r = rivet_making
+	if r ~= nil then
+		for i = 1, select("#", ...) do
+			local field = select(i, ...)
+			local list = r.fields[field]
+			if list == nil then
+				list = {}
+				r.fields[field] = list
+			end
+			table.insert(list, instance)
+			table.insert(list, property)
+			table.insert(list, value)
+		end
+	end
+end
+local function rivet_show_item(item: any, field: string, ...: RivetSet)
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] then
+				local patch = rivet_patches[show]
+				if patch == nil or not patch(item, field) then
+					show()
+				end
+			end
+		end
+	end
+end
+local function rivet_rows(owner: Instance, body: () -> (), fields: { [string]: boolean }?, ...: RivetSet)
 	local sets = { ... }
 	local rows = {}
+	-- Each item's row, or false when the item has two.
+	local by_item = {}
 	local function clear(r)
 		for _, stop in r.inner do
 			stop()
@@ -303,26 +342,32 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		for _, child in owner:GetChildren() do
 			known[child] = true
 		end
+		table.clear(by_item)
+		local function keep(r, item)
+			r.live = item
+			by_item[item] = if by_item[item] == nil then r else false
+			table.insert(new, r)
+		end
 		local function row(item: any, make: () -> ())
 			local at = #new + 1
 			local r = old[at]
 			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
 				taken[at] = true
-				table.insert(new, r)
+				keep(r, item)
 				return
 			end
 			for i, r in old do
 				if not taken[i] and rivet_same(r.item, item) then
 					taken[i] = true
-					table.insert(new, r)
+					keep(r, item)
 					return
 				end
 			end
-			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
-			local outer = rivet_scope
-			rivet_scope = r.inner
+			r = { item = rivet_copy(item, 0), made = {}, inner = {}, fields = {} }
+			local outer, making = rivet_scope, rivet_making
+			rivet_scope, rivet_making = r.inner, r
 			local ok, err = pcall(make)
-			rivet_scope = outer
+			rivet_scope, rivet_making = outer, making
 			if not ok then
 				error(err, 0)
 			end
@@ -332,7 +377,7 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 					table.insert(r.made, child)
 				end
 			end
-			table.insert(new, r)
+			keep(r, item)
 		end
 		local outer = rivet_row
 		rivet_row = row
@@ -348,15 +393,36 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 			error(err, 0)
 		end
 	end
+	-- One item's field changed: its row's properties that read it are set
+	-- again. Anything else runs the whole list.
+	local function patch(item: any, field: string): boolean
+		local r = by_item[item]
+		if not r or not (fields :: any)[field] then
+			return false
+		end
+		r.item[field] = rivet_copy(item[field], 1)
+		local list = r.fields[field]
+		if list ~= nil then
+			for i = 1, #list, 3 do
+				list[i][list[i + 1]] = list[i + 2](item)
+			end
+		end
+		return true
+	end
 	local function stop()
 		rivet_leave(sets, run)
+		rivet_patches[run] = nil
 		for _, r in rows do
 			clear(r)
 		end
 		table.clear(rows)
+		table.clear(by_item)
 	end
 	run()
 	rivet_join(sets, run)
+	if fields ~= nil then
+		rivet_patches[run] = patch
+	end
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -366,9 +432,19 @@ local rivet_shows = {
 	rivet_set(), -- round
 	rivet_set(), -- names
 	rivet_set(), -- open
+	rivet_set(), -- wares
 }
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
+local remote_reprice = Instance.new("RemoteEvent")
+remote_reprice.Name = "reprice"
+remote_reprice.Parent = rivet_remotes
+local remote_restock = Instance.new("RemoteEvent")
+remote_restock.Name = "restock"
+remote_restock.Parent = rivet_remotes
+local remote_reload = Instance.new("RemoteEvent")
+remote_reload.Name = "reload"
+remote_reload.Parent = rivet_remotes
 local remote_add = Instance.new("RemoteEvent")
 remote_add.Name = "add"
 remote_add.Parent = rivet_remotes
@@ -470,6 +546,46 @@ do
 			end
 		end
 		return nil, at
+	end
+	function rivet_unpack.reprice(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		local len, at = buffer.len(b), 0
+		local a1
+		a1, at = readint(b, at, len)
+		if a1 == nil then
+			return false
+		end
+		local a2
+		a2, at = readint(b, at, len)
+		if a2 == nil then
+			return false
+		end
+		if at ~= len then
+			return false
+		end
+		return true, a1, a2
+	end
+	function rivet_unpack.restock(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		local len, at = buffer.len(b), 0
+		local a1
+		a1, at = readint(b, at, len)
+		if a1 == nil then
+			return false
+		end
+		local a2
+		a2, at = readint(b, at, len)
+		if a2 == nil then
+			return false
+		end
+		if at ~= len then
+			return false
+		end
+		return true, a1, a2
 	end
 	function rivet_pack.show_board(a1)
 		local at = 0
@@ -1101,7 +1217,7 @@ do
 					end)
 				end
 			end
-			rivet_rows(sign, _8, rivet_shows[2])
+			rivet_rows(sign, _8, nil, rivet_shows[2])
 		end
 	end
 	rivet_remake(sign, _5, rivet_shows[3])
@@ -1109,6 +1225,75 @@ end
 sign.Parent = workspace
 round += 1
 rivet_show(rivet_shows[1])
+local wares: {any} = {{name = "hat", price = 5, stock = 2}, {name = "cap", price = 3, stock = 1}}
+local stall = Instance.new("Folder")
+stall.Name = "Stall"
+do
+	@native local function _10()
+		for _, ware: {any} in wares do
+			rivet_row(ware, function()
+				do
+					local _11 = Instance.new("StringValue")
+					local function _12(ware: {any})
+						return ware.name
+					end
+					rivet_field(_11, "Name", _12, ware, "name")
+					local function _13(ware: {any})
+						return `{ware.name}: {ware.price}`
+					end
+					rivet_field(_11, "Value", _13, ware, "name", "price")
+					_11.Parent = stall
+				end
+				do
+					if ware.stock == 0 then
+						do
+							local _14 = Instance.new("BoolValue")
+							local function _15(ware: {any})
+								return `{ware.name} sold out`
+							end
+							rivet_field(_14, "Name", _15, ware, "name")
+							_14.Parent = stall
+						end
+					end
+				end
+			end)
+		end
+	end
+	rivet_rows(stall, _10, { name = true, price = true }, rivet_shows[4])
+end
+stall.Parent = workspace
+local function reprice(player, i: number, price: number)
+	(wares[i] or rivet_past_end(wares, i)).price = price
+	rivet_show_item(wares[i], "price", rivet_shows[4])
+end
+remote_reprice.OnServerEvent:Connect(rivet_thread("remote `reprice`", function(player, ...)
+	local rivet_ok, i, price = rivet_unpack.reprice(...)
+	if not rivet_ok then
+		return
+	end
+	rivet_heard(player, "reprice", "vv", i, price)
+	reprice(player, i, price)
+end, true))
+local function restock(player, i: number, stock: number)
+	(wares[i] or rivet_past_end(wares, i)).stock = stock
+	rivet_show(rivet_shows[4])
+end
+remote_restock.OnServerEvent:Connect(rivet_thread("remote `restock`", function(player, ...)
+	local rivet_ok, i, stock = rivet_unpack.restock(...)
+	if not rivet_ok then
+		return
+	end
+	rivet_heard(player, "restock", "vv", i, stock)
+	restock(player, i, stock)
+end, true))
+local function reload(player)
+	wares = {{name = "hat", price = (wares[1] or rivet_past_end(wares, 1)).price, stock = 2}, {name = "cap", price = 3, stock = 1}}
+	rivet_show(rivet_shows[4])
+end
+remote_reload.OnServerEvent:Connect(rivet_thread("remote `reload`", function(player)
+	rivet_heard(player, "reload", "")
+	reload(player)
+end, true))
 local function add(player, name: string)
 	table.insert(names, name)
 	rivet_show(rivet_shows[2])
@@ -1143,7 +1328,7 @@ remote_earn.OnServerEvent:Connect(rivet_thread("remote `earn`", function(player)
 	rivet_heard(player, "earn", "")
 	earn(player)
 end, true))
-Players.PlayerAdded:Connect(rivet_thread("`on` at screens.rivet:99", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at screens.rivet:129", function(player)
 	remote_show_board:FireClient(player, rivet_pack.show_board({{name = player.Name, made = 0}}))
 end, true))
 rivet_saved_start({Progress})

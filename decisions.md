@@ -1742,6 +1742,18 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     a loop reading key and value is 5.0 per 1,000 lines (research/forms/counts.md), and two of the six real files met it. Luau iterates a table as Lua 5.1's `next` does, and Lua 5.1's manual says "The behavior of `next` is undefined if, during the traversal, you assign any value to a non-existent field in the table" (lua.org/manual/5.1, `next`, read 2026-12-14); Luau's iteration RFC adds only that the order is unspecified. So Rivet's loop goes over the map as it was when it began. That is Luau's own loop when nothing in it may set or remove a key of a map of that type (the effects pass), and `table.clone` of it when something may, so a loop that counts pays nothing and a loop that changes the map can't skip or repeat. The names are a pair, `(key, value)`, `_` for either; `for x in map` is an error that writes the pair. No set order, as in Luau. event-emitter.rivet loses its `.clone()`.
   undo:    easy: check.rs for_map; luau.rs TStmt::Each with a key
 
+2026-12-14  A change to one item's field sets only the properties of its row that read it
+  before:  set_price: (items[i] or rivet_past_end(items, i)).price = price
+                      rivet_show(rivet_shows[1])        -- walks all 50 rows, compares each item, makes the changed row again
+  after:   row:       local function _6(item: {any})
+                          return `{item.price} coins`
+                      end
+                      rivet_field(_5, "Text", _6, item, "price")
+           set_price: (items[i] or rivet_past_end(items, i)).price = price
+                      rivet_show_item(items[i], "price", rivet_shows[1])   -- sets that one label; the row stays
+  why:     step 12, the screens' price job (research/screens.md, "Rivet's own screens"): 74 µs on Roblox against 2.6 by hand, since every change to `items` walked the list. The compiler sees which fields of the item a row reads and where. A field read only in the row's own properties (not in an `if`'s head, a `for`, a handler, a function value or a function call given the item whole) can be set again by itself, so those properties are recorded per row and `list[i].field = v` hands the changed item to the rows. Everything else still runs the whole list, as before: a field read elsewhere, an item replaced, added or removed, a change through anything but a named list and a name or number for the index. A list made again with equal items keeps its rows, and the next field change reaches them. On Roblox, one Luau execution task each, three runs: 6.9, 5.9, 5.6 µs a price change against 3.9, 4.7, 3.4 by hand (it was 74); building the shop 1.3 to 1.4 times by hand, as before. `tests/roblox/run.py screens` checks the label is the same Instance after the change, and that a field read in an `if` makes the row again. Rivet code doesn't change.
+  undo:    medium: follow.rs RowReads and one_item, luau.rs RowField and ShowItem, runtime.rs rows(fields)
+
 2026-12-14  `@latest` sends a client remote unreliably, and the newest call still arrives
   before:  client remote fn show_round(round: RoundView) { view = round }
            -- Luau, the server: a RemoteEvent, four calls a second, each kept and sent in order
