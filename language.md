@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 9 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 10 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -52,6 +52,8 @@ let greeting = "{label} has {coins * 2} coins, \{literally}"
 
 From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
+An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one.
+
 ```rivet
 let share = -(coins + 2) * 3 / 4
 let floor = 7 // 2
@@ -59,6 +61,9 @@ let left = 7 % 2
 let cube = 2 ^ 3
 let full = "Ana" + " " + "Bo"
 let near = coins <= 50 and score != 0 or not yes
+let each = coins // 3
+let price: int = math.round(coins * 1.5)
+let most: int = math.max(coins, 10)
 ```
 
 `print` shows one number, string or bool. `error` stops with a message.
@@ -99,6 +104,42 @@ fn sign(x: number) -> int {
     if x == 0 { 0 } else { 1 }
 }
 let doubled = add(2, 3) * 2
+```
+
+A function value is written `|x| ...`, and its type `fn(T) -> U`. A function given a name can be passed as one.
+
+```rivet
+fn sum_of(items: [int], value: fn(int) -> int) -> int {
+    var sum = 0
+    for item in items {
+        sum += value(item)
+    }
+    sum
+}
+let tripled = sum_of([1, 2], |n| n * 3)
+let summed = sum_of([1, 2], sign)
+```
+
+A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, nothing more.
+
+```rivet
+fn best[T](items: [T], score: fn(T) -> number) -> T? {
+    var top: T? = nil
+    var high = 0.0
+    for item in items {
+        if top == nil or score(item) > high {
+            top = item
+            high = score(item)
+        }
+    }
+    top
+}
+let biggest = best([3, 9, 4], |n| n) ?? 0
+let longest = best(["a", "abc"], |s| string.len(s)) ?? ""
+fn none[T]() -> [T] {
+    []
+}
+let nothing: [string] = none()
 ```
 
 ### Control flow
@@ -289,6 +330,15 @@ on Players.PlayerAdded |player| {
 A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
 
 `spawn` runs its block at once, on its own thread, so the lines after it go on while it waits.
+
+A stop in a handler, a timer, a `spawn` block or a remote is shown on Roblox with the Rivet lines it passed through and where the thread started:
+
+```text
+rules.rivet:129: an int // by 0
+  at rules.rivet:129, in share
+  at market.rivet:27, in share_chest
+  in the `spawn` at market.rivet:73
+```
 
 `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
 

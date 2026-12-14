@@ -47,6 +47,10 @@ pub enum Ty {
     /// `Result[T, E]`: a value, or what went wrong. In Luau an `Ok` is its
     /// value itself and an `Err` a table `{rivet_err, e}`.
     Result(TypeId, TypeId),
+    /// A generic function's type parameter, `T` in `fn first[T](...)`, by
+    /// its index in `Types::param_names`. Inside the function it is a type
+    /// of its own; each call puts a type in its place.
+    Param(u32),
 }
 
 pub struct Types {
@@ -56,6 +60,8 @@ pub struct Types {
     pub struct_names: Vec<String>,
     /// Rivet enum names, for messages.
     pub enum_names: Vec<String>,
+    /// Type parameters' names, for messages.
+    pub param_names: Vec<String>,
 }
 
 pub const ERROR: TypeId = 0;
@@ -75,6 +81,7 @@ impl Default for Types {
             ids: HashMap::new(),
             struct_names: Vec::new(),
             enum_names: Vec::new(),
+            param_names: Vec::new(),
         };
         for ty in [
             Ty::Error,
@@ -146,6 +153,13 @@ impl Types {
             (_, Ty::Optional(b)) => self.fits(from, *b),
             (Ty::Class(a), Ty::Class(b)) => api().is_a(*a as usize, *b as usize),
             (Ty::List(a), Ty::List(b)) => a == b,
+            // A function fits where one is wanted that it can stand for: it
+            // takes at least what is given and gives back what is wanted.
+            (Ty::Fn(ap, ar), Ty::Fn(bp, br)) => {
+                ap.len() == bp.len()
+                    && (*br == UNIT || self.fits(*ar, *br))
+                    && ap.iter().zip(bp).all(|(a, b)| self.fits(*b, *a))
+            }
             (Ty::Result(a, e), Ty::Result(b, f)) => self.fits(*a, *b) && self.fits(*e, *f),
             _ => false,
         }
@@ -213,6 +227,7 @@ impl Types {
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
+            Ty::Param(i) => self.param_names[*i as usize].clone(),
             Ty::Signal(ps) => format!(
                 "an event giving ({})",
                 ps.iter()
@@ -220,6 +235,125 @@ impl Types {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
+        }
+    }
+
+    /// A new type parameter, named `name`.
+    pub fn param(&mut self, name: &str) -> TypeId {
+        let i = self.param_names.len() as u32;
+        self.param_names.push(name.to_string());
+        self.add(Ty::Param(i))
+    }
+
+    /// Whether a type names a type parameter anywhere in it.
+    pub fn has_param(&self, id: TypeId) -> bool {
+        match self.get(id) {
+            Ty::Param(_) => true,
+            Ty::Optional(t) | Ty::List(t) => self.has_param(*t),
+            Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
+            Ty::Tuple(ts) | Ty::Signal(ts) => ts.iter().any(|t| self.has_param(*t)),
+            Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
+            _ => false,
+        }
+    }
+
+    /// The type with each type parameter `found` names put in its place;
+    /// the others stay as they are.
+    pub fn subst(&mut self, id: TypeId, found: &HashMap<TypeId, TypeId>) -> TypeId {
+        if found.is_empty() || !self.has_param(id) {
+            return id;
+        }
+        match self.get(id).clone() {
+            Ty::Param(_) => found.get(&id).copied().unwrap_or(id),
+            Ty::Optional(t) => {
+                let t = self.subst(t, found);
+                self.optional(t)
+            }
+            Ty::List(t) => {
+                let t = self.subst(t, found);
+                self.add(Ty::List(t))
+            }
+            Ty::Map(k, v) => {
+                let (k, v) = (self.subst(k, found), self.subst(v, found));
+                self.add(Ty::Map(k, v))
+            }
+            Ty::Result(t, e) => {
+                let (t, e) = (self.subst(t, found), self.subst(e, found));
+                self.add(Ty::Result(t, e))
+            }
+            Ty::Tuple(ts) => {
+                let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::Tuple(ts))
+            }
+            Ty::Signal(ts) => {
+                let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::Signal(ts))
+            }
+            Ty::Fn(ps, r) => {
+                let ps = ps.iter().map(|&t| self.subst(t, found)).collect();
+                let r = self.subst(r, found);
+                self.add(Ty::Fn(ps, r))
+            }
+            _ => id,
+        }
+    }
+
+    /// Learns the type parameters in `want` from a value of type `have`
+    /// given for it: `[T]` and `[int]` give `T = int`. A parameter met twice
+    /// takes the type both fit, so `T` from `1` and `2.5` is `number`. Gives
+    /// back the parameter and its two types when they fit no one type.
+    pub fn learn(
+        &mut self,
+        want: TypeId,
+        have: TypeId,
+        found: &mut HashMap<TypeId, TypeId>,
+    ) -> Result<(), (TypeId, TypeId, TypeId)> {
+        if !self.has_param(want) {
+            return Ok(());
+        }
+        match (self.get(want).clone(), self.get(have).clone()) {
+            (_, Ty::Error | Ty::Never | Ty::Any) => Ok(()),
+            (Ty::Param(_), Ty::Nil) => Ok(()),
+            (Ty::Param(_), _) => match found.get(&want).copied() {
+                None => {
+                    found.insert(want, have);
+                    Ok(())
+                }
+                Some(before) => match self.join(before, have) {
+                    Some(both)
+                        if !matches!(self.get(both), Ty::Optional(_))
+                            || self.is_optional(before) =>
+                    {
+                        found.insert(want, both);
+                        Ok(())
+                    }
+                    _ => Err((want, before, have)),
+                },
+            },
+            (Ty::Optional(w), Ty::Optional(h)) => self.learn(w, h, found),
+            (Ty::Optional(w), Ty::Nil) => {
+                let _ = w;
+                Ok(())
+            }
+            (Ty::Optional(w), _) => self.learn(w, have, found),
+            (Ty::List(w), Ty::List(h)) => self.learn(w, h, found),
+            (Ty::Map(wk, wv), Ty::Map(hk, hv)) | (Ty::Result(wk, wv), Ty::Result(hk, hv)) => {
+                self.learn(wk, hk, found)?;
+                self.learn(wv, hv, found)
+            }
+            (Ty::Fn(wp, wr), Ty::Fn(hp, hr)) if wp.len() == hp.len() => {
+                for (w, h) in wp.iter().zip(&hp) {
+                    self.learn(*w, *h, found)?;
+                }
+                self.learn(wr, hr, found)
+            }
+            (Ty::Tuple(ws), Ty::Tuple(hs)) if ws.len() == hs.len() => {
+                for (w, h) in ws.iter().zip(&hs) {
+                    self.learn(*w, *h, found)?;
+                }
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
 

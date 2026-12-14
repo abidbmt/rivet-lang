@@ -1,0 +1,18 @@
+fn share(pot: int, people: int) -> int {
+    pot // people
+}
+fn left(pot: int, people: int) -> int {
+    pot % people
+}
+var coins = 100
+coins //= 3
+print(coins)
+let most: int = math.max(coins, 40)
+let least: int = math.min(coins, 40, 50)
+let gap: int = math.abs(least - most)
+let kept: int = math.clamp(coins, 0, 20)
+let near: int = math.round(2.5 * 3)
+print(most + least + gap + kept + near)
+print(share(10, 3) + left(10, 3))
+print(math.floor(7.5) + math.ceil(0.25))
+print(share(10, 0))

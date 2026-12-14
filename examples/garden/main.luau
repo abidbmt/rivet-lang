@@ -4,6 +4,72 @@ local Players = game:GetService("Players")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+local rivet_thread
+do
+	local map, files, shift = "1 0 549 12 550 13 551 14 552 13 553 15 554 13 555 16 556 13 557 12 558 21 559 22 560 23 561 22 562 24 563 22 564 25 565 22 566 21 567 29 568 30 569 31 570 30 571 32 572 30 573 33 574 30 575 29 576 37 577 38 578 39 579 38 580 40 581 38 582 41 583 38 584 37 585 45 586 46 587 47 588 46 589 48 590 46 591 49 592 46 593 45 594 71 596 72 597 73 598 74 599 75 600 76 601 77 602 78 603 71 604 80 606 81 607 82 608 83 609 84 610 80 611 87 612 88 613 89 614 88 615 99 616 100 617 102 618 103 619 102 620 108 621 109 625 110 626 111 627 112 628 113 629 114 631 117 632 118 633 119 634 120 635 121 636 122 637 123 638 124 639 126 640 127 642 131 643 132 645 133 646 134 647 135 649 139 650 141 654 142 658 143 659 144 661 145 662 146 664 148 670 149 672 150 673 151 674 152 675 153 677 155 678 156 679 157 682 160 683 161 685 162 686 163 687 164 689 166 690 167 691 168 692 169 693 170 695 140 704 173 705 174 707 175 708 176 709 177 711 179 725 180 730 181 731 182 732 183 733 184 734 186 735 187 738 189 742 190 749 191 750 192 752 195 753 196 757 197 758 198 760 195 766 201 767 203 771 204 773 205 775 206 776 207 778 209 779 210 782 211 784 202 790 214 791 216 795 217 799 218 800 219 802 215 808 223 809 224 810 225 811 226 812 227 816 228 820 229 821 230 826 257 827 258 828 259 829 260 831 262 832 263 845 264 846 265 847 266 848 267 849 268 850 269 851 270 852 271 853 272 854 274 855 275 856 276 857 277 859 279 862 280 868 281 870 282 872 284 874 287 875 288 879 289 880 290 881 291 883 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
+local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tap = Instance.new("RemoteEvent")
@@ -595,7 +661,12 @@ local function tap(player, at)
 		remote_say:FireClient(player, "Click on your own plot")
 		return
 	end
-	local spot = Vector3.new(math.round(offset_X), 0, math.round(offset.Z))
+	local _3 = math.round(offset_X)
+	if _3 * 0 ~= 0 then rivet_whole("math.round") end
+	local _4 = _3
+	local _5 = math.round(offset.Z)
+	if _5 * 0 ~= 0 then rivet_whole("math.round") end
+	local spot = Vector3.new(_4, 0, _5)
 	local garden_plants = garden.plants
 	for _, plant in garden_plants do
 		local gap = vector.magnitude(plant.spot - spot)
@@ -621,7 +692,7 @@ local function tap(player, at)
 	show_plant(plot, plant)
 	tell(player, garden)
 end
-remote_tap.OnServerEvent:Connect(function(player, at)
+remote_tap.OnServerEvent:Connect(rivet_thread("remote `tap`", function(player, at)
 	if not remote_tap_limit(player) then
 		return
 	end
@@ -629,7 +700,7 @@ remote_tap.OnServerEvent:Connect(function(player, at)
 		return
 	end
 	tap(player, at)
-end)
+end))
 function harvest(player, garden, plot, plant)
 	local plant_seed = plant.seed
 	local left = grow_time(plant_seed) - (os.time() - plant.planted)
@@ -638,17 +709,17 @@ function harvest(player, garden, plot, plant)
 		return
 	end
 	do
-		local _3 = garden.plants
-		local _4 = 0
-		for _5 = 1, #_3 do
-			local p = _3[_5]
+		local _6 = garden.plants
+		local _7 = 0
+		for _8 = 1, #_6 do
+			local p = _6[_8]
 			if p ~= plant then
-				_4 += 1
-				_3[_4] = p
+				_7 += 1
+				_6[_7] = p
 			end
 		end
-		for _5 = #_3, _4 + 1, -1 do
-			_3[_5] = nil
+		for _8 = #_6, _7 + 1, -1 do
+			_6[_8] = nil
 		end
 	end
 	local plot_shown = plot.shown
@@ -686,12 +757,12 @@ local function pick(player, seed)
 	garden.chosen = seed
 	tell(player, garden)
 end
-remote_pick.OnServerEvent:Connect(function(player, seed)
+remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player, seed)
 	if not (seed == "Carrot" or seed == "Pumpkin" or seed == "Sunflower") then
 		return
 	end
 	pick(player, seed)
-end)
+end))
 local function buy(player)
 	local garden = Garden.saves[player]
 	if garden == nil then
@@ -710,12 +781,12 @@ local function buy(player)
 	garden_seeds___[garden_chosen_] = (garden_seeds___[garden_chosen_] or 0) + 1
 	tell(player, garden)
 end
-remote_buy.OnServerEvent:Connect(function(player)
+remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player)
 	if not remote_buy_limit(player) then
 		return
 	end
 	buy(player)
-end)
+end))
 local function paint(player)
 	local garden = Garden.saves[player]
 	if garden == nil then
@@ -728,13 +799,13 @@ local function paint(player)
 	garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
 	plot.ground.Color = garden.color
 end
-remote_paint.OnServerEvent:Connect(function(player)
+remote_paint.OnServerEvent:Connect(rivet_thread("remote `paint`", function(player)
 	if not remote_paint_limit(player) then
 		return
 	end
 	paint(player)
-end)
-task.spawn(function()
+end))
+task.spawn(rivet_thread("`spawn` at main.rivet:223", function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
@@ -751,24 +822,24 @@ task.spawn(function()
 			end
 		end
 	end
-end)
-Garden.loaded:Connect(function(player, garden)
+end))
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:257", function(player, garden)
 	if #free == 0 then
 		remote_say:FireClient(player, "Every plot is taken: your garden waits for you")
 		return
 	end
 	local slot = free[1] or rivet_past_end(free, 1)
 	do
-		local _6 = 0
-		for _7 = 1, #free do
-			local s = free[_7]
+		local _9 = 0
+		for _10 = 1, #free do
+			local s = free[_10]
 			if s ~= slot then
-				_6 += 1
-				free[_6] = s
+				_9 += 1
+				free[_9] = s
 			end
 		end
-		for _7 = #free, _6 + 1, -1 do
-			free[_7] = nil
+		for _10 = #free, _9 + 1, -1 do
+			free[_10] = nil
 		end
 	end
 	local center = slot_center(slot)
@@ -789,18 +860,18 @@ Garden.loaded:Connect(function(player, garden)
 	stats.Name = "leaderstats"
 	stats.Parent = player
 	do
-		local _8 = Instance.new("IntValue")
-		_8.Name = "Harvested"
-		_8.Value = garden.harvested
-		_8.Parent = stats
+		local _11 = Instance.new("IntValue")
+		_11.Name = "Harvested"
+		_11.Value = garden.harvested
+		_11.Parent = stats
 	end
 	local character = player.Character
 	if character ~= nil then
 		character:PivotTo(CFrame.new(center + Vector3.new(0, 4, 21)))
 	end
 	tell(player, garden)
-end)
-Players.PlayerRemoving:Connect(function(player)
+end))
+Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:287", function(player)
 	local plot = plots[player]
 	if plot == nil then
 		return
@@ -808,6 +879,6 @@ Players.PlayerRemoving:Connect(function(player)
 	plot.ground:Destroy()
 	plots[player] = nil
 	table.insert(free, plot.slot)
-end)
+end))
 rivet_saved_start({Garden})
 return nil

@@ -1,0 +1,65 @@
+struct Catch {
+    kind: string
+    weight: number
+}
+
+fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
+    var total = 0.0
+    for item in items {
+        total += chance(item)
+    }
+    var left = roll * total
+    for item in items {
+        left -= chance(item)
+        if left < 0 {
+            return item
+        }
+    }
+    nil
+}
+
+fn best[T](items: [T], score: fn(T) -> number) -> T? {
+    var top: T? = nil
+    var high = 0.0
+    for item in items {
+        let s = score(item)
+        if top == nil or s > high {
+            top = item
+            high = s
+        }
+    }
+    top
+}
+
+fn total[T](items: [T], value: fn(T) -> int) -> int {
+    var sum = 0
+    for item in items {
+        sum += value(item)
+    }
+    sum
+}
+
+fn pair[T](a: T, b: T) -> [T] {
+    [a, b]
+}
+
+fn none[T]() -> [T] {
+    []
+}
+
+fn weight_of(c: Catch) -> number {
+    c.weight
+}
+
+let bucket = [Catch(kind: "cod", weight: 2.5), Catch(kind: "eel", weight: 4), Catch(kind: "pike", weight: 3)]
+print(best(bucket, weight_of)?.kind ?? "empty")
+print(best(none(), weight_of)?.kind ?? "empty")
+print(total(bucket, |c| math.round(c.weight * 10)))
+print(pick(["common", "rare"], |k| if k == "rare" { 1 } else { 9 }, 0.95) ?? "none")
+print(pick([1, 2, 3], |n| n, 0.5) ?? 0)
+let mixed = pair(1, 2.5)
+print(mixed[2])
+let names: [string] = none()
+print(names.len())
+let heavy = best(bucket, |c| -c.weight)
+print(heavy?.kind ?? "empty")

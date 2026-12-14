@@ -1,0 +1,9 @@
+33
+108
+4
+8
+whole.rivet:2: an int // by 0
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_nonzero
+whole.rivet:2

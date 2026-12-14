@@ -1,0 +1,4 @@
+let a = 7 // 0
+let b = 7 % 0
+let c: int = math.max(1, 2.5)
+let d: int = 7 / 2

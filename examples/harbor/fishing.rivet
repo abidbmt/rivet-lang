@@ -1,0 +1,108 @@
+use rules.{fishes, Fish, Catch, CAST_REACH, in_water, chance, weigh, worth, fish_name, bucket_size, bite_wait, bite_window, pick}
+use look.{FLOAT, BITE, fish_color}
+use angler.{Angler, tell}
+use market.{last_cast}
+
+struct Line {
+    float: Part
+    biting: bool
+}
+
+var lines: [Player: Line] = [:]
+
+-- One button for the whole of fishing: cast when no line is out, reel when one is.
+@limit(per_second: 4)
+pub server remote fn cast(player: Player, at: Vector3) {
+    let angler = Angler.of(player) ?? return
+    if let line = lines[player] {
+        reel(player, angler, line)
+        return
+    }
+    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return
+    if not in_water(at) {
+        tell(player, "Click the sea to cast")
+        return
+    }
+    if (at - root.Position).Magnitude > CAST_REACH {
+        tell(player, "That is too far to cast: walk out along the pier")
+        return
+    }
+    if angler.bucket.len() >= bucket_size(angler.rod) {
+        tell(player, "Your bucket is full: sell at the market stall")
+        return
+    }
+    last_cast[player] = os.clock()
+    let spot = Vector3(at.X, 0.7, at.Z)
+    let float = Part(
+        Name: "Float",
+        Shape: .Ball,
+        Size: Vector3(0.9, 0.9, 0.9),
+        CFrame: CFrame(spot),
+        Color: FLOAT,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    let line = Line(float: float, biting: false)
+    lines[player] = line
+    let rod = angler.rod
+    spawn until float {
+        await task.wait(bite_wait(rod, math.random()))
+        line.biting = true
+        float.Color = BITE
+        float.CFrame = CFrame(spot - Vector3(0, 0.35, 0))
+        await task.wait(bite_window(rod))
+        tell(player, "It got away. Click as soon as the float dips")
+        end_line(player)
+    }
+}
+
+fn end_line(player: Player) {
+    let line = lines[player] ?? return
+    lines.remove(player)
+    line.float.Destroy()
+}
+
+fn reel(player: Player, angler: Angler, line: Line) {
+    end_line(player)
+    if not line.biting {
+        tell(player, "Too soon: wait for the float to dip")
+        return
+    }
+    let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
+    let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
+    angler.bucket.push(caught)
+    angler.caught[fish] = (angler.caught[fish] ?? 0) + 1
+    angler.landed += 1
+    let record = angler.record
+    if record == nil or worth(caught, 100) > worth(record ?? caught, 100) {
+        angler.record = caught
+    }
+    tell(player, "A {caught.weight} kg {fish_name(fish)}!")
+    splash(line.float.Position, fish)
+}
+
+fn splash(at: Vector3, fish: Fish) {
+    let drop = Part(
+        Name: "Splash",
+        Shape: .Ball,
+        Size: Vector3(2.4, 2.4, 2.4),
+        CFrame: CFrame(at + Vector3(0, 0.6, 0)),
+        Color: fish_color(fish),
+        Material: .Neon,
+        Transparency: 0.35,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    after(0.6) {
+        drop.Destroy()
+    }
+}
+
+on Players.PlayerRemoving |player| {
+    end_line(player)
+}

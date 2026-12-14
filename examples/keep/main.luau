@@ -5,6 +5,69 @@ local Players = game:GetService("Players")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+local rivet_thread
+do
+	local map, files, shift = "1 0 764 1 765 2 766 3 767 4 768 5 769 6 770 7 771 8 772 9 773 12 774 13 775 12 776 23 777 24 778 25 779 26 780 27 781 28 782 29 783 30 784 31 785 32 786 33 787 34 788 36 789 37 792 49 793 50 794 49 795 53 796 54 797 55 798 54 799 56 800 54 801 57 802 54 803 53 804 61 805 62 806 63 807 62 808 64 809 62 810 65 811 62 812 61 813 69 814 70 815 69 816 73 817 74 818 73 819 77 820 78 821 77 822 81 823 82 824 81 825 86 826 87 828 88 829 87 830 89 831 87 832 90 833 87 834 92 835 93 837 95 838 93 839 106 840 107 841 106 842 124 843 126 847 127 848 128 849 129 851 130 852 131 854 133 856 134 858 135 860 125 869 138 870 139 873 140 882 141 892 139 894 154 895 155 896 156 897 155 898 157 899 155 900 158 901 155 902 159 903 155 904 154 905 164 906 165 907 166 908 165 909 167 910 165 911 168 912 165 913 169 914 165 915 164 916 173 917 174 918 175 919 174 920 176 921 174 922 177 923 174 924 178 925 174 926 173 927 182 928 183 929 184 930 183 931 185 932 183 933 186 934 183 935 187 936 183 937 182 938 191 939 192 940 193 941 192 942 194 943 192 944 195 945 192 946 196 947 192 948 191 949 200 950 201 951 202 952 201 953 203 954 201 955 204 956 201 957 205 958 201 959 200 960 209 961 210 962 211 963 210 964 212 965 210 966 213 967 210 968 214 969 210 970 209 971 220 972 242 973 243 974 244 975 246 976 247 977 248 978 249 979 250 980 251 981 252 982 253 983 254 984 255 985 256 986 258 987 259 1000 249 1001 261 1003 264 1004 265 1006 266 1008 268 1009 269 1010 270 1012 272 1013 273 1017 274 1018 275 1020 276 1022 277 1024 278 1025 279 1027 281 1030 285 1031 286 1032 287 1034 289 1036 293 1037 294 1038 295 1039 296 1040 297 1042 299 1044 300 1045 301 1046 302 1047 303 1050 305 1051 306 1053 307 1054 308 1059 312 1060 313 1061 314 1064 317 1078 333 1079 335 1080 336 1082 339 1083 340 1085 341 1087 343 1088 344 1089 345 1090 344 1091 348 1092 349 1096 350 1103 351 1104 352 1106 354 1107 352 1108 358 1109 359 1110 360 1111 361 1112 362 1113 363 1114 364 1115 365 1116 366 1117 367 1118 368 1119 370 1120 371 1123 385 1124 387 1128 388 1132 389 1133 390 1134 391 1135 392 1137 394 1138 395 1139 396 1140 397 1141 398 1142 399 1143 400 1146 403 1150 404 1151 405 1153 406 1155 408 1156 409 1157 410 1159 386 1168 414 1169 416 1173 417 1177 418 1178 419 1179 420 1180 421 1182 423 1183 424 1184 425 1185 426 1186 427 1187 428 1188 429 1192 415 1198 478 1199 479 1200 480 1201 482 1202 483 1203 482 1204 486 1205 487 1206 486 1207 491 1208 492 1209 493 1210 494 1212 496 1213 497 1214 498 1217 501 1218 502 1219 503 1222 506 1223 507 1225 509 1226 507 1227 512 1228 513 1229 514 1230 515 1232 517 1234 521 1235 522 1236 523 1237 524 1238 525 1240 527 1242 528 1243 529 1244 530 1245 531 1249 532 1252 533 1255 536 1256 537 1258 539 1259 537 1260 542 1261 543 1262 544 1263 545 1267 546 1268 547 1272 549 1273 550 1276 551 1278 552 1280 554 1283 557 1285 560 1286 561 1288 562 1289 563 1290 564 1291 565 1292 566 1293 567 1294 568 1295 569 1296 570 1297 571 1300 574 1301 575 1303 577 1304 578 1306 580 1307 581 1308 582 1311 585 1312 586 1313 587 1314 588 1316 591 1317 592 1318 593 1319 594 1320 595 1321 596 1323 598 1324 599 1325 600 1328 605 1329 607 1330 608 1331 609 1332 610 1333 611 1334 612 1335 613 1339 618 1340 619 1342 838 1343 839 1344 838 1345 843 1347 844 1348 845 1349 846 1350 847 1351 848 1352 849 1353 850 1354 843 1355 852 1356 853 1357 854 1358 855 1359 856 1360 857 1364 858 1365 859 1369 860 1370 862 1371 863 1381 864 1386 865 1388 866 1392 867 1393 868 1394 869 1395 870 1396 871 1397 872 1398 865 1401 864 1403 852 1404 876 1406 877 1407 878 1408 879 1409 880 1410 881 1411 882 1412 883 1413 876 1414 885 1416 886 1417 887 1418 888 1419 889 1420 885 1421 891 1422 892 1423 893 1424 894 1426 895 1427 896 1428 897 1429 898 1430 899 1431 900 1432 901 1433 894 1436 906 1437 907 1439 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 432, "screen.rivet", 620, "main.rivet", 833}, debug.info(1, "l") - 10
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_owned = setmetatable({}, { __mode = "k" })
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
@@ -722,9 +785,9 @@ local function flash(at, color_, size_)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.Parent = workspace
-	task.delay(0.2, function()
+	task.delay(0.2, rivet_thread("`after` at look.rivet:36", function()
 		part:Destroy()
-	end)
+	end))
 end
 local function powers()
 	return {"Bolt", "Nova", "Haste"}
@@ -794,7 +857,7 @@ local function buy(player, power)
 	rivet_dirty(Hero, hero)
 	remote_tell:FireClient(player, `{power_name(power)} {now + 1}: {power_says(power, now + 1)}`)
 end
-remote_buy.OnServerEvent:Connect(function(player, power)
+remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, power)
 	if not remote_buy_limit(player) then
 		return
 	end
@@ -802,8 +865,8 @@ remote_buy.OnServerEvent:Connect(function(player, power)
 		return
 	end
 	buy(player, power)
-end)
-Hero.loaded:Connect(function(player, hero)
+end))
+Hero.loaded:Connect(rivet_thread("`on` at hero.rivet:99", function(player, hero)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -827,7 +890,7 @@ Hero.loaded:Connect(function(player, hero)
 		end
 	end
 	folder.Parent = player
-end)
+end))
 local function kind_name(kind)
 	if kind == "Grunt" then
 		return "Grunt"
@@ -970,7 +1033,7 @@ local function clear_monsters()
 	end
 	table.clear(monsters)
 end
-RunService.Heartbeat:Connect(function(dt)
+RunService.Heartbeat:Connect(rivet_thread("`on` at monsters.rivet:150", function(dt)
 	local now = os.clock()
 	for _, monster in monsters do
 		if monster.health <= 0 then
@@ -1011,11 +1074,11 @@ RunService.Heartbeat:Connect(function(dt)
 			monsters[_7] = nil
 		end
 	end
-end)
+end))
 local ready = {}
-Players.PlayerRemoving:Connect(function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at powers.rivet:17", function(player)
 	ready[player] = nil
-end)
+end))
 local function ready_of(player)
 	local r = ready[player]
 	if r ~= nil then
@@ -1053,9 +1116,9 @@ local function beam(from, to)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.Parent = workspace
-	task.delay(0.12, function()
+	task.delay(0.12, rivet_thread("`after` at powers.rivet:52", function()
 		part:Destroy()
-	end)
+	end))
 end
 local function bolt(player, at)
 	local hero = Hero.saves[player]
@@ -1093,7 +1156,7 @@ local function bolt(player, at)
 	beam(hand, monster_position__)
 	hurt(monster, bolt_damage(level(hero, "Bolt")), player)
 end
-remote_bolt.OnServerEvent:Connect(function(player, at)
+remote_bolt.OnServerEvent:Connect(rivet_thread("remote `bolt`", function(player, at)
 	if not remote_bolt_limit(player) then
 		return
 	end
@@ -1101,7 +1164,7 @@ remote_bolt.OnServerEvent:Connect(function(player, at)
 		return
 	end
 	bolt(player, at)
-end)
+end))
 local function nova(player)
 	local hero = Hero.saves[player]
 	if hero == nil then
@@ -1126,12 +1189,12 @@ local function nova(player)
 		end
 	end
 end
-remote_nova.OnServerEvent:Connect(function(player)
+remote_nova.OnServerEvent:Connect(rivet_thread("remote `nova`", function(player)
 	if not remote_nova_limit(player) then
 		return
 	end
 	nova(player)
-end)
+end))
 local stage = "Waiting"
 local wave = 0
 local seconds = 0
@@ -1263,7 +1326,7 @@ local function run_rounds()
 	end
 end
 local sent = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
-task.spawn(function()
+task.spawn(rivet_thread("`spawn` at round.rivet:175", function()
 	while true do
 		task.wait(0.25)
 		local round = now_view()
@@ -1272,10 +1335,10 @@ task.spawn(function()
 			remote_show_round:FireAllClients(round)
 		end
 	end
-end)
-Players.PlayerAdded:Connect(function(player)
+end))
+Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:186", function(player)
 	remote_show_round:FireClient(player, now_view())
-end)
+end))
 local function heart_color(health)
 	return FROST:Lerp(RED, 1 - health / 400)
 end
@@ -1370,8 +1433,8 @@ for _, gate in GATES do
 		end
 	end
 end
-task.spawn(function()
+task.spawn(rivet_thread("`spawn` at main.rivet:73", function()
 	run_rounds()
-end)
+end))
 rivet_saved_start({Hero})
 return nil

@@ -1,0 +1,14 @@
+whole-errors.rivet:1:14: error: an int `//` by 0 has no answer
+  1 | let a = 7 // 0
+    |              ^
+   help: an int is always a whole number; `/` gives a number, and inf for 0
+whole-errors.rivet:2:13: error: an int `%` by 0 has no answer
+  2 | let b = 7 % 0
+    |             ^
+   help: an int is always a whole number; `/` gives a number, and inf for 0
+whole-errors.rivet:3:14: error: expected int, and this is number
+  3 | let c: int = math.max(1, 2.5)
+    |              ^^^^^^^^^^^^^^^^
+whole-errors.rivet:4:14: error: expected int, and this is number
+  4 | let d: int = 7 / 2
+    |              ^^^^^

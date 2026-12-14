@@ -1,0 +1,6 @@
+fn cell(at: number) -> int {
+    math.floor(at / 4 + 0.5) * 1000 + math.round(at)
+}
+print(cell(10))
+let far = 1 / 0
+print(cell(far))

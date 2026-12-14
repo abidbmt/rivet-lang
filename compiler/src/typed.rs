@@ -177,6 +177,9 @@ impl EnumDef {
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
+    /// A generic function's type parameters, `T` in `fn first[T]`: each a
+    /// `Ty::Param`. Luau has one function for every type put in their place.
+    pub generics: Vec<TypeId>,
     pub params: Vec<LocalId>,
     pub ret: TypeId,
     pub body: Block,

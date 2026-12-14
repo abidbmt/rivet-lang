@@ -1,6 +1,69 @@
 --!optimize 2
 -- Written by Rivet from screens.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+local rivet_thread
+do
+	local map, files, shift = "1 0 802 16 803 19 804 20 805 21 806 22 808 24 809 22 810 28 811 29 812 30 813 31 816 32 826 33 835 34 837 35 846 36 849 37 863 31 864 41 866 43 867 44 870 43 876 47 877 48 880 47 883 51 884 52 888 53 890 54 894 51 897 99 898 100 900 0", {"screens.rivet", 0}, debug.info(1, "l") - 6
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_owned = setmetatable({}, { __mode = "k" })
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
@@ -804,19 +867,19 @@ local function add(player, name)
 	table.insert(names, name)
 	rivet_show(rivet_shows[2])
 end
-remote_add.OnServerEvent:Connect(function(player, name)
+remote_add.OnServerEvent:Connect(rivet_thread("remote `add`", function(player, name)
 	if not (type(name) == "string") then
 		return
 	end
 	add(player, name)
-end)
+end))
 local function close(player)
 	open = false
 	rivet_show(rivet_shows[3])
 end
-remote_close.OnServerEvent:Connect(function(player)
+remote_close.OnServerEvent:Connect(rivet_thread("remote `close`", function(player)
 	close(player)
-end)
+end))
 local function earn(player)
 	local p = Progress.saves[player]
 	if p == nil then
@@ -828,11 +891,11 @@ local function earn(player)
 	p_owned["hat"] = (p_owned["hat"] or 0) + 1
 	rivet_dirty(Progress, p)
 end
-remote_earn.OnServerEvent:Connect(function(player)
+remote_earn.OnServerEvent:Connect(rivet_thread("remote `earn`", function(player)
 	earn(player)
-end)
-Players.PlayerAdded:Connect(function(player)
+end))
+Players.PlayerAdded:Connect(rivet_thread("`on` at screens.rivet:99", function(player)
 	remote_show_board:FireClient(player, {{name = player.Name, made = 0}})
-end)
+end))
 rivet_saved_start({Progress})
 return nil

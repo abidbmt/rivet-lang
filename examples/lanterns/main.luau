@@ -8,6 +8,69 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+local rivet_thread
+do
+	local map, files, shift = "1 0 760 37 761 38 762 39 763 40 765 42 766 43 768 45 769 46 771 48 772 49 774 51 775 49 776 54 777 55 778 56 779 55 780 57 781 55 782 58 783 55 784 59 785 55 786 54 787 63 788 64 789 65 790 64 791 66 792 64 793 67 794 64 795 68 796 64 797 63 798 72 799 73 800 74 801 73 802 75 803 73 804 76 805 73 806 77 807 73 808 72 809 82 810 83 811 84 812 83 813 85 814 83 815 86 816 83 817 82 818 91 819 92 820 93 822 95 823 96 825 98 826 99 827 98 828 102 829 103 830 104 831 103 832 105 833 103 834 102 835 109 836 110 837 111 839 113 840 111 841 116 842 117 843 118 844 117 845 119 846 117 847 116 848 123 849 124 850 123 851 137 852 138 853 139 854 140 855 139 856 148 857 149 858 150 859 151 860 150 861 241 862 243 866 244 874 246 876 247 878 248 880 249 883 251 886 242 895 255 896 256 899 257 908 258 918 256 920 263 921 264 922 265 923 266 924 267 925 268 926 269 927 270 928 272 929 273 930 274 931 273 932 275 933 273 934 276 935 273 936 277 937 273 938 272 939 285 940 287 941 288 942 289 943 290 946 291 956 292 967 293 978 290 979 295 980 296 982 298 983 299 986 303 987 304 988 305 997 306 998 307 999 308 1000 309 1001 310 1002 311 1003 312 1004 313 1005 314 1006 316 1007 317 1015 306 1017 322 1018 323 1019 324 1020 325 1021 326 1022 327 1023 328 1024 329 1025 330 1026 331 1027 333 1028 334 1036 323 1037 336 1038 337 1048 338 1052 339 1054 340 1055 341 1056 342 1057 343 1058 344 1062 366 1063 367 1064 368 1065 371 1066 372 1071 373 1074 372 1075 376 1076 377 1079 376 1080 380 1081 381 1084 382 1087 383 1090 387 1091 388 1092 389 1094 392 1095 394 1099 395 1100 396 1104 397 1105 396 1107 399 1108 400 1109 399 1111 403 1112 404 1114 405 1117 407 1118 408 1120 410 1130 411 1131 412 1134 413 1137 416 1138 417 1139 418 1141 419 1144 393 1153 424 1154 425 1155 426 1156 427 1157 428 1158 429 1159 430 1160 431 1161 432 1162 433 1163 434 1164 435 1165 437 1166 438 1171 439 1181 440 1192 438 1194 427 1195 443 1200 444 1201 445 1204 446 1205 447 1207 449 1208 450 1209 451 1210 452 1226 458 1227 459 1236 461 1237 462 1239 463 1241 464 1243 465 1246 467 1247 468 1249 469 1252 470 1256 473 1259 478 1260 479 1261 480 1262 481 1263 482 1264 483 1265 484 1267 486 1268 487 1271 490 1286 610 1287 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 13
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_err = table.freeze({})
 local function rivet_result_eq(a: any, b: any): boolean
 	local err = type(a) == "table" and a[1] == rivet_err
@@ -820,7 +883,7 @@ local function pick_hue(player, hue)
 		remote_tell:FireClient(player, buy_why(e, hue))
 	end
 end
-remote_pick_hue.OnServerEvent:Connect(function(player, hue)
+remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", function(player, hue)
 	if not remote_pick_hue_limit(player) then
 		return
 	end
@@ -828,8 +891,8 @@ remote_pick_hue.OnServerEvent:Connect(function(player, hue)
 		return
 	end
 	pick_hue(player, hue)
-end)
-Keeper.loaded:Connect(function(player, keeper)
+end))
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -853,7 +916,7 @@ Keeper.loaded:Connect(function(player, keeper)
 		end
 	end
 	folder.Parent = player
-end)
+end))
 local NIGHT = Color3.fromRGB(16, 20, 38)
 local PANEL = Color3.fromRGB(24, 26, 44)
 local GOLD = Color3.fromRGB(255, 196, 92)
@@ -971,7 +1034,7 @@ function spark(at, meadow)
 		end
 	end
 	mote.Parent = meadow
-	mote.Touched:Connect(function(hit)
+	mote.Touched:Connect(rivet_thread("`on` at meadow.rivet:57", function(hit)
 		local _14 = hit.Parent
 		if _14 ~= nil and not _14:IsA("Model") then _14 = nil end
 		local _13 = _14
@@ -990,11 +1053,11 @@ function spark(at, meadow)
 		rivet_dirty(Keeper, keeper)
 		mote.Transparency = 1
 		mote.CanTouch = false
-		task.delay(8, function()
+		task.delay(8, rivet_thread("`after` at meadow.rivet:63", function()
 			mote.Transparency = 0
 			mote.CanTouch = true
-		end)
-	end)
+		end))
+	end))
 end
 local sky = {}
 local last_release = {}
@@ -1014,7 +1077,7 @@ local function region_of(player)
 	if not _19 then return {rivet_err, tostring(_18)} end
 	return _18
 end
-Players.PlayerAdded:Connect(function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at lanterns.rivet:33", function(player)
 	local _20 = region_of(player)
 	if type(_20) ~= "table" then
 		local region = _20
@@ -1023,11 +1086,11 @@ Players.PlayerAdded:Connect(function(player)
 		local problem = _20[2]
 		print(`No region for {player.Name}: {problem}`)
 	end
-end)
-Players.PlayerRemoving:Connect(function(player)
+end))
+Players.PlayerRemoving:Connect(rivet_thread("`on` at lanterns.rivet:40", function(player)
 	regions[player] = nil
 	last_release[player] = nil
-end)
+end))
 local function release(player, text)
 	local keeper = Keeper.saves[player]
 	if keeper == nil then
@@ -1078,7 +1141,7 @@ local function release(player, text)
 		remote_tell:FireClient(player, "The wind took that wish before it could be read. Your sparks are back")
 	end
 end
-remote_release.OnServerEvent:Connect(function(player, text)
+remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(player, text)
 	if not remote_release_limit(player) then
 		return
 	end
@@ -1086,7 +1149,7 @@ remote_release.OnServerEvent:Connect(function(player, text)
 		return
 	end
 	release(player, text)
-end)
+end))
 function launch(owner, wish, hue, from)
 	local region = regions[owner] or ""
 	local signed = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
@@ -1138,9 +1201,9 @@ function launch(owner, wish, hue, from)
 	local detector = Instance.new("ClickDetector")
 	detector.MaxActivationDistance = 300
 	detector.Parent = part
-	detector.MouseClick:Connect(function(by)
+	detector.MouseClick:Connect(rivet_thread("`on` at lanterns.rivet:99", function(by)
 		light(lantern, by)
-	end)
+	end))
 	table.insert(sky, lantern)
 	if #sky > 40 then
 		(sky[1] or rivet_past_end(sky, 1)).part:Destroy()
@@ -1193,7 +1256,7 @@ function light(lantern, by)
 		remote_tell:FireClient(by, light_why(e))
 	end
 end
-RunService.Heartbeat:Connect(function(dt)
+RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function(dt)
 	local now = os.clock()
 	for _, lantern in sky do
 		local age = now - lantern.born
@@ -1219,7 +1282,7 @@ RunService.Heartbeat:Connect(function(dt)
 			_33[_35] = nil
 		end
 	end
-end)
+end))
 build_meadow()
 rivet_saved_start({Keeper})
 return nil

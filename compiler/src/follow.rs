@@ -669,6 +669,12 @@ fn change_keys(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<(Vec<S
     Some((with_chain(p, own, target), target))
 }
 
+/// A named function's parameter: what a call through it changes is counted
+/// at each call of the function, where the value given is written.
+fn is_fn_param(p: &Program, l: LocalId) -> bool {
+    p.fns.iter().any(|f| f.params.contains(&l))
+}
+
 fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
     if let Some((ks, _)) = change_keys(p, mk, e) {
         t.keys.extend(ks);
@@ -678,8 +684,16 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
             TExprKind::Fn(g) if p.fns[g as usize].remote == Remote::No => {
                 t.calls.insert(g);
             }
+            // A function given to a named function, `best(bucket, |c| c.weight)`:
+            // what it changes is counted where it is given, as a function
+            // value written there or a named function given by name.
+            TExprKind::Local(l) if is_fn_param(p, l) => {}
             _ => t.other = true,
         },
+        // A named function given as a value may be called by whoever gets it.
+        TExprKind::Fn(g) if p.fns[*g as usize].remote == Remote::No => {
+            t.calls.insert(*g);
+        }
         TExprKind::FireAll(..) => t.other = true,
         _ => {}
     }

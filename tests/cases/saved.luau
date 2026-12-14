@@ -1,5 +1,68 @@
 --!optimize 2
 -- Written by Rivet from saved.rivet at -O1. Edit the Rivet file, not this one.
+local rivet_thread
+do
+	local map, files, shift = "1 0 504 20 505 21 506 22 507 23 509 0", {"saved.rivet", 0}, debug.info(1, "l") - 5
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -438,10 +501,10 @@ end, {
 	{"best", {maybe = "number"}, nil},
 	{"color", "Color3", nil},
 }, false)
-Garden.loaded:Connect(function(player, garden)
+Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:20", function(player, garden)
 	table.insert(garden.plants, {seed = "Pumpkin", spot = Vector3.new(1, 2, 3), planted = 0, turned = CFrame.new(0, 0, 0)})
 	garden.gold += garden.seeds["Carrot"] or 0
 	print(player.Name)
-end)
+end))
 rivet_saved_start({Garden})
 return nil

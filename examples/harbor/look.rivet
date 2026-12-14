@@ -1,0 +1,35 @@
+use rules.{Fish}
+
+pub let PANEL = Color3.fromRGB(22, 30, 42)
+pub let LIGHT = Color3.fromRGB(238, 234, 222)
+pub let GOLD = Color3.fromRGB(246, 196, 84)
+pub let GREY = Color3.fromRGB(96, 100, 112)
+pub let SEA = Color3.fromRGB(36, 92, 128)
+pub let SAND = Color3.fromRGB(214, 190, 140)
+pub let WOOD = Color3.fromRGB(110, 80, 54)
+pub let AWNING = Color3.fromRGB(196, 72, 60)
+pub let FLOAT = Color3.fromRGB(240, 240, 240)
+pub let BITE = Color3.fromRGB(255, 70, 50)
+
+pub fn fish_color(fish: Fish) -> Color3 {
+    match fish {
+        Sardine => Color3.fromRGB(170, 190, 210)
+        Mackerel => Color3.fromRGB(80, 150, 140)
+        Cod => Color3.fromRGB(170, 150, 110)
+        Salmon => Color3.fromRGB(240, 130, 110)
+        Tuna => Color3.fromRGB(70, 90, 150)
+        Swordfish => Color3.fromRGB(120, 120, 200)
+        Moonfish => Color3.fromRGB(250, 240, 160)
+    }
+}
+
+-- 12345 as "12.3K".
+pub fn short(n: int) -> string {
+    if n >= 1_000_000 {
+        "{n // 100_000 / 10}M"
+    } else if n >= 10_000 {
+        "{n // 100 / 10}K"
+    } else {
+        "{n}"
+    }
+}

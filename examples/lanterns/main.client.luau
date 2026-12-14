@@ -1,6 +1,69 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+local rivet_thread
+do
+	local map, files, shift = "1 0 415 63 416 64 417 65 418 64 419 66 420 64 421 67 422 64 423 68 424 64 425 63 426 72 427 73 428 74 429 73 430 75 431 73 432 76 433 73 434 77 435 73 436 72 437 82 438 83 439 84 440 83 441 85 442 83 443 86 444 83 445 82 446 123 447 124 448 123 449 226 450 227 451 229 452 230 454 231 455 232 456 233 457 234 458 235 463 229 464 264 465 265 466 266 467 267 468 272 469 273 470 274 471 273 472 275 473 273 474 276 475 273 476 277 477 273 478 272 479 497 480 498 481 499 482 500 483 499 484 501 489 502 490 501 491 504 492 501 493 506 494 501 495 499 496 498 497 510 498 511 499 512 503 513 504 514 505 515 506 516 510 517 511 518 512 519 513 520 514 521 520 523 521 524 523 526 524 524 525 529 527 530 528 531 535 532 539 534 541 535 545 536 546 537 547 538 548 539 549 540 550 541 551 542 552 543 553 534 555 545 557 546 558 547 559 548 560 549 561 550 562 551 563 552 564 553 565 545 567 557 573 558 578 559 579 560 580 561 581 562 582 563 583 564 584 565 585 566 586 567 587 568 588 569 594 559 595 571 596 572 597 573 598 574 599 575 603 576 604 577 605 578 606 579 607 580 613 571 614 582 615 583 616 584 618 586 623 587 624 588 625 589 626 590 628 586 630 557 631 594 632 595 636 596 640 597 641 598 642 599 643 600 644 601 645 602 646 603 647 604 653 594 655 532 659 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 6
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_owned = setmetatable({}, { __mode = "k" })
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
@@ -390,14 +453,14 @@ local function tell(text)
 	rivet_show(rivet_shows[1])
 	notes += 1
 	local this_note = notes
-	task.delay(5, function()
+	task.delay(5, rivet_thread("`after` at keeper.rivet:19", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
 		end
-	end)
+	end))
 end
-remote_tell.OnClientEvent:Connect(tell)
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell))
 local PANEL = Color3.fromRGB(24, 26, 44)
 local GOLD = Color3.fromRGB(255, 196, 92)
 local LIGHT = Color3.fromRGB(240, 236, 226)
@@ -454,9 +517,9 @@ local function hue_button(hue, x)
 			_4.Parent = button
 		end
 	end
-	button.Activated:Connect(function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:32", function()
 		remote_pick_hue:FireServer(hue)
-	end)
+	end))
 	return button
 end
 do
@@ -548,10 +611,10 @@ do
 					end
 				end
 				send.Parent = frame
-				send.Activated:Connect(function()
+				send.Activated:Connect(rivet_thread("`on` at screen.rivet:91", function()
 					remote_release:FireServer(wish.Text)
 					wish.Text = ""
-				end)
+				end))
 				local frame_ = Instance.new("Frame")
 				frame_.Position = UDim2.new(0, 8, 0, 74)
 				frame_.Size = UDim2.new(1, -16, 0, 48)
