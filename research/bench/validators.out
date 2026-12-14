@@ -470,7 +470,7 @@ count is a string | ty (@rbxts/ty) | 13.635 us
 count is a string | class-validator | 38.670 us
 count is a string | roblox-schema | 16.613 us
 == on Roblox, a Luau execution task
-(only the 487 modules it loads, 759001 bytes)
+(only the 487 modules it loads, 737979 bytes)
 case | by hand | not a table | refused | not a table
 case | by hand | name is a number | refused | name
 case | by hand | name left out | refused | name
@@ -518,13 +518,13 @@ refused | t (KashTheKing fork) | 8 of 9
 case | Issa | not a table | refused | "text" ^^^^^^ expected interface, got string
 case | Issa | name is a number | refused | { name = 5 ^ expected string, got number }
 case | Issa | name left out | refused | {...} ^^^^^ expected interface, got table: missing key "name"
-case | Issa | id is NaN | let through | table: 0xa2ab855155738952
-case | Issa | id is infinite | let through | table: 0xee040afccebad51d
+case | Issa | id is NaN | let through | table: 0xb7332f268b018df6
+case | Issa | id is infinite | let through | table: 0xe7c602aacf1c5997
 case | Issa | items[3].count is a string | refused | { items = { [3] = { count = "2" ^^^ expected number, got string } } }
-case | Issa | items has a hole | let through | table: 0x27d2ea6a9dca643d
+case | Issa | items has a hole | let through | table: 0xcb6ba3455bd9b75a
 case | Issa | items is a map | refused | { items = { first = {...} ^^^^^ expected array key, got string: non-number key } }
 case | Issa | pos is a table | refused | { pos = {...} ^^^^^ expected Vector3, got table }
-case | Issa | an extra field | let through | table: 0xba7428fea829de2b
+case | Issa | an extra field | let through | table: 0x6caa0eeb9d67c3fb
 refused | Issa | 6 of 9
 case | boba | not a table | refused | expected { [any]: any, id: number, items: { { [any]: any, count: number, kind: string } }, name: string, pos: Vector3 } > expected a table, but got "text" (stri
 case | boba | name is a number | refused | expected { [any]: any, id: number, items: { { [any]: any, count: number, kind: string } }, name: string, pos: Vector3 } > value at key "name" (string) expecte
@@ -581,18 +581,18 @@ case | ty (LibOpen) | items is a map | refused | Type is not {id: number, items:
 case | ty (LibOpen) | pos is a table | refused | Type is not {id: number, items: {{count: number, kind: string}}, name: string, pos: Vector3} ...because of the value at key pos: Type is not Vector3 ...because 
 case | ty (LibOpen) | an extra field | let through | 
 refused | ty (LibOpen) | 6 of 9
-case | Guard (red-blox) | not a table | refused | TaskScript:25410: assertion failed!
-case | Guard (red-blox) | name is a number | refused | TaskScript:6979: assertion failed!
-case | Guard (red-blox) | name left out | refused | TaskScript:6979: assertion failed!
-case | Guard (red-blox) | id is NaN | refused | TaskScript:6975: assertion failed!
+case | Guard (red-blox) | not a table | refused | TaskScript:24935: assertion failed!
+case | Guard (red-blox) | name is a number | refused | TaskScript:6502: assertion failed!
+case | Guard (red-blox) | name left out | refused | TaskScript:6502: assertion failed!
+case | Guard (red-blox) | id is NaN | refused | TaskScript:6498: assertion failed!
 case | Guard (red-blox) | id is infinite | let through | 
-case | Guard (red-blox) | items[3].count is a string | refused | TaskScript:6974: assertion failed!
-case | Guard (red-blox) | items has a hole | refused | TaskScript:25403: assertion failed!
+case | Guard (red-blox) | items[3].count is a string | refused | TaskScript:6497: assertion failed!
+case | Guard (red-blox) | items has a hole | refused | TaskScript:24928: assertion failed!
 case | Guard (red-blox) | items is a map | let through | 
-case | Guard (red-blox) | pos is a table | refused | TaskScript:7137: assertion failed!
+case | Guard (red-blox) | pos is a table | refused | TaskScript:6660: assertion failed!
 case | Guard (red-blox) | an extra field | let through | 
 refused | Guard (red-blox) | 7 of 9
-case | Typer (Praxis carries it too) | not a table | refused | TaskScript:7256: Tuple #1 in function does not match type; expected a table, got a string.
+case | Typer (Praxis carries it too) | not a table | refused | TaskScript:6779: Tuple #1 in function does not match type; expected a table, got a string.
 case | Typer (Praxis carries it too) | name is a number | let through | 
 case | Typer (Praxis carries it too) | name left out | let through | 
 case | Typer (Praxis carries it too) | id is NaN | let through | 
@@ -620,9 +620,9 @@ case | valibot | name left out | refused | Invalid type: Expected string but rec
 case | valibot | id is NaN | refused | Invalid type: Expected number but received nan
 case | valibot | id is infinite | let through | 
 case | valibot | items[3].count is a string | refused | Invalid type: Expected number but received "2"
-case | valibot | items has a hole | refused | Invalid type: Expected Array but received table: 0xb43421c09d2852d9
-case | valibot | items is a map | refused | Invalid type: Expected Array but received table: 0x0c6d5fefd7e9c71e
-case | valibot | pos is a table | refused | Invalid type: Expected unknown but received table: 0x0d8d9167ecbf374e
+case | valibot | items has a hole | refused | Invalid type: Expected Array but received table: 0xedf78eb4e0cbd301
+case | valibot | items is a map | refused | Invalid type: Expected Array but received table: 0xe218dd80bffed03d
+case | valibot | pos is a table | refused | Invalid type: Expected unknown but received table: 0xe9f472404a28c58a
 case | valibot | an extra field | let through | 
 refused | valibot | 8 of 9
 case | rotype | not a table | refused | Expected object, got string
@@ -647,7 +647,7 @@ case | ty (@rbxts/ty) | items is a map | refused | items is not a list
 case | ty (@rbxts/ty) | pos is a table | refused | Expected 'Vector3', got: { Y = 2, X = 1, Z = 3 } (AnonymousObject.pos)
 case | ty (@rbxts/ty) | an extra field | let through | 
 refused | ty (@rbxts/ty) | 7 of 9
-case | class-validator | not a table | refused | throws: TaskScript:22461: invalid argument #1 to 'pairs' (table expected, got string)
+case | class-validator | not a table | refused | throws: TaskScript:21984: invalid argument #1 to 'pairs' (table expected, got string)
 case | class-validator | name is a number | refused | name: must be a string
 case | class-validator | name left out | refused | name: must be a string
 case | class-validator | id is NaN | let through | 
@@ -669,39 +669,39 @@ case | roblox-schema | items is a map | let through |
 case | roblox-schema | pos is a table | refused | invalid_type at pos: expected Vector3, received table
 case | roblox-schema | an extra field | let through | 
 refused | roblox-schema | 4 of 9
-valid payload | by hand | 0.725 us
-valid payload | t (osyrisrblx) | 1.731 us
-valid payload | t, strictInterface | 1.967 us
-valid payload | t (KashTheKing fork) | 1.723 us
-valid payload | Issa | 4.068 us
-valid payload | boba | 1.447 us
-valid payload | typed | 8.662 us
-valid payload | tf, Cast | 3.992 us
-valid payload | tf, Matches | 1.793 us
-valid payload | ty (LibOpen) | 4.685 us
-valid payload | Guard (red-blox) | 0.965 us
-valid payload | Typer (Praxis carries it too) | 0.175 us
-valid payload | z | 1.288 us
-valid payload | valibot | 4.699 us
-valid payload | rotype | 18.340 us
-valid payload | ty (@rbxts/ty) | 9.051 us
-valid payload | class-validator | 28.745 us
-valid payload | roblox-schema | 9.505 us
-count is a string | by hand | 0.712 us
-count is a string | t (osyrisrblx) | 1.938 us
-count is a string | t, strictInterface | 2.077 us
-count is a string | t (KashTheKing fork) | 1.989 us
-count is a string | Issa | 8.124 us
-count is a string | boba | 5.933 us
-count is a string | typed | 9.696 us
-count is a string | tf, Cast | 3.332 us
-count is a string | tf, Matches | 1.408 us
-count is a string | ty (LibOpen) | 4.065 us
-count is a string | Guard (red-blox) | 8.924 us
-count is a string | Typer (Praxis carries it too) | 0.181 us
-count is a string | z | 1.493 us
-count is a string | valibot | 6.318 us
-count is a string | rotype | 19.118 us
-count is a string | ty (@rbxts/ty) | 10.587 us
-count is a string | class-validator | 27.704 us
-count is a string | roblox-schema | 11.719 us
+valid payload | by hand | 0.394 us
+valid payload | t (osyrisrblx) | 1.493 us
+valid payload | t, strictInterface | 1.828 us
+valid payload | t (KashTheKing fork) | 1.595 us
+valid payload | Issa | 4.281 us
+valid payload | boba | 1.188 us
+valid payload | typed | 11.544 us
+valid payload | tf, Cast | 4.788 us
+valid payload | tf, Matches | 1.128 us
+valid payload | ty (LibOpen) | 5.155 us
+valid payload | Guard (red-blox) | 0.827 us
+valid payload | Typer (Praxis carries it too) | 0.185 us
+valid payload | z | 0.940 us
+valid payload | valibot | 5.964 us
+valid payload | rotype | 28.728 us
+valid payload | ty (@rbxts/ty) | 13.185 us
+valid payload | class-validator | 42.391 us
+valid payload | roblox-schema | 13.957 us
+count is a string | by hand | 0.443 us
+count is a string | t (osyrisrblx) | 2.162 us
+count is a string | t, strictInterface | 2.444 us
+count is a string | t (KashTheKing fork) | 2.125 us
+count is a string | Issa | 9.795 us
+count is a string | boba | 8.556 us
+count is a string | typed | 14.067 us
+count is a string | tf, Cast | 4.295 us
+count is a string | tf, Matches | 0.901 us
+count is a string | ty (LibOpen) | 4.575 us
+count is a string | Guard (red-blox) | 11.858 us
+count is a string | Typer (Praxis carries it too) | 0.233 us
+count is a string | z | 1.511 us
+count is a string | valibot | 8.917 us
+count is a string | rotype | 30.921 us
+count is a string | ty (@rbxts/ty) | 16.566 us
+count is a string | class-validator | 44.763 us
+count is a string | roblox-schema | 20.063 us

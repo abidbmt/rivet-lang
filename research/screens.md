@@ -119,7 +119,7 @@ Not bugs, but worth knowing: ink does not load under Luau's command line, since 
 
 ## Speed
 
-Every number is the median of 9 runs, in µs, from [bench/screens.out](bench/screens.out) (2026-12-14). Only the Roblox column says what a game pays: there the Instances, properties and scheduler are Roblox's own. Off Roblox they are the stand-in's, so those columns show the library's own code and nothing about Roblox's part. ink loads only on Roblox; Vinum, objecat and jello are in no table, Min and hotfusion are not in the price table. Each library's task on Roblox runs by hand beside it, but the column divides by the task that runs by hand alone; on the shop job that task was slow this run, so make shows 0.9.
+Every number is the median of 9 runs, in µs, from [bench/screens.out](bench/screens.out) (2026-12-14). A second run on Roblox that afternoon, after the bench stopped slowing every `type` and `typeof` call there, came out 1.1 to 2 times these in every row, task by task, with no pattern that follows those calls ([bench/README.md](bench/README.md#type-and-typeof-on-roblox)), so these stand. Only the Roblox column says what a game pays: there the Instances, properties and scheduler are Roblox's own. Off Roblox they are the stand-in's, so those columns show the library's own code and nothing about Roblox's part. ink loads only on Roblox; Vinum, objecat and jello are in no table, Min and hotfusion are not in the price table. Each library's task on Roblox runs by hand beside it, but the column divides by the task that runs by hand alone; on the shop job that task was slow this run, so make shows 0.9.
 
 **Build and take down a shop of 50 rows**, µs each
 

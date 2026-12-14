@@ -23,7 +23,7 @@ while read -r name; do
   [ -n "$ROBLOX" ] || continue
   python3 "$here/bundle.py" --record --only="$name" "$T/record.luau" "$here/testing.luau" $specs
   $L -O2 "$T/record.luau" | grep '^bundle-load' > "$T/loads" || true
-  python3 "$here/bundle.py" --small --keep="$T/loads" --only="$name" "$T/small.luau" "$here/testing.luau" $specs
+  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" --only="$name" "$T/small.luau" "$here/testing.luau" $specs
   echo "== $name, on Roblox, a Luau execution task"
   for wait in 30 60 120 240 0; do
     out=$(python3 "$root/tools/roblox-run.py" "$T/small.luau" 2>&1) && break

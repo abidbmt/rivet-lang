@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts libraries and a benchmark into one Luau file, so the same file runs off Roblox and on Roblox.
 
-    python3 research/bench/bundle.py [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
+    python3 research/bench/bundle.py [--roblox] [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
 
 Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a folder out: a file
 `x.luau` is a ModuleScript named x, a folder with `init.luau` is a ModuleScript with the rest as
@@ -15,7 +15,11 @@ finds it, beside `rbxts_include` (roblox-ts's RuntimeLib and Promise, from the r
 
 Off Roblox the file starts with stand-in.luau (task, Instance, game and friends, written for these
 benchmarks only); on Roblox the same file runs as it is, since stand-in.luau steps aside when
-`game` exists. A benchmark whose first line is `--!stand-in x.luau` gets that file after
+`game` exists. `--roblox` leaves out what the stand-in does off Roblox only, its `if __standin
+then` blocks: a file meant for Roblox should be built with it. Luau compiles a call to `type`,
+`typeof`, `Vector3.new` and the other built-in functions as a fast call only when the file
+assigns nothing to that name anywhere, and the stand-in assigns to them, so with the stand-in in
+it every such call in the file costs several times more, on Roblox too. A benchmark whose first line is `--!stand-in x.luau` gets that file after
 stand-in.luau, for a benchmark that needs more of Roblox off Roblox. Nothing is changed in a library's code but `export type`, which Luau allows only at
 a module's top level and so becomes `type` inside the function.
 
@@ -59,6 +63,27 @@ def read(path):
 
 
 VALUES = False  # --values: a .txt file is a StringValue, as Rojo makes it
+ROBLOX = False  # --roblox: the stand-in's off-Roblox blocks left out
+
+
+def roblox_only(source):
+    """The stand-in without its top-level `if __standin then` blocks; an `else` part stays, in `do`."""
+    out, skipping = [], None
+    for line in source.split("\n"):
+        if skipping is None and re.match(r"if __standin then\b", line):
+            skipping = "then"
+            continue
+        if skipping == "then":
+            if line == "else":
+                skipping = "else"
+                out.append("do")
+            elif line == "end":
+                skipping = None
+            continue
+        if skipping == "else" and line == "end":
+            skipping = None
+        out.append(line)
+    return "\n".join(out)
 
 
 def load(path, name):
@@ -255,11 +280,12 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         if found:
             alias_of[n.index] = found
     shrink = strip if small else (lambda source: source)
-    out = [shrink(open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read()), ""]
+    stand = (lambda source: shrink(roblox_only(source))) if ROBLOX else shrink
+    out = [stand(open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read()), ""]
     first = open(bench, encoding="utf-8").readline()
     if first.startswith("--!stand-in "):
         for extra in first.split()[1:]:
-            out += [shrink(open(os.path.join(HERE, extra), encoding="utf-8").read()), ""]
+            out += [stand(open(os.path.join(HERE, extra), encoding="utf-8").read()), ""]
     out.append("local __bundle = {}")
     out.append("do")
     out.append("local nodes, fns, values, loading, aliases = {}, {}, {}, {}, {}")
@@ -309,6 +335,9 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     out.append("  end")
     out.append("  return values[i]")
     out.append("end")
+    # a module in the bundle is never moved or destroyed: these signals never fire
+    out.append("local NodeSignal = { Connect = function() return { Connected = true, Disconnect = function(c) c.Connected = false end } end }")
+    out.append("NodeSignal.Once = NodeSignal.Connect")
     out.append("Node.__index = function(self, key)")
     out.append("  local n = nodes[rawget(self, '__index_of')]")
     out.append("  if key == 'Name' then return n.name end")
@@ -322,6 +351,10 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     out.append("  if key == 'GetDescendants' then return function() local t = {}; local function walk(m) for _, c in nodes[m].order do table.insert(t, nodes[c].object); walk(c) end end; walk(n.index); return t end end")
     out.append("  if key == 'IsA' then return function(_, c) return c == (n.module and 'ModuleScript' or n.value and 'StringValue' or 'Folder') or c == 'Instance' or (n.module and (c == 'LuaSourceContainer' or c == 'ModuleScript')) or (n.value and c == 'ValueBase') end end")
     out.append("  if key == 'FindFirstAncestor' then return function(_, name) local p = n.parent; while p ~= 0 do if nodes[p].name == name then return nodes[p].object end; p = nodes[p].parent end; return nil end end")
+    out.append("  if key == 'FindFirstAncestorOfClass' or key == 'FindFirstAncestorWhichIsA' then return function(_, c) local p = n.parent; while p ~= 0 do if nodes[p].object:IsA(c) then return nodes[p].object end; p = nodes[p].parent end; return nil end end")
+    out.append("  if key == 'AncestryChanged' or key == 'Destroying' then return NodeSignal end")
+    out.append("  if key == 'GetActor' then return function() return nil end end")
+    out.append("  if key == 'IsDescendantOf' then return function(_, other) local p = n.parent; while p ~= 0 do if nodes[p].object == other then return true end; p = nodes[p].parent end; return false end end")
     out.append("  if key == 'GetFullName' then return function() local s = n.name; local p = n.parent; while p ~= 0 do s = nodes[p].name .. '.' .. s; p = nodes[p].parent end; return s end end")
     out.append("  local c = n.children[key]")
     out.append("  if c then return nodes[c].object end")
@@ -395,6 +428,9 @@ def main():
         elif flag == "--values":
             global VALUES
             VALUES = True
+        elif flag == "--roblox":
+            global ROBLOX
+            ROBLOX = True
         else:
             sys.exit(f"bundle.py: no option {flag}")
     out, bench, *specs = args

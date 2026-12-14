@@ -29,11 +29,12 @@ echo "== native, --codegen -O2"
 $L --codegen -O2 "$T/all.luau" | grep '^check'
 [ -n "$ROBLOX" ] || exit 0
 echo "== on Roblox, a Luau execution task"
-file="$T/all.luau"
+python3 "$here/bundle.py" --roblox "$T/roblox.luau" "$here/ratelimits.luau" $specs
+file="$T/roblox.luau"
 if [ "$(wc -c < "$file")" -gt 1048576 ]; then
   python3 "$here/bundle.py" --record "$T/record.luau" "$here/ratelimits.luau" $specs
   $L -O2 "$T/record.luau" | grep '^bundle-load' > "$T/loads"
-  python3 "$here/bundle.py" --small --keep="$T/loads" "$T/roblox.luau" "$here/ratelimits.luau" $specs
+  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" "$T/roblox.luau" "$here/ratelimits.luau" $specs
   file="$T/roblox.luau"
   echo "(only the $(wc -l < "$T/loads") modules it loads, $(wc -c < "$file") bytes)"
 fi

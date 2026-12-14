@@ -25,7 +25,7 @@ python3 "$here/bundle.py" --record "$T/record.luau" "$here/packing.luau" $specs
 { echo "by hand"; grep -o '^if want("[^"]*")' "$here/packing.luau" | sed 's/^if want("//; s/")$//'; } | while read -r name; do
   [ -z "$LIBS" ] || echo ",$LIBS," | grep -qF ",$name," || continue
   $L -O2 "$T/record.luau" -a "$name" | grep '^bundle-load' > "$T/loads" || true
-  python3 "$here/bundle.py" --small --keep="$T/loads" --only="$name" "$T/one.luau" "$here/packing.luau" $specs
+  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" --only="$name" "$T/one.luau" "$here/packing.luau" $specs
   size=$(wc -c < "$T/one.luau")
   if [ "$size" -gt 1048576 ]; then echo "packing | $name | too large for Roblox: $size bytes"; continue; fi
   # Open Cloud answers 429 when tasks come too fast: wait and send again, four times at most
