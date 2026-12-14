@@ -991,3 +991,48 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            tests: all 9 passed
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
+
+2026-12-14  Game 12 is Starfall: stars fall, break into motes, and players gather the dust
+  before:  -- open pains after game 11, by rank: 13 (21st, taken by the thread making remotes unreliable, packed and capped), 36 (24th), 38 (34th)
+  after:   examples/starfall: 630 lines in seven files, answering 36 and 38 with `entity struct`
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds. 36 (fast code means awkward rewrites: one list per field by hand) and 38 (many small tables mean collector pauses) have one answer: a form whose things are kept by field, so the fast layout is what the code says. A game with thousands of short-lived things shows both: motes come and go by the hundred each second.
+  undo:    easy: examples/starfall
+
+2026-12-14  `entity struct`: a column per field, and a handle per thing
+  before:  struct Orb { at: Vector3, flown: number = 0, done: bool = false }
+           let orbs: [Orb] = []
+           orbs.push(Orb(at: from))
+           for orb in orbs { if hits(orb) { orb.done = true } }   -- passing `orb` keeps a table per orb
+           orbs.retain(|orb| not orb.done)
+  after:   entity struct Mote { at: Vector3, age: number = 0 }
+           let mote = Mote.add(at: from)        -- a handle: a whole number
+           for mote in Mote { if hits(mote) { Mote.remove(mote) } }
+           Mote.has(mote)   Mote.len()          -- `Mote(...)`, saving one and sending one are errors
+  why:     pains 36 and 38. The list of structs is kept by field only while no item leaves the list (storage.rs), and real games pass items to functions, as Beacons does, so they get a table each, made and dropped by the hundred each second. An entity struct is kept by field always: a handle is a number, so passing one costs nothing, and things are removed by name, not by a flag and a `retain`. Its things live on one side (`client entity struct` for each client's own), can't be saved or sent, and a loop over them can't wait, since others may be removed meanwhile. This was language.md's planned form, written there as `enemy.remove()`; `Mote.remove(x)` matches `Spinner.remove(x)` of tag structs. A tag struct stays the form for Instances that Roblox copies to clients.
+  undo:    medium: check.rs entity_call, luau.rs entity_table, runtime.rs ENTITIES, entities.rs
+
+2026-12-14  A thing keeps its slot; a handle is the slot and how many things the slot has held
+  before:  local Mote = rivet_entity(...)        -- rows packed on Heartbeat; a handle maps to its row
+           Mote.at[Mote[6][mote] or rivet_gone(Mote)]
+  after:   local Mote_at, Mote_speed = Mote.at, Mote.speed
+           Mote_at[rivet_slot(Mote, mote)]      -- slot = mote % 2^24, checked against the slot's handle
+  why:     measured on the 50,000-mote step (bench/mote-step): handles mapped to rows that were packed between frames ran 10.6 ms a step against the hand-written bar's 4.1, with steps up to 41 ms, since the map from handle to row is a hash that grows with every handle ever given; and off Roblox, with no frames, rows were never packed. With fixed slots the column read needs no map, nothing waits for a frame, and a freed slot is used again, so the columns never grow past the most things at once. A handle is never given twice (the count in it goes up), so an old handle never reads a new thing. The cost: one added during a loop may take a removed one's slot and be visited, as in most ECS libraries; the language says so.
+  undo:    medium: runtime.rs ENTITIES, luau.rs entity_table
+
+2026-12-14  A read in a loop over things, or in a function given one, uses the slot in hand
+  before:  local function drift(mote, dt)
+               local speed = Mote_speed[rivet_slot(Mote, mote)] - ...
+               Mote_at[rivet_slot(Mote, mote)] = Mote_at[rivet_slot(Mote, mote)] + speed * dt
+  after:   local function drift(mote, dt, mote_slot)       -- the loop calls drift(mote, dt, _19)
+               if not mote_slot then mote_slot = mote % 16777216 ... end
+               local speed = Mote_speed[mote_slot or rivet_slot(Mote, mote)] - ...   -- the first read checks
+               Mote_at[mote_slot] = Mote_at[mote_slot] + speed * dt
+  why:     hard limit 2. At -O1 (entities.rs), a read where nothing since the iteration or call began can have removed one, or waited, uses the slot: a loop's slot holds a thing, and a function's, given by the caller or found once, is checked at the first read on each way through, so a removed one still stops at the line that reads it (hard limit 1: -O0 reads every field through `rivet_slot`, and both print the same). Steps on the 50,000-mote step, off Roblox, middle of nine: every read through the handle 10.6 ms; the slot found once per call, 6.8; given by the loop, 4.8; checked once, 4.50 interpreted and 2.70 native, against the hand-written bar's 4.00 and 2.68, and a table per mote's 4.60 and 3.67. The gap left interpreted is the handle check itself, which the bar doesn't make.
+  undo:    easy: luau.rs slot_params, find_slots; entities.rs
+
+2026-12-14  A test may read `math.pi`
+  before:  test("a burst throws its motes around a ring") { ... math.pi ... }
+           -- error: this test reaches Roblox (math.pi)
+  after:   -- runs off Roblox, as math.floor does
+  why:     tests.rs took every global a test reaches for Roblox's; Luau's own libraries are there off Roblox too.
+  undo:    easy: tests.rs

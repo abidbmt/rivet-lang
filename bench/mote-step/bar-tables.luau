@@ -1,3 +1,4 @@
+--!optimize 2
 -- The bar with one table per mote, in one list, a mote taken out by moving the last one into its
 -- place: as a careful hand would write it without thinking of the collector.
 local LOW, GRAVITY, LIFE, COUNT, STEPS, RUNS = 0.95, 70, 5, 50000, 300, 5

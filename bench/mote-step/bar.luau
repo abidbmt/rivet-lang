@@ -1,3 +1,4 @@
+--!optimize 2
 -- The bar: main.rivet's step written by hand for speed, one list per field, a mote taken out by
 -- moving the last one into its place.
 local LOW, GRAVITY, LIFE, COUNT, STEPS, RUNS = 0.95, 70, 5, 50000, 300, 5

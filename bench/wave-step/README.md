@@ -15,6 +15,12 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 12
+
+Game 12's check, after entity structs. The step uses none, and its Luau is byte for byte what game
+11's compiler wrote, so its timings stand. Game 12's own speed check is the
+[50,000-mote step](../mote-step/README.md).
+
 ## Results, 2026-12-14, game 10
 
 Game 10's check, after whole ints, generic functions and threads that name their Rivet lines. The
