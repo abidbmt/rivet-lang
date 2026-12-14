@@ -28,6 +28,9 @@ pub struct Luau {
     pub map: LineMap,
     /// It uses Roblox, so it runs only there, not on Luau's command line.
     pub roblox: bool,
+    /// In the tests' module, each test's first and last line, as the line map
+    /// counts them, so coverage leaves the tests' own lines out.
+    pub tests: Vec<(u32, u32)>,
 }
 
 /// Luau's reserved words, which no Luau local may be named.
@@ -694,10 +697,17 @@ fn write_with(
         w.indent -= 1;
         w.line("}");
         w.lines(crate::runtime::TEST_RUNNER);
+        let tests = program
+            .fns
+            .iter()
+            .filter(|f| f.test.is_some())
+            .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
+            .collect();
         return Luau {
             text: w.text,
             map: w.map,
             roblox: false,
+            tests,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -752,6 +762,7 @@ fn write_with(
         text,
         map: w.map,
         roblox: uses_roblox(program) || side == Side::Client,
+        tests: Vec::new(),
     }
 }
 
