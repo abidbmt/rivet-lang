@@ -43,6 +43,8 @@ pub struct Effects {
     pub roblox: bool,
     /// A call that may yield, which lets any handler run.
     pub yields: bool,
+    /// Entity structs some of whose things are removed.
+    pub removed: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
 }
@@ -57,10 +59,12 @@ impl Effects {
             self.maps.len(),
             self.locals.len(),
             self.calls.len(),
+            self.removed.len(),
             self.roblox,
             self.yields,
             self.all,
         );
+        self.removed.extend(other.removed.iter().copied());
         self.fields.extend(other.fields.iter().cloned());
         self.resized.extend(other.resized.iter().copied());
         self.items.extend(other.items.iter().copied());
@@ -78,10 +82,16 @@ impl Effects {
                 self.maps.len(),
                 self.locals.len(),
                 self.calls.len(),
+                self.removed.len(),
                 self.roblox,
                 self.yields,
                 self.all,
             )
+    }
+
+    /// Whether some thing of this entity struct may be removed.
+    pub fn removes(&self, s: StructId) -> bool {
+        self.all || self.removed.contains(&s)
     }
 
     pub fn sets_field(&self, s: StructId, f: &str) -> bool {
@@ -266,7 +276,8 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => walk(p, body, out),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => walk(p, body, out),
                 TStmt::Fn { .. }
                 | TStmt::Let { .. }
                 | TStmt::Expr { .. }
@@ -320,7 +331,7 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
         TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
         TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
         TStmt::Spawn { until, .. } => until.iter().copied().collect(),
-        TStmt::Fn { .. } | TStmt::Client { .. } => vec![],
+        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => vec![],
     }
 }
 
@@ -374,7 +385,11 @@ fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
     }
     match s {
         TStmt::Assign { place, .. } => write(p, place, d),
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+        // A `defer` runs before the function it is in is done.
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => {
             d.add(&direct_block(p, body));
         }
         // A `spawn` block starts now and runs until its first wait.
@@ -399,7 +414,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
             d.locals.insert(*l);
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) => {
+            Ty::Struct(s) | Ty::Entity(s) => {
                 d.fields.insert((*s, f.clone()));
             }
             // Setting a property fires its `Changed`.
@@ -460,6 +475,20 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             TExprKind::Fn(_) => d.roblox = true,
             _ => d.all = true,
         },
+        // A Luau package's code can do anything, calling back into the game's
+        // own functions included.
+        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d) if api.datatypes[*d as usize].package) =>
+        {
+            d.all = true;
+        }
+        TExprKind::Static(path, _)
+            if api
+                .library_index
+                .get(path.split('.').next().unwrap())
+                .is_some_and(|&l| api.libraries[l].package) =>
+        {
+            d.all = true;
+        }
         TExprKind::Method(o, name, _) => {
             if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
@@ -492,11 +521,21 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::TagRemove(..)
         | TExprKind::Tagged(_)
         | TExprKind::AsTag(..) => d.roblox = true,
+        // Children are the engine's: a handler can move them.
+        TExprKind::AsKids(..) | TExprKind::Child(..) => d.roblox = true,
+        // Waits for an Instance, so any handler may run meanwhile.
+        TExprKind::AttrWait(..) => {
+            d.roblox = true;
+            d.yields = true;
+        }
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::Remake { .. } => d.roblox = true,
         // Runs what follows a change: properties, and blocks that may do
         // anything.
         TExprKind::Show(_) => d.all = true,
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+            d.maps.insert(p.expr(*m).ty);
+        }
         TExprKind::Push(l, _) | TExprKind::Clear(l) => {
             d.resized.insert(p.expr(*l).ty);
         }
@@ -513,6 +552,19 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Remove(m, _) => {
             d.maps.insert(p.expr(*m).ty);
         }
+        TExprKind::EntityRemove(s, _) => {
+            d.removed.insert(*s);
+        }
+        // A player who joins, leaves or calls a remote runs the game's
+        // handlers, which may change anything; joining and leaving wait.
+        TExprKind::Play(what, _) => match what {
+            Play::Join | Play::Leave => {
+                d.all = true;
+                d.yields = true;
+            }
+            Play::Call(_) => d.all = true,
+            Play::Last(_) => {}
+        },
         _ => {}
     }
 }

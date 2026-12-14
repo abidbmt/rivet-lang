@@ -44,6 +44,10 @@ pub struct Storage {
     /// Names that stand for a place in such a list: a `for`'s name, the value
     /// of `retain`'s function, by the list.
     pub items: HashMap<LocalId, LocalId>,
+    /// In a loop over an entity struct, or a function given one, a field
+    /// read nothing could have removed since uses the slot in hand
+    /// (`crate::entities`).
+    pub entity_rows: bool,
 }
 
 impl Storage {
@@ -74,6 +78,30 @@ impl Storage {
             }
         }
         out
+    }
+
+    /// Whether a column holds `false` where its optional field is `nil`. A
+    /// column with `nil` in it has holes, and Luau keeps a table that is
+    /// mostly holes in its hash part, not its array: the swarm's `burning`
+    /// column made every read of it three times slower (decisions.md,
+    /// 2026-12-14). Not for a field that can hold `false` itself.
+    pub fn nil_as_false(&self, p: &Program, s: StructId, key: &str) -> bool {
+        p.structs[s as usize]
+            .fields
+            .iter()
+            .find(|(n, _, _)| n == key)
+            .is_some_and(|(_, t, _)| match p.types.get(*t) {
+                Ty::Optional(inner) => !matches!(
+                    p.types.get(*inner),
+                    Ty::Bool
+                        | Ty::Any
+                        | Ty::Param(_)
+                        | Ty::Error
+                        | Ty::Optional(_)
+                        | Ty::Result(..)
+                ),
+                _ => false,
+            })
     }
 
     /// The column whose length is the list's: the first field that is
@@ -192,10 +220,12 @@ fn each_ref(p: &Program, b: &Block, later: bool, f: &mut dyn FnMut(TExprId, bool
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 each_ref(p, body, later, f)
             }
+            // A `defer` runs at its block's end, not where it is written.
             TStmt::On { body, .. }
             | TStmt::After { body, .. }
             | TStmt::Spawn { body, .. }
-            | TStmt::Client { body, .. } => each_ref(p, body, true, f),
+            | TStmt::Client { body, .. }
+            | TStmt::Defer { body, .. } => each_ref(p, body, true, f),
             TStmt::Fn { f: id, .. } => each_ref(p, &p.fns[*id as usize].body, true, f),
             TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }
@@ -212,6 +242,7 @@ pub fn storage(p: &Program) -> Storage {
     whole_reads(p, &parents, &mut out);
     cases_in_parts(p, &parents, &mut out);
     columns(p, &parents, &mut out);
+    out.entity_rows = true;
     out
 }
 
@@ -220,7 +251,8 @@ pub fn storage(p: &Program) -> Storage {
 fn flat_fields(p: &Program, out: &mut Storage) {
     let kept = p.kept();
     for (s, def) in p.structs.iter().enumerate() {
-        if kept[s] {
+        // An entity's fields are columns already, a value each.
+        if kept[s] || def.entity.is_some() {
             continue;
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();

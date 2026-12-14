@@ -1,9 +1,11 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from tags.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 354 63 355 64 356 65 357 66 359 68 360 66 361 71 363 72 364 73 371 74 374 75 383 74 384 77 385 78 388 79 398 78 399 81 404 0", {"tags.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 366 76 367 77 368 78 369 79 371 81 372 79 373 84 375 85 376 86 383 87 386 88 395 87 396 90 397 91 400 92 410 91 411 94 412 96 416 97 421 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -349,10 +351,20 @@ local function rivet_Rock_hits(i: Instance): any
 	end
 	return 3
 end
+local function rivet_await_Rock_vein(i: Instance): any
+	local v = i:GetAttribute("vein")
+	if typeof(v) == "InstanceHandle" then
+		v = v:Wait()
+		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Rock") then
+			return v
+		end
+	end
+	return nil
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_hit = rivet_remotes:WaitForChild("hit")
-local function count()
-	local n = 0
+@native local function count()
+	local n: number = 0
 	for _, _ in rivet_tagged("Rock", "BasePart") do
 		n += 1
 	end
@@ -381,7 +393,7 @@ do
 			end
 		end
 		screengui.Parent = gui
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:77", function(rock)
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:90", function(rock)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 100, 0, 30)
 			do
@@ -397,7 +409,12 @@ do
 			end
 			billboardgui.Parent = rock
 			remote_hit:FireServer(rock)
-		end, true))
+			local vein = rivet_await_Rock_vein(rock)
+			if vein == nil then
+				return
+			end
+			print(`{rock.Name} runs on to {vein.Name}`)
+		end))
 	end
 	_1()
 end

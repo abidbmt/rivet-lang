@@ -1,8 +1,10 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from operators.rivet at -O1. Edit the Rivet file, not this one.
 print("hello Ana!")
-print(7 // 2)
-print(-7 // 2)
+print(3)
+print(-4)
 print(7 % 3)
 print(-7 % 3)
 print(2 ^ 10)

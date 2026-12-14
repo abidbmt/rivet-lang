@@ -1,0 +1,55 @@
+use rules.{CARRY, title}
+
+-- What a player keeps between visits: the fireflies they banked. Those in the jar fly off when they leave.
+pub saved struct Keeper {
+    banked: int = 0
+    jar: int = 0
+}
+
+pub client var note = ""
+client var notes = 0
+
+pub client remote fn tell(text: string) {
+    note = text
+    notes += 1
+    let this_note = notes
+    after(4) {
+        if notes == this_note {
+            note = ""
+        }
+    }
+}
+
+pub fn catch_firefly(player: Player) -> bool {
+    let keeper = Keeper.of(player) ?? return false
+    if keeper.jar >= CARRY {
+        tell(player, "Your jar is full: bring it to the fountain")
+        return false
+    }
+    keeper.jar += 1
+    if keeper.jar == 1 {
+        tell(player, "The gardener has seen your light")
+    }
+    true
+}
+
+pub fn bank(player: Player) {
+    let keeper = Keeper.of(player) ?? return
+    if keeper.jar == 0 {
+        return
+    }
+    let was = title(keeper.banked)
+    keeper.banked += keeper.jar
+    tell(player, "{keeper.jar} fireflies set free at the fountain")
+    keeper.jar = 0
+    if title(keeper.banked) != was {
+        tell(player, "You are now a {title(keeper.banked)}")
+    }
+}
+
+on Keeper.loaded |player, keeper| {
+    keeper.jar = 0
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Fireflies", Value: keeper.banked)
+    }
+}

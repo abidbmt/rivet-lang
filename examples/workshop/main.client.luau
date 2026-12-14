@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
@@ -7,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 487 13 488 14 489 13 490 17 491 18 492 19 493 18 494 20 495 18 496 21 497 18 498 22 499 18 500 17 501 27 502 28 503 29 504 28 505 30 506 28 507 31 508 28 509 32 510 28 511 27 512 36 513 37 514 38 515 37 516 39 517 37 518 40 519 37 520 41 521 37 522 36 523 46 524 47 525 48 526 49 528 51 529 49 530 55 531 56 532 57 533 58 535 60 536 58 537 71 538 72 539 73 541 74 543 76 544 74 545 79 546 80 547 79 548 94 549 95 550 96 551 97 552 98 553 99 554 101 555 102 556 103 557 104 558 106 559 107 562 106 563 110 564 111 566 112 567 113 568 114 569 115 570 116 575 110 576 269 577 270 578 269 579 273 580 274 581 273 582 277 583 278 584 277 585 281 586 282 587 281 588 286 589 287 594 288 599 289 601 290 605 291 606 292 607 293 608 294 609 295 610 296 611 297 612 289 614 299 616 300 617 301 618 302 619 303 620 304 621 305 622 306 623 299 625 308 626 309 630 310 631 311 632 312 636 313 637 314 638 315 639 316 640 317 646 308 647 319 648 320 651 287 652 320 653 325 655 326 659 327 666 328 670 330 671 331 672 332 673 333 674 334 675 335 676 336 681 337 683 338 687 339 688 340 689 341 690 342 691 343 692 344 693 337 695 346 697 347 701 348 702 349 703 350 704 351 705 352 706 346 708 354 713 355 718 356 719 357 723 358 724 359 725 360 731 356 733 354 735 330 736 365 737 366 741 367 742 368 743 369 744 370 745 371 746 372 747 373 748 374 754 365 755 376 756 377 758 380 760 381 764 382 768 383 769 384 770 385 771 386 772 387 773 388 774 380 776 392 781 393 782 394 783 395 784 396 788 397 789 398 790 399 791 400 792 401 798 393 799 403 800 404 803 406 804 407 805 408 806 409 807 410 811 411 812 412 813 413 814 414 815 415 821 406 822 417 823 418 826 421 827 422 831 423 832 424 833 425 834 426 835 427 841 428 843 429 846 431 847 432 851 433 852 434 853 435 857 436 858 437 859 438 860 439 861 440 867 431 868 442 869 443 872 421 873 447 874 448 878 449 879 450 880 451 881 452 882 453 883 454 888 455 894 456 896 457 897 458 899 459 900 460 901 461 902 462 903 463 904 464 905 458 910 467 912 468 914 469 915 470 916 471 917 472 918 473 919 468 925 447 927 392 929 328 930 481 931 482 932 483 938 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 489 13 490 14 491 13 492 17 493 18 494 19 495 18 496 20 497 18 498 21 499 18 500 22 501 18 502 17 503 27 504 28 505 29 506 28 507 30 508 28 509 31 510 28 511 32 512 28 513 27 514 36 515 37 516 38 517 37 518 39 519 37 520 40 521 37 522 41 523 37 524 36 525 46 526 47 527 48 528 49 530 51 531 49 532 55 533 56 534 57 535 58 537 60 538 58 539 71 540 72 541 73 543 74 545 76 546 74 547 79 548 80 549 79 550 94 551 95 552 96 553 97 554 98 555 99 556 101 557 102 558 103 559 104 560 106 561 107 564 106 565 110 566 111 568 112 569 113 570 114 571 115 572 116 577 110 578 269 579 270 580 269 581 273 582 274 583 273 584 277 585 278 586 277 587 281 588 282 589 281 590 286 591 287 596 288 601 289 603 290 607 291 608 292 609 293 610 294 611 295 612 296 613 297 614 289 616 299 618 300 619 301 620 302 621 303 622 304 623 305 624 306 625 299 627 308 628 309 632 310 633 311 634 312 638 313 639 314 640 315 641 316 642 317 648 308 649 319 650 320 653 287 654 320 655 325 657 326 661 327 668 328 672 330 673 331 674 332 675 333 676 334 677 335 678 336 683 337 685 338 689 339 690 340 691 341 692 342 693 343 694 344 695 337 697 346 699 347 703 348 704 349 705 350 706 351 707 352 708 346 710 354 715 355 720 356 721 357 725 358 726 359 727 360 733 356 735 354 737 330 738 365 739 366 743 367 744 368 745 369 746 370 747 371 748 372 749 373 750 374 756 365 757 376 758 377 760 380 762 381 766 382 770 383 771 384 772 385 773 386 774 387 775 388 776 380 778 392 783 393 784 394 785 395 786 396 790 397 791 398 792 399 793 400 794 401 800 393 801 403 802 404 805 406 806 407 807 408 808 409 809 410 813 411 814 412 815 413 816 414 817 415 823 406 824 417 825 418 828 421 829 422 833 423 834 424 835 425 836 426 837 427 843 428 845 429 848 431 849 432 853 433 854 434 855 435 859 436 860 437 861 438 862 439 863 440 869 431 870 442 871 443 874 421 875 447 876 448 880 449 881 450 882 451 883 452 884 453 885 454 890 455 896 456 898 457 899 458 901 459 902 460 903 461 904 462 905 463 906 464 907 458 912 467 914 468 916 469 917 470 918 471 919 472 920 473 921 468 927 447 929 392 931 328 932 481 933 482 934 483 940 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -487,7 +489,7 @@ end, {
 local function helpers()
 	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 end
-local function helper_name(helper)
+local function helper_name(helper: string)
 	if helper == "Apprentice" then
 		return "Apprentice"
 	elseif helper == "Waterwheel" then
@@ -498,7 +500,7 @@ local function helper_name(helper)
 		return "Steam engine"
 	end
 end
-local function gives(helper)
+@native local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -509,7 +511,7 @@ local function gives(helper)
 		return 180
 	end
 end
-local function first_price(helper)
+local function first_price(helper: string)
 	if helper == "Apprentice" then
 		return 15
 	elseif helper == "Waterwheel" then
@@ -520,51 +522,51 @@ local function first_price(helper)
 		return 7500
 	end
 end
-local function price(helper, owned)
-	local p = first_price(helper)
+@native local function price(helper: string, owned: number)
+	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer)
-	local p = 25
+@native local function hammer_price(hammer: number)
+	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop)
-	local sum = 0
-	local workshop_helpers = workshop.helpers
-	for _, helper in helpers() do
+@native local function rate(workshop: {any})
+	local sum: number = 0
+	local workshop_helpers: {any} = workshop.helpers
+	for _, helper: string in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local BRASS = Color3.fromRGB(214, 168, 72)
-local STONE = Color3.fromRGB(70, 74, 82)
-local PANEL = Color3.fromRGB(34, 30, 28)
-local GREEN = Color3.fromRGB(70, 160, 90)
-local GREY = Color3.fromRGB(90, 90, 96)
-local LIGHT = Color3.fromRGB(245, 236, 220)
-local tab = "Shop"
-local board = {}
-local note = ""
-local notes = 0
-local function show_board(entries)
+local BRASS: Color3 = Color3.fromRGB(214, 168, 72)
+local STONE: Color3 = Color3.fromRGB(70, 74, 82)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
+local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
+local GREY: Color3 = Color3.fromRGB(90, 90, 96)
+local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local tab: string = "Shop"
+local board: {any} = {}
+local note: string = ""
+local notes: number = 0
+local function show_board(entries: {any})
 	board = entries
 	rivet_show(rivet_shows[2])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
-local function tell(text)
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[3])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at main.rivet:114", function()
 		if notes == this_note then
 			note = ""
@@ -573,19 +575,19 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local function have(helper)
+local function have(helper: string)
 	return Workshop.record.helpers[helper] or 0
 end
-local function cost(helper)
+local function cost(helper: string)
 	return price(helper, have(helper))
 end
-local function pay_color(cost_)
+local function pay_color(cost_: number)
 	return if Workshop.record.gears >= cost_ then GREEN else GREY
 end
-local function tab_color(chosen)
+local function tab_color(chosen: boolean)
 	return if chosen then BRASS else GREY
 end
-local function shop_row(helper)
+local function shop_row(helper: string)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -839,7 +841,7 @@ do
 						_27.Parent = frame_____
 					end
 					do
-						for _, helper in helpers() do
+						for _, helper: string in helpers() do
 							shop_row(helper).Parent = frame_____
 						end
 					end
@@ -891,9 +893,9 @@ do
 						_33.SortOrder = Enum.SortOrder.LayoutOrder
 						_33.Parent = frame______
 					end
-					local function _34()
+					@native local function _34()
 						for i = 1, #board do
-							local entry = board[i] or rivet_past_end(board, i)
+							local entry: {any} = board[i] or rivet_past_end(board, i)
 							do
 								local _35 = Instance.new("TextLabel")
 								_35.Text = `{i}.  {entry.name}    {short(entry.made)}`
@@ -927,7 +929,7 @@ do
 			frame____.Parent = screengui
 		end
 		screengui.Parent = gui
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:481", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:481", function(input, typing: boolean)
 			if not typing and input.KeyCode == Enum.KeyCode.F then
 				remote_strike:FireServer()
 			end

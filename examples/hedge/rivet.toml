@@ -1,0 +1,4 @@
+# The packages this game uses, by the name its code gives each: `use astar`.
+# `rivet add` writes here; rivet.lock holds the exact versions.
+[packages]
+astar = "daemon6109/astar-pathfinding@1.1.8"

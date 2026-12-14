@@ -1,14 +1,16 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from order.rivet at -O1. Edit the Rivet file, not this one.
-local log = ""
-local function note(s)
+local log: string = ""
+local function note(s: string)
 	log ..= s
 	return 1
 end
-local function pair(a, b)
+local function pair(a: number, b: number)
 	return a * 10 + b
 end
-local flag = note("a") == 1
+local flag: boolean = note("a") == 1
 local _1 = note("b")
 local _2
 if flag then
@@ -19,7 +21,7 @@ else
 end
 print(pair(_1, _2))
 print(log)
-local count = 0
+local count: number = 0
 local function bump()
 	count += 1
 	return count
@@ -33,8 +35,8 @@ else
 	_4 = 0
 end
 print(pair(_3, _4))
-local m = {}
-local got = m["x"] or note("d") + note("e")
+local m: {any} = {}
+local got: number = m["x"] or note("d") + note("e")
 print(got)
 print(log)
 return nil

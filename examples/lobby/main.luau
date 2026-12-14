@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
@@ -7,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 597 4 598 5 599 14 601 15 602 16 603 17 604 18 605 19 606 20 607 21 608 14 609 23 611 24 612 25 613 26 614 27 615 23 616 36 617 38 618 39 621 40 627 43 628 44 630 47 631 48 635 49 636 50 640 51 642 54 643 55 647 56 649 60 650 61 654 62 661 63 662 64 664 66 665 64 666 69 667 70 671 71 673 76 674 77 677 79 678 80 679 81 680 82 681 83 682 84 683 85 684 86 685 87 686 88 687 89 688 91 689 92 690 93 691 94 693 96 700 97 702 98 703 99 704 100 705 101 706 102 712 108 713 102 714 113 715 114 716 115 717 116 718 117 720 118 721 119 722 120 725 123 726 124 727 125 729 127 730 129 731 130 745 135 746 136 747 137 748 138 749 139 750 140 751 141 752 142 753 143 754 145 755 146 756 147 757 148 758 149 759 150 760 151 761 152 762 153 763 154 764 155 766 157 770 158 771 159 772 160 773 161 774 162 775 163 776 164 780 169 781 170 782 171 783 172 784 173 785 174 798 175 800 176 802 178 806 181 807 182 808 183 809 184 811 186 816 188 818 189 819 190 821 192 822 193 823 194 826 197 828 188 829 199 830 200 831 201 834 206 835 207 839 208 840 209 842 211 843 212 844 213 845 212 846 218 847 219 848 220 849 221 850 222 851 223 853 225 854 226 856 228 859 280 860 281 861 282 862 283 863 284 866 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 700 4 701 5 702 14 704 15 705 16 706 17 707 18 708 19 709 20 710 21 711 14 712 23 714 24 715 25 716 26 717 27 718 23 719 36 720 38 721 39 724 40 730 43 731 44 733 47 734 48 738 49 740 50 744 51 746 54 747 55 751 56 753 66 754 67 758 68 759 67 760 71 761 72 765 73 767 78 768 79 771 81 772 82 773 83 774 84 775 85 776 86 777 87 778 88 779 89 780 90 781 91 782 93 783 94 784 95 785 96 787 98 794 99 796 100 797 101 798 102 799 103 800 104 806 110 807 104 808 115 809 116 810 117 811 118 812 119 814 120 815 121 816 122 819 125 820 126 821 127 823 129 824 131 825 132 839 137 840 138 841 139 842 140 843 141 844 142 845 143 846 144 847 145 848 147 849 148 850 149 851 150 852 151 853 152 854 153 855 154 856 155 857 156 858 157 860 159 864 160 865 161 866 162 867 163 868 164 869 165 870 166 874 171 875 172 876 173 877 174 878 175 879 176 892 177 894 178 896 180 900 183 901 184 902 185 903 186 905 188 910 190 912 191 913 192 915 194 916 195 917 196 920 199 922 190 923 201 924 202 925 203 928 208 929 209 933 210 934 211 936 213 937 214 938 215 939 214 940 220 941 221 942 222 943 223 944 224 945 225 947 227 948 228 950 230 953 282 954 283 955 284 956 285 957 286 960 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -160,6 +162,31 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+	return c
+end
+local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_status = Instance.new("RemoteEvent")
@@ -340,7 +367,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		},
 	}
 end
-local function rivet_saved_start(kinds: { any })
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -438,12 +465,15 @@ local function rivet_saved_start(kinds: { any })
 						out[field[4]] = nil
 					end
 				end
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 				if last then
 					meta.rivet_lock = nil
 				end
 				return out, { player.UserId }, meta
 			end)
 		end)
+		session.ok = ok and not lost
 		if lost then
 			session.live = false
 			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
@@ -481,6 +511,16 @@ local function rivet_saved_start(kinds: { any })
 		session.busy = false
 		busy -= 1
 	end
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+		while session.busy do
+			task.wait()
+		end
+		return session.ok and session.live
+	end
 	local function load(saved, player)
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
@@ -516,8 +556,19 @@ local function rivet_saved_start(kinds: { any })
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
-		local session = { lock = lock, record = record, live = ok, busy = false, again = false, final = false }
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
 		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
 			if type(raw) == "table" then
 				for _, field in saved.fields do
 					local v = raw[field[1]]
@@ -562,6 +613,48 @@ local function rivet_saved_start(kinds: { any })
 		end
 	end
 	Players.PlayerAdded:Connect(join)
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+			local session = if player ~= nil then saved.sessions[player] else nil
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+			local id = tostring(info.PurchaseId)
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return NOT_YET
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
@@ -572,6 +665,16 @@ local function rivet_saved_start(kinds: { any })
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)
@@ -594,8 +697,8 @@ end, {
 	{"played", "int", nil},
 }, false)
 local standing
-local LOBBY = Vector3.new(0, 3, 0)
-local ARENA = Vector3.new(0, 80, 160)
+local LOBBY: vector = Vector3.new(0, 3, 0)
+local ARENA: vector = Vector3.new(0, 80, 160)
 do
 	local _1 = Instance.new("Part")
 	_1.Name = "Lobby"
@@ -613,8 +716,8 @@ do
 	_2.Anchored = true
 	_2.Parent = workspace
 end
-local counters = {}
-Record.loaded:Connect(rivet_thread("`on` at main.rivet:38", function(player, record)
+local counters: {any} = {}
+Record.loaded:Connect(rivet_thread("`on` at main.rivet:38", function(player, record: {any})
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	stats.Parent = player
@@ -627,56 +730,47 @@ end, true))
 Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:43", function(player)
 	counters[player] = nil
 end, true))
-local function add_win(player)
-	local record = Record.saves[player]
+@native local function add_win(player)
+	local record: {any} = Record.saves[player]
 	if record == nil then
 		return
 	end
-	record.wins += 1
+	local record_wins: number = record.wins + 1
+	record.wins = record_wins
 	local counter = counters[player]
 	if counter == nil then
 		return
 	end
-	counter.Value = record.wins
+	counter.Value = record_wins
 end
-local function add_played(player)
-	local record = Record.saves[player]
+@native local function add_played(player)
+	local record: {any} = Record.saves[player]
 	if record == nil then
 		return
 	end
 	record.played += 1
 end
-local function root_of(player)
-	local character = player.Character
-	if character == nil then
+@native local function root_of(player)
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
+	if body == nil then
 		return nil
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid ~= nil and not humanoid:IsA("Humanoid") then
-		humanoid = nil
-	end
-	if humanoid == nil then
-		return nil
-	end
-	if humanoid.Health <= 0 then
-		return nil
-	end
-	return humanoid.RootPart
+	return if rivet_child_sure(body, "Humanoid").Health > 0 then rivet_child_sure(body, "HumanoidRootPart") else nil
 end
-local function send(player, to)
+@native local function send(player, to: vector)
 	local character = player.Character
 	if character == nil then
 		return
 	end
 	character:PivotTo(CFrame.new(to))
 end
-local function build_arena()
+@native local function build_arena()
 	local arena = Instance.new("Folder")
 	arena.Name = "Arena"
 	arena.Parent = workspace
 	for x = 1, 9 do
 		for z = 1, 9 do
-			local light = (x + z) % 2 == 0
+			local light: boolean = (x + z) % 2 == 0
 			local tile = Instance.new("Part")
 			tile.Name = "Tile"
 			tile.Size = Vector3.new(7.7, 1, 7.7)
@@ -685,8 +779,8 @@ local function build_arena()
 			tile.Material = Enum.Material.SmoothPlastic
 			tile.Anchored = true
 			tile.Parent = arena
-			local stepped = false
-			tile.Touched:Connect(rivet_thread("`on` at main.rivet:92", function(hit)
+			local stepped: boolean = false
+			tile.Touched:Connect(rivet_thread("`on` at main.rivet:94", function(hit)
 				if stepped then
 					return
 				end
@@ -701,7 +795,7 @@ local function build_arena()
 				if player ~= nil then
 					stepped = true
 					tile.Color = Color3.fromRGB(230, 70, 60)
-					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:100", function()
+					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:102", function()
 						tile.Anchored = false
 						tile.CanCollide = false
 					end, true)), arena)
@@ -711,9 +805,9 @@ local function build_arena()
 	end
 	return arena
 end
-local function play(players)
+@native local function play(players: {any})
 	local arena = build_arena()
-	local alive = {}
+	local alive: {any} = {}
 	for _, player in players do
 		local root = root_of(player)
 		if root ~= nil then
@@ -726,8 +820,8 @@ local function play(players)
 		arena:Destroy()
 		return
 	end
-	local alone = #alive == 1
-	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:129", function(player)
+	local alone: boolean = #alive == 1
+	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:131", @native function(player)
 		do
 			local _4 = 0
 			for _5 = 1, #alive do
@@ -751,14 +845,14 @@ local function play(players)
 	sweeper.Anchored = true
 	sweeper.CanCollide = false
 	sweeper.Parent = arena
-	local angle = 0
-	local speed = 0.5
-	local hit_at = {}
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:148", function(dt)
+	local angle: number = 0
+	local speed: number = 0.5
+	local hit_at: {any} = {}
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:150", @native function(dt: number)
 		speed += dt * 0.02
 		angle += speed * dt
 		sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
-		local now = os.clock()
+		local now: number = os.clock()
 		for _, player in alive do
 			if now < (hit_at[player] or 0) then
 				continue
@@ -767,19 +861,19 @@ local function play(players)
 			if root == nil then
 				continue
 			end
-			local offset = root.Position - sweeper.Position
-			local along = offset:Dot(sweeper.CFrame.RightVector)
-			local across = offset:Dot(sweeper.CFrame.LookVector)
+			local offset: vector = root.Position - sweeper.Position
+			local along: number = vector.dot(offset, sweeper.CFrame.RightVector)
+			local across: number = vector.dot(offset, sweeper.CFrame.LookVector)
 			if math.abs(along) < 18 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 then
 				hit_at[player] = now + 1
-				local side = if across > 0 then 1 else -1
+				local side: number = if across > 0 then 1 else -1
 				remote_knocked:FireClient(player, sweeper.CFrame.LookVector * side * 70 + Vector3.new(0, 35, 0))
 			end
 		end
 	end, true)), arena)
 	remote_shout:FireAllClients("Go! Don't fall")
-	local start = os.clock()
-	local ends = start + 90
+	local start: number = os.clock()
+	local ends: number = start + 90
 	while os.clock() < ends do
 		task.wait(0.25)
 		do
@@ -795,7 +889,7 @@ local function play(players)
 				alive[_7] = nil
 			end
 		end
-		local alive_len = #alive
+		local alive_len: number = #alive
 		if alive_len == 0 or not alone and alive_len == 1 then
 			break
 		end
@@ -813,7 +907,7 @@ local function play(players)
 			remote_shout:FireAllClients(`You lasted {_9} s`)
 		end
 	else
-		local alive_len_ = #alive
+		local alive_len_: number = #alive
 		if alive_len_ == 1 then
 			remote_shout:FireAllClients(`{(alive[1] or rivet_past_end(alive, 1)).Name} wins!`)
 			add_win(alive[1] or rivet_past_end(alive, 1))
@@ -831,7 +925,7 @@ local function play(players)
 		send(player, LOBBY)
 	end
 end
-function standing(player)
+@native function standing(player)
 	local root = root_of(player)
 	if root == nil then
 		return false
@@ -843,8 +937,8 @@ function standing(player)
 	send(player, LOBBY)
 	return false
 end
-local function wait_in_lobby()
-	local left = 15
+@native local function wait_in_lobby()
+	local left: number = 15
 	while left > 0 do
 		if #Players:GetPlayers() < 1 then
 			remote_status:FireAllClients("Waiting for players")
@@ -856,7 +950,7 @@ local function wait_in_lobby()
 		task.wait(1)
 	end
 end
-task.spawn(rivet_thread("`spawn` at main.rivet:280", function()
+task.spawn(rivet_thread("`spawn` at main.rivet:282", @native function()
 	while true do
 		wait_in_lobby()
 		remote_status:FireAllClients("Match on")

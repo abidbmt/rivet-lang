@@ -14,7 +14,8 @@ tag struct Door: BasePart {
     Color: int = 1
     kind: Kind = Kind(value: 1)
     cost: int
-    owner: Player? = nil
+    owner: Player
+    key: Tool? = nil
 }
 
 fn misuse(door: Door) {
@@ -26,6 +27,7 @@ fn misuse(door: Door) {
     let all = Door
     let s = Door.everyone
     door.cost()
+    let c = await door.cost
 }
 
 fn lost(label: TextLabel) {

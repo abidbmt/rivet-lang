@@ -1,0 +1,256 @@
+//! `rivet publish` and `rivet errors` end to end, against a stand-in for Open
+//! Cloud on this machine: the requests Rivet makes, through curl, in order,
+//! and what it does with the answers. The real thing was checked on Roblox
+//! (decisions.md, 2026-12-14); this keeps it working without a key.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+const UNIVERSE: u64 = 55;
+const PLACE: u64 = 77;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+/// What the stand-in heard, and the place file it keeps.
+#[derive(Default)]
+struct World {
+    heard: Vec<String>,
+    place: Vec<u8>,
+    published: Option<bool>,
+    /// The Luau lines of the server's and the client's stops, as built.
+    server_line: usize,
+    client_line: usize,
+}
+
+/// The file part of a multipart body.
+fn file_part(body: &[u8]) -> Vec<u8> {
+    let marker = b"name=\"fileContent\"";
+    let at = body
+        .windows(marker.len())
+        .position(|w| w == marker)
+        .unwrap();
+    let start = at
+        + body[at..]
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .unwrap()
+        + 4;
+    let boundary_line = body.split(|&b| b == b'\r').next().unwrap();
+    let mut end_marker = b"\r\n".to_vec();
+    end_marker.extend_from_slice(boundary_line);
+    let len = body[start..]
+        .windows(end_marker.len())
+        .position(|w| w == end_marker.as_slice())
+        .unwrap();
+    body[start..start + len].to_vec()
+}
+
+fn answer(
+    world: &Mutex<World>,
+    base: &str,
+    method: &str,
+    path: &str,
+    body: &[u8],
+) -> (u16, Vec<u8>) {
+    let mut w = world.lock().unwrap();
+    w.heard
+        .push(format!("{method} {}", path.split('?').next().unwrap()));
+    let json = |s: String| (200, s.into_bytes());
+    let servers = format!(
+        "/server-management/v1/universes/{UNIVERSE}/places/{PLACE}/versions/7/game-servers"
+    );
+    match (method, path) {
+        ("GET", p) if p == format!("/universes/v1/places/{PLACE}/universe") => {
+            json(format!("{{\"universeId\":{UNIVERSE}}}"))
+        }
+        ("GET", p) if p == format!("/asset-delivery-api/v1/assetId/{PLACE}") => {
+            json(format!("{{\"location\":\"{base}/file\"}}"))
+        }
+        ("GET", p) if p == format!("/asset-delivery-api/v1/assetId/{PLACE}/version/7") => {
+            json(format!("{{\"location\":\"{base}/file\"}}"))
+        }
+        ("GET", "/file") => (200, w.place.clone()),
+        ("PATCH", p) if p == format!("/assets/v1/assets/{PLACE}") => {
+            let text = String::from_utf8_lossy(body);
+            w.published = Some(text.contains("\"published\":true"));
+            w.place = file_part(body);
+            json("{\"path\":\"operations/abc\"}".into())
+        }
+        ("GET", "/assets/v1/operations/abc") => json(format!(
+            "{{\"path\":\"operations/abc\",\"done\":true,\"response\":{{\"path\":\"assets/{PLACE}\",\"revisionId\":\"7\",\"isPublished\":true}}}}"
+        )),
+        ("GET", p) if p.starts_with(&format!("{servers}?")) => {
+            json("{\"gameServers\":[{\"jobId\":\"job-1\"}]}".into())
+        }
+        ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) => json(
+            r#"{"gameServerLogs":[
+              {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
+              {"messageTimestampMs":"2026-12-14T15:40:01Z","severity":0,"message":"Ana joined","stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"}
+            ]}"#
+            .replace("LINE", &w.server_line.to_string()),
+        ),
+        ("POST", p) if p.ends_with("/play-sessions/query") => json(
+            r#"{"playSessions":[{"playSessionId":"s-1","jobId":"job-1"}]}"#.into(),
+        ),
+        ("GET", p) if p.contains("/game-servers/job-1/client-sessions/s-1/logs?") => json(
+            r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Rivet.client:LINE: Ana's client stops","stackTrace":""}]}"#
+                .replace("LINE", &w.client_line.to_string()),
+        ),
+        _ => (404, b"{}".to_vec()),
+    }
+}
+
+/// A stand-in for Open Cloud, answering on a free port until the test ends.
+fn stand_in(world: Arc<Mutex<World>>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let b = base.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut first = String::new();
+            reader.read_line(&mut first).unwrap();
+            let mut parts = first.split_whitespace();
+            let (method, path) = (
+                parts.next().unwrap_or("").to_string(),
+                parts.next().unwrap_or("").to_string(),
+            );
+            let (mut length, mut expect) = (0, false);
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                let line = line.trim_end().to_ascii_lowercase();
+                if line.is_empty() {
+                    break;
+                }
+                if let Some(n) = line.strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
+                }
+                if line.starts_with("expect:") {
+                    expect = true;
+                }
+            }
+            if expect {
+                stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n").unwrap();
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let (status, out) = answer(&world, &b, &method, &path, &body);
+            write!(
+                stream,
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                out.len()
+            )
+            .unwrap();
+            stream.write_all(&out).unwrap();
+        }
+    });
+    base
+}
+
+fn rivet(base: &str, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(args)
+        .env("RIVET_CLOUD", base)
+        .env("ROBLOX_API_KEY", "a-key-for-the-stand-in")
+        .env("NO_PROXY", "127.0.0.1")
+        .env("no_proxy", "127.0.0.1")
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.success(), text)
+}
+
+#[test]
+fn publish_then_read_errors() {
+    // A copy of the check game, so its build folder is the test's own.
+    let dir = std::env::temp_dir().join(format!("rivet-cloud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for f in ["main.rivet", "rules.rivet"] {
+        std::fs::copy(root().join("tests/roblox/oops").join(f), dir.join(f)).unwrap();
+    }
+    let d = dir.to_str().unwrap();
+    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    assert!(ok, "{out}");
+    let line_of = |file: &str, text: &str| {
+        let luau = std::fs::read_to_string(dir.join("build/luau").join(file)).unwrap();
+        luau.lines().position(|l| l.contains(text)).unwrap() + 1
+    };
+    let world = Arc::new(Mutex::new(World {
+        place: rivet::project::baseplate().write().unwrap(),
+        server_line: line_of("main.luau", "first run stops"),
+        client_line: line_of("client.luau", "client stops"),
+        ..World::default()
+    }));
+    let base = stand_in(world.clone());
+
+    let (ok, out) = rivet(&base, &["errors", d]);
+    assert!(!ok && out.contains("nothing was published"), "{out}");
+    let (ok, out) = rivet(&base, &["publish", d, "77", "--restart"]);
+    assert!(!ok && out.contains("add `--live`"), "{out}");
+
+    let (ok, out) = rivet(&base, &["publish", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "saved version 7 of place 77 (game 55)\n");
+    {
+        let w = world.lock().unwrap();
+        assert_eq!(w.published, Some(false));
+        assert_eq!(
+            w.heard,
+            [
+                "GET /universes/v1/places/77/universe",
+                "GET /asset-delivery-api/v1/assetId/77",
+                "GET /file",
+                "PATCH /assets/v1/assets/77",
+                "GET /assets/v1/operations/abc",
+                "GET /asset-delivery-api/v1/assetId/77/version/7",
+                "GET /file",
+            ]
+        );
+        // What was uploaded is the place with Rivet's scripts in it.
+        let dom = rivet::project::read_place(&w.place).unwrap();
+        let main = rivet::project::script_source(&dom, &["ServerScriptService", "Rivet", "main"]);
+        assert_eq!(
+            main.as_deref(),
+            std::fs::read_to_string(dir.join("build/luau/main.luau"))
+                .ok()
+                .as_deref()
+        );
+    }
+    assert!(dir.join("build/published/77-7/main.luau.map").exists());
+    assert!(dir.join("build/published/77-7/client.luau.map").exists());
+
+    // A later build leaves the published line maps alone.
+    let (ok, out) = rivet(&base, &["build", d]);
+    assert!(ok, "{out}");
+    assert!(dir.join("build/published/77-7/main.luau.map").exists());
+
+    let (ok, out) = rivet(&base, &["errors", d]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "place 77, version 7: 3 errors on 1 server, 1 play session\n\
+         \n\
+         main.rivet:20: Ana's client stops\n  \
+           1 time on the client, last at 2026-12-14T15:40:05Z\n\
+         \n\
+         main.rivet:24: the server stops\n  \
+           2 times on the server, last at 2026-12-14T15:40:03Z\n  \
+           stack:\n    \
+             main.rivet:24\n\
+         \n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

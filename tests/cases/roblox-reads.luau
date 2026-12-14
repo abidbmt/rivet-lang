@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from roblox-reads.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_past_end(list: { any }, i: number, ...): never
@@ -5,7 +7,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 133 6 134 7 135 8 139 10 140 11 143 12 147 16 148 17 151 18 155 22 156 23 157 24 158 25 160 28 161 29 163 30 164 31 166 34 167 35 168 36 169 37 171 40 172 41 176 42 180 46 181 47 184 48 185 49 189 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 135 6 136 7 137 8 141 10 142 11 145 12 149 16 150 17 153 18 157 22 158 23 159 24 160 25 162 28 163 29 165 30 166 31 168 34 169 35 170 36 171 37 173 40 174 41 178 42 182 46 183 47 186 48 187 49 191 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -131,55 +133,55 @@ do
 	end
 end
 local towers = {size = {}, hits = {}}
-local spots = {Vector3.new(0, 1, 0), Vector3.new(4, 1, 0)}
+local spots: {any} = {Vector3.new(0, 1, 0), Vector3.new(4, 1, 0)}
 local base = Instance.new("Part")
 base.Name = "Base"
 base.Anchored = true
 base.Parent = workspace
-base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", function(name)
+base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", @native function(name: string)
 	do
-		local towers_size = towers.size
+		local towers_size: {any} = towers.size
 		for t = 1, #towers_size do
 			towers_size[t] += 1
 		end
 	end
 end, true))
-base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", function(hit)
+base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", @native function(hit)
 	do
-		local towers_hits = towers.hits
+		local towers_hits: {any} = towers.hits
 		for t = 1, #towers.size do
 			towers_hits[t] += 1
 		end
 	end
 end, true))
-local function grow(t)
-	local before = t.size
+local function grow(t: {any})
+	local before: number = t.size
 	base.Transparency = 0.5
 	print(before + t.size)
 end
-local function count(t)
-	local t_hits = t.hits
-	local before = t_hits
+local function count(t: {any})
+	local t_hits: number = t.hits
+	local before: number = t_hits
 	base.Transparency = 0.25
 	print(before + t_hits)
 end
-local function wait_for(t)
-	local before = t.hits
+local function wait_for(t: {any})
+	local before: number = t.hits
 	local found = workspace:WaitForChild("Base", 5)
 	print(before + t.hits)
 end
-local function place()
-	local spots = spots
+@native local function place()
+	local spots: {any} = spots
 	do
-		local towers_size = towers.size
+		local towers_size: {any} = towers.size
 		for t = 1, #towers_size do
 			print(((spots[1] or rivet_past_end(spots, 1)) + (spots[2] or rivet_past_end(spots, 2)) * towers_size[t]).X)
 		end
 	end
 end
-local function place_slowly()
+@native local function place_slowly()
 	do
-		local towers_size = towers.size
+		local towers_size: {any} = towers.size
 		for t = 1, #towers_size do
 			local found = workspace:WaitForChild("Base", 5)
 			print(((spots[1] or rivet_past_end(spots, 1)) + (spots[2] or rivet_past_end(spots, 2)) * towers_size[t]).X)

@@ -1,10 +1,12 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from try-roblox.rivet at -O1. Edit the Rivet file, not this one.
 local TextService = game:GetService("TextService")
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 143 1 144 2 149 3 152 2 153 5 154 6 156 7 157 6 158 9 159 10 169 11 173 12 176 13 179 14 181 16 185 17 187 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 145 1 146 2 151 3 154 2 155 5 156 6 158 7 159 6 160 9 161 10 171 11 175 12 178 13 181 14 183 16 187 17 189 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -140,7 +142,7 @@ local function rivet_result_eq(a: any, b: any): boolean
 	end
 	return a == b
 end
-local function shown(player, text)
+local function shown(player, text: string)
 	local _1, result = pcall(TextService.FilterStringAsync, TextService, text, player.UserId)
 	if not _1 then return {rivet_err, tostring(result)} end
 	if result == nil then
@@ -150,7 +152,7 @@ local function shown(player, text)
 	if not _3 then return {rivet_err, tostring(_2)} end
 	return _2
 end
-local function name_of(id)
+local function name_of(id: User)
 	local _4, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
 	if not _4 then return {rivet_err, tostring(name)} end
 	return name
@@ -178,7 +180,7 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:9", function(
 		local why = _5[2]
 		print(`filter failed: {why}`)
 	end
-	local name = name_of(User.fromId(-5))
+	local name: string = name_of(User.fromId(-5))
 	if type(name) == "table" then
 		name = "someone"
 	end

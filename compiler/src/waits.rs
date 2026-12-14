@@ -7,6 +7,8 @@
 //!
 //! A call can wait when it is a Roblox method or library function that
 //! yields (`yields` in api.txt), or a Rivet function whose own lines wait.
+//! So can a tag struct's Instance field, read with `await`: it waits until
+//! the Instance is on this side.
 //! A handler, a timer or a `spawn` block runs on its own thread, so a wait in
 //! one does not make the function around it wait. A function value cannot
 //! wait, since it may run where Luau cannot yield.
@@ -22,10 +24,23 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         waits: &waits,
         diags: Vec::new(),
         children: false,
+        defer: false,
+        entities: None,
     };
     c.block(&p.body, false);
-    for f in &p.fns {
+    for (i, f) in p.fns.iter().enumerate() {
         c.block(&f.body, false);
+        // A product's save is written as soon as its lines end, so it is
+        // given exactly once: nothing may happen in between.
+        if f.product.is_some() && waits[i] {
+            c.diags.push(
+                Diagnostic::new(
+                    f.span,
+                    format!("the product `{}` waits, and a product can't", f.name),
+                )
+                .help("its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`"),
+            );
+        }
     }
     c.diags
 }
@@ -71,6 +86,11 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
                 .find(|l| l.name == lib)
                 .is_some_and(|l| l.functions.iter().any(|(n, s)| n == name && s.yields))
         }
+        // `await rock.target` waits for the Instance to be on this side.
+        TExprKind::AttrWait(..) => true,
+        // A test player's join waits for their saves to load, a leave for
+        // them to be written.
+        TExprKind::Play(Play::Join | Play::Leave, _) => true,
         _ => false,
     }
 }
@@ -88,9 +108,10 @@ fn stmt_waits(p: &Program, waits: &[bool], s: &TStmt) -> bool {
         return true;
     }
     match s {
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
-            block_waits(p, waits, body)
-        }
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => block_waits(p, waits, body),
         _ => false,
     }
 }
@@ -118,12 +139,21 @@ fn expr_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
     }
 }
 
+/// A wait in a `defer`'s block.
+const DEFER_WAITS: &str = "a `defer` can't wait: it may run as `until` ends its thread, and that cleanup can't be held up";
+const DEFER_WAITS_HELP: &str =
+    "wait before the `defer`, or start a `spawn { }` in it for what has to wait";
+
 struct Check<'a> {
     p: &'a Program,
     waits: &'a [bool],
     diags: Vec<Diagnostic>,
     /// Among an Instance's children, which are made at once.
     children: bool,
+    /// In a `defer`'s block, which may run as `until` ends its thread.
+    defer: bool,
+    /// Inside a `for x in Mote` over an entity struct, which can't wait.
+    entities: Option<StructId>,
 }
 
 impl Check<'_> {
@@ -141,8 +171,20 @@ impl Check<'_> {
             self.expr(e, false, in_closure);
         }
         match s {
+            TStmt::Each { list, body, .. }
+                if let TExprKind::Entities(sid) = self.p.expr(*list).kind =>
+            {
+                let was = self.entities.replace(sid);
+                self.block(body, in_closure);
+                self.entities = was;
+            }
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(body, in_closure)
+            }
+            TStmt::Defer { body, .. } => {
+                let was = std::mem::replace(&mut self.defer, true);
+                self.block(body, in_closure);
+                self.defer = was;
             }
             // These run on threads of their own, where waiting is fine.
             TStmt::On { body, .. }
@@ -150,8 +192,12 @@ impl Check<'_> {
             | TStmt::Spawn { body, .. }
             | TStmt::Client { body, .. } => {
                 let was = std::mem::replace(&mut self.children, false);
+                let in_defer = std::mem::replace(&mut self.defer, false);
+                let in_loop = self.entities.take();
                 self.block(body, false);
                 self.children = was;
+                self.defer = in_defer;
+                self.entities = in_loop;
             }
             // Checked once, from the program's list of functions.
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
@@ -188,6 +234,31 @@ impl Check<'_> {
                     )
                     .help("write a named `fn`, or wait outside the `|...|`"),
                 );
+            } else if self.defer {
+                self.diags
+                    .push(Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP));
+            } else if let Some(sid) = self.entities {
+                let name = &p.structs[sid as usize].name;
+                self.diags.push(
+                    Diagnostic::new(
+                        x.span,
+                        format!(
+                            "a loop over `{name}`s can't wait: other code may remove them meanwhile"
+                        ),
+                    )
+                    .help(
+                        "keep what to wait for in a list, and wait after the loop, or in a `spawn`",
+                    ),
+                );
+            } else if let TExprKind::Attr(_, s, i) = p.expr(*inner).kind {
+                let name = &p.structs[s as usize].fields[i as usize].0;
+                let d = Diagnostic::new(
+                    x.span,
+                    format!(
+                        "`{name}` is read at once: only a field that holds an Instance can be waited for"
+                    ),
+                );
+                self.diags.push(d);
             } else if !call_waits(p, self.waits, *inner)
                 && !matches!(p.expr(*inner).kind, TExprKind::Error)
             {
@@ -214,6 +285,8 @@ impl Check<'_> {
                 d.help(
                     "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
                 )
+            } else if self.defer {
+                Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP)
             } else {
                 d
             };
@@ -244,6 +317,8 @@ impl Check<'_> {
             },
             TExprKind::Method(_, name, _) => format!("`{name}`"),
             TExprKind::Static(path, _) => format!("`{path}`"),
+            TExprKind::Play(Play::Join, _) => "`join`".into(),
+            TExprKind::Play(Play::Leave, _) => "`leave`".into(),
             _ => "this call".into(),
         }
     }

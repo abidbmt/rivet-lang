@@ -1,5 +1,6 @@
 //! Tests off Roblox: what each `test` reaches, and that all of it can run on
-//! Luau's own runtime, where Roblox's services, Instances and waits are not.
+//! Luau's own runtime, where Roblox's services and Instances are not. Waits
+//! run on a clock of the test's own (`runtime::TESTS`).
 //!
 //! A test is a function the game never calls. `rivet test` writes a module of
 //! the tests and only what they reach: the functions they call, and the
@@ -8,11 +9,10 @@
 //! reaches that needs Roblox is a compile error at the test, naming the path
 //! to it, so a test that compiles runs the same off Roblox as in the game.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::process::Command;
 
-use crate::diag::Diagnostic;
 use crate::source::{SourceFile, Span};
 use crate::typed::*;
 use crate::types::Ty;
@@ -22,10 +22,25 @@ use crate::types::Ty;
 pub struct Reach {
     pub fns: Vec<bool>,
     pub locals: Vec<bool>,
+    /// The tests that reach something only Roblox has, which run on real
+    /// Roblox instead, each with what it reaches first and where.
+    pub roblox: Vec<(FnId, String)>,
+    /// This module is the game itself with its tests on Roblox, for a Luau
+    /// execution task (`runtime::PLAY`), not the tests off Roblox.
+    pub on_roblox: bool,
 }
 
 /// Luau's own libraries, which its runtime has off Roblox too. A Vector3 is
-/// Luau's vector, made through a stand-in of `Vector3.new` (`runtime::TESTS`).
+/// Luau's vector, made through a stand-in of `Vector3.new`, and `task` runs on
+/// the test's own clock, which `os.clock` and `os.time` read (`runtime::TESTS`).
+/// Whether a dotted name is a Luau package's.
+fn is_package(path: &str) -> bool {
+    let api = crate::roblox::api();
+    api.library_index
+        .get(path.split('.').next().unwrap())
+        .is_some_and(|&l| api.libraries[l].package)
+}
+
 const OFF_ROBLOX: &[&str] = &[
     "math.",
     "string.",
@@ -37,11 +52,16 @@ const OFF_ROBLOX: &[&str] = &[
     "os.clock",
     "os.time",
     "Vector3.new",
+    "task.wait",
+    "task.delay",
+    "task.spawn",
+    "task.defer",
+    "task.cancel",
 ];
 
-/// What the program's tests reach, and an error for each test that reaches
-/// something only Roblox has.
-pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
+/// What the program's tests reach. A test that reaches something only Roblox
+/// has runs on real Roblox instead, and reaches nothing here.
+pub fn reach(p: &Program, file: &SourceFile) -> Reach {
     let mut lets: HashMap<LocalId, TExprId> = HashMap::new();
     for s in &p.body.stmts {
         if let TStmt::Let { local, value, .. } = s {
@@ -51,8 +71,8 @@ pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
     let mut r = Reach {
         fns: vec![false; p.fns.len()],
         locals: vec![false; p.locals.len()],
+        ..Reach::default()
     };
-    let mut diags = Vec::new();
     for (f, def) in p.fns.iter().enumerate() {
         if def.test.is_none() {
             continue;
@@ -77,17 +97,11 @@ pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
                 }
             };
             let part = &file.parts[file.part_at(at.start)];
-            diags.push(
-                Diagnostic::new(
-                    def.span,
-                    format!(
-                        "this test reaches {what} at {}:{}{through}: tests run off Roblox, without its services, Instances or waits",
-                        part.name,
-                        file.line(at.start)
-                    ),
-                )
-                .help("test the logic in a function that takes and gives plain values"),
-            );
+            let line = file.line(at.start);
+            r.roblox.push((
+                f as FnId,
+                format!("it reaches {what} at {}:{line}{through}", part.name),
+            ));
             continue;
         }
         r.fns[f] = true;
@@ -98,7 +112,55 @@ pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
             r.locals[i] |= seen;
         }
     }
-    (r, diags)
+    r
+}
+
+/// With `rivet test --coverage`: every other function that could run off
+/// Roblox goes into the tests' module too, with what it reaches, so the lines
+/// of one no test calls count as not run.
+pub fn testable(p: &Program, r: &mut Reach) {
+    let mut lets: HashMap<LocalId, TExprId> = HashMap::new();
+    for s in &p.body.stmts {
+        if let TStmt::Let { local, value, .. } = s {
+            lets.insert(*local, *value);
+        }
+    }
+    for (f, def) in p.fns.iter().enumerate() {
+        // A test can't make an Instance to give one that needs it.
+        let needs_instance = def.params.iter().any(|&l| {
+            matches!(
+                p.types.get(p.locals[l as usize].ty),
+                Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)
+            )
+        });
+        if def.test.is_some()
+            || r.fns[f]
+            || def.remote != Remote::No
+            || def.side == Side::Client
+            || needs_instance
+        {
+            continue;
+        }
+        let mut w = Walk {
+            p,
+            lets: &lets,
+            seen_fns: vec![false; p.fns.len()],
+            seen_locals: vec![false; p.locals.len()],
+            path: Vec::new(),
+            found: None,
+        };
+        w.seen_fns[f] = true;
+        w.block(&def.body);
+        if w.found.is_some() {
+            continue;
+        }
+        for (i, seen) in w.seen_fns.iter().enumerate() {
+            r.fns[i] |= seen;
+        }
+        for (i, seen) in w.seen_locals.iter().enumerate() {
+            r.locals[i] |= seen;
+        }
+    }
 }
 
 struct Walk<'a> {
@@ -134,8 +196,21 @@ impl Walk<'_> {
     fn stmt(&mut self, s: &TStmt) {
         match s {
             TStmt::On { span, .. } => self.stop("an `on` handler".into(), *span),
-            TStmt::After { span, .. } => self.stop("an `after` timer".into(), *span),
-            TStmt::Spawn { span, .. } => self.stop("a `spawn` block".into(), *span),
+            TStmt::After {
+                delay, until, body, ..
+            } => {
+                self.expr(*delay);
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+                self.block(body);
+            }
+            TStmt::Spawn { until, body, .. } => {
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+                self.block(body);
+            }
             TStmt::Client { span, .. } => self.stop("a `client` block".into(), *span),
             TStmt::Let { value, .. } | TStmt::Expr { expr: value, .. } => self.expr(*value),
             TStmt::Assign { place, value, .. } => {
@@ -162,6 +237,7 @@ impl Walk<'_> {
                 self.expr(*list);
                 self.block(body);
             }
+            TStmt::Defer { body, .. } => self.block(body),
             TStmt::Fn { .. } => {}
         }
     }
@@ -199,7 +275,14 @@ impl Walk<'_> {
         let x = self.p.expr(e);
         let span = x.span;
         match &x.kind {
-            TExprKind::Global(name) => return self.stop(format!("`{name}`"), span),
+            // A Luau package runs off Roblox too, from the tests' own copy.
+            TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
+            TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package) =>
+                {}
+            // `math.pi` and `math.huge` are Luau's own.
+            TExprKind::Global(name) if !name.starts_with("math.") => {
+                return self.stop(format!("`{name}`"), span);
+            }
             TExprKind::Service(name) => return self.stop(format!("`{name}`"), span),
             TExprKind::Method(_, name, _) => {
                 return self.stop(format!("Roblox's method `{name}`"), span);
@@ -229,6 +312,7 @@ impl Walk<'_> {
                 return self.stop(format!("`Enum.{en}.{item}`"), span);
             }
             TExprKind::Attr(_, st, _)
+            | TExprKind::AttrWait(_, st, _)
             | TExprKind::SetAttr(_, st, _, _)
             | TExprKind::TagAdd(st, ..)
             | TExprKind::TagRemove(st, _)
@@ -239,6 +323,10 @@ impl Walk<'_> {
                 return self.stop(format!("the tag struct `{name}`"), span);
             }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
+            TExprKind::AsKids(_, st) | TExprKind::Child(_, st, _) => {
+                let name = &self.p.structs[*st as usize].name;
+                return self.stop(format!("the children of a `{name}`"), span);
+            }
             TExprKind::Follow(..) | TExprKind::Remake { .. } => {
                 return self.stop("a screen".into(), span);
             }
@@ -246,6 +334,21 @@ impl Walk<'_> {
                 if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_)) =>
             {
                 return self.stop(format!("the property `{name}`"), span);
+            }
+            TExprKind::Play(what, _) => {
+                return self.stop(
+                    match what {
+                        Play::Join => "`join`".into(),
+                        Play::Leave => "`leave`".into(),
+                        Play::Call(f) => {
+                            format!("the remote `{}`", self.p.fns[*f as usize].name)
+                        }
+                        Play::Last(f) => {
+                            format!("the remote `{}`", self.p.fns[*f as usize].name)
+                        }
+                    },
+                    span,
+                );
             }
             TExprKind::Local(l) => self.local(*l, span),
             TExprKind::Fn(g) => self.call(*g),
@@ -276,14 +379,77 @@ impl Walk<'_> {
 pub struct Outcome {
     pub name: String,
     pub passed: bool,
-    /// For a failure: where and why, and anything the test printed.
+    /// For a failure: where and why, and anything the test printed; for a
+    /// test on Roblox that was not run, why it runs there.
     pub detail: String,
+    /// It ran on real Roblox.
+    pub on_roblox: bool,
+    /// It runs on Roblox, and was not run.
+    pub skipped: bool,
+}
+
+/// Every test of the program in the order written, with the outcomes of
+/// those that ran: a test on Roblox that did not run says why it runs there.
+pub fn merge(
+    p: &Program,
+    r: &Reach,
+    mut off: Vec<Outcome>,
+    mut roblox: Option<Vec<Outcome>>,
+) -> Vec<Outcome> {
+    let mut out = Vec::new();
+    for (f, def) in p.fns.iter().enumerate() {
+        let Some(name) = &def.test else { continue };
+        let why = r
+            .roblox
+            .iter()
+            .find(|(g, _)| *g as usize == f)
+            .map(|(_, w)| w);
+        let ran = match (why, roblox.as_mut()) {
+            (None, _) => off
+                .iter()
+                .position(|o| &o.name == name)
+                .map(|i| off.remove(i)),
+            (Some(_), Some(list)) => list
+                .iter()
+                .position(|o| &o.name == name)
+                .map(|i| list.remove(i)),
+            (Some(_), None) => None,
+        };
+        out.push(ran.unwrap_or_else(|| Outcome {
+            name: name.clone(),
+            passed: true,
+            detail: format!(
+                "runs on Roblox, with --roblox: {}",
+                why.map_or("", |w| w.as_str())
+            ),
+            on_roblox: true,
+            skipped: true,
+        }));
+    }
+    out
 }
 
 /// Runs each test of a tests' module, each in a Luau of its own so that no
 /// test sees what another changed, with Luau's line numbers turned into
 /// Rivet's.
 pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, String> {
+    run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
+}
+
+/// Which Rivet lines the tests ran, by the line map's count of lines: a line
+/// ran when any of the Luau written for it did.
+pub struct Coverage {
+    pub ran: BTreeSet<u32>,
+    pub missed: BTreeSet<u32>,
+}
+
+/// `run`, and with `coverage` the lines the tests ran, from Luau's own
+/// `--coverage` over every test.
+pub fn run_counting(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    coverage: bool,
+) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-test-{}-{}",
         std::process::id(),
@@ -291,33 +457,68 @@ pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, Stri
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("tests.luau");
+    for (rel, text) in &module.beside {
+        let path = dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    }
     let result = std::fs::write(&file, &module.text)
         .map_err(|e| e.to_string())
-        .and_then(|()| run_each(module, luau, &file));
+        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
     let _ = std::fs::remove_dir_all(&dir);
-    result
+    let (outcomes, hits) = result?;
+    Ok((outcomes, hits.map(|h| covered(module, &h))))
 }
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn run_each(module: &crate::luau::Luau, luau: &Path, file: &Path) -> Result<Vec<Outcome>, String> {
+/// Each test's outcome, and with a folder to count in, how many times each
+/// Luau line ran over all of them.
+#[allow(clippy::type_complexity)]
+fn run_each(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    file: &Path,
+    counting: Option<&Path>,
+) -> Result<(Vec<Outcome>, Option<HashMap<u32, u64>>), String> {
     let chunk = file.to_string_lossy().into_owned();
-    let go = |args: &[String]| -> Result<String, String> {
-        let out = Command::new(luau)
+    let mut hits: Option<HashMap<u32, u64>> = counting.map(|_| HashMap::new());
+    let mut go = |args: &[String], count: bool| -> Result<String, String> {
+        let mut command = Command::new(luau);
+        if let Some(dir) = counting.filter(|_| count) {
+            command.arg("--coverage").current_dir(dir);
+        }
+        let out = command
             .arg(file)
             .arg("-a")
             .args(args)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+        let mut text = String::from_utf8_lossy(&out.stdout).into_owned()
             + &String::from_utf8_lossy(&out.stderr);
+        if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
+            text = text
+                .lines()
+                .filter(|l| !l.starts_with("Coverage dump written to"))
+                .map(|l| format!("{l}\n"))
+                .collect();
+            let report = std::fs::read_to_string(dir.join("coverage.out"))
+                .map_err(|e| format!("Luau wrote no coverage ({e})"))?;
+            for (line, n) in report
+                .lines()
+                .filter_map(|l| l.strip_prefix("DA:")?.split_once(','))
+                .filter_map(|(l, n)| Some((l.parse::<u32>().ok()?, n.parse::<u64>().ok()?)))
+            {
+                *hits.entry(line).or_default() += n;
+            }
+        }
         Ok(module.map.translate(&text, &chunk))
     };
-    let list = go(&[])?;
+    let list = go(&[], false)?;
     let names: Vec<&str> = list.lines().collect();
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
-        let out = go(&[(i + 1).to_string()])?;
+        let out = go(&[(i + 1).to_string()], true)?;
         let (printed, result) = match out.rsplit_once("--rivet--\n") {
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
             None => (String::new(), format!("error\n{}", out.trim_end())),
@@ -337,9 +538,89 @@ fn run_each(module: &crate::luau::Luau, luau: &Path, file: &Path) -> Result<Vec<
             name: name.to_string(),
             passed,
             detail,
+            on_roblox: false,
+            skipped: false,
         });
     }
-    Ok(outcomes)
+    Ok((outcomes, hits))
+}
+
+/// Luau's counts turned into Rivet lines, leaving out the tests' own lines
+/// and Rivet's own Luau.
+fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
+    let mut ran = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    for (&luau, &n) in hits {
+        let Some(&line) = module.map.lines.get(luau as usize - 1) else {
+            continue;
+        };
+        if line == 0 || module.tests.iter().any(|&(a, b)| a <= line && line <= b) {
+            continue;
+        }
+        seen.insert(line);
+        if n > 0 {
+            ran.insert(line);
+        }
+    }
+    let missed = seen.difference(&ran).copied().collect();
+    Coverage { ran, missed }
+}
+
+/// What `rivet test --coverage` adds to the report: how many lines ran, and
+/// each line that didn't, with its text.
+///
+/// ```text
+/// coverage: 52 of 55 lines ran
+///   rules.rivet:44      return 0
+///   orbs.rivet:12-13    if hit.team == .Red {
+/// ```
+pub fn coverage_report(c: &Coverage, file: &SourceFile, map: &crate::linemap::LineMap) -> String {
+    let all = c.ran.len() + c.missed.len();
+    let mut out = format!("coverage: {} of {all} lines ran\n", c.ran.len());
+    // Lines one after another are one entry, with the first one's text.
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for &l in &c.missed {
+        match runs.last_mut() {
+            Some((_, last))
+                if same_file(map, *last, l)
+                    && (*last + 1 == l || only_blank_between(file, *last, l)) =>
+            {
+                *last = l
+            }
+            _ => runs.push((l, l)),
+        }
+    }
+    let places: Vec<String> = runs
+        .iter()
+        .map(|&(a, b)| {
+            let first = map.place(a);
+            if a == b {
+                first
+            } else {
+                let to = map.place(b);
+                format!("{first}-{}", to.rsplit(':').next().unwrap_or(""))
+            }
+        })
+        .collect();
+    let width = places.iter().map(String::len).max().unwrap_or(0) + 2;
+    for (place, (a, _)) in places.iter().zip(&runs) {
+        out.push_str(&format!("  {place:width$}{}\n", file.line_text(*a).trim()));
+    }
+    out
+}
+
+fn same_file(map: &crate::linemap::LineMap, a: u32, b: u32) -> bool {
+    let file = |l: u32| map.place(l).rsplit_once(':').map(|(f, _)| f.to_string());
+    file(a) == file(b)
+}
+
+/// Whether the lines between two are blank or comments, so the two read as one
+/// stretch of lines.
+fn only_blank_between(file: &SourceFile, a: u32, b: u32) -> bool {
+    (a + 1..b).all(|l| {
+        let t = file.line_text(l).trim();
+        t.is_empty() || t.starts_with("--") || t == "}"
+    })
 }
 
 /// The report `rivet test` prints:
@@ -355,8 +636,17 @@ fn run_each(module: &crate::luau::Luau, luau: &Path, file: &Path) -> Result<Vec<
 pub fn report(outcomes: &[Outcome]) -> String {
     let mut out = String::new();
     for o in outcomes {
-        out.push_str(if o.passed { "ok    " } else { "FAIL  " });
+        out.push_str(if o.skipped {
+            "skip  "
+        } else if o.passed {
+            "ok    "
+        } else {
+            "FAIL  "
+        });
         out.push_str(&o.name);
+        if o.on_roblox && !o.skipped {
+            out.push_str(", on Roblox");
+        }
         out.push('\n');
         for line in o.detail.lines() {
             out.push_str("      ");
@@ -365,11 +655,223 @@ pub fn report(outcomes: &[Outcome]) -> String {
         }
     }
     let failed = outcomes.iter().filter(|o| !o.passed).count();
+    let skipped = outcomes.iter().filter(|o| o.skipped).count();
     let n = outcomes.len();
+    let not_run = if skipped > 0 {
+        format!(", {skipped} on Roblox not run")
+    } else {
+        String::new()
+    };
     out.push_str(&format!(
-        "{n} test{}: {} passed, {failed} failed\n",
+        "{n} test{}: {} passed, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
-        n - failed
+        n - failed - skipped
     ));
     out
+}
+
+/// The test place's game and place: `$RIVET_UNIVERSE_ID` and
+/// `$RIVET_PLACE_ID`, or `tools/roblox-test-place.json` in the folder given
+/// or one above it.
+pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
+    if let (Ok(u), Ok(p)) = (
+        std::env::var("RIVET_UNIVERSE_ID"),
+        std::env::var("RIVET_PLACE_ID"),
+    ) && let (Ok(u), Ok(p)) = (u.trim().parse(), p.trim().parse())
+    {
+        return Ok((u, p));
+    }
+    let start = from.canonicalize().unwrap_or_else(|_| from.to_path_buf());
+    for dir in start.ancestors() {
+        let path = dir.join("tools").join("roblox-test-place.json");
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            let json =
+                crate::json::Json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            let u = crate::cloud::number(json.get("universe"));
+            let p = crate::cloud::number(json.get("place"));
+            if let (Some(u), Some(p)) = (u, p) {
+                return Ok((u, p));
+            }
+            return Err(format!("{} names no universe and place", path.display()));
+        }
+    }
+    Err(
+        "no test place: set $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID, or write \
+         tools/roblox-test-place.json as {\"universe\": ..., \"place\": ...}"
+            .into(),
+    )
+}
+
+/// The longest a test on Roblox may run, in seconds; the task itself stops
+/// a little after.
+const ROBLOX_LIMIT: u32 = 240;
+
+/// Runs each test of a module on Roblox (`luau::write_roblox_tests`), each
+/// as a Luau execution task of its own on the test place: a fresh server,
+/// with the game started as it starts there. Open Cloud lets a key's owner
+/// start 5 tasks a minute, so 5 run at once and the rest wait their turn.
+/// Nothing is saved to the place, and the data stores keep nothing.
+pub fn run_on_roblox(
+    module: &crate::luau::Luau,
+    names: &[String],
+    place: (u64, u64),
+) -> Result<Vec<Outcome>, String> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<Result<Outcome, String>>>> =
+        Mutex::new((0..names.len()).map(|_| None).collect());
+    std::thread::scope(|scope| {
+        for _ in 0..names.len().min(5) {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= names.len() {
+                        break;
+                    }
+                    let outcome = run_task(module, i, &names[i], place);
+                    results.lock().unwrap()[i] = Some(outcome);
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+/// The Luau a task runs for the `i`th test: the game's module as the body of
+/// a function, its first line on the same line as the function's head so
+/// its line numbers stay, then the stand-in server and the runner.
+pub fn task_script(module: &crate::luau::Luau, i: usize) -> String {
+    let body = module
+        .text
+        .strip_suffix("return nil\n")
+        .unwrap_or(&module.text);
+    format!(
+        "local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        crate::runtime::PLAY
+            .replace("RIVET_PICK", &(i + 1).to_string())
+            .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
+    )
+}
+
+fn run_task(
+    module: &crate::luau::Luau,
+    i: usize,
+    name: &str,
+    (universe, place): (u64, u64),
+) -> Result<Outcome, String> {
+    use crate::cloud::{Body, call};
+    use crate::json::Json;
+    const SCOPE: &str = "universe.place.luau-execution-session:write";
+    let body = Json::Obj(vec![
+        ("script".into(), Json::Str(task_script(module, i))),
+        (
+            "timeout".into(),
+            Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
+        ),
+    ]);
+    let task = call(
+        "POST",
+        &format!("/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks"),
+        &Body::Json(body.write()),
+        SCOPE,
+    )?;
+    let path = task
+        .get_str("path")
+        .ok_or("Open Cloud gave the task no path")?
+        .to_string();
+    let started = std::time::Instant::now();
+    let mut state = task.get_str("state").unwrap_or("").to_string();
+    let mut task = task;
+    while !matches!(state.as_str(), "COMPLETE" | "FAILED" | "CANCELLED") {
+        if started.elapsed().as_secs() > u64::from(ROBLOX_LIMIT) + 120 {
+            return Err(format!(
+                "the task for \"{name}\" is still {state} after 6 minutes: {path}"
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        task = call("GET", &format!("/cloud/v2/{path}"), &Body::None, SCOPE)?;
+        state = task.get_str("state").unwrap_or("").to_string();
+    }
+    let mut printed = String::new();
+    let mut token = String::new();
+    loop {
+        let mut query = "view=STRUCTURED&maxPageSize=10000".to_string();
+        if !token.is_empty() {
+            query.push_str("&pageToken=");
+            query.push_str(&token);
+        }
+        let page = call(
+            "GET",
+            &format!("/cloud/v2/{path}/logs?{query}"),
+            &Body::None,
+            SCOPE,
+        )?;
+        if let Some(Json::Arr(chunks)) = page.get("luauExecutionSessionTaskLogs") {
+            for chunk in chunks {
+                if let Some(Json::Arr(messages)) = chunk.get("structuredMessages") {
+                    for m in messages {
+                        let text = m.get_str("message").unwrap_or("");
+                        match m.get_str("messageType").unwrap_or("OUTPUT") {
+                            "OUTPUT" | "INFO" => {}
+                            // A stop is the test's failure, said once.
+                            "ERROR" => continue,
+                            kind => {
+                                printed.push_str(&format!("[{}] ", kind.to_lowercase()));
+                            }
+                        }
+                        printed.push_str(text);
+                        printed.push('\n');
+                    }
+                }
+            }
+        }
+        token = page.get_str("nextPageToken").unwrap_or("").to_string();
+        if token.is_empty() {
+            break;
+        }
+    }
+    let printed = module.map.translate(&printed, "TaskScript");
+    let (before, result) = match printed.rsplit_once("--rivet--\n") {
+        Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
+        None => {
+            let err = task
+                .get("error")
+                .and_then(|e| e.get_str("message"))
+                .unwrap_or("")
+                .to_string();
+            (
+                printed.clone(),
+                format!(
+                    "error\nthe task {state}: {}",
+                    module.map.translate(&err, "TaskScript")
+                ),
+            )
+        }
+    };
+    let (passed, why) = match result.split_once('\n') {
+        None if result == "ok" => (true, String::new()),
+        Some(("expect", why)) => (false, why.to_string()),
+        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+        _ => (false, result.clone()),
+    };
+    let mut detail = why;
+    // What the game and the test printed, without the errors already named.
+    let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
+    if !passed && !before.is_empty() {
+        detail.push_str("\nit printed:\n");
+        detail.push_str(&before.join("\n"));
+    }
+    Ok(Outcome {
+        name: name.to_string(),
+        passed,
+        detail,
+        on_roblox: true,
+        skipped: false,
+    })
 }

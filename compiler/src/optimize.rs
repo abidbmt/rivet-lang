@@ -64,7 +64,8 @@ fn blocks(p: &Program) -> Vec<&Block> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => walk(p, body, out),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => walk(p, body, out),
                 TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, out),
                 TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
             }
@@ -119,7 +120,7 @@ fn stmt_exprs(s: &TStmt, out: &mut Vec<TExprId>) {
         TStmt::On { signal, until, .. } => out.extend(std::iter::once(*signal).chain(*until)),
         TStmt::After { delay, until, .. } => out.extend(std::iter::once(*delay).chain(*until)),
         TStmt::Spawn { until, .. } => out.extend(*until),
-        TStmt::Fn { .. } | TStmt::Client { .. } => {}
+        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => {}
     }
 }
 
@@ -154,7 +155,7 @@ fn reachable(p: &Program) -> Vec<TExprId> {
 ///
 /// A fold that would give NaN or an infinity is left for run time, so the
 /// value's bits, and how it prints, stay exactly what Luau gives. Only `+ - *
-/// /` and minus are folded: Rust and Luau give the same bits for those.
+/// / //` and minus are folded: Rust and Luau give the same bits for those.
 fn fold_constants(p: &mut Program) {
     // The value of each `let`, which never changes.
     let mut let_value: Vec<Option<TExprId>> = vec![None; p.locals.len()];
@@ -204,6 +205,10 @@ fn fold(p: &mut Program, e: TExprId, let_value: &[Option<TExprId>], done: &mut [
                     BinOp::Sub => finite(x - y),
                     BinOp::Mul => finite(x * y),
                     BinOp::Div => finite(x / y),
+                    // Luau's `//` is `floor(a / b)`, bit for bit
+                    // (VM/src/lnumutils.h, luai_numidiv); by 0 it stops or
+                    // gives an infinity, which is left for run time.
+                    BinOp::FloorDiv if *y != 0.0 => finite((x / y).floor()),
                     _ => None,
                 },
                 (TExprKind::String(x), TExprKind::String(y)) if *op == BinOp::Join => {
@@ -269,7 +274,8 @@ fn retain_block(p: &mut Program, b: &mut Block, keep: &dyn Fn(&Program, &TStmt) 
             | TStmt::On { body, .. }
             | TStmt::After { body, .. }
             | TStmt::Spawn { body, .. }
-            | TStmt::Client { body, .. } => dropped |= retain_block(p, body, keep),
+            | TStmt::Client { body, .. }
+            | TStmt::Defer { body, .. } => dropped |= retain_block(p, body, keep),
             _ => {}
         }
     }

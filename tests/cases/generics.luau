@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from generics.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_past_end(list: { any }, i: number, ...): never
@@ -6,12 +8,12 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
-local function pick(items, chance, roll)
-	local total_ = 0
+@native local function pick(items: {any}, chance, roll: number)
+	local total_: number = 0
 	for _, item in items do
 		total_ = total_ + chance(item)
 	end
-	local left = roll * total_
+	local left: number = roll * total_
 	for _, item in items do
 		left = left - chance(item)
 		if left < 0 then
@@ -20,11 +22,11 @@ local function pick(items, chance, roll)
 	end
 	return nil
 end
-local function best(items, score)
+@native local function best(items: {any}, score)
 	local top = nil
-	local high = 0
+	local high: number = 0
 	for _, item in items do
-		local s = score(item)
+		local s: number = score(item)
 		if top == nil or s > high then
 			top = item
 			high = s
@@ -32,8 +34,8 @@ local function best(items, score)
 	end
 	return top
 end
-local function total(items, value)
-	local sum = 0
+@native local function total(items: {any}, value)
+	local sum: number = 0
 	for _, item in items do
 		sum = sum + value(item)
 	end
@@ -45,12 +47,12 @@ end
 local function none()
 	return {}
 end
-local function weight_of(c)
+local function weight_of(c: {any})
 	return c.weight
 end
-local bucket = {{kind = "cod", weight = 2.5}, {kind = "eel", weight = 4}, {kind = "pike", weight = 3}}
+local bucket: {any} = {{kind = "cod", weight = 2.5}, {kind = "eel", weight = 4}, {kind = "pike", weight = 3}}
 local _2
-local it = best(bucket, weight_of)
+local it: {any}? = best(bucket, weight_of)
 if it ~= nil then
 	_2 = it.kind
 else
@@ -62,7 +64,7 @@ if _1 == nil then
 end
 print(_1)
 local _4
-local it_ = best(none(), weight_of)
+local it_: {any}? = best(none(), weight_of)
 if it_ ~= nil then
 	_4 = it_.kind
 else
@@ -73,27 +75,27 @@ if _3 == nil then
 	_3 = "empty"
 end
 print(_3)
-local function _5(c)
+local function _5(c: {any})
 	local _6 = math.round(c.weight * 10)
 	if _6 * 0 ~= 0 then rivet_whole("math.round") end
 	return _6
 end
 print(total(bucket, _5))
-local function _7(k)
+local function _7(k: string)
 	return if k == "rare" then 1 else 9
 end
 print(pick({"common", "rare"}, _7, 0.95) or "none")
-local function _8(n)
+local function _8(n: number)
 	return n
 end
 print(pick({1, 2, 3}, _8, 0.5) or 0)
-local mixed = pair(1, 2.5)
+local mixed: {any} = pair(1, 2.5)
 print(mixed[2] or rivet_past_end(mixed, 2))
-local names = none()
+local names: {any} = none()
 print(#names)
-local function _9(c)
+local function _9(c: {any})
 	return -c.weight
 end
-local heavy = best(bucket, _9)
+local heavy: {any}? = best(bucket, _9)
 print((if heavy ~= nil then heavy.kind else nil) or "empty")
 return nil

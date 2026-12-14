@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Lighting = game:GetService("Lighting")
@@ -10,7 +12,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 824 37 825 38 826 39 827 40 829 42 830 43 832 45 833 46 835 48 836 49 838 51 839 49 840 54 841 55 842 56 843 55 844 57 845 55 846 58 847 55 848 59 849 55 850 54 851 63 852 64 853 65 854 64 855 66 856 64 857 67 858 64 859 68 860 64 861 63 862 72 863 73 864 74 865 73 866 75 867 73 868 76 869 73 870 77 871 73 872 72 873 82 874 83 875 84 876 83 877 85 878 83 879 86 880 83 881 82 882 91 883 92 884 93 886 95 887 96 889 98 890 99 891 98 892 102 893 103 894 104 895 103 896 105 897 103 898 102 899 109 900 110 901 111 903 113 904 111 905 116 906 117 907 118 908 117 909 119 910 117 911 116 912 123 913 124 914 123 915 137 916 138 917 139 918 140 919 139 920 148 921 149 922 150 923 151 924 150 925 241 926 243 930 244 938 246 940 247 942 248 944 249 947 251 950 242 960 255 961 256 964 257 973 258 983 256 985 263 986 264 987 265 988 266 989 267 990 268 991 269 992 270 993 272 994 273 995 274 996 273 997 275 998 273 999 276 1000 273 1001 277 1002 273 1003 272 1004 285 1005 287 1006 288 1007 289 1008 290 1011 291 1021 292 1032 293 1043 290 1044 295 1045 296 1047 298 1048 299 1051 303 1052 304 1053 305 1062 306 1063 307 1064 308 1065 309 1066 310 1067 311 1068 312 1069 313 1070 314 1071 316 1072 317 1080 306 1082 322 1083 323 1084 324 1085 325 1086 326 1087 327 1088 328 1089 329 1090 330 1091 331 1092 333 1093 334 1101 323 1102 336 1103 337 1113 338 1117 339 1119 340 1120 341 1121 342 1122 343 1123 344 1127 366 1128 367 1129 368 1130 371 1131 372 1136 373 1139 372 1140 376 1141 377 1144 376 1145 380 1146 381 1149 382 1152 383 1155 387 1156 388 1157 389 1159 392 1160 394 1164 395 1165 396 1169 397 1170 396 1172 399 1173 400 1174 399 1176 403 1177 404 1179 405 1182 407 1183 408 1185 410 1195 411 1196 412 1199 413 1202 416 1203 417 1204 418 1206 419 1209 393 1219 424 1220 425 1221 426 1222 427 1223 428 1224 429 1225 430 1226 431 1227 432 1228 433 1229 434 1230 435 1231 437 1232 438 1237 439 1247 440 1258 438 1260 427 1261 443 1266 444 1267 445 1270 446 1271 447 1273 449 1274 450 1275 451 1276 452 1292 458 1293 459 1302 461 1303 462 1305 463 1307 464 1309 465 1312 467 1313 468 1315 469 1318 470 1322 473 1325 478 1326 479 1327 480 1328 481 1329 482 1330 483 1331 484 1333 486 1334 487 1337 490 1352 610 1353 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 13
+	local map, files, shift = "1 0 902 37 903 38 904 39 905 40 907 42 908 43 910 45 911 46 913 48 914 49 916 51 917 49 918 54 919 55 920 56 921 55 922 57 923 55 924 58 925 55 926 59 927 55 928 54 929 63 930 64 931 65 932 64 933 66 934 64 935 67 936 64 937 68 938 64 939 63 940 72 941 73 942 74 943 73 944 75 945 73 946 76 947 73 948 77 949 73 950 72 951 82 952 83 953 84 954 83 955 85 956 83 957 86 958 83 959 82 960 91 961 92 962 93 964 95 965 96 967 98 968 99 969 98 970 102 971 103 972 104 973 103 974 105 975 103 976 102 977 109 978 110 979 111 981 113 982 111 983 116 984 117 985 118 986 117 987 119 988 117 989 116 990 123 991 124 992 123 993 137 994 138 995 139 996 140 997 139 998 148 999 149 1000 150 1001 151 1002 150 1003 241 1004 243 1008 244 1016 246 1018 247 1020 248 1022 249 1025 251 1028 242 1038 255 1039 256 1042 257 1051 258 1061 256 1063 263 1064 264 1065 265 1066 266 1067 267 1068 268 1069 269 1070 270 1071 272 1072 273 1073 274 1074 273 1075 275 1076 273 1077 276 1078 273 1079 277 1080 273 1081 272 1082 285 1083 287 1084 288 1085 289 1086 290 1089 291 1099 292 1110 293 1121 290 1122 295 1123 296 1125 298 1126 299 1129 303 1130 304 1131 305 1140 306 1141 307 1142 308 1143 309 1144 310 1145 311 1146 312 1147 313 1148 314 1149 316 1150 317 1158 306 1160 322 1161 323 1162 324 1163 325 1164 326 1165 327 1166 328 1167 329 1168 330 1169 331 1170 333 1171 334 1179 323 1180 336 1181 337 1191 338 1195 339 1197 340 1198 341 1199 342 1200 343 1201 344 1205 366 1206 367 1207 368 1208 371 1209 372 1214 373 1217 372 1218 376 1219 377 1222 376 1223 380 1224 381 1227 382 1230 383 1233 387 1234 388 1235 389 1237 392 1238 394 1242 395 1243 396 1247 397 1248 396 1250 399 1251 400 1252 399 1254 403 1255 404 1257 405 1260 407 1261 408 1263 410 1273 411 1274 412 1277 413 1280 416 1281 417 1282 418 1284 419 1287 393 1297 424 1298 425 1299 426 1300 427 1301 428 1302 429 1303 430 1304 431 1305 432 1306 433 1307 434 1308 435 1309 437 1310 438 1315 439 1325 440 1336 438 1338 427 1339 443 1344 444 1345 445 1348 446 1349 447 1351 449 1352 450 1353 451 1354 452 1370 458 1371 459 1380 461 1381 462 1383 463 1385 464 1387 465 1390 467 1391 468 1393 469 1396 470 1400 473 1403 478 1404 479 1405 480 1406 481 1407 482 1408 483 1409 484 1411 486 1412 487 1415 490 1430 610 1431 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -564,7 +566,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		},
 	}
 end
-local function rivet_saved_start(kinds: { any })
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -662,12 +664,15 @@ local function rivet_saved_start(kinds: { any })
 						out[field[4]] = nil
 					end
 				end
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 				if last then
 					meta.rivet_lock = nil
 				end
 				return out, { player.UserId }, meta
 			end)
 		end)
+		session.ok = ok and not lost
 		if lost then
 			session.live = false
 			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
@@ -705,6 +710,16 @@ local function rivet_saved_start(kinds: { any })
 		session.busy = false
 		busy -= 1
 	end
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+		while session.busy do
+			task.wait()
+		end
+		return session.ok and session.live
+	end
 	local function load(saved, player)
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
@@ -740,8 +755,19 @@ local function rivet_saved_start(kinds: { any })
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
-		local session = { lock = lock, record = record, live = ok, busy = false, again = false, final = false }
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
 		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
 			if type(raw) == "table" then
 				for _, field in saved.fields do
 					local v = raw[field[1]]
@@ -786,6 +812,48 @@ local function rivet_saved_start(kinds: { any })
 		end
 	end
 	Players.PlayerAdded:Connect(join)
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+			local session = if player ~= nil then saved.sessions[player] else nil
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+			local id = tostring(info.PurchaseId)
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return NOT_YET
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
@@ -796,6 +864,16 @@ local function rivet_saved_start(kinds: { any })
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)
@@ -821,8 +899,8 @@ end, {
 	{"lit", "int", nil},
 }, rivet_dirty)
 local lamp, spark, launch, light
-local function check_wish(text, sparks, since_last)
-	local wish = string.match(text, "^%s*(.-)%s*$")
+local function check_wish(text: string, sparks: number, since_last: number)
+	local wish: string = string.match(text, "^%s*(.-)%s*$")
 	if wish == "" then
 		return {rivet_err, "Empty"}
 	end
@@ -837,7 +915,7 @@ local function check_wish(text, sparks, since_last)
 	end
 	return wish
 end
-local function why(e)
+local function why(e: string)
 	if e == "Empty" then
 		return "Write a wish first"
 	elseif e == "TooLong" then
@@ -848,7 +926,7 @@ local function why(e)
 		return "Your last lantern is still lifting off"
 	end
 end
-local function hue_name(hue)
+local function hue_name(hue: string)
 	if hue == "Gold" then
 		return "Gold"
 	elseif hue == "Rose" then
@@ -859,7 +937,7 @@ local function hue_name(hue)
 		return "Sky"
 	end
 end
-local function hue_price(hue)
+local function hue_price(hue: string)
 	if hue == "Gold" then
 		return 0
 	elseif hue == "Rose" then
@@ -870,7 +948,7 @@ local function hue_price(hue)
 		return 80
 	end
 end
-local function hue_needs(hue)
+local function hue_needs(hue: string)
 	if hue == "Gold" or hue == "Rose" then
 		return 0
 	elseif hue == "Jade" then
@@ -879,55 +957,55 @@ local function hue_needs(hue)
 		return 5
 	end
 end
-local function buy_hue(hue, owned, sparks, released)
+local function buy_hue(hue: string, owned: boolean, sparks: number, released: number)
 	if owned then
 		return 0
 	end
 	if released < hue_needs(hue) then
 		return {rivet_err, "Locked"}
 	end
-	local price = hue_price(hue)
+	local price: number = hue_price(hue)
 	return if sparks < price then {rivet_err, "TooPoor"} else price
 end
-local function buy_why(e, hue)
+local function buy_why(e: string, hue: string)
 	if e == "Locked" then
 		return `{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns`
 	else
 		return `{hue_name(hue)} lanterns cost {hue_price(hue)} sparks`
 	end
 end
-local function may_light(owner, by, already)
+local function may_light(owner: number, by: number, already: boolean)
 	if owner == by then
 		return {rivet_err, "Own"}
 	end
 	return if already then {rivet_err, "Already"} else nil
 end
-local function light_why(e)
+local function light_why(e: string)
 	if e == "Own" then
 		return "That one is yours: the others light it"
 	else
 		return "You lit that one already"
 	end
 end
-local function glow_title(lit)
+local function glow_title(lit: number)
 	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
 end
-local function drift(from, age, seed)
-	local reach = math.min(age * 0.6, 8)
-	local turn = age * 0.5 + seed
+@native local function drift(from: vector, age: number, seed: number)
+	local reach: number = math.min(age * 0.6, 8)
+	local turn: number = age * 0.5 + seed
 	return Vector3.new(from.X + math.cos(turn) * reach, from.Y + 4 + age * 3, from.Z + math.sin(turn) * reach - age * 0.8)
 end
-local function spark_spot(i)
-	local turn = i * 2.39996
-	local reach = 18 + i * 37 % 42
+@native local function spark_spot(i: number)
+	local turn: number = i * 2.39996
+	local reach: number = 18 + i * 37 % 42
 	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
 end
-local function pick_hue(player, hue)
-	local keeper = Keeper.saves[player]
+local function pick_hue(player, hue: string)
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
 	end
-	local keeper_sparks = keeper.sparks
+	local keeper_sparks: number = keeper.sparks
 	local _1 = keeper.hues[hue]
 	if _1 == nil then
 		_1 = false
@@ -957,7 +1035,7 @@ remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", function
 	rivet_heard(player, "pick_hue", "e", hue)
 	pick_hue(player, hue)
 end, true))
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper)
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -982,15 +1060,15 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, k
 	end
 	folder.Parent = player
 end, true))
-local NIGHT = Color3.fromRGB(16, 20, 38)
-local PANEL = Color3.fromRGB(24, 26, 44)
-local GOLD = Color3.fromRGB(255, 196, 92)
-local LIGHT = Color3.fromRGB(240, 236, 226)
-local GREY = Color3.fromRGB(86, 88, 104)
-local GRASS = Color3.fromRGB(34, 62, 44)
-local WATER = Color3.fromRGB(28, 52, 92)
-local WOOD = Color3.fromRGB(96, 70, 48)
-local function hue_color(hue)
+local NIGHT: Color3 = Color3.fromRGB(16, 20, 38)
+local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
+local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
+local GREY: Color3 = Color3.fromRGB(86, 88, 104)
+local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
+local WATER: Color3 = Color3.fromRGB(28, 52, 92)
+local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
+local function hue_color(hue: string)
 	if hue == "Gold" then
 		return Color3.fromRGB(255, 176, 64)
 	elseif hue == "Rose" then
@@ -1001,8 +1079,8 @@ local function hue_color(hue)
 		return Color3.fromRGB(110, 170, 255)
 	end
 end
-local DOCK = Vector3.new(0, 1.2, -24)
-local function build_meadow()
+local DOCK: vector = Vector3.new(0, 1.2, -24)
+@native local function build_meadow()
 	Lighting.ClockTime = 20.5
 	Lighting.Brightness = 1
 	local meadow = Instance.new("Folder")
@@ -1048,8 +1126,8 @@ local function build_meadow()
 		spark(spark_spot(i), meadow)
 	end
 end
-function lamp(turn, meadow)
-	local at = Vector3.new(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
+@native function lamp(turn: number, meadow)
+	local at: vector = Vector3.new(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
 	do
 		local _10 = Instance.new("Part")
 		_10.Name = "Post"
@@ -1079,7 +1157,7 @@ function lamp(turn, meadow)
 	end
 	part_.Parent = meadow
 end
-function spark(at, meadow)
+@native function spark(at: vector, meadow)
 	local mote = Instance.new("Part")
 	mote.Name = "Spark"
 	mote.Shape = Enum.PartType.Ball
@@ -1110,7 +1188,7 @@ function spark(at, meadow)
 		if player == nil then
 			return
 		end
-		local keeper = Keeper.saves[player]
+		local keeper: {any} = Keeper.saves[player]
 		if keeper == nil then
 			return
 		end
@@ -1124,10 +1202,10 @@ function spark(at, meadow)
 		end, true))
 	end, true))
 end
-local sky = {}
-local last_release = {}
-local regions = {}
-local function shown_wish(player, wish)
+local sky: {any} = {}
+local last_release: {any} = {}
+local regions: {any} = {}
+local function shown_wish(player, wish: string)
 	local _15, filtered = pcall(TextService.FilterStringAsync, TextService, wish, player.UserId)
 	if not _15 then return {rivet_err, tostring(filtered)} end
 	if filtered == nil then
@@ -1156,12 +1234,12 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at lanterns.rivet:40", functio
 	regions[player] = nil
 	last_release[player] = nil
 end, true))
-local function release(player, text)
-	local keeper = Keeper.saves[player]
+local function release(player, text: string)
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
 	end
-	local since = os.clock() - (last_release[player] or -100)
+	local since: number = os.clock() - (last_release[player] or -100)
 	local _21
 	local _22 = check_wish(text, keeper.sparks, since)
 	if type(_22) ~= "table" then
@@ -1172,7 +1250,7 @@ local function release(player, text)
 		remote_tell:FireClient(player, why(e))
 		return
 	end
-	local wish = _21
+	local wish: string = _21
 	last_release[player] = os.clock()
 	keeper.sparks -= 10
 	rivet_dirty(Keeper, keeper)
@@ -1210,15 +1288,15 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	if not remote_release_limit(player) then
 		return
 	end
-	if not (type(text) == "string") then
+	if not (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) then
 		return
 	end
 	rivet_heard(player, "release", "s", text)
 	release(player, text)
 end))
-function launch(owner, wish, hue, from)
-	local region = regions[owner] or ""
-	local signed = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
+@native function launch(owner, wish: string, hue: string, from: vector)
+	local region: string = regions[owner] or ""
+	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
 	local part = Instance.new("Part")
 	part.Name = "Lantern"
 	part.Size = Vector3.new(2, 2.6, 2)
@@ -1263,7 +1341,7 @@ function launch(owner, wish, hue, from)
 	glow.Range = 14
 	glow.Brightness = 1
 	glow.Parent = part
-	local lantern = {part = part, glow = glow, owner = owner, from = from, born = os.clock(), seed = #sky, lit_by = {}}
+	local lantern: {any} = {part = part, glow = glow, owner = owner, from = from, born = os.clock(), seed = #sky, lit_by = {}}
 	local detector = Instance.new("ClickDetector")
 	detector.MaxActivationDistance = 300
 	detector.Parent = part
@@ -1289,8 +1367,8 @@ function launch(owner, wish, hue, from)
 		end
 	end
 end
-function light(lantern, by)
-	local lantern_lit_by = lantern.lit_by
+function light(lantern: {any}, by)
+	local lantern_lit_by: {any} = lantern.lit_by
 	local _29 = lantern.owner.UserId
 	local _30 = by.UserId
 	local _31 = lantern_lit_by[by.UserId]
@@ -1304,13 +1382,13 @@ function light(lantern, by)
 		lantern_glow.Brightness += 0.6
 		local lantern_glow_ = lantern.glow
 		lantern_glow_.Range += 2
-		local giver = Keeper.saves[by]
+		local giver: {any}? = Keeper.saves[by]
 		if giver ~= nil then
 			giver.sparks += 2
 			rivet_dirty(Keeper, giver)
 		end
 		remote_tell:FireClient(by, `You lit {lantern.owner.DisplayName}'s lantern: +{2} sparks`)
-		local owner = Keeper.saves[lantern.owner]
+		local owner: {any}? = Keeper.saves[lantern.owner]
 		if owner ~= nil then
 			owner.lit += 1
 			rivet_show(rivet_shows[4])
@@ -1322,10 +1400,10 @@ function light(lantern, by)
 		remote_tell:FireClient(by, light_why(e))
 	end
 end
-RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function(dt)
-	local now = os.clock()
-	for _, lantern in sky do
-		local age = now - lantern.born
+RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", @native function(dt: number)
+	local now: number = os.clock()
+	for _, lantern: {any} in sky do
+		local age: number = now - lantern.born
 		lantern.part.CFrame = CFrame.new(drift(lantern.from, age, lantern.seed))
 		if age > 60 then
 			lantern.part.Transparency = 0.15 + (age - 70 + 10) / 12

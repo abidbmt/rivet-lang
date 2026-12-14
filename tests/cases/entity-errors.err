@@ -1,0 +1,30 @@
+entity-errors.rivet:9:5: error: a data store can't keep `held`: it holds Mote
+  9 |     held: Mote? = nil
+    |     ^^^^
+   help: an entity lives only while the server runs: save what it holds
+entity-errors.rivet:11:12: error: a `Mote` is an entity: make one with `Mote.add(field: value)`
+  11 | let made = Mote(at: Vector3(0, 0, 0))
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+entity-errors.rivet:12:12: error: `Mote.add` needs `at`, which has no default
+  12 | let half = Mote.add(age: 2)
+     |            ^^^^^^^^^^^^^^^^
+entity-errors.rivet:13:44: error: `Mote` has no field `size`
+  13 | let wrong = Mote.add(at: Vector3(0, 0, 0), size: 2)
+     |                                            ^^^^
+entity-errors.rivet:15:12: error: an entity struct has `Mote.add(...)`, `Mote.remove(x)`, `Mote.has(x)` and `Mote.len()`, and `for x in Mote` goes over every one
+  15 | print(Mote.count())
+     |            ^^^^^
+entity-errors.rivet:16:11: error: `Mote` is an entity struct: `for x in Mote` goes over every one, and `Mote.add(...)` makes one
+  16 | let all = Mote
+     |           ^^^^
+entity-errors.rivet:17:5: error: `Mote` has no field `size`
+  17 | one.size = 3
+     |     ^^^^
+entity-errors.rivet:19:5: error: a loop over `Mote`s can't wait: other code may remove them meanwhile
+  19 |     await task.wait(1)
+     |     ^^^^^^^^^^^^^^^^^^
+    help: keep what to wait for in a list, and wait after the loop, or in a `spawn`
+entity-errors.rivet:28:39: error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `mote` is Mote
+  28 | server remote fn grab(player: Player, mote: Mote) {
+     |                                       ^^^^
+    help: an entity's handle means nothing on the other side: send what it holds

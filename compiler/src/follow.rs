@@ -530,14 +530,16 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
             return (local.mutable && local.made == Made::No).then_some(ShowKey::Local(*l));
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) => ShowKey::Field(*s, f.clone()),
+            Ty::Struct(s) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => return None,
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) => ShowKey::List(p.expr(*l).ty),
         TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
         // Any side, or Studio, may change these: each is seen through its
         // signal.
-        TExprKind::Attr(_, s, i) => return Some(ShowKey::Attr(*s, *i)),
+        TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
+            return Some(ShowKey::Attr(*s, *i));
+        }
         TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
         _ => return None,
     };
@@ -604,7 +606,8 @@ fn stmt_blocks(s: &TStmt) -> Vec<&Block> {
         | TStmt::On { body, .. }
         | TStmt::After { body, .. }
         | TStmt::Spawn { body, .. }
-        | TStmt::Client { body, .. } => vec![body],
+        | TStmt::Client { body, .. }
+        | TStmt::Defer { body, .. } => vec![body],
         TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {
             vec![]
         }
@@ -651,7 +654,7 @@ fn place_keys(
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s) => typed(ShowKey::Field(*s, f.clone())),
+                Ty::Struct(s) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
                 _ => None,
             };
             (with_chain(p, own, *o), Some(*o))
@@ -670,6 +673,9 @@ fn place_keys(
 /// The list or map an expression changes, if it changes one.
 fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
     match &p.expr(e).kind {
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+            Some((ShowKey::Map(p.expr(*m).ty), *m))
+        }
         TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::Retain(l, _) => {
             Some((ShowKey::List(p.expr(*l).ty), *l))
         }
@@ -950,7 +956,8 @@ impl Mark<'_> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => self.block(p, body),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => self.block(p, body),
                 _ => {}
             }
             let (keys, target, span) = match &s {

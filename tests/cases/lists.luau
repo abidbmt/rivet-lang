@@ -1,25 +1,27 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from lists.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local primes = {2, 3, 5, 7}
+local primes: {any} = {2, 3, 5, 7}
 print(#primes)
 print((primes[1] or rivet_past_end(primes, 1)) + (primes[4] or rivet_past_end(primes, 4)))
-local speeds = {1, 2.5}
+local speeds: {any} = {1, 2.5}
 print(speeds[2] or rivet_past_end(speeds, 2))
-local total = 0
-for _, p in primes do
+local total: number = 0
+for _, p: number in primes do
 	total += p
 end
 print(total)
-local names = {}
+local names: {any} = {}
 table.insert(names, "Ana")
 table.insert(names, "Bo")
 table.insert(names, "Cy")
 if names[2] == nil then rivet_past_end(names, 2) end
 names[2] = "Bea"
-for _, name in names do
+for _, name: string in names do
 	print(name)
 end
 do
@@ -37,12 +39,12 @@ do
 end
 print(#names)
 print(names[1] or rivet_past_end(names, 1))
-local flags = {true, false}
+local flags: {any} = {true, false}
 local _3 = flags[2]
 if _3 == nil then rivet_past_end(flags, 2) end
 print(_3)
-local i = 0
-local squares = {}
+local i: number = 0
+local squares: {any} = {}
 while i < 5 do
 	i += 1
 	table.insert(squares, i * i)
@@ -60,10 +62,10 @@ do
 		squares[_5] = nil
 	end
 end
-for _, n in squares do
+for _, n: number in squares do
 	print(n)
 end
-local function _6(n)
+local function _6(n: number)
 	return n > 4
 end
 local keep_big = _6

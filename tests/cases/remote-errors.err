@@ -27,15 +27,37 @@ remote-errors.rivet:24:5: error: `client` goes at the top level of the file
 remote-errors.rivet:26:1: error: `@limit` goes before a `server remote fn`
   26 | @limit(per_second: 4)
      | ^^^^^^^^^^^^^^^^^^^^^
-    help: it limits how often each player calls it
+    help: it limits what each player sends it: how often, and how long its strings are
 remote-errors.rivet:30:20: error: `per_second` is a number above 0, written out
   30 | @limit(per_second: 0)
      |                    ^
     help: `@limit(per_second: 4)`, or `0.5` for one call every two seconds
-remote-errors.rivet:34:1: error: `@limit` takes how many calls a second
+remote-errors.rivet:34:1: error: `@limit` takes how many calls a second, or a string's most characters
   34 | @limit(4)
      | ^^^^^^^^^
-    help: `@limit(per_second: 4)`
+    help: `@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`
 remote-errors.rivet:39:1: error: a remote takes one `@limit`
   39 | @limit(per_second: 3)
      | ^^^^^^^^^^^^^^^^^^^^^
+remote-errors.rivet:43:23: error: `misnamed` has no value named `nme`
+  43 | @limit(per_second: 2, nme: 20)
+     |                       ^^^
+    help: `@limit` takes `per_second`, and the most characters of a string the remote is sent
+remote-errors.rivet:47:8: error: `@limit(count: n)` is the most characters a string may hold; `count` is int
+  47 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
+     |        ^^^^^
+remote-errors.rivet:47:24: error: `name` takes a whole number of characters, from 1 to 1,000,000, written out
+  47 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
+     |                        ^
+    help: `@limit(name: 500)`
+remote-errors.rivet:47:42: error: `@limit` names `per_second` once
+  47 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
+     |                                          ^^^^^^^^^^
+remote-errors.rivet:51:14: error: `name` takes a whole number of characters, from 1 to 1,000,000, written out
+  51 | @limit(name: 20.5)
+     |              ^^^^
+    help: `@limit(name: 500)`
+remote-errors.rivet:55:1: error: `@limit` takes how many calls a second, or a string's most characters
+  55 | @limit()
+     | ^^^^^^^^
+    help: `@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`

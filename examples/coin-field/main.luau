@@ -1,9 +1,11 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 131 5 133 6 134 7 135 8 136 9 137 5 138 18 139 19 140 22 141 23 142 22 143 26 144 27 145 26 146 30 147 32 148 33 151 34 157 37 158 38 160 40 161 41 163 44 164 45 166 48 167 49 168 50 170 51 171 52 172 53 173 54 174 55 175 56 176 57 177 58 178 59 179 61 180 62 181 63 184 64 191 65 195 66 199 67 200 68 201 69 202 70 203 71 204 72 205 73 209 78 210 79 212 0", {"main.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 133 5 135 6 136 7 137 8 138 9 139 5 140 18 141 19 142 22 143 23 144 22 145 26 146 27 147 26 148 30 149 32 150 33 153 34 159 37 160 38 162 40 163 41 165 44 166 45 168 48 169 49 170 50 172 51 173 52 174 53 175 54 176 55 177 56 178 57 179 58 180 59 181 61 182 62 183 63 186 64 193 65 197 66 201 67 202 68 203 69 204 70 205 71 206 72 207 73 211 78 212 79 214 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -135,15 +137,15 @@ do
 	_1.Anchored = true
 	_1.Parent = workspace
 end
-local COMMON = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
-local RARE = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
-local function kind_for(roll)
+local COMMON: {any} = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
+local RARE: {any} = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
+local function kind_for(roll: number)
 	return if roll <= 20 then RARE else COMMON
 end
 local function random_spot()
 	return Vector3.new(math.random(-48, 48), 3, math.random(-48, 48))
 end
-local counters = {}
+local counters: {any} = {}
 local function add_counter(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -164,8 +166,8 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:44", function(pl
 	counters[player] = nil
 end, true))
 local function place_coin()
-	local kind = kind_for(math.random(1, 100))
-	local kind_size = kind.size
+	local kind: {any} = kind_for(math.random(1, 100))
+	local kind_size: number = kind.size
 	local coin = Instance.new("Part")
 	coin.Name = "Coin"
 	coin.Shape = Enum.PartType.Cylinder
@@ -176,7 +178,7 @@ local function place_coin()
 	coin.CanCollide = false
 	coin.Position = random_spot()
 	coin.Parent = workspace
-	local taken = false
+	local taken: boolean = false
 	coin.Touched:Connect(rivet_thread("`on` at main.rivet:62", function(hit)
 		if taken then
 			return

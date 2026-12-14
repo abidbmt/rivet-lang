@@ -1,8 +1,10 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from roblox-forms.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 130 1 134 2 135 3 136 4 137 5 138 7 139 8 141 10 142 12 146 13 147 14 151 15 152 16 153 18 154 19 156 22 157 23 158 24 159 23 160 26 161 0", {"roblox-forms.rivet", 0}, debug.info(1, "l") - 5
+	local map, files, shift = "1 0 132 1 136 2 137 3 138 4 139 5 140 7 141 8 143 10 144 12 148 13 149 14 153 15 154 16 155 18 156 19 158 22 159 23 160 24 161 23 162 26 163 0", {"roblox-forms.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -131,11 +133,11 @@ local base = Instance.new("Part")
 base.Name = "Base"
 base.Anchored = true
 base.Parent = workspace
-local up = Vector3.new(0, 1, 0)
+local up: vector = Vector3.new(0, 1, 0)
 base.Position = base.Position + up * 2
 base.Material = Enum.Material.Slate
-print(base.Position.Y + up:Dot(Vector3.zero))
-local function paint(part, color)
+print(base.Position.Y + vector.dot(up, Vector3.zero))
+local function paint(part, color: Color3)
 	part.Color = color
 end
 paint(base, Color3.new(1, 0, 0))
@@ -148,7 +150,7 @@ local model = found
 if model ~= nil and not model:IsA("Model") then
 	model = nil
 end
-local named = (found or base).Name
+local named: string = (found or base).Name
 print(named)
 task.delay(1.5, rivet_thread("`after` at roblox-forms.rivet:18", function()
 	base:Destroy()

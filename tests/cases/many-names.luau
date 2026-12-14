@@ -1,246 +1,248 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from many-names.rivet at -O1. Edit the Rivet file, not this one.
-local function f1(x)
+local function f1(x: number)
 	return x + 1
 end
-local function f2(x)
+local function f2(x: number)
 	return x + 2
 end
-local function f3(x)
+local function f3(x: number)
 	return x + 3
 end
-local function f4(x)
+local function f4(x: number)
 	return x + 4
 end
-local function f5(x)
+local function f5(x: number)
 	return x + 5
 end
-local function f6(x)
+local function f6(x: number)
 	return x + 6
 end
-local function f7(x)
+local function f7(x: number)
 	return x + 7
 end
-local function f8(x)
+local function f8(x: number)
 	return x + 8
 end
-local function f9(x)
+local function f9(x: number)
 	return x + 9
 end
-local function f10(x)
+local function f10(x: number)
 	return x + 10
 end
-local function f11(x)
+local function f11(x: number)
 	return x + 11
 end
-local function f12(x)
+local function f12(x: number)
 	return x + 12
 end
-local function f13(x)
+local function f13(x: number)
 	return x + 13
 end
-local function f14(x)
+local function f14(x: number)
 	return x + 14
 end
-local function f15(x)
+local function f15(x: number)
 	return x + 15
 end
-local function f16(x)
+local function f16(x: number)
 	return x + 16
 end
-local function f17(x)
+local function f17(x: number)
 	return x + 17
 end
-local function f18(x)
+local function f18(x: number)
 	return x + 18
 end
-local function f19(x)
+local function f19(x: number)
 	return x + 19
 end
-local function f20(x)
+local function f20(x: number)
 	return x + 20
 end
-local function f21(x)
+local function f21(x: number)
 	return x + 21
 end
-local function f22(x)
+local function f22(x: number)
 	return x + 22
 end
-local function f23(x)
+local function f23(x: number)
 	return x + 23
 end
-local function f24(x)
+local function f24(x: number)
 	return x + 24
 end
-local function f25(x)
+local function f25(x: number)
 	return x + 25
 end
-local function f26(x)
+local function f26(x: number)
 	return x + 26
 end
-local function f27(x)
+local function f27(x: number)
 	return x + 27
 end
-local function f28(x)
+local function f28(x: number)
 	return x + 28
 end
-local function f29(x)
+local function f29(x: number)
 	return x + 29
 end
-local function f30(x)
+local function f30(x: number)
 	return x + 30
 end
-local function f31(x)
+local function f31(x: number)
 	return x + 31
 end
-local function f32(x)
+local function f32(x: number)
 	return x + 32
 end
-local function f33(x)
+local function f33(x: number)
 	return x + 33
 end
-local function f34(x)
+local function f34(x: number)
 	return x + 34
 end
-local function f35(x)
+local function f35(x: number)
 	return x + 35
 end
-local function f36(x)
+local function f36(x: number)
 	return x + 36
 end
-local function f37(x)
+local function f37(x: number)
 	return x + 37
 end
-local function f38(x)
+local function f38(x: number)
 	return x + 38
 end
-local function f39(x)
+local function f39(x: number)
 	return x + 39
 end
-local function f40(x)
+local function f40(x: number)
 	return x + 40
 end
-local function f41(x)
+local function f41(x: number)
 	return x + 41
 end
-local function f42(x)
+local function f42(x: number)
 	return x + 42
 end
-local function f43(x)
+local function f43(x: number)
 	return x + 43
 end
-local function f44(x)
+local function f44(x: number)
 	return x + 44
 end
-local function f45(x)
+local function f45(x: number)
 	return x + 45
 end
-local function f46(x)
+local function f46(x: number)
 	return x + 46
 end
-local function f47(x)
+local function f47(x: number)
 	return x + 47
 end
-local function f48(x)
+local function f48(x: number)
 	return x + 48
 end
-local function f49(x)
+local function f49(x: number)
 	return x + 49
 end
-local function f50(x)
+local function f50(x: number)
 	return x + 50
 end
-local function f51(x)
+local function f51(x: number)
 	return x + 51
 end
-local function f52(x)
+local function f52(x: number)
 	return x + 52
 end
-local function f53(x)
+local function f53(x: number)
 	return x + 53
 end
-local function f54(x)
+local function f54(x: number)
 	return x + 54
 end
-local function f55(x)
+local function f55(x: number)
 	return x + 55
 end
-local function f56(x)
+local function f56(x: number)
 	return x + 56
 end
-local function f57(x)
+local function f57(x: number)
 	return x + 57
 end
-local function f58(x)
+local function f58(x: number)
 	return x + 58
 end
-local function f59(x)
+local function f59(x: number)
 	return x + 59
 end
-local function f60(x)
+local function f60(x: number)
 	return x + 60
 end
-local function f61(x)
+local function f61(x: number)
 	return x + 61
 end
-local function f62(x)
+local function f62(x: number)
 	return x + 62
 end
-local function f63(x)
+local function f63(x: number)
 	return x + 63
 end
-local function f64(x)
+local function f64(x: number)
 	return x + 64
 end
-local function f65(x)
+local function f65(x: number)
 	return x + 65
 end
-local function f66(x)
+local function f66(x: number)
 	return x + 66
 end
-local function f67(x)
+local function f67(x: number)
 	return x + 67
 end
-local function f68(x)
+local function f68(x: number)
 	return x + 68
 end
-local function f69(x)
+local function f69(x: number)
 	return x + 69
 end
-local function f70(x)
+local function f70(x: number)
 	return x + 70
 end
-local function f71(x)
+local function f71(x: number)
 	return x + 71
 end
-local function f72(x)
+local function f72(x: number)
 	return x + 72
 end
-local function f73(x)
+local function f73(x: number)
 	return x + 73
 end
-local function f74(x)
+local function f74(x: number)
 	return x + 74
 end
-local function f75(x)
+local function f75(x: number)
 	return x + 75
 end
-local function f76(x)
+local function f76(x: number)
 	return x + 76
 end
-local function f77(x)
+local function f77(x: number)
 	return x + 77
 end
-local function f78(x)
+local function f78(x: number)
 	return x + 78
 end
-local function f79(x)
+local function f79(x: number)
 	return x + 79
 end
-local function f80(x)
+local function f80(x: number)
 	return x + 80
 end
-local total = 0
+local total: number = 0
 total = total + f1(1)
 total = total + f2(1)
 total = total + f3(1)

@@ -1,0 +1,5 @@
+2026-12-14, 4 cores, a shared cloud machine
+== XoifaiI_Ledger: 214 files, 49020 lines; src/Api/Store.luau; median of 5 fresh starts
+lsp | luau-lsp 1.71.0 | first hover 3861 ms | open 3860 ms | hover 2 ms (says) | members 2 ms (30 items, `Answer` listed) | define 1 ms (in the module) | error 34 ms | memory 277 MB
+lsp | instar 0.2.8 | first hover 1684 ms | open 1694 ms | hover 6 ms (says) | members 8 ms (30 items, `Answer` listed) | define 6 ms (in the module) | error 51 ms | memory 221 MB
+lsp | lunaut at 12c5c96 | first hover 2807 ms | open 2806 ms | hover 2 ms (says) | members 3 ms (30 items, `Answer` listed) | define 1 ms (in the module) | error 1039 ms | memory 210 MB

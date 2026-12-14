@@ -1,0 +1,281 @@
+use rules.{Side, Weapon, HIT, TURRET_DAMAGE, other, gun, damage, blast, fly, fall, blocked, covers, weapon_name}
+use look.{side_color, shot_size, GOLD}
+use arena.{Beacon, Relay, Turret, sides}
+use combat.{hurt, hit_beacon, hit_relay, body_of, shielded, board_changed}
+
+-- Every shot in flight is the server's: it moves them, and decides what they hit. Each client draws
+-- them from what the server sends, once a frame, for all the shots that left or landed.
+struct Shot {
+    id: int
+    weapon: Weapon
+    side: Side
+    by: Player?          -- nil once its player has left
+    level: int
+    at: Vector3
+    speed: Vector3
+    turret: bool = false
+    flown: number = 0
+    last: Player? = nil  -- whom a lance went through last
+    done: bool = false
+}
+
+-- What a client hears of a shot: where it left, and how fast.
+pub struct Flight {
+    id: int
+    weapon: Weapon
+    side: Side
+    at: Vector3
+    speed: Vector3
+}
+
+-- And where it landed, with its blast.
+pub struct Landing {
+    id: int
+    at: Vector3
+    blast: number
+    side: Side
+}
+
+let shots: [Shot] = []
+let COVER = covers()
+var next_id = 0
+var flew: [Flight] = []
+var landed: [Landing] = []
+
+on Players.PlayerRemoving |player| {
+    for shot in shots {
+        if shot.by == player {
+            shot.by = nil
+        }
+    }
+}
+
+pub fn launch(weapon: Weapon, side: Side, by: Player, level: int, at: Vector3, speed: Vector3, turret: bool) {
+    next_id += 1
+    shots.push(Shot(id: next_id, weapon: weapon, side: side, by: by, level: level, at: at, speed: speed, turret: turret))
+    flew.push(Flight(id: next_id, weapon: weapon, side: side, at: at, speed: speed))
+}
+
+fn power(shot: Shot) -> int {
+    if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+}
+
+fn with(shot: Shot) -> string {
+    if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
+}
+
+-- A shell's blast: everyone and everything of the other side near where it landed.
+fn burst(shot: Shot, radius: number) {
+    let enemy = other(shot.side)
+    let full = power(shot)
+    let walls = math.round(full * gun(shot.weapon).walls)
+    for beacon in Beacon {
+        if beacon.side == enemy {
+            let d = math.max(0, (beacon.Position - shot.at).Magnitude - beacon.Size.X / 2)
+            let hit = blast(walls, d, radius)
+            if hit > 0 {
+                hit_beacon(beacon, hit, shot.by)
+            }
+        }
+    }
+    for relay in Relay {
+        if relay.side == enemy {
+            let hit = blast(walls, (relay.Position - shot.at).Magnitude, radius)
+            if hit > 0 {
+                hit_relay(relay, hit, shot.by)
+            }
+        }
+    }
+    for turret in Turret {
+        if turret.side == enemy {
+            let hit = blast(walls, (turret.Position - shot.at).Magnitude, radius)
+            if hit > 0 {
+                turret.hp -= hit
+            }
+        }
+    }
+    for player in Players.GetPlayers() {
+        if sides[player] != enemy {
+            continue
+        }
+        let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
+        let hit = blast(full, (at - shot.at).Magnitude, radius)
+        if hit > 0 {
+            hurt(player, hit, shot.by, with(shot), shot.side)
+        }
+    }
+}
+
+fn land(shot: Shot) {
+    shot.done = true
+    let radius = gun(shot.weapon).splash
+    if radius > 0 and not shot.turret {
+        burst(shot, radius)
+    }
+    landed.push(Landing(id: shot.id, at: shot.at, blast: if shot.turret { 0 } else { radius }, side: shot.side))
+}
+
+-- What a shot hit, if anything: the enemy's beacon, relays, turrets, then players.
+fn strike(shot: Shot) {
+    let g = gun(shot.weapon)
+    let enemy = other(shot.side)
+    let walls = math.round(power(shot) * g.walls)
+    for beacon in Beacon {
+        if beacon.side == enemy and (beacon.Position - shot.at).Magnitude < beacon.Size.X / 2 + 1 {
+            if g.splash == 0 {
+                hit_beacon(beacon, walls, shot.by)
+            }
+            land(shot)
+            return
+        }
+    }
+    for relay in Relay {
+        if relay.side == enemy and relay.hp > 0 and (relay.Position - shot.at).Magnitude < 4 {
+            if g.splash == 0 {
+                hit_relay(relay, walls, shot.by)
+            }
+            land(shot)
+            return
+        }
+    }
+    for turret in Turret {
+        if turret.side == enemy and (turret.Position - shot.at).Magnitude < 3 {
+            if g.splash == 0 {
+                turret.hp -= walls
+            }
+            land(shot)
+            return
+        }
+    }
+    for player in Players.GetPlayers() {
+        if sides[player] != enemy or shot.last == player {
+            continue
+        }
+        let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
+        if (at - shot.at).Magnitude < HIT {
+            if g.splash > 0 {
+                land(shot)
+                return
+            }
+            hurt(player, power(shot), shot.by, with(shot), shot.side)
+            if not g.pierces {
+                land(shot)
+                return
+            }
+            shot.last = player
+        }
+    }
+}
+
+-- One step of every shot, then what the clients hear of it.
+pub fn step_shots(dt: number) {
+    for shot in shots {
+        let g = gun(shot.weapon)
+        shot.at = fly(shot.at, shot.speed, dt)
+        shot.flown += shot.speed.Magnitude * dt
+        shot.speed = fall(shot.speed, dt, g.drops)
+        if shielded(shot.at, shot.side) or blocked(shot.at, COVER) or shot.flown > g.reach {
+            land(shot)
+        } else {
+            strike(shot)
+        }
+    }
+    shots.retain(|shot| not shot.done)
+    if flew.len() > 0 {
+        shots_flew.all(flew)
+        flew = []
+    }
+    if landed.len() > 0 {
+        shots_landed.all(landed)
+        landed = []
+    }
+}
+
+pub fn shots_flying() -> int {
+    shots.len()
+}
+
+pub fn clear_shots() {
+    for shot in shots {
+        landed.push(Landing(id: shot.id, at: shot.at, blast: 0, side: shot.side))
+    }
+    shots.clear()
+    if landed.len() > 0 {
+        shots_landed.all(landed)
+        landed = []
+    }
+}
+
+-- Each client's own copy of the shots in flight, moved every frame as the server moves them.
+struct Drawn {
+    part: Part
+    speed: Vector3
+    drops: bool
+}
+
+client let drawn: [int: Drawn] = [:]
+client let ids: [int] = []
+
+client remote fn shots_flew(list: [Flight]) {
+    for f in list {
+        let part = Part(
+            Name: "Shot",
+            Shape: .Ball,
+            Size: Vector3(1, 1, 1) * shot_size(f.weapon),
+            CFrame: CFrame(f.at),
+            Color: side_color(f.side),
+            Material: .Neon,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CastShadow: false,
+            Parent: workspace,
+        )
+        drawn[f.id] = Drawn(part: part, speed: f.speed, drops: gun(f.weapon).drops)
+        ids.push(f.id)
+    }
+}
+
+client remote fn shots_landed(list: [Landing]) {
+    for l in list {
+        if let d = drawn[l.id] {
+            d.part.Destroy()
+            drawn.remove(l.id)
+        }
+        if l.blast > 0 {
+            flash(l.at, side_color(l.side), l.blast * 2)
+        } else {
+            flash(l.at, GOLD, 2.5)
+        }
+    }
+    ids.retain(|id| drawn[id] != nil)
+}
+
+-- A bright ball that goes after a moment: where a shot lands.
+client fn flash(at: Vector3, color: Color3, size: number) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.4,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    after(0.2) {
+        part.Destroy()
+    }
+}
+
+client {
+    on RunService.RenderStepped |dt| {
+        for id in ids {
+            let d = drawn[id] ?? continue
+            d.part.Position = fly(d.part.Position, d.speed, dt)
+            d.speed = fall(d.speed, dt, d.drops)
+        }
+    }
+}

@@ -9,6 +9,7 @@ Step 3 of [plan.md](../plan.md): every form Rivet will likely need, written in t
 | `wave-step.rivet` | Entities and a hot step: the wave round's enemies, path and buildings |
 | `game-forms.rivet` | Modules, server and client, remotes, saved data, tags, screens, timers and cleanup. The saving is simple-game's [GameLogic.lua](../carried/ports/simple-game/original/GameLogic.lua) |
 | `the-rest.rivet` | Types, generics, traits, errors, matching, loops and the small expressions |
+| [real/](real/README.md) | Real code: six files from six collected projects in Rivet, each beside its original and license ([research/real-code.md](../research/real-code.md)) |
 
 ## The three families
 

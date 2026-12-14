@@ -1,42 +1,51 @@
-let sign = Part(Name: "Sign", Parent: workspace)
+let sign = Part(Name: "Sign", Anchored: true, Parent: workspace)
 fn paint(red: bool) {
     sign.Color = if red { Color3.fromRGB(200, 40, 40) } else { Color3.fromRGB(40, 40, 200) }
-}
-fn hello(player: Player?) {
-    if let p = player {
-        print(p.Name)
-    }
-}
-fn later() {
-    await task.wait(1)
 }
 fn price(level: int) -> int {
     level * 10
 }
-test("paints the sign") {
-    paint(true)
+saved struct Wallet {
+    coins: int = 0
 }
-test("says hello") {
-    hello(nil)
+client remote fn tell(text: string) {
+    print(text)
 }
-test("waits") {
-    await later()
+@limit(per_second: 1)
+server remote fn buy(player: Player, level: int) {
+    let wallet = Wallet.of(player) ?? return
+    if wallet.coins < price(level) {
+        tell(player, "{price(level)} coins")
+        return
+    }
+    wallet.coins -= price(level)
+    tell(player, "bought level {level}")
+}
+server remote fn find(player: Player) {
+    let wallet = Wallet.of(player) ?? return
+    wallet.coins += 25
+}
+on Wallet.loaded |player, wallet| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Coins", Value: wallet.coins)
+    }
 }
 test("prices") {
     expect(price(2) == 20)
 }
-tag struct Door: BasePart {
-    cost: int = 10
+test("paints the sign") {
+    paint(true)
+    expect(sign.Color == Color3.fromRGB(200, 40, 40))
 }
-fn toll(door: Door) -> int {
-    door.cost * 2
-}
-fn first_door() -> int {
-    for door in Door {
-        return toll(door)
-    }
-    0
-}
-test("a door's toll") {
-    expect(first_door() == 0)
+test("a buyer pays once a second, and keeps what is left") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    find(ana)
+    buy(ana, 2)
+    expect(tell.last(ana) == "bought level 2")
+    buy(ana, 1)
+    expect(Wallet.of(ana)!.coins == 5)
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Wallet.of(back)!.coins == 5)
+    expect(back.FindFirstChild("leaderstats") != nil)
 }

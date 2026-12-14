@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
@@ -6,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 818 13 819 14 820 13 821 17 822 18 823 19 824 18 825 20 826 18 827 21 828 18 829 22 830 18 831 17 832 27 833 28 834 29 835 28 836 30 837 28 838 31 839 28 840 32 841 28 842 27 843 36 844 37 845 38 846 37 847 39 848 37 849 40 850 37 851 41 852 37 853 36 854 46 855 47 856 48 857 49 859 51 860 49 861 55 862 56 863 57 864 58 866 60 867 58 868 71 869 72 870 73 872 74 874 76 875 74 876 79 877 80 878 79 879 94 880 95 881 96 882 97 883 98 884 99 885 122 886 124 887 125 891 126 893 127 896 128 899 131 900 133 902 132 909 136 910 138 914 139 915 140 916 141 918 142 919 143 921 145 923 146 925 147 927 137 937 150 938 152 942 153 943 154 945 155 946 156 948 158 950 159 952 160 954 151 961 164 962 165 963 166 964 167 968 168 970 170 971 171 972 172 973 173 974 174 978 175 981 176 984 179 985 180 986 181 987 182 990 185 991 182 992 189 994 190 995 191 996 192 997 193 998 194 999 195 1000 196 1001 189 1002 198 1004 199 1005 200 1006 201 1007 202 1008 198 1009 204 1010 205 1011 206 1012 207 1013 208 1014 209 1015 210 1016 212 1017 213 1020 214 1021 215 1023 217 1028 218 1030 219 1034 220 1035 221 1036 222 1037 223 1038 224 1039 218 1042 217 1044 204 1045 230 1046 231 1047 232 1048 233 1049 234 1050 235 1054 236 1055 237 1057 238 1060 239 1062 240 1065 242 1066 243 1067 244 1071 250 1072 251 1074 252 1075 253 1076 254 1078 256 1079 257 1080 258 1082 259 1085 260 1088 263 1090 264 1093 265 1103 264 1105 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 896 13 897 14 898 13 899 17 900 18 901 19 902 18 903 20 904 18 905 21 906 18 907 22 908 18 909 17 910 27 911 28 912 29 913 28 914 30 915 28 916 31 917 28 918 32 919 28 920 27 921 36 922 37 923 38 924 37 925 39 926 37 927 40 928 37 929 41 930 37 931 36 932 46 933 47 934 48 935 49 937 51 938 49 939 55 940 56 941 57 942 58 944 60 945 58 946 71 947 72 948 73 950 74 952 76 953 74 954 79 955 80 956 79 957 94 958 95 959 96 960 97 961 98 962 99 963 122 964 124 965 125 969 126 971 127 974 128 977 131 978 133 980 132 987 136 988 138 992 139 993 140 994 141 996 142 997 143 999 145 1001 146 1003 147 1005 137 1015 150 1016 152 1020 153 1021 154 1023 155 1024 156 1026 158 1028 159 1030 160 1032 151 1039 164 1040 165 1041 166 1042 167 1046 168 1048 170 1049 171 1050 172 1051 173 1052 174 1056 175 1059 176 1062 179 1063 180 1064 181 1065 182 1068 185 1069 182 1070 189 1072 190 1073 191 1074 192 1075 193 1076 194 1077 195 1078 196 1079 189 1080 198 1082 199 1083 200 1084 201 1085 202 1086 198 1087 204 1088 205 1089 206 1090 207 1091 208 1092 209 1093 210 1094 212 1095 213 1098 214 1099 215 1101 217 1106 218 1108 219 1112 220 1113 221 1114 222 1115 223 1116 224 1117 218 1120 217 1122 204 1123 230 1124 231 1125 232 1126 233 1127 234 1128 235 1132 236 1133 237 1135 238 1138 239 1140 240 1143 242 1144 243 1145 244 1149 250 1150 251 1152 252 1153 253 1154 254 1156 256 1157 257 1158 258 1160 259 1163 260 1166 263 1168 264 1171 265 1181 264 1183 0", {"main.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -559,7 +561,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		},
 	}
 end
-local function rivet_saved_start(kinds: { any })
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -657,12 +659,15 @@ local function rivet_saved_start(kinds: { any })
 						out[field[4]] = nil
 					end
 				end
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 				if last then
 					meta.rivet_lock = nil
 				end
 				return out, { player.UserId }, meta
 			end)
 		end)
+		session.ok = ok and not lost
 		if lost then
 			session.live = false
 			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
@@ -700,6 +705,16 @@ local function rivet_saved_start(kinds: { any })
 		session.busy = false
 		busy -= 1
 	end
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+		while session.busy do
+			task.wait()
+		end
+		return session.ok and session.live
+	end
 	local function load(saved, player)
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
@@ -735,8 +750,19 @@ local function rivet_saved_start(kinds: { any })
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
-		local session = { lock = lock, record = record, live = ok, busy = false, again = false, final = false }
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
 		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
 			if type(raw) == "table" then
 				for _, field in saved.fields do
 					local v = raw[field[1]]
@@ -781,6 +807,48 @@ local function rivet_saved_start(kinds: { any })
 		end
 	end
 	Players.PlayerAdded:Connect(join)
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+			local session = if player ~= nil then saved.sessions[player] else nil
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+			local id = tostring(info.PurchaseId)
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return NOT_YET
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
@@ -791,6 +859,16 @@ local function rivet_saved_start(kinds: { any })
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)
@@ -818,7 +896,7 @@ end, {
 local function helpers()
 	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 end
-local function helper_name(helper)
+local function helper_name(helper: string)
 	if helper == "Apprentice" then
 		return "Apprentice"
 	elseif helper == "Waterwheel" then
@@ -829,7 +907,7 @@ local function helper_name(helper)
 		return "Steam engine"
 	end
 end
-local function gives(helper)
+@native local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -840,7 +918,7 @@ local function gives(helper)
 		return 180
 	end
 end
-local function first_price(helper)
+local function first_price(helper: string)
 	if helper == "Apprentice" then
 		return 15
 	elseif helper == "Waterwheel" then
@@ -851,40 +929,40 @@ local function first_price(helper)
 		return 7500
 	end
 end
-local function price(helper, owned)
-	local p = first_price(helper)
+@native local function price(helper: string, owned: number)
+	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer)
-	local p = 25
+@native local function hammer_price(hammer: number)
+	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop)
-	local sum = 0
-	local workshop_helpers = workshop.helpers
-	for _, helper in helpers() do
+@native local function rate(workshop: {any})
+	local sum: number = 0
+	local workshop_helpers: {any} = workshop.helpers
+	for _, helper: string in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local BRASS = Color3.fromRGB(214, 168, 72)
-local STONE = Color3.fromRGB(70, 74, 82)
-local PANEL = Color3.fromRGB(34, 30, 28)
-local GREEN = Color3.fromRGB(70, 160, 90)
-local GREY = Color3.fromRGB(90, 90, 96)
-local LIGHT = Color3.fromRGB(245, 236, 220)
-local total = 0
+local BRASS: Color3 = Color3.fromRGB(214, 168, 72)
+local STONE: Color3 = Color3.fromRGB(70, 74, 82)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
+local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
+local GREY: Color3 = Color3.fromRGB(90, 90, 96)
+local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local total: number = 0
 local function strike_for(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
@@ -906,14 +984,14 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	rivet_heard(player, "strike", "")
 	strike(player)
 end, true))
-local function hire(player, helper)
-	local workshop = Workshop.saves[player]
+local function hire(player, helper: string)
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local owned = workshop.helpers[helper] or 0
-	local cost_ = price(helper, owned)
-	local workshop_gears = workshop.gears
+	local owned: number = workshop.helpers[helper] or 0
+	local cost_: number = price(helper, owned)
+	local workshop_gears: number = workshop.gears
 	if workshop_gears < cost_ then
 		remote_tell:FireClient(player, `{helper_name(helper)}: {short(cost_)} gears, and you have {short(workshop_gears)}`)
 		return
@@ -935,12 +1013,12 @@ remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", function(player,
 	hire(player, helper)
 end, true))
 local function sharpen(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local cost_ = hammer_price(workshop.hammer)
-	local workshop_gears_ = workshop.gears
+	local cost_: number = hammer_price(workshop.hammer)
+	local workshop_gears_: number = workshop.gears
 	if workshop_gears_ < cost_ then
 		remote_tell:FireClient(player, `Sharpening: {short(cost_)} gears, and you have {short(workshop_gears_)}`)
 		return
@@ -958,19 +1036,19 @@ remote_sharpen.OnServerEvent:Connect(rivet_thread("remote `sharpen`", function(p
 	rivet_heard(player, "sharpen", "")
 	sharpen(player)
 end, true))
-local function ranking()
-	local all = {}
+@native local function ranking()
+	local all: {any} = {}
 	for _, player in Players:GetPlayers() do
-		local workshop = Workshop.saves[player]
+		local workshop: {any} = Workshop.saves[player]
 		if workshop == nil then
 			continue
 		end
 		table.insert(all, {name = player.DisplayName, made = workshop.made})
 	end
 	for i = 2, #all do
-		local j = i
+		local j: number = i
 		while j > 1 and (all[j - 1] or rivet_past_end(all, j - 1)).made < (all[j] or rivet_past_end(all, j)).made do
-			local held = all[j] or rivet_past_end(all, j)
+			local held: {any} = all[j] or rivet_past_end(all, j)
 			local _1 = j
 			local _2 = all[j - 1] or rivet_past_end(all, j - 1)
 			if all[_1] == nil then rivet_past_end(all, _1) end
@@ -981,8 +1059,8 @@ local function ranking()
 			j -= 1
 		end
 	end
-	local top = {}
-	for _, entry in all do
+	local top: {any} = {}
+	for _, entry: {any} in all do
 		if #top < 5 then
 			table.insert(top, entry)
 		end
@@ -1042,16 +1120,16 @@ do
 	billboardgui.Parent = part
 end
 part.Parent = workspace
-task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
-	local ticks = 0
+task.spawn(rivet_thread("`spawn` at main.rivet:230", @native function()
+	local ticks: number = 0
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			local workshop = Workshop.saves[player]
+			local workshop: {any} = Workshop.saves[player]
 			if workshop == nil then
 				continue
 			end
-			local made = rate(workshop)
+			local made: number = rate(workshop)
 			workshop.gears += made
 			rivet_dirty(Workshop, workshop)
 			workshop.made += made
@@ -1068,14 +1146,14 @@ task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
 		end
 	end
 end))
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop)
-	local workshop_seen = workshop.seen
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop: {any})
+	local workshop_seen: number = workshop.seen
 	if workshop_seen > 0 then
-		local away = os.time() - workshop_seen
+		local away: number = os.time() - workshop_seen
 		if away > 28800 then
 			away = 28800
 		end
-		local earned = away * rate(workshop) // 2
+		local earned: number = away * rate(workshop) // 2
 		if earned > 0 then
 			workshop.gears += earned
 			rivet_dirty(Workshop, workshop)

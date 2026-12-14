@@ -9,16 +9,23 @@
 //!   module at -O1, which must compile in `luau-compile` at every level.
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
 //!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
+//!   One that needs only a clock, `task` and Instances to destroy can have an
+//!   `x.out` too: it runs on `tests/stand-in.luau`, Roblox's stand-in.
+//! - Every Luau written, at every level, server's and client's, must give
+//!   nothing in `luau-analyze` run as Studio runs it: Studio's type checks and
+//!   lints stay quiet on Rivet's output.
 //!
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
+//! - `x.coverage`: where there is one, what `rivet test --coverage` adds at -O1.
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
 //! expected files from what the compiler does now, run with RIVET_ACCEPT=1 and
-//! read the diff before committing it.
+//! read the diff before committing it. RIVET_CASES=name runs only the cases
+//! whose path holds `name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -70,12 +77,46 @@ fn cases() -> Vec<PathBuf> {
         }
     }
     all.sort();
+    // RIVET_CASES=children runs only the cases whose path holds that text.
+    if let Some(only) = std::env::var_os("RIVET_CASES") {
+        let only = only.to_string_lossy().into_owned();
+        all.retain(|p| p.to_string_lossy().contains(&only));
+    }
     all
 }
 
 /// `luau-compile`, beside `luau`.
 fn luau_compile() -> PathBuf {
     luau_binary().with_file_name("luau-compile")
+}
+
+/// `luau-analyze`, beside `luau`.
+fn luau_analyze() -> PathBuf {
+    luau_binary().with_file_name("luau-analyze")
+}
+
+/// What `luau-analyze`, with its defaults (nonstrict, the new solver, lints
+/// on), says about every Luau file in `dir`: what Studio's Script Analysis
+/// would show.
+fn analyzed(dir: &Path) -> String {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "luau"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty());
+    let run = Command::new(luau_analyze())
+        .args(&files)
+        .output()
+        .unwrap_or_else(|e| {
+            panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
+        });
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    )
 }
 
 /// What one file did at one level.
@@ -137,7 +178,8 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         }
         None => None,
     };
-    if luau.roblox {
+    let stand_in = luau.roblox && path.with_extension("out").exists();
+    if luau.roblox && !stand_in {
         compiles(&script, &luau.text, "Luau")?;
         return Ok(Outcome {
             printed: None,
@@ -145,7 +187,30 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             client,
         });
     }
-    let run = Command::new(luau_binary()).arg(&script).output().unwrap();
+    let script = if stand_in {
+        // The program is the function `program`, on the lines it has alone,
+        // so the line map holds; the stand-in after it runs it at -O2, as
+        // the program's header asks. It is written in a folder of its own,
+        // so the module beside it is what Studio's checks read.
+        compiles(&script, &luau.text, "Luau")?;
+        let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
+        let around = std::fs::read_to_string(repo().join("tests/stand-in.luau")).unwrap();
+        let on_stand_in = scratch.join("stand-in").join(script.file_name().unwrap());
+        std::fs::create_dir_all(on_stand_in.parent().unwrap()).unwrap();
+        std::fs::write(
+            &on_stand_in,
+            format!("local function program()\n{rest}end\n{around}"),
+        )
+        .unwrap();
+        on_stand_in
+    } else {
+        script
+    };
+    let run = Command::new(luau_binary())
+        .args(stand_in.then_some("-O2"))
+        .arg(&script)
+        .output()
+        .unwrap();
     let chunk = script.to_string_lossy();
     let mut printed = luau
         .map
@@ -267,6 +332,12 @@ fn cases_print_what_they_should_at_every_level() {
             }
         }
     }
+    let said = analyzed(&scratch);
+    if !said.is_empty() {
+        failures.push(format!(
+            "luau-analyze, as Studio checks scripts, reports on Rivet's Luau:\n{said}"
+        ));
+    }
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(
         failures.is_empty(),
@@ -293,8 +364,8 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         };
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
-            let module = match rivet::compile_tests(&file, level) {
-                Ok(Some(m)) => m,
+            let plan = match rivet::plan_tests(&file, level, false) {
+                Ok(Some(p)) => p,
                 Ok(None) => break,
                 Err(d) => {
                     failures.push(format!(
@@ -307,7 +378,35 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             };
             ran += 1;
-            let outcomes = rivet::tests::run(&module, &luau_binary()).unwrap();
+            // The tests on Roblox are not run here: their task's Luau must
+            // compile, and they are listed as not run.
+            if let Some((module, _)) = &plan.roblox {
+                let script = std::env::temp_dir().join(format!(
+                    "rivet-roblox-tests-{}-{}.luau",
+                    std::process::id(),
+                    ran
+                ));
+                std::fs::write(&script, rivet::tests::task_script(module, 0)).unwrap();
+                let check = Command::new(luau_compile())
+                    .arg("--null")
+                    .arg(&script)
+                    .output()
+                    .unwrap();
+                let _ = std::fs::remove_file(&script);
+                if !check.status.success() {
+                    failures.push(format!(
+                        "{}: Luau's compiler rejects the task of its tests on Roblox at {}:\n{}",
+                        path.display(),
+                        level.name(),
+                        String::from_utf8_lossy(&check.stdout)
+                    ));
+                }
+            }
+            let off = match &plan.off {
+                Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
+                None => Vec::new(),
+            };
+            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, None);
             let report = rivet::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
@@ -337,5 +436,34 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         }
     }
     assert!(ran > 0, "no case has tests");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// `rivet test --coverage` at -O1, for each case or example with an
+/// `x.coverage` beside it: the report must be the same.
+#[test]
+fn coverage_names_the_rivet_lines_no_test_ran() {
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for path in cases() {
+        let expected = path.with_extension("coverage");
+        if !expected.exists() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let file = if name == "main.rivet" {
+            rivet::project::load(path.parent().unwrap()).unwrap()
+        } else {
+            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+        };
+        let Ok(Some(module)) = rivet::compile_tests_with(&file, Level::O1, true) else {
+            continue;
+        };
+        let (_, lines) = rivet::tests::run_counting(&module, &luau_binary(), true).unwrap();
+        let report = rivet::tests::coverage_report(&lines.unwrap(), &file, &module.map);
+        ran += 1;
+        expect(&expected, &report, &mut failures, "coverage report");
+    }
+    assert!(ran >= 2, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

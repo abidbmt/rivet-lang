@@ -117,6 +117,8 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
             }
             match p.types.get(p.expr(*o).ty) {
                 Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                // A Luau package's table can change at any call.
+                Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
                 Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }
@@ -297,6 +299,16 @@ impl Scan<'_> {
                     self.live = false;
                 }
             }
+            // A `defer` runs when its block ends, which is after every line
+            // the walk reaches in that block: its reads are its own, and
+            // what it changes ends the key here already.
+            TStmt::Defer { .. } => {
+                self.acted = true;
+                let eff = self.a.stmt(self.p, s);
+                if self.k.killed_by(&eff) {
+                    self.live = false;
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => {}
         }
     }
@@ -433,6 +445,8 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::SavedOf(..)
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
+        | TExprKind::AsKids(..)
+        | TExprKind::Child(..)
         | TExprKind::Return(_)
         | TExprKind::Try(_)
         | TExprKind::TryCall(_)
@@ -458,6 +472,7 @@ impl Sharer {
             if j == b.stmts.len() && b.tail.is_none() {
                 break;
             }
+            self.forward(p, b, j);
             while let Some((k, first)) = self.hoist(p, b, j) {
                 let span = match b.stmts.get(j) {
                     Some(s) => s.span(),
@@ -505,6 +520,75 @@ impl Sharer {
             }
             j += 1;
         }
+    }
+
+    /// A struct's field set at statement `j` and read again while nothing
+    /// could change it: the value goes into a local first, the field is set
+    /// from it, and the reads after read the local. `mob.position += d` then
+    /// `mob.position.X` reads the field once, not twice, and native code
+    /// knows the local's type (the towers' step, 3.2 to 2.4 ms native). The
+    /// object must be a read that cannot fail, so working the value out
+    /// first changes no order of effects. Whether it did.
+    fn forward(&self, p: &mut Program, b: &mut Block, j: usize) -> bool {
+        let Some(TStmt::Assign {
+            place: Place::Field(o, f),
+            value,
+            span,
+        }) = b.stmts.get(j)
+        else {
+            return false;
+        };
+        let (o, f, value, span) = (*o, f.clone(), *value, *span);
+        let Ty::Struct(s) = p.types.get(p.expr(o).ty) else {
+            return false;
+        };
+        let s = *s;
+        if p.structs[s as usize].tag.is_some() {
+            return false;
+        }
+        let ty = match p.structs[s as usize]
+            .fields
+            .iter()
+            .find(|(n, _, _)| *n == f)
+        {
+            Some((_, t, _)) => *t,
+            None => return false,
+        };
+        // An enum with values lives in its struct's fields, read in parts.
+        if let Ty::OwnEnum(en) = p.types.get(ty)
+            && p.enums[*en as usize].has_data()
+        {
+            return false;
+        }
+        let Some(base) = key(p, o) else {
+            return false;
+        };
+        if base.fails() {
+            return false;
+        }
+        let k = Key::Field(Box::new(base), Some(s), f);
+        let occs = self.scan(p, b, j + 1, &k);
+        if occs.is_empty() {
+            return false;
+        }
+        let local = p.locals.len() as LocalId;
+        p.locals.push(Local {
+            name: k.name(p),
+            ty,
+            mutable: false,
+            span,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        for occ in occs {
+            p.exprs[occ.node as usize].kind = TExprKind::Local(local);
+        }
+        let read = p.add(TExprKind::Local(local), ty, p.expr(value).span);
+        if let TStmt::Assign { value: v, .. } = &mut b.stmts[j] {
+            *v = read;
+        }
+        b.stmts.insert(j, TStmt::Let { local, value, span });
+        true
     }
 
     /// The live reads of `k` from statement `j` on.
@@ -592,9 +676,10 @@ impl Sharer {
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(p, body)
             }
-            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Spawn { body, .. } => {
-                self.function(p, body)
-            }
+            TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
+            | TStmt::Defer { body, .. } => self.function(p, body),
             TStmt::Client { body, .. } => self.block(p, body),
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }
