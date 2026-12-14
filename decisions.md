@@ -992,6 +992,54 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
 
+2026-12-14  Step 7 grows Beacons in place, in examples/beacons
+  before:  examples/beacons: game 8, about 1,000 lines in eight files: one blaster, a dash, one beacon a side
+  after:   examples/beacons: the whole game, about 2,450 lines in eleven files: four weapons, four abilities, relays, turrets, a lobby with picks and ready, a board, results, a shop and a Robux coin pack
+  why:     the plan says "game 8, Beacons, grown into" the team game, and step 13 rewrites every game on Rivet's framework: one game grown is one game to rewrite, where a copy beside it would be two. Game 8's forms are all still used here, and its tests and real-Roblox checks grew with it.
+  undo:    easy: game 8 is in git history (PR 22)
+
+2026-12-14  `@product(id)`: a developer product is a server remote, given exactly once in the player's save
+  before:  MarketplaceService.ProcessReceipt = function(info)
+               local player = Players:GetPlayerByUserId(info.PlayerId)
+               if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               local profile = waitForProfile(player)                      -- by hand, or ProfileStore
+               if profile.Data.receipts[info.PurchaseId] then ... end      -- by hand
+               profile.Data.coins += 250
+               profile.Data.receipts[info.PurchaseId] = true
+               if not saveNow(profile) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               return Enum.ProductPurchaseDecision.PurchaseGranted
+           end
+           MarketplaceService:PromptProductPurchase(Players.LocalPlayer, 3485522871)
+  after:   @product(3485522871)
+           pub server remote fn coin_pack(player: Player, fighter: Fighter) {
+               fighter.coins += PACK_COINS
+           }
+           coin_pack()        -- on a client: Roblox's purchase prompt
+  why:     plan step 7's "a test purchase gives its item exactly once", and pain 21's "a mistake loses progress". Roblox's own guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing, read 2026-12-14) lists the steps: wait for the player's data, check the purchase id, grant, record the id, save, and say PurchaseGranted only after the save. Every one is something a game can forget. Rivet already holds a session-locked save for each player, so the runtime does all of them: the last 100 purchase ids live in the save beside the fields (`rivet_receipts`), a purchase found there is not given again, and the save is written at once, with `PurchaseGranted` only once it went through. A purchase made outside the game (possible since 22 September 2026) waits up to 60 s for the player's save to load. The form is a `server remote fn` because the client calls it and the server runs it, as any remote, with Robux paid between; its second value is the saved struct that records it, so the checker knows which save to write. Its lines can't wait, so nothing happens between the grant and the save. `@limit` is an error on it. Not built: game passes (no game has needed one), and creating the product from the id-less form: the Open Cloud key has no developer-product scope, so the id is written by hand. A refund reaches only an Open Cloud webhook, never the game.
+  undo:    medium: check.rs product, product_signature; runtime.rs SAVED ProcessReceipt; luau.rs products
+
+2026-12-14  A map has `clear()`
+  before:  for player in Players.GetPlayers() {
+               picks.remove(player)
+           }
+  after:   picks.clear()
+  why:     the whole game starts each match afresh: sides, picks, ready, tallies, shields, cooldowns. A list had `clear()`; a map didn't. Luau's `table.clear`.
+  undo:    easy: check.rs map methods
+
+2026-12-14  Every shot is the server's; each client draws its own copy from two lists a frame
+  before:  -- game 8: each orb a server Part, moved every frame, its CFrame sent to every client by Roblox
+  after:   shots_flew.all(flew)      -- once a frame: the shots that left, id, weapon, side, where and how fast
+           shots_landed.all(landed)  -- and those that landed
+  why:     plan step 7's "many projectiles". A server Part per shot costs a replicated property change per shot per frame. A list of structs on the server, which Rivet keeps one list per field, decides every hit; clients move their own Parts with the same `fly` and `fall` the server uses (rules.rivet), so they agree without sending positions. On real Roblox, twenty players firing every weapon sent 509 shots in ten seconds, up to 64 in flight, with the server at 60 frames a second and no handler past 4 ms. This is game code, not a language form: no new form was needed.
+  undo:    easy: shots.rivet
+
+2026-12-14  A function that makes Instances from a list it is given doesn't follow that list
+  before:  client fn side_list(list: [Row], side: Side) -> Frame { Frame { for row in rows_of(list, side) { ... } } }
+           side_list(results.rows, .Red)     -- the rows stayed as they were when the screen was made
+  after:   client fn result_list(side: Side) -> Frame { Frame { for row in rows_of(results.rows, side) { ... } } }
+  why:     found by the whole game's check: a `for` in a function's block follows what it reads, and a parameter is read once, when the function is called. Following a value passed in would mean following every caller's value, which the screen check doesn't do yet. Written down here so a later game decides it with code; the game reads the `client var` inside the function.
+  undo:    nothing to undo: no form changed
+
 2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
   before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
            -- nothing happens until BindToClose, which has 30 seconds for every player's save
@@ -1002,5 +1050,5 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
                    print("Roblox restarts this server in {left} s")
                }
            }
-  why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`) with the notice stood in, since no script can fire it.
+  why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`, two test players, real data store): at the notice both saves were written within 0.5 s, with the handler's change, still locked. The notice there is stood in: no script can fire it, and Roblox sends it only to game servers of the published version. On 2026-12-14 a delayed restart of the test place through Open Cloud (`POST /server-management/v1/universes/{id}/restarts`, beta) restarted the one live server, of published version 13 with one player, while a Luau execution task of version 17 running at the same time never heard the notice, and the restart forecast lists no execution server; so the real notice needs a played server.
   undo:    easy: runtime.rs SAVED, the ServerRestartScheduled connection

@@ -42,6 +42,14 @@ local function server()
 		PlayerAdded = { Connect = function(_, f) table.insert(added, f) end },
 		PlayerRemoving = { Connect = function(_, f) table.insert(removing, f) end },
 		GetPlayers = function() return table.clone(players) end,
+		GetPlayerByUserId = function(_, id)
+			for _, p in players do
+				if p.UserId == id then
+					return p
+				end
+			end
+			return nil
+		end,
 		GetPlayerFromCharacter = function(_, body)
 			for _, p in players do
 				if p.Character == body then
@@ -51,11 +59,15 @@ local function server()
 			return nil
 		end,
 	}
-	local s = {}
+	-- A check may stand in for a service: `s.services[name]`.
+	local s = { services = {} }
 	s.game = setmetatable({
 		GetService = function(_, name)
 			if name == "Players" then
 				return Players
+			end
+			if s.services[name] ~= nil then
+				return s.services[name]
 			end
 			return real:GetService(name)
 		end,
@@ -115,6 +127,9 @@ local function server()
 		for _, f in closers do
 			f()
 		end
+	end
+	function s.remotes()
+		return remotes
 	end
 	-- A client calls a server remote.
 	function s.fire(name, p, ...)

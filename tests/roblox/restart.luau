@@ -1,9 +1,9 @@
 -- Roblox's restart notice on real Roblox: one server, a copy of
 -- tests/cases/restart.rivet's Luau with its own Players, and the real data
--- store. No script can fire the notice itself. In part one the server's
--- stand-in fires it, as Roblox would, with a restart 30 minutes ahead. In
--- part notice, run.py schedules a real restart of the test place through
--- Open Cloud, and Roblox's own notice is passed on to the server.
+-- store. No script can fire the notice itself, and Roblox sends it only to
+-- game servers of a published version, never to a Luau execution task's
+-- (checked 2026-12-14), so the server's stand-in fires it, as Roblox would,
+-- with a restart 30 minutes ahead.
 local real = game
 local PART = "{{PART}}"
 local store = real:GetService("DataStoreService"):GetDataStore("Record")
@@ -38,7 +38,7 @@ local function check(what, ok)
 	print((if ok then "ok    " else "FAIL  ") .. what)
 end
 
-if PART == "one" or PART == "notice" then
+if PART == "one" then
 	for _, id in { 9011, 9012 } do
 		store:RemoveAsync("player_" .. id)
 	end
@@ -52,25 +52,8 @@ if PART == "one" or PART == "notice" then
 	check("nothing saved yet", before == nil or before.rounds ~= 7)
 
 	local started = os.clock()
-	if PART == "one" then
-		local at = DateTime.fromUnixTimestamp(DateTime.now().UnixTimestamp + 1800)
-		A.notice(at, Enum.CloseReason.RobloxMaintenance, {})
-	else
-		print("ready for the notice")
-		local heard = nil
-		real.ServerRestartScheduled:Connect(function(at, source, attributes)
-			heard = { at, source, attributes }
-		end)
-		check("Roblox's notice came", wait_for(function() return heard ~= nil end, 100))
-		if heard == nil then
-			print(if failed == 0 then "all passed" else `{failed} failed`)
-			return
-		end
-		print(`after {math.floor(os.clock() - started)} s: restart at {heard[1]:ToIsoDate()}, {heard[2]}, rivet = {heard[3].rivet}`)
-		check("with the restart time ahead", heard[1].UnixTimestamp > DateTime.now().UnixTimestamp)
-		started = os.clock()
-		A.notice(heard[1], heard[2], heard[3])
-	end
+	local at = DateTime.fromUnixTimestamp(DateTime.now().UnixTimestamp + 1800)
+	A.notice(at, Enum.CloseReason.RobloxMaintenance, {})
 	check("the game's handler ran for each player", GA.saves[ana].warned == 1 and GA.saves[bo].warned == 1)
 	local saved = wait_for(function()
 		local a, b = read(9011), read(9012)
