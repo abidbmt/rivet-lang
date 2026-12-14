@@ -51,6 +51,9 @@ local function client_part(expose_client)
 		WaitForChild = function()
 			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
 		end,
+		FindFirstChild = function()
+			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
+		end,
 	}
 	local game = {
 		GetService = function(_, name)

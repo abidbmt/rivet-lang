@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 14 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 16 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -314,6 +314,18 @@ if let copy = coin.Clone() {
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
+Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character.
+
+```rivet
+fn root_of(player: Player) -> Vector3? {
+    let character = player.Character ?? return nil
+    if character.Humanoid.Health <= 0 {
+        return nil
+    }
+    character.Head?.Position ?? character.HumanoidRootPart.Position
+}
+```
+
 A `type` with children names what an Instance holds: its class, then each child by name with its type, a class or a block of its own children. `x as? Chest` checks the class and every child not marked `?`, the first of that name as `FindFirstChild` finds it, and their children; it looks once and does not wait. Then `chest.Open` reads the child. A child marked `?` reads `nil` when it is missing or of another class; one not marked `?` stops, naming the line, if it is gone by then. A misspelt child is an error, as are a child named like a member of the class and setting a child. Such a type fits wherever its class does. Sending one through a remote is planned.
 
 ```rivet
@@ -362,6 +374,30 @@ on coin.GetPropertyChangedSignal("Position") {
 ### Waiting and lifetimes
 
 A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
+
+Something that may not be there yet is waited for with `await` too. `await x as? Chest` waits until `x` holds every child `Chest` names, down the tree, and `await chest.Glow` until a child marked `?` is there: a character whose parts are still on their way to a client, a model a client sees before its parts stream in, a player's new `Backpack`. Each gives `nil` if `x` is destroyed first, so a wait never outlives what it waits on. One still waiting after 5 seconds warns once, as Roblox's `WaitForChild` does, with its Rivet line and what is missing: `cove.rivet:12: still waiting after 5 s: Workspace.Chest has no Lid`. `await` before a child not marked `?` is an error, since `as?` found it already.
+
+```rivet
+type Lamp = Model {
+    Bulb: BasePart {
+        Light: PointLight
+    }
+    Shade: BasePart?
+}
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded |body| {
+        let character = await body as? Character ?? return
+        let pack = await player.Backpack ?? return
+        print("{pack.Name} for {character.Name}, at {character.Humanoid.WalkSpeed} studs a second")
+    }
+}
+on workspace.ChildAdded |child| {
+    let lamp = await child as? Lamp ?? return
+    lamp.Bulb.Light.Enabled = true
+    let shade = await lamp.Shade ?? return
+    shade.Transparency = 0.5
+}
+```
 
 `spawn` runs its block at once, on its own thread, so the lines after it go on while it waits.
 
@@ -635,7 +671,7 @@ client fn name_row(name: string) -> Frame {
 }
 client {
     let me = Players.LocalPlayer ?? return
-    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await me.PlayerGui ?? return
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: "{Garden.mine.coins} coins")
         let bow = TextButton(Text: "Bow", Visible: picked != .Bow) {

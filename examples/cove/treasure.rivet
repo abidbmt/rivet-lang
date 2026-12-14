@@ -94,9 +94,9 @@ fn puff(at: Vector3) {
         Anchored: true,
         CanCollide: false,
         Parent: workspace,
-    ) {
-        ParticleEmitter(Color: ColorSequence(SAND), Rate: 0, Speed: NumberRange(6, 10), Lifetime: NumberRange(0.4, 0.8), SpreadAngle: Vector2(60, 60))
-    }
+    )
+    let burst = ParticleEmitter(Color: ColorSequence(SAND), Rate: 0, Speed: NumberRange(6, 10), Lifetime: NumberRange(0.4, 0.8), SpreadAngle: Vector2(60, 60), Parent: dust)
+    burst.Emit(24)
     after(1.5) {
         dust.Destroy()
     }
@@ -104,16 +104,20 @@ fn puff(at: Vector3) {
 
 -- The chest comes up out of the sand, everyone near it sees it open, and it sinks back.
 fn raise(at: Vector3, find: Find) {
-    let chest = Model(Name: "Chest", Parent: workspace) {
-        let base = Part(Name: "Base", Size: Vector3(3, 1.6, 2), CFrame: CFrame(at.X, -1.6, at.Z), Color: WOOD, Material: .WoodPlanks, Anchored: true, CanCollide: false) {
+    let model = Model(Name: "Chest", Parent: workspace) {
+        Part(Name: "Base", Size: Vector3(3, 1.6, 2), Color: WOOD, Material: .WoodPlanks, Anchored: true, CanCollide: false) {
             PointLight(Name: "Glow", Color: find_color(find), Range: 10, Brightness: 0)
         }
-        Part(Name: "Lid", Size: Vector3(3, 0.6, 2), CFrame: base.CFrame * CFrame(0, 1.1, 0), Color: BRASS, Material: .Metal, Anchored: true, CanCollide: false)
-        Part(Name: "Prize", Shape: .Ball, Size: Vector3(0.9, 0.9, 0.9), CFrame: base.CFrame * CFrame(0, 0.6, 0), Color: find_color(find), Material: .Neon, Anchored: true, CanCollide: false)
+        Part(Name: "Lid", Size: Vector3(3, 0.6, 2), Color: BRASS, Material: .Metal, Anchored: true, CanCollide: false)
+        Part(Name: "Prize", Shape: .Ball, Size: Vector3(0.9, 0.9, 0.9), Color: find_color(find), Material: .Neon, Anchored: true, CanCollide: false)
     }
+    let chest = model as? Chest ?? return
     spawn until chest {
-        for step in 1..16 {
-            chest.PivotTo(CFrame(at.X, -1.6 + step * 0.15, at.Z))
+        for step in 0..16 {
+            let base = CFrame(at.X, -1.6 + step * 0.15, at.Z)
+            chest.Base.CFrame = base
+            chest.Lid.CFrame = base * CFrame(0, 1.1, 0)
+            chest.Prize.CFrame = base * CFrame(0, 0.4, 0)
             await task.wait(0.04)
         }
         unearthed.all(chest, find)
@@ -131,7 +135,7 @@ client remote fn unearthed(chest: Model, find: Find) {
         TextLabel(Text: "+{worth(find)}", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: find_color(find), TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
     }
     for step in 1..12 {
-        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * -9), 0, 0) * CFrame(0, 0.3, -1)
+        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)
         whole.Prize.CFrame = whole.Prize.CFrame * CFrame(0, 0.12, 0)
         await task.wait(0.03)
     }
