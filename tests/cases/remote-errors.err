@@ -17,14 +17,10 @@ remote-errors.rivet:10:43: error: a remote that gives back a value is planned, n
 remote-errors.rivet:17:5: error: no name `tell` here
   17 |     tell(1)
      |     ^^^^
-remote-errors.rivet:19:14: error: `coins` needs a default: a new player starts with it
-  19 | saved struct Progress {
-     |              ^^^^^^^^
+remote-errors.rivet:20:5: error: `coins` needs a default: a new player starts with it
+  20 |     coins: int
+     |     ^^^^^
     help: `coins: int = 0`
-remote-errors.rivet:19:14: error: a saved field holds an int, a number, a string or a bool, and `spot` is Vector3
-  19 | saved struct Progress {
-     |              ^^^^^^^^
-    help: other saved values are planned
 remote-errors.rivet:24:5: error: `client` goes at the top level of the file
   24 |     client let x = 1
      |     ^^^^^^

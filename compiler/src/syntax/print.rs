@@ -265,7 +265,13 @@ impl Printer<'_> {
                 }
                 self.out.push(' ');
                 self.members(members.len(), |p, i| match &members[i] {
-                    Member::Field { name, ty, default } => {
+                    Member::Field {
+                        attrs,
+                        name,
+                        ty,
+                        default,
+                    } => {
+                        p.attrs_mods(attrs, &[]);
                         let _ = write!(p.out, "{}: ", name.text);
                         p.ty(*ty);
                         if let Some(d) = default {

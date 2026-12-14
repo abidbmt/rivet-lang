@@ -113,10 +113,13 @@ supers_opt: %empty | COLON bounds ;
 members_opt: %empty | members | members sep ;
 members: member | members sep member ;
 sep: NEWLINE | COMMA ;
-member: NAME COLON type
-      | NAME COLON type EQ expr
+member: field
+      | attrs field
       | method
       ;
+field: NAME COLON type
+     | NAME COLON type EQ expr
+     ;
 method: decl_fn | attrs decl_fn ;
 decl_fn: fn_decl | mods fn_decl ;
 

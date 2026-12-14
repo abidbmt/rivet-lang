@@ -138,11 +138,19 @@ pub fn write_side(
             reserved.insert(format!("remote_{}_limit", program.fns[f as usize].name));
         }
     }
+    let kept = program.kept();
+    for (s, def) in program.structs.iter().enumerate() {
+        if kept[s] && !def.saved {
+            reserved.insert(format!("rivet_shape_{}", def.name));
+        }
+    }
     for n in [
         "rivet_past_end",
         "rivet_limit",
         "rivet_saved",
         "rivet_saved_start",
+        "rivet_encode",
+        "rivet_decode",
         "rivet_remotes",
         "rivet_until",
         "rivet_owned",
@@ -279,6 +287,7 @@ pub fn write_side(
         .collect();
     if side == Side::Server && !saved.is_empty() {
         w.lines(crate::runtime::SAVED);
+        w.shapes(&kept);
         for &s in &saved {
             w.saved(s);
         }
@@ -682,28 +691,11 @@ impl Writer<'_> {
         }
     }
 
-    /// A saved struct's registration: its name, a fresh one, and the type of
-    /// each field, which a load checks.
+    /// A saved struct's registration: its name, a fresh one, and the shape
+    /// of its fields, which a load checks and a save writes.
     fn saved(&mut self, s: StructId) {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
-        let shape: Vec<String> = def
-            .fields
-            .iter()
-            .map(|(n, t, _)| {
-                let kind = match self.p.types.get(*t) {
-                    Ty::Int => "int",
-                    Ty::Number => "number",
-                    Ty::String => "string",
-                    _ => "bool",
-                };
-                if is_luau_name(n) {
-                    format!("{n} = \"{kind}\"")
-                } else {
-                    format!("[\"{n}\"] = \"{kind}\"")
-                }
-            })
-            .collect();
         let fresh = def.fresh.unwrap();
         self.line(&format!(
             "local {name} = rivet_saved(\"{}\", function()",
@@ -713,7 +705,92 @@ impl Writer<'_> {
         let v = self.value(fresh);
         self.line(&format!("return {}", v.text));
         self.indent -= 1;
-        self.line(&format!("end, {{{}}})", shape.join(", ")));
+        let entries = self.fields_shape(s, false);
+        self.line("end, {");
+        self.indent += 1;
+        for e in entries {
+            self.line(&e);
+        }
+        self.indent -= 1;
+        self.line("})");
+    }
+
+    /// Each struct a saved field holds gets its shape first, empty, so
+    /// shapes can name each other; then each is filled.
+    fn shapes(&mut self, kept: &[bool]) {
+        let nested: Vec<StructId> = (0..self.p.structs.len() as StructId)
+            .filter(|&s| kept[s as usize] && !self.p.structs[s as usize].saved)
+            .collect();
+        for &s in &nested {
+            let name = &self.p.structs[s as usize].name;
+            self.line(&format!("local rivet_shape_{name} = {{}}"));
+        }
+        for &s in &nested {
+            let name = self.p.structs[s as usize].name.clone();
+            let entries = self.fields_shape(s, true);
+            self.line(&format!("rivet_shape_{name}.fields = {{"));
+            self.indent += 1;
+            for e in entries {
+                self.line(&e);
+            }
+            self.indent -= 1;
+            self.line("}");
+        }
+    }
+
+    /// One entry a field: its name, its shape, a function that gives its
+    /// default (for a struct inside a save), and its old name. The default
+    /// functions are written first, as lines of their own.
+    fn fields_shape(&mut self, s: StructId, defaults: bool) -> Vec<String> {
+        let fields = self.p.structs[s as usize].fields.clone();
+        let was = self.p.structs[s as usize].was.clone();
+        let mut out = Vec::new();
+        for (i, (name, ty, default)) in fields.iter().enumerate() {
+            let mut parts = vec![format!("\"{name}\""), self.shape(*ty)];
+            match default {
+                Some(d) if defaults => {
+                    let t = self.temp();
+                    self.line(&format!("local function {t}()"));
+                    self.indent += 1;
+                    let v = self.value(*d);
+                    self.line(&format!("return {}", v.text));
+                    self.indent -= 1;
+                    self.line("end");
+                    parts.push(t);
+                }
+                _ => parts.push("nil".into()),
+            }
+            if let Some(o) = was.get(i).cloned().flatten() {
+                parts.push(format!("\"{o}\""));
+            }
+            out.push(format!("{{{}}},", parts.join(", ")));
+        }
+        out
+    }
+
+    /// How a data store keeps a value of type `ty`.
+    fn shape(&self, ty: crate::types::TypeId) -> String {
+        let api = crate::roblox::api();
+        match self.p.types.get(ty) {
+            Ty::Int => "\"int\"".into(),
+            Ty::Number => "\"number\"".into(),
+            Ty::String => "\"string\"".into(),
+            Ty::Bool => "\"bool\"".into(),
+            Ty::Data(d) => format!("\"{}\"", api.datatypes[*d as usize].name),
+            Ty::OwnEnum(e) => {
+                let cases: Vec<String> = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .map(|c| format!("{} = true", c.name))
+                    .collect();
+                format!("{{cases = {{{}}}}}", cases.join(", "))
+            }
+            Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
+            Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
+            Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
+            Ty::Struct(s) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
+            _ => "\"bool\"".into(),
+        }
     }
 
     /// The test a server runs on a value a client sent, which must hold for

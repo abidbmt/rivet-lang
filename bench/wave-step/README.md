@@ -15,6 +15,14 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 5
+
+Game 5's check, after the saving work (the step saves nothing). Off Roblox
+([bench-game5.out](bench-game5.out), middle of nine runs, taking turns): Rivet 3.23 ms against the
+bar's 3.21 interpreted, 1.04 against 1.03 native; the bar with a table per enemy 3.68 and 1.51. On
+Roblox 0.750: Rivet 4.22 and 4.34 ms, the bar 4.43 and 4.14. Rivet stays level with the bar, and
+hard limit 3 holds.
+
 ## Results, 2026-12-14, game 4
 
 Game 4's check, after `await`, `spawn` and `until` went in (the step uses none of them; its `until`

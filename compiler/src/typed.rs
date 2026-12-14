@@ -7,7 +7,7 @@
 //! writer's choice of names.
 
 use crate::source::Span;
-use crate::types::{TypeId, Types};
+use crate::types::{Ty, TypeId, Types};
 
 pub use crate::types::{EnumId, StructId};
 
@@ -142,6 +142,9 @@ pub struct StructDef {
     pub saved: bool,
     /// For a saved struct, the value a new player starts with.
     pub fresh: Option<TExprId>,
+    /// Each field's old name, from `@was(old)`, which a load reads when the
+    /// field's own name is missing.
+    pub was: Vec<Option<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -429,6 +432,40 @@ pub struct Program {
 }
 
 impl Program {
+    /// Which structs a data store keeps: the saved ones, and every struct
+    /// a saved field holds, at any depth.
+    pub fn kept(&self) -> Vec<bool> {
+        let mut kept: Vec<bool> = self.structs.iter().map(|s| s.saved).collect();
+        let mut work: Vec<StructId> = (0..self.structs.len() as StructId)
+            .filter(|&s| kept[s as usize])
+            .collect();
+        while let Some(s) = work.pop() {
+            for (_, ty, _) in &self.structs[s as usize].fields {
+                let mut found = Vec::new();
+                self.structs_in(*ty, &mut found);
+                for f in found {
+                    if !kept[f as usize] {
+                        kept[f as usize] = true;
+                        work.push(f);
+                    }
+                }
+            }
+        }
+        kept
+    }
+
+    fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>) {
+        match self.types.get(ty) {
+            Ty::Struct(s) => out.push(*s),
+            Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out),
+            Ty::Map(k, v) => {
+                self.structs_in(*k, out);
+                self.structs_in(*v, out);
+            }
+            _ => {}
+        }
+    }
+
     pub fn add(&mut self, kind: TExprKind, ty: TypeId, span: Span) -> TExprId {
         self.exprs.push(TExpr { kind, ty, span });
         (self.exprs.len() - 1) as TExprId

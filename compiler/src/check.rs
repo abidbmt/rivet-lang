@@ -507,6 +507,7 @@ impl<'a> Checker<'a> {
                         fields: Vec::new(),
                         saved,
                         fresh: None,
+                        was: Vec::new(),
                     });
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
@@ -561,11 +562,19 @@ impl<'a> Checker<'a> {
             }
             self.p.enums[eid as usize].cases = cases;
         }
+        let mut saved = Vec::new();
+        let mut renamed = Vec::new();
         for (sid, members, span) in structs {
             let mut fields = Vec::new();
+            let mut was = Vec::new();
             for m in members {
                 match m {
-                    tree::Member::Field { name, ty, default } => {
+                    tree::Member::Field {
+                        attrs,
+                        name,
+                        ty,
+                        default,
+                    } => {
                         let t = self.ty(*ty);
                         if fields
                             .iter()
@@ -575,14 +584,67 @@ impl<'a> Checker<'a> {
                         }
                         let d = default.map(|d| self.expr_to(d, t));
                         fields.push((name.text.clone(), t, d));
+                        let old = self.was(attrs);
+                        if let Some((_, at)) = &old {
+                            renamed.push((sid, *at));
+                        }
+                        was.push(old.map(|(n, _)| n));
                     }
                     tree::Member::Method(m) => self.planned(m.f.name.span, "a method"),
                 }
             }
+            for (i, old) in was.iter().enumerate() {
+                let Some(old) = old else { continue };
+                if fields.iter().any(|(n, _, _)| n == old)
+                    || was
+                        .iter()
+                        .enumerate()
+                        .any(|(j, o)| j != i && o.as_ref() == Some(old))
+                {
+                    let at = members
+                        .iter()
+                        .filter_map(|m| match m {
+                            tree::Member::Field { attrs, .. } => Some(attrs),
+                            _ => None,
+                        })
+                        .nth(i)
+                        .and_then(|a| a.first())
+                        .map_or(span, |a| a.span);
+                    self.error(
+                        at,
+                        format!("`{old}` is already a name in this struct, so a load can't tell which it means"),
+                    );
+                }
+            }
             if self.p.structs[sid as usize].saved {
-                self.saved_fields(sid, &fields, span);
+                let spans: Vec<Span> = members
+                    .iter()
+                    .filter_map(|m| match m {
+                        tree::Member::Field { name, .. } => Some(name.span),
+                        _ => None,
+                    })
+                    .collect();
+                saved.push((sid, spans, span));
             }
             self.p.structs[sid as usize].fields = fields;
+            self.p.structs[sid as usize].was = was;
+        }
+        for (sid, spans, span) in saved {
+            let fields = self.p.structs[sid as usize].fields.clone();
+            self.saved_fields(sid, &fields, &spans, span);
+        }
+        let kept = self.p.kept();
+        for (sid, at) in renamed {
+            if !kept[sid as usize] {
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "`@was` names a saved field's old name, and nothing saves this struct"
+                            .to_string(),
+                    )
+                    .help("use it in a `saved struct`, or in a struct a saved field holds"),
+                );
+            }
         }
         for &id in &tree.top {
             if let StmtKind::Decl {
@@ -615,33 +677,134 @@ impl<'a> Checker<'a> {
         &mut self,
         sid: StructId,
         fields: &[(String, TypeId, Option<TExprId>)],
+        spans: &[Span],
         span: Span,
     ) {
         let mut given = Vec::new();
-        for (name, ty, default) in fields {
-            if !matches!(
-                self.p.types.get(*ty),
-                Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
-            ) {
-                let msg = format!(
-                    "a saved field holds an int, a number, a string or a bool, and `{name}` is {}",
-                    self.name_of(*ty)
-                );
-                self.diags
-                    .push(Diagnostic::new(span, msg).help("other saved values are planned"));
+        for (i, (name, ty, default)) in fields.iter().enumerate() {
+            let at = spans.get(i).copied().unwrap_or(span);
+            let mut seen = vec![sid];
+            if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
+                let msg = if what == *ty {
+                    format!(
+                        "a data store can't keep `{name}`, which is {}",
+                        self.name_of(*ty)
+                    )
+                } else {
+                    format!(
+                        "a data store can't keep `{name}`: it holds {}",
+                        self.name_of(what)
+                    )
+                };
+                self.diags.push(Diagnostic::new(at, msg).help(help));
             }
             match default {
                 Some(d) => given.push((name.clone(), *d)),
                 None => {
                     let msg = format!("`{name}` needs a default: a new player starts with it");
                     self.diags
-                        .push(Diagnostic::new(span, msg).help(format!("`{name}: int = 0`")));
+                        .push(Diagnostic::new(at, msg).help(format!("`{name}: int = 0`")));
                 }
             }
         }
         let ty = self.p.types.add(Ty::Struct(sid));
         let fresh = self.p.add(TExprKind::NewStruct(sid, given), ty, span);
         self.p.structs[sid as usize].fresh = Some(fresh);
+    }
+
+    /// The first type inside `ty` that a data store can't keep, with a line
+    /// on what to do. A struct is kept field by field.
+    fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
+        let kept = "a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these";
+        match self.p.types.get(ty) {
+            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => None,
+            Ty::Data(d) => {
+                let name = &api().datatypes[*d as usize].name;
+                if matches!(name.as_str(), "Vector3" | "CFrame" | "Color3") {
+                    None
+                } else {
+                    Some((ty, kept.to_string()))
+                }
+            }
+            Ty::OwnEnum(e) => {
+                if self.p.enums[*e as usize].has_data() {
+                    Some((
+                        ty,
+                        "an enum whose cases hold values is planned for saving".to_string(),
+                    ))
+                } else {
+                    None
+                }
+            }
+            Ty::Optional(t) | Ty::List(t) => self.unsavable(*t, seen),
+            Ty::Map(k, v) => {
+                let key_ok = match self.p.types.get(*k) {
+                    Ty::Int | Ty::String | Ty::Error => true,
+                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    _ => false,
+                };
+                if !key_ok {
+                    return Some((
+                        ty,
+                        "a saved map's keys are ints, strings or an enum's cases".to_string(),
+                    ));
+                }
+                self.unsavable(*v, seen)
+            }
+            Ty::Struct(s) => {
+                if self.p.structs[*s as usize].saved {
+                    return Some((
+                        ty,
+                        "a saved struct is kept on its own, one for each player".to_string(),
+                    ));
+                }
+                if seen.contains(s) {
+                    return None;
+                }
+                seen.push(*s);
+                for (_, t, _) in &self.p.structs[*s as usize].fields.clone() {
+                    if let Some(found) = self.unsavable(*t, seen) {
+                        return Some(found);
+                    }
+                }
+                None
+            }
+            Ty::Class(_) => Some((
+                ty,
+                "an Instance can't be saved: save what makes it, such as its position".to_string(),
+            )),
+            _ => Some((ty, kept.to_string())),
+        }
+    }
+
+    /// `@was(old)` on a field: the name a save kept it under before.
+    fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
+        let mut found = None;
+        for a in attrs {
+            if a.name.text != "was" {
+                self.diags.push(
+                    Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
+                        .help("a saved field can say its old name: `@was(coins)`"),
+                );
+                continue;
+            }
+            let name = match a.args.as_deref() {
+                Some([tree::Arg { name: None, value }]) => match &self.tree.expr(*value).kind {
+                    tree::ExprKind::Name(n) => Some(n.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            match name {
+                Some(n) if found.is_none() => found = Some((n, a.span)),
+                Some(_) => self.error(a.span, "a field takes one `@was`".to_string()),
+                None => self.diags.push(
+                    Diagnostic::new(a.span, "`@was` takes the field's old name".to_string())
+                        .help("`@was(coins)`"),
+                ),
+            }
+        }
+        found
     }
 
     /// A function's parameters and result, before its body is checked.

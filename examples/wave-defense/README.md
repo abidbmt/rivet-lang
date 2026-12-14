@@ -29,9 +29,9 @@ The pains it removes (plan.md):
    server's code is a compile error.
 15. **Shared code is duplicated.** One file. `PATH`, `Kind` and `price` are written once and used on
    both sides.
-21. **Data stores, by hand (in part).** `saved struct Progress` loads on join with retries, checks
-   every field, saves on leave, every minute and at shutdown, and never saves over a record that
-   failed to load. Not yet: a session lock, budgets.
+21. **Data stores, by hand.** `saved struct Progress` loads on join with retries, checks
+   every field, saves on leave, every minute and at shutdown, never saves over a record that
+   failed to load, and holds a session lock so two servers never hold one save (game 5).
 36. **Fast code means rewrites (in part).** The compiler writes `local function`, the vector
    library, one list per field for `enemies` and each read once, so the step runs as fast as the
    hand-written bar ([bench/wave-step](../../bench/wave-step/README.md)). Closures in hot loops

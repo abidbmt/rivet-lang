@@ -330,6 +330,7 @@ impl Parser {
                 self.expect(&Tok::LBrace, "`{`")?;
                 let mut members = Vec::new();
                 while !self.at(&Tok::RBrace) {
+                    let attrs = self.attrs()?;
                     let member =
                         if matches!(self.peek(), Tok::Name(_)) && *self.peek2() == Tok::Colon {
                             let name = self.name("a field's name")?;
@@ -340,9 +341,16 @@ impl Parser {
                             } else {
                                 None
                             };
-                            Member::Field { name, ty, default }
-                        } else if matches!(self.peek(), Tok::At | Tok::Fn | Tok::Name(_)) {
-                            Member::Method(self.method()?)
+                            Member::Field {
+                                attrs,
+                                name,
+                                ty,
+                                default,
+                            }
+                        } else if matches!(self.peek(), Tok::Fn | Tok::Name(_)) {
+                            let mut m = self.method()?;
+                            m.attrs = attrs;
+                            Member::Method(m)
                         } else {
                             return Err(self.expected("a field, a method or `}`"));
                         };

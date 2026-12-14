@@ -1,0 +1,50 @@
+# Saving: every data store library in the collection that answers pains 21, 22 and 23
+
+Read on 2026-12-14 for game 5, the garden. Pain 21: "Data stores need retries, budgets and session locks, often through ProfileStore, and a mistake loses progress." Pain 22: "Changing a save's shape breaks old saves unless you migrate them by hand." Pain 23: "`Vector3`, `CFrame` and Instances can't be saved without converting them by hand." Every library in the collected projects (carried/research/real-code/) whose purpose is saving player data is here, at the commit or version read, beside Roblox's own guide. The choices it led to are in decisions.md, 2026-12-14, "Session locks", "Saved values" and "`@was`".
+
+## Pain 21: locks, retries, budgets
+
+| Library | Lock kept in | A held lock is | Taken over after | Autosave | Retries |
+|---|---|---|---|---|---|
+| Roblox's guide, `SessionLockedDataStoreWrapper` (creator-docs `f1ece7c`) | the key's metadata, `LockId`, a GUID | waited on, retried | the lock's expiry, by the key's `UpdatedTime` | 180 s, each player's first save at a random offset | backoff, in order per key |
+| ProfileStore (MadStudioRoblox `45c9847`) | the value's `MetaData.ActiveSession` = `{PlaceId, JobId, id}` | asked to let go, then read again every 10 s | 40 s (`SESSION_STEAL`), or at once if untouched 630 s (`ASSUME_DEAD`) | 300 s | per call, with a critical state after 5 errors |
+| ProfileService (the same authors, `d736800`) | the value's `MetaTags.ActiveSession` | asked to let go (`ForceLoad`), 8 steps | 30 min untouched (`AssumeDeadSessionLock`) | 30 s, spread over the period | per call; 7 s between calls on one key |
+| ProfileStore2 (Distracted-Games `6afbcac`) | the same as ProfileStore, which it refactors around LeanPromise | the same | the same | the same | the same |
+| Lapis (nezuo `57a8a66`) | the value's `lockId`, a GUID | an error, "Could not acquire lock" | 30 min (`LOCK_EXPIRE`) by `keyInfo.UpdatedTime` | 5 min, and `BindToClose` | yes, and a throttle queue |
+| DocumentService (anthony0br `9984256`) | the value, `isLocked` and `lockTimestamp` (os.time) | an error, unless stolen by hand | 600 s (`SESSION_EXPIRE_TIME`) | 150 s | backoff with a random second |
+| keyForm (ffrostflame `8302281`) | the value's `session` = `{locked, lockedBy = JobId, lockTimestamp}` | refused | 60 s by `os.time()` | by the caller | budget checked before each write |
+| Suphi's DataStore (AhdLibya port, `c9745b3`) | a MemoryStore sorted map, apart from the value | refused, `"Locked"` | the map entry's own expiry, `LockInterval × LockAttempts + 30` s (60 × 5 + 30 by default) | 30 s by default | 3 tries a second apart |
+| EliteDataStoreService (Elentium `01666d3`) | a lock per key inside one server only (`KeyLockSystem`) | queued | — | — | a scheduler, a circuit breaker, writes of the same value coalesced |
+| DataStore2 typings (osyrisrblx `e22987d`) | none: one key per save, the "OrderedBackups" method | — | — | on leave | in the Lua library it types |
+| data-store-bucket (synpixel `35d6820`) | none: many small values in one key | — | — | — | — |
+| `@rbxts/profilestore-with-accesses` 1.0.4 | ProfileStore's, bundled | — | — | — | adds a signal on each read of the data |
+| MockDataStoreService (buildthomas `c428562`) | an offline stand-in for tests, with the budgets and throttles | — | — | — | — |
+
+`money-laundering-games/promisify-datastore` is in the scan's list but has no repository or npm package left to read.
+
+What each says, at its source:
+
+- Roblox's guide: "it is imperative that no more than one server is able to load a player's data into memory" ([player-data-purchasing.md](https://github.com/Roblox/creator-docs/blob/f1ece7c/content/en-us/cloud-services/data-stores/player-data-purchasing.md), "Session locking"). The lock goes in the key's metadata "inside the same `UpdateAsync()` call" that reads it; a save checks that the lock is still its own, since "another server could still have replaced and removed a lock". Every request goes through `UpdateAsync`, and an abandoned write returns `nil` from the callback. "To maintain the lock on a key, you must regularly access it", which the autosave does. Autosave: "Offset each player's first save by a random duration within the interval." Retries: "Process data store retries in order for each key. An older request that retries after a newer request succeeds can overwrite newer data" ([best-practices.md](https://github.com/Roblox/creator-docs/blob/f1ece7c/content/en-us/cloud-services/data-stores/best-practices.md), "Retry transient failures"), with exponential backoff and jitter, and no retry for "errors caused by invalid requests". A failed write "does not always guarantee that the backend write did not occur" ([error-codes-and-limits.md](https://github.com/Roblox/creator-docs/blob/f1ece7c/content/en-us/cloud-services/data-stores/error-codes-and-limits.md), "Error code reference"). Codes 101 to 107 are bad requests, 403 is Studio without API access, 401 and 402 a server shutting down, 511 to 513 bad metadata or user IDs.
+- ProfileStore: `SESSION_STEAL = 40`, `ASSUME_DEAD = 630`, `AUTO_SAVE_PERIOD = 300`, `LOAD_REPEAT_PERIOD = 10` ([ProfileStore.luau#L170](https://github.com/MadStudioRoblox/ProfileStore/blob/45c9847cbcf1fc260369c50eb335aba7c35aecdd/ProfileStore.luau#L170)). `Profile:Reconcile()` fills missing keys from a template ([#L1086](https://github.com/MadStudioRoblox/ProfileStore/blob/45c9847cbcf1fc260369c50eb335aba7c35aecdd/ProfileStore.luau#L1086)). ProfileService before it: "As of writing, os.time() is not completely reliable, so we can only assume session locks are dead after a significant amount of time" ([ProfileService.lua](https://github.com/MadStudioRoblox/ProfileService/blob/d736800444eda6bf75b18397f77dfb2c8f31f60f/ProfileService.lua), `SETTINGS`).
+- Lapis: the lock is a GUID in the value ([Collection.luau#L65](https://github.com/nezuo/lapis/blob/57a8a66ba7d80c85ce9458c4d9df461fd4711d51/src/Collection.luau#L65)), expired after `LOCK_EXPIRE = 30 * 60` ([#L10](https://github.com/nezuo/lapis/blob/57a8a66ba7d80c85ce9458c4d9df461fd4711d51/src/Collection.luau#L10)); each save checks `value.lockId ~= self.lockId` ([Document.luau#L157](https://github.com/nezuo/lapis/blob/57a8a66ba7d80c85ce9458c4d9df461fd4711d51/src/Document.luau#L157)). Its README says it is no longer maintained.
+- DocumentService: `SESSION_EXPIRE_TIME = 600`, `AUTOSAVE_INTERVAL = 150` ([Document.luau#L10](https://github.com/anthony0br/DocumentService/blob/9984256b7e350c544cd225fd873263ddcd852589/src/Document.luau#L10)); retries wait `initialWait * 2^(i-1) + math.random(0, 1)` ([Retry.luau](https://github.com/anthony0br/DocumentService/blob/9984256b7e350c544cd225fd873263ddcd852589/src/Retry.luau)).
+- keyForm: a lock is taken when "Not locked", "Locked, expired", or expired and its own, with `os.time() - lockTimestamp >= 60` ([store/init.luau#L84](https://github.com/ffrostflame/keyForm/blob/8302281e57acff136dde52704f9f7b0352cc15e8/src/store/init.luau#L84)); a write waits for `GetRequestBudgetForRequestType` ([budget.luau](https://github.com/ffrostflame/keyForm/blob/8302281e57acff136dde52704f9f7b0352cc15e8/src/budget.luau)).
+- Suphi's: the lock is a MemoryStore entry that expires on its own, `UpdateAsync(..., lockInterval * lockAttempts + 30)` ([init.lua#L458](https://github.com/AhdLibya/suphi-datastore/blob/c9745b34e44955b5b731cb96d74ab7e1443a83be/src/init.lua#L453)), so a crashed server's lock ends without any clock. It costs a MemoryStore request beside each data store request.
+
+What they agree on: one `UpdateAsync` both reads and locks; every save checks the lock is still its own and gives up if not; the autosave keeps the lock fresh; a lock no one has touched for long is taken over. They differ on where the lock lives (the value, the metadata, a MemoryStore) and how long a waiting server waits (40 s to 30 min, or not at all).
+
+## Pain 22: changing a save's shape
+
+| Library | A missing field | A field no longer used | A changed field | An older server meets newer data |
+|---|---|---|---|---|
+| ProfileStore, ProfileService | `Reconcile()` copies it from the template, on request | kept | by hand | loads it, keeps the unknown keys |
+| Lapis | from the default data | kept | `migrations`, a list of functions, one per version | refused, unless every newer migration says `backwardsCompatible` ([Migration.luau](https://github.com/nezuo/lapis/blob/57a8a66ba7d80c85ce9458c4d9df461fd4711d51/src/Migration.luau)) |
+| DocumentService | a `check` function the game writes | — | migrations "after Lapis" | refused |
+| Suphi's | `Reconcile` from a template ([init.lua#L613](https://github.com/AhdLibya/suphi-datastore/blob/c9745b34e44955b5b731cb96d74ab7e1443a83be/src/init.lua#L612)) | kept | by hand | loads it |
+| Roblox's guide | — | — | — | — |
+
+No library checks a save's shape against its type; each fills what is missing from a template, and only Lapis and DocumentService number versions. None notices a renamed field: the old value is ignored and the new one starts from its default.
+
+## Pain 23: values a data store cannot hold
+
+A data store holds JSON: numbers, strings, booleans, arrays and string-keyed tables. DocumentService's `assertStorable` lists what fails: NaN, mixed or gapped number keys, keys that are not strings or numbers, cycles, userdata ("Vectors" among them), functions, metatables, threads, and strings that are not UTF-8 ([SaveUtil.luau#L40](https://github.com/anthony0br/DocumentService/blob/9984256b7e350c544cd225fd873263ddcd852589/src/SaveUtil.luau#L40)). Suphi's writes numbers, strings, booleans and tables into its own compressed string format, and nothing else ([init.lua#L624](https://github.com/AhdLibya/suphi-datastore/blob/c9745b34e44955b5b731cb96d74ab7e1443a83be/src/init.lua#L622)). No library in the collection converts a `Vector3`, `CFrame` or `Color3`. Roblox's `SerializationService:SerializeValue` would, to a buffer, but it is Pending for game scripts in release 750 ([platform/roblox.md](../platform/roblox.md), "Serialization").
