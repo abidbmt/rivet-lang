@@ -1,0 +1,183 @@
+-- Lapis's Data/Throttle.luau (MIT, © 2024 Micah; original/), rewritten in Rivet: data store requests wait in
+-- queues and go out only while Roblox's budget allows, retried a few times when Roblox fails.
+
+use errors.{StoreError}
+
+let GET_RETRY_ATTEMPTS = 5
+let GET_RETRY_DELAY = 1
+let REMOVE_RETRY_ATTEMPTS = 5
+let REMOVE_RETRY_DELAY = 1
+
+-- What a transform decides for the value it is given.
+enum Decision[T] {
+    Succeed(value: T, user_ids: [int], metadata: [string: string])
+    Fail(error: StoreError)
+    Cancelled
+}
+
+enum Outcome[T] {
+    Done(value: T?, info: DataStoreKeyInfo?)
+    Failed(error: StoreError)
+    Cancelled
+}
+
+struct Request[T] {
+    store: DataStore
+    key: string
+    attempts: int
+    retry_delay: number
+    done: fn(Outcome[T])
+    busy: bool = false
+}
+
+struct Update[T] {
+    request: Request[T]
+    transform: fn(T?, DataStoreKeyInfo?) -> Decision[T]
+    cancel_on_close: bool
+}
+
+struct Throttle[T] {
+    show_retry_warnings: bool = false
+    updates: [Update[T]] = []
+    gets: [Request[T]] = []
+    removes: [Request[T]] = []
+    game_closed: bool = false
+
+    fn budget(self, kind: Enum.DataStoreRequestType) -> int {
+        DataStoreService.GetRequestBudgetForRequestType(kind)
+    }
+
+    -- One more try later, or the error once the tries are spent.
+    fn retry(self, request: Request[T], error: StoreError) {
+        request.attempts -= 1
+        if request.attempts == 0 {
+            request.done(.Failed(error))
+            return
+        }
+        if self.show_retry_warnings {
+            warn("DataStore operation failed. Retrying...\nError: {error.message}")
+        }
+        await task.wait(request.retry_delay)
+        request.busy = false
+    }
+
+    fn step(self) {
+        for update in self.updates {
+            if not update.request.busy and update.cancel_on_close and self.game_closed {
+                update.request.done(.Cancelled)
+                update.request.attempts = 0
+            }
+        }
+        self.updates.retain(|u| u.request.attempts > 0)
+        for update in self.updates {
+            if self.budget(.UpdateAsync) == 0 {
+                break
+            }
+            if update.request.busy {
+                continue
+            }
+            let request = update.request
+            request.busy = true
+            spawn {
+                var decision: Decision[T] = .Cancelled
+                let call = catch await request.store.UpdateAsync(request.key, |value, info| {
+                    if update.cancel_on_close and self.game_closed {
+                        decision = .Cancelled
+                        return nil
+                    }
+                    decision = update.transform(value, info)
+                    match decision {
+                        Succeed(value, user_ids, metadata) => (value, user_ids, metadata)
+                        _ => nil
+                    }
+                })
+                match call {
+                    Ok((_, info)) => {
+                        request.attempts = 0
+                        request.done(match decision {
+                            Succeed(value, _, _) => .Done(value, info)
+                            Fail(error) => .Failed(error)
+                            Cancelled => .Cancelled
+                        })
+                    }
+                    Err(message) => await self.retry(request, StoreError.roblox(message))
+                }
+            }
+        }
+
+        self.gets.retain(|r| r.attempts > 0)
+        for request in self.gets {
+            if self.budget(.GetAsync) == 0 {
+                break
+            }
+            if request.busy {
+                continue
+            }
+            request.busy = true
+            spawn {
+                match catch await request.store.GetAsync(request.key, DataStoreGetOptions(UseCache: false)) {
+                    Ok((value, info)) => {
+                        request.attempts = 0
+                        request.done(.Done(value, info))
+                    }
+                    Err(message) => await self.retry(request, StoreError.roblox(message))
+                }
+            }
+        }
+
+        self.removes.retain(|r| r.attempts > 0)
+        for request in self.removes {
+            if self.budget(.SetIncrementAsync) == 0 {
+                break
+            }
+            if request.busy {
+                continue
+            }
+            request.busy = true
+            spawn {
+                match catch await request.store.RemoveAsync(request.key) {
+                    Ok(_) => {
+                        request.attempts = 0
+                        request.done(.Done(nil, nil))
+                    }
+                    Err(message) => await self.retry(request, StoreError.roblox(message))
+                }
+            }
+        }
+    }
+
+    fn start(self) {
+        on RunService.PostSimulation {
+            self.step()
+        }
+    }
+
+    fn update(
+        self,
+        store: DataStore,
+        key: string,
+        transform: fn(T?, DataStoreKeyInfo?) -> Decision[T],
+        cancel_on_close: bool,
+        attempts: int,
+        retry_delay: number,
+        done: fn(Outcome[T]),
+    ) {
+        let request = Request(store: store, key: key, attempts: attempts, retry_delay: retry_delay, done: done)
+        self.updates.push(Update(request: request, transform: transform, cancel_on_close: cancel_on_close))
+    }
+
+    fn get(self, store: DataStore, key: string, done: fn(Outcome[T])) {
+        self.gets.push(Request(store: store, key: key, attempts: GET_RETRY_ATTEMPTS, retry_delay: GET_RETRY_DELAY, done: done))
+    }
+
+    fn remove(self, store: DataStore, key: string, done: fn(Outcome[T])) {
+        let request = Request(
+            store: store,
+            key: key,
+            attempts: REMOVE_RETRY_ATTEMPTS,
+            retry_delay: REMOVE_RETRY_DELAY,
+            done: done,
+        )
+        self.removes.push(request)
+    }
+}

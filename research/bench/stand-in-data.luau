@@ -2,12 +2,13 @@
 -- for research/bench/saving.luau. Every request is counted by its kind, takes a tenth of a
 -- virtual second, and keeps its value as JSON, as a data store does. Written for the saving
 -- benchmark only: it does what the saving libraries ask of Roblox, and nothing more.
+-- research/bench/mocks.luau takes its HttpService JSON too.
 local __requests = {}
 local __stores = {}
 local __advance
 local __player
 local __join, __leave
-do
+if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	local HttpService = game:GetService("HttpService")
 
 	-- JSON, as HttpService writes and reads it: tables with keys 1..n are arrays.
