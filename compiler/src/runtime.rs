@@ -477,6 +477,87 @@ pub const TAG_WATCH: &str = r#"local function rivet_watch_tag(tag: string, class
 	end
 end"#;
 
+/// `@latest` client remotes, on the server. Each call goes through the
+/// UnreliableRemoteEvent with the next number in its first two bytes. The
+/// newest call to a player, or to every player, goes again through the
+/// RemoteEvent 2 seconds after the first call that has not, so a lost one is
+/// made good. Through the RemoteEvent at once go a call too big for an
+/// unreliable message, and a player's first: a player who joins gets the last
+/// call to every player, and nothing before it is lost.
+pub const LATEST: &str = r#"local function rivet_latest(fast: any, sure: any)
+	local count, everyone, waiting, known = 0, nil, {}, {}
+	local function fire(remote: any, player: any, b: buffer, x: any)
+		if player and x then
+			remote:FireClient(player, b, x)
+		elseif player then
+			remote:FireClient(player, b)
+		elseif x then
+			remote:FireAllClients(b, x)
+		else
+			remote:FireAllClients(b)
+		end
+	end
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(function(player)
+		if everyone ~= nil then
+			known[player] = true
+			fire(sure, player, everyone[1], everyone[2])
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		waiting[player] = nil
+		known[player] = nil
+	end)
+	return function(player: any, b: buffer, x: any)
+		count = (count + 1) % 65536
+		buffer.writeu16(b, 0, count)
+		local key = player or true
+		local call = { b, x }
+		if not player then
+			everyone = call
+		end
+		-- An unreliable message holds at most 997 bytes; each value beside
+		-- the buffer is counted as 16.
+		if buffer.len(b) + (if x then 16 * #x else 0) > 997 or (player and not known[player]) then
+			if player then
+				known[player] = true
+			end
+			waiting[key] = nil
+			fire(sure, player, b, x)
+			return
+		end
+		fire(fast, player, b, x)
+		if waiting[key] == nil then
+			task.delay(2, function()
+				local c = waiting[key]
+				waiting[key] = nil
+				if c ~= nil then
+					fire(sure, player, c[1], c[2])
+				end
+			end)
+		end
+		waiting[key] = call
+	end
+end"#;
+
+/// `@latest` client remotes, on the client: a call runs only when its number
+/// is newer than the last that ran. Numbers go round at 65,536; one up to
+/// half way round ahead is newer.
+pub const NEWEST: &str = r#"local function rivet_newest(f: (buffer, any) -> ())
+	local last = nil
+	return function(b: buffer, x: any)
+		local n = buffer.readu16(b, 0)
+		if last ~= nil then
+			local ahead = (n - last) % 65536
+			if ahead == 0 or ahead >= 32768 then
+				return
+			end
+		end
+		last = n
+		f(b, x)
+	end
+end"#;
+
 /// `@limit(per_second: n)` on a server remote: each player has a bucket of n
 /// calls, at least one, that fills at n a second; a call when it is empty is
 /// dropped. A player's bucket goes when they leave.
@@ -1300,7 +1381,11 @@ end"##;
 /// follows in them; the rest go, and new items get new rows. An item is
 /// copied when its row is made, so a change inside it is seen; a copy stops
 /// 32 tables deep, and an item deeper than that always gets a new row.
-pub const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
+///
+/// `fields` names the item's fields a row reads only in properties made with
+/// `rivet_field`: a change to one of them in one item (`rivet_show_item`)
+/// sets those properties of that item's row again and keeps the row.
+const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
 	elseif depth > 32 then
@@ -1313,9 +1398,48 @@ pub const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	return out
 end
 local rivet_row: (any, () -> ()) -> () = nil :: any
-local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+@fields-begin
+local rivet_making: any = nil
+local rivet_patches: { [() -> ()]: (any, string) -> boolean } = {}
+local function rivet_field(instance: Instance, property: string, value: (any) -> any, item: any, ...: string)
+	(instance :: any)[property] = value(item)
+	local r = rivet_making
+	if r ~= nil then
+		for i = 1, select("#", ...) do
+			local field = select(i, ...)
+			local list = r.fields[field]
+			if list == nil then
+				list = {}
+				r.fields[field] = list
+			end
+			table.insert(list, instance)
+			table.insert(list, property)
+			table.insert(list, value)
+		end
+	end
+end
+local function rivet_show_item(item: any, field: string, ...: RivetSet)
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] then
+				local patch = rivet_patches[show]
+				if patch == nil or not patch(item, field) then
+					show()
+				end
+			end
+		end
+	end
+end
+@fields-end
+@fields local function rivet_rows(owner: Instance, body: () -> (), fields: { [string]: boolean }?, ...: RivetSet)
+@plain local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
 	local rows = {}
+@fields 	-- Each item's row, or false when the item has two.
+@fields 	local by_item = {}
 	local function clear(r)
 		for _, stop in r.inner do
 			stop()
@@ -1329,26 +1453,40 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		for _, child in owner:GetChildren() do
 			known[child] = true
 		end
+@fields-begin
+		table.clear(by_item)
+		local function keep(r, item)
+			r.live = item
+			by_item[item] = if by_item[item] == nil then r else false
+			table.insert(new, r)
+		end
+@fields-end
 		local function row(item: any, make: () -> ())
 			local at = #new + 1
 			local r = old[at]
 			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
 				taken[at] = true
-				table.insert(new, r)
+@fields 				keep(r, item)
+@plain 				table.insert(new, r)
 				return
 			end
 			for i, r in old do
 				if not taken[i] and rivet_same(r.item, item) then
 					taken[i] = true
-					table.insert(new, r)
+@fields 					keep(r, item)
+@plain 					table.insert(new, r)
 					return
 				end
 			end
-			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
-			local outer = rivet_scope
-			rivet_scope = r.inner
+@fields 			r = { item = rivet_copy(item, 0), made = {}, inner = {}, fields = {} }
+@fields 			local outer, making = rivet_scope, rivet_making
+@fields 			rivet_scope, rivet_making = r.inner, r
+@plain 			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+@plain 			local outer = rivet_scope
+@plain 			rivet_scope = r.inner
 			local ok, err = pcall(make)
-			rivet_scope = outer
+@fields 			rivet_scope, rivet_making = outer, making
+@plain 			rivet_scope = outer
 			if not ok then
 				error(err, 0)
 			end
@@ -1358,7 +1496,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 					table.insert(r.made, child)
 				end
 			end
-			table.insert(new, r)
+@fields 			keep(r, item)
+@plain 			table.insert(new, r)
 		end
 		local outer = rivet_row
 		rivet_row = row
@@ -1374,20 +1513,66 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 			error(err, 0)
 		end
 	end
+@fields-begin
+	-- One item's field changed: its row's properties that read it are set
+	-- again. Anything else runs the whole list.
+	local function patch(item: any, field: string): boolean
+		local r = by_item[item]
+		if not r or not (fields :: any)[field] then
+			return false
+		end
+		r.item[field] = rivet_copy(item[field], 1)
+		local list = r.fields[field]
+		if list ~= nil then
+			for i = 1, #list, 3 do
+				list[i][list[i + 1]] = list[i + 2](item)
+			end
+		end
+		return true
+	end
+@fields-end
 	local function stop()
 		rivet_leave(sets, run)
+@fields 		rivet_patches[run] = nil
 		for _, r in rows do
 			clear(r)
 		end
 		table.clear(rows)
+@fields 		table.clear(by_item)
 	end
 	run()
 	rivet_join(sets, run)
+@fields-begin
+	if fields ~= nil then
+		rivet_patches[run] = patch
+	end
+@fields-end
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
+
+/// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
+/// `rivet_show_item`) when some kept row on this side has them.
+pub fn rows(fields: bool) -> String {
+    let mut out = Vec::new();
+    let mut keep = true;
+    for line in ROWS.lines() {
+        match line {
+            "@fields-begin" => keep = fields,
+            "@fields-end" => keep = true,
+            _ if !keep => {}
+            _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
+                (Some(l), _) if fields => out.push(l),
+                (_, Some(l)) if !fields => out.push(l),
+                (None, None) => out.push(line),
+                _ => {}
+            },
+        }
+    }
+    out.join("\n")
+}
 
 /// `Progress.mine` on a client: the record the server sends, copied into the
 /// same tables each time, so every name held for it or for what it holds
@@ -1920,17 +2105,31 @@ function rivet_play.from(p, r)
 		end,
 	}
 end
-function rivet_play.last(r, p, unpack)
+local function rivet_play_sent(r, p)
 	for i = #r.sent, 1, -1 do
 		local s = r.sent[i]
 		if s[1] == p or s[1] == false then
-			if unpack ~= nil then
-				return (unpack(table.unpack(s[2], 1, s[2].n)))
-			end
-			return s[2][1]
+			return s[2]
 		end
 	end
 	return nil
+end
+-- The last call the player heard; for an `@latest` remote, the newer by its
+-- number of the last that went unreliably and the last that went reliably.
+function rivet_play.last(r, p, unpack, sure)
+	local call = rivet_play_sent(r, p)
+	if sure ~= nil then
+		local other = rivet_play_sent(sure, p)
+		if call == nil or (other ~= nil and (buffer.readu16(other[1], 0) - buffer.readu16(call[1], 0)) % 65536 < 32768) then
+			call = other
+		end
+	end
+	if call == nil then
+		return nil
+	elseif unpack ~= nil then
+		return (unpack(table.unpack(call, 1, call.n)))
+	end
+	return call[1]
 end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)

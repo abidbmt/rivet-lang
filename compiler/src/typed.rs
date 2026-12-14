@@ -252,6 +252,12 @@ pub struct Function {
     /// server runs it, exactly once for each purchase, with the player's
     /// saved struct, which is written before Roblox hears it was given.
     pub product: Option<f64>,
+    /// `@latest` on a client remote: sent through an UnreliableRemoteEvent,
+    /// for state where only the newest value matters. The client runs only
+    /// a call newer than the last it ran, and the newest call still arrives:
+    /// it goes again reliably when no newer one follows soon, and a player
+    /// who joins gets the last call to every player.
+    pub latest: bool,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
@@ -559,9 +565,17 @@ pub enum TExprKind {
     /// out now and again after each change to what it reads, which the
     /// program's `shows` name by index. Made by `crate::follow`.
     Follow(Vec<u32>, TExprId),
+    /// A property of an Instance made in a kept row (`Remake`'s `fields`)
+    /// whose value reads the row's item only through these fields: the value
+    /// is a function of the item, worked out now and again when one item's
+    /// field changes. Made by `crate::follow`.
+    RowField(Vec<String>, TExprId),
     /// After a change some property or block follows: everything that
     /// follows it runs again. Made by `crate::follow`.
     Show(Vec<u32>),
+    /// After `list[i].field = v`: as `Show`, but kept rows of the list set
+    /// again only what reads that field of that item.
+    ShowItem(Vec<u32>, TExprId, TExprId, String),
     /// A `for`, `if` or `match` among an Instance's children: `body`, a
     /// function value with no parameters, runs now; with `shows`, after each
     /// change to what its head reads, the children it made are destroyed and
@@ -573,6 +587,8 @@ pub enum TExprKind {
         /// A `for x in list` whose rows depend only on `x`: a row whose item
         /// is the same as before is kept rather than made again.
         keyed: bool,
+        /// The fields of a kept row's item that it reads only in `RowField`s.
+        fields: Vec<String>,
     },
     /// `Progress.mine`: on a client, its player's saved struct, as the server
     /// last sent it; the struct's defaults until then.
@@ -822,7 +838,8 @@ impl Program {
                 props.iter().map(|(_, v)| *v).collect()
             }
             TExprKind::If { cond, .. } => vec![*cond],
-            TExprKind::Follow(_, v) => vec![*v],
+            TExprKind::Follow(_, v) | TExprKind::RowField(_, v) => vec![*v],
+            TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
             TExprKind::Remake { owner, body, .. } => vec![*owner, *body],
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
         }
@@ -862,7 +879,9 @@ impl Program {
             | TExprKind::SavedOf(..)
             | TExprKind::Match { .. }
             | TExprKind::Follow(..)
+            | TExprKind::RowField(..)
             | TExprKind::Show(_)
+            | TExprKind::ShowItem(..)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
             | TExprKind::Play(..)

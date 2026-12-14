@@ -1,15 +1,18 @@
 -- Screens on real Roblox, from tests/cases/screens.rivet's server part: a
 -- property that follows a var, a block remade when a list changes and when
--- a block around it goes, and a saved struct sent to its player's client as
--- `.mine`. tests/roblox/run.py builds and runs it.
+-- a block around it goes, rows kept while one item's field changes, and a
+-- saved struct sent to its player's client as `.mine`. tests/roblox/run.py
+-- builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Progress")
 
 {{SERVERS}}
 
-local old = workspace:FindFirstChild("Sign")
-if old then
-	old:Destroy()
+for _, name in { "Sign", "Stall" } do
+	local old = workspace:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
 end
 
 local function program(game, Instance, expose)
@@ -86,6 +89,29 @@ A.fire("close", stranger)
 check("a block that goes takes the blocks inside it", values() == "" and count() == nil)
 A.fire("add", stranger, "cy")
 check("and they stay gone when the list changes again", values() == "" and count() == nil)
+
+local stall = workspace:FindFirstChild("Stall")
+local function ware(name)
+	local v = stall:FindFirstChild(name)
+	return if v then v.Value else nil
+end
+local hat = stall:FindFirstChild("hat")
+check("a row for each item", ware("hat") == "hat: 5" and ware("cap") == "cap: 3")
+A.fire("reprice", stranger, 1, 7)
+check("a change to one item's field sets the property that reads it", ware("hat") == "hat: 7")
+check("and the row stays: the same Instance", stall:FindFirstChild("hat") == hat and hat.Parent == stall)
+check("the other rows are as they were", ware("cap") == "cap: 3" and #stall:GetChildren() == 2)
+A.fire("reload", stranger)
+check("a list made again with the same items keeps the rows", stall:FindFirstChild("hat") == hat)
+A.fire("reprice", stranger, 1, 8)
+check("and a field of its new item still reaches the row", ware("hat") == "hat: 8" and stall:FindFirstChild("hat") == hat)
+A.fire("restock", stranger, 1, 0)
+local remade = stall:FindFirstChild("hat")
+check("a field the row reads elsewhere makes the row again", remade ~= nil and remade ~= hat and hat.Parent == nil)
+check("with what that field shows", ware("hat") == "hat: 8" and stall:FindFirstChild("hat sold out") ~= nil)
+A.fire("reprice", stranger, 2, 4)
+check("a kept row next to a remade one still takes its field", ware("cap") == "cap: 4" and #stall:GetChildren() == 3)
+stall:Destroy()
 
 store:RemoveAsync("player_9201")
 local p = A.player(9201, "Mina")

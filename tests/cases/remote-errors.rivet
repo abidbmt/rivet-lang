@@ -63,3 +63,33 @@ server remote fn sends_saved(player: Player, progress: Progress, by_number: [int
 server remote fn counted(player: Player, many: [int], kinds: [string: Kind]?) {
     print(many.len())
 }
+@latest
+server remote fn aim(player: Player, at: Vector3) {
+    print(at.X)
+}
+@latest(2)
+client remote fn bounce(height: number) {
+    print(height)
+}
+@latest
+@latest
+client remote fn twice_latest(height: number) {
+    print(height)
+}
+@latest
+client remote fn too_big(a: CFrame, b: CFrame, c: CFrame, d: CFrame, e: CFrame, f: CFrame, g: CFrame, h: CFrame, i: CFrame, j: CFrame, k: CFrame, l: CFrame, m: CFrame, n: CFrame, o: CFrame, p: CFrame, q: CFrame, r: CFrame, s: CFrame, t: CFrame, u: CFrame) {
+    print(a.X)
+}
+@latest
+@limit(per_second: 2)
+client remote fn limited(height: number) {
+    print(height)
+}
+enum Pose {
+    Far(at: CFrame)
+    Near(at: CFrame, turn: number)
+}
+@latest
+client remote fn poses(a: Pose, b: Pose, c: Pose, d: Pose, e: Pose, f: Pose, g: Pose, h: Pose, i: Pose, j: Pose, k: Pose, l: Pose, m: Pose, n: Pose, o: Pose, p: Pose, q: Pose, r: Pose, s: Pose, t: Pose, u: Pose) {
+    print(1)
+}
