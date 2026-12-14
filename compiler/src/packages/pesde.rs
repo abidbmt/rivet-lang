@@ -21,9 +21,9 @@
 
 use std::path::Path;
 
+use super::Release;
 use super::semver::{Req, Version};
 use super::toml::{self, Doc};
-use super::Release;
 
 /// The prefix that names a package of pesde's registry.
 pub const PREFIX: &str = "pesde:";
@@ -44,12 +44,18 @@ fn index_base() -> String {
 /// its new and old addresses (the old one is the same repository, renamed),
 /// and Wally's (`config.toml`, read 2026-12-14).
 fn is_pesde_index(url: &str) -> bool {
-    let u = url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+    let u = url
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_lowercase();
     u == "https://github.com/pesde-pkg/index" || u == "https://github.com/daimond113/pesde-index"
 }
 
 fn is_wally_index(url: &str) -> bool {
-    let u = url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+    let u = url
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_lowercase();
     u == "https://github.com/upliftgames/wally-index"
 }
 
@@ -63,9 +69,13 @@ fn config() -> Result<(String, String), String> {
             let url = format!("{}/config.toml", index_base());
             let answer = crate::cloud::send("GET", &url, &crate::cloud::Body::None, None)?;
             if answer.status != 200 {
-                return Err(format!("pesde's index answered {} for its config", answer.status));
+                return Err(format!(
+                    "pesde's index answered {} for its config",
+                    answer.status
+                ));
             }
-            let doc = toml::document(&answer.text()).map_err(|e| format!("pesde's config.toml: {e}"))?;
+            let doc =
+                toml::document(&answer.text()).map_err(|e| format!("pesde's config.toml: {e}"))?;
             let api = doc
                 .str("api")
                 .ok_or("pesde's config.toml names no `api`")?
@@ -73,7 +83,9 @@ fn config() -> Result<(String, String), String> {
                 .to_string();
             let download = doc
                 .str("download")
-                .unwrap_or("{API_URL}/v1/packages/{PACKAGE}/{PACKAGE_VERSION}/{PACKAGE_TARGET}/archive")
+                .unwrap_or(
+                    "{API_URL}/v1/packages/{PACKAGE}/{PACKAGE_VERSION}/{PACKAGE_TARGET}/archive",
+                )
                 .to_string();
             Ok((api, download))
         })
@@ -127,12 +139,16 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, String> {
                 let index = spec.str("index").unwrap_or("");
                 let dep = if let Some(w) = spec.str("wally") {
                     if !index.is_empty() && !is_wally_index(index) {
-                        return Err(format!("`{alias}` comes from {index}, an index Rivet doesn't read"));
+                        return Err(format!(
+                            "`{alias}` comes from {index}, an index Rivet doesn't read"
+                        ));
                     }
                     w.strip_prefix("wally#").unwrap_or(w).to_lowercase()
                 } else if let Some(n) = spec.str("name") {
                     if !index.is_empty() && !is_pesde_index(index) {
-                        return Err(format!("`{alias}` comes from {index}, an index Rivet doesn't read"));
+                        return Err(format!(
+                            "`{alias}` comes from {index}, an index Rivet doesn't read"
+                        ));
                     }
                     if let Some(t) = spec.str("target")
                         && t != "roblox"
@@ -142,7 +158,9 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, String> {
                     }
                     format!("{PREFIX}{n}")
                 } else {
-                    return Err(format!("`{alias}` comes from a source Rivet doesn't read (git or a workspace)"));
+                    return Err(format!(
+                        "`{alias}` comes from a source Rivet doesn't read (git or a workspace)"
+                    ));
                 };
                 let server = spec.str("target") == Some("roblox_server");
                 deps.push((alias.clone(), dep, req, server));
@@ -172,11 +190,18 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, String> {
 pub fn download(name: &str, version: &Version, realm: &str) -> Result<Vec<u8>, String> {
     let bare = name.strip_prefix(PREFIX).unwrap_or(name);
     let (api, form) = config()?;
-    let target = if realm == "server" { "roblox_server" } else { "roblox" };
+    let target = if realm == "server" {
+        "roblox_server"
+    } else {
+        "roblox"
+    };
     let url = form
         .replace("{API_URL}", &api)
         .replace("{PACKAGE}", &bare.replace('/', "%2F"))
-        .replace("{PACKAGE_VERSION}", &version.to_string().replace('+', "%2B"))
+        .replace(
+            "{PACKAGE_VERSION}",
+            &version.to_string().replace('+', "%2B"),
+        )
         .replace("{PACKAGE_TARGET}", target);
     let to = std::env::temp_dir().join(format!(
         "rivet-{}-{}.tar.gz",

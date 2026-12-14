@@ -312,6 +312,17 @@ impl Checker<'_> {
     }
 }
 
+/// A package's generic type's parameters, by name, with the types a value of
+/// it gives them.
+fn data_env(d: u32, args: &[TypeId]) -> HashMap<String, TypeId> {
+    api().datatypes[d as usize]
+        .params
+        .iter()
+        .cloned()
+        .zip(args.iter().copied())
+        .collect()
+}
+
 /// The words before a declaration, without a first `pub`, and where that was.
 fn split_pub(mods: &[tree::Name]) -> (&[tree::Name], Option<Span>) {
     match mods.first() {
@@ -959,7 +970,16 @@ impl<'a> Checker<'a> {
         match &t.kind {
             TypeKind::Path(path, args) if args.is_empty() => {
                 let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
-                self.named_type(&names, span)
+                let t = self.named_type(&names, span);
+                if let Ty::Data(d, _) = self.p.types.get(t)
+                    && !api().datatypes[*d as usize].params.is_empty()
+                {
+                    let written = names.join(".");
+                    let msg = self.takes_types(&written, api().datatypes[*d as usize].params.len());
+                    self.error(span, msg);
+                    return ERROR;
+                }
+                t
             }
             TypeKind::Path(path, args) if path.len() == 1 && path[0].text == "Result" => {
                 if args.len() != 2 {
@@ -1042,6 +1062,31 @@ impl<'a> Checker<'a> {
                     _ => unreachable!(),
                 };
                 self.p.types.add(ty)
+            }
+            TypeKind::Path(path, args) if path.len() == 2 => {
+                // A package's generic type: `signal.Signal[number]`.
+                let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+                let t = self.named_type(&names, span);
+                let Ty::Data(d, _) = *self.p.types.get(t) else {
+                    if t != ERROR {
+                        let msg = format!("`{}` takes no types in `[]`", names.join("."));
+                        self.error(span, msg);
+                    }
+                    return ERROR;
+                };
+                let params = api().datatypes[d as usize].params.len();
+                if args.len() != params {
+                    let name = names.join(".");
+                    let msg = match params {
+                        0 => format!("`{name}` takes no types in `[]`"),
+                        1 => format!("`{name}` takes one type in `[]`"),
+                        n => format!("`{name}` takes {n} types in `[]`"),
+                    };
+                    self.error(span, msg);
+                    return ERROR;
+                }
+                let args: Vec<TypeId> = args.iter().map(|a| self.ty(*a)).collect();
+                self.p.types.add(Ty::Data(d, args))
             }
             TypeKind::Path(..) => {
                 let msg = "only a struct or enum of the game takes types in `[]`";
@@ -1230,10 +1275,10 @@ impl<'a> Checker<'a> {
                 ERROR
             }
             [written, name]
-                if self
-                    .pkg_lib(written)
-                    .is_some_and(|pkg| self.pkg_uses[self.cur].contains(&pkg)
-                        && api.datatype_index.contains_key(&format!("{pkg}.{name}"))) =>
+                if self.pkg_lib(written).is_some_and(|pkg| {
+                    self.pkg_uses[self.cur].contains(&pkg)
+                        && api.datatype_index.contains_key(&format!("{pkg}.{name}"))
+                }) =>
             {
                 let pkg = self.pkg_lib(written).unwrap();
                 let d = api.datatype_index[&format!("{pkg}.{name}")];
@@ -3709,11 +3754,14 @@ impl<'a> Checker<'a> {
                             }
                         }
                     }
-                    Ty::Data(d, _) if api().datatypes[d as usize].settable.contains(&field.text) => {
+                    Ty::Data(d, args)
+                        if api().datatypes[d as usize].settable.contains(&field.text) =>
+                    {
+                        let env = data_env(d, &args);
                         let ty = self
                             .p
                             .types
-                            .from_api(&api().datatypes[d as usize].fields[&field.text]);
+                            .from_api_in(&api().datatypes[d as usize].fields[&field.text], &env);
                         (Place::Field(o, field.text.clone()), ty)
                     }
                     Ty::Optional(_) => {
@@ -5131,10 +5179,9 @@ impl<'a> Checker<'a> {
             return self.p.add(TExprKind::Global(name.to_string()), ty, span);
         }
         if let Some(lib) = self.pkg_lib(name)
-            && api
-                .library_index
-                .get(lib.as_str())
-                .is_some_and(|&l| api.libraries[l].package && !self.pkg_uses[self.cur].contains(&lib))
+            && api.library_index.get(lib.as_str()).is_some_and(|&l| {
+                api.libraries[l].package && !self.pkg_uses[self.cur].contains(&lib)
+            })
         {
             return self.unknown_name(name, span);
         }
@@ -5911,9 +5958,10 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Data(d, _) => match api.datatypes[d as usize].fields.get(&field.text) {
+            Ty::Data(d, args) => match api.datatypes[d as usize].fields.get(&field.text) {
                 Some(t) => {
-                    let ty = self.p.types.from_api(t);
+                    let env = data_env(d, &args);
+                    let ty = self.p.types.from_api_in(t, &env);
                     self.p
                         .add(TExprKind::Field(o, field.text.clone()), ty, span)
                 }
@@ -6524,7 +6572,8 @@ impl<'a> Checker<'a> {
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
                         }
-                        let (args, mut ret) = self.sig_args(&path, &forms, args, span);
+                        let (args, mut ret) =
+                            self.sig_args_in(&path, &forms, args, &HashMap::new(), hint, span);
                         if ret == NUMBER && self.whole_math(&path, &args) {
                             ret = INT;
                         }
@@ -6567,7 +6616,7 @@ impl<'a> Checker<'a> {
                     }
                     None => {}
                 }
-                return self.method(*obj, method, args, span);
+                return self.method(*obj, method, args, hint, span);
             }
             _ => {}
         }
@@ -7291,6 +7340,21 @@ impl<'a> Checker<'a> {
         args: &[Arg],
         span: Span,
     ) -> (Vec<TExprId>, TypeId) {
+        self.sig_args_in(path, forms, args, &HashMap::new(), None, span)
+    }
+
+    /// Values against a signature whose types may name type parameters: a
+    /// generic type's, given in `env`, and a generic function's own, learned
+    /// from the values and from `hint`, the type the call is wanted as.
+    fn sig_args_in(
+        &mut self,
+        path: &str,
+        forms: &[&Sig],
+        args: &[Arg],
+        env: &HashMap<String, TypeId>,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> (Vec<TExprId>, TypeId) {
         if let Some(n) = args.iter().find_map(|a| a.name.as_ref()) {
             self.error(
                 n.span,
@@ -7326,16 +7390,104 @@ impl<'a> Checker<'a> {
             }
             return (Vec::new(), ERROR);
         };
+        if !sig.generics.is_empty() {
+            return self.generic_sig_args(path, sig, args, env, hint, span);
+        }
         let mut out = Vec::new();
         for (i, a) in args.iter().enumerate() {
             let want = match sig.params.get(i) {
-                Some(p) => self.p.types.from_api(&p.ty),
-                None => self.p.types.from_api(sig.rest.as_ref().unwrap()),
+                Some(p) => self.p.types.from_api_in(&p.ty, env),
+                None => self.p.types.from_api_in(sig.rest.as_ref().unwrap(), env),
             };
             out.push(self.expr_to(a.value, want));
         }
-        let ret = self.p.types.from_api(&sig.ret);
+        let ret = self.p.types.from_api_in(&sig.ret, env);
         (out, ret)
+    }
+
+    /// A call of a package's generic function: each type parameter is
+    /// learned from the values given, then from the type the call is wanted
+    /// as, as a call of a Rivet generic function is.
+    fn generic_sig_args(
+        &mut self,
+        path: &str,
+        sig: &Sig,
+        args: &[Arg],
+        env: &HashMap<String, TypeId>,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> (Vec<TExprId>, TypeId) {
+        let mut env = env.clone();
+        let mut params = Vec::new();
+        for g in &sig.generics {
+            let t = self.p.types.param(g);
+            env.insert(g.clone(), t);
+            params.push(t);
+        }
+        let wants: Vec<TypeId> = (0..args.len())
+            .map(|i| match sig.params.get(i) {
+                Some(p) => self.p.types.from_api_in(&p.ty, &env),
+                None => self.p.types.from_api_in(sig.rest.as_ref().unwrap(), &env),
+            })
+            .collect();
+        let ret = self.p.types.from_api_in(&sig.ret, &env);
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut values = Vec::new();
+        let mut told = vec![false; args.len()];
+        for (i, a) in args.iter().enumerate() {
+            let known = self.p.types.subst(wants[i], &found);
+            let hint = (!self.p.types.has_param(known)).then_some(known);
+            let v = self.expr(a.value, hint);
+            let have = self.p.expr(v).ty;
+            if let Err((t, before, now)) = self.p.types.learn(wants[i], have, &mut found) {
+                let msg = format!(
+                    "`{}` is {} from an earlier value, and this is {}",
+                    self.name_of(t),
+                    self.name_of(before),
+                    self.name_of(now)
+                );
+                let at = self.p.expr(v).span;
+                self.error(at, msg);
+                told[i] = true;
+            }
+            values.push(v);
+        }
+        if let Some(h) = hint {
+            let _ = self.p.types.learn(ret, h, &mut found);
+        }
+        let mut ok = true;
+        for &t in &params {
+            match found.get(&t).copied() {
+                None => {
+                    ok = false;
+                    let msg = format!("`{path}` can't tell what `{}` is here", self.name_of(t));
+                    let ret_name = {
+                        let mut f = found.clone();
+                        for &p in &params {
+                            f.entry(p).or_insert(NUMBER);
+                        }
+                        let r = self.p.types.subst(ret, &f);
+                        self.name_of(r)
+                    };
+                    self.diags.push(Diagnostic::new(span, msg).help(format!(
+                        "put the call where its type is known: `let x: {ret_name} = ...`"
+                    )));
+                }
+                Some(u) => ok &= self.param_fits(t, u, span),
+            }
+        }
+        for (i, &v) in values.iter().enumerate() {
+            if ok && !told[i] {
+                let want = self.p.types.subst(wants[i], &found);
+                self.expect(v, want);
+            }
+        }
+        let ret = if ok {
+            self.p.types.subst(ret, &found)
+        } else {
+            ERROR
+        };
+        (values, ret)
     }
 
     /// A package's function that takes one table of fields, called with the
@@ -7434,7 +7586,14 @@ impl<'a> Checker<'a> {
     }
 
     /// `object.Name(args)`.
-    fn method(&mut self, obj: ExprId, name: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+    fn method(
+        &mut self,
+        obj: ExprId,
+        name: &tree::Name,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
         let api = api();
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
@@ -7498,10 +7657,11 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Data(d, _) => match api.datatypes[d as usize].methods.get(&name.text) {
+            Ty::Data(d, targs) => match api.datatypes[d as usize].methods.get(&name.text) {
                 Some(sig) => {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
-                    let (args, ret) = self.sig_args(&path, &[sig], args, span);
+                    let env = data_env(d, &targs);
+                    let (args, ret) = self.sig_args_in(&path, &[sig], args, &env, hint, span);
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
@@ -8735,7 +8895,7 @@ impl<'a> Checker<'a> {
         let read = self.p.add(TExprKind::Local(l), inner, ospan);
         let was = self.pinned.insert(obj, read);
         let then = match args {
-            Some(args) => self.method(obj, field, args, span),
+            Some(args) => self.method(obj, field, args, None, span),
             None => self.field(obj, field, None, span),
         };
         match was {

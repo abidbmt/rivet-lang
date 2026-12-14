@@ -196,7 +196,9 @@ pub fn package(dir: &Path, name: &str) -> Result<Package, String> {
             })?;
         }
         if at.kind != Kind::Module {
-            return Err(format!("pesde.toml's `lib` is {start}, which is not a module"));
+            return Err(format!(
+                "pesde.toml's `lib` is {start}, which is not a module"
+            ));
         }
         top
     } else if project.is_file() {
@@ -472,9 +474,7 @@ fn lua_string(s: &str, out: &mut String) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
-                out.push_str(&format!("\\{}", c as u32))
-            }
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\{}", c as u32)),
             c => out.push(c),
         }
     }
@@ -483,7 +483,10 @@ fn lua_string(s: &str, out: &mut String) {
 
 /// A table key as Luau writes it: bare when it is a name.
 fn lua_key(k: &str, out: &mut String) {
-    let name = k.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    let name = k
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !crate::luau::is_keyword(k);
     if name {

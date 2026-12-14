@@ -189,7 +189,11 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
         "int" => Value::Int32(int(t)? as i32),
         "int64" => Value::Int64(int(t)?),
         "float" => Value::Float32(number(t)?),
-        "double" => Value::Float64(t.trim().parse().map_err(|_| format!("`{t}` is not a number"))?),
+        "double" => Value::Float64(
+            t.trim()
+                .parse()
+                .map_err(|_| format!("`{t}` is not a number"))?,
+        ),
         "token" => Value::Enum(int(t)? as u32),
         "BrickColor" => Value::BrickColor(int(t)? as u32),
         "Vector2" => Value::Vector2([p.num("X")?, p.num("Y")?]),
@@ -239,24 +243,18 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
             Value::Ray([o[0], o[1], o[2], d[0], d[1], d[2]])
         }
         "NumberRange" => {
-            let n: Vec<f32> = t
-                .split_whitespace()
-                .map(number)
-                .collect::<Result<_, _>>()?;
-            Value::NumberRange(n.first().copied().unwrap_or(0.), n.get(1).copied().unwrap_or(0.))
+            let n: Vec<f32> = t.split_whitespace().map(number).collect::<Result<_, _>>()?;
+            Value::NumberRange(
+                n.first().copied().unwrap_or(0.),
+                n.get(1).copied().unwrap_or(0.),
+            )
         }
-        "NumberSequence" => Value::NumberSequence(
-            t.split_whitespace()
-                .map(number)
-                .collect::<Result<_, _>>()?,
-        ),
+        "NumberSequence" => {
+            Value::NumberSequence(t.split_whitespace().map(number).collect::<Result<_, _>>()?)
+        }
         "ColorSequence" => {
             // Five numbers a keypoint: time, r, g, b, and an envelope of 0.
-            Value::ColorSequence(
-                t.split_whitespace()
-                    .map(number)
-                    .collect::<Result<_, _>>()?,
-            )
+            Value::ColorSequence(t.split_whitespace().map(number).collect::<Result<_, _>>()?)
         }
         "Faces" | "Axes" => {
             let n = p
@@ -271,7 +269,9 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
             }
         }
         "PhysicalProperties" => {
-            let custom = p.kid("CustomPhysics").is_some_and(|c| c.text.trim() == "true");
+            let custom = p
+                .kid("CustomPhysics")
+                .is_some_and(|c| c.text.trim() == "true");
             if custom {
                 let mut values = vec![
                     p.num("Density")?,
@@ -295,7 +295,12 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
         }
         "SharedString" => match shared.get(t.trim()) {
             Some(&i) => Value::SharedString(i),
-            None => return Err(format!("a shared string `{}` the file doesn't hold", t.trim())),
+            None => {
+                return Err(format!(
+                    "a shared string `{}` the file doesn't hold",
+                    t.trim()
+                ));
+            }
         },
         "UniqueId" => {
             let hex = t.trim();
@@ -315,7 +320,11 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
                 .and_then(|f| f.kid("url"))
                 .map(|u| u.text.clone())
                 .unwrap_or_default();
-            let weight = p.kid("Weight").map(|w| int(&w.text)).transpose()?.unwrap_or(400) as u16;
+            let weight = p
+                .kid("Weight")
+                .map(|w| int(&w.text))
+                .transpose()?
+                .unwrap_or(400) as u16;
             let style = match p.kid("Style").map(|s| s.text.trim()) {
                 Some("Italic") => 1,
                 _ => 0,
@@ -528,7 +537,10 @@ mod tests {
         assert_eq!(part.class, "Part");
         assert_eq!(part.name(), "Lamp & post");
         assert_eq!(part.get("size"), Some(&Value::Vector3([2., 1., 2.5])));
-        assert_eq!(part.get("Color3uint8"), Some(&Value::Color3uint8([255, 0, 0])));
+        assert_eq!(
+            part.get("Color3uint8"),
+            Some(&Value::Color3uint8([255, 0, 0]))
+        );
         let light = part.children[0];
         assert_eq!(part.get("Target"), Some(&Value::Ref(Some(light))));
         assert_eq!(dom.instances[light].name(), "Glow");

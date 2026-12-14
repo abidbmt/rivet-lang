@@ -35,6 +35,8 @@ pub enum Body<'a> {
     Json(String),
     /// A form of parts: text, or a file sent as bytes.
     Form(Vec<(&'a str, Part<'a>)>),
+    /// A file's bytes, as they are.
+    Bytes(&'a Path),
 }
 
 pub enum Part<'a> {
@@ -148,6 +150,10 @@ fn send_opts(
             config.push_str("header = \"Content-Type: application/json\"\n");
             cmd.arg("--data-binary")
                 .arg(format!("@{}", data.0.display()));
+        }
+        Body::Bytes(path) => {
+            config.push_str("header = \"Content-Type: application/octet-stream\"\n");
+            cmd.arg("--data-binary").arg(format!("@{}", path.display()));
         }
         Body::Form(parts) => {
             for (name, part) in parts {

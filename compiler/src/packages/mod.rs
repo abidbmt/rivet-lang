@@ -344,7 +344,10 @@ pub struct Lock {
 }
 
 /// `alias = target`, as a list entry of `rivet.lock` writes it.
-fn pairs(list: Option<&toml::Val>, at: &dyn Fn(String) -> String) -> Result<Vec<(String, String)>, String> {
+fn pairs(
+    list: Option<&toml::Val>,
+    at: &dyn Fn(String) -> String,
+) -> Result<Vec<(String, String)>, String> {
     match list {
         Some(toml::Val::List(l)) => l
             .iter()
@@ -720,6 +723,14 @@ pub struct Installed {
 
 /// What a name a file writes after `use` stands for, in the game or in a
 /// Rivet package.
+/// A Luau package as the game's files reach it: its name in `Packages`, the
+/// package, and who calls it what, `None` being the game.
+pub type Library<'a> = (String, &'a LockedLuau, Vec<(Option<String>, String)>);
+
+/// A package wanted, and by whom: `None` is the game, else a Rivet package
+/// by its folder.
+type OwnedWant = (Option<String>, Want);
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Named {
     /// A Luau package, by the name the checker and the Luau know it by.
@@ -762,8 +773,8 @@ impl Installed {
     /// a package's own name for it when no other package already stands
     /// for that name, or the package's folder and its name, `tally_signal`.
     /// Each with who names it and how. The game's come first.
-    pub fn libraries(&self) -> Vec<(String, &LockedLuau, Vec<(Option<String>, String)>)> {
-        let mut out: Vec<(String, &LockedLuau, Vec<(Option<String>, String)>)> = self
+    pub fn libraries(&self) -> Vec<Library<'_>> {
+        let mut out: Vec<Library<'_>> = self
             .luau_roots()
             .into_iter()
             .map(|(a, l)| (a.clone(), l, vec![(None, a)]))
@@ -778,7 +789,7 @@ impl Installed {
                     e.2.push(user);
                     continue;
                 }
-                let taken = |n: &str, out: &[(String, &LockedLuau, Vec<(Option<String>, String)>)]| {
+                let taken = |n: &str, out: &[Library<'_>]| {
                     out.iter().any(|(m, _, _)| m == n) || self.lock.game.iter().any(|(g, _)| g == n)
                 };
                 let mut name = alias.clone();
@@ -807,7 +818,9 @@ impl Installed {
         }
         for (alias, t) in &self.lock.game {
             if t == "rivet" {
-                out.get_mut("").unwrap().insert(alias.clone(), Named::Rivet(alias.clone()));
+                out.get_mut("")
+                    .unwrap()
+                    .insert(alias.clone(), Named::Rivet(alias.clone()));
             }
         }
         for r in &self.lock.rivet {
@@ -879,7 +892,11 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
         }
         if owner.is_none() {
             let src = w.source.write();
-            if !lock.rivet.iter().any(|r| r.alias == folder && r.source == src) {
+            if !lock
+                .rivet
+                .iter()
+                .any(|r| r.alias == folder && r.source == src)
+            {
                 return Err(fetch());
             }
         }
@@ -919,7 +936,7 @@ fn install_rivet(
     wants: &[Want],
     old: &Lock,
     log: &mut dyn FnMut(&str),
-) -> Result<(Vec<LockedRivet>, Vec<(Option<String>, Want)>), String> {
+) -> Result<(Vec<LockedRivet>, Vec<OwnedWant>), String> {
     let root = dir.join(FOLDER);
     let mut queue: std::collections::VecDeque<Pending> = wants
         .iter()
@@ -960,8 +977,7 @@ fn install_rivet(
                 let mut folder = p.alias.clone();
                 if p.owner.is_some() {
                     let taken = |f: &str| {
-                        out.iter().any(|r| r.alias == f)
-                            || game_names.iter().any(|g| g == f)
+                        out.iter().any(|r| r.alias == f) || game_names.iter().any(|g| g == f)
                     };
                     let mut k = 2;
                     while taken(&folder) {
@@ -984,10 +1000,9 @@ fn install_rivet(
                             .find(|r| r.alias == folder && r.source == src)
                             .and_then(|h| h.commit.clone());
                         let current = std::fs::read_to_string(to.join(".rivet-commit")).ok();
-                        let commit = if held.is_some() && current == held {
-                            held.unwrap()
-                        } else {
-                            fetch_git(url, held.as_deref().or(rev.as_deref()), &to, log)?
+                        let commit = match held {
+                            Some(h) if current.as_ref() == Some(&h) => h,
+                            _ => fetch_git(url, held.as_deref().or(rev.as_deref()), &to, log)?,
                         };
                         (Some(commit), None)
                     }
@@ -1017,7 +1032,9 @@ fn install_rivet(
         };
         if let Some(o) = &p.owner {
             let entry = out.iter_mut().find(|r| r.alias == *o).unwrap();
-            entry.uses.push((p.alias.clone(), format!("rivet:{folder}")));
+            entry
+                .uses
+                .push((p.alias.clone(), format!("rivet:{folder}")));
         }
     }
     out.sort_by(|a, b| a.alias.cmp(&b.alias));
@@ -1721,6 +1738,40 @@ fn lib_paths(l: &LockedLuau, lib: &[String]) -> (String, String) {
     (inst, file)
 }
 
+/// The module, in the tests' `Packages`, that hands a package the tests'
+/// stand-ins for Roblox's globals: their `task` on the tests' clock, `warn`,
+/// `os` and `Vector3`. The tests' module fills it before it requires a
+/// package.
+pub const STAND_IN_MODULE: &str = "rivet_roblox";
+
+/// Put before a package's own first line off Roblox, on that line, so its
+/// lines keep their numbers.
+const STAND_INS: &str = "local rivet_roblox = require(\"@rivet_roblox/rivet_roblox\"); local task, warn, os, Vector3, Random = rivet_roblox.task, rivet_roblox.warn, rivet_roblox.os, rivet_roblox.Vector3, rivet_roblox.Random; ";
+
+/// The stand-in module: the tests' module fills in their own globals, and
+/// `Random` is its own, a Park-Miller generator from its seed, since a
+/// package may make one as it loads.
+const STAND_IN_TEXT: &str = r#"-- Written by Rivet: Roblox's globals as the tests stand in for them, for the packages.
+local Random = {}
+Random.__index = Random
+local function new(seed: number?)
+	local s = math.floor(seed or os.clock() * 1e6) % 2147483647
+	if s <= 0 then
+		s += 2147483646
+	end
+	return setmetatable({ s = s }, Random)
+end
+function Random.NextNumber(self: any, min: number?, max: number?): number
+	self.s = self.s * 16807 % 2147483647
+	local lo, hi = min or 0, max or 1
+	return lo + (self.s - 1) / 2147483646 * (hi - lo)
+end
+function Random.NextInteger(self: any, min: number, max: number): number
+	return min + math.floor(self:NextNumber() * (max - min + 1))
+end
+return { Random = { new = new } }
+"#;
+
 /// The `Packages` folders of an installed game.
 pub fn layout(inst: &Installed) -> Result<Layout, String> {
     let lock = &inst.lock;
@@ -1729,7 +1780,8 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
     }
     let mut tops = Vec::new();
     for l in &lock.luau {
-        let p = tree::package(&inst.luau_dir(l), l.short()).map_err(|e| format!("{}: {e}", l.id()))?;
+        let p =
+            tree::package(&inst.luau_dir(l), l.short()).map_err(|e| format!("{}: {e}", l.id()))?;
         tops.push(p);
     }
     let lib_of = |id: &str| -> Result<(&LockedLuau, &[String]), String> {
@@ -1748,8 +1800,9 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         let at = format!("Packages/{INDEX}/{}", l.folder());
         let mut links = Vec::new();
         for (alias, dep) in &l.deps {
-            let (d, dlib) = lib_of(dep)
-                .map_err(|_| format!("rivet.lock: {} needs {dep}, which it doesn't hold", l.id()))?;
+            let (d, dlib) = lib_of(dep).map_err(|_| {
+                format!("rivet.lock: {} needs {dep}, which it doesn't hold", l.id())
+            })?;
             let (dinst, dfile) = lib_paths(d, dlib);
             let note = format!("-- Written by Rivet: {} as {} names it.\n", d.id(), l.name);
             if l.is_pesde() {
@@ -1780,8 +1833,13 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
             }
         }
         // The tests' links were written above, as files that require by
-        // path; these require by Instance.
+        // path; these require by Instance. Off Roblox, the package's own
+        // files see the tests' stand-ins for Roblox's globals.
+        let from = tests.len();
         top.sync_files(&at, &mut tests);
+        for (_, text) in &mut tests[from..] {
+            text.insert_str(0, STAND_INS);
+        }
         let folder = if l.is_pesde() {
             if !links.is_empty() {
                 top.children
@@ -1828,6 +1886,14 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         }
         roots_server.push(link);
     }
+    tests.push((
+        format!("Packages/{STAND_IN_MODULE}.luau"),
+        STAND_IN_TEXT.into(),
+    ));
+    tests.push((
+        ".luaurc".into(),
+        format!("{{ \"aliases\": {{ \"{STAND_IN_MODULE}\": \"./Packages\" }} }}\n"),
+    ));
     let folder = |mut roots: Vec<tree::Item>, index: Vec<tree::Item>| {
         roots.push(tree::Item::folder(INDEX, index));
         tree::Item::folder("Packages", roots)

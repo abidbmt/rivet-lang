@@ -899,7 +899,7 @@ impl Writer<'_> {
             Ty::String => Shape::Str(cap.unwrap_or(STRING_CAP)),
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => Shape::Cases(*e),
             Ty::OwnEnum(e, _) => Shape::Case(*e),
-            Ty::Data(d) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {
+            Ty::Data(d, _) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {
                 "Vector3" => Shape::Vector3,
                 "Vector2" => Shape::Vector2,
                 "Color3" => Shape::Color3,

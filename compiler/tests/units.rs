@@ -110,10 +110,18 @@ fn language_md_code_compiles() {
     assert!(!code.is_empty());
     files.push(("language.md".to_string(), code));
     let mut file = SourceFile::join(files);
-    // `use astar` is game 13's package, as `rivet add` left it there.
-    let hedge = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/hedge");
-    let installed = rivet::packages::installed(&hedge).unwrap();
-    file.packages = rivet::project::luau_packages(&installed).unwrap();
+    // `use astar` is game 13's package, as `rivet add` left it there;
+    // `signal`, `numbers` and `events` are tests/cases/kits'.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let read = |game: &str| {
+        let installed = rivet::packages::installed(&root.join(game)).unwrap();
+        rivet::project::luau_packages(&installed).unwrap().unwrap()
+    };
+    let (hedge, kits) = (read("examples/hedge"), read("tests/cases/kits"));
+    let mut both = (*hedge).clone();
+    both.luau.extend(kits.luau.iter().cloned());
+    both.key.push_str(&kits.key);
+    file.packages = Some(std::sync::Arc::new(both));
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }

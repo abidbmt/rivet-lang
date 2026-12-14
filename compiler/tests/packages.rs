@@ -502,7 +502,9 @@ fn a_package_ships_data_text_and_models() {
     };
     let src = String::from_utf8_lossy(src);
     assert!(
-        src.contains("names = {") && src.contains("[\"odd key\"] = nil") && src.contains("[\"end\"] = 1.5e2"),
+        src.contains("names = {")
+            && src.contains("[\"odd key\"] = nil")
+            && src.contains("[\"end\"] = 1.5e2"),
         "{src}"
     );
     assert_eq!(dom.instances[at("limits")].class, "ModuleScript");
@@ -510,7 +512,9 @@ fn a_package_ships_data_text_and_models() {
     assert_eq!(notes.class, "StringValue");
     assert_eq!(
         notes.get("Value"),
-        Some(&rivet::place::Value::String(b"Lamps glow at night.\n".to_vec()))
+        Some(&rivet::place::Value::String(
+            b"Lamps glow at night.\n".to_vec()
+        ))
     );
     // A model's one instance, named for its file.
     for name in ["lamp", "sign"] {
@@ -576,12 +580,16 @@ fn a_package_from_pesde() {
             && lock.contains("dependencies = [\"Vec = acme/vec@1.2.0\"]"),
         "{lock}"
     );
-    assert!(game.join("packages/_Index/acme+fmt@0.1.0/src/init.luau").is_file());
+    assert!(
+        game.join("packages/_Index/acme+fmt@0.1.0/src/init.luau")
+            .is_file()
+    );
     let (ok, out) = rivet(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
     let (ok, out) = rivet(&base, &["place", g]);
     assert!(ok, "{out}");
-    let dom = rivet::place::Dom::read(&std::fs::read(game.join("build/rivet.rbxm")).unwrap()).unwrap();
+    let dom =
+        rivet::place::Dom::read(&std::fs::read(game.join("build/rivet.rbxm")).unwrap()).unwrap();
     let find = |path: &[&str]| -> Option<usize> {
         let mut at = None;
         for p in path {
@@ -594,9 +602,10 @@ fn a_package_from_pesde() {
         _ => String::new(),
     };
     let top = ["Rivet", "Packages", "_Index", "acme+fmt@0.1.0", "fmt"];
-    let src = find(&[&top[..], &["src"]].concat()).expect(&dom.dump());
+    let src = find(&[&top[..], &["src"]].concat()).unwrap_or_else(|| panic!("{}", dom.dump()));
     assert_eq!(dom.instances[src].class, "ModuleScript");
-    let link = find(&[&top[..], &["roblox_packages", "Vec"]].concat()).expect(&dom.dump());
+    let link = find(&[&top[..], &["roblox_packages", "Vec"]].concat())
+        .unwrap_or_else(|| panic!("{}", dom.dump()));
     assert!(
         source(link).contains("script.Parent.Parent.Parent.Parent[\"acme_vec@1.2.0\"][\"vec\"]"),
         "{}",
@@ -656,7 +665,11 @@ fn a_rivet_package_with_packages_of_its_own() {
     )
     .unwrap();
     let g = game.to_str().unwrap();
-    for what in ["acme/vec", shapes.to_str().unwrap(), tally.to_str().unwrap()] {
+    for what in [
+        "acme/vec",
+        shapes.to_str().unwrap(),
+        tally.to_str().unwrap(),
+    ] {
         let (ok, out) = rivet(&base, &["add", g, what]);
         assert!(ok, "{what}: {out}");
     }
@@ -722,4 +735,93 @@ fn a_rivet_package_with_packages_of_its_own() {
     for d in [game, beside] {
         let _ = std::fs::remove_dir_all(d);
     }
+}
+
+const SIGNAL: &str = "--!strict
+export type Connection = { Connected: boolean, Disconnect: (self: Connection) -> () }
+export type Signal<T...> = {
+\tFire: (self: Signal<T...>, T...) -> (),
+\tConnect: (self: Signal<T...>, fn: (T...) -> ()) -> Connection,
+}
+local RANDOM = Random.new(7)
+local Signal = {}
+Signal.__index = Signal
+function Signal.new<T...>(): Signal<T...>
+\treturn setmetatable({ handlers = {}, seed = RANDOM:NextInteger(1, 6) }, Signal) :: any
+end
+function Signal.Fire(self: any, ...)
+\tfor _, h in self.handlers do
+\t\tif h.Connected then
+\t\t\ttask.spawn(h.fn, ...)
+\t\tend
+\tend
+end
+function Signal.Connect(self: any, fn)
+\tlocal c = { Connected = true, fn = fn }
+\tfunction c.Disconnect(me)
+\t\tme.Connected = false
+\tend
+\ttable.insert(self.handlers, c)
+\treturn c
+end
+return { new = Signal.new }
+";
+
+#[test]
+fn a_generic_package_function() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    registry
+        .lock()
+        .unwrap()
+        .publish("acme/signal", "2.0.0", &[], &[("init.luau", SIGNAL)]);
+    let base = stand_in(registry.clone());
+    let game = fresh("generic");
+    let g = game.to_str().unwrap();
+    std::fs::write(game.join("main.rivet"), "fn none() {}\n").unwrap();
+    let (ok, out) = rivet(&base, &["add", g, "acme/signal"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("`use signal`, then signal.new()"), "{out}");
+    assert!(
+        out.contains("types: signal.Signal[T], signal.Connection"),
+        "{out}"
+    );
+
+    // Its `task.spawn` and `Random` are the tests' own, off Roblox.
+    std::fs::write(
+        game.join("main.rivet"),
+        "use signal\n\nvar heard: [int] = []\n\ntest(\"a generic package's signal\") {\n    let hits: signal.Signal[int] = signal.new()\n    let c = hits.Connect(|n| heard.push(n))\n    hits.Fire(2)\n    c.Disconnect()\n    hits.Fire(3)\n    expect(heard.len() == 1 and heard[1] == 2)\n}\n",
+    )
+    .unwrap();
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+
+    let main = read(&game.join("main.rivet"));
+    for (code, said) in [
+        (
+            "use signal\nlet s = signal.new()\n",
+            "`signal.new` can't tell what `T` is here",
+        ),
+        (
+            "use signal\nlet s: signal.Signal = signal.new()\n",
+            "`signal.Signal` is given its types where it is named: `signal.Signal[int]`",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int, string] = signal.new()\n",
+            "`signal.Signal` takes one type in `[]`",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int] = signal.new()\nlet go = s.Fire(\"two\")\n",
+            "expected int, and this is string",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int] = signal.new()\nlet t: signal.Signal[string] = s\n",
+            "signal.Signal[string]",
+        ),
+    ] {
+        std::fs::write(game.join("main.rivet"), code).unwrap();
+        let (ok, out) = rivet(&base, &["build", g]);
+        assert!(!ok && out.contains(said), "{code}\n{out}");
+    }
+    std::fs::write(game.join("main.rivet"), main).unwrap();
+    let _ = std::fs::remove_dir_all(game);
 }

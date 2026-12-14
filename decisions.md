@@ -2055,3 +2055,61 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            --           return out
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
+
+2026-12-14  A Luau package's generic function or type is a Rivet generic one; a type pack is one type
+  before:  $ rivet add game sleitnick/signal
+           sleitnick/signal@2.0.3: `use signal`, then signal.Is()
+             types: signal.Connection
+             left out: signal.new: a generic function, which Rivet can't call yet
+             left out: signal.Wrap: a generic function, which Rivet can't call yet
+  after:   sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.new()
+             types: signal.Signal[T], signal.Connection
+           let hits: signal.Signal[int] = signal.new()    -- Luau: local hits = signal.new()
+           let c = hits.Connect(|n| heard.push(n))        -- n is int
+           hits.Fire("two")                               -- error: expected int, and this is string
+  why:     pain 34. `function Signal.new<T...>(): Signal<T...>` and `export type Signal<T...> = {...}` (Signal 2.0.3, the version Wally serves) read as `fn new[T]() -> signal.Signal[T]` and a type with one parameter; its methods' `T...` are that parameter. Rivet's type parameters hold one type each, so a pack is one value: `Signal[int]` fires one int. A package call learns its types as a Rivet generic call does: from its values, then from the type it is wanted as, else "can't tell what `T` is here". `signal.Signal` with no types asks for them, as a generic struct does. A generic alias that isn't a table (`type Callback<T> = (T) -> ()`) stands for its type with the given types put in; a table written in place inside a generic function names none of the function's parameters, so its field is left out and named. A package type's value carries its types (`Ty::Data(d, [int])`). Two packages' Signals are two types, as their two copies are. Proved off Roblox by tests/packages.rs (a stand-in generic package) and tests/cases/kits, and on a real server by `rivet test tests/cases/kits --roblox`.
+  undo:    easy: packages/luau.rs `generic_names`, `scope`, `LT::Pack`; roblox.rs `ApiType::Param`, `Generic`; check.rs `generic_sig_args`, `data_env`
+
+2026-12-14  `rivet add pesde:scope/name` takes a Luau package from pesde's registry
+  before:  $ rivet add game dancodesrbx/math
+           error: Wally's registry has no package `dancodesrbx/math`
+  after:   $ rivet add game pesde:dancodesrbx/math as numbers
+           fetching pesde:dancodesrbx/math@0.1.1
+           added numbers = "pesde:dancodesrbx/math@0.1.1" to rivet.toml
+           -- rivet.lock: name = "pesde:dancodesrbx/math", with its blake3 as a Wally package's
+  why:     pain 34: 437 Roblox packages are on pesde, some on no other registry (dancodesrbx/math is one; Wally answers 404). pesde 0.7.6 (tag v0.7.6+registry.0.2.4) reads its index from the git repository github.com/pesde-pkg/index, a TOML file per package, and downloads from the registry its config.toml names (registry.pesde.daimond113.com, `/v1/packages/{name}/{version}/{target}/archive`, a redirect to a .tar.gz). Rivet reads the same file raw over HTTPS, so no git is needed, and its own TOML reader now reads whole documents (all 895 index files read). A `roblox` target is used, else `roblox_server`; a Wally dependency in a pesde package installs from Wally, a pesde one from pesde; dev dependencies are left out. The package's `lib` and `build_files` say what goes in; its dependencies go in its own `roblox_packages` folder, as pesde puts them. The prefix keeps Wally the default, as the community's larger registry. pesde 0.8's new registry (registry.pesde.dev) is still a beta, so it isn't used.
+  undo:    easy: packages/pesde.rs; `Source::Registry` in packages/mod.rs
+
+2026-12-14  A package's data and model files go in as Rojo makes them
+  before:  packages/_Index/acme_kit@1.0.0/data.json      -- left out of the place; require("@self/data") stopped
+  after:   data.json, limits.toml  -> ModuleScripts giving the table: return { ["speed"] = 16, ... }
+           notes.txt               -> a StringValue holding the text
+           lamp.rbxm, sign.rbxmx   -> the model's one instance, named for the file
+           strings.csv             -> left out: strings.csv: a localization table
+  why:     pain 34: packages ship JSON config, text and models beside their Luau, and Rojo 7.7.1's default sync rules (master 1b7c43d, read 2026-12-14) are what every Wally and pesde package was built against. `.rbxmx` is read by a new XML reader (place/xml.rs); a property type it doesn't read is left out and named. `.csv`, `.yaml`, `.model.json`, `.project.json` and `.plugin.luau` are left out and named, since nothing reads them yet. Script Sync (`rivet dev`) syncs scripts only, so a StringValue or model reaches Studio through `rivet place`.
+  undo:    easy: packages/tree.rs `file_item`; project.rs `item`
+
+2026-12-14  A Rivet package names packages of its own, which install beside the game's
+  before:  $ rivet add game ../tally
+           error: ../tally: a Rivet package that uses packages of its own isn't built yet
+  after:   # tally/rivet.toml
+           [packages]
+           numbers = "pesde:dancodesrbx/math@0.1.1"
+           events = "sleitnick/signal@2.0.3"
+           # the game's rivet.lock
+           [[rivet]]
+           name = "tally"
+           source = "../../packages/tally"
+           uses = ["numbers = pesde:dancodesrbx/math@0.1.1", "events = sleitnick/signal@2.0.3"]
+  why:     pain 34. Each owner's packages resolve together, one version per line as the game's do, so a package that needs vec 0.1 beside a game on vec 1.2 gets its own. One the game names the same way, at the same version, is one module; any other is `Packages/tally_vec`. Names are per file: inside tally, `vec` is tally's; in the game, a name only the package gave is "a package of `tally`, not of this game". A Rivet package another names by folder is copied once, by its real path or git commit. Proved by tests/packages.rs and tests/cases/kits.
+  undo:    easy: packages/mod.rs `install_rivet`, `Installed::libraries`, `scopes`; check.rs `pkg_lib`
+
+2026-12-14  Tests with packages run on real Roblox, and off Roblox a package sees the tests' Roblox
+  before:  $ rivet test tests/cases/kits --roblox
+           FAIL  every package on a real server: the game stopped as it started: attempt to index nil with 'Parent'
+           $ rivet test game                              -- a package calling task.spawn or Random.new
+           stopped with an error: .../signal/init.luau:334: attempt to index nil with 'spawn'
+  after:   ok    every package on a real server, on Roblox
+           ok    a generic package function and type
+  why:     a test on Roblox is a Luau execution task with no `script`, so the game's server `Packages` folder is sent as the tasks' binary input (one upload, as tests/roblox/run.py does for hedge) and the module requires from it. Off Roblox, each package file gets the tests' own `task`, `warn`, `os` and `Vector3`, on its first line so its lines keep their numbers, through a module the tests fill in, found by an alias in a `.luaurc` beside them; `Random` is a Park-Miller generator of its own, since dancodesrbx/math makes one as it loads.
+  undo:    easy: tests.rs `binary_input`, `task_script`; packages/mod.rs `STAND_INS`

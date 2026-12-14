@@ -1,0 +1,11 @@
+name = "dancodesrbx/math"
+version = "0.1.1"
+license = "MIT"
+authors = ["DanCodesRBX"]
+private = false
+includes = ["pesde.toml", "src/**/*.luau"]
+
+[target]
+environment = "roblox"
+lib = "src/init.luau"
+build_files = ["src"]

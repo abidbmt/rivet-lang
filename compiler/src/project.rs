@@ -395,7 +395,9 @@ fn visit(
                     let mut others: Vec<&String> = names
                         .scopes
                         .iter()
-                        .filter(|(o, s)| *o != owner && !o.is_empty() && s.contains_key(&used.path[0]))
+                        .filter(|(o, s)| {
+                            *o != owner && !o.is_empty() && s.contains_key(&used.path[0])
+                        })
                         .map(|(o, _)| o)
                         .collect();
                     others.sort();
@@ -403,7 +405,11 @@ fn visit(
                         Some(o) => format!(
                             "`{}` is a package of `{o}`, not of {}; `rivet add` it to use it here",
                             used.path[0],
-                            if owner.is_empty() { "this game".to_string() } else { format!("`{owner}`") }
+                            if owner.is_empty() {
+                                "this game".to_string()
+                            } else {
+                                format!("`{owner}`")
+                            }
                         ),
                         None => format!("no file `{file}` in this project"),
                     }
@@ -600,6 +606,15 @@ fn folder(
         item(dom, p, f);
     }
     f
+}
+
+/// A game's `Packages` folder alone, as a model file whose one instance is a
+/// Folder holding it: what a test on Roblox is sent.
+pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>, String> {
+    let mut dom = Dom::default();
+    let f = dom.add(Instance::new("Folder", "Rivet"), None);
+    item(&mut dom, packages, f);
+    dom.write()
 }
 
 /// A package's instance and everything in it.

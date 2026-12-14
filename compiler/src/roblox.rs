@@ -37,6 +37,12 @@ pub enum ApiType {
     Event(Vec<ApiType>),
     /// `Self`: the class the method is called on, as `Clone` gives.
     Same,
+    /// `T`: a type parameter of a package's generic function or type, by
+    /// its name there.
+    Param(String),
+    /// `signal.Signal[T]`: a package's generic type with the types in its
+    /// parameters' places.
+    Generic(String, Vec<ApiType>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,6 +61,9 @@ pub struct Sig {
     pub ret: ApiType,
     /// The method may yield: other code can run before it returns.
     pub yields: bool,
+    /// A package's generic function: its type parameters, which its types
+    /// name as `ApiType::Param`.
+    pub generics: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +107,10 @@ pub struct DataType {
     pub package: bool,
     /// Fields a game may set: a package's, which are plain table fields.
     pub settable: std::collections::HashSet<String>,
+    /// A package's generic type: its type parameters, which its fields and
+    /// methods name as `ApiType::Param`. A value of it says the types in
+    /// their places: `signal.Signal[number]`.
+    pub params: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -508,6 +521,7 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
             rest,
             ret: ty_of(ret)?,
             yields: false,
+            generics: Vec::new(),
         },
     ))
 }
