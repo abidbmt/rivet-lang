@@ -1,0 +1,796 @@
+//! `rivet lsp` as an editor sees it: the real binary, spoken to over stdin
+//! and stdout, on a copy of a small game of five files kept for these tests
+//! (`tests/editor/game`). Each test is one thing the editor shows: errors as
+//! you type, colours, going to where a name is made, renaming, completing,
+//! hovering and formatting.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use rivet::editor::json::{self, Json};
+
+struct Editor {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    next: u32,
+    /// Notifications the server sent while a request waited.
+    notes: Vec<Json>,
+    dir: PathBuf,
+    legend: Vec<String>,
+}
+
+impl Editor {
+    /// A copy of a game in a folder of its own, and the server started on
+    /// it. `game` is a folder, from the compiler's.
+    fn on(game: &str, tag: &str) -> Editor {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join(game);
+        let dir = std::env::temp_dir().join(format!("rivet-lsp-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for e in std::fs::read_dir(&src).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|x| x == "rivet") {
+                std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
+            }
+        }
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .arg("lsp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let output = BufReader::new(child.stdout.take().unwrap());
+        let mut e = Editor {
+            child,
+            input,
+            output,
+            next: 0,
+            notes: Vec::new(),
+            dir,
+            legend: Vec::new(),
+        };
+        let init = e.request("initialize", r#"{"processId":null,"capabilities":{}}"#);
+        e.legend = init
+            .at("capabilities.semanticTokensProvider.legend.tokenTypes")
+            .arr()
+            .iter()
+            .map(|t| t.str().unwrap().to_string())
+            .collect();
+        e.notify("initialized", "{}");
+        e
+    }
+
+    fn uri(&self, file: &str) -> String {
+        rivet::editor::server::path_to_uri(&self.dir.join(file))
+    }
+
+    fn text(&self, file: &str) -> String {
+        std::fs::read_to_string(self.dir.join(file)).unwrap()
+    }
+
+    fn write(&mut self, body: &str) {
+        write!(self.input, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        self.input.flush().unwrap();
+    }
+
+    fn read(&mut self) -> Json {
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            assert!(
+                self.output.read_line(&mut line).unwrap() > 0,
+                "the server closed"
+            );
+            let line = line.trim_end();
+            if line.is_empty() {
+                break;
+            }
+            if let Some(v) = line.strip_prefix("Content-Length:") {
+                length = v.trim().parse().unwrap();
+            }
+        }
+        let mut body = vec![0; length];
+        self.output.read_exact(&mut body).unwrap();
+        json::parse(std::str::from_utf8(&body).unwrap()).unwrap()
+    }
+
+    fn notify(&mut self, method: &str, params: &str) {
+        self.write(&format!(
+            r#"{{"jsonrpc":"2.0","method":"{method}","params":{params}}}"#
+        ));
+    }
+
+    /// The result, or the error's message as `Err`.
+    fn ask(&mut self, method: &str, params: &str) -> Result<Json, String> {
+        self.next += 1;
+        let id = self.next;
+        self.write(&format!(
+            r#"{{"jsonrpc":"2.0","id":{id},"method":"{method}","params":{params}}}"#
+        ));
+        loop {
+            let m = self.read();
+            if m.get("id").num() == Some(id as f64) {
+                return match m.get("error").get("message").str() {
+                    Some(e) => Err(e.to_string()),
+                    None => Ok(m.get("result").clone()),
+                };
+            }
+            self.notes.push(m);
+        }
+    }
+
+    fn request(&mut self, method: &str, params: &str) -> Json {
+        self.ask(method, params).unwrap()
+    }
+
+    fn open(&mut self, file: &str) {
+        let text = self.text(file);
+        let uri = self.uri(file);
+        self.notify(
+            "textDocument/didOpen",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}","languageId":"rivet","version":1,"text":{}}}}}"#,
+                Json::from(text)
+            ),
+        );
+    }
+
+    /// The editor's text changes, unsaved.
+    fn change(&mut self, file: &str, text: &str) {
+        let uri = self.uri(file);
+        self.notify(
+            "textDocument/didChange",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}","version":2}},"contentChanges":[{{"text":{}}}]}}"#,
+                Json::from(text)
+            ),
+        );
+    }
+
+    /// The errors the server last sent for a file, once it has answered a
+    /// request sent after the change: `(line, column, end column, message)`.
+    fn errors(&mut self, file: &str) -> Vec<(u32, u32, u32, String)> {
+        self.request("textDocument/hover", &self.at(file, 0, 0));
+        let uri = self.uri(file);
+        let last = self
+            .notes
+            .iter()
+            .rev()
+            .find(|n| {
+                n.get("method").str() == Some("textDocument/publishDiagnostics")
+                    && n.at("params.uri").str() == Some(&uri)
+            })
+            .unwrap_or_else(|| panic!("no diagnostics sent for {file}"));
+        last.at("params.diagnostics")
+            .arr()
+            .iter()
+            .map(|d| {
+                let n = |p: &str| d.at(p).num().unwrap() as u32;
+                (
+                    n("range.start.line"),
+                    n("range.start.character"),
+                    n("range.end.character"),
+                    d.get("message").str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    }
+
+    fn at(&self, file: &str, line: u32, col: u32) -> String {
+        format!(
+            r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":{line},"character":{col}}}}}"#,
+            self.uri(file)
+        )
+    }
+
+    /// Where a piece of text first is in a file, as a position on it.
+    fn find(&self, file: &str, what: &str, nth: usize) -> (u32, u32) {
+        let text = self.text(file);
+        let mut from = 0;
+        let mut at = 0;
+        for _ in 0..=nth {
+            at = from
+                + text[from..]
+                    .find(what)
+                    .unwrap_or_else(|| panic!("no `{what}` in {file}"));
+            from = at + 1;
+        }
+        let line = text[..at].matches('\n').count() as u32;
+        let col = (at - text[..at].rfind('\n').map_or(0, |i| i + 1)) as u32;
+        (line, col)
+    }
+
+    /// Each coloured piece of a file: its text and colour.
+    fn colours(&mut self, file: &str, text: &str) -> Vec<(String, String)> {
+        let uri = self.uri(file);
+        let r = self.request(
+            "textDocument/semanticTokens/full",
+            &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
+        );
+        let data: Vec<u32> = r
+            .get("data")
+            .arr()
+            .iter()
+            .map(|n| n.num().unwrap() as u32)
+            .collect();
+        let lines: Vec<Vec<u16>> = text
+            .split('\n')
+            .map(|l| l.encode_utf16().collect())
+            .collect();
+        let (mut line, mut col) = (0, 0);
+        let mut out = Vec::new();
+        for t in data.chunks(5) {
+            line += t[0];
+            col = if t[0] == 0 { col + t[1] } else { t[1] };
+            let piece =
+                String::from_utf16(&lines[line as usize][col as usize..(col + t[2]) as usize])
+                    .unwrap();
+            out.push((piece, self.legend[t[3] as usize].clone()));
+        }
+        out
+    }
+
+    fn close(mut self) {
+        self.request("shutdown", "null");
+        self.notify("exit", "null");
+        assert!(self.child.wait().unwrap().success());
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
+    let mut e = Editor::on("tests/editor/game", "errors");
+    e.open("round.rivet");
+    for f in ["main.rivet", "round.rivet", "rules.rivet", "fighter.rivet"] {
+        assert_eq!(e.errors(f), vec![], "{f}");
+    }
+    // A typo, unsaved: `left` spelled `lft`.
+    let good = e.text("round.rivet");
+    let bad = good.replacen("left -= dt", "lft -= dt", 1);
+    e.change("round.rivet", &bad);
+    let (line, col) = e.find("round.rivet", "left -= dt", 0);
+    assert_eq!(
+        e.errors("round.rivet"),
+        vec![(
+            line,
+            col,
+            col + 3,
+            "no name `lft` here\nhelp: did you mean `left`?".to_string()
+        )]
+    );
+    // Nothing was saved.
+    assert_eq!(e.text("round.rivet"), good);
+    e.change("round.rivet", &good);
+    assert_eq!(e.errors("round.rivet"), vec![]);
+
+    // A change in one file shows where it breaks another: rules.rivet's
+    // `side_name` renamed by hand, unsaved, breaks round.rivet's `use`.
+    e.open("rules.rivet");
+    let rules = e
+        .text("rules.rivet")
+        .replace("pub fn side_name(", "pub fn side_label(");
+    e.change("rules.rivet", &rules);
+    let errs = e.errors("round.rivet");
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert!(
+        errs[0].3.starts_with("rules.rivet has no `side_name`"),
+        "{errs:?}"
+    );
+    assert_eq!(errs[1].3, "no name `side_name` here");
+    assert_eq!(e.errors("rules.rivet"), vec![]);
+
+    // A line that doesn't read yet: one error, where the text stops making
+    // sense, and the other files' errors wait until it reads.
+    let half = good.replacen("finish()\n", "finish(\n", 1);
+    e.change("round.rivet", &half);
+    let errs = e.errors("round.rivet");
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    e.close();
+}
+
+#[test]
+fn colours_come_from_the_checker() {
+    let mut e = Editor::on("tests/editor/game", "colours");
+    e.open("rules.rivet");
+    let text = e.text("rules.rivet");
+    let c = e.colours("rules.rivet", &text);
+    let has = |piece: &str, kind: &str| {
+        assert!(
+            c.iter().any(|(p, k)| p == piece && k == kind),
+            "`{piece}` is not coloured {kind}: {:?}",
+            c.iter().filter(|(p, _)| p == piece).collect::<Vec<_>>()
+        )
+    };
+    has("pub", "keyword");
+    has("enum", "keyword");
+    has("Side", "enum");
+    has("Red", "enumMember");
+    has("ORB_REACH", "variable");
+    has("orb_damage", "function");
+    has("level", "parameter");
+    has("math", "namespace");
+    has("floor", "function");
+    has("Vector3", "class");
+    has("int", "type");
+    has("160", "number");
+    has("\"Red\"", "string");
+    has("-- Seconds between shots.", "comment");
+    has("<=", "operator");
+    has("next_swing", "property");
+    has("Hitting", "enumMember");
+
+    // While a line doesn't read, names keep the colours they had.
+    let broken = text.replacen("    var p = 30\n", "    var = 30\n", 1);
+    e.change("rules.rivet", &broken);
+    assert_eq!(e.errors("rules.rivet").len(), 1);
+    let c = e.colours("rules.rivet", &broken);
+    assert!(
+        c.iter().any(|(p, k)| p == "orb_damage" && k == "function"),
+        "{c:?}"
+    );
+    assert!(c.iter().any(|(p, k)| p == "Side" && k == "enum"), "{c:?}");
+    e.close();
+}
+
+#[test]
+fn go_to_definition_and_references_cross_files() {
+    let mut e = Editor::on("tests/editor/game", "definition");
+    e.open("round.rivet");
+    // `side_name`, used in round.rivet, is made in rules.rivet.
+    let (line, col) = e.find("round.rivet", "side_name(", 0);
+    let d = e.request(
+        "textDocument/definition",
+        &e.at("round.rivet", line, col + 2),
+    );
+    assert_eq!(d.get("uri").str(), Some(e.uri("rules.rivet").as_str()));
+    let (l, c) = e.find("rules.rivet", "side_name(", 0);
+    assert_eq!(d.at("range.start.line").num(), Some(l as f64));
+    assert_eq!(d.at("range.start.character").num(), Some(c as f64));
+
+    // A field: `view.stage`'s `stage` is the struct's field.
+    let (line, col) = e.find("round.rivet", "a.stage", 0);
+    let d = e.request(
+        "textDocument/definition",
+        &e.at("round.rivet", line, col + 3),
+    );
+    let (l, c) = e.find("round.rivet", "stage: string", 0);
+    assert_eq!(d.at("range.start.line").num(), Some(l as f64));
+    assert_eq!(d.at("range.start.character").num(), Some(c as f64));
+
+    // Every use of ORB_REACH, in every file, with where it is made.
+    e.open("rules.rivet");
+    let (line, col) = e.find("rules.rivet", "ORB_REACH", 0);
+    let refs = e.request("textDocument/references", &format!(
+        r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":{line},"character":{col}}},"context":{{"includeDeclaration":true}}}}"#,
+        e.uri("rules.rivet")
+    ));
+    let files: Vec<String> = refs
+        .arr()
+        .iter()
+        .map(|r| {
+            r.get("uri")
+                .str()
+                .unwrap()
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    let all: usize = [
+        "rules.rivet",
+        "round.rivet",
+        "fighter.rivet",
+        "rocks.rivet",
+        "main.rivet",
+    ]
+    .iter()
+    .map(|f| e.text(f).matches("ORB_REACH").count())
+    .sum();
+    assert_eq!(files.len(), all, "{files:?}");
+    assert!(files.iter().any(|f| f != "rules.rivet"), "{files:?}");
+
+    // A Roblox name has nowhere to go.
+    let (line, col) = e.find("round.rivet", "Players.GetPlayers", 0);
+    assert!(
+        e.request(
+            "textDocument/definition",
+            &e.at("round.rivet", line, col + 1)
+        )
+        .is_null()
+    );
+    e.close();
+}
+
+/// The edits a rename gives, applied: each file's new text.
+fn applied(e: &Editor, edit: &Json) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let Json::Obj(changes) = edit.get("changes") else {
+        panic!("no changes: {edit}")
+    };
+    for (uri, edits) in changes {
+        let file = uri.rsplit('/').next().unwrap().to_string();
+        let mut text = e.text(&file);
+        let offset = |text: &str, p: &Json| {
+            let line = p.get("line").num().unwrap() as usize;
+            let col = p.get("character").num().unwrap() as usize;
+            text.split_inclusive('\n')
+                .take(line)
+                .map(str::len)
+                .sum::<usize>()
+                + col
+        };
+        let mut list: Vec<&Json> = edits.arr().iter().collect();
+        list.sort_by_key(|x| std::cmp::Reverse(offset(&text, x.at("range.start"))));
+        for x in list {
+            let (a, b) = (
+                offset(&text, x.at("range.start")),
+                offset(&text, x.at("range.end")),
+            );
+            text.replace_range(a..b, x.get("newText").str().unwrap());
+        }
+        out.push((file, text));
+    }
+    out.sort();
+    out
+}
+
+fn rename(e: &mut Editor, file: &str, what: &str, nth: usize, to: &str) -> Result<Json, String> {
+    let (line, col) = e.find(file, what, nth);
+    e.ask(
+        "textDocument/rename",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":{line},"character":{col}}},"newName":"{to}"}}"#,
+            e.uri(file)
+        ),
+    )
+}
+
+#[test]
+fn rename_changes_every_use_and_keeps_saves() {
+    let mut e = Editor::on("tests/editor/game", "rename");
+    e.open("rules.rivet");
+    // A `pub let` used in other files.
+    let (line, col) = e.find("rules.rivet", "ORB_REACH", 0);
+    let prep = e.request(
+        "textDocument/prepareRename",
+        &e.at("rules.rivet", line, col + 1),
+    );
+    assert_eq!(prep.get("placeholder").str(), Some("ORB_REACH"));
+    let edit = rename(&mut e, "rules.rivet", "ORB_REACH", 0, "ORB_RANGE").unwrap();
+    let files = applied(&e, &edit);
+    assert!(files.len() >= 2, "{files:?}");
+    for (f, text) in &files {
+        assert!(!text.contains("ORB_REACH"), "{f}");
+        assert!(text.contains("ORB_RANGE"), "{f}");
+    }
+    // The renamed game still checks, as one program.
+    for (f, text) in &files {
+        std::fs::write(e.dir.join(f), text).unwrap();
+    }
+    let file = rivet::project::load(&e.dir).unwrap();
+    rivet::compile(&file, rivet::optimize::Level::O1).unwrap();
+
+    // A saved field: every use changes, and the field loads old saves from
+    // its old name.
+    e.open("fighter.rivet");
+    let edit = rename(&mut e, "fighter.rivet", "coins: int", 0, "gold").unwrap();
+    let files = applied(&e, &edit);
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    assert!(
+        fighter.contains("    @was(coins)\n    gold: int = 0\n"),
+        "{fighter}"
+    );
+    assert!(fighter.contains("fighter.gold += KILL_COINS"), "{fighter}");
+    let round = &files.iter().find(|(f, _)| f == "round.rivet").unwrap().1;
+    assert!(round.contains("    fighter.gold\n"), "{round}");
+
+    // What renaming would break is refused, with why.
+    let err = rename(&mut e, "fighter.rivet", "Fighter", 0, "Player2").unwrap_err();
+    assert!(err.contains("data store"), "{err}");
+    let err = rename(&mut e, "rules.rivet", "MAX_LEVEL", 0, "while").unwrap_err();
+    assert!(err.contains("Rivet's words"), "{err}");
+    let err = rename(&mut e, "rules.rivet", "KILL_COINS", 0, "MAX_LEVEL").unwrap_err();
+    assert!(
+        err.contains("already a name") || err.contains("would not check"),
+        "{err}"
+    );
+    let err = rename(&mut e, "rules.rivet", "flown: number", 0, "level").unwrap_err();
+    assert!(
+        err.contains("would not check") || err.contains("already a name"),
+        "{err}"
+    );
+    let (line, col) = e.find("rules.rivet", "math.min", 0);
+    let err = e
+        .ask(
+            "textDocument/prepareRename",
+            &e.at("rules.rivet", line, col + 6),
+        )
+        .unwrap_err();
+    assert!(err.contains("Roblox's or Luau's"), "{err}");
+    e.close();
+}
+
+#[test]
+fn rename_in_a_tag_struct_keeps_studio_attributes() {
+    let mut e = Editor::on("tests/editor/game", "tags");
+    e.open("rocks.rivet");
+    let err = rename(&mut e, "rocks.rivet", "Rock:", 0, "Stone").unwrap_err();
+    assert!(err.contains("tag"), "{err}");
+    let edit = rename(&mut e, "rocks.rivet", "hits: int", 0, "strikes").unwrap();
+    let files = applied(&e, &edit);
+    let q = &files.iter().find(|(f, _)| f == "rocks.rivet").unwrap().1;
+    assert!(q.contains("    @was(hits)\n    strikes: int = 3"), "{q}");
+    assert!(q.contains("rock.strikes > 0"), "{q}");
+    e.close();
+}
+
+fn labels(r: &Json) -> Vec<String> {
+    r.arr()
+        .iter()
+        .map(|i| i.get("label").str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn completion_knows_what_can_go_here() {
+    let mut e = Editor::on("tests/editor/game", "completion");
+    e.open("round.rivet");
+    let text = e.text("round.rivet");
+    // After `.` on a struct: its fields, typed or not.
+    let typed = text.replacen(
+        "    a.stage == b.stage",
+        "    a.\n    a.stage == b.stage",
+        1,
+    );
+    e.change("round.rivet", &typed);
+    let (line, _) = e.find("round.rivet", "    a.stage == b.stage", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", line, 6)));
+    for f in ["stage", "seconds", "red", "blue", "winner"] {
+        assert!(got.contains(&f.to_string()), "{f} in {got:?}");
+    }
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+
+    // Part of a name after a library: `math.fl` gives `floor`.
+    let typed = text.replacen("seconds = math.floor(", "seconds = math.fl(", 1);
+    e.change("round.rivet", &typed);
+    let (line, col) = e.find("round.rivet", "math.floor(", 0);
+    let got = labels(&e.request(
+        "textDocument/completion",
+        &e.at("round.rivet", line, col + 7),
+    ));
+    assert!(got.contains(&"floor".to_string()), "{got:?}");
+
+    // A Roblox Instance: its properties, methods and events.
+    e.change("round.rivet", &text);
+    let (line, col) = e.find("round.rivet", "Players.GetPlayers", 0);
+    let got = labels(&e.request(
+        "textDocument/completion",
+        &e.at("round.rivet", line, col + 8),
+    ));
+    for f in ["GetPlayers", "PlayerAdded", "LocalPlayer"] {
+        assert!(got.contains(&f.to_string()), "{f} in {got:?}");
+    }
+
+    // A name: what is in scope there, locals and the file's own first.
+    let typed = text.replacen("        left -= dt\n", "        left -= dt\n        \n", 1);
+    e.change("round.rivet", &typed);
+    let (line, _) = e.find("round.rivet", "        left -= dt\n", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", line + 1, 8)));
+    for n in [
+        "dt",
+        "left",
+        "fight",
+        "finish",
+        "seconds",
+        "RoundView",
+        "print",
+        "math",
+        "Workspace",
+        "while",
+    ] {
+        assert!(got.contains(&n.to_string()), "{n} in {got:?}");
+    }
+    assert!(!got.contains(&"rivet_completing".to_string()));
+
+    // A type.
+    let typed = text.replacen("fn same(a: RoundView,", "fn same(a: Ro,", 1);
+    e.change("round.rivet", &typed);
+    let (line, col) = e.find("round.rivet", "fn same(a: ", 0);
+    let got = labels(&e.request(
+        "textDocument/completion",
+        &e.at("round.rivet", line, col + 13),
+    ));
+    for n in ["RoundView", "Side", "int", "Part", "Vector3"] {
+        assert!(got.contains(&n.to_string()), "{n} in {got:?}");
+    }
+    assert!(!got.contains(&"finish".to_string()), "{got:?}");
+
+    // While the line doesn't read yet, a `.` still gives the fields, from
+    // the last time it did.
+    let reads = text.replacen(
+        "fn finish() {\n",
+        "fn finish() {\n    let v = RoundView()\n    print(v.seconds)\n",
+        1,
+    );
+    e.change("round.rivet", &reads);
+    assert_eq!(e.errors("round.rivet"), vec![]);
+    let broken = reads.replacen("print(v.seconds)", "print(v.(", 1);
+    e.change("round.rivet", &broken);
+    assert_eq!(e.errors("round.rivet").len(), 1);
+    let line = broken[..broken.find("    let v = RoundView()").unwrap()]
+        .matches('\n')
+        .count() as u32;
+    let got = labels(&e.request(
+        "textDocument/completion",
+        &e.at("round.rivet", line + 1, 12),
+    ));
+    for f in ["stage", "seconds", "winner"] {
+        assert!(got.contains(&f.to_string()), "{f} in {got:?}");
+    }
+    e.close();
+}
+
+#[test]
+fn hover_shows_what_a_name_is() {
+    let mut e = Editor::on("tests/editor/game", "hover");
+    e.open("rules.rivet");
+    let mut show = |file: &str, what: &str, nth: usize, by: u32| {
+        let (line, col) = e.find(file, what, nth);
+        let h = e.request("textDocument/hover", &e.at(file, line, col + by));
+        h.at("contents.value").str().unwrap_or("").to_string()
+    };
+    assert_eq!(
+        show("rules.rivet", "orb_damage", 0, 1),
+        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```"
+    );
+    assert_eq!(
+        show("rules.rivet", "let full", 0, 5),
+        "```rivet\nlet full: int\n```"
+    );
+    assert_eq!(
+        show("rules.rivet", "math.min", 0, 6),
+        "```rivet\nmath.min(x: number, ...: any) -> number\n```"
+    );
+    assert!(
+        show("rules.rivet", "Side {", 0, 1)
+            .starts_with("```rivet\nenum Side {\n    Red\n    Blue\n}")
+    );
+    e.close();
+}
+
+#[test]
+fn format_puts_a_file_in_rivets_layout() {
+    let mut e = Editor::on("../examples/hello", "format");
+    e.open("main.rivet");
+    let good = e.text("main.rivet");
+    let messy = good.replace("    ", "  ");
+    e.change("main.rivet", &messy);
+    let uri = e.uri("main.rivet");
+    let r = e.request(
+        "textDocument/formatting",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{uri}"}},"options":{{"tabSize":4,"insertSpaces":true}}}}"#
+        ),
+    );
+    if messy == good {
+        assert_eq!(r.arr().len(), 0);
+    } else {
+        assert_eq!(r.arr()[0].get("newText").str(), Some(good.as_str()));
+    }
+    e.close();
+}
+
+/// Every case and game, read as the editor reads it: colours in order and
+/// inside their file, every name the checker read has a colour, and every
+/// name the program declares is found from each of its uses.
+#[test]
+fn every_program_reads_in_the_editor() {
+    use rivet::editor::analysis::{Kind, Meaning, analyze};
+    use rivet::syntax::lexer::{Tok, lex};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut units = Vec::new();
+    for dir in ["tests/cases", "examples"] {
+        for e in std::fs::read_dir(root.join(dir)).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() && p.join("main.rivet").is_file() {
+                units.push(rivet::project::load(&p).unwrap());
+            } else if p.extension().is_some_and(|x| x == "rivet") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                units.push(rivet::source::SourceFile::new(
+                    p.file_name().unwrap().to_string_lossy(),
+                    text,
+                ));
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    for file in units {
+        let name = file.name.clone();
+        let a = analyze(file, None);
+        if !a.parsed {
+            continue;
+        }
+        let none = std::collections::HashMap::new();
+        for part in 0..a.file.parts.len() {
+            let text = a.part_text(part);
+            let base = a.file.parts[part].start;
+            let colours = a.colours(part, &none);
+            let mut end = 0;
+            for c in &colours {
+                assert!(
+                    c.start >= end && c.end > c.start && c.end as usize <= text.len(),
+                    "{name}: {c:?}"
+                );
+                end = c.end;
+            }
+            for t in lex(text).unwrap() {
+                let Tok::Name(n) = &t.tok else { continue };
+                let coloured = colours.iter().any(|c| c.start == t.span.start);
+                if let Some((_, m)) = a.meaning_at(base + t.span.start) {
+                    let _ = a.describe(&m);
+                    if let Meaning::Own(sym) = m {
+                        let refs = a.references(sym);
+                        assert!(
+                            refs.iter().any(|r| r.start == base + t.span.start),
+                            "{name}: `{n}` is not among its own references"
+                        );
+                    }
+                }
+                if !coloured && n != "_" && a.diags.is_empty() {
+                    let line = text[..t.span.start as usize].matches('\n').count() + 1;
+                    missing.push(format!("{}:{line} `{n}`", a.file.parts[part].name));
+                }
+            }
+            let _ = Kind::Keyword;
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "names with no colour:\n{}",
+        missing.join("\n")
+    );
+}
+
+/// The extension's TextMate grammar is the one the compiler writes from its
+/// own words.
+#[test]
+fn the_extension_grammar_is_the_compilers() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../editors/vscode/syntaxes/rivet.tmLanguage.json");
+    let want = rivet::editor::grammar::textmate();
+    if std::env::var("RIVET_ACCEPT").is_ok() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &want).unwrap();
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        have == want,
+        "{} is not what the compiler writes: RIVET_ACCEPT=1 cargo test",
+        path.display()
+    );
+    json::parse(&have).unwrap();
+}
+
+/// Paths and URIs as VS Code writes them, on Windows too.
+#[test]
+fn uris_read_as_vs_code_writes_them() {
+    use rivet::editor::server::{path_to_uri, uri_to_path};
+    assert_eq!(
+        uri_to_path("file:///c%3A/Users/Ana%20B/game/main.rivet").unwrap(),
+        PathBuf::from("c:/Users/Ana B/game/main.rivet")
+    );
+    assert_eq!(
+        path_to_uri(Path::new("C:\\Users\\Ana B\\game\\main.rivet")),
+        "file:///c%3A/Users/Ana%20B/game/main.rivet"
+    );
+    assert_eq!(
+        path_to_uri(Path::new("/home/ana/game/main.rivet")),
+        "file:///home/ana/game/main.rivet"
+    );
+    assert_eq!(uri_to_path("untitled:Untitled-1"), None);
+}

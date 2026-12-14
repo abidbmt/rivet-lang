@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Rivet",
+  "scopeName": "source.rivet",
+  "fileTypes": [
+    "rivet"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.double-dash.rivet",
+      "match": "--.*$"
+    },
+    {
+      "name": "string.quoted.double.rivet",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.rivet",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.interpolation.rivet",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.begin.rivet"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.end.rivet"
+            }
+          },
+          "patterns": [
+            {
+              "include": "$self"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.rivet",
+      "match": "\\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\\b"
+    },
+    {
+      "name": "constant.language.rivet",
+      "match": "\\b(?:true|false|nil)\\b"
+    },
+    {
+      "name": "variable.language.self.rivet",
+      "match": "\\b(?:self)\\b"
+    },
+    {
+      "name": "storage.modifier.rivet",
+      "match": "\\b(?:client|pub|remote|saved|server|tag)\\b(?=\\s+(?:client|pub|remote|saved|server|tag|fn|struct|enum|let|var|type|trait)\\b)"
+    },
+    {
+      "name": "keyword.control.rivet",
+      "match": "\\b(?:and|as|await|break|catch|continue|else|enum|fn|for|if|impl|in|is|let|loop|match|not|on|or|return|struct|trait|try|type|until|use|var|while)\\b"
+    },
+    {
+      "name": "meta.attribute.rivet",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    {
+      "name": "keyword.operator.rivet",
+      "match": "\\?\\?|\\?\\.|->|=>|\\.\\.|//=?|[-+*/%^=!<>]=?|[?!]"
+    }
+  ]
+}

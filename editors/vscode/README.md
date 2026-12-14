@@ -1,0 +1,30 @@
+# Rivet for VS Code
+
+Rivet in your editor, from Rivet's own compiler: colours, errors as you type, completion, go to definition, find every use, rename, hover and format. The extension only starts `rivet lsp`; everything it shows comes from the compiler (compiler/src/editor/).
+
+## Install
+
+In VS Code: Extensions, `...`, Install from VSIX, and pick `rivet-vscode-win32-x64.vsix`. It carries its own `rivet.exe`. Then open a game's folder, such as `examples/beacons`.
+
+To use another `rivet`, set `rivet.path`. Without the setting, the extension uses the one inside it, then `rivet` on the PATH.
+
+## What it does
+
+- **Errors as you type**, in every file of the game, before you save. A change in one file shows where it breaks another.
+- **Colours** from how the compiler reads the code: a name is coloured as what it is (a field, a case, a parameter, a Roblox class). A TextMate grammar the compiler writes colours words, strings and numbers before the server answers, and Rivet blocks in Markdown.
+- **Completion**: after `.`, the fields, cases, properties and methods of that value; elsewhere, the names in scope there, then Rivet's and Roblox's.
+- **Go to definition** and **find all references**, across files.
+- **Rename** across files. A saved field keeps loading old saves: renaming `coins` to `gold` adds `@was(coins)`. A saved struct, a tag struct and a case a save holds are not renamed, since their names are in players' saves or in the place.
+- **Hover** shows what a name is, with its type.
+- **Format** is `rivet fmt`, and runs on save.
+
+## Build and test
+
+```sh
+cd compiler && cargo build && cd ../editors/vscode
+npm install
+xvfb-run -a npm test          # VS Code itself, on a copy of compiler/tests/editor/game; drop xvfb-run where there is a display
+npm run package               # rivet.vsix, using `rivet` from the PATH
+```
+
+The Windows package carries `bin/rivet.exe`: `vsce package --target win32-x64 --no-dependencies`.

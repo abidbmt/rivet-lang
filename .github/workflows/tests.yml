@@ -56,3 +56,38 @@ jobs:
             cargo run -q --manifest-path compiler/Cargo.toml -- place "$p"
           done
           cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive
+
+  editor:
+    runs-on: ubuntu-latest
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out the branch
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: The rivet command
+        working-directory: compiler
+        run: cargo build
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Keep VS Code between runs
+        uses: actions/cache@v4
+        with:
+          path: editors/vscode/.vscode-test
+          key: vscode-${{ runner.os }}-${{ hashFiles('editors/vscode/package-lock.json') }}
+
+      - name: VS Code itself, with the extension, on a copy of Beacons
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          xvfb-run -a npm test

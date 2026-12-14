@@ -4,7 +4,7 @@
 -- Written by Rivet from saved.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 636 20 637 21 638 22 639 23 641 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 646 20 647 21 648 22 649 23 651 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -595,6 +595,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)

@@ -24,7 +24,7 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Every game, every case that reads, and family B of the syntax map are in
+/// Every game, every case that reads, and the syntax map's family B and real code are in
 /// `rivet fmt`'s layout already, so CI fails on a file left out of it.
 #[test]
 fn the_repository_is_in_the_layout() {
@@ -33,6 +33,7 @@ fn the_repository_is_in_the_layout() {
         "examples",
         "tests/cases",
         "syntax-map/b-braces",
+        "syntax-map/real",
         "bench",
         "research/bench",
     ] {
