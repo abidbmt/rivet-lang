@@ -43,6 +43,8 @@ pub struct Effects {
     pub roblox: bool,
     /// A call that may yield, which lets any handler run.
     pub yields: bool,
+    /// Entity structs some of whose things are removed.
+    pub removed: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
 }
@@ -57,10 +59,12 @@ impl Effects {
             self.maps.len(),
             self.locals.len(),
             self.calls.len(),
+            self.removed.len(),
             self.roblox,
             self.yields,
             self.all,
         );
+        self.removed.extend(other.removed.iter().copied());
         self.fields.extend(other.fields.iter().cloned());
         self.resized.extend(other.resized.iter().copied());
         self.items.extend(other.items.iter().copied());
@@ -78,10 +82,16 @@ impl Effects {
                 self.maps.len(),
                 self.locals.len(),
                 self.calls.len(),
+                self.removed.len(),
                 self.roblox,
                 self.yields,
                 self.all,
             )
+    }
+
+    /// Whether some thing of this entity struct may be removed.
+    pub fn removes(&self, s: StructId) -> bool {
+        self.all || self.removed.contains(&s)
     }
 
     pub fn sets_field(&self, s: StructId, f: &str) -> bool {
@@ -399,7 +409,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
             d.locals.insert(*l);
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) => {
+            Ty::Struct(s) | Ty::Entity(s) => {
                 d.fields.insert((*s, f.clone()));
             }
             // Setting a property fires its `Changed`.
@@ -520,6 +530,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         TExprKind::Remove(m, _) => {
             d.maps.insert(p.expr(*m).ty);
+        }
+        TExprKind::EntityRemove(s, _) => {
+            d.removed.insert(*s);
         }
         _ => {}
     }

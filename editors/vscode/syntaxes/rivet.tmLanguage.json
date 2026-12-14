@@ -55,7 +55,7 @@
     },
     {
       "name": "storage.modifier.rivet",
-      "match": "\\b(?:client|pub|remote|saved|server|tag)\\b(?=\\s+(?:client|pub|remote|saved|server|tag|fn|struct|enum|let|var|type|trait)\\b)"
+      "match": "\\b(?:client|entity|pub|remote|saved|server|tag)\\b(?=\\s+(?:client|entity|pub|remote|saved|server|tag|fn|struct|enum|let|var|type|trait)\\b)"
     },
     {
       "name": "keyword.control.rivet",
