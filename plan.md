@@ -98,7 +98,7 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 
 ## Luau's pains: what Rivet has to answer
 
-The list every Rivet feature is judged against. Each game should make some of these go away. Luau facts are from the old project's platform notes, which cover Luau 0.750 and Roblox release 750. Add any pain you hit.
+The list every Rivet feature is judged against. Each game should make some of these go away. Luau facts are from the old project's platform notes, which cover Luau 0.750 and Roblox release 750. Add any pain you hit. How much code each pain takes and how many bug fixes it caused, per kind of project, is in [research/pains/ranking.md](research/pains/ranking.md).
 
 **Writing code**
 
@@ -168,8 +168,8 @@ The list every Rivet feature is judged against. Each game should make some of th
 
 The old project collected about 550 open-source Roblox repositories, from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each. They carry over. They can be used six ways:
 
-1. **Rank the pains by real code.** Across all of them, grouped by kind (games, libraries, frameworks, tools), count how much code goes to each pain: `nil` checks, hand-written remote validation, Maid or Janitor cleanup, data store retry loops, metatable classes.
-2. **Find the bugs people actually fixed.** Read the commits whose messages say "fix", and sort them by pain: a `nil`, a leak, a race after a wait, a bad save. That shows which pains cost real bugs, not only lines.
+1. **Rank the pains by real code.** Across all of them, grouped by kind (games, libraries, frameworks, tools), count how much code goes to each pain: `nil` checks, hand-written remote validation, Maid or Janitor cleanup, data store retry loops, metatable classes. Done 2026-12-14: [research/pains/](research/pains/README.md).
+2. **Find the bugs people actually fixed.** Read the commits whose messages say "fix", and sort them by pain: a `nil`, a leak, a race after a wait, a bad save. That shows which pains cost real bugs, not only lines. Done with step 1, in the same ranking.
 3. **Find the forms that are used most.** Method calls, table literals, closures and loops get counted. The forms written most often should be the clearest and shortest.
 4. **See what the community already built for each pain.** Every library in the collection that answers a pain is read, not one per pain or a chosen few, since libraries differ a lot. They are compared side by side on design, speed (benchmarked by us) and reliability (tests, bug history, upkeep). Each is a rival answer, and together they show what game developers reach for.
 5. **Judge the syntax on real code.** The syntax map's families are written over real snippets, not only our own games.

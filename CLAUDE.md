@@ -45,7 +45,7 @@ python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
 - **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff.
-- **Real Roblox** needs the Open Cloud key in `$ROBLOX_API_KEY` (set in the cloud environment) and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
+- **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
 - **Stand-ins** (Rojo, for now) live in `compiler/src/standin/` and say STAND-IN. They never shape Rivet: nobody writes their files by hand.
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
