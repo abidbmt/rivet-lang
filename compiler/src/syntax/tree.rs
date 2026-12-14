@@ -292,6 +292,14 @@ pub struct Child {
     pub children: Option<Vec<Child>>,
 }
 
+/// What a game uses of a Luau module of the place: a function, written as
+/// one with no body, or a value, `let VERSION: string`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LuauItem {
+    Fn(FnDecl),
+    Let(Name, TypeId),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UseKind {
     Plain,
@@ -307,6 +315,8 @@ pub enum DeclKind {
         value: ExprId,
         /// `let panel = Frame(...) { ... }`: the children of the Instance made.
         children: Option<Block>,
+        /// `var (a, b) = f()`: a tuple taken apart into names that change.
+        mutable: bool,
     },
     Var {
         name: Name,
@@ -347,10 +357,12 @@ pub enum DeclKind {
         path: Vec<Name>,
         kind: UseKind,
     },
-    /// `use "path" as Name`: a Luau module.
+    /// `use "@game/..." as shop { fn init() }`: a Luau module of the place,
+    /// with what the game uses of it.
     UseLuau {
         path: String,
         name: Name,
+        items: Vec<LuauItem>,
     },
 }
 
@@ -839,8 +851,9 @@ impl Tree {
                 ty,
                 value,
                 children,
+                mutable,
             } => {
-                out.push_str("let ");
+                out.push_str(if *mutable { "var " } else { "let " });
                 self.sx_pat(out, *pat);
                 out.push(' ');
                 self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
@@ -963,8 +976,19 @@ impl Tree {
                     }
                 }
             }
-            DeclKind::UseLuau { path, name } => {
+            DeclKind::UseLuau { path, name, items } => {
                 let _ = write!(out, "use {path:?} as {}", name.text);
+                for item in items {
+                    out.push(' ');
+                    match item {
+                        LuauItem::Fn(f) => self.sx_fn(out, f),
+                        LuauItem::Let(n, t) => {
+                            let _ = write!(out, "(let {} ", n.text);
+                            self.sx_type(out, *t);
+                            out.push(')');
+                        }
+                    }
+                }
             }
         }
     }

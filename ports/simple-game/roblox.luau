@@ -364,6 +364,15 @@ local function module(parent, name, body)
 	return m
 end
 local function require(m)
+	-- `require("@game/ServerScriptService/Modules/ShopManager")`: a path from the DataModel, as Roblox reads one.
+	if type(m) == "string" then
+		local at = game
+		for name in string.gmatch(string.sub(m, #"@game/" + 1), "[^/]+") do
+			at = at and at:FindFirstChild(name)
+		end
+		if at == nil then error("no module " .. m) end
+		m = at
+	end
 	if loaded[m] == nil then loaded[m] = bodies[m](m) end
 	return loaded[m]
 end

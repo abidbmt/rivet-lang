@@ -45,7 +45,7 @@ for _, c: {any} in coins do
 end
 
 print(kept)
-print(`{(coins[1] or rivet_past_end(coins, 1)).taken} {(coins[2] or rivet_past_end(coins, 2)).taken} {(coins[3] or rivet_past_end(coins, 3)).taken}`)
+print(`{coins[1].taken} {coins[2].taken} {coins[3].taken}`)
 
 local function _1(n: string)
 	print(`{n} opened`)

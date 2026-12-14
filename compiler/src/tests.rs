@@ -38,7 +38,7 @@ fn is_package(path: &str) -> bool {
     let api = crate::roblox::api();
     api.library_index
         .get(path.split('.').next().unwrap())
-        .is_some_and(|&l| api.libraries[l].package)
+        .is_some_and(|&l| api.libraries[l].package && api.libraries[l].place.is_none())
 }
 
 const OFF_ROBLOX: &[&str] = &[

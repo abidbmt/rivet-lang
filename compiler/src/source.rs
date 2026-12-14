@@ -35,6 +35,9 @@ pub struct SourceFile {
     /// The Luau packages the game uses (`packages`), which add to Roblox's
     /// API while it compiles; none for a file alone.
     pub packages: Option<std::sync::Arc<crate::roblox::Packages>>,
+    /// Those packages and the Luau modules of the place the files use
+    /// (`api`), worked out once.
+    api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
 }
 
 /// One file of a project inside a `SourceFile`'s text.
@@ -79,6 +82,14 @@ pub fn module_of(name: &str) -> String {
 }
 
 impl SourceFile {
+    /// What adds to Roblox's API while this compiles: its Luau packages, and
+    /// the Luau modules of the place its files use (`crate::modules`).
+    pub fn api(&self) -> Option<std::sync::Arc<crate::roblox::Packages>> {
+        self.api
+            .get_or_init(|| crate::modules::api_of(self))
+            .clone()
+    }
+
     pub fn new(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
         let text = text.into();
         let mut line_starts = vec![0];
@@ -101,6 +112,7 @@ impl SourceFile {
             text,
             line_starts,
             packages: None,
+            api: std::sync::OnceLock::new(),
         }
     }
 

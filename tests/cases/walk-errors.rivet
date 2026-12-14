@@ -1,0 +1,23 @@
+struct Plain {
+    x: int = 0
+}
+
+struct Wrong {
+    x: int = 0
+
+    fn next(self, by: int) -> int? {
+        nil
+    }
+}
+
+for n in Plain() {
+    print(n)
+}
+
+for n in Wrong() {
+    print(n)
+}
+
+for n in 5 {
+    print(n)
+}

@@ -1,0 +1,45 @@
+struct Shelf {
+    items: [int]
+}
+
+struct Walk {
+    shelves: [Shelf]
+    at: int = 0
+    row: int = 0
+    rows: [int] = []
+
+    fn next(self) -> int? {
+        while self.row == 0 {
+            self.at += 1
+
+            if self.at > self.shelves.len() {
+                return nil
+            }
+
+            self.rows = self.shelves[self.at].items
+            self.row = self.rows.len()
+        }
+
+        self.row -= 1
+        self.rows[self.row + 1]
+    }
+}
+
+let walk = Walk(shelves: [Shelf(items: [1, 2]), Shelf(items: []), Shelf(items: [3])])
+
+for n in walk {
+    print(n)
+}
+
+let ROUNDS = [5, 7, 11, 13]
+var sum = 0
+
+for t in 1..4 {
+    sum += ROUNDS[t] * t
+}
+
+for t in 2..3 {
+    sum += ROUNDS[t + 1]
+}
+
+print(sum)

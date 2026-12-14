@@ -46,21 +46,7 @@ impl Bounds {
 
 /// Each int field's bounds, by struct and the field's place, when known.
 pub fn int_fields(p: &Program) -> HashMap<(StructId, usize), Bounds> {
-    let mut w = Walk {
-        p,
-        lets: HashMap::new(),
-        sets: HashMap::new(),
-        spans: HashMap::new(),
-        field_values: HashMap::new(),
-    };
-    let mut roots: Vec<&Block> = vec![&p.body];
-    roots.extend(p.fns.iter().map(|f| &f.body));
-    for id in 0..p.exprs.len() as TExprId {
-        roots.extend(p.inner_blocks(id));
-    }
-    for b in roots {
-        w.block(b);
-    }
+    let mut w = Walk::of(p);
     for e in &p.exprs {
         if let TExprKind::NewStruct(s, given) = &e.kind {
             let def = &p.structs[*s as usize];
@@ -108,6 +94,20 @@ pub fn int_fields(p: &Program) -> HashMap<(StructId, usize), Bounds> {
     out
 }
 
+/// The bounds of the program's int values, read from every block once.
+pub struct Ranges<'p>(Walk<'p>);
+
+impl<'p> Ranges<'p> {
+    pub fn of(p: &'p Program) -> Ranges<'p> {
+        Ranges(Walk::of(p))
+    }
+
+    /// The least and most an int value can be, when known.
+    pub fn bounds(&self, e: TExprId) -> Option<Bounds> {
+        self.0.bounds(e, &mut HashSet::new())
+    }
+}
+
 struct Walk<'p> {
     p: &'p Program,
     /// Each `let`'s value, by its name.
@@ -120,7 +120,26 @@ struct Walk<'p> {
     field_values: HashMap<(StructId, usize), Vec<Option<TExprId>>>,
 }
 
-impl Walk<'_> {
+impl<'p> Walk<'p> {
+    fn of(p: &'p Program) -> Walk<'p> {
+        let mut w = Walk {
+            p,
+            lets: HashMap::new(),
+            sets: HashMap::new(),
+            spans: HashMap::new(),
+            field_values: HashMap::new(),
+        };
+        let mut roots: Vec<&Block> = vec![&p.body];
+        roots.extend(p.fns.iter().map(|f| &f.body));
+        for id in 0..p.exprs.len() as TExprId {
+            roots.extend(p.inner_blocks(id));
+        }
+        for b in roots {
+            w.block(b);
+        }
+        w
+    }
+
     fn block(&mut self, b: &Block) {
         for s in &b.stmts {
             self.stmt(s);
