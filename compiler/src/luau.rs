@@ -4777,12 +4777,8 @@ impl Writer<'_> {
                 let optional = self.p.types.is_optional(self.p.expr(*v).ty);
                 let class = class.clone();
                 self.bind(name, *v, declare);
-                let test = if optional {
-                    format!("if {name} ~= nil and not {name}:IsA(\"{class}\") then")
-                } else {
-                    format!("if not {name}:IsA(\"{class}\") then")
-                };
-                self.line(&test);
+                let test = class_test_fails(name, &class, optional);
+                self.line(&format!("if {test} then"));
                 self.indent += 1;
                 self.line(&format!("{name} = nil"));
                 self.indent -= 1;
@@ -6415,13 +6411,9 @@ impl Writer<'_> {
                 let (v, class) = (*v, class.clone());
                 let optional = self.p.types.is_optional(self.p.expr(v).ty);
                 let v = self.value(v).text;
-                let is = if optional {
-                    Val {
-                        text: format!("{v} ~= nil and {v}:IsA(\"{class}\")"),
-                        prec: P_AND,
-                    }
-                } else {
-                    Val::atom(format!("{v}:IsA(\"{class}\")"))
+                let is = match class_test(&v, &class, optional) {
+                    (text, true) => Val { text, prec: P_AND },
+                    (text, false) => Val::atom(text),
                 };
                 if *op == BinOp::Ne {
                     is
@@ -7103,20 +7095,12 @@ impl Writer<'_> {
                     let t = self.temp();
                     let vv = self.value(*v);
                     self.line(&format!("local {t} = {}", vv.text));
-                    let test = if operand_optional {
-                        format!("if {t} ~= nil and not {t}:IsA(\"{class}\") then {t} = nil end")
-                    } else {
-                        format!("if not {t}:IsA(\"{class}\") then {t} = nil end")
-                    };
-                    self.line(&test);
+                    let test = class_test_fails(&t, class, operand_optional);
+                    self.line(&format!("if {test} then {t} = nil end"));
                     Val::atom(t)
                 } else {
                     let v = self.value(*v).text;
-                    let test = if operand_optional {
-                        format!("{v} ~= nil and {v}:IsA(\"{class}\")")
-                    } else {
-                        format!("{v}:IsA(\"{class}\")")
-                    };
+                    let (test, _) = class_test(&v, class, operand_optional);
                     Val {
                         text: format!("if {test} then {v} else nil"),
                         prec: 0,
@@ -7129,6 +7113,28 @@ impl Writer<'_> {
             }
             TExprKind::Error => unreachable!("the checker lets no mistake through"),
         }
+    }
+}
+
+/// The test `as?` makes of `v`: a Roblox class, or with `type:`, what Luau
+/// value an `any` holds. The second value says it is more than one term.
+fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
+    match class.strip_prefix("type:") {
+        Some("int") => (format!("type({v}) == \"number\" and {v} % 1 == 0"), true),
+        Some(luau) => (format!("type({v}) == \"{luau}\""), true),
+        None if optional => (format!("{v} ~= nil and {v}:IsA(\"{class}\")"), true),
+        None => (format!("{v}:IsA(\"{class}\")"), false),
+    }
+}
+
+/// The test that `v` is not what `as?` asks for, with the `nil` it leaves
+/// alone: `class_test`'s other side.
+fn class_test_fails(v: &str, class: &str, optional: bool) -> String {
+    match class.strip_prefix("type:") {
+        Some("int") => format!("not (type({v}) == \"number\" and {v} % 1 == 0)"),
+        Some(luau) => format!("type({v}) ~= \"{luau}\""),
+        None if optional => format!("{v} ~= nil and not {v}:IsA(\"{class}\")"),
+        None => format!("not {v}:IsA(\"{class}\")"),
     }
 }
 
