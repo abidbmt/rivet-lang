@@ -377,7 +377,7 @@ client remote fn say(text: string) {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     message.Parent = ScreenGui(Name: "Wave", ResetOnSpawn: false, Parent: gui)
     let mouse = player.GetMouse() ?? return
     on UserInputService.InputBegan |input, typing| {

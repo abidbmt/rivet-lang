@@ -41,7 +41,7 @@ fn share_chest() {
 @limit(per_second: 2)
 pub server remote fn sell(player: Player) {
     let angler = Angler.of(player) ?? return
-    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
     if (root.Position - STALL).Magnitude > SELL_REACH {
         tell(player, "Walk to the market stall on the beach to sell")
         return

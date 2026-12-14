@@ -6,7 +6,7 @@ local TextService = game:GetService("TextService")
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 154 1 155 2 160 3 163 2 164 5 165 6 167 7 168 6 169 9 170 10 180 11 184 12 187 13 190 14 192 16 196 17 198 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 179 1 180 2 185 3 188 2 189 5 190 6 192 7 193 6 194 9 195 10 202 11 206 12 209 13 212 14 214 16 218 17 220 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -151,6 +151,31 @@ local function rivet_result_eq(a: any, b: any): boolean
 	end
 	return a == b
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_child(x: Instance, name: string, class: string): Instance?
+	local c = x:FindFirstChild(name)
+	if c ~= nil and c:IsA(class) then
+		return c
+	end
+	return nil
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local function shown(player, text: string)
 	local _1, result = pcall(TextService.FilterStringAsync, TextService, text, player.UserId)
 	if not _1 then return {rivet_err, tostring(result)} end
@@ -168,13 +193,10 @@ local function name_of(id: User)
 end
 Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:9", function(player)
 	local head
-	local it = player.Character
+	local it = rivet_as_kids(player.Character, rivet_kids_Character, false)
 	if it ~= nil then
-		head = it:FindFirstChild("Head")
+		head = rivet_child(it, "Head", "BasePart")
 	else
-		head = nil
-	end
-	if head ~= nil and not head:IsA("BasePart") then
 		head = nil
 	end
 	local it_ = head

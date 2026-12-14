@@ -60,7 +60,7 @@ pub server remote fn release(player: Player, text: string) {
             if player.Parent == nil {
                 return
             }
-            let head = player.Character?.FindFirstChild("Head") as? BasePart
+            let head = player.Character?.Head
             launch(player, shown, keeper.hue, head?.Position ?? DOCK)
             keeper.released += 1
             tell(player, "Your lantern is up. Others can click it to light it")

@@ -47,7 +47,7 @@ pub fn start_gardener(open: [bool], garden: Folder) {
 
 -- Where a player stands, when they are in the maze's open cells.
 fn cell_of_player(player: Player, open: [bool]) -> Cell? {
-    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return nil
+    let root = player.Character?.HumanoidRootPart ?? return nil
     let cell = cell_of(root.Position)
     if inside(cell.x, cell.y) and is_open(open, cell.x, cell.y) { cell } else { nil }
 }
@@ -72,7 +72,7 @@ fn catch_near(at: Vector3) {
     for player in Players.GetPlayers() {
         let keeper = Keeper.of(player) ?? continue
         let character = player.Character ?? continue
-        let root = character.FindFirstChild("HumanoidRootPart") as? BasePart ?? continue
+        let root = character.HumanoidRootPart
         if keeper.jar > 0 and (root.Position - at).Magnitude < REACH {
             tell(player, "The gardener caught you: your {keeper.jar} fireflies flew off")
             keeper.jar = 0

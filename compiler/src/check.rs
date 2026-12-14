@@ -56,6 +56,7 @@ pub fn check_names(
             scopes_at: 1,
         }],
         owner: None,
+        roblox_kids: HashMap::new(),
         parts,
         cur: 0,
         tops: vec![HashMap::new(); modules],
@@ -256,6 +257,9 @@ struct Checker<'a> {
     /// Inside an Instance's block, `Frame(...) { ... }`: the Instance, which
     /// each Instance made on a line of the block goes in.
     owner: Option<LocalId>,
+    /// The children Roblox makes itself, as types with children, made when
+    /// first used: a player's `Character`, and a `Player`'s own children.
+    roblox_kids: HashMap<&'static str, StructId>,
     /// The files of the program, in the order they run.
     parts: &'a [Part],
     /// The module, the file, being checked. `top` and `scopes[0]` are its
@@ -1170,6 +1174,10 @@ impl<'a> Checker<'a> {
                     Some(Binding::Enum(e)) => return self.p.types.add(Ty::OwnEnum(*e, Vec::new())),
                     _ => {}
                 }
+                if *name == "Character" {
+                    let sid = self.roblox_kids("Character");
+                    return self.p.types.add(Ty::Kids(sid));
+                }
                 if let Some(c) = api.class(name) {
                     return self.p.types.add(Ty::Class(c as u32));
                 }
@@ -1562,6 +1570,50 @@ impl<'a> Checker<'a> {
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
+        sid
+    }
+
+    /// A type with children Roblox makes itself. `Character` is what a
+    /// player's character always holds (Roblox's docs: a Humanoid, the root
+    /// part `HumanoidRootPart`, and a `Head`, which a rig may leave out);
+    /// `Player` is what Roblox puts in each player: `PlayerGui` when they join,
+    /// and a `Backpack`, made again each time their character respawns.
+    fn roblox_kids(&mut self, which: &'static str) -> StructId {
+        if let Some(&s) = self.roblox_kids.get(which) {
+            return s;
+        }
+        let api = api();
+        let class = |n: &str| api.class(n).unwrap() as u32;
+        let (base, kids): (&str, &[(&str, &str, bool)]) = match which {
+            "Character" => (
+                "Model",
+                &[
+                    ("Humanoid", "Humanoid", false),
+                    ("HumanoidRootPart", "BasePart", false),
+                    ("Head", "BasePart", true),
+                ],
+            ),
+            _ => (
+                "Player",
+                &[
+                    ("PlayerGui", "PlayerGui", true),
+                    ("Backpack", "Backpack", true),
+                ],
+            ),
+        };
+        let sid = self.new_kids(which, class(base));
+        let mut fields = Vec::new();
+        for &(name, c, optional) in kids {
+            let t = self.p.types.add(Ty::Class(class(c)));
+            let t = if optional {
+                self.p.types.optional(t)
+            } else {
+                t
+            };
+            fields.push((name.to_string(), t, None));
+        }
+        self.p.structs[sid as usize].fields = fields;
+        self.roblox_kids.insert(which, sid);
         sid
     }
 
@@ -4805,7 +4857,67 @@ impl<'a> Checker<'a> {
                 {
                     self.p.exprs[a as usize].kind = TExprKind::AttrWait(o, sid, i);
                 }
+                // `await player.Backpack`: a child marked `?`, waited for.
+                if let TExprKind::Child(o, sid, i) = self.p.expr(a).kind {
+                    let (name, fty, _) = &self.p.structs[sid as usize].fields[i as usize];
+                    if self.p.types.is_optional(*fty) {
+                        self.p.exprs[a as usize].kind = TExprKind::ChildWait(o, sid, i);
+                    } else {
+                        let msg = format!(
+                            "`{name}` is there already: `as?` found it, so nothing waits for it"
+                        );
+                        self.diags.push(Diagnostic::new(span, msg).help(
+                            "`await x as? T` waits for every child of `T`; `await` before a child marked `?` waits for that one",
+                        ));
+                        return self.err_expr(span);
+                    }
+                }
                 self.p.add(TExprKind::Await(a), ty, span)
+            }
+            ExprKind::AsOpt(value, ty)
+                if matches!(
+                    &self.tree.expr(*value).kind,
+                    ExprKind::Prefix(PrefixOp::Await, inner)
+                        if !matches!(self.tree.expr(*inner).kind, ExprKind::Call(..))
+                ) =>
+            {
+                // `await body as? Character`: wait until it is one.
+                let ExprKind::Prefix(_, inner) = &self.tree.expr(*value).kind else {
+                    unreachable!()
+                };
+                let v = self.expr(*inner, None);
+                let to = self.ty(*ty);
+                let vty = self.p.expr(v).ty;
+                let from = self.p.types.strip_optional(vty);
+                match (self.p.types.class_of(from), self.p.types.get(to).clone()) {
+                    (Some(a), Ty::Kids(sid)) => {
+                        let b = self.p.types.tag_bases[&sid];
+                        let api = api();
+                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                            let msg =
+                                format!("{} is never {}", self.name_of(from), self.name_of(to));
+                            self.error(span, msg);
+                        }
+                        let ty = self.p.types.optional(to);
+                        let w = self.p.add(TExprKind::AsKidsWait(v, sid), ty, span);
+                        self.p.add(TExprKind::Await(w), ty, span)
+                    }
+                    (_, Ty::Error) => self.err_expr(span),
+                    _ if matches!(self.p.types.get(from), Ty::Error) => self.err_expr(span),
+                    _ => {
+                        let msg = format!(
+                            "`await x as? {}` waits for children, and {} names none",
+                            self.name_of(to),
+                            self.name_of(to)
+                        );
+                        self.diags.push(
+                            Diagnostic::new(span, msg).help(
+                                "a class or a tag never comes later: check it with `as?` alone",
+                            ),
+                        );
+                        self.err_expr(span)
+                    }
+                }
             }
             ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
             ExprKind::Is(value, ty) => {
@@ -5682,6 +5794,34 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             found = Ty::Class(base);
+        }
+        if let Ty::Class(c) = found
+            && api.is_a(c as usize, api.class("Player").unwrap())
+        {
+            // `player.Character` is a `Character`: Roblox's own children are
+            // looked at as `as?` does, so it is nil while one is missing.
+            if field.text == "Character" {
+                let model = self
+                    .p
+                    .types
+                    .add(Ty::Class(api.class("Model").unwrap() as u32));
+                let model = self.p.types.optional(model);
+                let f = self
+                    .p
+                    .add(TExprKind::Field(o, field.text.clone()), model, span);
+                let sid = self.roblox_kids("Character");
+                let ty = self.p.types.add(Ty::Kids(sid));
+                let ty = self.p.types.optional(ty);
+                return self.p.add(TExprKind::AsKids(f, sid), ty, span);
+            }
+            if api.member(c as usize, &field.text).is_none() {
+                let sid = self.roblox_kids("Player");
+                let def = &self.p.structs[sid as usize];
+                if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == field.text) {
+                    let ty = def.fields[i].1;
+                    return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
+                }
+            }
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {

@@ -30,7 +30,7 @@ client fn pick_ready() -> bool {
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Quarry", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{short(Miner.mine.coins)} coins    {title(Miner.mine.mined)}    pick {Miner.mine.pick}",

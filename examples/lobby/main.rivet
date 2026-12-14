@@ -56,15 +56,9 @@ fn add_played(player: Player) {
     record.played += 1
 }
 
--- A character, with the two children every Roblox avatar has.
-type Body = Model {
-    Humanoid: Humanoid
-    HumanoidRootPart: BasePart
-}
-
 -- Where a player's body is, while it lives.
 fn root_of(player: Player) -> BasePart? {
-    let body = player.Character as? Body ?? return nil
+    let body = player.Character ?? return nil
     if body.Humanoid.Health > 0 { body.HumanoidRootPart } else { nil }
 }
 
@@ -273,7 +267,7 @@ client remote fn knocked(push: Vector3) {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     let screen = ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui)
     status_label.Parent = screen
     shout_label.Parent = screen

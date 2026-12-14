@@ -93,6 +93,9 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         }
         // `await rock.target` waits for the Instance to be on this side.
         TExprKind::AttrWait(..) => true,
+        // `await body as? Character` and `await player.Backpack` wait for
+        // children to come.
+        TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,

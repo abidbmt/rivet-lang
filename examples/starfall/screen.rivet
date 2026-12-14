@@ -5,7 +5,7 @@ use sky.{shower}
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Starfall", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Gatherer.mine.carried} dust in hand",

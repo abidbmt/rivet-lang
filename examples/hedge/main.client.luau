@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 497 141 498 142 499 141 500 240 501 242 502 243 503 244 504 253 505 254 506 256 507 257 509 258 510 259 511 260 512 261 513 262 518 256 519 481 521 482 522 483 529 484 533 485 535 486 539 487 540 488 541 489 542 490 546 491 547 492 548 493 549 494 550 485 552 496 554 497 558 498 559 499 560 500 561 501 562 502 563 503 564 504 565 496 567 506 569 507 570 508 571 509 572 510 573 511 574 512 575 513 576 514 577 506 579 516 580 517 584 518 588 519 589 520 590 521 591 522 592 523 593 524 594 525 595 526 601 516 603 484 607 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 580 141 581 142 582 141 583 240 584 242 585 243 586 244 587 253 588 254 589 256 590 257 592 258 593 259 594 260 595 261 596 262 601 256 602 481 604 482 605 483 609 484 613 485 615 486 619 487 620 488 621 489 622 490 626 491 627 492 628 493 629 494 630 485 632 496 634 497 638 498 639 499 640 500 641 501 642 502 643 503 644 504 645 496 647 506 649 507 650 508 651 509 652 510 653 511 654 512 655 513 656 514 657 506 659 516 660 517 664 518 668 519 669 520 670 521 671 522 672 523 673 524 674 525 675 526 681 516 683 484 687 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -286,6 +286,89 @@ local rivet_shows = {
 	rivet_set(), -- Keeper.banked
 	rivet_set(), -- Keeper.jar
 }
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -519,10 +602,7 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 do
 	local function _1()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:7")
 		if gui == nil then
 			return
 		end

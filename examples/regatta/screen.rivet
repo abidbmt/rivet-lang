@@ -90,7 +90,7 @@ client fn named(text: string) -> string? {
 
 client {
     let me = Players.LocalPlayer!
-    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await me.PlayerGui ?? return
     ScreenGui(Name: "Regatta", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Captain.mine.coins} coins    {Captain.mine.wins} wins in {Captain.mine.races} races",

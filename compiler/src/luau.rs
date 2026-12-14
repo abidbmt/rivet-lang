@@ -792,9 +792,22 @@ fn write_with(
     // The types with children this side checks or reads, each a table, the
     // ones a table names first.
     let mut kids: Vec<StructId> = Vec::new();
+    let mut waits = false;
     for &e in &used {
-        if let TExprKind::AsKids(_, s) = program.expr(e).kind {
-            w.kids_order(s, &mut kids);
+        match program.expr(e).kind {
+            TExprKind::AsKids(_, s) => w.kids_order(s, &mut kids),
+            TExprKind::AsKidsWait(_, s) => {
+                w.kids_order(s, &mut kids);
+                waits = true;
+            }
+            TExprKind::ChildWait(_, s, i) => {
+                let ty = program.structs[s as usize].fields[i as usize].1;
+                if let Ty::Kids(k) = program.types.get(program.types.strip_optional(ty)) {
+                    w.kids_order(*k, &mut kids);
+                }
+                waits = true;
+            }
+            _ => {}
         }
     }
     if !testing {
@@ -811,8 +824,11 @@ fn write_with(
                 }
             }
         }
-        if !kids.is_empty() {
+        if !kids.is_empty() || waits {
             w.lines(crate::runtime::AS_KIDS);
+        }
+        if waits {
+            w.lines(crate::runtime::WAIT_KIDS);
         }
         if child {
             w.lines(crate::runtime::CHILD);
@@ -1650,6 +1666,8 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
         | TExprKind::Child(..)
+        | TExprKind::AsKidsWait(..)
+        | TExprKind::ChildWait(..)
         | TExprKind::Attr(..)
         | TExprKind::AttrWait(..)
         | TExprKind::SetAttr(..)
@@ -6505,6 +6523,21 @@ impl Writer<'_> {
                 } else {
                     Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
                 }
+            }
+            TExprKind::AsKidsWait(v, s) => {
+                let v = self.value(*v);
+                let kids = self.kids_name(*s);
+                let at = self.place_of(x.span);
+                Val::atom(format!("rivet_wait_kids({}, nil, {kids}, {at})", v.text))
+            }
+            TExprKind::ChildWait(o, s, i) => {
+                let o = self.value(*o);
+                let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
+                let kind = self.kid_kind(*ty);
+                let mut n = String::new();
+                string(&mut n, name);
+                let at = self.place_of(x.span);
+                Val::atom(format!("rivet_wait_kids({}, {n}, {kind}, {at})", o.text))
             }
             TExprKind::Child(o, s, i) => {
                 let o = self.value(*o);

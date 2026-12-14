@@ -1931,3 +1931,43 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet_show(first_shows, last_shows)   -- and a follower in both sets runs once
   why:     made with one new value and one old, a list jumping from rows 1,000 to 1 would make a thousand rows and drop them. The two shows are one when the second change sets a name to a value that can't see the screen (no call, no Roblox read), so what follows sees both or neither, as by hand; react-lua's setter schedules one render for both, and fluid waits for its step, but Rivet keeps a change shown at once. `rivet_show` with several sets ran a follower in two of them twice; now once.
   undo:    easy: follow.rs Mark::block; runtime.rs rivet_show
+
+2026-12-14  Game 16 is Cove: a beach where players find buried treasure with a metal detector
+  before:  -- open pains after game 15, by rank: 19 (16th overall, 4th in games: WaitForChild waits forever,
+           -- FindFirstChild chains) in part, since `as?` looks once and never waits, and the children Roblox
+           -- makes itself (a character's parts, PlayerGui, Backpack) were still found by name in every game;
+           -- every pain ranked above it is answered (5 and 10 by PR 68's methods and generic structs, 8 by
+           -- PR 75's `catch`) or held by a running thread (40 by step 12, 24 by step 13)
+  after:   examples/cove: about 640 lines in eight files; a detector Tool given to each new character's new
+           Backpack, a chest a client sees before its parts arrive, and the character read in every dig
+  why:     Track 1 picks the highest-ranked open pain no running thread holds. A metal detector is the plainest game made of what pain 19 is about: the Tool lives in a Backpack that Roblox makes again for every life (create.roblox.com Backpack: "When the character dies, the client destroys the Backpack and replaces it with a new one"), every dig reads the character's root, and a chest raised on the server reaches a client as a model whose parts come after it.
+  undo:    easy: examples/cove
+
+2026-12-14  Roblox's own children are typed: `player.Character` is a `Character`, a player has `PlayerGui` and `Backpack`
+  before:  let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return
+           type Body = Model {
+               Humanoid: Humanoid
+               HumanoidRootPart: BasePart
+           }
+           let body = player.Character as? Body ?? return nil
+           let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+  after:   let root = player.Character?.HumanoidRootPart ?? return
+           let body = player.Character ?? return nil      -- a Character: body.Humanoid, body.HumanoidRootPart, body.Head?
+           let gui = await player.PlayerGui ?? return
+  why:     pain 19, and the lines every game wrote: the PlayerGui line in 14 of 15 games, the root by name 10 times, and three games declaring the same `type Body`. Roblox says what a character holds (Humanoid docs: the root "is expected to be named HumanoidRootPart", and a `Head`; Player.Character: "a Model containing a Humanoid, body parts..."), so Rivet declares it once as Roblox's own `type Character = Model { Humanoid: Humanoid, HumanoidRootPart: BasePart, Head: BasePart? }`; `Head` is `?` because a custom rig may leave it out. `player.Character` is read through it, so it is `nil` while the character is missing or not whole (a fallen root, a client still waiting for parts), the same as the `as? Body` the games wrote; setting it is unchanged. `PlayerGui` and `Backpack` are children marked `?` of every `Player`: PlayerGui is inserted when the player joins, and a Backpack is replaced with each character (create.roblox.com, PlayerGui and Backpack, read 2026-12-14), so a read may find none. A game's own `type Character` still wins over Roblox's. A read of `player.Character` costs the `as?` look (PR 62: 0.81 µs against 0.30 by hand on Roblox); no step reads it in a hot loop. Rewritten: 39 lines in 15 games and 3 cases; test players in `rivet test --roblox` and the Roblox checks now get whole characters, with a Humanoid and a Head.
+  undo:    easy: check.rs roblox_kids, the Player arm in `field`
+
+2026-12-14  `await x as? T` and `await x.Child` wait for what an Instance holds, and end when it is destroyed
+  before:  on player.CharacterAdded |body| {
+               let humanoid = await body.WaitForChild("Humanoid", 10) as? Humanoid ?? return
+           }
+           let chest = model as? Chest ?? return        -- looks once: on a client the parts may not be there yet
+  after:   on player.CharacterAdded |body| {
+               let character = await body as? Character ?? return
+           }
+           let chest = await model as? Chest ?? return  -- waits until every child `Chest` names is there
+           let glow = await chest.Glow ?? return        -- a child marked `?`, waited for
+           -- Luau: rivet_wait_kids(model, nil, rivet_kids_Chest, "treasure.rivet:122")
+  why:     pain 19, and 17. research/cleanup-and-waits.md read every library that waits for children: WaitFor (a 60 s timeout and a watch that rejects once the parent is unparented), promise-child, find-up, validate-tree and promise-tree (a whole tree at once), Streamable and the Observers (run while the thing exists). Rivet takes the whole declared tree from validate-tree, which PR 62 already has as `type` with children, and the guard against waiting forever from WaitFor's parent watch, as a destroy: the wait gives `nil` once `x` is destroyed, so it never outlives what it waits on. Not a parent of `nil`: a character is not parented yet when CharacterAdded fires (Player docs), and a part streamed out is parented to nil and comes back (streaming docs: "it is parented to nil so that any existing Luau state will reconnect"). No timeout to pick: a slow phone waits as long as it must, the wait ends with its owner, and one past 5 seconds warns with its Rivet line and the first thing missing, as Roblox's own WaitForChild warns at 5 s (Instance docs, read 2026-12-14). The form is `await` before what may not be there yet, as `await spinner.hub` already is for a tag field: `await x as? T` when `x` is not a call (`await x.WaitForChild("A", 10) as? T` still waits for the call, then looks once), and `await` before a child marked `?`; before a child not marked `?`, or `as?` a class or a tag, it is an error, so the mark always waits. The runtime looks again only when something is added under `x` (DescendantAdded), not each frame. Checked on real Roblox, 2026-12-14 (tests/cases/children-wait.rivet run through Open Cloud on 0.750): a model filled 0.2 and 0.4 s later is found whole, a child marked `?` added later is found, a model destroyed while waited on gives nil, one filled after 6 s warns "main.rivet:55: still waiting after 5 s: Workspace.Slow has no Base" and is then found, and a body becomes a Character once its Humanoid and root are added.
+           Left out: a wait cancelled by `until` keeps its two connections until `x` is destroyed; a child renamed into place is not seen until something else is added.
+  undo:    easy: check.rs (AsOpt over await, Await over Child), runtime.rs WAIT_KIDS

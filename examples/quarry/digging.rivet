@@ -4,7 +4,7 @@ use miner.{Miner, tell}
 
 -- Is the player's character near enough to this part to reach it?
 fn near(player: Player, part: BasePart) -> bool {
-    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return false
+    let root = player.Character?.HumanoidRootPart ?? return false
     (root.Position - part.Position).Magnitude <= REACH + part.Size.Magnitude / 2
 }
 
