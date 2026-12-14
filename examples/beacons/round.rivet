@@ -1,10 +1,13 @@
-use rules.{Side, ROUND_SECONDS, BEACON_MAX, over, winner, reward, side_name}
+use rules.{Side, MATCH_SECONDS, over, winner, reward, side_name, pick_side, score}
 use fighter.{Fighter, tell}
-use arena.{sides, red_beacon, blue_beacon, red_kills, blue_kills, split_sides, stand_down, back_to_lobby}
-use orbs.{clear_orbs, step_orbs}
+use arena.{sides, team_of, spawn_at, count, beacon_hp, mend_field, send_to, back_to_lobby}
+use combat.{Tally, tallies, tally_of, red_kills, blue_kills, board_changed, fresh_tallies}
+use weapons.{fighting, fresh_cooldowns, clear_turrets}
+use shots.{step_shots, clear_shots}
 
-let COUNTDOWN = 10      -- seconds in the lobby before a round, once someone is here
-let AFTER = 8           -- seconds the result shows before the lobby
+let COUNTDOWN = 20      -- seconds in the lobby before a match, once someone is here
+let ALL_READY = 3       -- or this, once everyone in the lobby is ready
+let AFTER = 10          -- seconds the results show before the lobby
 
 pub enum Stage {
     Waiting
@@ -13,52 +16,190 @@ pub enum Stage {
     Over
 }
 
--- What every screen shows about the round.
+-- What every screen shows about the match.
 pub struct RoundView {
     stage: Stage = .Waiting
     seconds: int = 0
-    red: int = 0
-    blue: int = 0
     red_kills: int = 0
     blue_kills: int = 0
+    red_players: int = 0     -- in the lobby: how many picked each side, and are ready
+    blue_players: int = 0
+    ready: int = 0
+    waiting: int = 0
+}
+
+-- One player's line on the board.
+pub struct Row {
+    name: string
+    side: Side
+    kills: int = 0
+    deaths: int = 0
+    hurt: int = 0
+    broke: int = 0
+}
+
+-- The end of a match, for every screen.
+pub struct Results {
     winner: Side? = nil
+    best: string = ""
+    rows: [Row] = []
 }
 
 pub client var view = RoundView()
 pub client var mine: Side? = nil
+pub client var board: [Row] = []
+pub client var results = Results()
+pub client var picked: Side? = nil
+pub client var is_ready = false
 
 client remote fn show_round(round: RoundView) {
     view = round
 }
 
-client remote fn show_side(side: Side?) {
+client remote fn show_side(side: Side) {
     mine = side
+}
+
+client remote fn show_lobby() {
+    mine = nil
+    picked = nil
+    is_ready = false
+}
+
+client remote fn show_board(rows: [Row]) {
+    board = rows
+}
+
+client remote fn show_results(end: Results) {
+    results = end
+}
+
+-- In the lobby: the side each player picked, and who is ready.
+let picks: [Player: Side] = [:]
+let ready: [Player: bool] = [:]
+
+on Players.PlayerRemoving |player| {
+    picks.remove(player)
+    ready.remove(player)
+}
+
+client remote fn show_pick(side: Side?, ok: bool) {
+    picked = side
+    is_ready = ok
+}
+
+@limit(per_second: 4)
+pub server remote fn pick(player: Player, side: Side) {
+    if fighting {
+        return
+    }
+    picks[player] = side
+    show_pick(player, side, ready[player] == true)
+}
+
+@limit(per_second: 4)
+pub server remote fn pick_any(player: Player) {
+    if fighting {
+        return
+    }
+    picks.remove(player)
+    show_pick(player, nil, ready[player] == true)
+}
+
+@limit(per_second: 4)
+pub server remote fn set_ready(player: Player, ok: bool) {
+    if fighting {
+        return
+    }
+    ready[player] = ok
+    show_pick(player, picks[player], ok)
 }
 
 var stage = Stage.Waiting
 var seconds = 0
 var won: Side? = nil
 
+fn picked_count(side: Side) -> int {
+    var n = 0
+    for player in Players.GetPlayers() {
+        if picks[player] == side {
+            n += 1
+        }
+    }
+    n
+}
+
+fn ready_count() -> int {
+    var n = 0
+    for player in Players.GetPlayers() {
+        if ready[player] == true {
+            n += 1
+        }
+    }
+    n
+}
+
 fn now_view() -> RoundView {
     RoundView(
         stage: stage,
         seconds: seconds,
-        red: red_beacon,
-        blue: blue_beacon,
         red_kills: red_kills,
         blue_kills: blue_kills,
-        winner: won,
+        red_players: if fighting { count(.Red) } else { picked_count(.Red) },
+        blue_players: if fighting { count(.Blue) } else { picked_count(.Blue) },
+        ready: ready_count(),
+        waiting: Players.GetPlayers().len(),
     )
 }
 
 fn same(a: RoundView, b: RoundView) -> bool {
-    a.stage == b.stage and a.seconds == b.seconds and a.red == b.red and a.blue == b.blue
-        and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills and a.winner == b.winner
+    a.stage == b.stage and a.seconds == b.seconds and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills
+        and a.red_players == b.red_players and a.blue_players == b.blue_players and a.ready == b.ready
+        and a.waiting == b.waiting
+}
+
+fn rows() -> [Row] {
+    let out: [Row] = []
+    for player in Players.GetPlayers() {
+        let side = sides[player] ?? continue
+        let t = tallies[player] ?? Tally()
+        out.push(Row(name: player.DisplayName, side: side, kills: t.kills, deaths: t.deaths, hurt: t.hurt, broke: t.broke))
+    }
+    out
+}
+
+fn best_of(list: [Row]) -> string {
+    var best = ""
+    var high = -1_000_000
+    for row in list {
+        let s = score(row.kills, row.deaths, row.hurt, row.broke)
+        if s > high {
+            high = s
+            best = row.name
+        }
+    }
+    best
+}
+
+-- The start of a match: each player joins the side they picked, if it isn't ahead, and goes to its base.
+fn split_sides() {
+    sides.clear()
+    for player in Players.GetPlayers() {
+        let side = pick_side(picks[player], count(.Red), count(.Blue))
+        sides[player] = side
+        player.Team = team_of(side)
+        tally_of(player)
+        show_side(player, side)
+        send_to(player, spawn_at(side) + Vector3(math.random(-6, 6), 0, math.random(-10, 10)))
+    }
 }
 
 fn finish() {
     stage = .Over
-    won = winner(red_beacon, blue_beacon, red_kills, blue_kills)
+    fighting = false
+    won = winner(beacon_hp(.Red), beacon_hp(.Blue), red_kills, blue_kills)
+    let list = rows()
+    show_results.all(Results(winner: won, best: best_of(list), rows: list))
     for player in Players.GetPlayers() {
         let side = sides[player] ?? continue
         let fighter = Fighter.of(player) ?? continue
@@ -66,6 +207,8 @@ fn finish() {
         fighter.coins += coins
         if won == side {
             fighter.wins += 1
+        } else if won != nil {
+            fighter.losses += 1
         }
         let result = if won == nil {
             "A draw"
@@ -78,34 +221,37 @@ fn finish() {
     }
 }
 
-fn play_round() {
+fn play_match() {
     won = nil
+    mend_field()
+    fresh_tallies()
+    fresh_cooldowns()
     split_sides()
-    for player in Players.GetPlayers() {
-        show_side(player, sides[player])
-    }
     stage = .Fighting
-    seconds = ROUND_SECONDS
-    var left = ROUND_SECONDS * 1.0
+    fighting = true
+    seconds = MATCH_SECONDS
+    var left = MATCH_SECONDS * 1.0
     let fight = Folder(Name: "Fight", Parent: workspace)
     on RunService.Heartbeat until fight |dt| {
-        step_orbs(dt)
+        step_shots(dt)
     }
-    while not over(red_beacon, blue_beacon, seconds) {
+    while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
         let dt = await task.wait(0.1)
         left -= dt
-        seconds = math.floor(math.max(0, left) + 0.99)
+        seconds = math.round(math.ceil(math.max(0, left)))
     }
     finish()
-    stand_down()
     fight.Destroy()
-    clear_orbs()
+    clear_shots()
+    clear_turrets()
     await task.wait(AFTER)
     back_to_lobby()
-    show_side.all(nil)
+    picks.clear()
+    ready.clear()
+    show_lobby.all()
 }
 
-pub fn run_rounds() {
+pub fn run_matches() {
     loop {
         stage = .Waiting
         seconds = 0
@@ -113,15 +259,26 @@ pub fn run_rounds() {
             await task.wait(1)
         }
         stage = .Starting
-        for s in 1..COUNTDOWN {
-            seconds = COUNTDOWN + 1 - s
+        seconds = COUNTDOWN
+        while seconds > 0 {
             await task.wait(1)
+            let all = Players.GetPlayers().len()
+            if all == 0 {
+                break
+            }
+            seconds -= 1
+            if ready_count() == all {
+                seconds = math.min(seconds, ALL_READY)
+            }
         }
-        await play_round()
+        if Players.GetPlayers().len() > 0 {
+            await play_match()
+        }
     }
 }
 
--- Four times a second, every screen hears the round when it changed; a player who joins hears it at once.
+-- Four times a second, every screen hears the match when it changed, and the board when it did; a
+-- player who joins hears both at once.
 var sent = RoundView()
 
 spawn {
@@ -132,9 +289,14 @@ spawn {
             sent = round
             show_round.all(round)
         }
+        if board_changed {
+            board_changed = false
+            show_board.all(rows())
+        }
     }
 }
 
 on Players.PlayerAdded |player| {
     show_round(player, now_view())
+    show_board(player, rows())
 }

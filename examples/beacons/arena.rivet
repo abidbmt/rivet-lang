@@ -1,62 +1,31 @@
-use rules.{Side, BEACON_MAX, side_name, pick_side}
-use look.{RED, BLUE, GOLD, SLATE, side_color}
+use rules.{Side, BEACON_MAX, RELAY_MAX, side_name, covers}
+use look.{GOLD, SLATE, LIGHT, side_color}
 
--- Two bases facing each other across a field, each with a beacon to break, and a lobby in the sky between rounds.
-pub let LOBBY = Vector3(0, 120, 0)
-let BASE_X = 96
+-- Two bases facing each other across a field, each with a beacon and two relays that guard it, and a
+-- lobby in the sky between matches.
+pub let LOBBY = Vector3(0, 160, 0)
+let BASE_X = 130
 
-pub var red_beacon = BEACON_MAX
-pub var blue_beacon = BEACON_MAX
-pub var red_kills = 0
-pub var blue_kills = 0
+-- A side's beacon: break the other side's to win.
+pub tag struct Beacon: BasePart {
+    side: Side = .Red
+    hp: int = 1000
+}
 
--- Which side each player is on in this round.
+-- While a side's relays stand, its beacon takes half.
+pub tag struct Relay: BasePart {
+    side: Side = .Red
+    hp: int = 300
+}
+
+-- A turret a player sets down: it fires at enemies near it until it is broken or its time is up.
+pub tag struct Turret: BasePart {
+    side: Side = .Red
+    hp: int = 80
+}
+
+-- Which side each player is on in this match.
 pub let sides: [Player: Side] = [:]
-
-pub fn beacon_at(side: Side) -> Vector3 {
-    match side {
-        Red => Vector3(-BASE_X - 8, 7, 0)
-        Blue => Vector3(BASE_X + 8, 7, 0)
-    }
-}
-
-pub fn spawn_at(side: Side) -> Vector3 {
-    match side {
-        Red => Vector3(-BASE_X + 10, 4, 0)
-        Blue => Vector3(BASE_X - 10, 4, 0)
-    }
-}
-
-pub fn beacon_of(side: Side) -> int {
-    match side {
-        Red => red_beacon
-        Blue => blue_beacon
-    }
-}
-
-pub fn hit_beacon(side: Side, damage: int) {
-    match side {
-        Red => red_beacon = if red_beacon > damage { red_beacon - damage } else { 0 }
-        Blue => blue_beacon = if blue_beacon > damage { blue_beacon - damage } else { 0 }
-    }
-}
-
-pub fn kills_of(side: Side) -> int {
-    match side {
-        Red => red_kills
-        Blue => blue_kills
-    }
-}
-
-pub fn count(side: Side) -> int {
-    var n = 0
-    for player in Players.GetPlayers() {
-        if sides[player] == side {
-            n += 1
-        }
-    }
-    n
-}
 
 on Players.PlayerRemoving |player| {
     sides.remove(player)
@@ -72,40 +41,104 @@ pub fn team_of(side: Side) -> Team {
     }
 }
 
-fn beacon(side: Side) {
-    let color = side_color(side)
-    Part(
-        Name: "{side_name(side)}Beacon",
-        Shape: .Ball,
-        Size: Vector3(9, 9, 9),
-        CFrame: CFrame(beacon_at(side)),
-        Color: color,
-        Material: .Neon,
-        Transparency: if beacon_of(side) > 0 { 0.05 } else { 0.85 },
-        Anchored: true,
-        Parent: workspace,
-    ) {
-        PointLight(Color: color, Range: 28, Brightness: if beacon_of(side) > 0 { 3 } else { 0 })
-        BillboardGui(Size: UDim2(0, 200, 0, 44), StudsOffset: Vector3(0, 8, 0), AlwaysOnTop: true) {
-            TextLabel(
-                Text: "{beacon_of(side)} / {BEACON_MAX}",
-                Size: UDim2(1, 0, 1, 0),
-                BackgroundTransparency: 1,
-                TextColor3: GOLD,
-                TextStrokeTransparency: 0,
-                TextScaled: true,
-                Font: .BuilderSansBold,
-            )
+pub fn base_x(side: Side) -> number {
+    if side == .Red { -BASE_X } else { BASE_X }
+}
+
+pub fn spawn_at(side: Side) -> Vector3 {
+    Vector3(base_x(side) * 0.88, 4, 0)
+}
+
+pub fn count(side: Side) -> int {
+    var n = 0
+    for player in Players.GetPlayers() {
+        if sides[player] == side {
+            n += 1
         }
     }
+    n
+}
+
+pub fn beacon_of(side: Side) -> Beacon? {
+    for beacon in Beacon {
+        if beacon.side == side {
+            return beacon
+        }
+    }
+    nil
+}
+
+pub fn beacon_hp(side: Side) -> int {
+    beacon_of(side)?.hp ?? 0
+}
+
+pub fn relays_up(side: Side) -> int {
+    var n = 0
+    for relay in Relay {
+        if relay.side == side and relay.hp > 0 {
+            n += 1
+        }
+    }
+    n
+}
+
+-- A beacon or relay glows while it stands, and its light goes out when it falls.
+on Beacon.added |beacon| {
+    let color = side_color(beacon.side)
+    Part(
+        Name: "Core",
+        Shape: .Ball,
+        Size: beacon.Size * 0.7,
+        CFrame: beacon.CFrame,
+        Color: color,
+        Material: .Neon,
+        Transparency: if beacon.hp > 0 { 0 } else { 1 },
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: beacon,
+    )
+    PointLight(Color: color, Range: 32, Brightness: if beacon.hp > 0 { 3 } else { 0 }, Parent: beacon)
+}
+
+on Relay.added |relay| {
+    PointLight(Color: side_color(relay.side), Range: 16, Brightness: if relay.hp > 0 { 2 } else { 0 }, Parent: relay)
+    relay.Transparency = 0.1
+}
+
+fn beacon(side: Side) {
+    let part = Part(
+        Name: "{side_name(side)}Beacon",
+        Shape: .Ball,
+        Size: Vector3(11, 11, 11),
+        CFrame: CFrame(Vector3(base_x(side) * 1.07, 8, 0)),
+        Color: side_color(side),
+        Material: .Glass,
+        Transparency: 0.5,
+        Anchored: true,
+        Parent: workspace,
+    )
+    Beacon.add(part, side: side, hp: BEACON_MAX)
+}
+
+fn relay(side: Side, z: number) {
+    let part = Part(
+        Name: "{side_name(side)}Relay",
+        Size: Vector3(3, 9, 3),
+        CFrame: CFrame(Vector3(base_x(side) * 0.8, 4.5, z)),
+        Color: side_color(side),
+        Material: .Neon,
+        Anchored: true,
+        Parent: workspace,
+    )
+    Relay.add(part, side: side, hp: RELAY_MAX)
 }
 
 fn base(side: Side) {
-    let x = if side == .Red { -BASE_X } else { BASE_X }
     Part(
         Name: "Base",
-        Size: Vector3(36, 1, 44),
-        CFrame: CFrame(Vector3(x, 0.6, 0)),
+        Size: Vector3(50, 1, 90),
+        CFrame: CFrame(Vector3(base_x(side) * 0.96, 0.6, 0)),
         Color: side_color(side),
         Material: .Glass,
         Transparency: 0.4,
@@ -114,35 +147,37 @@ fn base(side: Side) {
     )
     SpawnLocation(
         Name: "{side_name(side)}Spawn",
-        Size: Vector3(8, 1, 8),
+        Size: Vector3(10, 1, 10),
         CFrame: CFrame(spawn_at(side) - Vector3(0, 3, 0)),
         TeamColor: team_of(side).TeamColor,
         Neutral: false,
         AllowTeamChangeOnTouch: false,
+        Duration: 3,
         Anchored: true,
         Parent: workspace,
     )
     beacon(side)
+    relay(side, -36)
+    relay(side, 36)
 }
 
--- The field, low walls for cover in the middle, the two bases, and the lobby above.
+-- The field, its cover, the two bases, and the lobby above.
 pub fn build_arena() {
+    Players.RespawnTime = 5
     Part(
         Name: "Field",
-        Size: Vector3(240, 2, 120),
+        Size: Vector3(320, 2, 170),
         CFrame: CFrame(Vector3(0, -1, 0)),
         Color: Color3.fromRGB(64, 92, 70),
         Material: .Grass,
         Anchored: true,
         Parent: workspace,
     )
-    for i in 1..5 {
-        let z = (i - 3) * 22
-        let x = if i % 2 == 0 { 18 } else { -18 }
+    for box in covers() {
         Part(
             Name: "Cover",
-            Size: Vector3(4, 6, 14),
-            CFrame: CFrame(Vector3(x, 3, z)),
+            Size: box.size,
+            CFrame: CFrame(box.at),
             Color: SLATE,
             Material: .Concrete,
             Anchored: true,
@@ -153,21 +188,47 @@ pub fn build_arena() {
     base(.Blue)
     Part(
         Name: "Lobby",
-        Size: Vector3(44, 2, 44),
+        Size: Vector3(60, 2, 60),
         CFrame: CFrame(LOBBY - Vector3(0, 1, 0)),
         Color: SLATE,
         Material: .Marble,
         Anchored: true,
         Parent: workspace,
-    )
+    ) {
+        SurfaceGui(Face: .Top) {
+            TextLabel(
+                Text: "BEACONS",
+                Size: UDim2(1, 0, 0.3, 0),
+                Position: UDim2(0, 0, 0.35, 0),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextTransparency: 0.6,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
     SpawnLocation(
         Name: "LobbySpawn",
-        Size: Vector3(10, 1, 10),
+        Size: Vector3(12, 1, 12),
         CFrame: CFrame(LOBBY + Vector3(0, 0.5, 0)),
+        Color: LIGHT,
         Neutral: true,
         Anchored: true,
         Parent: workspace,
     )
+}
+
+-- A new match: every beacon and relay whole again.
+pub fn mend_field() {
+    for beacon in Beacon {
+        beacon.hp = BEACON_MAX
+    }
+    for relay in Relay {
+        relay.hp = RELAY_MAX
+        relay.Transparency = 0.1
+        relay.CanCollide = true
+    }
 }
 
 -- Puts a player's character at a spot, if they have one.
@@ -176,31 +237,11 @@ pub fn send_to(player: Player, at: Vector3) {
     character.PivotTo(CFrame(at))
 }
 
--- The start of a round: each player here joins a side and goes to its base.
-pub fn split_sides() {
-    red_beacon = BEACON_MAX
-    blue_beacon = BEACON_MAX
-    red_kills = 0
-    blue_kills = 0
-    for player in Players.GetPlayers() {
-        let side = pick_side(count(.Red), count(.Blue))
-        sides[player] = side
-        player.Team = team_of(side)
-        send_to(player, spawn_at(side) + Vector3(math.random(-6, 6), 0, math.random(-8, 8)))
-    }
-}
-
--- The fight is over: nobody can fire or dash until the next.
-pub fn stand_down() {
-    for player in Players.GetPlayers() {
-        sides.remove(player)
-    }
-}
-
 -- The end: everyone back to the lobby, on no side.
 pub fn back_to_lobby() {
     for player in Players.GetPlayers() {
+        sides.remove(player)
         player.Team = nil
-        send_to(player, LOBBY + Vector3(math.random(-10, 10), 4, math.random(-10, 10)))
+        send_to(player, LOBBY + Vector3(math.random(-12, 12), 4, math.random(-12, 12)))
     }
 }
