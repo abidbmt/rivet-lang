@@ -139,6 +139,14 @@ OVERRIDES = {
     # lose the current value" (index.md, "Metadata"). It returns "The updated
     # value of the entry in the data store with the given key and a
     # DataStoreKeyInfo instance".
+    # "Optional parameter. If set, data pages with a value less than
+    # minValue will be excluded", and the same of maxValue (the docs' own
+    # words; the dump marks neither optional). An ordered store holds whole
+    # numbers.
+    ("OrderedDataStore", "GetSortedAsync"): [
+        "GetSortedAsync(ascending: bool, pagesize: int, minValue: int = default, maxValue: int = default)"
+        " -> DataStorePages?",
+    ],
     ("GlobalDataStore", "UpdateAsync"): [
         "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?)"
         " -> (any, DataStoreKeyInfo?)",

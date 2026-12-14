@@ -8,6 +8,7 @@ Real Roblox code, written by others under a license, written again in Rivet. Eac
 | [sha256](sha256/README.md) | SHA-256 from rbx-cryptography | 102 | 241, and 375 it requires |
 | [chickynoid](chickynoid/README.md) | Chickynoid's movement step | 427, and 106 for its world | 567 |
 | [jecs](jecs/README.md) | jecs's archetype table and query walk | 252 | a piece of its 7,224 |
+| [simple-game](simple-game/README.md) | Simple Roblox Game's server: coins, saves, a leaderboard | 241, and 11 standing in for two modules | 277 |
 
 Lines are lines of code, without blanks and comments, without each port's `main.rivet`, which drives it.
 
@@ -17,7 +18,8 @@ Lines are lines of code, without blanks and comments, without each port's `main.
 - `main.rivet`: the drive. It runs the port and prints what it does. The other `.rivet` files are the port.
 - `expected.out`: what the original prints.
 - `drive.luau`, where the original runs off Roblox: the same drive in Luau, requiring the original from `original/`.
-- `stand-in.luau`, where the port uses Roblox's types off Roblox: what it uses of Roblox (Vector3 as Luau's vector).
+- `stand-in.luau`, where the port uses Roblox's types off Roblox: what it uses of Roblox (Vector3 as Luau's vector), or a whole stand-in world.
+- In a drive or a stand-in, a line `--#include path` is that file of the folder, so a world and an original are written once and kept unchanged; in a stand-in, `--#program` is where the port runs.
 - `play.luau` and `world.luau`, where the original needs Roblox: its drive and its harness, put together by `run.py`.
 
 ## What runs
