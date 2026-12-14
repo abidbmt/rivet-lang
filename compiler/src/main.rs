@@ -443,19 +443,26 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),
         };
-        let on = match (&plan.roblox, roblox) {
-            (Some((module, names)), true) => {
-                let dir = if path.is_dir() {
-                    path
+        // Tests that reach Roblox run on the stand-in server off Roblox,
+        // and with --roblox on a real server too, where the two must agree.
+        let on = match &plan.roblox {
+            Some((module, names)) => {
+                let stand_in = rivet::standin::run(module, names, &luau_binary())?;
+                if roblox {
+                    let dir = if path.is_dir() {
+                        path
+                    } else {
+                        path.parent().unwrap_or(path)
+                    };
+                    let place = rivet::tests::test_place(dir)
+                        .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
+                    let real = rivet::tests::run_on_roblox(module, names, place)?;
+                    Some(rivet::standin::compare(real, &stand_in))
                 } else {
-                    path.parent().unwrap_or(path)
-                };
-                let place = rivet::tests::test_place(dir)
-                    .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
-                Some(rivet::tests::run_on_roblox(module, names, place)?)
+                    Some(stand_in)
+                }
             }
-            (None, true) => Some(Vec::new()),
-            _ => None,
+            None => None,
         };
         let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
         print!("{}", rivet::tests::report(&outcomes));

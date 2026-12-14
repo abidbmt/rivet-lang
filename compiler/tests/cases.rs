@@ -382,8 +382,8 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             };
             ran += 1;
-            // The tests on Roblox are not run here: their task's Luau must
-            // compile, and they are listed as not run.
+            // The tests on Roblox run here on the stand-in server, and their
+            // task's Luau must compile for a real one.
             if let Some((module, _)) = &plan.roblox {
                 let script = std::env::temp_dir().join(format!(
                     "rivet-roblox-tests-{}-{}.luau",
@@ -410,7 +410,11 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
                 None => Vec::new(),
             };
-            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, None);
+            let on = plan
+                .roblox
+                .as_ref()
+                .map(|(module, names)| rivet::standin::run(module, names, &luau_binary()).unwrap());
+            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
             let report = rivet::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {

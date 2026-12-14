@@ -1,0 +1,2038 @@
+--!nocheck
+-- A Roblox server off Roblox, for the tests that reach Roblox: `rivet test`
+-- runs each on it, unless `--roblox` sends them to a real server. A test's
+-- task runs here as it runs in a Luau execution task on Roblox, with this
+-- module's `game`, `Instance`, `task` and data types in place of Roblox's.
+--
+-- The rule: anything here gives Roblox's answer, or stops the test as one
+-- this server can't run (a gap), never another answer. A gap is a property
+-- read before the game sets it with no default known here, a method or
+-- service not written here, an event Roblox fires that this server never
+-- would (a touch, a death), and where a loose part is, since Roblox's
+-- physics moves it. The facts copied here were read on Roblox 0.750 through
+-- Open Cloud on 2026-12-14 (tests/roblox/standin.luau checks them again).
+--
+-- Its clock counts frames of 16,667 µs; a wait moves it on at once. Events are
+-- deferred, as on the test place: a handler runs once the thread that fired
+-- it yields or ends. Random numbers start from the same seed each run.
+
+local data = require("./data")
+
+local S = {}
+
+-- A frame is 16,667 µs, at least what Roblox's take at 60 a second, so a
+-- wait always covers its time, as on Roblox.
+local FRAME = 0.016667
+local frame = 0
+local epoch = 1797283421 -- the first run's clock on Roblox, so dates look real
+
+---------------------------------------------------------------------------
+-- Gaps
+---------------------------------------------------------------------------
+
+local own_source = debug.info(1, "s")
+local gap_first = nil
+
+-- The first line of the test's task (not of this server) on the stack.
+local function where(): string
+	for level = 2, 60 do
+		local source, line = debug.info(level, "sl")
+		if source == nil then
+			break
+		end
+		if source ~= own_source and source ~= "[C]" and line ~= nil and line > 0 then
+			return `{string.gsub(source, "^@", "")}:{line}`
+		end
+	end
+	return ""
+end
+
+local new_instance_service
+local roblox_typeof
+
+local function gap(what: string): never
+	if gap_first == nil then
+		gap_first = { what, where() }
+	end
+	error(setmetatable({ rivet_gap = what }, {
+		__tostring = function()
+			return `the stand-in server {what}`
+		end,
+	}), 0)
+end
+
+-- A value of any kind that says it's a gap when used.
+local function gap_value(what: string)
+	return setmetatable({}, {
+		__index = function(_, k)
+			gap(`has no {string.sub(what, 1, -2)}.{k}\``)
+		end,
+		__call = function()
+			gap(`has no {what}`)
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Numbers as Roblox keeps them
+---------------------------------------------------------------------------
+
+-- Luau's vectors hold 32-bit floats, as Roblox's properties do.
+local function f32(n: number): number
+	return vector.create(n, 0, 0).x
+end
+
+---------------------------------------------------------------------------
+-- The clock and threads
+---------------------------------------------------------------------------
+
+local waiting = {} -- { at, order, thread, values }
+local order = 0
+local deferred = {} -- { thread, values, keep }
+local errored = nil -- the ScriptContext.Error signal, once made
+
+local function report(message: any)
+	if type(message) == "table" and message.rivet_gap then
+		return
+	end
+	if errored then
+		errored.fire(tostring(message), "", nil)
+	end
+end
+
+local function resume(thread: thread, ...)
+	if coroutine.status(thread) ~= "suspended" then
+		return
+	end
+	local ok, message = coroutine.resume(thread, ...)
+	if not ok then
+		report(message)
+	end
+end
+
+local function thread_of(f: any): thread
+	return if type(f) == "thread" then f else coroutine.create(f)
+end
+
+local function later(frames: number, thread: thread, ...)
+	order += 1
+	table.insert(waiting, { frame + frames, order, thread, table.pack(...) })
+end
+
+local function defer(thread: thread, ...)
+	table.insert(deferred, { thread, table.pack(...) })
+end
+
+-- Runs every deferred thread and handler, and those they defer, as Roblox
+-- does at a resumption point.
+local function run_deferred()
+	local rounds = 0
+	while #deferred > 0 do
+		rounds += 1
+		if rounds > 1000 then
+			gap("can't end events that keep firing each other")
+		end
+		local list = deferred
+		deferred = {}
+		for _, d in list do
+			resume(d[1], table.unpack(d[2], 1, d[2].n))
+		end
+	end
+end
+
+-- Roblox resumes a wait on the first frame at or past its time, and never on
+-- the frame it began.
+local function frames_for(seconds: number?): number
+	local s = tonumber(seconds) or 0
+	if s ~= s or s == math.huge then
+		s = 0
+	end
+	return math.max(1, math.ceil(s / FRAME - 1e-9))
+end
+
+local task = {}
+function task.spawn(f: any, ...): thread
+	local thread = thread_of(f)
+	resume(thread, ...)
+	return thread
+end
+function task.defer(f: any, ...): thread
+	local thread = thread_of(f)
+	defer(thread, ...)
+	return thread
+end
+function task.delay(seconds: number?, f: any, ...): thread
+	local thread = thread_of(f)
+	later(frames_for(seconds), thread, ...)
+	return thread
+end
+function task.wait(seconds: number?): number
+	local frames = frames_for(seconds)
+	later(frames, coroutine.running())
+	coroutine.yield()
+	return frames * FRAME
+end
+function task.cancel(thread: thread)
+	for i = #waiting, 1, -1 do
+		if waiting[i][3] == thread then
+			table.remove(waiting, i)
+		end
+	end
+	for i = #deferred, 1, -1 do
+		if deferred[i][1] == thread then
+			table.remove(deferred, i)
+		end
+	end
+	local status = coroutine.status(thread)
+	if status == "running" or status == "normal" then
+		error("cannot cancel thread", 2)
+	end
+	coroutine.close(thread)
+end
+function task.synchronize()
+	gap("has no `task.synchronize`")
+end
+function task.desynchronize()
+	gap("has no `task.desynchronize`")
+end
+
+local os = table.clone(os)
+function os.clock(): number
+	return frame * FRAME
+end
+function os.time(t: any): number
+	if t ~= nil then
+		gap("has no `os.time` of a date")
+	end
+	return epoch + math.floor(frame * FRAME)
+end
+
+---------------------------------------------------------------------------
+-- Signals
+---------------------------------------------------------------------------
+
+local signal_meta = { __type = "RBXScriptSignal" }
+local connection_meta = { __type = "RBXScriptConnection" }
+signal_meta.__index = signal_meta
+connection_meta.__index = connection_meta
+
+function connection_meta.Disconnect(c)
+	c.Connected = false
+end
+
+-- A signal: `fire` defers each handler, as Roblox does with deferred events;
+-- `now` runs them at once, as a frame's own events run.
+local function signal(name: string?)
+	local s = setmetatable({ list = {}, name = name or "Event" }, signal_meta)
+	function s.fire(...)
+		for _, c in table.clone(s.list) do
+			if c.Connected then
+				defer(coroutine.create(function(...)
+					if c.Connected then
+						c.f(...)
+					end
+				end), ...)
+			end
+		end
+	end
+	function s.now(...)
+		for _, c in table.clone(s.list) do
+			if c.Connected then
+				resume(coroutine.create(c.f), ...)
+			end
+		end
+	end
+	return s
+end
+function signal_meta.Connect(s, f)
+	if type(f) ~= "function" then
+		error("Attempt to connect failed: Passed value is not a function", 2)
+	end
+	local c = setmetatable({ Connected = true, f = f }, connection_meta)
+	table.insert(s.list, c)
+	return c
+end
+function signal_meta.Once(s, f)
+	local c
+	c = signal_meta.Connect(s, function(...)
+		c.Connected = false
+		f(...)
+	end)
+	return c
+end
+function signal_meta.Wait(s)
+	local me = coroutine.running()
+	signal_meta.Once(s, function(...)
+		resume(me, ...)
+	end)
+	return coroutine.yield()
+end
+function signal_meta.ConnectParallel()
+	gap("has no `ConnectParallel`")
+end
+
+---------------------------------------------------------------------------
+-- Data types
+---------------------------------------------------------------------------
+
+local function typed(name: string)
+	local m = { __type = name }
+	m.__index = m
+	return m
+end
+
+-- Vector3 is Luau's vector, as on Roblox.
+local Vector3 = {
+	new = function(x: number?, y: number?, z: number?)
+		return vector.create(x or 0, y or 0, z or 0)
+	end,
+	zero = vector.create(0, 0, 0),
+	one = vector.create(1, 1, 1),
+	xAxis = vector.create(1, 0, 0),
+	yAxis = vector.create(0, 1, 0),
+	zAxis = vector.create(0, 0, 1),
+}
+setmetatable(Vector3, {
+	__index = function(_, k)
+		gap(`has no \`Vector3.{k}\``)
+	end,
+})
+
+local V2 = typed("Vector2")
+local Vector2
+Vector2 = {
+	new = function(x: number?, y: number?)
+		return setmetatable({ X = f32(x or 0), Y = f32(y or 0) }, V2)
+	end,
+}
+Vector2.zero = Vector2.new(0, 0)
+Vector2.one = Vector2.new(1, 1)
+V2.__index = function(v, k)
+	if k == "Magnitude" then
+		return math.sqrt(v.X * v.X + v.Y * v.Y)
+	elseif k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y)
+		return Vector2.new(v.X / m, v.Y / m)
+	elseif k == "Dot" then
+		return function(a, b)
+			return a.X * b.X + a.Y * b.Y
+		end
+	end
+	gap(`has no \`Vector2.{k}\``)
+end
+V2.__add = function(a, b)
+	return Vector2.new(a.X + b.X, a.Y + b.Y)
+end
+V2.__sub = function(a, b)
+	return Vector2.new(a.X - b.X, a.Y - b.Y)
+end
+V2.__mul = function(a, b)
+	if type(a) == "number" then
+		return Vector2.new(a * b.X, a * b.Y)
+	elseif type(b) == "number" then
+		return Vector2.new(a.X * b, a.Y * b)
+	end
+	return Vector2.new(a.X * b.X, a.Y * b.Y)
+end
+V2.__div = function(a, b)
+	if type(b) == "number" then
+		return Vector2.new(a.X / b, a.Y / b)
+	end
+	return Vector2.new(a.X / b.X, a.Y / b.Y)
+end
+V2.__unm = function(a)
+	return Vector2.new(-a.X, -a.Y)
+end
+V2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
+V2.__tostring = function(a)
+	return `{a.X}, {a.Y}`
+end
+
+-- CFrame: a position and a rotation matrix, in 32-bit floats as Roblox's.
+local CF = typed("CFrame")
+local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
+	return setmetatable({
+		f32(x), f32(y), f32(z),
+		f32(a), f32(b), f32(c),
+		f32(d), f32(e), f32(f),
+		f32(g), f32(h), f32(i),
+	}, CF)
+end
+local function rot_x(t)
+	local c, s = math.cos(t), math.sin(t)
+	return 1, 0, 0, 0, c, -s, 0, s, c
+end
+local function rot_y(t)
+	local c, s = math.cos(t), math.sin(t)
+	return c, 0, s, 0, 1, 0, -s, 0, c
+end
+local function rot_z(t)
+	local c, s = math.cos(t), math.sin(t)
+	return c, -s, 0, s, c, 0, 0, 0, 1
+end
+local function mat_mul(a, b)
+	return {
+		a[1] * b[1] + a[2] * b[4] + a[3] * b[7],
+		a[1] * b[2] + a[2] * b[5] + a[3] * b[8],
+		a[1] * b[3] + a[2] * b[6] + a[3] * b[9],
+		a[4] * b[1] + a[5] * b[4] + a[6] * b[7],
+		a[4] * b[2] + a[5] * b[5] + a[6] * b[8],
+		a[4] * b[3] + a[5] * b[6] + a[6] * b[9],
+		a[7] * b[1] + a[8] * b[4] + a[9] * b[7],
+		a[7] * b[2] + a[8] * b[5] + a[9] * b[8],
+		a[7] * b[3] + a[8] * b[6] + a[9] * b[9],
+	}
+end
+local function from_mat(x, y, z, m)
+	return cf(x, y, z, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9])
+end
+local function rot_of(c)
+	return { c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }
+end
+local function apply(c, v: vector): vector
+	return vector.create(
+		c[4] * v.x + c[5] * v.y + c[6] * v.z + c[1],
+		c[7] * v.x + c[8] * v.y + c[9] * v.z + c[2],
+		c[10] * v.x + c[11] * v.y + c[12] * v.z + c[3]
+	)
+end
+local function turn(c, v: vector): vector
+	return vector.create(
+		c[4] * v.x + c[5] * v.y + c[6] * v.z,
+		c[7] * v.x + c[8] * v.y + c[9] * v.z,
+		c[10] * v.x + c[11] * v.y + c[12] * v.z
+	)
+end
+local function inverse(c)
+	local r = { c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12] }
+	local p = vector.create(c[1], c[2], c[3])
+	local x = -(r[1] * p.x + r[2] * p.y + r[3] * p.z)
+	local y = -(r[4] * p.x + r[5] * p.y + r[6] * p.z)
+	local z = -(r[7] * p.x + r[8] * p.y + r[9] * p.z)
+	return from_mat(x, y, z, r)
+end
+local function look_at(at: vector, target: vector, up: vector?)
+	local look = vector.normalize(target - at)
+	local right = vector.normalize(vector.cross(look, up or vector.create(0, 1, 0)))
+	local up2 = vector.cross(right, look)
+	return cf(at.x, at.y, at.z, right.x, up2.x, -look.x, right.y, up2.y, -look.y, right.z, up2.z, -look.z)
+end
+local function angles_xyz(rx, ry, rz)
+	return mat_mul(mat_mul({ rot_x(rx or 0) }, { rot_y(ry or 0) }), { rot_z(rz or 0) })
+end
+local function angles_yxz(rx, ry, rz)
+	return mat_mul(mat_mul({ rot_y(ry or 0) }, { rot_x(rx or 0) }), { rot_z(rz or 0) })
+end
+-- The angles Roblox shows as Orientation, in degrees to three places.
+local function orientation(c): vector
+	local rx = math.asin(math.clamp(-c[9], -1, 1))
+	local ry = math.atan2(c[6], c[12])
+	local rz = math.atan2(c[7], c[8])
+	local function deg(r)
+		return math.round(math.deg(r) * 1000) / 1000
+	end
+	return vector.create(deg(rx), deg(ry), deg(rz))
+end
+
+local CFrame = {}
+function CFrame.new(...)
+	local n = select("#", ...)
+	local a, b, c = ...
+	if n == 0 then
+		return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	elseif n == 1 then
+		return cf(a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	elseif n == 2 then
+		return look_at(a, b)
+	elseif n == 3 then
+		return cf(a, b, c, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	elseif n == 7 then
+		local x, y, z, qx, qy, qz, qw = ...
+		local m = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
+		qx, qy, qz, qw = qx / m, qy / m, qz / m, qw / m
+		return cf(
+			x, y, z,
+			1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw),
+			2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw),
+			2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)
+		)
+	elseif n == 12 then
+		return cf(...)
+	end
+	error("Invalid number of arguments: " .. n, 2)
+end
+CFrame.identity = CFrame.new()
+function CFrame.Angles(rx, ry, rz)
+	return from_mat(0, 0, 0, angles_xyz(rx, ry, rz))
+end
+CFrame.fromEulerAnglesXYZ = CFrame.Angles
+function CFrame.fromOrientation(rx, ry, rz)
+	return from_mat(0, 0, 0, angles_yxz(rx, ry, rz))
+end
+CFrame.fromEulerAnglesYXZ = CFrame.fromOrientation
+function CFrame.lookAt(at, target, up)
+	return look_at(at, target, up)
+end
+function CFrame.fromAxisAngle(axis: vector, t: number)
+	local u = vector.normalize(axis)
+	local c, s = math.cos(t), math.sin(t)
+	local k = 1 - c
+	return cf(
+		0, 0, 0,
+		c + u.x * u.x * k, u.x * u.y * k - u.z * s, u.x * u.z * k + u.y * s,
+		u.y * u.x * k + u.z * s, c + u.y * u.y * k, u.y * u.z * k - u.x * s,
+		u.z * u.x * k - u.y * s, u.z * u.y * k + u.x * s, c + u.z * u.z * k
+	)
+end
+function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
+	local zz = z or vector.cross(x, y)
+	return cf(p.x, p.y, p.z, x.x, y.x, zz.x, x.y, y.y, zz.y, x.z, y.z, zz.z)
+end
+setmetatable(CFrame, {
+	__index = function(_, k)
+		gap(`has no \`CFrame.{k}\``)
+	end,
+})
+
+local cf_methods = {
+	Inverse = inverse,
+	GetComponents = function(c)
+		return table.unpack(c, 1, 12)
+	end,
+	ToWorldSpace = function(c, o)
+		return c * o
+	end,
+	ToObjectSpace = function(c, o)
+		return inverse(c) * o
+	end,
+	PointToWorldSpace = function(c, v)
+		return apply(c, v)
+	end,
+	PointToObjectSpace = function(c, v)
+		return apply(inverse(c), v)
+	end,
+	VectorToWorldSpace = function(c, v)
+		return turn(c, v)
+	end,
+	VectorToObjectSpace = function(c, v)
+		return turn(inverse(c), v)
+	end,
+	ToOrientation = function(c)
+		return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8])
+	end,
+	ToEulerAnglesXYZ = function(c)
+		return math.atan2(-c[9], c[12]), math.asin(math.clamp(c[6], -1, 1)), math.atan2(-c[5], c[4])
+	end,
+}
+cf_methods.toWorldSpace = cf_methods.ToWorldSpace
+cf_methods.toObjectSpace = cf_methods.ToObjectSpace
+cf_methods.inverse = cf_methods.Inverse
+cf_methods.ToEulerAnglesYXZ = cf_methods.ToOrientation
+CF.__index = function(c, k)
+	if k == "X" or k == "x" then
+		return c[1]
+	elseif k == "Y" or k == "y" then
+		return c[2]
+	elseif k == "Z" or k == "z" then
+		return c[3]
+	elseif k == "Position" or k == "p" then
+		return vector.create(c[1], c[2], c[3])
+	elseif k == "LookVector" or k == "lookVector" then
+		return vector.create(-c[6], -c[9], -c[12])
+	elseif k == "RightVector" or k == "XVector" then
+		return vector.create(c[4], c[7], c[10])
+	elseif k == "UpVector" or k == "YVector" then
+		return vector.create(c[5], c[8], c[11])
+	elseif k == "ZVector" then
+		return vector.create(c[6], c[9], c[12])
+	elseif k == "Rotation" then
+		return from_mat(0, 0, 0, rot_of(c))
+	end
+	local m = cf_methods[k]
+	if m then
+		return m
+	end
+	gap(`has no \`CFrame.{k}\``)
+end
+CF.__mul = function(a, b)
+	if type(b) == "vector" then
+		return apply(a, b)
+	end
+	local p = apply(a, vector.create(b[1], b[2], b[3]))
+	return from_mat(p.x, p.y, p.z, mat_mul(rot_of(a), rot_of(b)))
+end
+CF.__add = function(a, v)
+	return from_mat(a[1] + v.x, a[2] + v.y, a[3] + v.z, rot_of(a))
+end
+CF.__sub = function(a, v)
+	return from_mat(a[1] - v.x, a[2] - v.y, a[3] - v.z, rot_of(a))
+end
+CF.__eq = function(a, b)
+	for i = 1, 12 do
+		if a[i] ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+CF.__tostring = function(c)
+	local parts = {}
+	for i = 1, 12 do
+		parts[i] = tostring(c[i])
+	end
+	return table.concat(parts, ", ")
+end
+
+-- Color3, in 32-bit floats; a part keeps its colour as bytes.
+local C3 = typed("Color3")
+local Color3 = {}
+local function color(r, g, b)
+	return setmetatable({ R = f32(r), G = f32(g), B = f32(b) }, C3)
+end
+function Color3.new(r, g, b)
+	return color(r or 0, g or 0, b or 0)
+end
+function Color3.fromRGB(r, g, b)
+	return color((r or 0) / 255, (g or 0) / 255, (b or 0) / 255)
+end
+function Color3.fromHSV(h, s, v)
+	local i = math.floor(h * 6)
+	local f = h * 6 - i
+	local p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+	i %= 6
+	if i == 0 then
+		return color(v, t, p)
+	elseif i == 1 then
+		return color(q, v, p)
+	elseif i == 2 then
+		return color(p, v, t)
+	elseif i == 3 then
+		return color(p, q, v)
+	elseif i == 4 then
+		return color(t, p, v)
+	end
+	return color(v, p, q)
+end
+setmetatable(Color3, {
+	__index = function(_, k)
+		gap(`has no \`Color3.{k}\``)
+	end,
+})
+local c3_methods = {
+	Lerp = function(a, b, t)
+		return color(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
+	end,
+	ToHSV = function(c)
+		local mx, mn = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+		local d = mx - mn
+		local h = 0
+		if d ~= 0 then
+			if mx == c.R then
+				h = ((c.G - c.B) / d) % 6
+			elseif mx == c.G then
+				h = (c.B - c.R) / d + 2
+			else
+				h = (c.R - c.G) / d + 4
+			end
+			h /= 6
+		end
+		return h, if mx == 0 then 0 else d / mx, mx
+	end,
+}
+C3.__index = function(_, k)
+	local m = c3_methods[k]
+	if m then
+		return m
+	end
+	gap(`has no \`Color3.{k}\``)
+end
+C3.__eq = function(a, b)
+	return a.R == b.R and a.G == b.G and a.B == b.B
+end
+C3.__tostring = function(c)
+	return `{string.format("%.6g", c.R)}, {string.format("%.6g", c.G)}, {string.format("%.6g", c.B)}`
+end
+-- What a part keeps of a colour: 0.5 becomes 127 of 255, as on Roblox.
+local function as_bytes(c)
+	local function byte(x)
+		return math.clamp(math.floor(x * 255 + 1e-4), 0, 255) / 255
+	end
+	return color(byte(c.R), byte(c.G), byte(c.B))
+end
+
+-- BrickColor: only the colours this server knows; any other is a gap.
+local BC = typed("BrickColor")
+local palette = {
+	{ "White", 1, 242, 243, 243 },
+	{ "Medium stone grey", 194, 163, 162, 165 },
+	{ "Bright red", 21, 196, 40, 28 },
+	{ "Bright blue", 23, 13, 105, 172 },
+	{ "Bright yellow", 24, 245, 205, 48 },
+	{ "Black", 26, 27, 42, 53 },
+	{ "Really red", 1004, 255, 0, 0 },
+	{ "Really blue", 1010, 0, 0, 255 },
+	{ "Lime green", 1020, 0, 255, 0 },
+	{ "Institutional white", 1001, 248, 248, 248 },
+}
+local bricks = {}
+for _, p in palette do
+	local b = setmetatable({ Name = p[1], Number = p[2], Color = Color3.fromRGB(p[3], p[4], p[5]) }, BC)
+	bricks[p[1]] = b
+	bricks[p[2]] = b
+end
+BC.__index = function(_, k)
+	gap(`has no \`BrickColor.{k}\``)
+end
+BC.__tostring = function(b)
+	return b.Name
+end
+local BrickColor = {
+	new = function(x)
+		if type(x) == "table" and getmetatable(x) == C3 then
+			for _, b in bricks do
+				if b.Color == as_bytes(x) then
+					return b
+				end
+			end
+			gap("has no BrickColor near this Color3")
+		end
+		return bricks[x] or gap(`has no BrickColor \`{x}\``)
+	end,
+	Red = function()
+		return bricks["Bright red"]
+	end,
+	Blue = function()
+		return bricks["Bright blue"]
+	end,
+	White = function()
+		return bricks.White
+	end,
+	Black = function()
+		return bricks.Black
+	end,
+	Yellow = function()
+		return bricks["Bright yellow"]
+	end,
+	Gray = function()
+		return bricks["Medium stone grey"]
+	end,
+}
+setmetatable(BrickColor, {
+	__index = function(_, k)
+		gap(`has no \`BrickColor.{k}\``)
+	end,
+})
+
+-- Values that only carry their fields.
+local function record_type(name: string, fields: { string }, make: ((...any) -> { [string]: any })?)
+	local m = typed(name)
+	m.__index = function(_, k)
+		gap(`has no \`{name}.{k}\``)
+	end
+	m.__eq = function(a, b)
+		for _, f in fields do
+			if a[f] ~= b[f] then
+				return false
+			end
+		end
+		return true
+	end
+	local t = {
+		new = function(...)
+			local v
+			if make then
+				v = make(...)
+			else
+				v = {}
+				for i, f in fields do
+					v[f] = (select(i, ...))
+				end
+			end
+			return setmetatable(v, m)
+		end,
+	}
+	return setmetatable(t, {
+		__index = function(_, k)
+			gap(`has no \`{name}.{k}\``)
+		end,
+	}), m
+end
+
+local UDim, UD = record_type("UDim", { "Scale", "Offset" }, function(s, o)
+	return { Scale = f32(s or 0), Offset = math.floor(o or 0) }
+end)
+UD.__tostring = function(u)
+	return `{u.Scale}, {u.Offset}`
+end
+local UDim2, UD2 = record_type("UDim2", { "X", "Y" }, function(xs, xo, ys, yo)
+	if type(xs) == "table" then
+		return { X = xs, Y = xo }
+	end
+	return { X = UDim.new(xs, xo), Y = UDim.new(ys, yo) }
+end)
+UD2.__index = function(u, k)
+	if k == "Width" then
+		return u.X
+	elseif k == "Height" then
+		return u.Y
+	end
+	gap(`has no \`UDim2.{k}\``)
+end
+UD2.__tostring = function(u)
+	return `\{{u.X.Scale}, {u.X.Offset}}, \{{u.Y.Scale}, {u.Y.Offset}}`
+end
+UD2.__add = function(a, b)
+	return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)
+end
+UD2.__sub = function(a, b)
+	return UDim2.new(a.X.Scale - b.X.Scale, a.X.Offset - b.X.Offset, a.Y.Scale - b.Y.Scale, a.Y.Offset - b.Y.Offset)
+end
+rawset(UDim2, "fromScale", function(x, y)
+	return UDim2.new(x, 0, y, 0)
+end)
+rawset(UDim2, "fromOffset", function(x, y)
+	return UDim2.new(0, x, 0, y)
+end)
+
+local NumberRange = record_type("NumberRange", { "Min", "Max" }, function(a, b)
+	return { Min = f32(a), Max = f32(b or a) }
+end)
+local NumberSequenceKeypoint = record_type("NumberSequenceKeypoint", { "Time", "Value", "Envelope" }, function(t, v, e)
+	return { Time = f32(t), Value = f32(v), Envelope = f32(e or 0) }
+end)
+local NumberSequence = record_type("NumberSequence", { "Keypoints" }, function(a, b)
+	if type(a) == "table" then
+		return { Keypoints = a }
+	end
+	return { Keypoints = { NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b or a) } }
+end)
+local ColorSequenceKeypoint = record_type("ColorSequenceKeypoint", { "Time", "Value" })
+local ColorSequence = record_type("ColorSequence", { "Keypoints" }, function(a, b)
+	if getmetatable(a) ~= C3 then
+		return { Keypoints = a }
+	end
+	return { Keypoints = { ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b or a) } }
+end)
+local TweenInfo = record_type(
+	"TweenInfo",
+	{ "Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime" }
+)
+local PhysicalProperties = record_type(
+	"PhysicalProperties",
+	{ "Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight" }
+)
+local Rect = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
+	if type(a) == "number" then
+		return { Min = Vector2.new(a, b), Max = Vector2.new(c, d) }
+	end
+	return { Min = a, Max = b }
+end)
+
+local DT = typed("DateTime")
+DT.__index = function(_, k)
+	gap(`has no \`DateTime.{k}\``)
+end
+local function date_time(ms: number)
+	return setmetatable({ UnixTimestampMillis = ms, UnixTimestamp = ms // 1000 }, DT)
+end
+local DateTime = setmetatable({
+	now = function()
+		return date_time(epoch * 1000 + math.floor(frame * FRAME * 1000))
+	end,
+	fromUnixTimestamp = function(s)
+		return date_time(math.floor(s * 1000))
+	end,
+	fromUnixTimestampMillis = function(ms)
+		return date_time(ms)
+	end,
+}, {
+	__index = function(_, k)
+		gap(`has no \`DateTime.{k}\``)
+	end,
+})
+
+-- Random: the same numbers each run, though not Roblox's numbers.
+local RN = typed("Random")
+local Random
+local function next_state(r)
+	r.state = (r.state * 1103515245 + 12345) % 2147483648
+	return r.state / 2147483648
+end
+RN.__index = function(_, k)
+	local m = Random[k]
+	if m then
+		return m
+	end
+	gap(`has no \`Random.{k}\``)
+end
+Random = {
+	new = function(seed: number?)
+		return setmetatable({ state = math.floor(seed or 1) % 2147483648 }, RN)
+	end,
+	NextNumber = function(r, a, b)
+		local x = next_state(r)
+		if a == nil then
+			return x
+		end
+		return a + (b - a) * x
+	end,
+	NextInteger = function(r, a, b)
+		return a + math.floor(next_state(r) * (b - a + 1))
+	end,
+	Clone = function(r)
+		return setmetatable({ state = r.state }, RN)
+	end,
+}
+
+-- Enum items, read from Roblox's API for the enums the program names.
+local EI = typed("EnumItem")
+local EN = typed("Enum")
+local enum_items = {}
+EI.__index = function(_, k)
+	gap(`has no \`EnumItem.{k}\``)
+end
+EI.__tostring = function(i)
+	return `Enum.{tostring(i.EnumType)}.{i.Name}`
+end
+EN.__tostring = function(e)
+	return rawget(e, "rivet_name")
+end
+local Enum = setmetatable({}, {
+	__index = function(t, name)
+		local items = data.enums[name]
+		if items == nil then
+			gap(`has no \`Enum.{name}\``)
+		end
+		local e = setmetatable({ rivet_name = name }, EN)
+		local list = {}
+		for item, value in items do
+			local i = setmetatable({ Name = item, Value = value, EnumType = e }, EI)
+			rawset(e, item, i)
+			table.insert(list, i)
+		end
+		table.sort(list, function(a, b)
+			return a.Value < b.Value
+		end)
+		enum_items[e] = list
+		rawset(t, name, e)
+		return e
+	end,
+})
+EN.__index = function(e, k)
+	if k == "GetEnumItems" then
+		return function(self)
+			return table.clone(enum_items[self])
+		end
+	elseif k == "FromName" then
+		return function(self, n)
+			return rawget(self, n)
+		end
+	elseif k == "FromValue" then
+		return function(self, v)
+			for _, i in enum_items[self] do
+				if i.Value == v then
+					return i
+				end
+			end
+			return nil
+		end
+	end
+	error(`{k} is not a valid member of "Enum.{rawget(e, "rivet_name")}"`, 2)
+end
+
+---------------------------------------------------------------------------
+-- Classes, as Roblox's API names their members
+---------------------------------------------------------------------------
+
+local classes = {}
+
+-- A class's members, its own and those it inherits: `kind[name]` is "p" for
+-- a property, "e" an event, "m" a method, "c" a callback; `ty[name]` is a
+-- property's type, "n" a number, "i" a whole number, "o" an Instance, "x"
+-- anything else.
+local function class(name: string)
+	local c = classes[name]
+	if c ~= nil then
+		return c
+	end
+	local d = data.classes[name]
+	if d == nil then
+		return nil
+	end
+	local super = if d[1] ~= "" then class(d[1]) else nil
+	c = {
+		name = name,
+		super = super,
+		creatable = d[6],
+		service = d[7],
+		kind = if super then table.clone(super.kind) else {},
+		ty = if super then table.clone(super.ty) else {},
+		chain = { name },
+	}
+	if super then
+		for _, n in super.chain do
+			table.insert(c.chain, n)
+		end
+	end
+	for prop, t in string.gmatch(d[2], "(%w+):(%a)") do
+		c.kind[prop] = "p"
+		c.ty[prop] = t
+	end
+	for word in string.gmatch(d[3], "%w+") do
+		c.kind[word] = "e"
+	end
+	for word in string.gmatch(d[4], "%w+") do
+		c.kind[word] = "m"
+	end
+	for word in string.gmatch(d[5], "%w+") do
+		c.kind[word] = "c"
+	end
+	classes[name] = c
+	return c
+end
+
+local function is_a(c, name: string): boolean
+	if name == "Instance" then
+		return true
+	end
+	return table.find(c.chain, name) ~= nil
+end
+
+-- What a property is before the game sets it, as Roblox 0.750 gives it.
+local defaults = {
+	["BasePart.Anchored"] = false,
+	["BasePart.CanCollide"] = true,
+	["BasePart.CanTouch"] = true,
+	["BasePart.CanQuery"] = true,
+	["BasePart.Transparency"] = 0,
+	["BasePart.Reflectance"] = 0,
+	["BasePart.CastShadow"] = true,
+	["BasePart.Massless"] = false,
+	["BasePart.Locked"] = false,
+	["BasePart.Material"] = function()
+		return Enum.Material.Plastic
+	end,
+	["BasePart.Color"] = function()
+		return Color3.fromRGB(163, 162, 165)
+	end,
+	["Part.Size"] = vector.create(4, 1, 2),
+	["Part.Shape"] = function()
+		return Enum.PartType.Block
+	end,
+	["SpawnLocation.Neutral"] = true,
+	["Humanoid.Health"] = 100,
+	["Humanoid.MaxHealth"] = 100,
+	["Humanoid.WalkSpeed"] = 16,
+	["Humanoid.JumpPower"] = 50,
+	["Humanoid.JumpHeight"] = f32(7.2),
+	["Humanoid.UseJumpPower"] = true,
+	["Humanoid.RequiresNeck"] = true,
+	["Humanoid.BreakJointsOnDeath"] = true,
+	["Humanoid.HipHeight"] = 0,
+	["Humanoid.DisplayName"] = "",
+	["IntValue.Value"] = 0,
+	["NumberValue.Value"] = 0,
+	["StringValue.Value"] = "",
+	["BoolValue.Value"] = false,
+	["Lighting.ClockTime"] = 14.5,
+	["Lighting.Brightness"] = 4,
+	["Lighting.Ambient"] = function()
+		return Color3.fromRGB(70, 70, 70)
+	end,
+	["Lighting.OutdoorAmbient"] = function()
+		return Color3.fromRGB(70, 70, 70)
+	end,
+	["Lighting.FogEnd"] = 100000,
+	["Team.TeamColor"] = function()
+		return bricks.White
+	end,
+	["Team.AutoAssignable"] = true,
+}
+-- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
+local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
+
+-- Events this server fires as Roblox does, and those nothing fires in a test
+-- on either, since only a real client's input fires them.
+local driven = {
+	Destroying = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true,
+	DescendantRemoving = true, AncestryChanged = true, Changed = true, AttributeChanged = true,
+	Heartbeat = true, Stepped = true, PreSimulation = true, PostSimulation = true, Error = true,
+	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
+	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
+	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
+	PlayerAdded = true, PlayerRemoving = true,
+}
+
+---------------------------------------------------------------------------
+-- Instances
+---------------------------------------------------------------------------
+
+local NIL = {} -- a property set to nil
+local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
+local game -- the DataModel
+local instance_meta = {}
+
+local function record(i)
+	return rec[i]
+end
+
+local function full_name(i): string
+	local r = rec[i]
+	local name = r.props.Name
+	local p = r.parent
+	while p ~= nil and p ~= game do
+		name = rec[p].props.Name .. "." .. name
+		p = rec[p].parent
+	end
+	return name
+end
+
+local function in_game(i): boolean
+	local p = i
+	while p ~= nil do
+		if p == game then
+			return true
+		end
+		p = rec[p].parent
+	end
+	return false
+end
+
+local function each_below(i, f)
+	for _, k in rec[i].kids do
+		f(k)
+		each_below(k, f)
+	end
+end
+
+local function event(i, name: string)
+	local r = rec[i]
+	local s = r.signals[name]
+	if s == nil then
+		s = signal(name)
+		r.signals[name] = s
+	end
+	return s
+end
+
+-- An event of this Instance that someone listens to, fired (deferred).
+local function fire(i, name: string, ...)
+	local s = rec[i].signals[name]
+	if s ~= nil then
+		s.fire(...)
+	end
+end
+
+local tags = {} -- tag -> { [Instance]: true }
+local tag_added, tag_removed = {}, {}
+local function tag_signal(list, tag)
+	local s = list[tag]
+	if s == nil then
+		s = signal(tag)
+		list[tag] = s
+	end
+	return s
+end
+
+local function changed(i, prop: string, value: any)
+	local r = rec[i]
+	if is_a(r.class, "ValueBase") and prop == "Value" then
+		fire(i, "Changed", value)
+	else
+		fire(i, "Changed", prop)
+	end
+	local s = r.prop_signals[prop]
+	if s ~= nil then
+		s.fire()
+	end
+end
+
+local function set_parent(i, parent)
+	local r = rec[i]
+	if r.locked then
+		error(
+			`The Parent property of {r.props.Name} is locked, current parent: NULL, new parent {if parent then rec[parent].props.Name else "NULL"}`,
+			3
+		)
+	end
+	if parent == r.parent then
+		return
+	end
+	if parent ~= nil then
+		local p = parent
+		while p ~= nil do
+			if p == i then
+				error(`Attempt to set {full_name(i)} as its own parent`, 3)
+			end
+			p = rec[p].parent
+		end
+	end
+	local old = r.parent
+	local was = in_game(i)
+	if old ~= nil then
+		local kids = rec[old].kids
+		table.remove(kids, table.find(kids, i))
+		local up = old
+		while up ~= nil do
+			fire(up, "DescendantRemoving", i)
+			each_below(i, function(d)
+				fire(up, "DescendantRemoving", d)
+			end)
+			up = rec[up].parent
+		end
+		fire(old, "ChildRemoved", i)
+	end
+	r.parent = parent
+	if parent ~= nil then
+		table.insert(rec[parent].kids, i)
+		fire(parent, "ChildAdded", i)
+		local up = parent
+		while up ~= nil do
+			fire(up, "DescendantAdded", i)
+			each_below(i, function(d)
+				fire(up, "DescendantAdded", d)
+			end)
+			up = rec[up].parent
+		end
+	end
+	fire(i, "AncestryChanged", i, parent)
+	each_below(i, function(d)
+		fire(d, "AncestryChanged", i, parent)
+	end)
+	local now = in_game(i)
+	if was ~= now then
+		local function moved(x)
+			for tag in rec[x].tags do
+				local s = (if now then tag_added else tag_removed)[tag]
+				if s then
+					s.fire(x)
+				end
+			end
+		end
+		moved(i)
+		each_below(i, moved)
+	end
+	changed(i, "Parent")
+end
+
+local function rotation_of(c)
+	return from_mat(0, 0, 0, rot_of(c))
+end
+
+-- Where a part is, when Roblox's physics can't have moved it.
+local function where_part(i, r, prop: string)
+	if r.props.Anchored ~= true and in_game(i) then
+		local p = i
+		while p ~= nil and p ~= game do
+			if rec[p].class.name == "Workspace" then
+				gap(`can't say where a loose part is (\`{r.class.name}.{prop}\`): Roblox's physics moves it`)
+			end
+			p = rec[p].parent
+		end
+	end
+	return r.props.CFrame or CFrame.identity
+end
+
+local function get(i, r, key: string)
+	local c = r.class
+	if key == "Name" then
+		return r.props.Name
+	elseif key == "Parent" then
+		return r.parent
+	elseif key == "ClassName" then
+		return c.name
+	elseif key == "Archivable" then
+		return r.props.Archivable ~= false
+	end
+	if is_a(c, "BasePart") then
+		if key == "CFrame" then
+			return where_part(i, r, key)
+		elseif key == "Position" then
+			return where_part(i, r, key).Position
+		elseif key == "Orientation" then
+			return orientation(where_part(i, r, key))
+		elseif key == "Rotation" then
+			gap("has no `BasePart.Rotation`")
+		elseif key == "BrickColor" then
+			return BrickColor.new(get(i, r, "Color"))
+		end
+	end
+	local v = r.props[key]
+	if v == NIL then
+		return nil
+	elseif v ~= nil then
+		return v
+	end
+	for _, n in c.chain do
+		local d = defaults[n .. "." .. key]
+		if d ~= nil then
+			if type(d) == "function" then
+				return d()
+			end
+			return d
+		end
+	end
+	if c.ty[key] == "o" then
+		return nil
+	end
+	gap(`can't read \`{c.name}.{key}\` before the game sets it`)
+end
+
+local function set(i, r, key: string, v: any)
+	local c = r.class
+	if key == "Parent" then
+		set_parent(i, v)
+		return
+	elseif key == "Name" then
+		v = tostring(v)
+	elseif key == "ClassName" then
+		error("Unable to assign property ClassName. Property is read only", 3)
+	end
+	if is_a(c, "BasePart") then
+		local at = r.props.CFrame or CFrame.identity
+		if key == "Position" then
+			v, key = CFrame.new(v) * rotation_of(at), "CFrame"
+		elseif key == "Orientation" then
+			v, key = CFrame.new(at.Position) * CFrame.fromOrientation(math.rad(v.x), math.rad(v.y), math.rad(v.z)), "CFrame"
+		elseif key == "Color" then
+			v = as_bytes(v)
+		elseif key == "BrickColor" then
+			v, key = v.Color, "Color"
+		elseif key == "Size" then
+			v = vector.max(v, vector.create(0.001, 0.001, 0.001))
+		end
+	end
+	if is_a(c, "Humanoid") then
+		if key == "Health" then
+			v = math.clamp(v, 0, get(i, r, "MaxHealth"))
+		elseif key == "MaxHealth" then
+			if get(i, r, "Health") > v then
+				r.props.Health = f32(v)
+			end
+		end
+	end
+	if c.ty[key] == "n" and type(v) == "number" and not doubles[c.name .. "." .. key] then
+		v = f32(v)
+	end
+	local old = r.props[key]
+	r.props[key] = if v == nil then NIL else v
+	if old ~= v then
+		changed(i, key, v)
+	end
+end
+
+-- The methods this server has, for whichever class Roblox gives them to.
+local methods = {}
+
+local function make(class_name: string, parent: any?, any_class: boolean?)
+	local c = class(class_name)
+	if c == nil or not (c.creatable or any_class) then
+		error(`Unable to create an Instance of type "{class_name}"`, 2)
+	end
+	local i = newproxy(true)
+	local meta = getmetatable(i)
+	for k, v in instance_meta do
+		meta[k] = v
+	end
+	rec[i] = {
+		class = c, props = { Name = class_name }, kids = {}, parent = nil, attrs = {},
+		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false,
+	}
+	if parent ~= nil then
+		set_parent(i, parent)
+	end
+	return i
+end
+local function new_instance(class_name: string, parent: any?)
+	return make(class_name, parent)
+end
+
+instance_meta.__index = function(i, key)
+	local r = rec[i]
+	local c = r.class
+	local kind = c.kind[key]
+	if kind == "p" or key == "Name" or key == "Parent" or key == "ClassName" then
+		return get(i, r, key)
+	elseif kind == "m" then
+		local m = methods[key]
+		if m == nil then
+			gap(`has no \`{c.name}:{key}\``)
+		end
+		return m
+	elseif kind == "e" then
+		if not driven[key] then
+			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
+		end
+		return event(i, key)
+	elseif kind == "c" then
+		return r.props[key]
+	end
+	for _, k in r.kids do
+		if rec[k].props.Name == key then
+			return k
+		end
+	end
+	error(`{key} is not a valid member of {c.name} "{full_name(i)}"`, 2)
+end
+instance_meta.__newindex = function(i, key, v)
+	local r = rec[i]
+	local kind = r.class.kind[key]
+	if kind == "p" or key == "Name" or key == "Parent" then
+		set(i, r, key, v)
+	elseif kind == "c" then
+		r.props[key] = v
+	else
+		error(`{key} is not a valid member of {r.class.name} "{full_name(i)}"`, 2)
+	end
+end
+instance_meta.__tostring = function(i)
+	return rec[i].props.Name
+end
+instance_meta.__type = "Instance"
+
+local function find(i, f, deep: boolean?)
+	for _, k in rec[i].kids do
+		if f(k) then
+			return k
+		end
+	end
+	if deep then
+		for _, k in rec[i].kids do
+			local found = find(k, f, true)
+			if found then
+				return found
+			end
+		end
+	end
+	return nil
+end
+
+function methods.FindFirstChild(i, name: string, deep: boolean?)
+	return find(i, function(k)
+		return rec[k].props.Name == name
+	end, deep)
+end
+function methods.FindFirstChildOfClass(i, name: string)
+	return find(i, function(k)
+		return rec[k].class.name == name
+	end)
+end
+function methods.FindFirstChildWhichIsA(i, name: string, deep: boolean?)
+	return find(i, function(k)
+		return is_a(rec[k].class, name)
+	end, deep)
+end
+function methods.FindFirstDescendant(i, name: string)
+	return methods.FindFirstChild(i, name, true)
+end
+local function ancestor(i, f)
+	local p = rec[i].parent
+	while p ~= nil do
+		if f(p) then
+			return p
+		end
+		p = rec[p].parent
+	end
+	return nil
+end
+function methods.FindFirstAncestor(i, name)
+	return ancestor(i, function(p)
+		return rec[p].props.Name == name
+	end)
+end
+function methods.FindFirstAncestorOfClass(i, name)
+	return ancestor(i, function(p)
+		return rec[p].class.name == name
+	end)
+end
+function methods.FindFirstAncestorWhichIsA(i, name)
+	return ancestor(i, function(p)
+		return is_a(rec[p].class, name)
+	end)
+end
+function methods.GetChildren(i)
+	return table.clone(rec[i].kids)
+end
+function methods.GetDescendants(i)
+	local out = {}
+	each_below(i, function(d)
+		table.insert(out, d)
+	end)
+	return out
+end
+function methods.IsA(i, name)
+	return is_a(rec[i].class, name)
+end
+function methods.IsDescendantOf(i, other)
+	return ancestor(i, function(p)
+		return p == other
+	end) ~= nil
+end
+function methods.IsAncestorOf(i, other)
+	return methods.IsDescendantOf(other, i)
+end
+function methods.GetFullName(i)
+	return full_name(i)
+end
+function methods.Destroy(i)
+	local r = rec[i]
+	if r.locked then
+		return
+	end
+	for _, k in table.clone(r.kids) do
+		methods.Destroy(k)
+	end
+	fire(i, "Destroying")
+	set_parent(i, nil)
+	r.locked = true
+	for name, s in r.signals do
+		if name ~= "Destroying" then
+			for _, c in s.list do
+				c.Connected = false
+			end
+		end
+	end
+end
+function methods.ClearAllChildren(i)
+	for _, k in table.clone(rec[i].kids) do
+		methods.Destroy(k)
+	end
+end
+function methods.Clone(i)
+	local r = rec[i]
+	if r.props.Archivable == false then
+		return nil
+	end
+	local copy = new_instance(r.class.name)
+	local cr = rec[copy]
+	for k, v in r.props do
+		cr.props[k] = v
+	end
+	cr.attrs = table.clone(r.attrs)
+	cr.tags = table.clone(r.tags)
+	for tag in cr.tags do
+		tags[tag][copy] = true
+	end
+	for _, k in r.kids do
+		local kc = methods.Clone(k)
+		if kc then
+			set_parent(kc, copy)
+		end
+	end
+	return copy
+end
+function methods.WaitForChild(i, name: string, timeout: number?)
+	local started = frame
+	local warned = false
+	while true do
+		local k = methods.FindFirstChild(i, name)
+		if k then
+			return k
+		end
+		local waited = (frame - started) * FRAME
+		if timeout ~= nil and waited >= timeout then
+			return nil
+		end
+		if timeout == nil and not warned and waited >= 5 then
+			warned = true
+			print(`[warning] Infinite yield possible on '{full_name(i)}:WaitForChild("{name}")'`)
+		end
+		task.wait()
+	end
+end
+function methods.GetAttribute(i, name: string)
+	return rec[i].attrs[name]
+end
+function methods.GetAttributes(i)
+	return table.clone(rec[i].attrs)
+end
+function methods.SetAttribute(i, name: string, v: any)
+	local t = roblox_typeof(v)
+	if t == "Instance" or t == "table" or t == "function" or t == "thread" then
+		error(`{t} is not a supported attribute type`, 2)
+	end
+	local r = rec[i]
+	if r.attrs[name] == v then
+		return
+	end
+	r.attrs[name] = v
+	fire(i, "AttributeChanged", name)
+	local s = r.attr_signals[name]
+	if s ~= nil then
+		s.fire()
+	end
+end
+function methods.GetAttributeChangedSignal(i, name: string)
+	local r = rec[i]
+	r.attr_signals[name] = r.attr_signals[name] or signal(name)
+	return r.attr_signals[name]
+end
+function methods.GetPropertyChangedSignal(i, name: string)
+	local r = rec[i]
+	if r.class.kind[name] ~= "p" and name ~= "Name" and name ~= "Parent" then
+		error(`{name} is not a valid property name.`, 2)
+	end
+	r.prop_signals[name] = r.prop_signals[name] or signal(name)
+	return r.prop_signals[name]
+end
+function methods.AddTag(i, tag: string)
+	local r = rec[i]
+	if r.tags[tag] then
+		return
+	end
+	r.tags[tag] = true
+	tags[tag] = tags[tag] or {}
+	tags[tag][i] = true
+	if in_game(i) and tag_added[tag] then
+		tag_added[tag].fire(i)
+	end
+end
+function methods.RemoveTag(i, tag: string)
+	local r = rec[i]
+	if not r.tags[tag] then
+		return
+	end
+	r.tags[tag] = nil
+	tags[tag][i] = nil
+	if in_game(i) and tag_removed[tag] then
+		tag_removed[tag].fire(i)
+	end
+end
+function methods.HasTag(i, tag: string)
+	return rec[i].tags[tag] == true
+end
+function methods.GetTags(i)
+	local out = {}
+	for tag in rec[i].tags do
+		table.insert(out, tag)
+	end
+	return out
+end
+function methods.GetPivot(i)
+	local r = rec[i]
+	if is_a(r.class, "BasePart") then
+		return get(i, r, "CFrame")
+	end
+	local primary = r.props.PrimaryPart
+	if primary == nil or primary == NIL then
+		gap("can't find the pivot of a model with no PrimaryPart")
+	end
+	return primary.CFrame
+end
+function methods.PivotTo(i, to)
+	local r = rec[i]
+	if is_a(r.class, "BasePart") then
+		set(i, r, "CFrame", to)
+		return
+	end
+	local from = methods.GetPivot(i)
+	local move = to * inverse(from)
+	each_below(i, function(d)
+		local dr = rec[d]
+		if is_a(dr.class, "BasePart") then
+			set(d, dr, "CFrame", move * (dr.props.CFrame or CFrame.identity))
+		end
+	end)
+end
+methods.SetPrimaryPartCFrame = methods.PivotTo
+function methods.GetPrimaryPartCFrame(i)
+	return methods.GetPivot(i)
+end
+function methods.TakeDamage(i, amount: number)
+	local r = rec[i]
+	set(i, r, "Health", get(i, r, "Health") - amount)
+end
+local function nothing() end
+-- What only a client sees or hears does nothing on a server.
+methods.Emit = nothing
+methods.Clear = nothing
+methods.Play = nothing
+methods.Stop = nothing
+methods.Pause = nothing
+methods.Resume = nothing
+
+-- Services
+local services = {}
+function methods.GetService(_, name: string)
+	local s = services[name]
+	if s then
+		return s
+	end
+	local c = class(name)
+	if c == nil or not c.service then
+		error(`'{name}' is not a valid Service name`, 2)
+	end
+	s = new_instance_service(name)
+	return s
+end
+function methods.FindService(_, name: string)
+	return services[name]
+end
+
+new_instance_service = function(name: string)
+	local i = newproxy(true)
+	local meta = getmetatable(i)
+	for k, v in instance_meta do
+		meta[k] = v
+	end
+	rec[i] = {
+		class = class(name), props = { Name = name }, kids = {}, parent = nil, attrs = {},
+		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = true,
+	}
+	services[name] = i
+	if game ~= nil then
+		rec[i].parent = game
+		table.insert(rec[game].kids, i)
+	end
+	return i
+end
+
+local close_handlers = {}
+function methods.BindToClose(_, f)
+	table.insert(close_handlers, f)
+end
+function methods.IsLoaded()
+	return true
+end
+
+-- RunService
+function methods.IsServer()
+	return true
+end
+function methods.IsClient()
+	return false
+end
+function methods.IsStudio()
+	return false
+end
+function methods.IsRunning()
+	return false
+end
+function methods.IsEdit()
+	return false
+end
+
+-- CollectionService
+function methods.GetTagged(_, tag: string)
+	local out = {}
+	for i in tags[tag] or {} do
+		if in_game(i) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+function methods.GetInstanceAddedSignal(_, tag: string)
+	return tag_signal(tag_added, tag)
+end
+function methods.GetInstanceRemovedSignal(_, tag: string)
+	return tag_signal(tag_removed, tag)
+end
+function methods.GetAllTags()
+	local out = {}
+	for tag in tags do
+		table.insert(out, tag)
+	end
+	return out
+end
+
+-- Debris
+function methods.AddItem(_, i, seconds: number?)
+	task.delay(seconds or 10, function()
+		methods.Destroy(i)
+	end)
+end
+
+-- Teams
+function methods.GetTeams()
+	local out = {}
+	for _, k in rec[services.Teams].kids do
+		if rec[k].class.name == "Team" then
+			table.insert(out, k)
+		end
+	end
+	return out
+end
+
+-- Workspace
+function methods.GetServerTimeNow()
+	return epoch + frame * FRAME
+end
+
+-- HttpService
+local guids = 0
+function methods.GenerateGUID(_, braces: boolean?)
+	guids += 1
+	local hex = string.format("%032X", guids)
+	local text = `{hex:sub(1, 8)}-{hex:sub(9, 12)}-4{hex:sub(14, 16)}-A{hex:sub(18, 20)}-{hex:sub(21, 32)}`
+	return if braces == false then text else `\{{text}}`
+end
+
+-- DataStoreService: each data store in memory, copied in and out as Roblox
+-- keeps them, and each call takes a frame.
+local stores = {}
+local function copy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[copy(k)] = copy(x)
+	end
+	return out
+end
+local KI = typed("DataStoreKeyInfo")
+KI.__index = function(_, k)
+	if k == "GetMetadata" then
+		return function(self)
+			return copy(self.meta)
+		end
+	elseif k == "GetUserIds" then
+		return function(self)
+			return copy(self.users)
+		end
+	end
+	gap(`has no \`DataStoreKeyInfo.{k}\``)
+end
+local function key_info(e)
+	return setmetatable({
+		CreatedTime = e.created, UpdatedTime = e.updated, Version = tostring(e.version),
+		meta = e.meta, users = e.users,
+	}, KI)
+end
+local DS = typed("DataStore")
+local store_methods = {}
+DS.__index = function(_, k)
+	local m = store_methods[k]
+	if m == nil then
+		gap(`has no \`DataStore:{k}\``)
+	end
+	return m
+end
+local function now_ms()
+	return epoch * 1000 + math.floor(frame * FRAME * 1000)
+end
+function store_methods.GetAsync(s, key: string)
+	task.wait()
+	local e = s.keys[key]
+	if e == nil then
+		return nil, nil
+	end
+	return copy(e.value), key_info(e)
+end
+function store_methods.UpdateAsync(s, key: string, f)
+	task.wait()
+	local e = s.keys[key]
+	local value, users, meta
+	if e then
+		value, users, meta = f(copy(e.value), key_info(e))
+	else
+		value, users, meta = f(nil, nil)
+	end
+	if value == nil then
+		return nil, nil
+	end
+	local t = now_ms()
+	e = e or { created = t, version = 0 }
+	e.value, e.users, e.meta = copy(value), copy(users or {}), copy(meta or {})
+	e.updated, e.version = t, e.version + 1
+	s.keys[key] = e
+	return copy(e.value), key_info(e)
+end
+function store_methods.SetAsync(s, key: string, value: any, users: { number }?, options: any?)
+	if options ~= nil then
+		gap("has no `DataStoreSetOptions`")
+	end
+	task.wait()
+	local t = now_ms()
+	local e = s.keys[key] or { created = t, version = 0 }
+	e.value, e.users, e.meta = copy(value), copy(users or {}), {}
+	e.updated, e.version = t, e.version + 1
+	s.keys[key] = e
+	return tostring(e.version)
+end
+function store_methods.RemoveAsync(s, key: string)
+	task.wait()
+	local e = s.keys[key]
+	s.keys[key] = nil
+	if e == nil then
+		return nil, nil
+	end
+	return copy(e.value), key_info(e)
+end
+function store_methods.IncrementAsync(s, key: string, by: number?)
+	return (store_methods.UpdateAsync(s, key, function(old)
+		return (old or 0) + (by or 1)
+	end))
+end
+function methods.GetDataStore(_, name: string, scope: string?)
+	local full = `{scope or "global"}/{name}`
+	stores[full] = stores[full] or setmetatable({ keys = {} }, DS)
+	return stores[full]
+end
+function methods.GetRequestBudgetForRequestType()
+	return 100
+end
+
+---------------------------------------------------------------------------
+-- The DataModel
+---------------------------------------------------------------------------
+
+game = new_instance_service("DataModel")
+services.DataModel = nil
+rec[game].props.Name = "Game"
+for _, name in {
+	"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
+	"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
+	"CollectionService", "RunService", "DataStoreService", "HttpService", "ScriptContext",
+} do
+	methods.GetService(game, name)
+end
+for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
+	make(name, services.StarterPlayer, true)
+end
+rec[game].props.PlaceId = 1
+rec[game].props.GameId = 1
+rec[game].props.JobId = "rivet-stand-in"
+rec[game].props.PlaceVersion = 1
+rec[game].props.CreatorId = 0
+errored = event(services.ScriptContext, "Error")
+
+local workspace = services.Workspace
+
+local Instance = {
+	new = new_instance,
+	fromExisting = function(i)
+		return methods.Clone(i)
+	end,
+}
+
+-- `typeof` as Roblox's: a vector is a Vector3, and each of these values says
+-- its own type.
+roblox_typeof = function(v: any): string
+	local t = type(v)
+	if t == "vector" then
+		return "Vector3"
+	elseif t == "userdata" and rec[v] ~= nil then
+		return "Instance"
+	elseif t == "table" then
+		local m = getmetatable(v)
+		if type(m) == "table" and type(rawget(m, "__type")) == "string" then
+			return m.__type
+		end
+	end
+	return t
+end
+
+local function roblox_print(...)
+	local parts = table.pack(...)
+	for k = 1, parts.n do
+		parts[k] = tostring(parts[k])
+	end
+	print(table.concat(parts, " ", 1, parts.n))
+end
+local function roblox_warn(...)
+	local parts = table.pack(...)
+	for k = 1, parts.n do
+		parts[k] = tostring(parts[k])
+	end
+	print("[warning] " .. table.concat(parts, " ", 1, parts.n))
+end
+
+local roblox_debug = table.clone(debug)
+roblox_debug.profilebegin = nothing
+roblox_debug.profileend = nothing
+roblox_debug.setmemorycategory = nothing
+roblox_debug.resetmemorycategory = nothing
+
+---------------------------------------------------------------------------
+-- Running a task
+---------------------------------------------------------------------------
+
+local heartbeat = event(services.RunService, "Heartbeat")
+local stepped = event(services.RunService, "Stepped")
+local pre = event(services.RunService, "PreSimulation")
+local post = event(services.RunService, "PostSimulation")
+
+-- Runs a task's body until it ends, frame by frame, then says whether it
+-- reached a gap, after a line `--rivet-gap--`.
+function S.run(main: () -> ())
+	math.randomseed(1)
+	local thread = coroutine.create(main)
+	resume(thread)
+	run_deferred()
+	while coroutine.status(thread) ~= "dead" and gap_first == nil do
+		frame += 1
+		local due = {}
+		for k = #waiting, 1, -1 do
+			if waiting[k][1] <= frame then
+				table.insert(due, table.remove(waiting, k))
+			end
+		end
+		table.sort(due, function(a, b)
+			return a[2] < b[2]
+		end)
+		for _, w in due do
+			resume(w[3], table.unpack(w[4], 1, w[4].n))
+			run_deferred()
+		end
+		stepped.now(frame * FRAME, FRAME)
+		pre.now(FRAME)
+		post.now(FRAME)
+		run_deferred()
+		heartbeat.now(FRAME)
+		run_deferred()
+	end
+	if gap_first ~= nil then
+		print(`--rivet-gap--\n{gap_first[1]}\n{gap_first[2]}`)
+	end
+	return nil
+end
+
+S.game = game
+S.Instance = Instance
+S.workspace = workspace
+S.task = task
+S.os = os
+S.typeof = roblox_typeof
+S.print = roblox_print
+S.warn = roblox_warn
+S.debug = roblox_debug
+S.tick = function()
+	return epoch + frame * FRAME
+end
+S.time = function()
+	return frame * FRAME
+end
+S.Vector3 = Vector3
+S.Vector2 = Vector2
+S.CFrame = CFrame
+S.Color3 = Color3
+S.BrickColor = BrickColor
+S.UDim = UDim
+S.UDim2 = UDim2
+S.Enum = Enum
+S.NumberRange = NumberRange
+S.NumberSequence = NumberSequence
+S.NumberSequenceKeypoint = NumberSequenceKeypoint
+S.ColorSequence = ColorSequence
+S.ColorSequenceKeypoint = ColorSequenceKeypoint
+S.TweenInfo = TweenInfo
+S.PhysicalProperties = PhysicalProperties
+S.Rect = Rect
+S.DateTime = DateTime
+S.Random = Random
+S.require = function()
+	gap("can't run a package's `require`")
+end
+for _, name in {
+	"Ray", "RaycastParams", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
+	"Axes", "Faces", "Font", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
+	"FloatCurveKey", "RotationCurveKey", "ValueCurveKey", "settings", "UserSettings", "stats", "wait",
+	"delay", "spawn", "elapsedTime", "version", "plugin",
+} do
+	S[name] = gap_value(`\`{name}\``)
+end
+return S
