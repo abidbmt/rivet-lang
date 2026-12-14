@@ -475,10 +475,21 @@ fn stop_rests(log: &[Json]) -> Vec<(String, String, String)> {
         // The message as written, or its template with the values beside it.
         let (first, rest) = match message.split_once('\n') {
             Some((first, rest)) if message != "{stop}\n{more}" => (first, rest),
-            _ => match find_context(entry) {
-                Some(found) => found,
-                None => continue,
-            },
+            _ => {
+                // Roblox gives the values as JSON text in `context`.
+                let parsed = entry.get_str("context").and_then(|c| Json::parse(c).ok());
+                match parsed
+                    .as_ref()
+                    .and_then(find_context)
+                    .or_else(|| find_context(entry))
+                {
+                    Some((first, rest)) => {
+                        out.push((first.to_string(), when, rest.to_string()));
+                        continue;
+                    }
+                    None => continue,
+                }
+            }
         };
         out.push((first.to_string(), when, rest.to_string()));
     }

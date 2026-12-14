@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 657 5 658 6 659 7 660 8 661 9 663 11 664 12 668 13 671 0", {"restart.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 651 1 657 5 658 6 659 7 660 8 661 9 663 11 664 12 668 13 671 0", {"restart.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

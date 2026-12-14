@@ -1,0 +1,17 @@
+[package]
+name = "rivet-playground"
+version = "0.0.0"
+edition = "2024"
+description = "The Rivet compiler as WebAssembly, for the playground page."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rivet = { path = "../../compiler" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
