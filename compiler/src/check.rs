@@ -45,6 +45,7 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
         game_names: HashMap::new(),
         in_defaults: false,
         turned_away: Vec::new(),
+        in_test: false,
     };
     c.declared_names();
     c.declare_top();
@@ -183,6 +184,8 @@ struct Checker<'a> {
     in_defaults: bool,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
+    /// Checking a `test`'s block, where `expect` may be called.
+    in_test: bool,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -693,7 +696,15 @@ impl<'a> Checker<'a> {
                 )
                 .chain(api.datatypes.iter().map(|d| d.name.as_str()))
                 .chain(api.libraries.iter().map(|l| l.name.as_str()))
-                .chain(["workspace", "game", "Enum", "after", "spawn", "client"]),
+                .chain([
+                    "workspace",
+                    "game",
+                    "Enum",
+                    "after",
+                    "spawn",
+                    "client",
+                    "test",
+                ]),
         );
         let mut d = Diagnostic::new(span, format!("no name `{name}` here"));
         let elsewhere = (0..self.declared.len())
@@ -1221,6 +1232,7 @@ impl<'a> Checker<'a> {
             side,
             remote,
             limit: None,
+            test: None,
         });
         Some(fid)
     }
@@ -2071,6 +2083,14 @@ impl<'a> Checker<'a> {
             });
             return;
         }
+        if let ExprKind::Call(f, args) = &c.kind
+            && let ExprKind::Name(name) = &self.tree.expr(*f).kind
+            && name == "test"
+            && self.lookup(name).is_none()
+        {
+            self.test(args, params, until, block, span, out);
+            return;
+        }
         if self.instance_class(callee).is_some() {
             if params.is_some() {
                 self.error(
@@ -2088,6 +2108,74 @@ impl<'a> Checker<'a> {
             return;
         }
         self.planned(span, "this call followed by a block");
+    }
+
+    /// `test("name") { ... }`: a function `rivet test` runs off Roblox, and
+    /// the game never does.
+    fn test(
+        &mut self,
+        args: &[Arg],
+        params: Option<&[tree::Param]>,
+        until: Option<&tree::Until>,
+        block: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        if !self.at_top() || self.owner.is_some() {
+            self.error(span, "a `test` goes at the top level of a file");
+            return;
+        }
+        if params.is_some() {
+            self.error(span, "a `test` is given no values");
+        }
+        if let Some(u) = until {
+            self.error(
+                u.word.span,
+                "a `test` runs once, off Roblox: it takes no `until`",
+            );
+        }
+        let name = match args {
+            [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
+                ExprKind::String(t) => Some(t.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(name) = name else {
+            self.diags.push(
+                Diagnostic::new(span, "a `test` takes its name, written out".to_string())
+                    .help("`test(\"a kill gives one point\") { ... }`"),
+            );
+            return;
+        };
+        if name.trim().is_empty() {
+            self.error(span, "a `test` needs a name that says what it checks");
+            return;
+        }
+        if self.p.fns.iter().any(|f| f.test.as_deref() == Some(&name)) {
+            self.error(
+                span,
+                format!("the game already has a test named \"{name}\""),
+            );
+            return;
+        }
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: "test".to_string(),
+            params: Vec::new(),
+            ret: UNIT,
+            body: Block::default(),
+            span,
+            side: Side::Server,
+            remote: Remote::No,
+            limit: None,
+            test: Some(name),
+        });
+        self.in_test = true;
+        let body = self.handler(&[], block, false);
+        self.in_test = false;
+        self.p.fns[fid as usize].body = body;
+        out.stmts.push(TStmt::Fn { f: fid, span });
     }
 
     // ---- Screens: Instances with their children ----
@@ -3747,6 +3835,14 @@ impl<'a> Checker<'a> {
             );
             return self.err_expr(span);
         }
+        if b == Builtin::Expect && !self.in_test {
+            self.expr(args[0].value, None);
+            self.diags.push(
+                Diagnostic::new(span, "`expect` goes in a `test`".to_string())
+                    .help("to stop the game when something is wrong, use `error(\"...\")`"),
+            );
+            return self.err_expr(span);
+        }
         let arg = self.expr(args[0].value, None);
         let ty = self.p.expr(arg).ty;
         let ok = match b {
@@ -3755,17 +3851,49 @@ impl<'a> Checker<'a> {
                 Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
             ),
             Builtin::Error => matches!(self.p.types.get(ty), Ty::String | Ty::Error),
+            Builtin::Expect => matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
+            Builtin::ExpectCmp(_) => unreachable!(),
         };
         if !ok {
             let wants = match b {
                 Builtin::Print => "a number, a string or a bool",
                 Builtin::Error => "a string",
+                Builtin::Expect => "a bool, what the test expects to be true",
+                Builtin::ExpectCmp(_) => unreachable!(),
             };
             let msg = format!("`{name}` takes {wants}, and this is {}", self.name_of(ty));
             let s = self.p.expr(arg).span;
             self.error(s, msg);
         }
+        // A comparison of values a failure can print shows both sides.
+        if b == Builtin::Expect
+            && let TExprKind::Binary(op, l, r) = self.p.expr(arg).kind
+            && matches!(
+                op,
+                BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+            )
+            && self.shown(self.p.expr(l).ty)
+            && self.shown(self.p.expr(r).ty)
+        {
+            return self.p.add(
+                TExprKind::Builtin(Builtin::ExpectCmp(op), vec![l, r]),
+                UNIT,
+                span,
+            );
+        }
         self.p.add(TExprKind::Builtin(b, vec![arg]), UNIT, span)
+    }
+
+    /// Whether a failed `expect` can show a value of this type as Rivet
+    /// writes it, and Luau compares it as Rivet does.
+    fn shown(&self, ty: TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Nil => true,
+            Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+            Ty::Optional(t) => self.shown(*t),
+            Ty::Data(d) => api().datatypes[*d as usize].name == "Vector3",
+            _ => false,
+        }
     }
 
     /// Checks positional values against the forms a Roblox function has, by

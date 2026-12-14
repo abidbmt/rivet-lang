@@ -65,15 +65,21 @@ impl BinOp {
 pub enum Builtin {
     Print,
     Error,
+    /// `expect(ok)` in a `test`: the test fails here when `ok` is false.
+    Expect,
+    /// `expect(a == b)`, or another comparison, on values a failure can
+    /// show: its values are the two sides, and a failure shows both.
+    ExpectCmp(BinOp),
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 2] = [Builtin::Print, Builtin::Error];
+    pub const ALL: [Builtin; 3] = [Builtin::Print, Builtin::Error, Builtin::Expect];
 
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Print => "print",
             Builtin::Error => "error",
+            Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
         }
     }
 }
@@ -180,6 +186,9 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
+    /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
+    /// never by the game.
+    pub test: Option<String>,
 }
 
 /// One pattern of a `match` arm.

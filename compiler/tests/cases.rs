@@ -10,6 +10,9 @@
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
 //!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
 //!
+//! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
+//!   the same at every level. An example's tests must all pass.
+//!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
@@ -272,4 +275,67 @@ fn cases_print_what_they_should_at_every_level() {
         all.len(),
         failures.join("\n\n")
     );
+}
+
+#[test]
+fn tests_written_in_rivet_report_the_same_at_every_level() {
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for path in cases() {
+        if path.with_extension("err").exists() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let file = if name == "main.rivet" {
+            rivet::project::load(path.parent().unwrap()).unwrap()
+        } else {
+            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+        };
+        let mut first: Option<String> = None;
+        for &level in &Level::ALL {
+            let module = match rivet::compile_tests(&file, level) {
+                Ok(Some(m)) => m,
+                Ok(None) => break,
+                Err(d) => {
+                    failures.push(format!(
+                        "{}: did not compile at {}:\n{}",
+                        path.display(),
+                        level.name(),
+                        rivet::diag::render_all(&d, &file)
+                    ));
+                    break;
+                }
+            };
+            ran += 1;
+            let outcomes = rivet::tests::run(&module, &luau_binary()).unwrap();
+            let report = rivet::tests::report(&outcomes);
+            let is_example = path.starts_with(repo().join("examples"));
+            if is_example && outcomes.iter().any(|o| !o.passed) {
+                failures.push(format!(
+                    "{}: a test fails at {}:\n{report}",
+                    path.display(),
+                    level.name()
+                ));
+            }
+            if !is_example {
+                expect(
+                    &path.with_extension("tests"),
+                    &report,
+                    &mut failures,
+                    &format!("test report at {}", level.name()),
+                );
+            }
+            match &first {
+                None => first = Some(report),
+                Some(f) if *f != report => failures.push(format!(
+                    "{}: its tests report differently at {} (hard limit 1)",
+                    path.display(),
+                    level.name()
+                )),
+                _ => {}
+            }
+        }
+    }
+    assert!(ran > 0, "no case has tests");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

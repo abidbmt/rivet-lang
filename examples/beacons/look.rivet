@@ -1,0 +1,36 @@
+use rules.{Side}
+
+pub let RED = Color3.fromRGB(220, 64, 64)
+pub let BLUE = Color3.fromRGB(64, 128, 235)
+pub let GOLD = Color3.fromRGB(240, 196, 80)
+pub let PANEL = Color3.fromRGB(26, 28, 36)
+pub let GREY = Color3.fromRGB(92, 94, 104)
+pub let GREEN = Color3.fromRGB(70, 170, 100)
+pub let LIGHT = Color3.fromRGB(238, 238, 232)
+pub let SLATE = Color3.fromRGB(70, 74, 86)
+
+pub fn side_color(side: Side) -> Color3 {
+    match side {
+        Red => RED
+        Blue => BLUE
+    }
+}
+
+-- A bright ball that goes after a moment: where an orb lands.
+pub fn flash(at: Vector3, color: Color3, size: number) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.4,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    after(0.2) {
+        part.Destroy()
+    }
+}

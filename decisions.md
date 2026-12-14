@@ -747,3 +747,44 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            function rivet_top.f80(x) ... end
   why:     pain 9. Game 7's server module has 158 top-level locals; a game half as big again would stop compiling, in Studio, far from the Rivet line that tipped it. The writer counts the top-level locals it wrote and, past 180, puts the least-read `let`s, `var`s and functions in `rivet_top`, so names in hot code stay locals. tests/cases/many-names.rivet has 211 at -O0.
   undo:    easy: luau.rs Spill
+
+2026-12-14  Game 8 is Beacons, and it brings tests written in Rivet
+  before:  plan.md step 6: "... the screens, then one whole game" — games 3 to 7 built all five; nothing named after
+  after:   examples/beacons: two sides, Red and Blue, break each other's beacon; 9 tests in rules.rivet, run by `rivet test`
+  why:     with the plan's list done, the next game is the one that removes the most-ranked pains no game has touched (research/pains/ranking.md): 35, no build, test or CI command (1st overall); 28, testing means opening Studio (12th); 31, no runtime off Roblox (17th). A two-side round has logic worth testing: who joins which side, damage over distance, who won, prices.
+  undo:    easy: it is one example
+
+2026-12-14  `test("what it checks") { ... }` and `expect(ok)`
+  before:  test("one coin in five is rare") {      -- planned sample
+               expect(kind_for(20) == RARE)
+           }
+  after:   test("a newcomer joins the smaller side") {
+               expect(pick_side(3, 2) == .Blue)
+           }
+           $ rivet test examples/beacons
+           ok    a newcomer joins the smaller side
+           9 tests: 9 passed, 0 failed
+  why:     pains 28, 31 and 35. The planned sample's form, kept: a test sits beside the code it checks, in the same file, with a sentence for a name, and `expect` is one call that takes a bool, so nothing new is learned to write one. No `describe` nesting, `beforeEach` or matchers as TestEZ has: each test starts fresh (below), and a comparison already says what it expects. A test goes at a file's top level, with its name written out and different from every other test's; `expect` outside a test is an error that points to `error(...)`. The game never runs its tests: they are left out of both sides' Luau.
+  undo:    easy: check.rs test, tests.rs
+
+2026-12-14  Tests run off Roblox, and a test that reaches Roblox is a compile error
+  before:  -- Luau: TestEZ, Jest-Lua or a hand-made runner inside Studio, with Roblox's services stood in by hand (pain 28)
+  after:   error: this test reaches a new `Part` at arena.rivet:1, by way of `paint` and `sign`: tests run off Roblox, without its services, Instances or waits
+  why:     pains 31 and 35: `rivet test` runs on Luau's own command line, in CI and on any machine, in milliseconds, with no place open. The compiler knows everything a test can reach, so it checks it rather than letting a test stop at run time on a missing `workspace`: functions and top-level names reached, through every call, may not use a service, `workspace`, an Instance or its properties, a remote, a player's saved struct, Roblox's enums or a wait. Plain values, structs, enums, lists, maps, `math`, `string` and Vector3 (Luau's vector, as on Roblox) are there. Stand-ins for Roblox's services are the other answer; they are left for when a game needs a test of something only Roblox has, since a stand-in that differs from Roblox makes a test pass that the game fails.
+  undo:    medium: tests.rs, runtime.rs TESTS
+
+2026-12-14  Each test runs in a fresh copy of the program
+  before:  -- TestEZ: every test in one module state, so one test's changes reach the next
+  after:   test("a point goes to its team") { point(.Red); expect(red_points == 1) }
+           test("each test starts from the declared values") { expect(red_points == 0) }    -- passes in any order
+  why:     a test that passes only after another is a bug that shows up later. The tests' module holds the tests and only what they reach; `rivet test` lists them, then runs each in a Luau process of its own, so every top-level `let` and `var` starts as declared. A Luau start costs a few milliseconds; Beacons' nine tests run in about 0.1 s. The game's other top-level lines never run in tests, so the order of the game's start can't decide a result.
+  undo:    easy: tests.rs run
+
+2026-12-14  A failed comparison shows both sides, as Rivet writes them
+  before:  -- Luau: assert(pick(3, 2) == "Blue") fails with "assertion failed!"
+  after:   FAIL  a newcomer joins the smaller side
+                 rules.rivet:91: expect(pick_side(3, 2) == .Red)
+                   left:  .Blue
+                   right: .Red
+  why:     the first thing anyone wants after a failure is what the value was. `expect(a == b)`, and `!=`, `<`, `<=`, `>`, `>=`, on numbers, strings, bools, enum cases with no values and Vector3s, keeps both sides and prints them on failure: a case as `.Blue`, a string in quotes, a Vector3 as `Vector3(2, 4, 6)`. Anything else prints the line and the expect's text. The comparison is kept apart from the optimizer's folding, so the report is the same at every level (hard limit 1, checked by cargo test). A test that stops with an error, such as a list's place past its end, names its Rivet line through the line map; what a failed test printed is shown under it.
+  undo:    easy: luau.rs Expect, runtime.rs TESTS

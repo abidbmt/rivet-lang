@@ -1,0 +1,8 @@
+use arena.{build_arena}
+use round.{run_rounds}
+
+build_arena()
+
+spawn {
+    await run_rounds()
+}

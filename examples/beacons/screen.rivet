@@ -1,0 +1,229 @@
+use rules.{Side, BEACON_MAX, MAX_LEVEL, price, side_name}
+use look.{RED, BLUE, GOLD, PANEL, GREY, GREEN, LIGHT, side_color}
+use fighter.{Fighter, buy, note, blaster_says}
+use orbs.{fire, dash, dash_ready}
+use round.{Stage, view, mine}
+
+client var shop_open = false
+
+client fn round_text() -> string {
+    match view.stage {
+        Waiting => "Waiting for players"
+        Starting => "The round starts in {view.seconds}"
+        Fighting => "{view.seconds // 60}:{if view.seconds % 60 < 10 { "0" } else { "" }}{view.seconds % 60}"
+        Over => if let side = view.winner { "{side_name(side)} wins!" } else { "A draw" }
+    }
+}
+
+client fn side_text() -> string {
+    if let side = mine {
+        "You are {side_name(side)}: break the other beacon"
+    } else {
+        "In the lobby"
+    }
+}
+
+client fn side_bg() -> Color3 {
+    if let side = mine { side_color(side) } else { GREY }
+}
+
+client fn health(side: Side) -> int {
+    match side {
+        Red => view.red
+        Blue => view.blue
+    }
+}
+
+client fn kills(side: Side) -> int {
+    match side {
+        Red => view.red_kills
+        Blue => view.blue_kills
+    }
+}
+
+-- One side's beacon as a bar, and its kills.
+client fn beacon_bar(side: Side, x: number) -> Frame {
+    Frame(Position: UDim2(x, 12, 0, 46), Size: UDim2(0.5, -24, 0, 30), BackgroundTransparency: 1) {
+        Frame(Size: UDim2(1, 0, 0, 14), BackgroundColor3: GREY) {
+            UICorner(CornerRadius: UDim(0, 7))
+            Frame(Size: UDim2(health(side) / BEACON_MAX, 0, 1, 0), BackgroundColor3: side_color(side)) {
+                UICorner(CornerRadius: UDim(0, 7))
+            }
+        }
+        TextLabel(
+            Text: "{side_name(side)}  {health(side)}    {kills(side)} kills",
+            Position: UDim2(0, 0, 0, 16),
+            Size: UDim2(1, 0, 0, 14),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        )
+    }
+}
+
+client fn next_text() -> string {
+    let level = Fighter.mine.level
+    if level >= MAX_LEVEL { "Best blaster" } else { "Blaster {level + 1}: {price(level + 1)}" }
+}
+
+client fn next_color() -> Color3 {
+    let level = Fighter.mine.level
+    if level < MAX_LEVEL and Fighter.mine.coins >= price(level + 1) { GREEN } else { GREY }
+}
+
+client {
+    let player = Players.LocalPlayer ?? return
+    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    ScreenGui(Name: "Beacons", ResetOnSpawn: false, Parent: gui) {
+        -- The round's clock, and each beacon's health.
+        Frame(Position: UDim2(0.5, -240, 0, 12), Size: UDim2(0, 480, 0, 84), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {
+            UICorner(CornerRadius: UDim(0, 10))
+            TextLabel(
+                Text: round_text(),
+                Position: UDim2(0, 12, 0, 6),
+                Size: UDim2(1, -24, 0, 34),
+                BackgroundTransparency: 1,
+                TextColor3: if let side = view.winner { side_color(side) } else { LIGHT },
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+            beacon_bar(.Red, 0)
+            beacon_bar(.Blue, 0.5)
+        }
+
+        -- Your side, under the clock.
+        TextLabel(
+            Text: side_text(),
+            Position: UDim2(0.5, -200, 0, 104),
+            Size: UDim2(0, 400, 0, 28),
+            BackgroundColor3: side_bg(),
+            TextColor3: LIGHT,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        -- Coins and wins, top left.
+        TextLabel(
+            Text: "{Fighter.mine.coins} coins    {Fighter.mine.wins} wins",
+            Position: UDim2(0, 16, 0, 16),
+            Size: UDim2(0, 300, 0, 32),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+
+        -- What you can do, bottom middle.
+        TextLabel(
+            Text: "Click: fire",
+            Position: UDim2(0.5, -230, 1, -84),
+            Size: UDim2(0, 220, 0, 56),
+            BackgroundColor3: side_bg(),
+            TextColor3: LIGHT,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+        }
+        TextLabel(
+            Text: if dash_ready { "Q: dash" } else { "Q: dash, charging" },
+            Position: UDim2(0.5, 10, 1, -84),
+            Size: UDim2(0, 220, 0, 56),
+            BackgroundColor3: if dash_ready { GOLD } else { GREY },
+            TextColor3: PANEL,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -260, 1, -132),
+            Size: UDim2(0, 520, 0, 36),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        )
+
+        -- The shop, opened with B or its button: one more level for the blaster.
+        let shop_button = TextButton(
+            Text: if shop_open { "Close (B)" } else { "Shop (B)" },
+            Position: UDim2(1, -152, 0, 16),
+            Size: UDim2(0, 136, 0, 40),
+            BackgroundColor3: GOLD,
+            TextColor3: PANEL,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+        on shop_button.Activated {
+            shop_open = not shop_open
+        }
+        Frame(
+            Visible: shop_open,
+            Position: UDim2(1, -336, 0, 68),
+            Size: UDim2(0, 320, 0, 72),
+            BackgroundColor3: PANEL,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+            TextLabel(
+                Text: "Blaster {Fighter.mine.level}",
+                Position: UDim2(0, 12, 0, 6),
+                Size: UDim2(1, -140, 0, 30),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                TextXAlignment: .Left,
+                Font: .BuilderSansBold,
+            )
+            TextLabel(
+                Text: blaster_says(Fighter.mine.level),
+                Position: UDim2(0, 12, 0, 40),
+                Size: UDim2(1, -140, 0, 22),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+                TextXAlignment: .Left,
+            )
+            let raise = TextButton(
+                Text: next_text(),
+                Position: UDim2(1, -124, 0.5, -22),
+                Size: UDim2(0, 112, 0, 44),
+                BackgroundColor3: next_color(),
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            ) {
+                UICorner(CornerRadius: UDim(0, 6))
+            }
+            on raise.Activated {
+                buy()
+            }
+        }
+    }
+
+    let mouse = player.GetMouse() ?? return
+    on mouse.Button1Down {
+        if mine != nil {
+            fire(mouse.Hit.Position)
+        }
+    }
+    on UserInputService.InputBegan |input, typing| {
+        if typing {
+            return
+        }
+        if input.KeyCode == .Q {
+            dash()
+        } else if input.KeyCode == .B {
+            shop_open = not shop_open
+        }
+    }
+}

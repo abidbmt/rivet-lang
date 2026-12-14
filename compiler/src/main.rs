@@ -14,12 +14,14 @@ usage:
                                     (Rojo stands in); with a template, the place is it with
                                     Rivet's scripts put in (Lune stands in)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
+  rivet test <project|file.rivet> [-O0|-O1]
+                                    run the program's tests off Roblox, each on its own
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
 
-The level is -O1 unless given. `rivet run` finds Luau through $RIVET_LUAU,
+The level is -O1 unless given. `rivet run` and `rivet test` find Luau through $RIVET_LUAU,
 which `eval \"$(sh tools/build-luau.sh)\"` sets.";
 
 fn main() -> ExitCode {
@@ -41,6 +43,7 @@ fn main() -> ExitCode {
                 .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
         }
         ["run", file] => return run(Path::new(file), level),
+        ["test", path] => return test(Path::new(path), level),
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
                 .map(|s| {
@@ -130,6 +133,40 @@ fn run(path: &Path, level: Level) -> ExitCode {
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
             eprint!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Compiles a program's tests and runs each off Roblox, printing how each
+/// went. Fails when one fails, or when there are none.
+fn test(path: &Path, level: Level) -> ExitCode {
+    let file = if path.is_dir() {
+        rivet::project::load(path)
+    } else {
+        read(path)
+    };
+    let out = file.and_then(|f| {
+        let module = rivet::compile_tests(&f, level)
+            .map_err(|d| rivet::diag::render_all(&d, &f))?
+            .ok_or_else(|| {
+                format!(
+                    "{} has no tests: write one as `test(\"what it checks\") {{ ... }}`",
+                    path.display()
+                )
+            })?;
+        let outcomes = rivet::tests::run(&module, &luau_binary())?;
+        print!("{}", rivet::tests::report(&outcomes));
+        Ok(outcomes.iter().all(|o| o.passed))
+    });
+    match out {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
             ExitCode::FAILURE
         }
     }

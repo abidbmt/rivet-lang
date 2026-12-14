@@ -21,6 +21,7 @@ pub mod source;
 pub mod standin;
 pub mod storage;
 pub mod syntax;
+pub mod tests;
 pub mod typed;
 pub mod types;
 pub mod waits;
@@ -44,8 +45,7 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let program = check::check(&tree, &file.parts)?;
+    let program = checked(file)?;
     let program = optimize::optimize(program, level);
     // Where values live: one list per field, enum values in their struct's
     // fields. `-O0` keeps a table each, so the tests compare the two.
@@ -71,4 +71,42 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
         )
     });
     Ok(Sides { server, client })
+}
+
+/// The typed program, with its tests checked to run off Roblox.
+fn checked(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
+    let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
+    let program = check::check(&tree, &file.parts)?;
+    let (_, diags) = tests::reach(&program, file);
+    if diags.is_empty() {
+        Ok(program)
+    } else {
+        Err(diags)
+    }
+}
+
+/// The module `rivet test` runs on Luau's own runtime: the program's tests
+/// and what they reach. `None` when the program has no tests.
+pub fn compile_tests(
+    file: &SourceFile,
+    level: Level,
+) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
+    let program = checked(file)?;
+    if !program.fns.iter().any(|f| f.test.is_some()) {
+        return Ok(None);
+    }
+    let program = optimize::optimize(program, level);
+    let storage = match level {
+        Level::O0 => storage::Storage::default(),
+        Level::O1 => storage::storage(&program),
+    };
+    let (reach, _) = tests::reach(&program, file);
+    let header = format!(
+        "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
+        file.name,
+        level.name()
+    );
+    Ok(Some(luau::write_tests(
+        &program, &storage, file, &header, &reach,
+    )))
 }
