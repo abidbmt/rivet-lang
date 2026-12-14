@@ -162,6 +162,17 @@ for (who, points) in [("Ana", 3), ("Bo", 5)] {
 }
 ```
 
+A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
+
+```rivet
+fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+    "{label}: {count} at {radius}"
+}
+let ring = spread(8)
+let wide = spread(8, radius: 20)
+let stars = spread(8, label: "star")
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included.
@@ -949,13 +960,7 @@ let next = queue.pop() ?? break
 
 ### Functions
 
-A function value's parameters have no defaults; a named `fn`'s can.
-
 ```rivet
-fn spread(count: int, radius: number = 10) -> [Vector3] {
-    (1..count).map(|i| Vector3(i * radius, 0, 0))
-}
-let ring = spread(8, radius: 20)
 let double = |x: int| x * 2
 let shout = |text: string| -> string { text.upper() + "!" }
 fn first[T](items: [T]) -> T? {

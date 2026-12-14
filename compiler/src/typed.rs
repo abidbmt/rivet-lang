@@ -208,6 +208,9 @@ pub struct Function {
     /// `Ty::Param`. Luau has one function for every type put in their place.
     pub generics: Vec<TypeId>,
     pub params: Vec<LocalId>,
+    /// Each parameter's default, `radius: number = 10`, worked out where it
+    /// is called; empty when none has one.
+    pub defaults: Vec<Option<TExprId>>,
     pub ret: TypeId,
     pub body: Block,
     pub span: Span,

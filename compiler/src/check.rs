@@ -312,6 +312,13 @@ fn sym_of(b: Binding) -> Sym {
     }
 }
 
+/// A value of a call, in its parameter's place: written, or the default.
+#[derive(Debug, Clone, Copy)]
+enum Slot {
+    Given(ExprId),
+    Default(TExprId),
+}
+
 impl<'a> Checker<'a> {
     /// The top level runs line by line, so a line there can use only the
     /// functions declared above it, and the functions those use.
@@ -830,7 +837,7 @@ impl<'a> Checker<'a> {
             )
             .help(format!("write `use {name}` at the top of this file"));
         } else if self.in_defaults && a_let {
-            d = d.help("a field's default is worked out before any `let`: write the value itself");
+            d = d.help("a default is worked out before any `let`: write the value itself");
         } else if let Some(m) = elsewhere {
             let module = &self.parts[m].module;
             d = d.help(if self.declared[m][name].1 {
@@ -1912,13 +1919,11 @@ impl<'a> Checker<'a> {
         self.type_params = self.named_params(&sparams);
         let me = self.p.types.add(Ty::Struct(sid, sparams.clone()));
         let mut params = Vec::new();
+        let mut defaults = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
             if p.is_self && i > 0 {
                 self.error(p.name.span, "`self` is a method's first value");
                 continue;
-            }
-            if p.default.is_some() {
-                self.planned(p.name.span, "a parameter's default value");
             }
             let ty = if i == 0 && has_self {
                 if let Some(t) = p.ty {
@@ -1941,6 +1946,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             };
+            defaults.push(self.param_default(p, ty));
             let id = self.p.locals.len() as LocalId;
             self.p.locals.push(Local {
                 name: p.name.text.clone(),
@@ -1959,6 +1965,7 @@ impl<'a> Checker<'a> {
             name: format!("{sname}.{}", f.name.text),
             generics: sparams,
             params,
+            defaults,
             ret,
             body: Block::default(),
             span: f.name.span,
@@ -1973,6 +1980,16 @@ impl<'a> Checker<'a> {
         self.p.structs[sid as usize]
             .methods
             .push((f.name.text.clone(), fid));
+    }
+
+    /// A parameter's default, `radius: number = 10`: worked out before any
+    /// `let`, as a field's is, and anew at each call that leaves it out.
+    fn param_default(&mut self, p: &tree::Param, ty: TypeId) -> Option<TExprId> {
+        let d = p.default?;
+        self.in_defaults = true;
+        let v = self.expr_to(d, ty);
+        self.in_defaults = false;
+        Some(v)
     }
 
     /// A function's parameters and result, before its body is checked.
@@ -1992,13 +2009,14 @@ impl<'a> Checker<'a> {
             );
         }
         let mut params = Vec::new();
+        let mut defaults = Vec::new();
         for p in &f.params {
             if p.is_self {
                 self.planned(p.name.span, "`self`");
                 return None;
             }
-            if p.default.is_some() {
-                self.planned(p.name.span, "a parameter's default value");
+            if p.default.is_some() && remote != Remote::No {
+                self.planned(p.name.span, "a default value for a remote's parameter");
             }
             let ty = match p.ty {
                 Some(t) => self.ty(t),
@@ -2020,6 +2038,12 @@ impl<'a> Checker<'a> {
                 made: Made::No,
             });
             params.push(id);
+            if remote == Remote::No {
+                defaults.push(self.param_default(p, ty));
+            }
+        }
+        if defaults.iter().all(Option::is_none) {
+            defaults.clear();
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
         self.type_params.clear();
@@ -2033,6 +2057,7 @@ impl<'a> Checker<'a> {
             name: f.name.text.clone(),
             generics,
             params,
+            defaults,
             ret,
             body: Block::default(),
             span: f.name.span,
@@ -3551,6 +3576,7 @@ impl<'a> Checker<'a> {
             name: "test".to_string(),
             generics: Vec::new(),
             params: Vec::new(),
+            defaults: Vec::new(),
             ret: UNIT,
             body: Block::default(),
             span,
@@ -5893,9 +5919,8 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Name(name) = &c.kind
             && let Some(Binding::Fn(f)) = self.lookup(name)
-            && !self.p.fns[f as usize].generics.is_empty()
         {
-            return self.generic_call(f, callee, args, hint, span);
+            return self.fn_call(f, None, c.span, args, hint, span);
         }
         let f = self.expr(callee, None);
         let fty = self.p.expr(f).ty;
@@ -5911,6 +5936,159 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The values of a call of function `f`, in the order of its parameters
+    /// after the first `skip`: each given, in order or by its name, or the
+    /// parameter's default. Named values follow the order the function
+    /// names them, so they run in the order written. None after an error.
+    fn arrange(&mut self, f: FnId, skip: usize, args: &[Arg], span: Span) -> Option<Vec<Slot>> {
+        let func = &self.p.fns[f as usize];
+        let fname = func.name.clone();
+        let names: Vec<String> = func.params[skip..]
+            .iter()
+            .map(|&l| self.p.locals[l as usize].name.clone())
+            .collect();
+        let defaults: Vec<Option<TExprId>> = (skip..func.params.len())
+            .map(|i| func.defaults.get(i).copied().flatten())
+            .collect();
+        let mut slots: Vec<Option<Slot>> = vec![None; names.len()];
+        let mut next = 0;
+        let mut named = false;
+        let mut ok = true;
+        for a in args {
+            match &a.name {
+                None if named => {
+                    let at = self.tree.expr(a.value).span;
+                    self.diags.push(
+                        Diagnostic::new(at, "a value after a named one is named too")
+                            .help("values without names come first, in order"),
+                    );
+                    ok = false;
+                }
+                None if next >= names.len() => {
+                    ok = false;
+                    next += 1;
+                }
+                None => {
+                    slots[next] = Some(Slot::Given(a.value));
+                    next += 1;
+                }
+                Some(n) => {
+                    named = true;
+                    let Some(j) = names.iter().position(|m| *m == n.text) else {
+                        let near = Self::nearest(&n.text, names.iter().map(String::as_str));
+                        let mut d = Diagnostic::new(
+                            n.span,
+                            format!("`{fname}` has no value named `{}`", n.text),
+                        );
+                        if let Some(near) = near {
+                            d = d.help(format!("did you mean `{near}`?"));
+                        }
+                        self.diags.push(d);
+                        ok = false;
+                        continue;
+                    };
+                    if slots[j].is_some() {
+                        self.error(n.span, format!("`{}` is given twice", n.text));
+                        ok = false;
+                    } else if j < next {
+                        let after = &names[next - 1];
+                        let msg = format!(
+                            "`{}` goes before `{after}`: named values come in the order `{fname}` names them",
+                            n.text
+                        );
+                        self.error(n.span, msg);
+                        ok = false;
+                    } else {
+                        slots[j] = Some(Slot::Given(a.value));
+                        next = j + 1;
+                    }
+                }
+            }
+        }
+        let given = args.iter().filter(|a| a.name.is_none()).count();
+        if given > names.len() && !named {
+            let n = names.len();
+            let msg = format!(
+                "`{fname}` takes {n} value{}, and is given {given}",
+                if n == 1 { "" } else { "s" }
+            );
+            self.error(span, msg);
+            ok = false;
+        }
+        let mut missing = Vec::new();
+        for (i, s) in slots.iter_mut().enumerate() {
+            if s.is_none() {
+                match defaults[i] {
+                    Some(d) => *s = Some(Slot::Default(d)),
+                    None => missing.push(format!("`{}`", names[i])),
+                }
+            }
+        }
+        if !missing.is_empty() && ok {
+            let msg = if named || defaults.iter().any(Option::is_some) {
+                format!("`{fname}` needs {}", missing.join(", "))
+            } else {
+                let n = names.len();
+                format!(
+                    "`{fname}` takes {n} value{}, and is given {given}",
+                    if n == 1 { "" } else { "s" }
+                )
+            };
+            self.error(span, msg);
+            ok = false;
+        }
+        if !ok {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return None;
+        }
+        Some(slots.into_iter().map(Option::unwrap).collect())
+    }
+
+    /// A call of a named function, given in order, by name or left to its
+    /// defaults; with `recv`, a method, its struct first.
+    fn fn_call(
+        &mut self,
+        f: FnId,
+        recv: Option<TExprId>,
+        callee_span: Span,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        let skip = usize::from(recv.is_some());
+        let Some(slots) = self.arrange(f, skip, args, span) else {
+            return self.err_expr(span);
+        };
+        let func = &self.p.fns[f as usize];
+        if recv.is_none() && !func.generics.is_empty() {
+            return self.generic_call(f, callee_span, &slots, hint, span);
+        }
+        let ret = func.ret;
+        let mut params: Vec<TypeId> = func
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        let mut ret = ret;
+        if let Some(o) = recv {
+            let oty = self.p.expr(o).ty;
+            params = params.iter().map(|&t| self.of_args(oty, t)).collect();
+            ret = self.of_args(oty, ret);
+        }
+        let mut values: Vec<TExprId> = recv.into_iter().collect();
+        for (slot, &want) in slots.iter().zip(&params[skip..]) {
+            values.push(match *slot {
+                Slot::Given(e) => self.expr_to(e, want),
+                Slot::Default(d) => d,
+            });
+        }
+        let fty = self.p.types.add(Ty::Fn(params, ret));
+        let fe = self.p.add(TExprKind::Fn(f), fty, callee_span);
+        self.p.add(TExprKind::Call(fe, values), ret, span)
+    }
+
     /// A call of a function value: a local, or a field that holds one.
     fn call_value(
         &mut self,
@@ -5922,7 +6100,10 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-            self.planned(a.span, "a named value in a call to a Rivet function");
+            self.error(
+                a.span,
+                "a function value's values have no names: give them in order",
+            );
         }
         if args.len() != params.len() {
             let msg = format!(
@@ -5971,23 +6152,7 @@ impl<'a> Checker<'a> {
                 }
                 return self.err_expr(span);
             }
-            let fret = func.ret;
-            let fparams: Vec<TypeId> = func
-                .params
-                .iter()
-                .map(|&l| self.p.locals[l as usize].ty)
-                .collect();
-            let params: Vec<TypeId> = fparams.iter().map(|&t| self.of_args(oty, t)).collect();
-            let ret = self.of_args(oty, fret);
-            let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
-            let fe = self.p.add(TExprKind::Fn(fid), fty, name.span);
-            let what = format!("`{}`", name.text);
-            let call = self.call_value(fe, &params[1..], ret, args, &what, span);
-            // The struct goes first.
-            if let TExprKind::Call(_, given) = &mut self.p.exprs[call as usize].kind {
-                given.insert(0, o);
-            }
-            return call;
+            return self.fn_call(fid, Some(o), name.span, args, None, span);
         }
         if let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) {
             let fty = self.of_args(oty, fty);
@@ -6078,21 +6243,8 @@ impl<'a> Checker<'a> {
             }
             return self.err_expr(span);
         }
-        if !func.generics.is_empty() {
-            return self.generic_call(fid, callee, args, hint, span);
-        }
-        let (ret, params): (TypeId, Vec<TypeId>) = (
-            func.ret,
-            func.params
-                .iter()
-                .map(|&l| self.p.locals[l as usize].ty)
-                .collect(),
-        );
-        let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
-        let fe = self.p.add(TExprKind::Fn(fid), fty, cspan);
-        let what = format!("`{sname}.{}`", name.text);
-        self.call_value(fe, &params, ret, args, &what, span)
+        self.fn_call(fid, None, cspan, args, hint, span)
     }
 
     /// Whether a `math` function gives a whole number here: `math.round`
@@ -6115,14 +6267,11 @@ impl<'a> Checker<'a> {
     fn generic_call(
         &mut self,
         f: FnId,
-        callee: ExprId,
-        args: &[Arg],
+        callee_span: Span,
+        slots: &[Slot],
         hint: Option<TypeId>,
         span: Span,
     ) -> TExprId {
-        if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-            self.planned(a.span, "a named value in a call to a Rivet function");
-        }
         let func = &self.p.fns[f as usize];
         let (fname, generics, ret) = (func.name.clone(), func.generics.clone(), func.ret);
         let params: Vec<TypeId> = func
@@ -6130,48 +6279,52 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
-        if args.len() != params.len() {
-            let msg = format!(
-                "`{fname}` takes {} value{}, and is given {}",
-                params.len(),
-                if params.len() == 1 { "" } else { "s" },
-                args.len()
-            );
-            self.error(span, msg);
-        }
         let mut found: HashMap<TypeId, TypeId> = HashMap::new();
-        let mut values: Vec<Option<TExprId>> = vec![None; args.len()];
-        let mut told = vec![false; args.len()];
+        let mut values: Vec<Option<TExprId>> = vec![None; slots.len()];
+        // A default is the parameter's own type, checked where it is written.
+        let mut told: Vec<bool> = slots
+            .iter()
+            .map(|s| matches!(s, Slot::Default(_)))
+            .collect();
         let closure =
-            |this: &Self, a: &Arg| matches!(this.tree.expr(a.value).kind, ExprKind::Closure { .. });
+            |this: &Self, e: ExprId| matches!(this.tree.expr(e).kind, ExprKind::Closure { .. });
         // Values first, then calls of generic functions, which may need to
-        // know their type, then function values, so `|c| c.weight` knows `c`.
-        let rank = |this: &Self, a: &Arg| match &this.tree.expr(a.value).kind {
-            ExprKind::Closure { .. } => 2,
-            ExprKind::Call(c, _) => match &this.tree.expr(*c).kind {
-                ExprKind::Name(n) => match this.lookup(n) {
-                    Some(Binding::Fn(g)) if !this.p.fns[g as usize].generics.is_empty() => 1,
+        // know their type, then function values, so `|c| c.weight` knows `c`,
+        // and empty lists and maps, which say nothing of theirs.
+        let rank = |this: &Self, s: &Slot| match s {
+            Slot::Default(_) => 3,
+            Slot::Given(e) => match &this.tree.expr(*e).kind {
+                ExprKind::Closure { .. } => 2,
+                ExprKind::List(items) if items.is_empty() => 2,
+                ExprKind::Map(entries) if entries.is_empty() => 2,
+                ExprKind::Call(c, _) => match &this.tree.expr(*c).kind {
+                    ExprKind::Name(n) => match this.lookup(n) {
+                        Some(Binding::Fn(g)) if !this.p.fns[g as usize].generics.is_empty() => 1,
+                        _ => 0,
+                    },
                     _ => 0,
                 },
                 _ => 0,
             },
-            _ => 0,
         };
-        let mut order: Vec<usize> = (0..args.len()).collect();
-        order.sort_by_key(|&i| rank(self, &args[i]));
+        let mut order: Vec<usize> = (0..slots.len()).collect();
+        order.sort_by_key(|&i| rank(self, &slots[i]));
         for i in order {
-            let a = &args[i];
-            let Some(&want) = params.get(i) else {
-                values[i] = Some(self.expr(a.value, None));
-                continue;
+            let a = match slots[i] {
+                Slot::Given(e) => e,
+                Slot::Default(d) => {
+                    values[i] = Some(d);
+                    continue;
+                }
             };
+            let want = params[i];
             let known = self.p.types.subst(want, &found);
             let hint = if self.p.types.has_param(known) && !closure(self, a) {
                 None
             } else {
                 Some(known)
             };
-            let v = self.expr(a.value, hint);
+            let v = self.expr(a, hint);
             let have = self.p.expr(v).ty;
             if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
                 let s = self.p.expr(v).span;
@@ -6223,8 +6376,7 @@ impl<'a> Checker<'a> {
             ERROR
         };
         let fty = self.p.types.add(Ty::Fn(param_tys, ret));
-        let cspan = self.tree.expr(callee).span;
-        let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
+        let fe = self.p.add(TExprKind::Fn(f), fty, callee_span);
         self.p.add(TExprKind::Call(fe, out), ret, span)
     }
 

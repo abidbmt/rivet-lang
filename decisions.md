@@ -1594,3 +1594,16 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            for (who, points) in [("Ana", 3), ("Bo", 5)] { }
   why:     several values given back are 5.0 per 1,000 lines of Luau, and as many taken from one call (research/forms/README.md); throttle meets them in a Result, and 21 Roblox functions give two or three (`GetBoundingBox`, `ToOrientation`, `string.find`). A call that gives a tuple gives Luau's several values, so `let (a, b) = f()` makes no table, as Luau by hand; a tuple held whole, put in a list or a Result, or read from a call in any other place is a table `{a, b}`, which `{f()}` makes from a call. The checker writes `let (a, b) = e` as the tuple in a name and a `let` for each part, so every pass sees plain `let`s, and the writer puts them back on one line when nothing else reads the tuple. Because the convention is the call's, a type parameter can't stand for a tuple (a generic body can't know to take several values), and research/forms' "`Signal[T]` with a tuple `T`" is not taken: a struct names what it holds. Tuples are told apart by their values, so `==` on them is an error, and a tuple can't be saved or sent in a remote yet. Not built: `t.0`, a tuple pattern of literals in `match`, an `if` on an arm that takes a tuple apart.
   undo:    medium: check.rs let_parts, take_apart, tuple_in_pattern; luau.rs is_many, spread, parts_let
+
+2026-12-14  A parameter's default, and values named in a call: `spread(8, radius: 20)`
+  before:  fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool?) {
+               let quiet = quiet ?? false                    -- Luau by hand: quiet = quiet or false
+           }
+           teleport(ore, code, tycoon, nil)
+           teleport(ore, code, tycoon, true)                -- which value is `true`?
+  after:   fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool = false) { }
+           teleport(ore, code, tycoon)                      -- Luau: teleport(ore, code, tycoon, false)
+           teleport(ore, code, tycoon, quiet: true)         -- Luau: teleport(ore, code, tycoon, true)
+           coin.paid(times: 4)                              -- a method's too: Coin_paid(coin, 0, 4)
+  why:     `x = x or v` at the top of a function is 0.9 per 1,000 lines of Luau, in 47% of projects (research/forms/counts.md), and wrong when `false` is given; physics.rivet met both forms. The caller writes the default in, so the function takes every value and Luau sees a plain call with nothing to test, and a default is worked out at each call, so `[]` is a new list every time (Python's shared default list can't happen). Because it is written where the call is, a default can't read a `let`, the rule a field's default already keeps. Values without names come first; named values follow in the order the function names them, as Swift does, so they run as written and a reader finds each where the function has it. A remote's parameters have no defaults yet (the client and server would both have to write it), and a function value's values have no names, since its type has none. Generic calls now learn `T` from every other value before an empty `[]` or `{}`, so `first([], fallback: "none")` knows the list.
+  undo:    easy: check.rs param_default, arrange, fn_call; typed.rs Function.defaults
