@@ -55,9 +55,33 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     let mk: BTreeSet<ShowKey> = held.iter().flat_map(|(_, k)| k.iter().cloned()).collect();
     let mk = &mk;
 
-    // What each function changes and reads, through what it calls.
-    let mut fn_writes: Vec<Touch> = p.fns.iter().map(|f| writes_block(p, mk, &f.body)).collect();
-    let mut fn_reads: Vec<Touch> = p.fns.iter().map(|f| reads_block(p, mk, &f.body)).collect();
+    // What each function changes and reads, through what it calls. A
+    // function's own names are new on each call, so a caller follows none of
+    // them: only the top level's names, and what `.mine` holds.
+    let top: HashSet<LocalId> = p
+        .body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Let { local, .. } => Some(*local),
+            _ => None,
+        })
+        .collect();
+    let outside = |mut t: Touch| {
+        t.keys
+            .retain(|k| !matches!(k, ShowKey::Local(l) if !top.contains(l)));
+        t
+    };
+    let mut fn_writes: Vec<Touch> = p
+        .fns
+        .iter()
+        .map(|f| outside(writes_block(p, mk, &f.body)))
+        .collect();
+    let mut fn_reads: Vec<Touch> = p
+        .fns
+        .iter()
+        .map(|f| outside(reads_block(p, mk, &f.body)))
+        .collect();
     loop {
         let mut changed = false;
         for f in 0..p.fns.len() {
@@ -84,8 +108,8 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
 
     // Everything any code changes; a mirrored struct is changed by the server.
     let mut written: BTreeSet<ShowKey> = writes_block(p, mk, &p.body).keys;
-    for t in &fn_writes {
-        written.extend(t.keys.iter().cloned());
+    for f in &p.fns {
+        written.extend(writes_block(p, mk, &f.body).keys);
     }
     for (_, keys) in &held {
         written.extend(keys.iter().cloned());

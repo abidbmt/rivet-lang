@@ -609,6 +609,13 @@ end, {
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_dirty)
 local GOLD = Color3.fromRGB(240, 200, 60)
+local function stars(n)
+	local s = ""
+	for _ = 1, n do
+		s ..= "*"
+	end
+	return s
+end
 local round = 1
 local names = {}
 local open = true
@@ -625,31 +632,40 @@ do
 		_1.Size = UDim2.new(1, 0, 1, 0)
 		_1.Parent = sign
 	end
-	local function _3()
+	do
+		local _3 = Instance.new("TextLabel")
+		_3.Name = "Stars"
+		local function _4()
+			return stars(round)
+		end
+		rivet_follow(_3, "Text", _4, rivet_shows[1])
+		_3.Parent = sign
+	end
+	local function _5()
 		if open then
 			do
-				local _4 = Instance.new("TextLabel")
-				_4.Name = "Count"
-				local function _5()
+				local _6 = Instance.new("TextLabel")
+				_6.Name = "Count"
+				local function _7()
 					return `{#names} names`
 				end
-				rivet_follow(_4, "Text", _5, rivet_shows[2])
-				_4.Parent = sign
+				rivet_follow(_6, "Text", _7, rivet_shows[2])
+				_6.Parent = sign
 			end
-			local function _6()
+			local function _8()
 				for _, name in names do
 					do
-						local _7 = Instance.new("StringValue")
-						_7.Name = name
-						_7.Value = `{name}!`
-						_7.Parent = sign
+						local _9 = Instance.new("StringValue")
+						_9.Name = name
+						_9.Value = `{name}!`
+						_9.Parent = sign
 					end
 				end
 			end
-			rivet_remake(sign, _6, rivet_shows[2])
+			rivet_remake(sign, _8, rivet_shows[2])
 		end
 	end
-	rivet_remake(sign, _3, rivet_shows[3])
+	rivet_remake(sign, _5, rivet_shows[3])
 end
 sign.Parent = workspace
 round += 1

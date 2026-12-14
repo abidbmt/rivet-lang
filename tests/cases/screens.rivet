@@ -15,12 +15,22 @@ saved struct Progress {
 
 let GOLD = Color3.fromRGB(240, 200, 60)
 
+-- A function's own names are new on each call: what calls it follows none of them.
+fn stars(n: int) -> string {
+    var s = ""
+    for _ in 1..n {
+        s += "*"
+    }
+    s
+}
+
 -- A server's own screen follows a server var, and its lists.
 var round = 1
 var names: [string] = []
 var open = true
 let sign = SurfaceGui(Name: "Sign", Parent: workspace) {
     TextLabel(Name: "Round", Text: "Round {round}", Size: UDim2(1, 0, 1, 0))
+    TextLabel(Name: "Stars", Text: stars(round))
     if open {
         TextLabel(Name: "Count", Text: "{names.len()} names")
         for name in names {

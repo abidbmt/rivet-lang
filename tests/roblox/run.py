@@ -4,6 +4,7 @@
     python3 tests/roblox/run.py saving    # saved structs: loads, saves, locks, old names
     python3 tests/roblox/run.py garden    # game 5 played by a test player
     python3 tests/roblox/run.py screens   # screens that follow, on a server
+    python3 tests/roblox/run.py workshop  # game 6 played by a test player, with its screen
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -23,6 +24,7 @@ CHECKS = {
     "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two"]),
     "garden": ("examples/garden/main.rivet", "Garden", ["one"]),
     "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
+    "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""

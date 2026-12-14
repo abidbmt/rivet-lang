@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 5 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 6 are written in these forms.
 
 ### Lines
 
@@ -339,7 +339,7 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Garden.of(player)` gives it once loaded.
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
@@ -361,6 +361,56 @@ on Garden.loaded |player, garden| {
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
+}
+```
+
+### Screens
+
+An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
+
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs and maps keyed by strings or enums.
+
+```rivet
+var round = 1
+SurfaceGui(Name: "Round", Parent: workspace) {
+    TextLabel(Text: "Round {round}")
+}
+round += 1
+
+client var picked = Tool.Sword
+client var names: [string] = []
+client remote fn show_names(list: [string]) {
+    names = list
+}
+client fn name_row(name: string) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 30)) {
+        TextLabel(Text: name)
+    }
+}
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{Garden.mine.coins} coins")
+        let bow = TextButton(Text: "Bow", Visible: picked != .Bow) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+        on bow.Activated {
+            picked = .Bow
+        }
+        Frame(Visible: names.len() > 0) {
+            UIListLayout()
+            for name in names {
+                name_row(name)
+            }
+        }
+        if names.len() == 0 {
+            TextLabel(Text: "Nobody yet")
+        }
+    }
+}
+on Players.PlayerAdded |player| {
+    show_names(player, ["Ana", "Bo"])
 }
 ```
 
@@ -524,8 +574,6 @@ defer {
 }
 ```
 
-Remotes that answer, and state a screen follows:
-
 A remote can give back a value:
 
 ```rivet
@@ -533,7 +581,6 @@ A remote can give back a value:
 server remote fn buy(player: Player, item: Item, count: int) -> bool {
     true
 }
-client let coins_shown = State(0)
 ```
 
 A saved field whose type changed, read through a function from its old value; entities and tags:
@@ -552,14 +599,6 @@ for enemy in Enemy {
 }
 tag struct Spinner: BasePart {
     speed: number = 90
-}
-```
-
-Screens, whose children are a passed block:
-
-```rivet
-ScreenGui(Name: "Coins", Parent: Players.LocalPlayer.PlayerGui) {
-    TextLabel(Text: "Coins: {coins_shown}", Size: UDim2(0, 200, 0, 50))
 }
 ```
 

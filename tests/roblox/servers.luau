@@ -70,7 +70,7 @@ local function server()
 	function s.player(id, name)
 		local root = RealInstance.new("Folder")
 		root.Name = name
-		local p = { UserId = id, Name = name, Parent = nil, Character = nil, root = root }
+		local p = { UserId = id, Name = name, DisplayName = name, Parent = nil, Character = nil, root = root }
 		function p.FindFirstChild(_, n)
 			return root:FindFirstChild(n)
 		end
