@@ -9,6 +9,8 @@
 //!   module at -O1, which must compile in `luau-compile` at every level.
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
 //!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
+//!   One that needs only a clock, `task` and Instances to destroy can have an
+//!   `x.out` too: it runs on `tests/stand-in.luau`, Roblox's stand-in.
 //!
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
@@ -137,7 +139,8 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         }
         None => None,
     };
-    if luau.roblox {
+    let stand_in = luau.roblox && path.with_extension("out").exists();
+    if luau.roblox && !stand_in {
         compiles(&script, &luau.text, "Luau")?;
         return Ok(Outcome {
             printed: None,
@@ -145,7 +148,25 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             client,
         });
     }
-    let run = Command::new(luau_binary()).arg(&script).output().unwrap();
+    let run = if stand_in {
+        // The program is the function `program`, on the lines it has alone,
+        // so the line map holds; the stand-in after it runs it at -O2, as
+        // the program's first line asks.
+        let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
+        let around = std::fs::read_to_string(repo().join("tests/stand-in.luau")).unwrap();
+        std::fs::write(
+            &script,
+            format!("local function program()\n{rest}end\n{around}"),
+        )
+        .unwrap();
+        Command::new(luau_binary())
+            .arg("-O2")
+            .arg(&script)
+            .output()
+            .unwrap()
+    } else {
+        Command::new(luau_binary()).arg(&script).output().unwrap()
+    };
     let chunk = script.to_string_lossy();
     let mut printed = luau
         .map

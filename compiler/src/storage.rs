@@ -192,10 +192,12 @@ fn each_ref(p: &Program, b: &Block, later: bool, f: &mut dyn FnMut(TExprId, bool
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 each_ref(p, body, later, f)
             }
+            // A `defer` runs at its block's end, not where it is written.
             TStmt::On { body, .. }
             | TStmt::After { body, .. }
             | TStmt::Spawn { body, .. }
-            | TStmt::Client { body, .. } => each_ref(p, body, true, f),
+            | TStmt::Client { body, .. }
+            | TStmt::Defer { body, .. } => each_ref(p, body, true, f),
             TStmt::Fn { f: id, .. } => each_ref(p, &p.fns[*id as usize].body, true, f),
             TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }

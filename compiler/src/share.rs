@@ -297,6 +297,16 @@ impl Scan<'_> {
                     self.live = false;
                 }
             }
+            // A `defer` runs when its block ends, which is after every line
+            // the walk reaches in that block: its reads are its own, and
+            // what it changes ends the key here already.
+            TStmt::Defer { .. } => {
+                self.acted = true;
+                let eff = self.a.stmt(self.p, s);
+                if self.k.killed_by(&eff) {
+                    self.live = false;
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => {}
         }
     }
@@ -592,9 +602,10 @@ impl Sharer {
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(p, body)
             }
-            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Spawn { body, .. } => {
-                self.function(p, body)
-            }
+            TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
+            | TStmt::Defer { body, .. } => self.function(p, body),
             TStmt::Client { body, .. } => self.block(p, body),
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }

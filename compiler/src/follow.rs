@@ -604,7 +604,8 @@ fn stmt_blocks(s: &TStmt) -> Vec<&Block> {
         | TStmt::On { body, .. }
         | TStmt::After { body, .. }
         | TStmt::Spawn { body, .. }
-        | TStmt::Client { body, .. } => vec![body],
+        | TStmt::Client { body, .. }
+        | TStmt::Defer { body, .. } => vec![body],
         TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {
             vec![]
         }
@@ -950,7 +951,8 @@ impl Mark<'_> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => self.block(p, body),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => self.block(p, body),
                 _ => {}
             }
             let (keys, target, span) = match &s {

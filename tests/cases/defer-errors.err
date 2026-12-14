@@ -1,0 +1,35 @@
+defer-errors.rivet:3:9: error: a `defer` can't wait: it may run as `until` ends its thread, and that cleanup can't be held up
+  3 |         await task.wait(1)
+    |         ^^^^^^^^^^^^^^^^^^
+   help: wait before the `defer`, or start a `spawn { }` in it for what has to wait
+defer-errors.rivet:11:17: error: `break` can't leave a `defer`: it runs every line, so all of it cleans up
+  11 |                 break
+     |                 ^^^^^
+    help: put the lines to skip inside an `if`
+defer-errors.rivet:13:13: error: `continue` can't leave a `defer`: it runs every line, so all of it cleans up
+  13 |             continue
+     |             ^^^^^^^^
+    help: put the lines to skip inside an `if`
+defer-errors.rivet:17:9: error: `return` can't leave a `defer`: it runs every line, so all of it cleans up
+  17 |         return 3
+     |         ^^^^^^^^
+    help: put the lines to skip inside an `if`
+defer-errors.rivet:24:17: error: `try` can't leave a `defer`: it runs every line, so all of it cleans up
+  24 |         let n = try Ok(3)
+     |                 ^^^^^^^^^
+    help: `match` the Result here, or work it out before the `defer`
+defer-errors.rivet:29:1: error: a `defer` here runs as soon as the file's top level has run, while the game goes on
+  29 | defer {
+     | ^^^^^^^
+    help: put it in the block whose end it cleans up after: a function, a handler, a timer or a `spawn` block
+defer-errors.rivet:34:5: error: a `defer` here runs as soon as a `client` block has run, while the game goes on
+  34 |     defer {
+     |     ^^^^^^^
+    help: put it in the block whose end it cleans up after: a function, a handler, a timer or a `spawn` block
+defer-errors.rivet:40:5: error: a `defer` goes among lines that run, not an Instance's children
+  40 |     defer {
+     |     ^^^^^^^
+    help: put it in the function or handler that makes the Instance
+defer-errors.rivet:46:5: error: `defer` gives its block no values
+  46 |     defer |x| {
+     |     ^^^^^^^^^^^

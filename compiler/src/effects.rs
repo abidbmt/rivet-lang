@@ -266,7 +266,8 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => walk(p, body, out),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => walk(p, body, out),
                 TStmt::Fn { .. }
                 | TStmt::Let { .. }
                 | TStmt::Expr { .. }
@@ -320,7 +321,7 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
         TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
         TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
         TStmt::Spawn { until, .. } => until.iter().copied().collect(),
-        TStmt::Fn { .. } | TStmt::Client { .. } => vec![],
+        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => vec![],
     }
 }
 
@@ -374,7 +375,11 @@ fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
     }
     match s {
         TStmt::Assign { place, .. } => write(p, place, d),
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+        // A `defer` runs before the function it is in is done.
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => {
             d.add(&direct_block(p, body));
         }
         // A `spawn` block starts now and runs until its first wait.

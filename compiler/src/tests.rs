@@ -162,6 +162,7 @@ impl Walk<'_> {
                 self.expr(*list);
                 self.block(body);
             }
+            TStmt::Defer { body, .. } => self.block(body),
             TStmt::Fn { .. } => {}
         }
     }
