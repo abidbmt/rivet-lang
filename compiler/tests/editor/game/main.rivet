@@ -1,0 +1,5 @@
+use round.{run_round}
+
+spawn {
+    await run_round()
+}

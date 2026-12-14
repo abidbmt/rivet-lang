@@ -1,0 +1,70 @@
+-- The rules of a round, on plain values, so the test below runs them off Roblox.
+
+pub enum Side {
+    Red
+    Blue
+}
+
+pub enum Goal {
+    Walking
+    Hitting(target: string, next_swing: number)
+}
+
+pub let ORB_REACH = 160
+pub let FULL_REACH = 40    -- an orb hits for full damage this far, then less
+pub let KILL_COINS = 5
+pub let MAX_LEVEL = 8
+
+pub fn other(side: Side) -> Side {
+    match side {
+        Red => .Blue
+        Blue => .Red
+    }
+}
+
+pub fn side_name(side: Side) -> string {
+    match side {
+        Red => "Red"
+        Blue => "Blue"
+    }
+}
+
+pub fn goal_says(goal: Goal) -> string {
+    match goal {
+        Walking => "walking"
+        Hitting(target, next_swing) => "hitting {target} in {next_swing}"
+    }
+}
+
+-- An orb's damage: full for the first stretch, then less, down to half at its reach.
+pub fn orb_damage(level: int, flown: number) -> int {
+    let full = 10 + level * 3
+    if flown <= FULL_REACH {
+        return full
+    }
+    let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_REACH))
+    math.floor(full * (1 - past / 2) + 0.5)
+}
+
+-- Seconds between shots.
+pub fn fire_wait(level: int) -> number {
+    math.max(0.2, 0.55 - level * 0.05)
+}
+
+pub fn price(level: int) -> int {
+    var p = 30
+    for _ in 3..level {
+        p = p * 3 // 2
+    }
+    p
+}
+
+pub fn fly(at: Vector3, dir: Vector3, dt: number) -> Vector3 {
+    at + dir * dt
+}
+
+test("an orb hits for less past its full reach") {
+    expect(orb_damage(1, 10) == 13)
+    expect(orb_damage(1, 160) < 13)
+    expect(goal_says(.Hitting("the wall", next_swing: 2)) == "hitting the wall in 2")
+}
