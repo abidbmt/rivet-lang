@@ -899,9 +899,10 @@ impl<'a> Checker<'a> {
                 match self.top.get(*name) {
                     Some(Binding::Struct(s)) => {
                         let def = &self.p.structs[*s as usize];
-                        return match (def.tag, def.entity) {
-                            (Some(_), _) => self.p.types.add(Ty::Tag(*s)),
-                            (_, Some(_)) => self.p.types.add(Ty::Entity(*s)),
+                        return match (def.tag, def.children, def.entity) {
+                            (Some(_), _, _) => self.p.types.add(Ty::Tag(*s)),
+                            (_, Some(_), _) => self.p.types.add(Ty::Kids(*s)),
+                            (_, _, Some(_)) => self.p.types.add(Ty::Entity(*s)),
                             _ => self.p.types.add(Ty::Struct(*s)),
                         };
                     }
@@ -953,6 +954,7 @@ impl<'a> Checker<'a> {
         // other.
         let mut structs = Vec::new();
         let mut enums = Vec::new();
+        let mut kid_types = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -997,6 +999,7 @@ impl<'a> Checker<'a> {
                         saved,
                         fresh: None,
                         tag,
+                        children: None,
                         was: Vec::new(),
                         entity,
                     });
@@ -1029,6 +1032,41 @@ impl<'a> Checker<'a> {
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
                     self.names.defs.push((name.span, Sym::Enum(eid)));
                     enums.push((eid, members, m));
+                }
+                DeclKind::TypeAlias {
+                    name,
+                    generics,
+                    ty,
+                    children: Some(kids),
+                } if mods.is_empty() && generics.is_empty() => {
+                    let base = match &tree.ty(*ty).kind {
+                        TypeKind::Path(path, args) if path.len() == 1 && args.is_empty() => {
+                            api().class(&path[0].text)
+                        }
+                        _ => None,
+                    };
+                    let Some(base) = base else {
+                        self.diags.push(
+                            Diagnostic::new(
+                                tree.ty(*ty).span,
+                                "a type with children is a Roblox class and what it holds"
+                                    .to_string(),
+                            )
+                            .help("`type Chest = Model { Glow: BasePart? }`"),
+                        );
+                        continue;
+                    };
+                    if self.top.contains_key(&name.text) {
+                        self.error(name.span, format!("`{}` is already declared", name.text));
+                        continue;
+                    }
+                    if !self.game_name(name, "type") {
+                        continue;
+                    }
+                    let sid = self.new_kids(&name.text, base as u32);
+                    self.top.insert(name.text.clone(), Binding::Struct(sid));
+                    self.names.defs.push((name.span, Sym::Struct(sid)));
+                    kid_types.push((sid, kids, m));
                 }
                 _ => {}
             }
@@ -1143,6 +1181,10 @@ impl<'a> Checker<'a> {
             self.p.structs[sid as usize].fields = fields;
             self.p.structs[sid as usize].was = was;
         }
+        for (sid, kids, m) in kid_types {
+            self.enter(m);
+            self.kid_fields(sid, kids);
+        }
         for (sid, spans, span) in saved {
             let fields = self.p.structs[sid as usize].fields.clone();
             self.saved_fields(sid, &fields, &spans, span);
@@ -1198,6 +1240,109 @@ impl<'a> Checker<'a> {
             }
         }
         self.imports(Stage::Fns);
+    }
+
+    /// A new `type` with children, of a Roblox class: its children come
+    /// later, from `kid_fields`.
+    fn new_kids(&mut self, name: &str, class: u32) -> StructId {
+        let sid = self.p.structs.len() as StructId;
+        self.p.structs.push(StructDef {
+            name: name.to_string(),
+            fields: Vec::new(),
+            saved: false,
+            fresh: None,
+            tag: None,
+            children: Some(class),
+            was: Vec::new(),
+            entity: None,
+        });
+        self.p.types.tag_bases.insert(sid, class);
+        self.p.types.struct_names.push(name.to_string());
+        sid
+    }
+
+    /// The children a `type` with children names: each an Instance's type,
+    /// by a name its class has no member of. A child with children of its
+    /// own is a type of its own, named after the path to it.
+    fn kid_fields(&mut self, sid: StructId, kids: &[tree::Child]) {
+        let api = api();
+        let class = self.p.structs[sid as usize].children.unwrap() as usize;
+        let mut fields: Vec<(String, TypeId, Option<TExprId>)> = Vec::new();
+        for (i, kid) in kids.iter().enumerate() {
+            self.names
+                .defs
+                .push((kid.name.span, Sym::Field(sid, i as u32)));
+            if fields.iter().any(|(n, _, _)| *n == kid.name.text) {
+                self.error(
+                    kid.name.span,
+                    format!("`{}` is already a child", kid.name.text),
+                );
+            }
+            if api.member(class, &kid.name.text).is_some() {
+                self.diags.push(
+                    Diagnostic::new(
+                        kid.name.span,
+                        format!(
+                            "{} has its own `{}`, so no child can be reached by that name",
+                            api.classes[class].name, kid.name.text
+                        ),
+                    )
+                    .help(format!(
+                        "reach it with `x.FindFirstChild(\"{}\")`",
+                        kid.name.text
+                    )),
+                );
+            }
+            let ty = match &kid.children {
+                Some(grandkids) => {
+                    let (inner, optional) = match &self.tree.ty(kid.ty).kind {
+                        TypeKind::Optional(t) => (*t, true),
+                        _ => (kid.ty, false),
+                    };
+                    let c = match &self.tree.ty(inner).kind {
+                        TypeKind::Path(path, args) if path.len() == 1 && args.is_empty() => {
+                            api.class(&path[0].text)
+                        }
+                        _ => None,
+                    };
+                    let Some(c) = c else {
+                        self.diags.push(
+                            Diagnostic::new(
+                                self.tree.ty(inner).span,
+                                "a child with children is a Roblox class and what it holds"
+                                    .to_string(),
+                            )
+                            .help("`Controller: AnimationController { Animator: Animator }`"),
+                        );
+                        fields.push((kid.name.text.clone(), ERROR, None));
+                        continue;
+                    };
+                    let name = format!("{}.{}", self.p.structs[sid as usize].name, kid.name.text);
+                    let inner_sid = self.new_kids(&name, c as u32);
+                    self.kid_fields(inner_sid, grandkids);
+                    let t = self.p.types.add(Ty::Kids(inner_sid));
+                    if optional {
+                        self.p.types.optional(t)
+                    } else {
+                        t
+                    }
+                }
+                None => self.ty(kid.ty),
+            };
+            let bare = self.p.types.strip_optional(ty);
+            if !matches!(
+                self.p.types.get(bare),
+                Ty::Class(_) | Ty::Kids(_) | Ty::Error
+            ) {
+                let msg = format!(
+                    "a child is an Instance: a Roblox class or a type with children, not {}",
+                    self.name_of(bare)
+                );
+                self.error(self.tree.ty(kid.ty).span, msg);
+            }
+            fields.push((kid.name.text.clone(), ty, None));
+        }
+        self.p.structs[sid as usize].fields = fields;
     }
 
     /// A saved struct's fields: each a value a data store keeps, with a
@@ -1979,6 +2124,10 @@ impl<'a> Checker<'a> {
                         | DeclKind::Enum { .. }
                         | DeclKind::Let { .. }
                         | DeclKind::Var { .. }
+                        | DeclKind::TypeAlias {
+                            children: Some(_),
+                            ..
+                        }
                 ) {
                     self.planned(at, &format!("`pub` before {}", decl_name(decl)));
                     return;
@@ -2253,6 +2402,20 @@ impl<'a> Checker<'a> {
                     self.planned(name.span, "a struct inside a block");
                 }
             }
+            DeclKind::TypeAlias {
+                name,
+                generics,
+                children: Some(_),
+                ..
+            } => {
+                if !generics.is_empty() {
+                    self.planned(name.span, "a generic type with children");
+                } else if self.scopes.len() > 1
+                    && !matches!(self.top.get(&name.text), Some(Binding::Struct(_)))
+                {
+                    self.planned(name.span, "a type inside a block");
+                }
+            }
             other => self.planned(span, decl_name(other)),
         }
     }
@@ -2435,6 +2598,25 @@ impl<'a> Checker<'a> {
                         return;
                     }
                     let base = def.tag.unwrap();
+                    if api().member(base as usize, &field.text).is_none() {
+                        self.no_tag_member(sid, field);
+                        return;
+                    }
+                    found = Ty::Class(base);
+                }
+                if let Ty::Kids(sid) = found {
+                    let def = &self.p.structs[sid as usize];
+                    if def.fields.iter().any(|(n, _, _)| *n == field.text) {
+                        self.diags.push(
+                            Diagnostic::new(
+                                field.span,
+                                format!("`{}` is a child, reached by its name", field.text),
+                            )
+                            .help("to move an Instance, set its `Parent`"),
+                        );
+                        return;
+                    }
+                    let base = def.children.unwrap();
                     if api().member(base as usize, &field.text).is_none() {
                         self.no_tag_member(sid, field);
                         return;
@@ -2992,7 +3174,10 @@ impl<'a> Checker<'a> {
     fn until(&mut self, u: &tree::Until) -> TExprId {
         let o = self.expr(u.owner, None);
         let ty = self.p.expr(o).ty;
-        if !matches!(self.p.types.get(ty), Ty::Class(_) | Ty::Tag(_) | Ty::Error) {
+        if !matches!(
+            self.p.types.get(ty),
+            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Error
+        ) {
             let msg = format!(
                 "`until` needs an Instance, which ends it when destroyed, and this is {}",
                 self.name_of(ty)
@@ -3402,6 +3587,17 @@ impl<'a> Checker<'a> {
                         }
                         let ty = self.p.types.optional(to);
                         self.p.add(TExprKind::AsTag(v, sid), ty, span)
+                    }
+                    (Ty::Class(a), Ty::Kids(sid)) => {
+                        let b = self.p.types.tag_bases[&sid];
+                        let api = api();
+                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                            let msg =
+                                format!("{} is never {}", self.name_of(from), self.name_of(to));
+                            self.error(span, msg);
+                        }
+                        let ty = self.p.types.optional(to);
+                        self.p.add(TExprKind::AsKids(v, sid), ty, span)
                     }
                     (Ty::Class(a), Ty::Class(b)) => {
                         let api = api();
@@ -3939,7 +4135,7 @@ impl<'a> Checker<'a> {
     fn no_tag_member(&mut self, sid: StructId, field: &tree::Name) {
         let api = api();
         let def = &self.p.structs[sid as usize];
-        let base = def.tag.unwrap() as usize;
+        let base = def.tag.or(def.children).unwrap() as usize;
         let names: Vec<String> = def
             .fields
             .iter()
@@ -3947,10 +4143,15 @@ impl<'a> Checker<'a> {
             .chain(api.member_names(base).into_iter().map(str::to_string))
             .collect();
         let near = Self::nearest(&field.text, names.iter().map(String::as_str));
+        let what = if def.children.is_some() {
+            "child"
+        } else {
+            "field"
+        };
         let mut d = Diagnostic::new(
             field.span,
             format!(
-                "`{}` has no field `{}`, and {} has no `{}`",
+                "`{}` has no {what} `{}`, and {} has no `{}`",
                 def.name, field.text, api.classes[base].name, field.text
             ),
         );
@@ -4117,6 +4318,19 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Attr(o, sid, i as u32), ty, span);
             }
             let base = def.tag.unwrap();
+            if api.member(base as usize, &field.text).is_none() {
+                self.no_tag_member(sid, field);
+                return self.err_expr(span);
+            }
+            found = Ty::Class(base);
+        }
+        if let Ty::Kids(sid) = found {
+            let def = &self.p.structs[sid as usize];
+            if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == field.text) {
+                let ty = def.fields[i].1;
+                return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
+            }
+            let base = def.children.unwrap();
             if api.member(base as usize, &field.text).is_none() {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
@@ -5166,6 +5380,22 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             let base = def.tag.unwrap();
+            if api.member(base as usize, &name.text).is_none() {
+                self.no_tag_member(sid, name);
+                return self.err_expr(span);
+            }
+            found = Ty::Class(base);
+        }
+        if let Ty::Kids(sid) = found {
+            let def = &self.p.structs[sid as usize];
+            if def.fields.iter().any(|(n, _, _)| *n == name.text) {
+                self.error(
+                    name.span,
+                    format!("`{}` is a child, not a method", name.text),
+                );
+                return self.err_expr(span);
+            }
+            let base = def.children.unwrap();
             if api.member(base as usize, &name.text).is_none() {
                 self.no_tag_member(sid, name);
                 return self.err_expr(span);
@@ -6549,22 +6779,29 @@ fn entity_side(p: &Program, sid: StructId, at: Span, here: &str) -> Diagnostic {
     .help(help)
 }
 
+/// How many letters must be added, dropped, changed or swapped with the next
+/// to turn `a` into `b`: a swap counts once, since `Glwo` is a slip of `Glow`.
 fn edit_distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for i in 1..=a.len() {
-        let mut prev = row[0];
+    let mut rows = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
         row[0] = i;
+    }
+    for (j, cell) in rows[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
         for j in 1..=b.len() {
-            let cur = row[j];
-            row[j] = if a[i - 1] == b[j - 1] {
-                prev
-            } else {
-                1 + prev.min(row[j]).min(row[j - 1])
-            };
-            prev = cur;
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut d = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d = d.min(rows[i - 2][j - 2] + 1);
+            }
+            rows[i][j] = d;
         }
     }
-    row[b.len()]
+    rows[a.len()][b.len()]
 }
