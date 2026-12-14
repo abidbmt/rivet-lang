@@ -9,10 +9,12 @@ use rivet::source::SourceFile;
 const USAGE: &str = "\
 usage:
   rivet build <project> [-O0|-O1]   write the project's build folder
-  rivet place <project> [-O0|-O1] [--template <place.rbxl>]
+  rivet place <project> [-O0|-O1] [--template <place>] [--archive]
                                     build, then make build/place.rbxl and build/rivet.rbxm
-                                    (Rojo stands in); with a template, the place is it with
-                                    Rivet's scripts put in (Lune stands in)
+                                    (Rojo stands in); with a template, a place file or a
+                                    Roblox Archive, the place is it with Rivet's scripts put
+                                    in (Lune stands in); with --archive or an archive as the
+                                    template, the place is build/place.rbx, an archive
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1]
                                     run the program's tests off Roblox, each on its own
@@ -39,11 +41,13 @@ fn main() -> ExitCode {
     let result = match rest.as_slice() {
         ["build", dir] => rivet::project::build(Path::new(dir), level)
             .map(|b| println!("built {}", b.build.display())),
-        ["place", dir] | ["place", dir, "--template", _] => {
-            let template = rest.get(3).map(Path::new);
-            rivet::project::place(Path::new(dir), level, template)
-                .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
-        }
+        ["place", dir, flags @ ..] => match place_flags(flags) {
+            Some((template, archive)) => {
+                rivet::project::place(Path::new(dir), level, template, archive)
+                    .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
+            }
+            None => Err(USAGE.to_string()),
+        },
         ["run", file] => return run(Path::new(file), level),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["test", path] => return test(Path::new(path), level),
@@ -83,6 +87,21 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet place`'s flags after the project: `--template <place>` and
+/// `--archive`, each at most once, in either order.
+fn place_flags<'a>(flags: &[&'a str]) -> Option<(Option<&'a Path>, bool)> {
+    let (mut template, mut archive) = (None, false);
+    let mut rest = flags.iter();
+    while let Some(flag) = rest.next() {
+        match *flag {
+            "--template" if template.is_none() => template = Some(Path::new(*rest.next()?)),
+            "--archive" if !archive => archive = true,
+            _ => return None,
+        }
+    }
+    Some((template, archive))
 }
 
 /// `rivet fmt`: each file in its layout, written back, or with `--check`

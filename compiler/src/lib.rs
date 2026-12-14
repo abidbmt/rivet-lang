@@ -4,8 +4,10 @@
 //! `follow`)
 //! → optimizer (`optimize`, `effects`) → where values live (`storage`)
 //! → Luau and line map (`luau`, `linemap`)
-//! → build folder and place (`project`, `standin`).
+//! → build folder and place (`project`, `standin`), and Roblox Archives
+//! (`archive`).
 
+pub mod archive;
 pub mod check;
 pub mod diag;
 pub mod effects;

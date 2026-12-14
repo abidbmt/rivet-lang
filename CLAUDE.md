@@ -30,7 +30,7 @@ A new rule has to earn its place here.
 | `tests/roblox/` | Checks on real Roblox that need players or two servers: `python3 tests/roblox/run.py saving` (or `garden`, `screens`, `workshop`, `keep`, `beacons`, `lanterns`, `harbor`, `threads`). |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2; `examples/arena` is game 3; `examples/lobby` is game 4; `examples/garden` is game 5; `examples/workshop` is game 6; `examples/keep` is game 7, in seven files; `examples/beacons` is game 8, with tests written in Rivet; `examples/lanterns` is game 9, with Results and `rivet fmt`; `examples/harbor` is game 10, with whole ints, generic functions and stops that name their Rivet lines. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar. |
-| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
+| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the weekly watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
@@ -44,8 +44,8 @@ cargo test                            # every case, at -O0 and at -O1, and every
 cargo run -- test ../examples/beacons # a program's tests, off Roblox
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, through the Rojo stand-in
-python3 ../tools/roblox-template.py ~/.cache/rivet/template.rbxl   # the owner's test place, as saved
-cargo run -- place ../examples/hello --template ~/.cache/rivet/template.rbxl   # the place the owner gets
+python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives
+cargo run -- place ../examples/hello --template ~/.cache/rivet/template   # the place the owner gets; --archive makes it build/place.rbx
 python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 ```
 

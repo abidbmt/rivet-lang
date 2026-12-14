@@ -61,3 +61,4 @@ jobs:
           for p in examples/*/; do
             cargo run -q --manifest-path compiler/Cargo.toml -- place "$p"
           done
+          cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive

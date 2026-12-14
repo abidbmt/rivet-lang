@@ -183,3 +183,128 @@ fn baseplate_top_is_at_zero() {
     );
     assert!(!config.contains("\"Position\""), "{config}");
 }
+
+#[test]
+fn archive_hashes_match_their_published_values() {
+    use rivet::archive::{blake3, crc32, hex, sha256};
+    assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    assert_eq!(
+        hex(&sha256(b"")),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    assert_eq!(
+        hex(&sha256(b"abc")),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        hex(&sha256(&[b'a'; 1_000_000])),
+        "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+    );
+    // BLAKE3's own test vectors (test_vectors/test_vectors.json in its
+    // repository): the input is 0, 1, ..., 250, 0, 1, ... of each length.
+    for (len, hash) in [
+        (
+            0,
+            "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+        ),
+        (
+            1,
+            "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213",
+        ),
+        (
+            64,
+            "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98",
+        ),
+        (
+            1023,
+            "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11",
+        ),
+        (
+            1024,
+            "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7",
+        ),
+        (
+            1025,
+            "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444",
+        ),
+        (
+            2049,
+            "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030",
+        ),
+        (
+            3073,
+            "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3",
+        ),
+        (
+            8193,
+            "bab6c09cb8ce8cf459261398d2e7aef35700bf488116ceb94a36d0f5f1b7bc3b",
+        ),
+        (
+            16384,
+            "f875d6646de28985646f34ee13be9a576fd515f76b5b0a26bb324735041ddde4",
+        ),
+        (
+            31744,
+            "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47",
+        ),
+        (
+            102400,
+            "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085",
+        ),
+    ] {
+        let input: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+        assert_eq!(hex(&blake3(&input)), hash, "BLAKE3 of {len} bytes");
+    }
+}
+
+#[test]
+fn an_archive_reads_back_what_it_wrote() {
+    use rivet::archive::{self, Archive};
+    let place = b"<roblox!\x89\xff\r\n\x1a\n0000 a place".to_vec();
+    let bytes = Archive::new(place.clone()).write().unwrap();
+    assert!(archive::is_archive(&bytes));
+    assert!(!archive::is_archive(&place));
+    let read = archive::read(&bytes).unwrap();
+    assert_eq!(read.place, place);
+    assert_eq!(read.place_path, "Place.rbxl");
+    // The same place writes the same bytes.
+    assert_eq!(read.write().unwrap(), bytes);
+}
+
+#[test]
+fn an_archive_keeps_everything_but_the_place() {
+    use rivet::archive::{self, Algorithm};
+    // Made by Python's zipfile, not by Rivet: tests/archive/kept.rbx holds a
+    // place, a script beside it, an asset, a file outside objects/, and its
+    // digests are BLAKE3's (tests/archive/README.md says how it was made).
+    let bytes = std::fs::read("tests/archive/kept.rbx").unwrap();
+    let mut read = archive::read(&bytes).unwrap();
+    assert_eq!(read.algorithm, Algorithm::Blake3_128);
+    assert_eq!(read.place, b"<roblox!old place");
+    read.place = b"<roblox!new place".to_vec();
+    let again = archive::read(&read.write().unwrap()).unwrap();
+    assert_eq!(again.place, b"<roblox!new place");
+    let text = String::from_utf8_lossy(&read.write().unwrap()).into_owned();
+    assert!(text.contains(r#""path":"Scripts/Main.luau""#));
+    assert!(text.contains(r#""asset":{"id":1818,"version":3}"#));
+    assert!(text.contains("notes/readme.txt"));
+    assert!(text.contains("print('kept')"));
+    assert!(!text.contains("old place"));
+}
+
+#[test]
+fn a_broken_archive_says_what_is_wrong() {
+    use rivet::archive;
+    for (file, error) in [
+        ("compressed.rbx", "is compressed"),
+        ("wrong-digest.rbx", "does not match its sha-256 digest"),
+        ("dot-dot.rbx", "is not a valid path"),
+        ("no-header.rbx", "must start with the header"),
+        ("model.rbx", "holds a model, not a place"),
+    ] {
+        let bytes = std::fs::read(format!("tests/archive/{file}")).unwrap();
+        let err = archive::read(&bytes).unwrap_err();
+        assert!(err.contains(error), "{file}: {err}");
+    }
+    assert!(archive::read(b"PK\x03\x04 cut off").is_err());
+}
