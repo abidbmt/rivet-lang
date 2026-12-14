@@ -593,6 +593,25 @@ fn write_with(
     for (s, i, wait) in attrs {
         w.attr_reader(s, i, wait);
     }
+    // The types with children this side checks or reads, each a table, the
+    // ones a table names first.
+    let mut kids: Vec<StructId> = Vec::new();
+    for &e in &used {
+        match program.expr(e).kind {
+            TExprKind::AsKids(_, s) => w.kids_order(s, &mut kids),
+            _ => {}
+        }
+    }
+    if !testing
+        && used
+            .iter()
+            .any(|&e| matches!(program.expr(e).kind, TExprKind::AsKids(..) | TExprKind::Child(..)))
+    {
+        w.lines(crate::runtime::KIDS);
+    }
+    for s in kids {
+        w.kids_table(s);
+    }
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
     let mut note = |e: TExprId| {
@@ -1000,6 +1019,8 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedOf(..)
         | TExprKind::SavedLoaded(_)
         | TExprKind::AsTag(..)
+        | TExprKind::AsKids(..)
+        | TExprKind::Child(..)
         | TExprKind::Attr(..)
         | TExprKind::AttrWait(..)
         | TExprKind::SetAttr(..)
@@ -1429,6 +1450,48 @@ impl Writer<'_> {
         }
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// A type with children's table, by name.
+    fn kids_name(&self, s: StructId) -> String {
+        format!("rivet_kids_{}", self.p.structs[s as usize].name.replace('.', "__"))
+    }
+
+    /// What a child must be, for the runtime: a class's name, or a type with
+    /// children's table.
+    fn kid_kind(&self, ty: crate::types::TypeId) -> String {
+        match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::Kids(k) => self.kids_name(*k),
+            Ty::Class(c) => format!("\"{}\"", crate::roblox::api().classes[*c as usize].name),
+            _ => unreachable!("a child is a class or a type with children"),
+        }
+    }
+
+    /// `s` after every table its children not marked `?` name.
+    fn kids_order(&self, s: StructId, out: &mut Vec<StructId>) {
+        if out.contains(&s) {
+            return;
+        }
+        for (_, ty, _) in &self.p.structs[s as usize].fields {
+            if let Ty::Kids(k) = self.p.types.get(*ty) {
+                self.kids_order(*k, out);
+            }
+        }
+        out.push(s);
+    }
+
+    fn kids_table(&mut self, s: StructId) {
+        let def = &self.p.structs[s as usize];
+        let class = &crate::roblox::api().classes[def.children.unwrap() as usize].name;
+        let mut items = vec![format!("\"{class}\"")];
+        for (name, ty, _) in &def.fields {
+            if !self.p.types.is_optional(*ty) {
+                items.push(format!("\"{name}\""));
+                items.push(self.kid_kind(*ty));
+            }
+        }
+        let line = format!("local {} = {{{}}}", self.kids_name(s), items.join(", "));
+        self.line(&line);
     }
 
     /// Each struct a saved field holds gets its shape first, empty, so
@@ -4097,6 +4160,24 @@ impl Writer<'_> {
                 let v = self.value(*v);
                 let (tag, class) = self.tag_names(*s);
                 Val::atom(format!("rivet_as_tag({}, \"{tag}\", \"{class}\")", v.text))
+            }
+            TExprKind::AsKids(v, s) => {
+                let v = self.value(*v);
+                Val::atom(format!("rivet_as_kids({}, {})", v.text, self.kids_name(*s)))
+            }
+            TExprKind::Child(o, s, i) => {
+                let o = self.value(*o);
+                let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
+                let read = if self.p.types.is_optional(*ty) {
+                    "rivet_child"
+                } else {
+                    "rivet_child_sure"
+                };
+                // Only the class: a child's own children are looked at when
+                // they are read.
+                let class = self.p.types.class_of(self.p.types.strip_optional(*ty)).unwrap();
+                let class = &crate::roblox::api().classes[class as usize].name;
+                Val::atom(format!("{read}({}, \"{name}\", \"{class}\")", o.text))
             }
             TExprKind::Attr(o, s, i) => {
                 let o = self.value(*o);

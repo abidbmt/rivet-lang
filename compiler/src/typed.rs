@@ -151,6 +151,10 @@ pub struct StructDef {
     /// For a `tag struct`, the Roblox class it tags: its fields are the
     /// Instance's attributes, and its name is the tag.
     pub tag: Option<u32>,
+    /// For a `type` with children, `type Chest = Model { Glow: BasePart? }`,
+    /// the Roblox class: its fields are the children it holds by name, each
+    /// an Instance's type, optional when it may be missing.
+    pub children: Option<u32>,
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
@@ -444,6 +448,14 @@ pub enum TExprKind {
     /// `value as? Rock`, for a tag struct: the Instance when it is of the
     /// tag struct's class and carries its tag, else nil.
     AsTag(TExprId, StructId),
+    /// `value as? Chest`, for a `type` with children: the Instance when it is
+    /// of the class and holds each child not marked `?`, of its type, else
+    /// nil.
+    AsKids(TExprId, StructId),
+    /// `chest.Glow`: the child of that name, of the child's type. One not
+    /// marked `?` stops, naming the line, when it is gone; one marked `?` is
+    /// nil when it is missing or of another type.
+    Child(TExprId, StructId, u32),
     /// `rock.hits`: a tag struct's field, read from the Instance's
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
@@ -642,6 +654,8 @@ impl Program {
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
             TExprKind::AsTag(a, _)
+            | TExprKind::AsKids(a, _)
+            | TExprKind::Child(a, _, _)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
@@ -680,6 +694,8 @@ impl Program {
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
+            | TExprKind::AsKids(..)
+            | TExprKind::Child(..)
             | TExprKind::Attr(..)
             | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)

@@ -492,6 +492,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::TagRemove(..)
         | TExprKind::Tagged(_)
         | TExprKind::AsTag(..) => d.roblox = true,
+        // Children are the engine's: a handler can move them.
+        TExprKind::AsKids(..) | TExprKind::Child(..) => d.roblox = true,
         // Waits for an Instance, so any handler may run meanwhile.
         TExprKind::AttrWait(..) => {
             d.roblox = true;

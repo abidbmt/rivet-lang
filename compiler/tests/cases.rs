@@ -22,7 +22,8 @@
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
 //! expected files from what the compiler does now, run with RIVET_ACCEPT=1 and
-//! read the diff before committing it.
+//! read the diff before committing it. RIVET_CASES=name runs only the cases
+//! whose path holds `name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -74,6 +75,11 @@ fn cases() -> Vec<PathBuf> {
         }
     }
     all.sort();
+    // RIVET_CASES=children runs only the cases whose path holds that text.
+    if let Some(only) = std::env::var_os("RIVET_CASES") {
+        let only = only.to_string_lossy().into_owned();
+        all.retain(|p| p.to_string_lossy().contains(&only));
+    }
     all
 }
 

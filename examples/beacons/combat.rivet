@@ -54,18 +54,16 @@ client remote fn fell(line: Fell) {
     }
 }
 
-pub fn humanoid_of(player: Player) -> Humanoid? {
-    let character = player.Character ?? return nil
-    let humanoid = character.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return nil
-    if humanoid.Health <= 0 {
-        return nil
-    }
-    humanoid
+-- A character, with the two children every Roblox avatar has.
+pub type Body = Model {
+    Humanoid: Humanoid
+    HumanoidRootPart: BasePart
 }
 
-pub fn root_of(player: Player) -> BasePart? {
-    let humanoid = humanoid_of(player) ?? return nil
-    humanoid.RootPart
+-- A player's character while it lives.
+pub fn body_of(player: Player) -> Body? {
+    let body = player.Character as? Body ?? return nil
+    if body.Humanoid.Health > 0 { body } else { nil }
 }
 
 -- When each player's shield goes down.
@@ -83,8 +81,8 @@ pub fn shielded(at: Vector3, side: Side) -> bool {
         if sides[player] != other(side) or (shields[player] ?? 0) < now {
             continue
         }
-        let root = root_of(player) ?? continue
-        if (root.Position - at).Magnitude < SHIELD_REACH {
+        let body = body_of(player) ?? continue
+        if (body.HumanoidRootPart.Position - at).Magnitude < SHIELD_REACH {
             return true
         }
     }
@@ -93,7 +91,7 @@ pub fn shielded(at: Vector3, side: Side) -> bool {
 
 -- An enemy takes a hit: a takedown gives the side a point and its taker coins.
 pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) {
-    let humanoid = humanoid_of(player) ?? return
+    let humanoid = body_of(player)?.Humanoid ?? return
     let fell_now = humanoid.Health - damage <= 0
     humanoid.TakeDamage(damage)
     board_changed = true

@@ -308,6 +308,10 @@ impl Walk<'_> {
                 return self.stop(format!("the tag struct `{name}`"), span);
             }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
+            TExprKind::AsKids(_, st) | TExprKind::Child(_, st, _) => {
+                let name = &self.p.structs[*st as usize].name;
+                return self.stop(format!("the children of a `{name}`"), span);
+            }
             TExprKind::Follow(..) | TExprKind::Remake { .. } => {
                 return self.stop("a screen".into(), span);
             }

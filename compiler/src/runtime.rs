@@ -24,6 +24,54 @@ pub const WHOLE: &str = r#"local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end"#;
 
+/// A `type` with children, `type Chest = Model { Glow: BasePart? }`, is a
+/// table: its class, then each child not marked `?` by name with what it must
+/// be, a class's name or another such table. An Instance fits when it is of
+/// the class and holds each of those, the first child of that name as
+/// `FindFirstChild` finds it. A read looks at the child's class alone: its
+/// own children are looked at when they are read.
+pub const KIDS: &str = r#"local rivet_fits
+local function rivet_kid_fits(c: Instance, kind: any): boolean
+	if type(kind) == "string" then
+		return c:IsA(kind)
+	end
+	return rivet_fits(c, kind)
+end
+function rivet_fits(x: Instance, kids: { any }): boolean
+	if not x:IsA(kids[1]) then
+		return false
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		if c == nil or not rivet_kid_fits(c, kids[i + 1]) then
+			return false
+		end
+	end
+	return true
+end
+local function rivet_as_kids(x: Instance?, kids: { any }): Instance?
+	if x ~= nil and rivet_fits(x, kids) then
+		return x
+	end
+	return nil
+end
+local function rivet_child(x: Instance, name: string, class: string): Instance?
+	local c = x:FindFirstChild(name)
+	if c ~= nil and c:IsA(class) then
+		return c
+	end
+	return nil
+end
+local function rivet_child_sure(x: Instance, name: string, class: string, ...): Instance
+	local c = x:FindFirstChild(name)
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	elseif not c:IsA(class) then
+		error(`{c:GetFullName()} is a {c.ClassName}, not a {class}`, 2)
+	end
+	return c
+end"#;
+
 /// Every thread Rivet starts, a handler, a timer, a `spawn` block or a
 /// remote, runs through `rivet_thread`: a stop in it is reported with the
 /// Rivet lines it passed through and where the thread was started, then
