@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 11 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 14 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -307,6 +307,29 @@ let sure = model!
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
+A `type` with children names what an Instance holds: its class, then each child by name with its type, a class or a block of its own children. `x as? Chest` checks the class and every child not marked `?`, the first of that name as `FindFirstChild` finds it, and their children; it looks once and does not wait. Then `chest.Open` reads the child. A child marked `?` reads `nil` when it is missing or of another class; one not marked `?` stops, naming the line, if it is gone by then. A misspelt child is an error, as are a child named like a member of the class and setting a child. Such a type fits wherever its class does. Sending one through a remote is planned.
+
+```rivet
+type Chest = Model {
+    Controller: AnimationController {
+        Animator: Animator
+    }
+    Open: Animation
+    Glow: BasePart? {
+        Sparks: ParticleEmitter?
+    }
+}
+on workspace.ChildAdded |child| {
+    let chest = child as? Chest ?? return
+    let track = chest.Controller.Animator.LoadAnimation(chest.Open)
+    track?.Play()
+    chest.Glow?.Sparks?.Emit(10)
+    if let glow = chest.Glow {
+        glow.Transparency = 1
+    }
+}
+```
+
 ### Game forms
 
 `on` runs its block each time an event fires, with the event's values named between bars. `after(n)` runs its block once, `n` seconds later.
@@ -415,7 +438,7 @@ When the thread stops, what it deferred runs before the stop is shown; a `defer`
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, and a string must be valid UTF-8 of at most 200 characters. A call that fails a check is dropped. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
@@ -430,6 +453,10 @@ client remote fn show_text(text: string) {
 server remote fn wave(player: Player) {
     show_text.all("{player.Name} waves")
 }
+@limit(per_second: 1, text: 500)
+server remote fn shout(player: Player, text: string) {
+    show_text.all("{player.Name}: {text}")
+}
 client {
     let me = Players.LocalPlayer ?? return
     print(me.Name)
@@ -443,7 +470,7 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
@@ -465,6 +492,9 @@ on Garden.loaded |player, garden| {
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
+}
+on game.ServerRestartScheduled |at, source, attributes| {
+    print("this server restarts in {at.UnixTimestamp - DateTime.now().UnixTimestamp} s")
 }
 ```
 
@@ -519,6 +549,38 @@ client {
         let hub = await spinner.hub ?? return
         print("{spinner.Name} turns around {hub.Name}")
     }
+}
+```
+
+### Entities
+
+An `entity struct` is for things a game makes by the thousand and throws away: motes, bullets, enemies. Each field is one column, so a hundred thousand of them are a few tables, and a thing keeps its place while it lives: the collector has nothing new to sweep each frame. `Spark.add(...)` gives a handle, a whole number never reused, with the fields given and the defaults; `Spark.remove(x)` takes one out, and does nothing for one already out. `Spark.has(x)` asks whether it is still there, and `Spark.len()` counts them. `for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited. Reading or setting a field of one removed stops, naming the line. A loop over them can't wait. They live on the server, or on each client with `client entity struct`, and can't be saved or sent: send what they hold.
+
+```rivet
+entity struct Spark {
+    at: Vector3
+    speed: Vector3 = Vector3(0, 10, 0)
+    age: number = 0
+}
+client entity struct Glow {
+    life: number = 1
+}
+let spark = Spark.add(at: Vector3(0, 5, 0))
+spark.age += 1
+on RunService.Heartbeat |dt| {
+    for one in Spark {
+        one.age += dt
+        if one.age > 3 {
+            Spark.remove(one)
+            continue
+        }
+        one.at += one.speed * dt
+    }
+}
+print("{Spark.len()} sparks, the first still here: {Spark.has(spark)}")
+client {
+    let glow = Glow.add()
+    glow.life -= 0.5
 }
 ```
 
@@ -599,6 +661,57 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+### Packages
+
+`rivet add` puts a package in a game with one command: a Luau one from Wally's registry, or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+
+```text
+$ rivet add examples/hedge daemon6109/astar-pathfinding as astar
+fetching daemon6109/astar-pathfinding@1.1.8
+added astar = "daemon6109/astar-pathfinding@1.1.8" to rivet.toml
+daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(), astar.Node(), astar.containsNode(), astar.getHeuristic()
+  types: astar.NodeProps, astar.Node, astar.GridProps, astar.Grid, astar.AStarProps, astar.AStar
+  left out: astar.version: a table of its own
+$ rivet add examples/hedge ../shapes
+$ rivet remove examples/hedge shapes
+```
+
+A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a generic function, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
+
+```rivet
+use astar
+
+let grid = astar.Grid(width: 8, height: 8, blockProbability: 0)
+if let wall = grid.getNode(2, 2) {
+    wall.walkable = false
+}
+let path: [astar.Node] = astar.AStar(grid: grid).findPath(1, 1, 8, 8) ?? []
+print(path.len())
+```
+
+A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
+
+```rivet
+-- packages/shapes/lib.rivet
+use geo.{times}
+pub fn area(w: int, h: int) -> int {
+    times(w, h)
+}
+```
+
+```rivet
+-- packages/shapes/geo.rivet
+pub fn times(a: int, b: int) -> int {
+    a * b
+}
+```
+
+```rivet
+use shapes.{area}
+use shapes.geo.{times}
+print(area(3, 4) + times(1, 2))
+```
+
 ### Errors
 
 `Result[T, E]` holds a value, `Ok(v)`, or an error, `Err(e)`. `try` gives back the error at once, and gives the value otherwise. Before a Roblox call, `try` catches the call's error as a `string`. `??` gives a value for an error, as for a `nil`. `match` takes `Ok` and `Err` apart. A call that gives back a Result nobody looks at is a compile error; `let _ =` drops it on purpose.
@@ -632,7 +745,7 @@ fn name_of(id: User) -> Result[string, string] {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, is a compile error at the test, naming the path to it.
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -666,6 +779,21 @@ test("a round counts down to 0") {
 }
 ```
 
+A test that reaches Roblox runs on a real Roblox server with `rivet test --roblox`, each on a fresh server of the test place, through Open Cloud; without `--roblox` it is listed as `skip`, with the path to what it reaches. There the whole program runs first, as the game does, and its clock is Roblox's. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
+
+```rivet
+test("a wave reaches every player, and coins stay after leaving") {
+    let ana = await join("Ana")
+    let bo = await join("Bo", at: Vector3(10, 0, 0))
+    wave(ana)
+    expect(show_text.last(bo) == "Ana waves")
+    pay(ana, 5)
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Garden.of(back)!.coins == 45)
+}
+```
+
 ```text
 $ rivet test examples/beacons
 ok    a newcomer joins the smaller side
@@ -674,6 +802,26 @@ FAIL  an orb hits hardest up close
         left:  13
         right: 14
 2 tests: 1 passed, 1 failed
+```
+
+```text
+$ rivet test examples/orchard
+ok    a pie takes three apples, two pears and a plum
+...
+skip  a full basket takes no more
+      runs on Roblox, with --roblox: it reaches the tag struct `Tree` at picking.rivet:56, by way of `ripe_tree`
+skip  a trade moves the fruit and the coins once, however often it is accepted
+      runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+...
+12 tests: 5 passed, 0 failed, 7 on Roblox not run
+
+$ rivet test examples/orchard --roblox
+ok    a pie takes three apples, two pears and a plum
+...
+ok    a full basket takes no more, on Roblox
+ok    a trade moves the fruit and the coins once, however often it is accepted, on Roblox
+...
+12 tests: 12 passed, 0 failed
 ```
 
 `--coverage` adds the lines no test ran, among every function a test could call:
@@ -792,6 +940,25 @@ fn cheapest[T: Priced](items: [T]) -> T? {
 type PlayerId = int
 ```
 
+A struct or enum takes type parameters as a function does:
+
+```rivet
+struct Signal[T] {
+    listeners: [fn(T)] = []
+
+    fn fire(self, value: T) {
+        for listener in self.listeners {
+            listener(value)
+        }
+    }
+}
+enum Outcome[T] {
+    Done(value: T)
+    Failed(error: string)
+}
+let clicks: Signal[int] = Signal()
+```
+
 ### Types
 
 ```rivet
@@ -800,6 +967,18 @@ let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
+```
+
+### Errors
+
+`catch` before a Roblox call gives its error as a value, a `Result[T, string]`, where `try` would pass it up:
+
+```rivet
+match catch await store.SetAsync(key, coins) {
+    Ok(_) => print("saved")
+    Err(message) => warn("not saved: {message}")
+}
+let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 ```
 
 ### Modules
@@ -825,6 +1004,21 @@ every_frame |dt| {
 }
 ```
 
+A function that makes an Instance takes a block of children, as the Instance does; they go into what it gives:
+
+```rivet
+client fn card(title: string) -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 100)) {
+        TextLabel(Text: title)
+    }
+}
+ScreenGui(Name: "Shop") {
+    card("Swords") {
+        TextButton(Text: "Buy")
+    }
+}
+```
+
 A remote can give back a value:
 
 ```rivet
@@ -834,19 +1028,12 @@ server remote fn buy(player: Player, item: Item, count: int) -> bool {
 }
 ```
 
-A saved field whose type changed, read through a function from its old value; entities:
+A saved field whose type changed, read through a function from its old value:
 
 ```rivet
 saved struct Progress {
     @was(gold, |old: number| old // 1)
     coins: int = 0
-}
-entity struct Enemy {
-    position: Vector3
-    health: number = 20
-}
-for enemy in Enemy {
-    enemy.remove()
 }
 ```
 

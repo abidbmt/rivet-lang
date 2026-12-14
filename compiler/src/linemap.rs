@@ -94,6 +94,32 @@ impl LineMap {
         )
     }
 
+    /// Reads a map `to_json` wrote.
+    pub fn from_json(text: &str) -> Result<LineMap, String> {
+        use crate::json::Json;
+        let v = Json::parse(text)?;
+        let num = |j: &Json| match j {
+            Json::Num(n) => n.parse::<u32>().map_err(|e| e.to_string()),
+            _ => Err("a line map holds a value that is not a number".to_string()),
+        };
+        let mut map = LineMap::new(v.get_str("source").ok_or("a line map with no source")?);
+        if let Some(Json::Arr(lines)) = v.get("lines") {
+            map.lines = lines.iter().map(num).collect::<Result<_, _>>()?;
+        }
+        if let Some(Json::Arr(files)) = v.get("files") {
+            for f in files {
+                match f {
+                    Json::Arr(pair) if pair.len() == 2 => match &pair[0] {
+                        Json::Str(name) => map.files.push((name.clone(), num(&pair[1])?)),
+                        _ => return Err("a line map's file has no name".into()),
+                    },
+                    _ => return Err("a line map's file is not a name and a line".into()),
+                }
+            }
+        }
+        Ok(map)
+    }
+
     /// Rewrites every `<chunk>:<luau line>` in `text` as `<source>:<rivet line>`.
     /// `chunk` is the name Luau gave the module, such as `build/luau/main.luau`
     /// off Roblox or `ServerScriptService.Rivet.main` on it.

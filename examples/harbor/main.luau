@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 906 18 907 19 908 24 909 25 912 34 913 35 914 34 915 38 916 39 917 40 918 39 919 41 920 39 921 42 922 39 923 43 924 39 925 44 926 39 927 45 928 39 929 46 930 39 931 38 932 51 933 52 934 53 935 52 936 54 937 52 938 55 939 52 940 56 941 52 942 57 943 52 944 58 945 52 946 59 947 52 948 51 949 64 950 65 952 66 953 65 954 67 955 65 956 68 957 65 958 69 959 65 960 70 961 65 962 71 963 65 964 72 965 65 966 74 967 65 968 78 969 79 970 80 971 79 972 81 973 79 974 82 975 79 976 83 977 79 978 84 979 79 980 85 981 79 982 86 983 79 984 78 985 91 986 92 987 93 992 97 993 98 994 99 995 98 996 100 997 98 998 101 999 98 1000 102 1001 98 1002 103 1003 98 1004 104 1005 98 1006 105 1007 98 1008 97 1009 110 1010 111 1013 110 1014 115 1015 116 1016 115 1017 125 1018 126 1019 127 1021 129 1022 127 1023 133 1024 134 1027 135 1028 134 1029 139 1030 140 1031 139 1032 144 1033 145 1034 144 1035 148 1036 149 1037 148 1038 153 1039 154 1040 155 1041 156 1043 158 1044 156 1045 161 1046 162 1047 161 1048 174 1049 175 1050 176 1051 177 1053 179 1054 180 1055 181 1056 182 1057 183 1060 186 1062 187 1064 189 1065 187 1066 193 1067 194 1068 195 1069 196 1070 197 1071 198 1072 199 1073 200 1076 203 1077 200 1078 206 1079 207 1080 208 1081 209 1083 211 1084 209 1085 214 1086 215 1087 216 1088 217 1089 218 1092 221 1093 218 1094 325 1095 327 1099 328 1100 329 1101 330 1103 332 1104 333 1105 334 1106 335 1108 337 1111 338 1113 339 1115 326 1122 342 1123 343 1126 344 1135 345 1145 343 1147 350 1148 351 1149 352 1150 353 1151 354 1152 355 1153 356 1154 357 1155 358 1156 359 1157 361 1158 362 1159 363 1160 362 1161 364 1162 362 1163 365 1164 362 1165 366 1166 362 1167 367 1168 362 1169 368 1170 362 1171 369 1172 362 1173 361 1174 374 1175 375 1176 374 1177 386 1178 387 1179 388 1180 389 1181 391 1182 392 1183 391 1184 396 1185 397 1186 398 1190 400 1195 401 1199 405 1200 406 1201 407 1202 408 1206 409 1207 410 1209 411 1210 412 1212 414 1213 415 1214 416 1218 417 1221 418 1225 423 1226 425 1230 426 1243 427 1244 428 1245 429 1247 431 1248 432 1249 433 1251 435 1255 436 1256 437 1259 438 1261 439 1262 440 1265 424 1272 443 1273 444 1275 447 1276 448 1277 449 1278 450 1279 451 1280 452 1283 455 1284 456 1285 457 1286 458 1290 472 1291 475 1292 477 1296 478 1298 479 1299 480 1301 482 1314 483 1315 484 1316 485 1318 487 1319 488 1320 489 1322 491 1323 492 1324 493 1326 495 1327 496 1328 497 1329 498 1330 499 1331 500 1332 501 1333 502 1334 503 1335 504 1336 505 1337 506 1338 507 1339 509 1340 510 1341 511 1342 512 1343 513 1344 514 1345 515 1346 516 1347 517 1348 518 1349 519 1352 476 1362 523 1363 524 1367 525 1368 526 1370 529 1371 530 1372 531 1373 532 1374 533 1376 535 1380 536 1381 537 1383 538 1387 539 1390 540 1391 541 1392 542 1395 544 1396 545 1398 548 1399 549 1400 550 1401 551 1402 552 1403 553 1404 554 1405 555 1406 556 1407 557 1408 558 1409 559 1410 560 1411 562 1412 563 1415 567 1416 568 1418 574 1419 575 1420 576 1423 577 1434 578 1444 579 1454 580 1465 576 1466 582 1467 583 1468 584 1470 586 1471 587 1473 590 1474 591 1483 592 1484 593 1485 594 1486 595 1487 596 1488 597 1489 598 1490 599 1491 600 1492 602 1493 603 1501 592 1503 608 1504 609 1514 610 1524 611 1533 612 1542 613 1549 614 1553 615 1563 616 1565 617 1570 614 1572 613 1574 623 1575 624 1576 625 1580 626 1581 627 1582 628 1583 629 1587 630 1588 631 1589 632 1590 624 1591 623 1592 637 1593 638 1601 639 1606 640 1619 641 1630 639 1632 638 1634 791 1635 792 1636 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 916 18 917 19 918 24 919 25 922 34 923 35 924 34 925 38 926 39 927 40 928 39 929 41 930 39 931 42 932 39 933 43 934 39 935 44 936 39 937 45 938 39 939 46 940 39 941 38 942 51 943 52 944 53 945 52 946 54 947 52 948 55 949 52 950 56 951 52 952 57 953 52 954 58 955 52 956 59 957 52 958 51 959 64 960 65 962 66 963 65 964 67 965 65 966 68 967 65 968 69 969 65 970 70 971 65 972 71 973 65 974 72 975 65 976 74 977 65 978 78 979 79 980 80 981 79 982 81 983 79 984 82 985 79 986 83 987 79 988 84 989 79 990 85 991 79 992 86 993 79 994 78 995 91 996 92 997 93 1002 97 1003 98 1004 99 1005 98 1006 100 1007 98 1008 101 1009 98 1010 102 1011 98 1012 103 1013 98 1014 104 1015 98 1016 105 1017 98 1018 97 1019 110 1020 111 1023 110 1024 115 1025 116 1026 115 1027 125 1028 126 1029 127 1031 129 1032 127 1033 133 1034 134 1037 135 1038 134 1039 139 1040 140 1041 139 1042 144 1043 145 1044 144 1045 148 1046 149 1047 148 1048 153 1049 154 1050 155 1051 156 1053 158 1054 156 1055 161 1056 162 1057 161 1058 174 1059 175 1060 176 1061 177 1063 179 1064 180 1065 181 1066 182 1067 183 1070 186 1072 187 1074 189 1075 187 1076 193 1077 194 1078 195 1079 196 1080 197 1081 198 1082 199 1083 200 1086 203 1087 200 1088 206 1089 207 1090 208 1091 209 1093 211 1094 209 1095 214 1096 215 1097 216 1098 217 1099 218 1102 221 1103 218 1104 325 1105 327 1109 328 1110 329 1111 330 1113 332 1114 333 1115 334 1116 335 1118 337 1121 338 1123 339 1125 326 1132 342 1133 343 1136 344 1145 345 1155 343 1157 350 1158 351 1159 352 1160 353 1161 354 1162 355 1163 356 1164 357 1165 358 1166 359 1167 361 1168 362 1169 363 1170 362 1171 364 1172 362 1173 365 1174 362 1175 366 1176 362 1177 367 1178 362 1179 368 1180 362 1181 369 1182 362 1183 361 1184 374 1185 375 1186 374 1187 386 1188 387 1189 388 1190 389 1191 391 1192 392 1193 391 1194 396 1195 397 1196 398 1200 400 1205 401 1209 405 1210 406 1211 407 1212 408 1216 409 1217 410 1219 411 1220 412 1222 414 1223 415 1224 416 1228 417 1231 418 1235 423 1236 425 1240 426 1253 427 1254 428 1255 429 1257 431 1258 432 1259 433 1261 435 1265 436 1266 437 1269 438 1271 439 1272 440 1275 424 1282 443 1283 444 1285 447 1286 448 1287 449 1288 450 1289 451 1290 452 1293 455 1294 456 1295 457 1296 458 1300 472 1301 475 1302 477 1306 478 1308 479 1309 480 1311 482 1324 483 1325 484 1326 485 1328 487 1329 488 1330 489 1332 491 1333 492 1334 493 1336 495 1337 496 1338 497 1339 498 1340 499 1341 500 1342 501 1343 502 1344 503 1345 504 1346 505 1347 506 1348 507 1349 509 1350 510 1351 511 1352 512 1353 513 1354 514 1355 515 1356 516 1357 517 1358 518 1359 519 1362 476 1372 523 1373 524 1377 525 1378 526 1380 529 1381 530 1382 531 1383 532 1384 533 1386 535 1390 536 1391 537 1393 538 1397 539 1400 540 1401 541 1402 542 1405 544 1406 545 1408 548 1409 549 1410 550 1411 551 1412 552 1413 553 1414 554 1415 555 1416 556 1417 557 1418 558 1419 559 1420 560 1421 562 1422 563 1425 567 1426 568 1428 574 1429 575 1430 576 1433 577 1444 578 1454 579 1464 580 1475 576 1476 582 1477 583 1478 584 1480 586 1481 587 1483 590 1484 591 1493 592 1494 593 1495 594 1496 595 1497 596 1498 597 1499 598 1500 599 1501 600 1502 602 1503 603 1511 592 1513 608 1514 609 1524 610 1534 611 1543 612 1552 613 1559 614 1563 615 1573 616 1575 617 1580 614 1582 613 1584 623 1585 624 1586 625 1590 626 1591 627 1592 628 1593 629 1597 630 1598 631 1599 632 1600 624 1601 623 1602 637 1603 638 1611 639 1616 640 1629 641 1640 639 1642 638 1644 791 1645 792 1646 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -875,6 +875,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
+			end
+		end
+	end)
 	game:BindToClose(function()
 		for _, saved in kinds do
 			for player, session in saved.sessions do
@@ -903,16 +913,16 @@ end, {
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_dirty)
 local end_line, reel, splash, post, stall, price_row, chest_box
-local STALL = Vector3.new(-34, 0, 14)
-local CHEST = Vector3.new(7, 3, -16)
-local function in_water(at)
-	local at_Z = at.Z
+local STALL: vector = Vector3.new(-34, 0, 14)
+local CHEST: vector = Vector3.new(7, 3, -16)
+local function in_water(at: vector)
+	local at_Z: number = at.Z
 	return at_Z < -12 and at_Z > -170 and math.abs(at.X) < 118 and at.Y < 3
 end
 local function fishes()
 	return {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}
 end
-local function fish_name(fish)
+local function fish_name(fish: string)
 	if fish == "Sardine" then
 		return "Sardine"
 	elseif fish == "Mackerel" then
@@ -929,7 +939,7 @@ local function fish_name(fish)
 		return "Moonfish"
 	end
 end
-local function rarity(fish)
+local function rarity(fish: string)
 	if fish == "Sardine" then
 		return 0
 	elseif fish == "Mackerel" then
@@ -946,8 +956,8 @@ local function rarity(fish)
 		return 6
 	end
 end
-local function chance(fish, rod)
-	local base
+local function chance(fish: string, rod: number)
+	local base: number
 	if fish == "Sardine" then
 		base = 40
 	elseif fish == "Mackerel" then
@@ -965,7 +975,7 @@ local function chance(fish, rod)
 	end
 	return base * (1 + (rod - 1) * rarity(fish) / 4)
 end
-local function weight_range(fish)
+local function weight_range(fish: string)
 	if fish == "Sardine" then
 		return Vector3.new(0.1, 0.3, 0)
 	elseif fish == "Mackerel" then
@@ -982,14 +992,14 @@ local function weight_range(fish)
 		return Vector3.new(1, 3, 0)
 	end
 end
-local function weigh(fish, roll)
-	local range = weight_range(fish)
-	local range_X = range.X
+local function weigh(fish: string, roll: number)
+	local range: vector = weight_range(fish)
+	local range_X: number = range.X
 	local _1 = math.round((range_X + (range.Y - range_X) * roll) * 10)
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(0.1, _1 / 10)
 end
-local function per_kg(fish)
+local function per_kg(fish: string)
 	if fish == "Sardine" then
 		return 20
 	elseif fish == "Mackerel" then
@@ -1006,68 +1016,68 @@ local function per_kg(fish)
 		return 400
 	end
 end
-local function worth(c, want_)
+local function worth(c: {any}, want_: number)
 	local _2 = math.round(c.weight * per_kg(c.fish) * want_ / 100)
 	if _2 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(1, _2)
 end
-local function tax(sale)
+local function tax(sale: number)
 	return sale * 10 // 100
 end
-local function share(chest, people)
+local function share(chest: number, people: number)
 	if people == 0 then
 		return {each = 0, left = chest}
 	end
 	return {each = chest // (if people == 0 then rivet_nonzero(0, "//") else people), left = chest % (if people == 0 then rivet_nonzero(0, "%") else people)}
 end
-local function drift(want_, roll)
+@native local function drift(want_: number, roll: number)
 	local _3 = want_ + (100 - want_) // 4 + math.round((roll - 0.5) * 30)
 	if _3 * 0 ~= 0 then rivet_whole("math.round") end
-	local pushed = _3
+	local pushed: number = _3
 	return math.clamp(pushed, 60, 180)
 end
-local function bite_wait(rod, roll)
+local function bite_wait(rod: number, roll: number)
 	return (2 + roll * 5) * (1 - (rod - 1) * 0.12)
 end
-local function bite_window(rod)
+local function bite_window(rod: number)
 	return 1.2 + rod * 0.25
 end
-local function bucket_size(rod)
+local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
-local function rod_price(rod)
-	local p = 60
+@native local function rod_price(rod: number)
+	local p: number = 60
 	for _ = 3, rod do
 		p = p * 5 // 2
 	end
 	return p
 end
-local function title(caught)
+local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
-local function pick(items, chance_, roll)
-	local all = 0
+@native local function pick(items: {any}, chance_, roll: number)
+	local all: number = 0
 	for _, item in items do
 		all = all + chance_(item)
 	end
-	local left = roll * all
+	local left: number = roll * all
 	for _, item in items do
 		left = left - chance_(item)
 		if left < 0 then
 			return item
 		end
 	end
-	local items_len = #items
+	local items_len: number = #items
 	if items_len == 0 then
 		return nil
 	end
 	return items[items_len] or rivet_past_end(items, items_len)
 end
-local function best(items, score)
+@native local function best(items: {any}, score)
 	local top = nil
-	local high = 0
+	local high: number = 0
 	for _, item in items do
-		local s = score(item)
+		local s: number = score(item)
 		if top == nil or s > high then
 			top = item
 			high = s
@@ -1075,15 +1085,15 @@ local function best(items, score)
 	end
 	return top
 end
-local function total(items, value)
-	local sum = 0
+@native local function total(items: {any}, value)
+	local sum: number = 0
 	for _, item in items do
 		sum = sum + value(item)
 	end
 	return sum
 end
-local function count(items, keep)
-	local n = 0
+@native local function count(items: {any}, keep)
+	local n: number = 0
 	for _, item in items do
 		if keep(item) then
 			n += 1
@@ -1092,7 +1102,7 @@ local function count(items, keep)
 	return n
 end
 local function buy_rod(player)
-	local angler = Angler.saves[player]
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
@@ -1100,7 +1110,7 @@ local function buy_rod(player)
 		remote_tell:FireClient(player, "Your rod is the best on the coast")
 		return
 	end
-	local price = rod_price(angler.rod + 1)
+	local price: number = rod_price(angler.rod + 1)
 	if angler.coins < price then
 		remote_tell:FireClient(player, `The next rod costs {price} coins`)
 		return
@@ -1119,7 +1129,7 @@ remote_buy_rod.OnServerEvent:Connect(rivet_thread("remote `buy_rod`", function(p
 	rivet_heard(player, "buy_rod", "")
 	buy_rod(player)
 end, true))
-Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, angler)
+Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, angler: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1144,17 +1154,17 @@ Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, a
 	end
 	folder.Parent = player
 end, true))
-local PANEL = Color3.fromRGB(22, 30, 42)
-local LIGHT = Color3.fromRGB(238, 234, 222)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(96, 100, 112)
-local SEA = Color3.fromRGB(36, 92, 128)
-local SAND = Color3.fromRGB(214, 190, 140)
-local WOOD = Color3.fromRGB(110, 80, 54)
-local AWNING = Color3.fromRGB(196, 72, 60)
-local FLOAT = Color3.fromRGB(240, 240, 240)
-local BITE = Color3.fromRGB(255, 70, 50)
-local function fish_color(fish)
+local PANEL: Color3 = Color3.fromRGB(22, 30, 42)
+local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(96, 100, 112)
+local SEA: Color3 = Color3.fromRGB(36, 92, 128)
+local SAND: Color3 = Color3.fromRGB(214, 190, 140)
+local WOOD: Color3 = Color3.fromRGB(110, 80, 54)
+local AWNING: Color3 = Color3.fromRGB(196, 72, 60)
+local FLOAT: Color3 = Color3.fromRGB(240, 240, 240)
+local BITE: Color3 = Color3.fromRGB(255, 70, 50)
+local function fish_color(fish: string)
 	if fish == "Sardine" then
 		return Color3.fromRGB(170, 190, 210)
 	elseif fish == "Mackerel" then
@@ -1171,23 +1181,23 @@ local function fish_color(fish)
 		return Color3.fromRGB(250, 240, 160)
 	end
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local wants = {}
-local wanted = "Cod"
-local chest = 0
-local last_cast = {}
-local function want(fish)
+local wants: {any} = {}
+local wanted: string = "Cod"
+local chest: number = 0
+local last_cast: {any} = {}
+@native local function want(fish: string)
 	return wants[fish] or 100
 end
-local function move_market()
-	for _, fish in fishes() do
+@native local function move_market()
+	for _, fish: string in fishes() do
 		wants[fish] = drift(want(fish), math.random())
 		rivet_show(rivet_shows[14], rivet_shows[2])
 		rivet_dirty(Angler)
 	end
-	local function _8(f)
+	local function _8(f: string)
 		return if f == wanted then 0 else 1
 	end
 	wanted = pick(fishes(), _8, math.random()) or "Cod"
@@ -1196,14 +1206,14 @@ local function move_market()
 	rivet_show(rivet_shows[14], rivet_shows[2])
 	rivet_dirty(Angler)
 end
-local function share_chest()
-	local now = os.clock()
-	local anglers = Players:GetPlayers()
+@native local function share_chest()
+	local now: number = os.clock()
+	local anglers: {any} = Players:GetPlayers()
 	local function _9(p)
 		return now - (last_cast[p] or -1000) < 90
 	end
-	local fishing = count(anglers, _9)
-	local parts = share(chest, fishing)
+	local fishing: number = count(anglers, _9)
+	local parts: {any} = share(chest, fishing)
 	chest = parts.left
 	rivet_show(rivet_shows[4])
 	if parts.each == 0 then
@@ -1211,7 +1221,7 @@ local function share_chest()
 	end
 	for _, player in anglers do
 		if now - (last_cast[player] or -1000) < 90 then
-			local angler = Angler.saves[player]
+			local angler: {any} = Angler.saves[player]
 			if angler == nil then
 				continue
 			end
@@ -1223,7 +1233,7 @@ local function share_chest()
 	end
 end
 local function sell(player)
-	local angler = Angler.saves[player]
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
@@ -1248,11 +1258,11 @@ local function sell(player)
 		remote_tell:FireClient(player, "Your bucket is empty")
 		return
 	end
-	local function _10(c)
+	local function _10(c: {any})
 		return worth(c, want(c.fish))
 	end
-	local sale = total(angler.bucket, _10)
-	local cut = tax(sale)
+	local sale: number = total(angler.bucket, _10)
+	local cut: number = tax(sale)
 	angler.coins += sale - cut
 	rivet_show(rivet_shows[9])
 	rivet_dirty(Angler, angler)
@@ -1274,26 +1284,26 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at market.rivet:61", function(
 end, true))
 local function open_market()
 	move_market()
-	task.spawn(rivet_thread("`spawn` at market.rivet:67", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:67", @native function()
 		while true do
 			task.wait(30)
 			move_market()
 		end
 	end))
-	task.spawn(rivet_thread("`spawn` at market.rivet:73", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:73", @native function()
 		while true do
 			task.wait(90)
 			share_chest()
 		end
 	end))
 end
-local lines = {}
-local function cast(player, at)
-	local angler = Angler.saves[player]
+local lines: {any} = {}
+local function cast(player, at: vector)
+	local angler: {any} = Angler.saves[player]
 	if angler == nil then
 		return
 	end
-	local line = lines[player]
+	local line: {any}? = lines[player]
 	if line ~= nil then
 		reel(player, angler, line)
 		return
@@ -1324,7 +1334,7 @@ local function cast(player, at)
 		return
 	end
 	last_cast[player] = os.clock()
-	local spot = Vector3.new(at.X, 0.7, at.Z)
+	local spot: vector = Vector3.new(at.X, 0.7, at.Z)
 	local float = Instance.new("Part")
 	float.Name = "Float"
 	float.Shape = Enum.PartType.Ball
@@ -1336,9 +1346,9 @@ local function cast(player, at)
 	float.CanCollide = false
 	float.CanQuery = false
 	float.Parent = workspace
-	local line = {float = float, biting = false}
+	local line: {any} = {float = float, biting = false}
 	lines[player] = line
-	local rod = angler.rod
+	local rod: number = angler.rod
 	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at fishing.rivet:51", function()
 		task.wait(bite_wait(rod, math.random()))
 		line.biting = true
@@ -1360,34 +1370,34 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	cast(player, at)
 end, true))
 function end_line(player)
-	local line = lines[player]
+	local line: {any} = lines[player]
 	if line == nil then
 		return
 	end
 	lines[player] = nil
 	line.float:Destroy()
 end
-function reel(player, angler, line)
+function reel(player, angler: {any}, line: {any})
 	end_line(player)
 	if not line.biting then
 		remote_tell:FireClient(player, "Too soon: wait for the float to dip")
 		return
 	end
-	local function _11(f)
+	local function _11(f: string)
 		return chance(f, angler.rod)
 	end
-	local fish = pick(fishes(), _11, math.random()) or "Sardine"
-	local caught = {fish = fish, weight = weigh(fish, math.random())}
+	local fish: string = pick(fishes(), _11, math.random()) or "Sardine"
+	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
 	table.insert(angler.bucket, caught)
 	rivet_dirty(Angler, angler)
-	local angler_caught = angler.caught
+	local angler_caught: {any} = angler.caught
 	angler_caught[fish] = (angler_caught[fish] or 0) + 1
 	rivet_show(rivet_shows[14])
 	rivet_dirty(Angler, angler)
 	angler.landed += 1
 	rivet_show(rivet_shows[10])
 	rivet_dirty(Angler, angler)
-	local record_ = angler.record
+	local record_: {any}? = angler.record
 	if record_ == nil or worth(caught, 100) > worth(record_ or caught, 100) then
 		angler.record = caught
 		rivet_dirty(Angler, angler)
@@ -1395,7 +1405,7 @@ function reel(player, angler, line)
 	remote_tell:FireClient(player, `A {caught.weight} kg {fish_name(fish)}!`)
 	splash(line.float.Position, fish)
 end
-function splash(at, fish)
+function splash(at: vector, fish: string)
 	local drop = Instance.new("Part")
 	drop.Name = "Splash"
 	drop.Shape = Enum.PartType.Ball
@@ -1415,7 +1425,7 @@ end
 Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:106", function(player)
 	end_line(player)
 end, true))
-local function build_harbor()
+@native local function build_harbor()
 	Lighting.ClockTime = 17.6
 	local harbor = Instance.new("Folder")
 	harbor.Name = "Harbor"
@@ -1470,7 +1480,7 @@ local function build_harbor()
 	stall(harbor)
 	chest_box(harbor)
 end
-function post(at, harbor)
+@native function post(at: vector, harbor)
 	do
 		local _16 = Instance.new("Part")
 		_16.Name = "Post"
@@ -1571,7 +1581,7 @@ function stall(harbor)
 	end
 	part_.Parent = harbor
 end
-function price_row(fish, i)
+function price_row(fish: string, i: number)
 	local _24 = Instance.new("TextLabel")
 	local function _25()
 		return `{fish_name(fish)}   {per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`

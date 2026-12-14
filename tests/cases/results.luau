@@ -13,7 +13,7 @@ local function rivet_result_eq(a: any, b: any): boolean
 	end
 	return a == b
 end
-local function check_wish(text, sparks)
+local function check_wish(text: string, sparks: number)
 	if text == "" then
 		return {rivet_err, "Empty"}
 	end
@@ -25,7 +25,7 @@ local function check_wish(text, sparks)
 	end
 	return text
 end
-local function why(e)
+local function why(e: string)
 	if e == "Empty" then
 		return "write a wish first"
 	elseif e == "TooLong" then
@@ -34,18 +34,18 @@ local function why(e)
 		return "a lantern costs 10 sparks"
 	end
 end
-local function launch(text, sparks)
-	local wish = check_wish(text, sparks)
+local function launch(text: string, sparks: number)
+	local wish: string = check_wish(text, sparks)
 	if type(wish) == "table" then return wish end
 	return {wish = wish, height = 0}
 end
-local function release(text)
-	local lantern = launch(text, 50)
+local function release(text: string)
+	local lantern: {any} = launch(text, 50)
 	if type(lantern) == "table" and lantern[1] == rivet_err then return lantern end
 	lantern.height += 1
 	return nil
 end
-for _, text in {"", "a very long wish indeed", "rain", "sun"} do
+for _, text: string in {"", "a very long wish indeed", "rain", "sun"} do
 	local _1 = launch(text, if text == "sun" then 5 else 20)
 	if not (type(_1) == "table" and _1[1] == rivet_err) then
 		local l = _1
@@ -55,7 +55,7 @@ for _, text in {"", "a very long wish indeed", "rain", "sun"} do
 		print(why(e))
 	end
 end
-local fallback = check_wish("", 50)
+local fallback: string = check_wish("", 50)
 if type(fallback) == "table" then
 	fallback = "nothing"
 end
@@ -64,7 +64,7 @@ print(rivet_result_eq(check_wish("hi", 50), "hi"))
 print(rivet_result_eq(check_wish("", 50), {rivet_err, "Empty"}))
 print(not rivet_result_eq(check_wish("", 50), {rivet_err, "TooPoor"}))
 local function first_ok()
-	local w = check_wish("stars", 50)
+	local w: string = check_wish("stars", 50)
 	if type(w) == "table" then
 		return "none"
 	end

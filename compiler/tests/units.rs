@@ -59,9 +59,9 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
         "let end = 5\nlet end_ = 1\nlet print = 2\nerror(\"x\")\n",
     );
     let out = rivet::compile(&file, Level::O0).unwrap().text;
-    assert!(out.contains("local end__ = 5"), "{out}");
-    assert!(out.contains("local end_ = 1"), "{out}");
-    assert!(out.contains("local print_ = 2"), "{out}");
+    assert!(out.contains("local end__: number = 5"), "{out}");
+    assert!(out.contains("local end_: number = 1"), "{out}");
+    assert!(out.contains("local print_: number = 2"), "{out}");
 }
 
 /// The built forms in language.md compile, so the sheet never shows a built
@@ -109,7 +109,11 @@ fn language_md_code_compiles() {
     }
     assert!(!code.is_empty());
     files.push(("language.md".to_string(), code));
-    let file = SourceFile::join(files);
+    let mut file = SourceFile::join(files);
+    // `use astar` is game 13's package, as `rivet add` left it there.
+    let hedge = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/hedge");
+    let installed = rivet::packages::installed(&hedge).unwrap();
+    file.packages = rivet::project::luau_packages(&installed).unwrap();
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }

@@ -24,7 +24,8 @@
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
 //! expected files from what the compiler does now, run with RIVET_ACCEPT=1 and
-//! read the diff before committing it.
+//! read the diff before committing it. RIVET_CASES=name runs only the cases
+//! whose path holds `name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -76,6 +77,11 @@ fn cases() -> Vec<PathBuf> {
         }
     }
     all.sort();
+    // RIVET_CASES=children runs only the cases whose path holds that text.
+    if let Some(only) = std::env::var_os("RIVET_CASES") {
+        let only = only.to_string_lossy().into_owned();
+        all.retain(|p| p.to_string_lossy().contains(&only));
+    }
     all
 }
 
@@ -358,8 +364,8 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         };
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
-            let module = match rivet::compile_tests(&file, level) {
-                Ok(Some(m)) => m,
+            let plan = match rivet::plan_tests(&file, level, false) {
+                Ok(Some(p)) => p,
                 Ok(None) => break,
                 Err(d) => {
                     failures.push(format!(
@@ -372,7 +378,35 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             };
             ran += 1;
-            let outcomes = rivet::tests::run(&module, &luau_binary()).unwrap();
+            // The tests on Roblox are not run here: their task's Luau must
+            // compile, and they are listed as not run.
+            if let Some((module, _)) = &plan.roblox {
+                let script = std::env::temp_dir().join(format!(
+                    "rivet-roblox-tests-{}-{}.luau",
+                    std::process::id(),
+                    ran
+                ));
+                std::fs::write(&script, rivet::tests::task_script(module, 0)).unwrap();
+                let check = Command::new(luau_compile())
+                    .arg("--null")
+                    .arg(&script)
+                    .output()
+                    .unwrap();
+                let _ = std::fs::remove_file(&script);
+                if !check.status.success() {
+                    failures.push(format!(
+                        "{}: Luau's compiler rejects the task of its tests on Roblox at {}:\n{}",
+                        path.display(),
+                        level.name(),
+                        String::from_utf8_lossy(&check.stdout)
+                    ));
+                }
+            }
+            let off = match &plan.off {
+                Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
+                None => Vec::new(),
+            };
+            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, None);
             let report = rivet::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {

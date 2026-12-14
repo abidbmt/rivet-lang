@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 597 1 598 2 599 3 600 5 601 6 602 7 603 8 604 9 605 12 606 13 607 12 608 49 609 50 610 49 611 53 612 54 613 55 614 54 615 56 616 54 617 57 618 54 619 53 620 61 621 62 622 63 623 62 624 64 625 62 626 65 627 62 628 61 629 69 630 70 631 69 632 73 633 74 634 73 635 81 636 82 637 81 638 86 639 87 641 88 642 87 643 89 644 87 645 90 646 87 647 92 648 93 650 95 651 93 652 106 653 107 654 106 655 110 656 111 657 113 658 114 660 115 661 116 662 117 663 118 664 119 669 113 670 375 671 377 672 378 674 379 675 380 679 377 680 467 681 468 682 470 683 471 686 470 687 474 688 475 691 474 692 627 693 629 694 630 696 631 697 630 698 632 699 630 700 633 701 630 702 634 703 630 704 635 705 630 706 636 707 630 708 629 709 640 710 641 711 640 712 644 713 645 714 644 715 649 716 650 720 651 725 652 727 653 731 654 732 655 733 656 734 657 735 658 736 659 737 660 738 652 740 662 742 663 746 664 747 665 748 666 749 667 750 668 751 669 752 662 754 671 755 672 759 673 760 674 761 675 765 676 766 677 767 678 768 679 769 680 775 671 776 682 777 683 780 650 781 683 782 689 783 690 785 691 786 692 787 693 788 694 789 695 790 696 791 690 793 700 795 701 799 702 806 703 810 705 816 706 821 707 823 708 827 709 828 710 829 711 830 712 831 713 832 714 833 707 835 716 840 717 845 718 846 719 850 720 854 721 855 722 861 718 863 716 865 705 866 728 868 729 872 730 873 731 874 732 875 733 876 734 877 735 878 736 879 737 880 728 882 741 883 742 884 743 885 744 886 745 887 746 888 747 889 748 890 749 891 750 897 741 898 752 899 753 903 754 904 755 905 756 909 757 910 758 911 759 912 760 913 761 919 752 920 764 922 765 926 766 930 767 931 768 932 769 933 770 934 771 935 772 936 764 938 776 939 777 943 778 944 779 945 780 946 781 947 782 948 783 949 784 950 785 956 776 957 787 958 788 961 790 962 791 966 792 967 793 968 794 969 795 970 796 975 797 977 798 981 790 982 803 983 804 987 805 988 806 989 807 990 808 991 809 992 810 997 811 1004 812 1010 813 1013 814 1019 803 1021 703 1022 819 1026 820 1027 821 1029 823 1030 824 1031 825 1033 827 1034 828 1036 830 1043 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 432, "screen.rivet", 620, "main.rivet", 833}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 597 1 598 2 599 3 600 5 601 6 602 7 603 8 604 9 605 12 606 13 607 12 608 49 609 50 610 49 611 53 612 54 613 55 614 54 615 56 616 54 617 57 618 54 619 53 620 61 621 62 622 63 623 62 624 64 625 62 626 65 627 62 628 61 629 69 630 70 631 69 632 73 633 74 634 73 635 81 636 82 637 81 638 86 639 87 641 88 642 87 643 89 644 87 645 90 646 87 647 92 648 93 650 95 651 93 652 106 653 107 654 106 655 110 656 111 657 113 658 114 660 115 661 116 662 117 663 118 664 119 669 113 670 378 671 380 672 381 674 382 675 383 679 380 680 470 681 471 682 473 683 474 686 473 687 477 688 478 691 477 692 630 693 632 694 633 696 634 697 633 698 635 699 633 700 636 701 633 702 637 703 633 704 638 705 633 706 639 707 633 708 632 709 643 710 644 711 643 712 647 713 648 714 647 715 652 716 653 720 654 725 655 727 656 731 657 732 658 733 659 734 660 735 661 736 662 737 663 738 655 740 665 742 666 746 667 747 668 748 669 749 670 750 671 751 672 752 665 754 674 755 675 759 676 760 677 761 678 765 679 766 680 767 681 768 682 769 683 775 674 776 685 777 686 780 653 781 686 782 692 783 693 785 694 786 695 787 696 788 697 789 698 790 699 791 693 793 703 795 704 799 705 806 706 810 708 816 709 821 710 823 711 827 712 828 713 829 714 830 715 831 716 832 717 833 710 835 719 840 720 845 721 846 722 850 723 854 724 855 725 861 721 863 719 865 708 866 731 868 732 872 733 873 734 874 735 875 736 876 737 877 738 878 739 879 740 880 731 882 744 883 745 884 746 885 747 886 748 887 749 888 750 889 751 890 752 891 753 897 744 898 755 899 756 903 757 904 758 905 759 909 760 910 761 911 762 912 763 913 764 919 755 920 767 922 768 926 769 930 770 931 771 932 772 933 773 934 774 935 775 936 767 938 779 939 780 943 781 944 782 945 783 946 784 947 785 948 786 949 787 950 788 956 779 957 790 958 791 961 793 962 794 966 795 967 796 968 797 969 798 970 799 975 800 977 801 981 793 982 806 983 807 987 808 988 809 989 810 990 811 991 812 992 813 997 814 1004 815 1010 816 1013 817 1019 806 1021 706 1022 822 1026 823 1027 824 1029 826 1030 827 1031 828 1033 830 1034 831 1036 833 1043 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 435, "screen.rivet", 623, "main.rivet", 836}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -594,21 +594,21 @@ end, {
 	{"kills", "int", nil},
 }, rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11])
 local bolt_damage, nova_radius, bolt_wait
-local GOLD = Color3.fromRGB(240, 196, 80)
-local EMBER = Color3.fromRGB(255, 110, 50)
-local FROST = Color3.fromRGB(120, 200, 255)
-local PANEL = Color3.fromRGB(28, 26, 34)
-local GREEN = Color3.fromRGB(70, 170, 100)
-local GREY = Color3.fromRGB(92, 92, 100)
-local RED = Color3.fromRGB(200, 60, 60)
-local LIGHT = Color3.fromRGB(240, 236, 228)
-local function short(n)
+local GOLD: Color3 = Color3.fromRGB(240, 196, 80)
+local EMBER: Color3 = Color3.fromRGB(255, 110, 50)
+local FROST: Color3 = Color3.fromRGB(120, 200, 255)
+local PANEL: Color3 = Color3.fromRGB(28, 26, 34)
+local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
+local GREY: Color3 = Color3.fromRGB(92, 92, 100)
+local RED: Color3 = Color3.fromRGB(200, 60, 60)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 228)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function powers()
 	return {"Bolt", "Nova", "Haste"}
 end
-local function power_name(power)
+local function power_name(power: string)
 	if power == "Bolt" then
 		return "Bolt"
 	elseif power == "Nova" then
@@ -617,7 +617,7 @@ local function power_name(power)
 		return "Haste"
 	end
 end
-local function power_says(power, level_)
+local function power_says(power: string, level_: number)
 	if power == "Bolt" then
 		return `{bolt_damage(level_)} damage a click`
 	elseif power == "Nova" then
@@ -626,17 +626,17 @@ local function power_says(power, level_)
 		return `bolt every {bolt_wait(level_)} s`
 	end
 end
-function bolt_damage(level_)
+function bolt_damage(level_: number)
 	return 6 + level_ * 4
 end
-function nova_radius(level_)
+function nova_radius(level_: number)
 	return 10 + level_ * 2
 end
-function bolt_wait(level_)
+function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
-local function price(power, level_)
-	local p
+@native local function price(power: string, level_: number)
+	local p: number
 	if power == "Bolt" then
 		p = 20
 	elseif power == "Nova" then
@@ -649,16 +649,16 @@ local function price(power, level_)
 	end
 	return p
 end
-local function level(hero, power)
+@native local function level(hero: {any}, power: string)
 	return hero.levels[power] or 1
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at hero.rivet:78", function()
 		if notes == this_note then
 			note = ""
@@ -667,29 +667,29 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local nova_ready = true
-local function nova_cooled(seconds)
+local nova_ready: boolean = true
+local function nova_cooled(seconds: number)
 	nova_ready = false
 	rivet_show(rivet_shows[3])
-	task.delay(seconds, rivet_thread("`after` at powers.rivet:61", function()
+	task.delay(seconds, rivet_thread("`after` at powers.rivet:64", function()
 		nova_ready = true
 		rivet_show(rivet_shows[3])
 	end, true))
 end
 remote_nova_cooled.OnClientEvent:Connect(rivet_thread("remote `nova_cooled`", nova_cooled, true))
-local view = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
-local board = {}
-local function show_round(round)
+local view: {any} = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
+local board: {any} = {}
+local function show_round(round: {any})
 	view = round
 	rivet_show(rivet_shows[4])
 end
 remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round, true))
-local function show_board(lines_)
+local function show_board(lines_: {any})
 	board = lines_
 	rivet_show(rivet_shows[5])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
-local shop_open = false
+local shop_open: boolean = false
 local function round_text()
 	local _1 = view.stage
 	if _1 == "Waiting" then
@@ -706,13 +706,13 @@ local function round_text()
 		return `The heart fell on wave {view.wave}`
 	end
 end
-local function pay_color(cost)
+local function pay_color(cost: number)
 	return if Hero.record.coins >= cost then GREEN else GREY
 end
-local function next_price(power)
+local function next_price(power: string)
 	return price(power, level(Hero.record, power) + 1)
 end
-local function shop_row(power)
+local function shop_row(power: string)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -779,8 +779,8 @@ local function shop_row(power)
 	end
 	return frame
 end
-local function board_row(line)
-	local line_rank = line.rank
+local function board_row(line: {any})
+	local line_rank: number = line.rank
 	local _10 = Instance.new("TextLabel")
 	_10.Text = `{line_rank}.  {line.name}    {line.kills} kills    +{line.coins}`
 	_10.Size = UDim2.new(1, 0, 0, 34)
@@ -973,7 +973,7 @@ do
 					_31.Parent = frame____
 				end
 				do
-					for _, power in powers() do
+					for _, power: string in powers() do
 						shop_row(power).Parent = frame____
 					end
 				end
@@ -1007,8 +1007,8 @@ do
 					_35.SortOrder = Enum.SortOrder.LayoutOrder
 					_35.Parent = frame_____
 				end
-				local function _36()
-					for _, line in board do
+				@native local function _36()
+					for _, line: {any} in board do
 						rivet_row(line, function()
 							board_row(line).Parent = frame_____
 						end)
@@ -1026,7 +1026,7 @@ do
 		mouse.Button1Down:Connect(rivet_thread("`on` at screen.rivet:200", function()
 			remote_bolt:FireServer(mouse.Hit.Position)
 		end, true))
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:203", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:203", function(input, typing: boolean)
 			if typing then
 				return
 			end

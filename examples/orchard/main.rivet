@@ -1,0 +1,3 @@
+use orchard.{plant_orchard}
+
+plant_orchard()

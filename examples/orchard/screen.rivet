@@ -1,0 +1,181 @@
+use rules.{Fruit, BASKET, PIE, fruits, fruit_name, price, held, basket_count, pies_in, title}
+use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
+use orchard.{Tree, Stall}
+use grower.{Grower, note}
+use picking.{pick, sell}
+use trading.{offer, accept, decline, offered}
+
+client fn basket_text() -> string {
+    let basket = Grower.mine.basket
+    let count = basket_count(basket)
+    if count == 0 {
+        return "Basket empty, room for {BASKET}"
+    }
+    var parts = ""
+    for fruit in fruits() {
+        if held(basket, fruit) > 0 {
+            parts = if parts == "" { fruit_name(fruit, held(basket, fruit)) } else { "{parts}, {fruit_name(fruit, held(basket, fruit))}" }
+        }
+    }
+    let pies = pies_in(basket)
+    if pies > 0 { "Basket {count}/{BASKET}: {parts}, enough for {pies} pies" } else { "Basket {count}/{BASKET}: {parts}" }
+}
+
+-- What a player asks for all of one fruit: a coin more each than the stall pays.
+client fn asking(fruit: Fruit) -> int {
+    held(Grower.mine.basket, fruit) * (price(fruit) + 1)
+}
+
+-- The other player standing nearest, if any.
+client fn nearest(me: Player) -> Player? {
+    let mine = me.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return nil
+    var best: Player? = nil
+    var best_distance = 60.0
+    for other in Players.GetPlayers() {
+        if other == me {
+            continue
+        }
+        let root = other.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? continue
+        let distance = (root.Position - mine.Position).Magnitude
+        if distance < best_distance {
+            best = other
+            best_distance = distance
+        }
+    }
+    best
+}
+
+client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
+    let button = TextButton(
+        Text: "Offer {fruit_name(fruit, held(Grower.mine.basket, fruit))} for {asking(fruit)}",
+        Visible: held(Grower.mine.basket, fruit) > 0,
+        Position: UDim2(0, 16, 1, -60 - slot * 44),
+        Size: UDim2(0, 260, 0, 38),
+        BackgroundColor3: fruit_color(fruit),
+        TextColor3: LIGHT,
+        TextStrokeTransparency: 0.4,
+        TextScaled: true,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+    }
+    on button.Activated {
+        let count = held(Grower.mine.basket, fruit)
+        if count == 0 {
+            return
+        }
+        if let buyer = nearest(me) {
+            offer(buyer, fruit, count, asking(fruit))
+        } else {
+            note = "Walk up to another player to offer them fruit"
+        }
+    }
+    button
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    ScreenGui(Name: "Orchard", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Text: "{Grower.mine.coins} coins    {title(Grower.mine.pies)}    {Grower.mine.pies} pies baked",
+            Position: UDim2(0, 16, 0, 16),
+            Size: UDim2(0, 460, 0, 32),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+        TextLabel(
+            Text: basket_text(),
+            Position: UDim2(0, 16, 0, 50),
+            Size: UDim2(0, 520, 0, 24),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+        TextLabel(
+            Text: "Click a ripe tree to pick it and the stall to sell. A pie is 3 apples, 2 pears and a plum: {PIE} coins",
+            Position: UDim2(0, 16, 0, 76),
+            Size: UDim2(0, 620, 0, 20),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+        offer_button(me, .Plum, 0)
+        offer_button(me, .Pear, 1)
+        offer_button(me, .Apple, 2)
+        Frame(
+            Visible: offered != "",
+            Position: UDim2(0.5, -220, 1, -150),
+            Size: UDim2(0, 440, 0, 96),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.15,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            TextLabel(
+                Text: offered,
+                Position: UDim2(0, 12, 0, 8),
+                Size: UDim2(1, -24, 0, 36),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+            )
+            let yes = TextButton(Text: "Accept", Position: UDim2(0, 12, 1, -46), Size: UDim2(0.5, -18, 0, 38), BackgroundColor3: OFFER, TextColor3: PANEL, TextScaled: true, Font: .BuilderSansBold) {
+                UICorner(CornerRadius: UDim(0, 8))
+            }
+            on yes.Activated {
+                accept()
+            }
+            let no = TextButton(Text: "Decline", Position: UDim2(0.5, 6, 1, -46), Size: UDim2(0.5, -18, 0, 38), BackgroundColor3: GREY, TextColor3: LIGHT, TextScaled: true, Font: .BuilderSansBold) {
+                UICorner(CornerRadius: UDim(0, 8))
+            }
+            on no.Activated {
+                decline()
+            }
+        }
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -260, 1, -200),
+            Size: UDim2(0, 520, 0, 36),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+    }
+
+    -- Over each tree, its fruit and whether it bears; over the stall, what it pays.
+    on Tree.added |tree| {
+        BillboardGui(Size: UDim2(0, 140, 0, 28), StudsOffset: Vector3(0, 6, 0), MaxDistance: 80, Parent: tree) {
+            TextLabel(Text: if tree.ripe { "{fruit_name(tree.fruit, 1)}s, ripe" } else { "growing" }, TextColor3: if tree.ripe { fruit_color(tree.fruit) } else { GREY }, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        }
+    }
+    on Stall.added |stall| {
+        BillboardGui(Size: UDim2(0, 300, 0, 32), StudsOffset: Vector3(0, 9, 0), MaxDistance: 140, Parent: stall) {
+            TextLabel(Text: "Pies {PIE}   Apples {price(.Apple)}   Pears {price(.Pear)}   Plums {price(.Plum)}", TextColor3: GOLD, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        }
+    }
+
+    let mouse = me.GetMouse() ?? return
+    on UserInputService.InputBegan |input, typing| {
+        if typing or input.UserInputType != .MouseButton1 {
+            return
+        }
+        let target = mouse.Target ?? return
+        if let tree = target as? Tree {
+            pick(tree)
+        } else if let stall = target as? Stall {
+            sell(stall)
+        }
+    }
+}

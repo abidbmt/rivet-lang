@@ -1120,6 +1120,331 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pains 26 and 18; the brief was to move `on Rock.added`, `Rock.removed` and `for rock in Rock` onto Collections if that is no slower on Roblox and the runtime gets shorter. On Roblox 0.750, 10,000 parts, middle of nine (bench/tags): adding takes 17.3 ms on tag signals and 37.7 on a Collection, starting with all of them tagged 26.5 and 36.8, removing 13.8 and 29.8, and a loop's Collection alone makes every AddTag twice as slow (7.7 and 17.0). A loop is faster on a Collection (3.3 and 1.4; 7.2 and 2.6 reading a field each), but a Collection takes in a tagged Instance only at the next resumption point, so `Rock.add(part)` then `for rock in Rock` would miss it, and `on Rock.added` runs for those tagged already a resumption point later: game 11 on Collections passed 42 of its 44 checks on real Roblox, the two that failed being labels not yet there. Loops alone on Collections would need a list of Rivet's own additions beside each to stay right, and still slow every tag change, so the runtime would grow, not shrink.
   undo:    easy: runtime.rs TAGS; bench/tags times both ways
 
+2026-12-14  A string a client sends is valid UTF-8 of at most 200 characters, unless `@limit` names it
+  before:  @limit(per_second: 2)
+           server remote fn release(player: Player, text: string) { ... }
+           -- Luau: if not (type(text) == "string") then return end
+  after:   @limit(per_second: 2)
+           server remote fn release(player: Player, text: string) { ... }
+           -- Luau: if not (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) then return end
+           @limit(per_second: 1, text: 500)
+           server remote fn shout(player: Player, text: string) { ... }
+  why:     pain 16. Roblox's security guide (client-server-boundary.md, changed 2026-07-28) warns of strings sent very long to make the server work, and asks for strings a client sends to be valid UTF-8, since a data store turns away anything else: a wish written into a save would then lose the save (pain 21). Characters, not bytes, since a game's limits are in letters and an emoji is 4 bytes; `#text <= 4 * n` first, so `utf8.len` never walks a megabyte. 200 is a judgement: above any string a Rivet game sends (Lanterns' wish, 60 letters, whose own rule still tells the player), small enough that the work a string makes stays small. The cap goes in `@limit` beside `per_second` rather than an option of its own: one option holds what each player may send, and a later `@limit(items: 20)` on a list fits it. A dropped call is silent, as a failed type check is, and spends the player's `per_second` turn, since the rate limit runs first. Checked on real Roblox (tests/roblox/run.py limit): 20 é's (40 bytes) pass a cap of 20 and 21 don't; 200 and 1,000 pass and 201 and 1,001 don't; an invalid byte, a surrogate's encoding and a megabyte are dropped.
+  undo:    easy: check.rs limit, luau.rs sent_check
+
+2026-12-14  A run on real Roblox sends the game's model beside the task, not inside it
+  before:  tools/roblox-run.py pastes build/rivet.rbxm into the task's script as base64
+           -- a script holds at most 4 MB, so a model past 3 MB can't run
+  after:   tools/roblox-run.py uploads build/rivet.rbxm as the task's binary input
+           local MODEL: buffer = ({...})[1].BinaryInput   -- tools/roblox-task.luau
+  why:     Open Cloud takes up to 100 MiB beside a task (Luau execution reference, stable, read 2026-12-14), and SerializationService reads the buffer as it comes. Tasks and binary inputs are 5 a minute per key owner, shared by every thread's runs, so a 429 is now waited out 15 s at a time, up to nine times, where before it gave up after 15 s. Checked on Roblox 0.750.0.7502040, 2026-12-14: all 12 projects in examples/ ran as before; a program of 80,000 numbers (a 468 KB model, 20 times harbor's 23.5 KB) and one of 700,000 (4.09 MB, past what the old script could hold) ran and printed the right totals; the tests/roblox checks, which send Luau files as the script and no model, pass as before.
+  undo:    easy: roblox-run.py binary_input, roblox-task.luau
+
+2026-12-14  `rivet publish`: the game built into the place as it is on Roblox, and uploaded through Open Cloud
+  before:  $ python3 tools/roblox-template.py ~/.cache/rivet/template
+           $ rivet place examples/keep --template ~/.cache/rivet/template
+           -- then open build/place.rbxl in Studio and publish it by hand
+  after:   $ rivet publish examples/keep 126266032320624
+           saved version 3 of place 126266032320624 (game 10787179085)
+           $ rivet publish examples/keep 126266032320624 --live --restart
+           published version 4 of place 126266032320624 (game 10787179085)
+           restarting 0 servers on older versions, with 0 players
+  why:     the plan's own example of an Open Cloud API the rivet command should use (pains 30, 35). It downloads the place as it is now (Asset Delivery), puts Rivet's folders in as `rivet place --template` does, so the owner's world and settings stay, and uploads it through Update Asset, which the place-publishing guide now names (read 2026-12-14). A saved version is the default: no live server runs it until it is published, in Studio or with `--live`. `--restart` restarts only the servers on older versions of that place (`excludeCurrentVersion`). After the upload it downloads the version back and checks Roblox kept this build's `ServerScriptService.Rivet.main`, so "saved" means saved. Each upload keeps its line maps in `build/published/<place>-<version>/`, which builds leave alone, for `rivet errors`. Rust's standard library has no HTTPS and the compiler has no dependencies, so requests go through the system's `curl` (Windows 10 1803 on, macOS, Linux), with the key from `$ROBLOX_API_KEY` passed on curl's standard input, never its command line. Checked, 2026-12-14, on "Rivet publish check" (place 126266032320624), a place made for it in the test game, never the owner's test place: hello saved as version 2 (a Luau execution task on that version required Rivet's scripts and printed 42), coin-field as version 3 (Asset Delivery gave it back with this build's scripts), then tests/roblox/oops published as version 4 and played on a live server; Update Asset gives back the same version when the place is unchanged. `tests/cloud.rs` checks the requests in order against a stand-in server.
+  undo:    easy: publish.rs, cloud.rs; the key needs universe-places:write to save, universe:publish to publish, universe:write to restart, legacy-asset:manage to download
+
+2026-12-14  `rivet errors`: a live game's errors, named by the Rivet lines of the version that ran
+  before:  -- Creator Hub's server logs, for a stop outside a thread:
+           ServerScriptService.Rivet.main:153: the server's first run stops on purpose
+  after:   $ rivet errors tests/roblox/oops
+           place 126266032320624, version 4: 2 errors on 1 server, 0 play sessions
+
+           main.rivet:24: the server's first run stops on purpose
+             1 time on the server, last at 2026-12-14T15:34:18.066Z
+             stack:
+               main.rivet:24
+  why:     pains 20 and 39. For each of the last versions published from the project (3 unless given), it lists the servers that ran it, reads their logs and the client logs of each play session on them (Observability API, read 2026-12-14; severity 3 is an error, checked on Roblox), keeps the errors, counts repeats, and names every Luau line of Rivet's modules, server or client, through the line map kept when that version was published, so a later build can't shift them. A stop in a thread already names its Rivet lines on Roblox (game 10); this covers the rest: the top level, and the stack. Server logs, not the Error Report: they come per server with the full message and stack, and the report needs each error's hash from an analytics query first. Checked on Roblox 0.750.0.7502040, 2026-12-14: tests/roblox/oops published live to the check place, a server started there, and its stop came back as `main.rivet:24`, the right line, about 3 minutes later, as Roblox's post says logs take. The client's logs and the stops that need a player are checked against `tests/cloud.rs`'s stand-in; on Roblox they wait for a player to join the check place, which needs direct joins on for it (the owner's join went to the start place).
+           Structured logs stay unused: `LogService:Error` in Roblox's server logs carries no stack trace ("a known issue", Roblox's server-logs post, read 2026-12-14) and was reported to still print inside `pcall` (platform/roblox.md). Stops keep `error()`; see "Stops grouped in the Error Report" under Start now.
+  undo:    easy: publish.rs errors; the key needs universe:read
+
+2026-12-14  Rivet's editor support is its own language server, `rivet lsp`, inside the compiler
+  before:  -- Luau: install luau-lsp, point it at Roblox's definitions, run Rojo for a sourcemap so it knows
+           -- the place's tree, and set its flags; its types are checked in the editor only (pain 3)
+  after:   -- install rivet-vscode-win32-x64.vsix (it carries rivet.exe), open a game's folder
+           let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_RACH))
+                                                                    ~~~~~~~~~ no name `FULL_RACH` here
+                                                                              help: did you mean `FULL_REACH`?
+  why:     step 9 and pain 32. The editor asks the compiler itself: the same lexer, the same checker and the same errors `rivet build` gives, on the unsaved text of every file of the game, so the editor and the build never disagree, which is pain 3's other half. Written in the compiler with no dependency (Language Server Protocol 3.17 over stdin and stdout, JSON by hand, `compiler/src/editor/`); a change checks the whole game again, so there is nothing to keep in step and no cache to go stale but each file's `use`s, kept by the hash of its text. Measured on the release build, 2026-12-14: Beacons' 2,445 lines show a typed error in 8 ms, answer a hover in 0.1 ms and complete in 10 ms, in 12 MB; a made-up game of 55,951 lines shows the error in 105 ms and completes in 105 ms, in 100 MB, against the research bar of under 100 ms on 49,000 lines (research/editors-packages-runtimes.md). Past that size the next step is checking only the files that changed. The checker notes what each name means as it resolves it (`names.rs`); completion, go to definition, references, rename and hover read that. The VS Code extension only starts the server: vscode-languageclient 12.0.0 bundled by esbuild, and `rivet.exe` inside the package, as the three language servers in the collection's pain 32 list ship theirs (luau-lsp af698a2, Instar 45bc679, lunaut 12c5c96, each on vscode-languageclient with its binary in a per-platform package); the other seven projects on that list are a grammar, editor plugins for Neovim, Zed and JetBrains, and Studio plugins. Proved in VS Code 1.150.0 itself, run headless on a small game of five files made for the tests (`compiler/tests/editor/game`, `editors/vscode/test`): a typed mistake shows its error before the file is saved, and the colours, completion, definition, rename, hover and format all answer. The owner tries it in their own editor.
+  undo:    easy: compiler/src/editor/, names.rs, editors/vscode/
+
+2026-12-14  A name's colour is what the checker says it is
+  before:  -- a TextMate grammar guesses from the text: `Side` capitalised looks like a type, `level` like any name
+  after:   pub fn other(side: Side) -> Side {      -- side: parameter, Side: enum
+               match side { Red => .Blue ... }     -- Red, Blue: enum cases
+           math.floor(full * 0.5)                  -- math: library, floor: function, full: a `let`
+           fighter.coins += KILL_COINS             -- coins: field, KILL_COINS: a `let` from rules.rivet
+  why:     the plan asks that the colours come from how the compiler reads the code, so they always match the language. Every name gets its colour from the checker's own resolution (semantic tokens), with standard token types so every theme colours them: a field, a case, a parameter, a `let` (read only) or `var`, a function, a struct, an enum, a type parameter, a Roblox class, property, method or event, a library. A test reads every case and every game and finds no name left uncoloured. While a line doesn't read yet, names keep the colours they had. The TextMate grammar the extension ships is written by the compiler from the lexer's words (`editor/grammar.rs`, checked by a test), and colours only what the lexer alone knows: words, strings, numbers, comments, operators, so it can never say something the checker doesn't. It also colours ```rivet blocks in Markdown, such as language.md.
+  undo:    easy: editor/analysis.rs colours, editor/grammar.rs
+
+2026-12-14  Renaming a saved field keeps old saves: the rename writes `@was`
+  before:  saved struct Fighter {
+               coins: int = 0
+           }
+           fighter.coins += KILL_COINS
+  after:   saved struct Fighter {            -- F2 on `coins`, `gold`
+               @was(coins)
+               gold: int = 0
+           }
+           fighter.gold += KILL_COINS        -- and every other use, in every file
+  why:     pain 27, renaming a field means finding every use by hand, and pain 22, a renamed save field loses progress. A rename changes every use the checker resolved to that thing, across files, and then checks the renamed game: a name that would hide, or be hidden by, a name already there is refused. A field whose name is outside the code, in a save (a saved struct, or a struct a saved field holds) or as an attribute (a tag struct), gets `@was(old)`, so old saves and Studio's attributes still load. What can't keep its old name is refused with why: a saved struct's name (it names the data store), a tag struct's name (it is the tag on Instances in the place), a case of an enum a save holds, and a field that already has a `@was`. Roblox's and Luau's names are not renamed.
+  undo:    easy: editor/server.rs rename
+
+2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
+  before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
+           -- nothing happens until BindToClose, which has 30 seconds for every player's save
+  after:   -- Rivet's saving writes every player's save at once, keeping each lock, as the notice comes
+           on game.ServerRestartScheduled |at, source, attributes| {
+               let left = at.UnixTimestamp - DateTime.now().UnixTimestamp
+               if source == Enum.CloseReason.RobloxMaintenance {
+                   print("Roblox restarts this server in {left} s")
+               }
+           }
+  why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`, two test players, real data store): at the notice both saves were written within 0.5 s, with the handler's change, still locked. The notice there is stood in: no script can fire it, and Roblox sends it only to game servers of the published version. On 2026-12-14 a delayed restart of the test place through Open Cloud (`POST /server-management/v1/universes/{id}/restarts`, beta) restarted the one live server, of published version 13 with one player, while a Luau execution task of version 17 running at the same time never heard the notice, and the restart forecast lists no execution server; so the real notice needs a played server.
+  undo:    easy: runtime.rs SAVED, the ServerRestartScheduled connection
+
+2026-12-14  Structs and enums take type parameters, as functions do (planned)
+  before:  struct Request {
+               done: fn(Outcome)        -- one struct per type a queue holds, or none checked
+           }
+  after:   struct Request[T] {
+               done: fn(Outcome[T])
+           }
+           enum Outcome[T] {
+               Done(value: T?)
+               Failed(error: StoreError)
+           }
+           let clicks: Signal[int] = Signal()
+  why:     the syntax on real code (research/real-code.md): 3 of 6 files need a type that holds another, Lapis's request queue, UpsideEngine's listeners, luau_scheduler's Set[Node]. `[T]` after the name, as for functions and Result, so one form; the parser already read it and the checker already called it planned, but language.md showed no sample. Built when a game needs it.
+  undo:    easy: language.md's sample
+
+2026-12-14  `catch` before a Roblox call gives its error as a value (planned)
+  before:  fn get_once[T](store: DataStore, key: string) -> Result[(T?, DataStoreKeyInfo?), string] {
+               Ok(try await store.GetAsync(key))
+           }
+           match await get_once(request.store, request.key) {
+               Ok((value, info)) => request.done(.Done(value, info))
+               Err(message) => await self.retry(request, StoreError.roblox(message))
+           }
+  after:   match catch await request.store.GetAsync(request.key) {
+               Ok((value, info)) => request.done(.Done(value, info))
+               Err(message) => await self.retry(request, StoreError.roblox(message))
+           }
+           let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+  why:     real code mostly handles a failed call where it happens: `pcall` 2.2 times per 1,000 lines and a function given to it 1.3 (research/forms/counts.md), while `try` only passes the error up, so Lapis's queue needed three functions that existed only to turn a failure into a value. A word in front, as `try` and `await` are, giving the Result that `match` and `??` already take apart: one error value, no new form after it. Zig's `f() catch |e| { }` puts a block form after the call that nothing else uses; Swift's `try?` loses the message. `catch` is now reserved: it was a plain name only in tests/cases/luau-soft-words, which now says `implements`, and `x.catch(...)` on a Luau library still reads.
+  undo:    easy: lexer.rs, parser.rs, tree.rs, rivet.y
+
+2026-12-14  A function that makes an Instance takes a block of children (planned)
+  before:  let list = scroll_area(theme: theme, size: props.size)
+           Frame(Name: "VirtualHost", Parent: list) { ... }   -- outside the tree, after it is made
+  after:   scroll_area(theme: theme, size: props.size) {
+               Frame(Name: "VirtualHost") { ... }
+           }
+  why:     Pantheon's VirtualList gives its rows to a ScrollArea component, as React, yaruil and make-jsx pass children to a component function (research/screens.md); Rivet's block after a call made only a constructor's children. The rule screens already have, "an Instance's children go in a block after it", now reaches the function that makes it: the block's Instances go into what it gives, after its own children, and the tree goes into its parent at once as before. A block after a function that gives nothing stays a passed block (`after(5) { }`), so the two read apart by what the call gives, and the parser already read both.
+  undo:    easy: language.md's sample
+
+2026-12-14  Game 12 is Starfall: stars fall, break into motes, and players gather the dust
+  before:  -- open pains after game 11, by rank: 13 (21st, taken by the thread making remotes unreliable, packed and capped), 36 (24th), 38 (34th)
+  after:   examples/starfall: 630 lines in seven files, answering 36 and 38 with `entity struct`
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds. 36 (fast code means awkward rewrites: one list per field by hand) and 38 (many small tables mean collector pauses) have one answer: a form whose things are kept by field, so the fast layout is what the code says. A game with thousands of short-lived things shows both: motes come and go by the hundred each second.
+  undo:    easy: examples/starfall
+
+2026-12-14  `entity struct`: a column per field, and a handle per thing
+  before:  struct Orb { at: Vector3, flown: number = 0, done: bool = false }
+           let orbs: [Orb] = []
+           orbs.push(Orb(at: from))
+           for orb in orbs { if hits(orb) { orb.done = true } }   -- passing `orb` keeps a table per orb
+           orbs.retain(|orb| not orb.done)
+  after:   entity struct Mote { at: Vector3, age: number = 0 }
+           let mote = Mote.add(at: from)        -- a handle: a whole number
+           for mote in Mote { if hits(mote) { Mote.remove(mote) } }
+           Mote.has(mote)   Mote.len()          -- `Mote(...)`, saving one and sending one are errors
+  why:     pains 36 and 38. The list of structs is kept by field only while no item leaves the list (storage.rs), and real games pass items to functions, as Beacons does, so they get a table each, made and dropped by the hundred each second. An entity struct is kept by field always: a handle is a number, so passing one costs nothing, and things are removed by name, not by a flag and a `retain`. Its things live on one side (`client entity struct` for each client's own), can't be saved or sent, and a loop over them can't wait, since others may be removed meanwhile. This was language.md's planned form, written there as `enemy.remove()`; `Mote.remove(x)` matches `Spinner.remove(x)` of tag structs. A tag struct stays the form for Instances that Roblox copies to clients.
+  undo:    medium: check.rs entity_call, luau.rs entity_table, runtime.rs ENTITIES, entities.rs
+
+2026-12-14  A thing keeps its slot; a handle is the slot and how many things the slot has held
+  before:  local Mote = rivet_entity(...)        -- rows packed on Heartbeat; a handle maps to its row
+           Mote.at[Mote[6][mote] or rivet_gone(Mote)]
+  after:   local Mote_at, Mote_speed = Mote.at, Mote.speed
+           Mote_at[rivet_slot(Mote, mote)]      -- slot = mote % 2^24, checked against the slot's handle
+  why:     measured on the 50,000-mote step (bench/mote-step): handles mapped to rows that were packed between frames ran 10.6 ms a step against the hand-written bar's 4.1, with steps up to 41 ms, since the map from handle to row is a hash that grows with every handle ever given; and off Roblox, with no frames, rows were never packed. With fixed slots the column read needs no map, nothing waits for a frame, and a freed slot is used again, so the columns never grow past the most things at once. A handle is never given twice (the count in it goes up), so an old handle never reads a new thing. The cost: one added during a loop may take a removed one's slot and be visited, as in most ECS libraries; the language says so.
+  undo:    medium: runtime.rs ENTITIES, luau.rs entity_table
+
+2026-12-14  A read in a loop over things, or in a function given one, uses the slot in hand
+  before:  local function drift(mote, dt)
+               local speed = Mote_speed[rivet_slot(Mote, mote)] - ...
+               Mote_at[rivet_slot(Mote, mote)] = Mote_at[rivet_slot(Mote, mote)] + speed * dt
+  after:   local function drift(mote, dt, mote_slot)       -- the loop calls drift(mote, dt, _19)
+               if not mote_slot then mote_slot = mote % 16777216 ... end
+               local speed = Mote_speed[mote_slot or rivet_slot(Mote, mote)] - ...   -- the first read checks
+               Mote_at[mote_slot] = Mote_at[mote_slot] + speed * dt
+  why:     hard limit 2. At -O1 (entities.rs), a read where nothing since the iteration or call began can have removed one, or waited, uses the slot: a loop's slot holds a thing, and a function's, given by the caller or found once, is checked at the first read on each way through, so a removed one still stops at the line that reads it (hard limit 1: -O0 reads every field through `rivet_slot`, and both print the same). Steps on the 50,000-mote step, off Roblox, middle of nine: every read through the handle 10.6 ms; the slot found once per call, 6.8; given by the loop, 4.8; checked once, 4.50 interpreted and 2.70 native, against the hand-written bar's 4.00 and 2.68, and a table per mote's 4.60 and 3.67. The gap left interpreted is the handle check itself, which the bar doesn't make.
+  undo:    easy: luau.rs slot_params, find_slots; entities.rs
+
+2026-12-14  A test may read `math.pi`
+  before:  test("a burst throws its motes around a ring") { ... math.pi ... }
+           -- error: this test reaches Roblox (math.pi)
+  after:   -- runs off Roblox, as math.floor does
+  why:     tests.rs took every global a test reaches for Roblox's; Luau's own libraries are there off Roblox too.
+  undo:    easy: tests.rs
+
+2026-12-14  The Luau Rivet writes carries each local's type, so native code takes the fast path
+  before:  local function hurt(body, amount, by)
+           for _, g in goals do
+               local e_health = enemies_health[e]
+  after:   local function hurt(body: {any}, amount: number, by)
+           for _, g: {any} in goals do
+               local e_health: number = enemies_health[e]
+  why:     step 12 and hard limit 2. Luau's native code reads a local's annotation and drops the checks it makes redundant (platform/luau.md, 0.703; Roblox 701: property reads "up to 20x faster when locals are properly type-annotated"). Off Roblox, Luau 0.750: the swarm's move loop takes 0.77 ms native untyped and 0.17 to 0.20 typed; the towers went from 4.13 to 2.44 ms native, ahead of the target's 2.84. Interpreted Luau ignores the types. Rivet writes a type only where it knows it: `number`, `boolean`, `string`, `vector`, a Roblox class by name, `{any}` for a list, map or struct, `T?` for an optional; a function or an unknown Roblox value stays bare. A wrong annotation in Luau only costs speed, never changes a result.
+  undo:    easy: luau.rs luau_type, typed_name
+
+2026-12-14  An optional field in a list of structs holds `false` for nothing, so its column has no holes
+  before:  mobs.burning[_5] = burning                -- nil leaves a hole: the column turns into a hash table
+           local ends = mobs_burning[mob]
+           if ends ~= nil then
+               mobs_burning[mob] = nil
+  after:   mobs.burning[_5] = burning or false
+           local ends: number? = mobs_burning[mob]
+           if ends then
+               mobs_burning[mob] = false
+  why:     step 12. A Luau array with a nil in it moves the rest into its hash part, and every read and write after pays for it: the swarm's `burning` column cost most of its step (10.1 ms to 3.5 interpreted, 8.2 to 1.7 native, off Roblox). Only optionals of a value that is never `false` are stored this way (not `bool?`, not `any?`); `if let`, `== nil` and `~= nil` test against `false` directly, and any other read gives back nil (`col[i] or nil`). A struct alone, or a map, still holds nil: no array to keep.
+  undo:    easy: storage.rs nil_as_false, luau.rs false_column
+
+2026-12-14  `math.floor(a / b)` is written as Luau's `a // b`; `x // y` of two constants is folded
+  before:  local _1 = math.floor((x + 500) / 30) + 1
+  after:   local _1 = (x + 500) // 30 + 1
+  why:     step 12. Luau defines `//` as `floor(a / b)` (VM/src/lnumutils.h `luai_numidiv`, 0.750), so the result is the same bit for bit, without a global read and a call. The towers' cell lookup ran in every inner loop.
+  undo:    easy: luau.rs floor division, optimize.rs FloorDiv
+
+2026-12-14  A field set and read again in the same block is read from a local
+  before:  enemies_health[e] = e_health + 1
+           local _9 = pick(enemies_health[e] % 4)
+  after:   local e_health_: number = e_health + 1
+           enemies_health[e] = e_health_
+           local _9 = pick(e_health_ % 4)
+  why:     step 12. The read was a table read the write had just made. The value goes in a local first, the field takes it, and later reads in the block take the local, until anything in between could change the field (a call, a wait, a write through another name), as the existing sharing of reads already decides. Same at -O0 and -O1 by the case tests.
+  undo:    easy: share.rs forward
+
+2026-12-14  `@native` on functions with a loop, the functions they call in it, and every-frame handlers
+  before:  local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", function(dt: number)
+  after:   @native local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", @native function(dt: number)
+  why:     step 12. Roblox runs native code only where it is asked for, on servers, Android and Studio (platform/luau.md, "manually placed `--!native` comments are currently required"). Rivet asks for it where the time goes: a function or closure with a loop of its own, the functions called inside those loops, `on` handlers of Heartbeat, Stepped, RenderStepped, PreSimulation, PostSimulation, PreAnimation or PreRender, and `after` and `spawn` bodies with a loop. Not the whole script (`--!native`): code that runs once would spend the native budget for nothing (platform/luau.md, 0.602: past the limits a function runs as bytecode). Luau execution tasks through Open Cloud run no native code (`--!native` changed nothing there, 1.08 against 1.06 ms, 2026-12-14), so native is measured off Roblox.
+  undo:    easy: luau.rs native_fns, native_head
+
+2026-12-14  Vector3 methods that give the same result on Roblox are written as `vector` calls
+  before:  if vector.magnitude(offset) <= 8 and vector.normalize(offset):Dot(front) > 0.3 then
+  after:   if vector.magnitude(offset) <= 8 and vector.dot(vector.normalize(offset), front) > 0.3 then
+  why:     step 12. `vector.dot` and its kin are fast calls; `:Dot` goes through Roblox's method lookup. Checked on Roblox 0.750.0.7502040 (bench/vector-twins, 2026-12-14) over 78,400 pairs of vectors with zeros, negatives, infinities and NaN: Abs, Ceil, Floor, Sign, Cross and Dot give the same bits as `vector.abs`, `ceil`, `floor`, `sign`, `cross` and `dot`, in 18 to 20 ns against 29 to 38. Angle, Lerp, Max and Min differ on some pairs (Angle by rounding, Lerp at 1 with an infinity, Max and Min with NaN), so they stay methods.
+  undo:    easy: luau.rs VECTOR_TWINS
+
+2026-12-14  A child found by its name: a `type` names what an Instance holds
+  before:  let models = assets.FindFirstChild("chests") ?? return
+           let template = models.FindFirstChild(root.model) as? Model ?? models.FindFirstChild("defaultChest") as? Model ?? return
+           let controller = await model.WaitForChild("AnimationController", 10) ?? return
+           let animator = controller.FindFirstChildOfClass("Animator") as? Animator ?? return
+           let open_animation = await model.WaitForChild("chestOpen", 10) as? Animation ?? return
+           if let glow = model.FindFirstChild("Glow") as? BasePart { ... }
+  after:   type ChestModel = Model {
+               AnimationController: AnimationController { Animator: Animator }
+               chestOpen: Animation, chestOpenLoop: Animation
+               Glow: BasePart? { ParticleEmitter: ParticleEmitter? }
+           }
+           type Assets = Folder { chests: Folder { defaultChest: ChestModel } }
+           let template = assets.chests.FindFirstChild(root.model) as? ChestModel ?? assets.chests.defaultChest
+           let animator = model.AnimationController.Animator
+           let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+           if let glow = model.Glow { ... }
+  why:     pains 19 and 26, and Rivet's longest common form (research/forms: a child by name is 34.7 per 1,000 game lines). One check, `as?`, for the whole tree, then reads with no string, no class and no `?? return`; a misspelt child is a compile error with "did you mean". Read beside every library in the collection that types an Instance's children: Validark's validate-tree, promise-tree and promise-character (a tree table checked at run time, the promise ones waiting for it), t's `t.children` (the same, refusing two children of one name), Flamework's guards from `Model & { Glow: BasePart }` and flamework-instance-parser, @rbxts/atomic-binding, the .d.ts files roblox-ts games write for their place (zombie-strike, Blackout, eatventure: `interface ReplicatedStorage { Assets: Folder & {...} }`), and luau-lsp's sourcemaps from Rojo, Argon, Azul and rbxsync, which type children from the place itself. Loom only finds a child by class and Alloy has none; strict-instances types classes, not children. Rivet takes the declared tree that t, Flamework and the .d.ts files share, since it types what a place can't: a parameter, a clone, a character, a model picked by an attribute's string (the chest is one), and it needs no place downloaded to build. The declaration is a `type` with a block of children, the same braces as a struct's fields, so it reads as what it is: a class and what it holds. A child named like a member of its class (`Name`) is an error, since `x.Name` must mean one thing. The first child of a name is taken, as `FindFirstChild` takes it. Tried on the same code: treasure-chests.rivet 4,811 characters to 4,616, 22 child names in strings to 6, one line longer for the 9 lines that declare it; Beacons 596 lines to 592, its `humanoid_of` and `root_of` one `body_of`; Keep and Lobby the same. Checked on real Roblox 2026-12-14: Beacons (tests/roblox/run.py beacons, a match by twenty players) and Keep pass; a model with a child of the wrong class is not a chest, a missing optional child reads nil, and a required child taken away after the check stops with "Full has no Controller" at main.rivet:22.
+           Speed, on real Roblox, 100,000 calls each: finding a player's root through `body_of` costs 0.81 µs against the old helper's 0.44 and hand-written Luau's 0.30-0.34, which checks no class. The rest is `as?` looking at each child's class, which stays, and each read finding the child again. `as?` skips the class it already knows (`player.Character` is a Model), and a required child's read does not look at its class again.
+           Left out: `as?` looks once and does not wait for children to stream in (the original chest code waited up to 10 seconds; `await x.WaitForChild("A", 10) as? T` still does); a type with children over a remote; the children Roblox makes itself, such as a Player's Backpack, which are still found by name; `type X = int` without children.
+  undo:    medium: parser.rs children, check.rs kid_fields, luau.rs kids_table, runtime.rs AS_KIDS, CHILD, CHILD_SURE
+
+2026-12-14  "Did you mean" counts two swapped letters as one slip
+  before:  chest.Glwo   -- error: `Chest` has no child `Glwo`, and Model has no `Glwo`
+  after:   chest.Glwo   -- the same, and: help: did you mean `Glow`?
+  why:     the distance behind every suggestion counted a swap as two changes, too far for a four-letter name. Optimal string alignment counts it once; tag-errors gained a suggestion it lacked.
+  undo:    easy: check.rs edit_distance
+
+2026-12-14  `rivet add`: one command puts a package in a game, from Wally's registry, a folder or git
+  before:  # wally.toml
+           [dependencies]
+           AStar = "daemon6109/astar-pathfinding@1.1.8"
+           $ wally install                 -- then a Rojo project that maps Packages into the place
+  after:   $ rivet add examples/hedge daemon6109/astar-pathfinding as astar
+           fetching daemon6109/astar-pathfinding@1.1.8
+           added astar = "daemon6109/astar-pathfinding@1.1.8" to rivet.toml
+           daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(), ...
+           $ rivet add examples/hedge ../shapes          -- a Rivet package: a folder with lib.rivet
+           $ rivet remove examples/hedge shapes
+  why:     step 10 and pain 34. Wally's registry, not a new one: it is where the packages are, and the research (research/editors-packages-runtimes.md, packages) found it the only one of three managers that installed the four real projects' dependencies here (photobooth's only with its lockfile). Rivet reads its index repository and its API itself (`Wally-Version: 0.3.2`, its newest stable release on 2026-12-14), through the system's `curl` like `rivet publish`, so the machine's certificates and proxy work, where ember failed on this proxy. `rivet.toml` names each package by the name the code gives it; `rivet.lock` holds each exact version and a BLAKE3 hash of its ZIP file, which a later download must match; `packages/` holds the files, and a game commits them, so a build or `rivet test` never needs the network (game 13 does). The place gets `Packages` beside the game's modules, laid out as Wally lays it out, so a package's own requires, Roblox's or string ones, find its dependencies unchanged; tests off Roblox get the same tree as files. A Rivet package is copied from a folder, or fetched with git at a commit the lock keeps. Checked against the real registry, 2026-12-14: daemon6109/astar-pathfinding 1.1.8 (game 13) and sleitnick/component 2.4.10 with its four dependencies; `tests/packages.rs` covers the rest against a stand-in registry. pesde's registry, Rivet packages that use packages, and two versions of one Rivet package are left for later (state.md, Start now).
+  undo:    medium: compiler/src/packages/, project.rs build, main.rs add/remove
+
+2026-12-14  Versions: one per line of versions, side by side across lines, and the lock's version stays while it fits
+  before:  -- Wally, photobooth: trove `1.5.1` and `=1.5.1`
+           All possible candidates for package sleitnick/trove@=1.5.1 (Shared) conflicted with other packages
+           -- ember, avalog: Squash `^2.5.0` and `>=4.1.0`
+           Dependency conflict in the roblox tree
+  after:   -- trove 1.5.1 meets `1.5.1` and `=1.5.1`: one copy
+           -- Squash 2.5.0 for avalog, 4.1.0 for model-squash: two copies, each package finds its own
+  why:     the research's two failures, at their source. Requirements are grouped by the line of versions they fall in (`1.x`, `0.2.x`, `0.0.3`: what a caret takes); one line gets the newest version that meets every requirement on it, and requirements on two lines get one version each, in `packages/_Index/scope_name@version`, which is how Wally keeps two. A requirement that no version meets beside the others in its line gets its own version too, rather than failing. A version in the lock is kept while it still meets its line, so `rivet add` of one package never moves another. `semver.rs` and its unit tests (two lines side by side, one version that fits both, a locked version stays), and `tests/packages.rs` (vec 0.1.4 beside 1.2.0, a newer release doesn't move a locked game).
+  undo:    easy: packages/mod.rs resolve
+
+2026-12-14  A Luau package is used whole, typed from its own annotations, and read like Rivet
+  before:  local AStar = require(ReplicatedStorage.Packages.AStar)
+           local grid = AStar.Grid({ width = 13, height = 13, blockProbability = 0 })
+           local node = grid:getNode(x, y)
+           if node then node.walkable = false end
+           local path = AStar.AStar({ grid = grid }):findPath(1, 1, 13, 13)
+  after:   use astar
+           let grid = astar.Grid(width: 13, height: 13, blockProbability: 0)
+           let node = grid.getNode(x, y) ?? continue
+           node.walkable = false
+           let path = astar.AStar(grid: grid).findPath(1, 1, 13, 13) ?? return cells
+  why:     `use astar` alone, then `astar.name`, as a library such as `math` is: a package's names never mix with the game's, and each file says what it uses (`use astar.{Grid}` is an error that says so). Its types are read from the package's own Luau type annotations, through its requires, so a wrong call is a compile error, hard limit 3, where Luau would find it at run time: a function, its values and what it gives, a table type with methods (a first value named `self`) is a type with methods, a field can be set, `T?` and `{T}` and `{[K]: V}` are Rivet's optional, list and map. A value with no annotation is `any`; what Rivet can't read yet (a generic function, an intersection, a table of its own) is left out, and `rivet add` lists it with why, as Signal's `new` is (Start now: generic package functions). A function whose one value is a table of fields takes them named, as Rivet makes a struct, and a type of fields alone is made the same way (`vec.Vec(x: 1, y: 2)`): the Luau convention of a props table reads as Rivet's own form. A method is called with `.`, as Roblox's are. The optimizer treats every package call as able to change anything, and never shares a read of a package's field.
+  undo:    medium: packages/luau.rs, check.rs import and fields_call, roblox.rs with
+
+2026-12-14  A package's table is typed `{any}` in the Luau
+  before:  local grid: astar.Grid = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  after:   local grid: {any} = astar.Grid({["width"] = 13, ["height"] = 13, ["blockProbability"] = 0})
+  why:     the typed locals of step 12 wrote a Roblox data type's name; a package's type has a name only Rivet knows (`astar` is a value in the Luau), and `{any}` still tells native code it holds a table.
+  undo:    easy: luau.rs luau_type
+
+2026-12-14  Game 14 is Orchard: players pick fruit, bake pies at the stall, and trade with each other
+  before:  -- open pains after games 12 and 13, by rank: 28 (12th: testing means opening Studio), 29 (26th: multiplayer bugs are hard to reproduce), 34 (answered by game 13, Hedge, with `rivet add`), 13 (held by the remotes thread)
+  after:   examples/orchard: 708 lines in eight files, answering 28 and 29 with tests that run on real Roblox, with players
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds: 28. research/testing.md found every stand-in for data stores wrong on Roblox's own checks, and Rivet refused any test that reached Roblox, so each game's play on Roblox was a Luau file written by hand (tests/roblox, 2,678 lines). A game where players trade with each other shows 29 too: a trade is two players, a remote each, and a player who leaves halfway.
+  undo:    easy: examples/orchard
+
+2026-12-14  A test that reaches Roblox runs on Roblox, and plays players there
+  before:  test("the stall pays for a basket") {
+               let stall = the_stall()!     -- error: this test reaches the tag struct `Stall`, by way of `the_stall`
+           }
+           -- tests/roblox/orchard.luau, by hand: a stand-in Players, a fake player table, FireServer on the remote,
+           -- the data store read back by key, and the Luau line numbers to find the Rivet line
+  after:   test("the stall bakes pies and sells the rest, and the coins are there next visit") {
+               let stall = the_stall()!
+               let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
+               Grower.of(cy)!.basket = [.Apple: 4, .Pear: 2, .Plum: 2]
+               sell(cy, stall)                                  -- the remote, with its checks and @limit
+               expect(tell.last(cy) == "Baked 1 pies and sold the rest: +47 coins")
+               await leave(cy)                                  -- the save is written
+               expect(Grower.of(await join("Cy"))!.coins == 47) -- and loads back
+           }
+           $ rivet test examples/orchard            -- runs the 5 off Roblox, lists the 7 others as skip, with why
+           $ rivet test examples/orchard --roblox   -- 12 passed, 7 on a real server each, in 1 min 24 s
+  why:     pain 28: no stand-in acts like Roblox (research/testing.md: the best data store stand-in gets 11 of 16 checks), so a test on Roblox is the one that tells the truth, and Open Cloud runs one without Studio. Each test gets a fresh server (a Luau execution task), so tests can't leak into each other; Roblox allows 5 tasks a minute per key owner, so 5 run at once and a 429 waits. Roblox can't make a Player from a script ("lacking capability WritePlayer"), so a test player is a table the program's Players, remotes and saves accept, with a Folder for its children; values given to Roblox are swapped for it. Which tests run there is inferred from what they reach, the path the old error named, so nothing marks them: attributes can't stand before a `test`, and a mark would only repeat what the compiler knows. `join`, `leave` and `.last` exist only in tests, so the game's forms don't change. A stop anywhere on that server fails the test with its Rivet line. Not built: one task for all tests, each given a fresh copy of the program inside it. It would start one server instead of seven, but the server's Players, workspace and data stores are shared, so one test's handlers and parts would meet the next's.
+  undo:    medium: tests.rs run_on_roblox, runtime.rs PLAY, luau.rs write_roblox_tests, check.rs play
+
 2026-12-14  `defer { }` runs its block when the block it is in ends, however it ends
   before:  spawn until arena {
                let bubble = ForceField(Parent: character)

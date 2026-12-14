@@ -142,7 +142,7 @@ local function rivet_result_eq(a: any, b: any): boolean
 	end
 	return a == b
 end
-local function shown(player, text)
+local function shown(player, text: string)
 	local _1, result = pcall(TextService.FilterStringAsync, TextService, text, player.UserId)
 	if not _1 then return {rivet_err, tostring(result)} end
 	if result == nil then
@@ -152,7 +152,7 @@ local function shown(player, text)
 	if not _3 then return {rivet_err, tostring(_2)} end
 	return _2
 end
-local function name_of(id)
+local function name_of(id: User)
 	local _4, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
 	if not _4 then return {rivet_err, tostring(name)} end
 	return name
@@ -180,7 +180,7 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:9", function(
 		local why = _5[2]
 		print(`filter failed: {why}`)
 	end
-	local name = name_of(User.fromId(-5))
+	local name: string = name_of(User.fromId(-5))
 	if type(name) == "table" then
 		name = "someone"
 	end

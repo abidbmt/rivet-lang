@@ -89,6 +89,7 @@ fn corpus() -> Vec<Program> {
         ));
     }
     all.extend(files("syntax-map/b-braces", true));
+    all.extend(files("syntax-map/real", true));
     all.extend(language_md());
     all
 }
@@ -150,6 +151,7 @@ const EXPRS: &[&str] = &[
     "-a",
     "await a",
     "try a",
+    "catch a",
     "a ^ b",
     "f(a, k: b)",
     "f()",
@@ -189,6 +191,7 @@ const EXPR_PLACES: &[&str] = &[
     "-HOLE",
     "await HOLE",
     "try HOLE",
+    "catch HOLE",
     "HOLE ^ b",
     "a ^ HOLE",
     "f(HOLE)",

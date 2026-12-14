@@ -56,14 +56,16 @@ fn add_played(player: Player) {
     record.played += 1
 }
 
--- A player's body, while they have one.
+-- A character, with the two children every Roblox avatar has.
+type Body = Model {
+    Humanoid: Humanoid
+    HumanoidRootPart: BasePart
+}
+
+-- Where a player's body is, while it lives.
 fn root_of(player: Player) -> BasePart? {
-    let character = player.Character ?? return nil
-    let humanoid = character.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return nil
-    if humanoid.Health <= 0 {
-        return nil
-    }
-    humanoid.RootPart
+    let body = player.Character as? Body ?? return nil
+    if body.Humanoid.Health > 0 { body.HumanoidRootPart } else { nil }
 }
 
 fn send(player: Player, to: Vector3) {

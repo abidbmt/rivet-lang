@@ -1,0 +1,140 @@
+-- The orchard's rules, on plain values, so the tests below run them off Roblox.
+
+pub enum Fruit {
+    Apple
+    Pear
+    Plum
+}
+
+pub let REACH = 12        -- how near a tree or the stall a player must stand
+pub let REGROW = 15       -- seconds a picked tree takes to bear again
+pub let BASKET = 24       -- fruit a basket holds
+pub let PIE = 40          -- what the stall pays for a pie
+pub let MOST_ASKED = 999  -- the most coins a trade may ask
+
+-- Every fruit, commonest first.
+pub fn fruits() -> [Fruit] {
+    [.Apple, .Pear, .Plum]
+}
+
+pub fn fruit_name(fruit: Fruit, count: int) -> string {
+    let one = match fruit {
+        Apple => "Apple"
+        Pear => "Pear"
+        Plum => "Plum"
+    }
+    if count == 1 { "1 {one}" } else { "{count} {one}s" }
+}
+
+-- What the stall pays for one fruit.
+pub fn price(fruit: Fruit) -> int {
+    match fruit {
+        Apple => 2
+        Pear => 3
+        Plum => 5
+    }
+}
+
+-- How many fruit a ripe tree gives.
+pub fn crop(fruit: Fruit) -> int {
+    match fruit {
+        Apple => 4
+        Pear => 3
+        Plum => 2
+    }
+}
+
+-- A pie takes 3 apples, 2 pears and a plum: 17 coins of fruit, 40 as a pie.
+pub fn needs(fruit: Fruit) -> int {
+    match fruit {
+        Apple => 3
+        Pear => 2
+        Plum => 1
+    }
+}
+
+pub fn held(basket: [Fruit: int], fruit: Fruit) -> int {
+    basket[fruit] ?? 0
+}
+
+pub fn basket_count(basket: [Fruit: int]) -> int {
+    var n = 0
+    for fruit in fruits() {
+        n += held(basket, fruit)
+    }
+    n
+}
+
+-- How many pies a basket bakes.
+pub fn pies_in(basket: [Fruit: int]) -> int {
+    var pies = BASKET
+    for fruit in fruits() {
+        pies = math.min(pies, held(basket, fruit) // needs(fruit))
+    }
+    pies
+}
+
+-- What a basket sells for: its pies first, then the fruit left over.
+pub fn sale(basket: [Fruit: int]) -> int {
+    let pies = pies_in(basket)
+    var coins = pies * PIE
+    for fruit in fruits() {
+        coins += (held(basket, fruit) - pies * needs(fruit)) * price(fruit)
+    }
+    coins
+}
+
+-- How much room a basket has for what a tree gives.
+pub fn room_for(basket: [Fruit: int], count: int) -> int {
+    math.max(0, math.min(count, BASKET - basket_count(basket)))
+}
+
+pub fn fair_price(asked: int) -> bool {
+    asked >= 1 and asked <= MOST_ASKED
+}
+
+-- The title that grows with the pies a player has baked.
+pub fn title(pies: int) -> string {
+    if pies >= 50 {
+        "Orchard keeper"
+    } else if pies >= 20 {
+        "Master baker"
+    } else if pies >= 5 {
+        "Baker"
+    } else if pies >= 1 {
+        "Picker"
+    } else {
+        "Newcomer"
+    }
+}
+
+test("a pie takes three apples, two pears and a plum") {
+    expect(pies_in([.Apple: 3, .Pear: 2, .Plum: 1]) == 1)
+    expect(pies_in([.Apple: 9, .Pear: 4, .Plum: 5]) == 2)
+    expect(pies_in([.Apple: 9, .Pear: 4]) == 0)
+}
+
+test("a basket sells its pies first, then the fruit left over") {
+    expect(sale([.Apple: 3, .Pear: 2, .Plum: 1]) == 40)
+    expect(sale([.Apple: 4, .Pear: 2, .Plum: 2]) == 47)
+    expect(sale([.Plum: 3]) == 15)
+    expect(sale([:]) == 0)
+}
+
+test("a basket holds 24") {
+    expect(room_for([.Apple: 20], 4) == 4)
+    expect(room_for([.Apple: 22], 4) == 2)
+    expect(room_for([.Apple: 24], 3) == 0)
+}
+
+test("a trade asks between 1 and 999 coins") {
+    expect(fair_price(1))
+    expect(not fair_price(0))
+    expect(not fair_price(1000))
+}
+
+test("titles grow with pies") {
+    expect(title(0) == "Newcomer")
+    expect(title(5) == "Baker")
+    expect(title(50) == "Orchard keeper")
+}

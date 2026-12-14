@@ -25,6 +25,7 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         diags: Vec::new(),
         children: false,
         defer: false,
+        entities: None,
     };
     c.block(&p.body, false);
     for (i, f) in p.fns.iter().enumerate() {
@@ -87,6 +88,9 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         }
         // `await rock.target` waits for the Instance to be on this side.
         TExprKind::AttrWait(..) => true,
+        // A test player's join waits for their saves to load, a leave for
+        // them to be written.
+        TExprKind::Play(Play::Join | Play::Leave, _) => true,
         _ => false,
     }
 }
@@ -148,6 +152,8 @@ struct Check<'a> {
     children: bool,
     /// In a `defer`'s block, which may run as `until` ends its thread.
     defer: bool,
+    /// Inside a `for x in Mote` over an entity struct, which can't wait.
+    entities: Option<StructId>,
 }
 
 impl Check<'_> {
@@ -165,6 +171,13 @@ impl Check<'_> {
             self.expr(e, false, in_closure);
         }
         match s {
+            TStmt::Each { list, body, .. }
+                if let TExprKind::Entities(sid) = self.p.expr(*list).kind =>
+            {
+                let was = self.entities.replace(sid);
+                self.block(body, in_closure);
+                self.entities = was;
+            }
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(body, in_closure)
             }
@@ -180,9 +193,11 @@ impl Check<'_> {
             | TStmt::Client { body, .. } => {
                 let was = std::mem::replace(&mut self.children, false);
                 let in_defer = std::mem::replace(&mut self.defer, false);
+                let in_loop = self.entities.take();
                 self.block(body, false);
                 self.children = was;
                 self.defer = in_defer;
+                self.entities = in_loop;
             }
             // Checked once, from the program's list of functions.
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
@@ -222,6 +237,19 @@ impl Check<'_> {
             } else if self.defer {
                 self.diags
                     .push(Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP));
+            } else if let Some(sid) = self.entities {
+                let name = &p.structs[sid as usize].name;
+                self.diags.push(
+                    Diagnostic::new(
+                        x.span,
+                        format!(
+                            "a loop over `{name}`s can't wait: other code may remove them meanwhile"
+                        ),
+                    )
+                    .help(
+                        "keep what to wait for in a list, and wait after the loop, or in a `spawn`",
+                    ),
+                );
             } else if let TExprKind::Attr(_, s, i) = p.expr(*inner).kind {
                 let name = &p.structs[s as usize].fields[i as usize].0;
                 let d = Diagnostic::new(
@@ -289,6 +317,8 @@ impl Check<'_> {
             },
             TExprKind::Method(_, name, _) => format!("`{name}`"),
             TExprKind::Static(path, _) => format!("`{path}`"),
+            TExprKind::Play(Play::Join, _) => "`join`".into(),
+            TExprKind::Play(Play::Leave, _) => "`leave`".into(),
             _ => "this call".into(),
         }
     }

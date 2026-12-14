@@ -151,9 +151,16 @@ pub struct StructDef {
     /// For a `tag struct`, the Roblox class it tags: its fields are the
     /// Instance's attributes, and its name is the tag.
     pub tag: Option<u32>,
+    /// For a `type` with children, `type Chest = Model { Glow: BasePart? }`,
+    /// the Roblox class: its fields are the children it holds by name, each
+    /// an Instance's type, optional when it may be missing.
+    pub children: Option<u32>,
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
+    /// For an `entity struct`, the side its things live on: `Ty::Entity`
+    /// is a handle, and the fields are columns of one table.
+    pub entity: Option<Side>,
 }
 
 #[derive(Debug, Clone)]
@@ -177,6 +184,11 @@ impl EnumDef {
     }
 }
 
+/// The most characters a string a client sends a server remote may hold,
+/// unless the remote's `@limit` names it: past it, or not valid UTF-8, the
+/// call is dropped before the remote runs.
+pub const STRING_CAP: u32 = 200;
+
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
@@ -192,6 +204,9 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
+    /// `@limit(text: n)` on a server remote: the most characters each string
+    /// value may hold, by its local, in place of `STRING_CAP`.
+    pub caps: Vec<(LocalId, u32)>,
     /// `@product(id)` on a server remote: a developer product. A client's
     /// call opens Roblox's purchase prompt, and once the player has paid the
     /// server runs it, exactly once for each purchase, with the player's
@@ -444,6 +459,14 @@ pub enum TExprKind {
     /// `value as? Rock`, for a tag struct: the Instance when it is of the
     /// tag struct's class and carries its tag, else nil.
     AsTag(TExprId, StructId),
+    /// `value as? Chest`, for a `type` with children: the Instance when it is
+    /// of the class and holds each child not marked `?`, of its type, else
+    /// nil.
+    AsKids(TExprId, StructId),
+    /// `chest.Glow`: the child of that name, of the child's type. One not
+    /// marked `?` stops, naming the line, when it is gone; one marked `?` is
+    /// nil when it is missing or of another type.
+    Child(TExprId, StructId, u32),
     /// `rock.hits`: a tag struct's field, read from the Instance's
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
@@ -466,6 +489,18 @@ pub enum TExprKind {
     /// Every Instance with the tag and of the class, as a list: `for rock in
     /// Rock`.
     Tagged(StructId),
+    /// `Mote.add(at: p)`: a new thing of an entity struct, with the values
+    /// given in the order written; gives its handle.
+    EntityAdd(StructId, Vec<(u32, TExprId)>),
+    /// `Mote.remove(mote)`: the thing is gone; its fields can't be read.
+    EntityRemove(StructId, TExprId),
+    /// `Mote.has(mote)`: whether the thing is still there.
+    EntityHas(StructId, TExprId),
+    /// `Mote.len()`: how many there are.
+    EntityLen(StructId),
+    /// `for mote in Mote`: every one there is when the loop starts. Only the
+    /// head of a `for`.
+    Entities(StructId),
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
@@ -496,8 +531,27 @@ pub enum TExprKind {
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
     Dirty(StructId, Option<TExprId>),
+    /// In a test on Roblox, what its players do (`crate::tests`): its values
+    /// are the player's name and where their body stands, for `Join`; the
+    /// player, then the remote's values, for the rest.
+    Play(Play, Vec<TExprId>),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
+}
+
+/// What a test on Roblox does as its players.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Play {
+    /// `await join("Ana")`, or `await join("Ana", at: spot)` with a body: a
+    /// test player joins, and the call waits until their saves have loaded.
+    Join,
+    /// `await leave(ana)`: the player leaves, and the call waits until their
+    /// saves are written.
+    Leave,
+    /// `sell(ana, 3)`: a server remote, called from that player's client.
+    Call(FnId),
+    /// `tell.last(ana)`: the value a client remote last sent that player.
+    Last(FnId),
 }
 
 /// What a property or block can follow: a change to it runs them again.
@@ -609,6 +663,8 @@ impl Program {
             | TExprKind::SavedMine(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
+            | TExprKind::EntityLen(_)
+            | TExprKind::Entities(_)
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
@@ -627,7 +683,8 @@ impl Program {
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
-            | TExprKind::FireAll(_, items) => items.clone(),
+            | TExprKind::FireAll(_, items)
+            | TExprKind::Play(_, items) => items.clone(),
             TExprKind::Interp(pieces) => pieces
                 .iter()
                 .filter_map(|p| match p {
@@ -642,10 +699,14 @@ impl Program {
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
             TExprKind::AsTag(a, _)
+            | TExprKind::AsKids(a, _)
+            | TExprKind::Child(a, _, _)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
             TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
+            TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => vec![*a],
+            TExprKind::EntityAdd(_, values) => values.iter().map(|(_, v)| *v).collect(),
             TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
                 .chain(values.iter().map(|(_, v)| *v))
                 .collect(),
@@ -680,12 +741,16 @@ impl Program {
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
+            | TExprKind::AsKids(..)
+            | TExprKind::Child(..)
             | TExprKind::Attr(..)
             | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
             | TExprKind::Tagged(_)
+            | TExprKind::EntityAdd(..)
+            | TExprKind::EntityRemove(..)
             | TExprKind::ListIndex(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
@@ -697,6 +762,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
+            | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Error => true,

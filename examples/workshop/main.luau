@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 886 13 887 14 888 13 889 17 890 18 891 19 892 18 893 20 894 18 895 21 896 18 897 22 898 18 899 17 900 27 901 28 902 29 903 28 904 30 905 28 906 31 907 28 908 32 909 28 910 27 911 36 912 37 913 38 914 37 915 39 916 37 917 40 918 37 919 41 920 37 921 36 922 46 923 47 924 48 925 49 927 51 928 49 929 55 930 56 931 57 932 58 934 60 935 58 936 71 937 72 938 73 940 74 942 76 943 74 944 79 945 80 946 79 947 94 948 95 949 96 950 97 951 98 952 99 953 122 954 124 955 125 959 126 961 127 964 128 967 131 968 133 970 132 977 136 978 138 982 139 983 140 984 141 986 142 987 143 989 145 991 146 993 147 995 137 1005 150 1006 152 1010 153 1011 154 1013 155 1014 156 1016 158 1018 159 1020 160 1022 151 1029 164 1030 165 1031 166 1032 167 1036 168 1038 170 1039 171 1040 172 1041 173 1042 174 1046 175 1049 176 1052 179 1053 180 1054 181 1055 182 1058 185 1059 182 1060 189 1062 190 1063 191 1064 192 1065 193 1066 194 1067 195 1068 196 1069 189 1070 198 1072 199 1073 200 1074 201 1075 202 1076 198 1077 204 1078 205 1079 206 1080 207 1081 208 1082 209 1083 210 1084 212 1085 213 1088 214 1089 215 1091 217 1096 218 1098 219 1102 220 1103 221 1104 222 1105 223 1106 224 1107 218 1110 217 1112 204 1113 230 1114 231 1115 232 1116 233 1117 234 1118 235 1122 236 1123 237 1125 238 1128 239 1130 240 1133 242 1134 243 1135 244 1139 250 1140 251 1142 252 1143 253 1144 254 1146 256 1147 257 1148 258 1150 259 1153 260 1156 263 1158 264 1161 265 1171 264 1173 0", {"main.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 896 13 897 14 898 13 899 17 900 18 901 19 902 18 903 20 904 18 905 21 906 18 907 22 908 18 909 17 910 27 911 28 912 29 913 28 914 30 915 28 916 31 917 28 918 32 919 28 920 27 921 36 922 37 923 38 924 37 925 39 926 37 927 40 928 37 929 41 930 37 931 36 932 46 933 47 934 48 935 49 937 51 938 49 939 55 940 56 941 57 942 58 944 60 945 58 946 71 947 72 948 73 950 74 952 76 953 74 954 79 955 80 956 79 957 94 958 95 959 96 960 97 961 98 962 99 963 122 964 124 965 125 969 126 971 127 974 128 977 131 978 133 980 132 987 136 988 138 992 139 993 140 994 141 996 142 997 143 999 145 1001 146 1003 147 1005 137 1015 150 1016 152 1020 153 1021 154 1023 155 1024 156 1026 158 1028 159 1030 160 1032 151 1039 164 1040 165 1041 166 1042 167 1046 168 1048 170 1049 171 1050 172 1051 173 1052 174 1056 175 1059 176 1062 179 1063 180 1064 181 1065 182 1068 185 1069 182 1070 189 1072 190 1073 191 1074 192 1075 193 1076 194 1077 195 1078 196 1079 189 1080 198 1082 199 1083 200 1084 201 1085 202 1086 198 1087 204 1088 205 1089 206 1090 207 1091 208 1092 209 1093 210 1094 212 1095 213 1098 214 1099 215 1101 217 1106 218 1108 219 1112 220 1113 221 1114 222 1115 223 1116 224 1117 218 1120 217 1122 204 1123 230 1124 231 1125 232 1126 233 1127 234 1128 235 1132 236 1133 237 1135 238 1138 239 1140 240 1143 242 1144 243 1145 244 1149 250 1150 251 1152 252 1153 253 1154 254 1156 256 1157 257 1158 258 1160 259 1163 260 1166 263 1168 264 1171 265 1181 264 1183 0", {"main.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -862,6 +862,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
+			end
+		end
+	end)
 	game:BindToClose(function()
 		for _, saved in kinds do
 			for player, session in saved.sessions do
@@ -886,7 +896,7 @@ end, {
 local function helpers()
 	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 end
-local function helper_name(helper)
+local function helper_name(helper: string)
 	if helper == "Apprentice" then
 		return "Apprentice"
 	elseif helper == "Waterwheel" then
@@ -897,7 +907,7 @@ local function helper_name(helper)
 		return "Steam engine"
 	end
 end
-local function gives(helper)
+@native local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -908,7 +918,7 @@ local function gives(helper)
 		return 180
 	end
 end
-local function first_price(helper)
+local function first_price(helper: string)
 	if helper == "Apprentice" then
 		return 15
 	elseif helper == "Waterwheel" then
@@ -919,40 +929,40 @@ local function first_price(helper)
 		return 7500
 	end
 end
-local function price(helper, owned)
-	local p = first_price(helper)
+@native local function price(helper: string, owned: number)
+	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer)
-	local p = 25
+@native local function hammer_price(hammer: number)
+	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop)
-	local sum = 0
-	local workshop_helpers = workshop.helpers
-	for _, helper in helpers() do
+@native local function rate(workshop: {any})
+	local sum: number = 0
+	local workshop_helpers: {any} = workshop.helpers
+	for _, helper: string in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local BRASS = Color3.fromRGB(214, 168, 72)
-local STONE = Color3.fromRGB(70, 74, 82)
-local PANEL = Color3.fromRGB(34, 30, 28)
-local GREEN = Color3.fromRGB(70, 160, 90)
-local GREY = Color3.fromRGB(90, 90, 96)
-local LIGHT = Color3.fromRGB(245, 236, 220)
-local total = 0
+local BRASS: Color3 = Color3.fromRGB(214, 168, 72)
+local STONE: Color3 = Color3.fromRGB(70, 74, 82)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
+local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
+local GREY: Color3 = Color3.fromRGB(90, 90, 96)
+local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local total: number = 0
 local function strike_for(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
@@ -974,14 +984,14 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	rivet_heard(player, "strike", "")
 	strike(player)
 end, true))
-local function hire(player, helper)
-	local workshop = Workshop.saves[player]
+local function hire(player, helper: string)
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local owned = workshop.helpers[helper] or 0
-	local cost_ = price(helper, owned)
-	local workshop_gears = workshop.gears
+	local owned: number = workshop.helpers[helper] or 0
+	local cost_: number = price(helper, owned)
+	local workshop_gears: number = workshop.gears
 	if workshop_gears < cost_ then
 		remote_tell:FireClient(player, `{helper_name(helper)}: {short(cost_)} gears, and you have {short(workshop_gears)}`)
 		return
@@ -1003,12 +1013,12 @@ remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", function(player,
 	hire(player, helper)
 end, true))
 local function sharpen(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local cost_ = hammer_price(workshop.hammer)
-	local workshop_gears_ = workshop.gears
+	local cost_: number = hammer_price(workshop.hammer)
+	local workshop_gears_: number = workshop.gears
 	if workshop_gears_ < cost_ then
 		remote_tell:FireClient(player, `Sharpening: {short(cost_)} gears, and you have {short(workshop_gears_)}`)
 		return
@@ -1026,19 +1036,19 @@ remote_sharpen.OnServerEvent:Connect(rivet_thread("remote `sharpen`", function(p
 	rivet_heard(player, "sharpen", "")
 	sharpen(player)
 end, true))
-local function ranking()
-	local all = {}
+@native local function ranking()
+	local all: {any} = {}
 	for _, player in Players:GetPlayers() do
-		local workshop = Workshop.saves[player]
+		local workshop: {any} = Workshop.saves[player]
 		if workshop == nil then
 			continue
 		end
 		table.insert(all, {name = player.DisplayName, made = workshop.made})
 	end
 	for i = 2, #all do
-		local j = i
+		local j: number = i
 		while j > 1 and (all[j - 1] or rivet_past_end(all, j - 1)).made < (all[j] or rivet_past_end(all, j)).made do
-			local held = all[j] or rivet_past_end(all, j)
+			local held: {any} = all[j] or rivet_past_end(all, j)
 			local _1 = j
 			local _2 = all[j - 1] or rivet_past_end(all, j - 1)
 			if all[_1] == nil then rivet_past_end(all, _1) end
@@ -1049,8 +1059,8 @@ local function ranking()
 			j -= 1
 		end
 	end
-	local top = {}
-	for _, entry in all do
+	local top: {any} = {}
+	for _, entry: {any} in all do
 		if #top < 5 then
 			table.insert(top, entry)
 		end
@@ -1110,16 +1120,16 @@ do
 	billboardgui.Parent = part
 end
 part.Parent = workspace
-task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
-	local ticks = 0
+task.spawn(rivet_thread("`spawn` at main.rivet:230", @native function()
+	local ticks: number = 0
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			local workshop = Workshop.saves[player]
+			local workshop: {any} = Workshop.saves[player]
 			if workshop == nil then
 				continue
 			end
-			local made = rate(workshop)
+			local made: number = rate(workshop)
 			workshop.gears += made
 			rivet_dirty(Workshop, workshop)
 			workshop.made += made
@@ -1136,14 +1146,14 @@ task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
 		end
 	end
 end))
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop)
-	local workshop_seen = workshop.seen
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop: {any})
+	local workshop_seen: number = workshop.seen
 	if workshop_seen > 0 then
-		local away = os.time() - workshop_seen
+		local away: number = os.time() - workshop_seen
 		if away > 28800 then
 			away = 28800
 		end
-		local earned = away * rate(workshop) // 2
+		local earned: number = away * rate(workshop) // 2
 		if earned > 0 then
 			workshop.gears += earned
 			rivet_dirty(Workshop, workshop)

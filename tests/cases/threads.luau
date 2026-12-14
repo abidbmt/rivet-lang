@@ -234,8 +234,8 @@ local remote_crunch = Instance.new("RemoteEvent")
 remote_crunch.Name = "crunch"
 remote_crunch.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local scores = {3, 5}
-local function score_of(place)
+local scores: {any} = {3, 5}
+local function score_of(place: number)
 	return scores[place] or rivet_past_end(scores, place)
 end
 task.spawn(rivet_thread("`spawn` at threads.rivet:7", function()
@@ -279,7 +279,7 @@ end, true))
 Players.PlayerAdded:Connect(rivet_thread("`on` at threads.rivet:40", function(player)
 	print(player.Name)
 end, true))
-local function wave(player, times)
+local function wave(player, times: number)
 	local _4 = rivet_defer(function()
 		print(`{player.Name} put a hand down`)
 	end)
@@ -293,8 +293,8 @@ remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player,
 	rivet_heard(player, "wave", "v", times)
 	wave(player, times)
 end, true))
-local function crunch(player, count)
-	local sum = 0
+@native local function crunch(player, count: number)
+	local sum: number = 0
 	for i = 1, count do
 		sum += i % 7
 	end

@@ -4,7 +4,7 @@
 -- Written by Rivet from limit.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 169 6 170 8 172 7 185 11 186 13 188 12 198 16 199 17 201 16 205 0", {"limit.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 172 6 173 8 175 7 188 11 189 13 191 12 201 16 202 17 204 16 208 20 209 22 211 21 224 0", {"limit.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -140,6 +140,9 @@ remote_report.Parent = rivet_remotes
 local remote_free = Instance.new("RemoteEvent")
 remote_free.Name = "free"
 remote_free.Parent = rivet_remotes
+local remote_rename = Instance.new("RemoteEvent")
+remote_rename.Name = "rename"
+remote_rename.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local function rivet_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
@@ -166,7 +169,7 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 end
 local remote_cast_limit = rivet_limit(4)
 local remote_report_limit = rivet_limit(0.5)
-local function cast(player, ability, at)
+local function cast(player, ability: string, at: vector)
 	print(`{player.Name} casts at {at.X}`)
 end
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ability, at)
@@ -182,14 +185,14 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	rivet_heard(player, "cast", "ev", ability, at)
 	cast(player, ability, at)
 end, true))
-local function report(player, text)
+local function report(player, text: string)
 	print(text)
 end
 remote_report.OnServerEvent:Connect(rivet_thread("remote `report`", function(player, text)
 	if not remote_report_limit(player) then
 		return
 	end
-	if not (type(text) == "string") then
+	if not (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) then
 		return
 	end
 	rivet_heard(player, "report", "s", text)
@@ -201,5 +204,21 @@ end
 remote_free.OnServerEvent:Connect(rivet_thread("remote `free`", function(player)
 	rivet_heard(player, "free", "")
 	free(player)
+end, true))
+local function rename(player, name: string, motto: string?, title: string?)
+	print(name)
+end
+remote_rename.OnServerEvent:Connect(rivet_thread("remote `rename`", function(player, name, motto, title)
+	if not (type(name) == "string" and #name <= 80 and (utf8.len(name) or 21) <= 20) then
+		return
+	end
+	if not (motto == nil or type(motto) == "string" and #motto <= 4000 and (utf8.len(motto) or 1001) <= 1000) then
+		return
+	end
+	if not (title == nil or type(title) == "string" and #title <= 800 and (utf8.len(title) or 201) <= 200) then
+		return
+	end
+	rivet_heard(player, "rename", "sss", name, motto, title)
+	rename(player, name, motto, title)
 end, true))
 return nil

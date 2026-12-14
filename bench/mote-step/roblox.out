@@ -1,0 +1,13 @@
+Roblox, 2026-12-14, through tools/roblox-run.py: each file a Luau execution task in the test place, in turn, two rounds.
+rivet          4.34 ms a step, worst 8.71, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+rivet-native   failed
+tables         7.948 ms a step, worst 13.573, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+tables-native  failed
+bar            3.911 ms a step, worst 6.692, bar: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+bar-native     failed
+rivet          4.369 ms a step, worst 9.284, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+rivet-native   4.706 ms a step, worst 7.288, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+tables         7.907 ms a step, worst 13.05, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+tables-native  8.493 ms a step, worst 14.286, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+bar            3.897 ms a step, worst 8.665, bar: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+bar-native     failed

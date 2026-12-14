@@ -5,10 +5,13 @@
     python3 tools/roblox-run.py examples/hello
     python3 tools/roblox-run.py examples/wave-defense 45   # let it run 45 s
     python3 tools/roblox-run.py bench/wave-step/bar.luau   # a Luau file, as the task
+    RIVET_TASK_INPUT=examples/hedge/build/rivet.rbxm python3 tools/roblox-run.py check.luau
+                                                           # with a file as its binary input
 
 It runs tools/roblox-task.luau as a Luau execution task in the test place as it
-is, with <project>/build/rivet.rbxm inside the script. The task puts Rivet's
-scripts into the place and requires the program. Nothing is uploaded or saved,
+is, with <project>/build/rivet.rbxm sent beside it as the task's binary input
+(up to 100 MiB). The task puts Rivet's scripts into the place and requires the
+program. Nothing is uploaded or saved,
 so every setting the owner made in the place stays. It prints what the task
 printed, with Luau's line numbers turned into Rivet's through the line map, and
 writes the same text to <project>/build/roblox.out. Exits 0 only when the task
@@ -22,11 +25,10 @@ Needs:
 - The test place's ids, in tools/roblox-test-place.json, or in
   $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID.
 
-API reference, read 2026-12-13:
+API reference, read 2026-12-13, and for binary inputs 2026-12-14:
 https://create.roblox.com/docs/cloud/reference/features/luau-execution
 https://create.roblox.com/docs/reference/engine/classes/SerializationService
 """
-import base64
 import json
 import os
 import re
@@ -53,14 +55,19 @@ def request(method, url, body=None, content_type=None):
     headers = {"Accept": "application/json", **key_header()}
     if content_type:
         headers["Content-Type"] = content_type
-    for attempt in range(5):
+    for attempt in range(10):
         req = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=120) as resp:
                 return json.loads(resp.read().decode("utf-8") or "{}")
         except urllib.error.HTTPError as err:
             text = err.read().decode("utf-8", "replace")
-            if err.code in (429, 500, 502, 503, 504) and attempt < 4:
+            # Tasks and binary inputs are 5 a minute per key owner, shared by
+            # every run at once, so a busy minute is waited out.
+            if err.code == 429 and attempt < 9:
+                time.sleep(15)
+                continue
+            if err.code in (500, 502, 503, 504) and attempt < 4:
                 time.sleep(2 ** attempt)
                 continue
             hint = ""
@@ -73,6 +80,23 @@ def request(method, url, body=None, content_type=None):
                 time.sleep(2 ** attempt)
                 continue
             sys.exit(f"{method} {url} failed: {err}")
+
+
+def binary_input(universe, data):
+    """Uploads `data` as a binary input for tasks in the universe; gives its
+    path. It stays usable for 15 minutes."""
+    made = request(
+        "POST",
+        f"{API}/cloud/v2/universes/{universe}/luau-execution-session-task-binary-inputs",
+        json.dumps({"size": len(data)}).encode("utf-8"),
+        "application/json",
+    )
+    # The upload goes to the presigned URL Roblox gives, with no key.
+    put = urllib.request.Request(made["uploadUri"], data=data, method="PUT")
+    with urllib.request.urlopen(put, timeout=300) as resp:
+        if resp.status != 200:
+            sys.exit(f"uploading the binary input answered {resp.status}")
+    return made["path"]
 
 
 def place_ids():
@@ -136,9 +160,16 @@ def main():
         with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
             line_map = json.load(f)
         with open(os.path.join(TOOLS, "roblox-task.luau"), encoding="utf-8") as f:
-            script = f.read().replace("{{RIVET_MODEL_BASE64}}", base64.b64encode(model).decode("ascii"))
-        script = script.replace("{{RIVET_SECONDS}}", str(seconds))
+            script = f.read().replace("{{RIVET_SECONDS}}", str(seconds))
     universe, place = place_ids()
+    task_body = {"script": script, "timeout": "120s"}
+    if not sys.argv[1].endswith(".luau"):
+        task_body["binaryInput"] = binary_input(universe, model)
+    elif os.environ.get("RIVET_TASK_INPUT"):
+        # A Luau file's task can have a file beside it too, such as a game's
+        # packages for a check on real Roblox.
+        with open(os.environ["RIVET_TASK_INPUT"], "rb") as f:
+            task_body["binaryInput"] = binary_input(universe, f.read())
 
     out = []
 
@@ -149,7 +180,7 @@ def main():
     task = request(
         "POST",
         f"{API}/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks",
-        json.dumps({"script": script, "timeout": "120s"}).encode("utf-8"),
+        json.dumps(task_body).encode("utf-8"),
         "application/json",
     )
     say(f"sent {len(model)} bytes to place {place} in a Luau execution task")

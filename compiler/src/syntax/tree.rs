@@ -79,6 +79,7 @@ pub enum PrefixOp {
     Neg,
     Await,
     Try,
+    Catch,
 }
 
 impl PrefixOp {
@@ -88,6 +89,7 @@ impl PrefixOp {
             PrefixOp::Neg => "-",
             PrefixOp::Await => "await",
             PrefixOp::Try => "try",
+            PrefixOp::Catch => "catch",
         }
     }
 }
@@ -281,6 +283,15 @@ pub enum CaseMember {
     Method(Method),
 }
 
+/// A child an Instance holds by name, in a `type` with children:
+/// `Glow: BasePart?`, or `Controller: AnimationController { ... }`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Child {
+    pub name: Name,
+    pub ty: TypeId,
+    pub children: Option<Vec<Child>>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UseKind {
     Plain,
@@ -324,10 +335,13 @@ pub enum DeclKind {
         ty: TypeId,
         methods: Vec<Method>,
     },
+    /// `type Chest = Model { Glow: BasePart? }`: with children, an
+    /// Instance's class and the children it holds by name.
     TypeAlias {
         name: Name,
         generics: Vec<Generic>,
         ty: TypeId,
+        children: Option<Vec<Child>>,
     },
     Use {
         path: Vec<Name>,
@@ -919,11 +933,20 @@ impl Tree {
                 out.push(' ');
                 self.sx_list(out, methods, |t, o, m| t.sx_method(o, m));
             }
-            DeclKind::TypeAlias { name, generics, ty } => {
+            DeclKind::TypeAlias {
+                name,
+                generics,
+                ty,
+                children,
+            } => {
                 let _ = write!(out, "type {} ", name.text);
                 self.sx_generics(out, generics);
                 out.push(' ');
                 self.sx_type(out, *ty);
+                if let Some(cs) = children {
+                    out.push(' ');
+                    self.sx_children(out, cs);
+                }
             }
             DeclKind::Use { path, kind } => {
                 out.push_str("use ");
@@ -944,6 +967,18 @@ impl Tree {
                 let _ = write!(out, "use {path:?} as {}", name.text);
             }
         }
+    }
+
+    fn sx_children(&self, out: &mut String, cs: &[Child]) {
+        self.sx_list(out, cs, |t, o, c| {
+            let _ = write!(o, "({}: ", c.name.text);
+            t.sx_type(o, c.ty);
+            if let Some(cs) = &c.children {
+                o.push(' ');
+                t.sx_children(o, cs);
+            }
+            o.push(')');
+        });
     }
 
     pub(crate) fn sx_type(&self, out: &mut String, t: TypeId) {

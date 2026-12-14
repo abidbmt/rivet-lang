@@ -1,5 +1,9 @@
 var log: [string] = []
 
+entity struct Mote {
+    age: int = 0
+}
+
 fn note(text: string) {
     log.push(text)
     print(text)
@@ -75,6 +79,31 @@ fn round(players: int) {
     note("{leader} leads")
 }
 
+fn sweep() -> int {
+    var seen = 0
+    for mote in Mote {
+        defer {
+            if mote.age > 2 {
+                Mote.remove(mote)
+            }
+        }
+        if mote.age == 1 {
+            continue
+        }
+        if true {
+            defer {
+                mote.age += 1
+            }
+            seen += 1
+        }
+        if mote.age > 4 {
+            break
+        }
+        mote.age += 1
+    }
+    seen
+}
+
 print(open_shop(0))
 print(open_shop(3))
 print(first_free([true, false]) ?? -1)
@@ -85,3 +114,8 @@ print(last("given back"))
 round(1)
 round(2)
 print(log.len())
+for age in 0..5 {
+    Mote.add(age: age)
+}
+print("seen {sweep()}, {Mote.len()} left")
+print("seen {sweep()}, {Mote.len()} left")

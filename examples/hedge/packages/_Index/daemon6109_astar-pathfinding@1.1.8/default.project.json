@@ -1,0 +1,7 @@
+{
+  "emitLegacyScripts": false,
+  "name": "astar-pathfinding",
+  "tree": {
+    "$path": "src"
+  }
+}

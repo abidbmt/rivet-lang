@@ -218,11 +218,11 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
-local scores = {3, 5}
-local function score_of(place)
+local scores: {any} = {3, 5}
+local function score_of(place: number)
 	return scores[place] or rivet_past_end(scores, place)
 end
-local function guard(arena, name)
+local function guard(arena, name: string)
 	local bubble = Instance.new("Part")
 	bubble.Name = name
 	bubble.Parent = workspace

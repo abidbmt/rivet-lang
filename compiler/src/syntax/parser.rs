@@ -67,6 +67,7 @@ fn starts_expr(t: &Tok) -> bool {
                 | Tok::Minus
                 | Tok::Await
                 | Tok::Try
+                | Tok::Catch
         )
 }
 
@@ -464,7 +465,13 @@ impl Parser {
                 let generics = self.generics()?;
                 self.expect(&Tok::Eq, "`=`")?;
                 let ty = self.ty()?;
-                Ok(DeclKind::TypeAlias { name, generics, ty })
+                let children = self.children()?;
+                Ok(DeclKind::TypeAlias {
+                    name,
+                    generics,
+                    ty,
+                    children,
+                })
             }
             Tok::Use => {
                 self.bump();
@@ -511,6 +518,31 @@ impl Parser {
 
     /// A separator between members: a line's end or a comma. Gives false
     /// when there is none, which must be the end of the list.
+    /// The children after a type in a `type` declaration, if a `{` follows:
+    /// `{ Glow: BasePart?  Controller: AnimationController { ... } }`.
+    fn children(&mut self) -> R<Option<Vec<Child>>> {
+        if !self.eat(&Tok::LBrace) {
+            return Ok(None);
+        }
+        let mut children = Vec::new();
+        while !self.at(&Tok::RBrace) {
+            let name = self.name("a child's name")?;
+            self.expect(&Tok::Colon, "`:` and the child's type")?;
+            let ty = self.ty()?;
+            let kids = self.children()?;
+            children.push(Child {
+                name,
+                ty,
+                children: kids,
+            });
+            if !self.sep()? {
+                break;
+            }
+        }
+        self.expect(&Tok::RBrace, "`}`")?;
+        Ok(Some(children))
+    }
+
     fn sep(&mut self) -> R<bool> {
         if self.eat(&Tok::Newline) || self.eat(&Tok::Comma) {
             return Ok(true);
@@ -1018,6 +1050,7 @@ impl Parser {
             Tok::Minus => Some((PrefixOp::Neg, L_UNARY)),
             Tok::Await => Some((PrefixOp::Await, L_UNARY)),
             Tok::Try => Some((PrefixOp::Try, L_UNARY)),
+            Tok::Catch => Some((PrefixOp::Catch, L_UNARY)),
             _ => None,
         };
         let (left, level) = match prefix {
