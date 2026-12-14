@@ -22,6 +22,7 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         waits: &waits,
         diags: Vec::new(),
         children: false,
+        entities: None,
     };
     c.block(&p.body, false);
     for f in &p.fns {
@@ -124,6 +125,8 @@ struct Check<'a> {
     diags: Vec<Diagnostic>,
     /// Among an Instance's children, which are made at once.
     children: bool,
+    /// Inside a `for x in Mote` over an entity struct, which can't wait.
+    entities: Option<StructId>,
 }
 
 impl Check<'_> {
@@ -141,6 +144,13 @@ impl Check<'_> {
             self.expr(e, false, in_closure);
         }
         match s {
+            TStmt::Each { list, body, .. }
+                if let TExprKind::Entities(sid) = self.p.expr(*list).kind =>
+            {
+                let was = self.entities.replace(sid);
+                self.block(body, in_closure);
+                self.entities = was;
+            }
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(body, in_closure)
             }
@@ -150,8 +160,10 @@ impl Check<'_> {
             | TStmt::Spawn { body, .. }
             | TStmt::Client { body, .. } => {
                 let was = std::mem::replace(&mut self.children, false);
+                let in_loop = self.entities.take();
                 self.block(body, false);
                 self.children = was;
+                self.entities = in_loop;
             }
             // Checked once, from the program's list of functions.
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
@@ -187,6 +199,17 @@ impl Check<'_> {
                         "a function value can't wait: it may run where nothing can",
                     )
                     .help("write a named `fn`, or wait outside the `|...|`"),
+                );
+            } else if let Some(sid) = self.entities {
+                let name = &p.structs[sid as usize].name;
+                self.diags.push(
+                    Diagnostic::new(
+                        x.span,
+                        format!("a loop over `{name}`s can't wait: they move about while it waits"),
+                    )
+                    .help(
+                        "keep what to wait for in a list, and wait after the loop, or in a `spawn`",
+                    ),
                 );
             } else if !call_waits(p, self.waits, *inner)
                 && !matches!(p.expr(*inner).kind, TExprKind::Error)

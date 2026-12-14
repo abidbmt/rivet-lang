@@ -12,6 +12,7 @@ pub mod check;
 pub mod dev;
 pub mod diag;
 pub mod effects;
+pub mod entities;
 pub mod follow;
 pub mod linemap;
 pub mod luau;

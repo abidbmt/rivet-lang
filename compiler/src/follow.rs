@@ -530,7 +530,7 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
             return (local.mutable && local.made == Made::No).then_some(ShowKey::Local(*l));
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) => ShowKey::Field(*s, f.clone()),
+            Ty::Struct(s) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => return None,
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) => ShowKey::List(p.expr(*l).ty),
@@ -651,7 +651,7 @@ fn place_keys(
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s) => typed(ShowKey::Field(*s, f.clone())),
+                Ty::Struct(s) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
                 _ => None,
             };
             (with_chain(p, own, *o), Some(*o))

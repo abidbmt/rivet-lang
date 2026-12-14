@@ -1,0 +1,80 @@
+use rules.{GROUND, RADIUS, WELL_AT}
+use look.{NIGHT, GRASS, EDGE, STONE, BARK, LEAVES, POOL}
+
+-- A round meadow at night, a well near its middle, and trees around its edge.
+pub fn build_meadow() -> Folder {
+    Lighting.ClockTime = 0.5
+    Lighting.Brightness = 1
+    Lighting.OutdoorAmbient = NIGHT
+    Lighting.Ambient = Color3.fromRGB(40, 46, 70)
+    let meadow = Folder(Name: "Meadow", Parent: workspace) {
+        Part(
+            Name: "Grass",
+            Shape: .Cylinder,
+            Size: Vector3(1, RADIUS * 2, RADIUS * 2),
+            CFrame: CFrame(0, GROUND - 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+        Part(
+            Name: "Edge",
+            Shape: .Cylinder,
+            Size: Vector3(0.8, RADIUS * 2 + 10, RADIUS * 2 + 10),
+            CFrame: CFrame(0, GROUND - 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: EDGE,
+            Material: .Ground,
+            Anchored: true,
+        )
+        Part(
+            Name: "Well",
+            Shape: .Cylinder,
+            Size: Vector3(2.4, 9, 9),
+            CFrame: CFrame(WELL_AT + Vector3(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: STONE,
+            Material: .Cobblestone,
+            Anchored: true,
+        )
+        Part(
+            Name: "Pool",
+            Shape: .Cylinder,
+            Size: Vector3(0.4, 7, 7),
+            CFrame: CFrame(WELL_AT + Vector3(0, 2.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: POOL,
+            Material: .Neon,
+            Transparency: 0.2,
+            Anchored: true,
+        ) {
+            PointLight(Color: POOL, Range: 22, Brightness: 2)
+        }
+    }
+    for i in 0..13 {
+        let turn = i / 14 * math.pi * 2 + 0.2
+        let reach = RADIUS - 6 + (i % 3) * 3
+        tree(Vector3(math.cos(turn) * reach, GROUND, math.sin(turn) * reach), 9 + (i % 4) * 2, meadow)
+    }
+    meadow
+}
+
+fn tree(at: Vector3, height: number, meadow: Folder) {
+    Part(
+        Name: "Trunk",
+        Size: Vector3(1.6, height, 1.6),
+        CFrame: CFrame(at + Vector3(0, height / 2, 0)),
+        Color: BARK,
+        Material: .Wood,
+        Anchored: true,
+        Parent: meadow,
+    )
+    let crown = height * 0.7
+    Part(
+        Name: "Leaves",
+        Shape: .Ball,
+        Size: Vector3(crown, crown, crown),
+        CFrame: CFrame(at + Vector3(0, height, 0)),
+        Color: LEAVES,
+        Material: .Grass,
+        Anchored: true,
+        Parent: meadow,
+    )
+}

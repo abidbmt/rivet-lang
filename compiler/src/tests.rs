@@ -199,7 +199,10 @@ impl Walk<'_> {
         let x = self.p.expr(e);
         let span = x.span;
         match &x.kind {
-            TExprKind::Global(name) => return self.stop(format!("`{name}`"), span),
+            // `math.pi` and `math.huge` are Luau's own.
+            TExprKind::Global(name) if !name.starts_with("math.") => {
+                return self.stop(format!("`{name}`"), span);
+            }
             TExprKind::Service(name) => return self.stop(format!("`{name}`"), span),
             TExprKind::Method(_, name, _) => {
                 return self.stop(format!("Roblox's method `{name}`"), span);

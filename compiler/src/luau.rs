@@ -269,6 +269,12 @@ fn write_with(
             reserved.insert(format!("remote_{}_limit", program.fns[f as usize].name));
         }
     }
+    for def in &program.structs {
+        if def.entity.is_some() {
+            reserved.insert(def.name.clone());
+            reserved.insert(format!("rivet_add_{}", def.name));
+        }
+    }
     let kept = program.kept();
     for (s, def) in program.structs.iter().enumerate() {
         if kept[s] && !def.saved {
@@ -307,6 +313,10 @@ fn write_with(
         "rivet_copy",
         "rivet_sending",
         "rivet_changed",
+        "rivet_entity",
+        "rivet_remove",
+        "rivet_has",
+        "rivet_slot",
     ] {
         reserved.insert(n.to_string());
     }
@@ -397,6 +407,13 @@ fn write_with(
         spilled: spill.locals.clone(),
         testing,
         covered: HashSet::new(),
+        analysis: None,
+        fresh: HashSet::new(),
+        rows: HashMap::new(),
+        columns: HashMap::new(),
+        slot_params: HashMap::new(),
+        unchecked: HashSet::new(),
+        taken,
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
@@ -441,6 +458,34 @@ fn write_with(
     });
     if results {
         w.lines(crate::runtime::RESULT);
+    }
+    // The entity structs this side's code uses, each one table of columns.
+    let mut entities: Vec<StructId> = Vec::new();
+    for &e in &used {
+        let x = program.expr(e);
+        let sid = match &x.kind {
+            TExprKind::EntityAdd(s, _)
+            | TExprKind::EntityRemove(s, _)
+            | TExprKind::EntityHas(s, _)
+            | TExprKind::EntityLen(s)
+            | TExprKind::Entities(s) => Some(*s),
+            _ => match program.types.get(x.ty) {
+                Ty::Entity(s) => Some(*s),
+                _ => None,
+            },
+        };
+        if let Some(s) = sid
+            && !entities.contains(&s)
+        {
+            entities.push(s);
+        }
+    }
+    entities.sort();
+    if !entities.is_empty() {
+        w.lines(crate::runtime::ENTITIES);
+        for &s in &entities {
+            w.entity_table(s);
+        }
     }
     let tag_kinds = |e: &TExprId| {
         matches!(
@@ -1183,6 +1228,25 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
+    /// What code changes, for loops over entity structs; made when first
+    /// needed.
+    analysis: Option<crate::effects::Analysis>,
+    /// Names of a thing whose field is read or set at the slot in hand, or
+    /// that a call passes on with its slot (`crate::entities`).
+    fresh: HashSet<TExprId>,
+    /// Each thing whose slot is in hand, by its name, in a loop over an
+    /// entity struct or a function given one: the slot as a field read
+    /// writes it, as a call passes it on, and the columns by field.
+    rows: HashMap<LocalId, (String, String, HashMap<String, String>)>,
+    /// Each function's entity parameters whose slots it takes beside them,
+    /// with the slot's Luau name.
+    slot_params: HashMap<FnId, Vec<(LocalId, StructId, String)>>,
+    /// The reads at a function's slot that check it first.
+    unchecked: HashSet<TExprId>,
+    /// Each entity struct's columns, by field: the module's locals.
+    columns: HashMap<(StructId, String), String>,
+    /// Every Luau name the module's Rivet names and columns take.
+    taken: HashSet<String>,
 }
 
 impl Writer<'_> {
@@ -1537,6 +1601,8 @@ impl Writer<'_> {
                     | TExprKind::SetAttr(..)
                     | TExprKind::TagAdd(..)
                     | TExprKind::TagRemove(..)
+                    | TExprKind::EntityAdd(..)
+                    | TExprKind::EntityRemove(..)
             ) || self.p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
         });
         found
@@ -1558,6 +1624,25 @@ impl Writer<'_> {
     /// A field of `o`, written `ov`: `ov.key`, or `list_key[ov]` where `o`
     /// is a place in a list kept one list per field.
     fn field_at(&self, o: TExprId, ov: &str, key: &str) -> String {
+        if let Ty::Entity(sid) = self.p.types.get(self.p.expr(o).ty) {
+            if self.fresh.contains(&o)
+                && let TExprKind::Local(l) = self.p.expr(o).kind
+                && let Some((checked, row, cols)) = self.rows.get(&l)
+                && let Some(col) = cols.get(key)
+            {
+                let row = if self.unchecked.contains(&o) {
+                    checked
+                } else {
+                    row
+                };
+                return format!("{col}[{row}]");
+            }
+            let e = &self.p.structs[*sid as usize].name;
+            return format!(
+                "{}[rivet_slot({e}, {ov})]",
+                self.columns[&(*sid, key.to_string())]
+            );
+        }
         match self.item_of(o) {
             Some(l) => format!("{}[{ov}]", self.cols[&(l, key.to_string())]),
             None => format!("{ov}{}", field_access(key)),
@@ -1700,6 +1785,270 @@ impl Writer<'_> {
         } else {
             format!("#{}{}", self.names[l as usize], field_access(&key))
         }
+    }
+
+    /// An entity struct's table, `local Mote = rivet_entity(...)`, and the
+    /// function that adds one, its values in the order of the fields.
+    fn entity_table(&mut self, s: StructId) {
+        let def = &self.p.structs[s as usize];
+        let name = def.name.clone();
+        let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
+        let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
+        self.line(&format!(
+            "local {name} = rivet_entity(\"{name}\", {{{}}})",
+            quoted.join(", ")
+        ));
+        let mut cols = Vec::new();
+        let mut reads = Vec::new();
+        for k in &keys {
+            let col = free_name(&format!("{name}_{k}"), &self.taken, &HashSet::new());
+            self.taken.insert(col.clone());
+            self.columns.insert((s, k.clone()), col.clone());
+            cols.push(col);
+            reads.push(format!("{name}{}", field_access(k)));
+        }
+        self.line(&format!("local {} = {}", cols.join(", "), reads.join(", ")));
+        let params: Vec<String> = (1..=keys.len()).map(|i| format!("v{i}")).collect();
+        self.line(&format!(
+            "local function rivet_add_{name}({})",
+            params.join(", ")
+        ));
+        self.indent += 1;
+        self.line(&format!("local free = {name}[3]"));
+        self.line("local s = #free");
+        self.line("if s > 0 then");
+        self.indent += 1;
+        self.line("local f = free[s]");
+        self.line("free[s] = nil");
+        self.line("s = f");
+        self.indent -= 1;
+        self.line("else");
+        self.indent += 1;
+        self.line(&format!("s = {name}[1] + 1"));
+        self.line(&format!("{name}[1] = s"));
+        self.indent -= 1;
+        self.line("end");
+        self.line(&format!("{name}[2] += 1"));
+        self.line(&format!("local n = ({name}[4][s] or 0) + 1"));
+        self.line(&format!("{name}[4][s] = n"));
+        self.line("local h = s + n * 16777216");
+        self.line(&format!("{name}[5][s] = h"));
+        for (col, v) in cols.iter().zip(&params) {
+            self.line(&format!("{col}[s] = {v}"));
+        }
+        self.line("return h");
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// A function's entity parameters whose fields it reads or sets, or
+    /// passes on, where nothing since the call began can have removed one.
+    /// Each one's slot comes beside the parameters, from a caller that has
+    /// it in hand, or `nil`.
+    fn slot_params(&mut self, f: FnId) -> Vec<(LocalId, StructId, String)> {
+        if let Some(v) = self.slot_params.get(&f) {
+            return v.clone();
+        }
+        let mut out = Vec::new();
+        if self.storage.entity_rows {
+            let func = &self.p.fns[f as usize];
+            for &l in &func.params {
+                let Ty::Entity(sid) = self.p.types.get(self.p.locals[l as usize].ty) else {
+                    continue;
+                };
+                let sid = *sid;
+                if self.analysis.is_none() {
+                    self.analysis = Some(crate::effects::Analysis::new(self.p));
+                }
+                let fresh = crate::entities::fresh_reads(
+                    self.p,
+                    self.analysis.as_ref().unwrap(),
+                    l,
+                    sid,
+                    &func.body,
+                    false,
+                );
+                if fresh.0.is_empty() {
+                    continue;
+                }
+                self.fresh.extend(fresh.0);
+                self.unchecked.extend(fresh.1);
+                let n = &self.names[l as usize];
+                let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::new());
+                self.taken.insert(slot.clone());
+                out.push((l, sid, slot));
+            }
+        }
+        self.slot_params.insert(f, out.clone());
+        out
+    }
+
+    /// The slots a call gives beside its values: each one in hand, `nil`
+    /// for the others, the last `nil`s left out.
+    fn passed_slots(&mut self, f: FnId, args: &[TExprId]) -> Vec<String> {
+        let slots = self.slot_params(f);
+        let params = &self.p.fns[f as usize].params;
+        let mut out: Vec<String> = slots
+            .iter()
+            .map(|(l, _, _)| {
+                let i = params.iter().position(|p| p == l).unwrap();
+                let a = args[i];
+                match self.p.expr(a).kind {
+                    TExprKind::Local(v) if self.fresh.contains(&a) => self
+                        .rows
+                        .get(&v)
+                        .map_or("nil".to_string(), |(_, pass, _)| pass.clone()),
+                    _ => "nil".to_string(),
+                }
+            })
+            .collect();
+        while out.last().is_some_and(|a| a == "nil") {
+            out.pop();
+        }
+        out
+    }
+
+    /// At a function's start, the slot of each entity parameter not given
+    /// one: `nil` if it was removed already, so a read stops at its line.
+    fn find_slots(&mut self, slots: &[(LocalId, StructId, String)]) {
+        for (l, sid, slot) in slots {
+            let e = self.p.structs[*sid as usize].name.clone();
+            let n = self.names[*l as usize].clone();
+            self.line(&format!("if not {slot} then"));
+            self.indent += 1;
+            self.line(&format!("{slot} = {n} % 16777216"));
+            self.line(&format!("if {e}[5][{slot}] ~= {n} then"));
+            self.indent += 1;
+            self.line(&format!("{slot} = nil"));
+            self.indent -= 1;
+            self.line("end");
+            self.indent -= 1;
+            self.line("end");
+            let cols = self.p.structs[*sid as usize]
+                .fields
+                .iter()
+                .map(|(k, _, _)| (k.clone(), self.columns[&(*sid, k.clone())].clone()))
+                .collect();
+            self.rows.insert(
+                *l,
+                (
+                    format!("{slot} or rivet_slot({e}, {n})"),
+                    slot.clone(),
+                    cols,
+                ),
+            );
+        }
+    }
+
+    /// `Mote.add(at: p)`: the values worked out in the order written, then
+    /// given to the struct's add function in the order of its fields.
+    fn entity_add(&mut self, s: StructId, values: &[(u32, TExprId)]) -> Val {
+        let sorted = values.windows(2).all(|w| w[0].0 < w[1].0);
+        let es: Vec<TExprId> = values.iter().map(|(_, v)| *v).collect();
+        let force: Vec<bool> = es.iter().map(|&e| !sorted && !self.stable(e)).collect();
+        let vs = self.values_forced(&es, &force);
+        let def = &self.p.structs[s as usize];
+        let mut args = vec!["nil".to_string(); def.fields.len()];
+        for ((i, _), v) in values.iter().zip(vs) {
+            args[*i as usize] = v.text;
+        }
+        while args.last().is_some_and(|a| a == "nil") {
+            args.pop();
+        }
+        Val::atom(format!("rivet_add_{}({})", def.name, args.join(", ")))
+    }
+
+    /// `for mote in Mote`: every slot used when the loop starts, skipping
+    /// those free. A field read nothing could have removed since the
+    /// iteration began uses the slot in hand (`crate::entities`).
+    fn each_entity(&mut self, s: StructId, var: Option<LocalId>, body: &Block) {
+        let name = self.p.structs[s as usize].name.clone();
+        let fresh = match var {
+            Some(v) if self.storage.entity_rows => {
+                if self.analysis.is_none() {
+                    self.analysis = Some(crate::effects::Analysis::new(self.p));
+                }
+                crate::entities::fresh_reads(
+                    self.p,
+                    self.analysis.as_ref().unwrap(),
+                    v,
+                    s,
+                    body,
+                    true,
+                )
+                .0
+            }
+            _ => HashSet::new(),
+        };
+        // The columns read or set at the row, in the order of the fields.
+        let mut used: HashSet<String> = HashSet::new();
+        self.p.each_expr_in_block(body, &mut |e| {
+            if let TExprKind::Field(o, f) = &self.p.expr(e).kind
+                && fresh.contains(o)
+            {
+                used.insert(f.clone());
+            }
+        });
+        for inner in crate::effects::blocks_within(self.p, body) {
+            for st in &inner.stmts {
+                if let TStmt::Assign {
+                    place: Place::Field(o, f),
+                    ..
+                } = st
+                    && fresh.contains(o)
+                {
+                    used.insert(f.clone());
+                }
+            }
+        }
+        let mut cols = HashMap::new();
+        let mut locals = Vec::new();
+        let mut reads = Vec::new();
+        let ids = self.temp();
+        locals.push(ids.clone());
+        reads.push(format!("{name}[5]"));
+        for (k, _, _) in &self.p.structs[s as usize].fields {
+            if used.contains(k) {
+                let col = free_name(&format!("{name}_{k}"), &self.taken, &HashSet::new());
+                locals.push(col.clone());
+                reads.push(format!("{name}{}", field_access(k)));
+                cols.insert(k.clone(), col);
+            }
+        }
+        let row = self.temp();
+        self.line("do");
+        self.indent += 1;
+        self.line(&format!(
+            "local {} = {}",
+            locals.join(", "),
+            reads.join(", ")
+        ));
+        self.line(&format!("for {row} = 1, {name}[1] do"));
+        self.indent += 1;
+        let item = match var {
+            Some(v) => {
+                let n = self.names[v as usize].clone();
+                self.line(&format!("local {n} = {ids}[{row}]"));
+                n
+            }
+            None => format!("{ids}[{row}]"),
+        };
+        self.line(&format!("if {item} then"));
+        self.indent += 1;
+        if let Some(v) = var {
+            self.fresh.extend(fresh);
+            self.rows.insert(v, (row.clone(), row, cols));
+        }
+        self.block(body, &Tail::Discard);
+        if let Some(v) = var {
+            self.rows.remove(&v);
+        }
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
     }
 
     /// `for item in list` over a list kept by field: `item` is the place.
@@ -2068,6 +2417,12 @@ impl Writer<'_> {
             TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
                 !self.rereadable(*o) || self.needs_stmts(*o)
             }
+            TExprKind::EntityAdd(_, values) => {
+                let sorted = values.windows(2).all(|w| w[0].0 < w[1].0);
+                values
+                    .iter()
+                    .any(|(_, v)| (!sorted && !self.stable(*v)) || self.needs_stmts(*v))
+            }
             _ => self.p.children(e).into_iter().any(|c| self.needs_stmts(c)),
         }
     }
@@ -2348,6 +2703,11 @@ impl Writer<'_> {
             } if let Some(c) = self.columnar(*list) => self.each_columns(c, *var, body),
             TStmt::Each {
                 var, list, body, ..
+            } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
+                self.each_entity(sid, *var, body)
+            }
+            TStmt::Each {
+                var, list, body, ..
             } => {
                 let row = std::mem::take(&mut self.row_each);
                 let l = self.value(*list);
@@ -2368,12 +2728,14 @@ impl Writer<'_> {
                 self.line("end");
             }
             TStmt::Fn { f, .. } => {
+                let slots = self.slot_params(*f);
                 let func = &self.p.fns[*f as usize];
-                let params: Vec<&str> = func
+                let mut params: Vec<&str> = func
                     .params
                     .iter()
                     .map(|&l| self.names[l as usize].as_str())
                     .collect();
+                params.extend(slots.iter().map(|(_, _, n)| n.as_str()));
                 let head = format!(
                     "{}function {}({})",
                     if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
@@ -2386,12 +2748,17 @@ impl Writer<'_> {
                 );
                 self.line(&head);
                 self.indent += 1;
+                self.find_slots(&slots);
+                let func = &self.p.fns[*f as usize];
                 let tail = if func.ret == crate::types::UNIT {
                     Tail::Discard
                 } else {
                     Tail::Return
                 };
                 self.block(&func.body, &tail);
+                for (l, _, _) in slots {
+                    self.rows.remove(&l);
+                }
                 self.indent -= 1;
                 self.line("end");
                 self.connect_remote(*f);
@@ -2938,7 +3305,9 @@ impl Writer<'_> {
             | TExprKind::FireAll(..)
             | TExprKind::SetAttr(..)
             | TExprKind::TagAdd(..)
-            | TExprKind::TagRemove(..) => {
+            | TExprKind::TagRemove(..)
+            | TExprKind::EntityAdd(..)
+            | TExprKind::EntityRemove(..) => {
                 let v = self.value(e);
                 self.line(&v.text);
             }
@@ -3670,12 +4039,17 @@ impl Writer<'_> {
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
+                let slots = match self.p.expr(*f).kind {
+                    TExprKind::Fn(fid) => self.passed_slots(fid, args),
+                    _ => Vec::new(),
+                };
                 let mut all = vec![*f];
                 all.extend(args);
                 let vs = self.values(&all);
                 let mut it = vs.into_iter();
                 let f = it.next().unwrap().at(P_ATOM);
-                let args: Vec<String> = it.map(|v| v.text).collect();
+                let mut args: Vec<String> = it.map(|v| v.text).collect();
+                args.extend(slots);
                 Val::atom(format!("{f}({})", args.join(", ")))
             }
             TExprKind::Method(o, name, args) => {
@@ -3984,6 +4358,21 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }
+            TExprKind::EntityAdd(s, values) => self.entity_add(*s, values),
+            TExprKind::EntityRemove(s, o) => {
+                let o = self.value(*o);
+                let e = &self.p.structs[*s as usize].name;
+                Val::atom(format!("rivet_remove({e}, {})", o.text))
+            }
+            TExprKind::EntityHas(s, o) => {
+                let o = self.value(*o);
+                let e = &self.p.structs[*s as usize].name;
+                Val::atom(format!("rivet_has({e}, {})", o.text))
+            }
+            TExprKind::EntityLen(s) => {
+                Val::atom(format!("{}[2]", self.p.structs[*s as usize].name))
+            }
+            TExprKind::Entities(_) => unreachable!("only a `for` goes over an entity struct"),
             TExprKind::TagRemove(s, o) => {
                 let o = self.value(*o);
                 let (tag, _) = self.tag_names(*s);

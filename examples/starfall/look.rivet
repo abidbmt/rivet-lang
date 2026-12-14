@@ -1,0 +1,33 @@
+pub let NIGHT = Color3.fromRGB(70, 84, 130)
+pub let GRASS = Color3.fromRGB(38, 70, 52)
+pub let EDGE = Color3.fromRGB(28, 50, 40)
+pub let STONE = Color3.fromRGB(120, 124, 136)
+pub let BARK = Color3.fromRGB(70, 52, 40)
+pub let LEAVES = Color3.fromRGB(32, 60, 48)
+pub let STAR = Color3.fromRGB(255, 236, 170)
+pub let MOTE = Color3.fromRGB(170, 220, 255)
+pub let POOL = Color3.fromRGB(120, 180, 255)
+pub let LIGHT = Color3.fromRGB(236, 238, 248)
+pub let GOLD = Color3.fromRGB(255, 214, 120)
+
+-- A bright ball that goes after a moment: where a star lands.
+pub fn flash(at: Vector3, size: number) {
+    let part = Part(
+        Name: "Flash",
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: STAR,
+        Material: .Neon,
+        Transparency: 0.3,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    ) {
+        PointLight(Color: STAR, Range: 30, Brightness: 4)
+    }
+    after(0.35) {
+        part.Destroy()
+    }
+}
