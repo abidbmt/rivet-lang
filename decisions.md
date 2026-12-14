@@ -1680,3 +1680,13 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            goes from each player's screen to the server in one call, and three tests on real Roblox play it
   why:     Track 1 picks the highest-ranked open pain no running thread holds. Drawing a boat is the plainest game where a client must send a whole value, not a few numbers: a hull, a list of parts, each part a case with its own values, and a name that may be missing. The wind changes each race, so a design's speed is a real choice (sails in a gale, oars in a calm), which the tests off Roblox pin down.
   undo:    easy: examples/regatta
+
+2026-12-14  Server Authority is a game's choice, in its rivet.toml, not every place's default
+  before:  $ rivet place examples/harbor --template ~/.cache/rivet/template
+           -- every place: Workspace.AuthorityMode = Server, streaming, deferred signals, fixed simulation
+  after:   # examples/quarry/rivet.toml
+           [place]
+           authority = "server"
+           -- only a game that says so; any other place keeps the template's AuthorityMode
+  why:     the owner, 2026-12-14: Server Authority "forces you to handle it accordingly". Streaming, prediction and rollback, and deferred signals change how a game must be written, so turning it on is the game's choice, not Rivet's. rivet.toml already holds what the game asks of its build (its packages since step 10), so the setting sits beside them, where `rivet place` reads it; a line in the Rivet code would make a place setting look like game code. `authority = "automatic"` or no `[place]` leaves the template as it is; anything else under `[place]` is an error naming what it has. Quarry keeps it on, since its check passed under it on real Roblox; `tests/roblox/run.py --server-authority` now builds the saved version as Quarry's place. The tag struct limits (64 fields, 50-character names and string defaults) stay for every game: the owner's template has Next Generation Replication on whatever the authority mode.
+  undo:    easy: project.rs place_settings; packages/mod.rs read_manifest
