@@ -21,7 +21,7 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 | Early 2027 | **Player data management improvements** | "Simplify player data management with built-in transactions, session locking, schemas, validation, and error handling" | Saving data: what the engine will do that libraries do today |
 | Early 2027 | **Project window** | "Organize game content into navigable folders with readable paths, named asset references, and automatic versioning" | Project layout and asset references in code |
 | Early 2027 | **Branch and merge place files** | "Combine work through a guided merge that resolves conflicts at the property and script-line level" | Getting compiled code into a place; version control |
-| Early 2027 | **Teleports in Studio** | Teleport between places in Studio (an early version was announced 2026-11-05, [t/4977640](https://devforum.roblox.com/t/4977640), title only here) | Testing multi-place games |
+| Early 2027 | **Teleports in Studio** | Teleport between places in Studio. Shipped 2026-11-05 ([t/4977640](https://devforum.roblox.com/t/4977640), read 2026-12-14 by the networking sweep): `TeleportAsync` works in Studio's Test and Team Test modes with no publishing | Testing multi-place games |
 | Early 2027 | **On-device testing** | "Test games on real devices and debug them directly from Studio" | Testing; native code differs by device |
 | Early 2027 | **Collision summaries** | "Structured per-frame information about contacts between parts" (a beta API was announced 2026-10-06, title only) | The Roblox API, physics on a fixed step |
 | Early 2027 | **Queue service** | "Build social, competitive, and backend queue mechanics with QueueService" | The Roblox API, matchmaking |
