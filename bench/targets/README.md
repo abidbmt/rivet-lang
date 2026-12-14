@@ -25,7 +25,7 @@ On Roblox, the middle of three Luau execution tasks each:
 | Kind | Target, by hand | Fastest library | Rivet |
 |---|---|---|---|
 | Entities | 1.21 ms a step | jecs 1.56 | 9.95 |
-| Networking | 21.4 µs a snapshot, 1.54 a cast | Satset 43.5, 2.53 | 83.6, 2.07 |
+| Networking | 21.4 µs a snapshot, 1.54 a cast | Satset 43.5, 2.53 | 83.6, 2.07; packed 72.6, 2.98 |
 | Screens | 1,573 µs, 2.44, 2.63 | see research/screens.md | 1,724, 2.56, 74.3 |
 | Number crunching | 7.30 ms a step | HashGrid 17.0 | 7.56 |
 
@@ -36,7 +36,7 @@ The towers are a little slower, and more so native. Rivet's snapshot looks cheap
 because it sends tables and lets Roblox pack them, which no form is timed with off Roblox: it sends
 4.3 times the bytes, and on Roblox, where Roblox copies the tables, it costs 4 times the target
 (83.6 µs against 21.4). Its casts cost more than by hand too (0.84 µs against 0.36 off Roblox): the
-server keeps the last calls it heard, for a stop to name, since game 11.
+server keeps the last calls it heard, for a stop to name, since game 11. Since remotes are packed into buffers (decisions.md, 2026-12-14), Rivet's snapshot is 1,737 bytes (1,207 once Roblox packs them) and 72.6 µs on Roblox against 93.9 before in the same hour, and a cast 2.98 µs against 2.26 ([packed.out](snapshot/packed.out)). Packing the 100 entities takes 24 µs on Roblox and reading them 32, 7 of it making the structs the handler is given.
 
 ## Step 12
 

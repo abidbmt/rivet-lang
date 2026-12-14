@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 646 2 647 10 648 29 649 30 650 31 651 30 652 32 653 30 654 29 655 36 656 37 657 38 658 37 659 39 660 37 661 36 662 79 663 80 664 81 665 82 666 83 667 86 668 87 669 88 670 89 672 90 673 91 674 92 675 93 676 94 677 95 678 96 679 89 681 99 682 100 683 101 684 102 686 103 687 104 688 105 689 107 690 108 691 109 692 110 693 111 694 112 695 114 696 115 697 116 698 117 699 118 700 119 701 120 702 123 703 124 704 125 707 130 708 132 709 133 712 134 718 137 719 138 721 141 722 142 726 143 728 144 732 145 734 149 735 150 738 149 739 153 740 154 744 155 745 156 747 157 748 158 750 160 751 161 752 162 753 163 755 165 761 166 762 167 763 168 764 169 765 170 766 171 767 172 768 173 769 175 770 176 771 177 772 178 774 153 784 182 785 183 786 184 792 185 794 187 796 188 797 189 798 190 800 192 803 193 804 194 806 196 808 197 809 198 810 199 812 201 816 205 818 206 820 208 821 209 825 213 826 214 832 222 833 223 834 224 835 225 837 227 842 228 844 229 846 231 847 232 849 233 850 234 851 235 853 237 855 238 856 239 857 240 858 241 859 242 860 243 861 244 862 246 863 247 865 249 870 254 871 255 874 256 875 257 879 260 905 261 907 262 908 263 909 264 912 267 926 270 927 271 930 272 934 277 935 278 937 279 938 280 939 281 940 282 941 283 942 284 943 285 944 286 945 287 946 288 947 289 948 290 949 292 961 296 962 297 963 298 967 299 968 300 971 303 972 304 973 305 974 306 977 307 980 309 981 310 983 312 985 315 986 316 990 318 993 319 994 320 995 321 999 325 1000 326 1002 328 1003 329 1005 331 1006 332 1008 334 1011 337 1015 341 1019 342 1020 343 1021 344 1025 348 1026 349 1027 350 1031 356 1032 357 1033 358 1034 359 1035 360 1036 361 1037 362 1039 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 758 2 759 10 760 29 761 30 762 31 763 30 764 32 765 30 766 29 767 36 768 37 769 38 770 37 771 39 772 37 773 36 774 79 775 80 776 81 777 82 778 83 779 86 780 87 781 88 782 89 784 90 785 91 786 92 787 93 788 94 789 95 790 96 791 89 793 99 794 100 795 101 796 102 798 103 799 104 800 105 801 107 802 108 803 109 804 110 805 111 806 112 807 114 808 115 809 116 810 117 811 118 812 119 813 120 814 123 815 124 816 125 819 130 820 132 821 133 824 134 830 137 831 138 833 141 834 142 838 143 840 144 844 145 846 149 847 150 850 149 851 153 852 154 856 155 857 156 859 157 860 158 862 160 863 161 864 162 865 163 867 165 873 166 874 167 875 168 876 169 877 170 878 171 879 172 880 173 881 175 882 176 883 177 884 178 886 153 894 182 895 183 896 184 902 185 904 187 906 188 907 189 908 190 910 192 913 193 914 194 916 196 918 197 919 198 920 199 922 201 926 205 928 206 930 208 931 209 935 213 936 214 942 222 943 223 944 224 945 225 947 227 952 228 954 229 956 231 957 232 959 233 960 234 961 235 963 237 965 238 966 239 967 240 968 241 969 242 970 243 971 244 972 246 973 247 975 249 980 254 981 255 984 256 985 257 989 260 1015 261 1017 262 1018 263 1019 264 1022 267 1036 270 1037 271 1040 272 1044 277 1045 278 1047 279 1048 280 1049 281 1050 282 1051 283 1052 284 1053 285 1054 286 1055 287 1056 288 1057 289 1058 290 1059 292 1071 296 1072 297 1073 298 1077 299 1078 300 1081 303 1082 304 1083 305 1084 306 1087 307 1090 309 1091 310 1093 312 1095 315 1096 316 1100 318 1103 319 1104 320 1105 321 1109 325 1110 326 1112 328 1113 329 1115 331 1116 332 1118 334 1121 337 1125 341 1129 342 1130 343 1131 344 1135 348 1136 349 1137 350 1141 356 1142 357 1143 358 1144 359 1145 360 1146 361 1147 362 1149 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -146,6 +146,118 @@ local remote_say = Instance.new("RemoteEvent")
 remote_say.Name = "say"
 remote_say.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	local cases_Kind = {Turret = 0, Wall = 1}
+	local names_Kind = {"Turret", "Wall"}
+	function rivet_unpack.build(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		if buffer.len(b) ~= 13 then
+			return false
+		end
+		local at = 0
+		local a1 = names_Kind[buffer.readu8(b, at) + 1]
+		at += 1
+		if a1 == nil then
+			return false
+		end
+		local a2 = Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
+		at += 12
+		if (a2.X + a2.Y + a2.Z) * 0 ~= 0 then
+			return false
+		end
+		return true, a1, a2
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -771,11 +883,9 @@ local function build(player, kind: string, at: vector)
 	grid[key] = building
 	pay(player, -cost)
 end
-remote_build.OnServerEvent:Connect(rivet_thread("remote `build`", function(player, kind, at)
-	if not (kind == "Turret" or kind == "Wall") then
-		return
-	end
-	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
+remote_build.OnServerEvent:Connect(rivet_thread("remote `build`", function(player, ...)
+	local rivet_ok, kind, at = rivet_unpack.build(...)
+	if not rivet_ok then
 		return
 	end
 	rivet_heard(player, "build", "ev", kind, at)

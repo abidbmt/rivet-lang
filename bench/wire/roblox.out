@@ -1,0 +1,18 @@
+round as a table:
+92 bytes a show, 92 as sent
+round packed:
+17 bytes a show, 17 as sent
+board as a table:
+505 bytes a show, 505 as sent
+board packed:
+89 bytes a show, 89 as sent
+0.30 µs, packing the round
+0.38 µs, reading the round, on the client
+1.74 µs, packing the board
+2.87 µs, reading the board, on the client
+a buy as its case's name:
+21 bytes a cast, 21 as sent
+a buy packed:
+17 bytes a cast, 17 as sent
+0.11 µs, packing a buy, on the client
+0.08 µs, reading a buy, checked, on the server

@@ -30,7 +30,7 @@ gui.Name = "PlayerGui"
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
-			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
+			OnClientEvent = { Connect = function(_, f) heard[name] = function(...) f(wire_in(name, ...)) end end },
 			FireServer = function() end,
 		}
 	end
@@ -145,8 +145,9 @@ check("Bolt 2 costs 20, and 18 is short", h.levels.Bolt == nil and A.last("tell"
 h.coins = 100
 A.fire("buy", p, "Bolt")
 check("with 100 it is bought", h.levels.Bolt == 2 and h.coins == 80)
-A.fire("buy", p, "Wings")
-check("a power that doesn't exist is refused", h.levels.Wings == nil)
+A.fire_raw("buy", p, "Wings")
+A.fire_raw("buy", p, buffer.fromstring("\3"))
+check("a power that doesn't exist is refused", h.levels.Wings == nil and h.coins == 80)
 
 check("wave 2 comes after the rest", wait_for(function() return round().wave == 2 and round().stage == "Fighting" end, 12))
 check("the monsters reach the heart and bite it", wait_for(function() return (round().heart or 400) < 400 end, 20))
