@@ -7,16 +7,19 @@ Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a fold
 `x.luau` is a ModuleScript named x, a folder with `init.luau` is a ModuleScript with the rest as
 its children, any other folder is a Folder. Every module's code becomes a function that is given
 its own `script` and `require`, so `require(script.Parent.Signal)`, `script:FindFirstChild("x")`,
-`require("./x")`, `require("@self/x")` and `require("../x")` find the module inside the bundle.
+`require("./x")`, `require("@self/x")`, `require("../x")` and `require("@alias/x")` (by the nearest .luaurc's
+aliases) find the module inside the bundle.
 The benchmark sees the folder as `Packages` and calls `require(Packages.Name)`. A Name with
 slashes nests folders: `node_modules/@rbxts/trash=...` lays out an npm package the way roblox-ts
 finds it, beside `rbxts_include` (roblox-ts's RuntimeLib and Promise, from the roblox-ts package).
 
 Off Roblox the file starts with stand-in.luau (task, Instance, game and friends, written for these
 benchmarks only); on Roblox the same file runs as it is, since stand-in.luau steps aside when
-`game` exists. Nothing is changed in a library's code but `export type`, which Luau allows only at
+`game` exists. A benchmark whose first line is `--!stand-in x.luau` gets that file after
+stand-in.luau, for a benchmark that needs more of Roblox off Roblox. Nothing is changed in a library's code but `export type`, which Luau allows only at
 a module's top level and so becomes `type` inside the function.
 """
+import json
 import os
 import re
 import sys
@@ -50,6 +53,8 @@ def load(path, name):
         return Node(name, "module", read(path), path)
     init = next((os.path.join(path, "init" + e) for e in EXTS if os.path.exists(os.path.join(path, "init" + e))), None)
     node = Node(name, "module" if init else "folder", read(init) if init else None, init)
+    if not init:
+        node.path = path
     for entry in sorted(os.listdir(path)):
         full = os.path.join(path, entry)
         if SKIP.search(entry) or entry.startswith("init."):
@@ -61,6 +66,35 @@ def load(path, name):
         elif module_name(entry) is not None:
             node.children.append(Node(module_name(entry), "module", read(full), full))
     return node
+
+
+def luaurc_aliases(directory):
+    """The aliases of the nearest .luaurc above a directory, as absolute paths."""
+    d = os.path.abspath(directory)
+    while True:
+        rc = os.path.join(d, ".luaurc")
+        if os.path.isfile(rc):
+            try:
+                text = re.sub(r"//[^\n]*", "", open(rc, encoding="utf-8").read())
+                text = re.sub(r",\s*([}\]])", r"\1", text)
+                aliases = json.loads(text).get("aliases", {})
+            except ValueError:
+                aliases = {}
+            if aliases:
+                return {k.lower(): os.path.normpath(os.path.join(d, v)) for k, v in aliases.items()}
+        parent = os.path.dirname(d)
+        if parent == d:
+            return {}
+        d = parent
+
+
+def fs_key(node):
+    """The path a require names a node by: a file without its extension, or a folder."""
+    if node.kind == "module" and node.path and os.path.basename(node.path).startswith("init."):
+        return os.path.normpath(os.path.dirname(node.path))
+    if node.path:
+        return os.path.normpath(os.path.splitext(node.path)[0])
+    return None
 
 
 def bundle(bench, mounts):
@@ -85,17 +119,46 @@ def bundle(bench, mounts):
             number(child, node.index)
 
     number(root, 0)
+    by_fs = {fs_key(n): n.index for n in nodes if fs_key(n)}
+    alias_of = {}
+    for n in nodes:
+        if n.kind != "module":
+            continue
+        found = {}
+        for target in set(re.findall(r"""require\(\s*["'](@[A-Za-z0-9_-]+(?:/[^"']*)?)["']\s*\)""", n.source)):
+            name, _, rest = target[1:].partition("/")
+            if name.lower() == "self":
+                continue
+            base = luaurc_aliases(os.path.dirname(n.path)).get(name.lower())
+            if base is None:
+                continue
+            full = os.path.normpath(os.path.join(base, rest)) if rest else base
+            full = re.sub(r"\.luau?$", "", full)
+            if full in by_fs:
+                found[target] = by_fs[full]
+        if found:
+            alias_of[n.index] = found
     out = [open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read(), ""]
+    first = open(bench, encoding="utf-8").readline()
+    if first.startswith("--!stand-in "):
+        for extra in first.split()[1:]:
+            out += [open(os.path.join(HERE, extra), encoding="utf-8").read(), ""]
     out.append("local __bundle = {}")
     out.append("do")
-    out.append("local nodes, fns, values, loading = {}, {}, {}, {}")
+    out.append("local nodes, fns, values, loading, aliases = {}, {}, {}, {}, {}")
     out.append("local Node = {}")
     out.append("local function req(from, target)")
+    out.append("  if type(target) == 'string' and aliases[from] and aliases[from][target] then target = nodes[aliases[from][target]].object end")
     out.append("  if type(target) == 'string' then")
     out.append("    local here = from")
     out.append("    local path = target")
     out.append("    if string.sub(path, 1, 6) == '@self/' then path = string.sub(path, 7)")
-    out.append("    elseif string.sub(path, 1, 2) == './' then here = nodes[from].parent; path = string.sub(path, 3)")
+    out.append("    elseif string.sub(path, 1, 2) == './' then")
+    out.append("      -- Luau's rule: ./ is the module's siblings, even from an init file (@self is its children).")
+    out.append("      -- Libraries written before that rule changed mean an init file's own children; tried second.")
+    out.append("      here = nodes[from].parent; path = string.sub(path, 3)")
+    out.append("      local first = string.match(path, '^[^/]+'); first = first and string.gsub(first, '%.luau?$', '')")
+    out.append("      if nodes[from].init and first and not nodes[here].children[first] and nodes[from].children[first] then here = from end")
     out.append("    elseif string.sub(path, 1, 3) == '../' then here = nodes[nodes[from].parent].parent; path = string.sub(path, 4)")
     out.append("    else error('bundle: cannot require ' .. target, 2) end")
     out.append("    if nodes[from].index and string.sub(target, 1, 6) ~= '@self/' and false then end")
@@ -142,8 +205,10 @@ def bundle(bench, mounts):
     for n in nodes:
         children = ", ".join(f"[{c.name!r}] = {c.index}".replace("'", '"') for c in n.children)
         order = ", ".join(str(c.index) for c in n.children)
-        out.append(f"nodes[{n.index}] = {{ index = {n.index}, name = {n.name!r}, parent = {n.parent}, module = {'true' if n.kind == 'module' else 'false'}, children = {{ {children} }}, order = {{ {order} }} }}".replace("'", '"'))
+        out.append(f"nodes[{n.index}] = {{ index = {n.index}, name = {n.name!r}, parent = {n.parent}, module = {'true' if n.kind == 'module' else 'false'}, init = {'true' if n.kind == 'module' and n.path and os.path.basename(n.path).startswith('init.') else 'false'}, children = {{ {children} }}, order = {{ {order} }} }}".replace("'", '"'))
         out.append(f"nodes[{n.index}].object = setmetatable({{ __index_of = {n.index} }}, Node)")
+    for i, found in alias_of.items():
+        out.append(f"aliases[{i}] = {{ " + ", ".join(f'["{k}"] = {v}' for k, v in found.items()) + " }")
     for n in nodes:
         if n.kind != "module":
             continue

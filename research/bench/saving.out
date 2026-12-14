@@ -1,0 +1,26 @@
+Luau 0.750, 2026-12-14, off Roblox, the stand-in data store
+saving | ProfileStore | requests 3 | UpdateAsync 3 | loaded in 0.1 s | coins kept true
+saving | ProfileService | requests 21 | UpdateAsync 21 | loaded in 0.1 s | coins kept true
+saving | Lapis | requests 4 | UpdateAsync 4 | loaded in 0.6 s | coins kept true
+saving | DocumentService | requests 5 | UpdateAsync 5 | loaded in 0.1 s | coins kept true
+saving | DocumentService (christopher-buss) | requests 5 | UpdateAsync 5 | loaded in 0.1 s | coins kept true
+saving | keyForm | requests 2 | UpdateAsync 2 | loaded in 0.6 s | coins kept true
+saving | Suphi's DataStore | requests 33 | GetAsync 1, MemoryStore 12, SetAsync 20 | loaded in 0.2 s | coins kept true
+saving | ProfileStore2 | requests 3 | UpdateAsync 3 | loaded in 0.1 s | coins kept true
+saving | Lyra | requests 13 | GetAsync 1, MemoryStore 11, SetAsync 1 | loaded in 0.2 s | coins kept true
+saving | silo | requests 7 | GetAsync 2, UpdateAsync 5 | loaded in 0.1 s | coins kept true
+saving | skilift | requests 41 | UpdateAsync 41 | loaded in 0.1 s | coins kept true
+saving | Mailroom | requests 2 | GetAsync 1, UpdateAsync 1 | loaded in 0.1 s | coins kept true
+saving | KeepBlox | requests 178 | MemoryStore 175, UpdateAsync 3 | loaded in 0.1 s | coins kept true
+saving | Ledger | requests 8 | GetAsync 6, UpdateAsync 2 | loaded in 0.1 s | coins kept true
+saving | geode | requests 13 | MemoryStore 1, PublishAsync 1, UpdateAsync 11 | loaded in 0.1 s | coins kept true
+saving | Scribe | requests 3 | UpdateAsync 3 | loaded in 0.1 s | coins kept true
+saving | Lapis (sasial-dev) | requests 4 | UpdateAsync 4 | loaded in 0.6 s | coins kept true
+saving | DataStore (Praxis) | requests 2 | GetAsync 1, SetAsync 1 | loaded in 0.1 s | coins kept true
+saving | EliteDataStoreService | requests 2 | UpdateAsync 2 | loaded in 0.1 s | coins kept true
+saving | spaceship | requests 2 | GetAsync 1, UpdateAsync 1 | loaded in 0.1 s | coins kept true
+saving | dataforge | requests 21 | UpdateAsync 21 | loaded in 0.1 s | coins kept true
+saving | quicksave (OverHash) | requests 2 | UpdateAsync 2 | loaded in 0.1 s | coins kept true
+saving | HeatUp | requests 178 | GetAsync 2, MemoryStore 89, SetAsync 87 | loaded in 0.4 s | coins kept true
+saving | DataStore2 (osyrisrblx) | requests 3 | GetSortedAsync 1, SetAsync 2 | loaded in 0.6 s | coins kept true
+saving | rbx-persist | requests 22 | UpdateAsync 22 | loaded in 0.1 s | coins kept true

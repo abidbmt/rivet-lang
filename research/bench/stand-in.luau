@@ -55,12 +55,12 @@ if __standin then
 		end,
 		delay = function(t, f, ...)
 			local thread = type(f) == "thread" and f or coroutine.create(f)
-			table.insert(timers, { now + (t or 0), thread, table.pack(...) })
+			table.insert(timers, { now + math.max(t or 0, 1 / 60), thread, table.pack(...) }) -- the next frame at the soonest
 			return thread
 		end,
 		wait = function(t)
 			local thread = coroutine.running()
-			table.insert(timers, { now + (t or 0), thread, table.pack(t or 0) })
+			table.insert(timers, { now + math.max(t or 0, 1 / 60), thread, nil, now }) -- at least a frame, as on Roblox
 			return coroutine.yield()
 		end,
 		cancel = function(thread)
@@ -77,8 +77,12 @@ if __standin then
 	-- Runs what was deferred, then timers due by `upto` (virtual seconds from now), in order.
 	__flush = function(upto)
 		local limit = now + (upto or 0)
+		local rounds = 0
 		repeat
-			while #deferred > 0 do
+			-- Deferred work that defers itself again runs at most 80 rounds deep, Roblox's own
+			-- re-entrancy limit; what is left waits for the next flush.
+			while #deferred > 0 and rounds < 80 do
+				rounds += 1
 				local batch = deferred
 				deferred = {}
 				for _, d in batch do resume(d[1], table.unpack(d[2], 1, d[2].n)) end
@@ -96,9 +100,13 @@ if __standin then
 			if best and at <= limit then
 				local t = table.remove(timers, best)
 				now = math.max(now, t[1])
-				resume(t[2], table.unpack(t[3], 1, t[3].n))
+				if t[4] then
+					resume(t[2], now - t[4]) -- task.wait returns the time that passed
+				else
+					resume(t[2], table.unpack(t[3], 1, t[3].n))
+				end
 			end
-		until (#deferred == 0) and (not best or at > limit)
+		until (#deferred == 0 or rounds >= 80) and (not best or at > limit)
 		now = math.max(now, limit)
 	end
 	__clock = function() return os.clock() end
@@ -248,6 +256,12 @@ if __standin then
 			end
 			d.Parent = value
 			if value then table.insert(props[value]._children, self) end
+			local function ancestry(inst)
+				local signal = props[inst]._signals.AncestryChanged
+				if signal then signal:Fire(self, value) end
+				for _, child in props[inst]._children do ancestry(child) end
+			end
+			ancestry(self)
 		else
 			if d[key] == value then return end
 			d[key] = value
