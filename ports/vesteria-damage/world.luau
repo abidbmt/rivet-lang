@@ -134,11 +134,11 @@ for i, weaponType in { "dagger", "staff", "sword", "greatsword", "dual", "swordA
 			slash2PeriodStart = 0.25, slash1PeriodStart = 0.2 + 0.01 * i,
 		} }
 	end
-	m._module = strikes
+	m.value = strikes
 end
 local bowTool = Instance.new("ModuleScript", animations)
 bowTool.Name = "bowToolAnimations_noChar"
-bowTool._module = {}
+bowTool.value = {}
 
 -- The monsters' models, which the damage manager clones when it starts.
 local monsterModels = Instance.new("Folder", ReplicatedStorage)
