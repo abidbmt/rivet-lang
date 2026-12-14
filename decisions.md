@@ -2104,3 +2104,14 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            run()                              -- the block runs first and stops the rows it takes away
   why:     found by game 17 on real Roblox: a board read by index (`for i in 1..board.len()`, `board[i]`) stopped with a past-end error each time a player left. With Deferred signals (Roblox's default) Destroying fires after the change has run every follower, so a follower inside a remade block now also leaves when the block clears it, and the block joins before its body so it runs first. No change to how Rivet looks; every program's runtime changes by these lines.
   undo:    easy: runtime.rs FOLLOW rivet_follow, rivet_remake; ROWS
+
+2026-12-14  One JSON module in the compiler, not three
+  before:  // compiler/src/json.rs      Json::Num(String), get -> Option<&Json>   (archives, Open Cloud)
+           // compiler/src/editor/json.rs  Json::Num(f64), get -> &Json, obj!    (the language server)
+           // compiler/src/profile.rs   its own Json and JsonReader               (Script Profiler exports)
+  after:   // compiler/src/json.rs, used by all:
+           let line = m.at("params.position.line").num();           // Null where a key is missing
+           let id = json.get("universe");                            // Option<&Json>
+           send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
+  why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
+  undo:    easy: compiler/src/json.rs
