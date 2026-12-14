@@ -1195,6 +1195,7 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Bool => "bool".into(),
         ApiType::Unit => "()".into(),
         ApiType::Any => "any".into(),
+        ApiType::Buffer => "buffer".into(),
         ApiType::Named(n) => n.clone(),
         ApiType::Enum(e) => format!("Enum.{e}"),
         ApiType::Optional(t) if matches!(**t, ApiType::Fn(..)) => format!("({})?", api_ty(t)),

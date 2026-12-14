@@ -1,8 +1,5 @@
 -- The original decimal driven with the cases its own tests check (original/tests.luau), each printed
--- rather than asserted, so that the Rivet port's run can be compared line by line (decimal.rivet's
--- driver prints the same lines). Cases that the Rivet port refuses to compile are in
--- decimal-refused.rivet; cases in the band from 2^52 to 2^53 are printed by both and differ (README).
--- Run: luau drive.luau, from this folder, with original/decimal.luau beside it.
+-- rather than asserted, so that the Rivet port (main.rivet) can be compared line by line.
 
 local decimal = require("./original/decimal")
 
@@ -135,7 +132,7 @@ end
 show("parse_percent 1.0000000000001", function()
 	return decimal.parse_percent("1.0000000000001")
 end)
-print("-- the band from 2^52 to 2^53, where the original is exact and Rivet's int is not")
+print("-- the band from 2^52 to 2^53")
 for _, text in { "45035996273704.96", "45035996273704.97", "90071992547409.91", "90071992547409.92" } do
 	cents(text)
 end

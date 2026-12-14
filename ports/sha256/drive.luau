@@ -1,6 +1,9 @@
--- The same inputs for the original and the port: each form defines `sha256` and `sha224`, which take a
--- buffer and give a buffer of 32 or 28 bytes. Every line it prints is checked against Python's hashlib by
--- port.py, and against expected.out by tools/test.py.
+-- The original driven: five test texts, every length from 0 to 300 bytes, 1,000 bytes and 100,000 `a`s.
+-- expected.out is what Python's hashlib gives for each; main.rivet prints the same lines.
+
+local SHA256 = require("./original/Hashing/SHA2/SHA256")
+local SHA224 = require("./original/Hashing/SHA2/SHA224")
+local sha256, sha224 = SHA256.Digest, SHA224.Digest
 
 local function hex(b: buffer): string
 	local parts = table.create(buffer.len(b))

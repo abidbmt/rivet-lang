@@ -86,7 +86,7 @@ sum of none: 0
 0.5% of 1000000.00: 5000.00
 33.333333333333% of 1000000.00: 333333.33
 parse_percent 1.0000000000001: error decimal: percent "1.0000000000001" has more than 12 decimals
--- the band from 2^52 to 2^53, where the original is exact and Rivet's int is not
+-- the band from 2^52 to 2^53
 parse 45035996273704.96: 4503599627370496
 parse 45035996273704.97: 4503599627370497
 parse 90071992547409.91: 9007199254740991

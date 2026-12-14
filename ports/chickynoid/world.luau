@@ -1,19 +1,11 @@
--- The stand-in both sides of the Chickynoid port run on: what Roblox and the rest of Chickynoid give the
--- piece, and nothing more. Run by the measuring host with --vector-members (tools/measure/host.cpp), so a
--- vector has Roblox's Magnitude, Unit and Dot, worked out as Luau's vector library works them out.
---   Vector3, Vector2   Luau's vector; a Vector2 is a vector whose Z is 0 (the step only stores one).
---   RunService         a server: IsClient() is false, so the pushing timer runs.
+-- What the rest of Chickynoid gives the step, for the original on real Roblox: Roblox gives Vector3, Vector2
+-- and RunService (a task runs on a server, so IsClient() is false), and this gives the rest.
 --   CollisionModule    Chickynoid's sweep, written again small: a point swept against boxes already grown by the
 --                      player's hull, each face a plane of its own number, with what Sweep gives and in its shape.
 --                      The real one (914 lines, with terrain and a broadphase) is outside the piece.
 --   CharacterData      what the step writes for the animation and replication code: kept, not sent.
 --   Enums, DeltaTable  the two tables the piece reads.
-local Vector3 = { new = function(x, y, z) return vector.create(x, y, z) end, zero = vector.create(0, 0, 0) }
-local Vector2 = { new = function(x, y) return vector.create(x, y, 0) end }
-
-local RunService = { IsClient = function(_self) return false end }
-local game = { GetService = function(_self, name) assert(name == "RunService"); return RunService end }
-
+-- world.rivet is the same for the port.
 local boxes = {}            -- each { lo = vector, hi = vector }, the hull already added
 
 local CollisionModule = {}

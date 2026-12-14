@@ -5046,6 +5046,7 @@ impl Writer<'_> {
             Ty::Int | Ty::Number => "number".into(),
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
+            Ty::Buffer => "buffer".into(),
             Ty::Data(d) => {
                 let data = &crate::roblox::api().datatypes[*d as usize];
                 let name = &data.name;

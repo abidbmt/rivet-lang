@@ -19,7 +19,7 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -1148,6 +1148,7 @@ impl<'a> Checker<'a> {
             ["number"] => NUMBER,
             ["string"] => STRING,
             ["bool"] => BOOL,
+            ["buffer"] => BUFFER,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -5973,9 +5974,28 @@ impl<'a> Checker<'a> {
                         .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
                 }
                 let inner = self.p.types.strip_optional(vty);
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
                 let name = match &pat.kind {
                     PatKind::Name(n) if n != "_" => n.clone(),
+                    // `if let (a, b) = f()`: the tuple in a name of its own,
+                    // taken apart at the start of the block.
+                    PatKind::Tuple(_) => {
+                        self.scopes.push(HashMap::new());
+                        let whole = self.parts_local(pat_id, inner);
+                        let mut parts = Block {
+                            stmts: Vec::new(),
+                            tail: None,
+                        };
+                        let pspan = pat.span;
+                        self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
+                        let mut b = self.block(then, want);
+                        self.scopes.pop();
+                        parts.stmts.append(&mut b.stmts);
+                        b.stmts = parts.stmts;
+                        let els_b = self.else_block(els, hint, as_value);
+                        return self.finish_if(v, Some(whole), b, els_b, as_value, span);
+                    }
                     _ => {
                         self.planned(pat.span, "this pattern after `if let`");
                         return self.err_expr(span);
@@ -5988,7 +6008,18 @@ impl<'a> Checker<'a> {
                 (v, Some(l), b)
             }
         };
-        let els_b = match els {
+        let els_b = self.else_block(els, hint, as_value);
+        self.finish_if(c, bind, then_b, els_b, as_value, span)
+    }
+
+    /// The `else` of an `if`: a block, or an `if` of its own.
+    fn else_block(&mut self, els: Option<&Else>, hint: Option<TypeId>, as_value: bool) -> Option<Block> {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        match els {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
@@ -6004,7 +6035,19 @@ impl<'a> Checker<'a> {
                     tail: Some(inner),
                 })
             }
-        };
+        }
+    }
+
+    /// An `if` made of its parts, given the type of a value when it is one.
+    fn finish_if(
+        &mut self,
+        c: TExprId,
+        bind: Option<LocalId>,
+        then_b: Block,
+        els_b: Option<Block>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
         let ty = if as_value {
             let tt = self.block_type(&then_b);
             let et = match &els_b {
@@ -6471,10 +6514,23 @@ impl<'a> Checker<'a> {
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
                         }
-                        let (args, mut ret) = self.sig_args(&path, &forms, args, span);
-                        if ret == NUMBER && self.whole_math(&path, &args) {
+                        let pattern = match (path.as_str(), args.get(1)) {
+                            ("string.match" | "string.find", Some(a)) => {
+                                match &self.tree.expr(a.value).kind {
+                                    ExprKind::String(p) => Some(p.clone()),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        let (targs, mut ret) = self.sig_args(&path, &forms, args, span);
+                        if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
                         }
+                        if path == "string.match" || path == "string.find" {
+                            ret = self.pattern_result(&path, pattern.as_deref(), args.len());
+                        }
+                        let args = targs;
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
                     Some(Space::DataType(d)) => {
@@ -7231,6 +7287,61 @@ impl<'a> Checker<'a> {
 
     /// Checks positional values against the forms a Roblox function has, by
     /// count; gives the checked values and what the call gives back.
+    /// What `string.match` and `string.find` give, from the pattern when it is
+    /// written: each capture a `string`, or an `int` for a position capture
+    /// `()`, all `nil` when nothing matches. `match` gives the whole match
+    /// when the pattern has no capture; `find` gives where the match starts
+    /// and ends first. A pattern not written gives what any pattern gives
+    /// first: `string?`, or `(int, int)?` from `find`.
+    fn pattern_result(&mut self, path: &str, pattern: Option<&str>, given: usize) -> TypeId {
+        let find = path == "string.find";
+        // `find` with `plain` given looks for the text itself.
+        let pattern = if find && given >= 4 { Some("") } else { pattern };
+        let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
+        let mut caps: Vec<TypeId> = Vec::new();
+        if let Some(p) = pattern {
+            let b = p.as_bytes();
+            let mut i = 0;
+            while i < b.len() {
+                match b[i] {
+                    b'%' => {
+                        // `%b()` takes the two characters after it.
+                        i += if b.get(i + 1) == Some(&b'b') { 4 } else { 2 };
+                    }
+                    b'[' => {
+                        i += 1;
+                        if b.get(i) == Some(&b'^') {
+                            i += 1;
+                        }
+                        // A `]` first in a set is the character itself.
+                        if b.get(i) == Some(&b']') {
+                            i += 1;
+                        }
+                        while i < b.len() && b[i] != b']' {
+                            i += if b[i] == b'%' { 2 } else { 1 };
+                        }
+                        i += 1;
+                    }
+                    b'(' => {
+                        caps.push(if b.get(i + 1) == Some(&b')') { INT } else { STRING });
+                        i += 1;
+                    }
+                    _ => i += 1,
+                }
+            }
+        }
+        if caps.is_empty() && !find {
+            caps.push(STRING);
+        }
+        parts.extend(caps);
+        let inner = if parts.len() == 1 {
+            parts[0]
+        } else {
+            self.p.types.add(Ty::Tuple(parts))
+        };
+        self.p.types.optional(inner)
+    }
+
     fn sig_args(
         &mut self,
         path: &str,
