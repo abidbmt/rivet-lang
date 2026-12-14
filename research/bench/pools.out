@@ -1,45 +1,93 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
-tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 993 µs | slowest of 600: 2598 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 663 µs | slowest of 600: 2214 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 924 µs | slowest of 600: 3152 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 476 µs | slowest of 600: 3947 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 789 µs | slowest of 600: 2733 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 790 µs | slowest of 600: 1261 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2627 µs | slowest of 600: 10139 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 3177 µs | slowest of 600: 13042 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 853 µs | slowest of 600: 2791 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 985 µs | 1 in 100 slower than 2062 µs | slowest of 600: 2309 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 667 µs | 1 in 100 slower than 968 µs | slowest of 600: 1314 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 893 µs | 1 in 100 slower than 1932 µs | slowest of 600: 2781 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 483 µs | 1 in 100 slower than 732 µs | slowest of 600: 1425 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 793 µs | 1 in 100 slower than 1062 µs | slowest of 600: 2478 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 787 µs | 1 in 100 slower than 1011 µs | slowest of 600: 1826 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2397 µs | 1 in 100 slower than 2844 µs | slowest of 600: 3530 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 3101 µs | 1 in 100 slower than 4939 µs | slowest of 600: 7656 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 843 µs | 1 in 100 slower than 974 µs | slowest of 600: 1193 µs | sum -1.300
 == native, --codegen -O2
-tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 1077 µs | slowest of 600: 2885 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 692 µs | slowest of 600: 3485 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 475 µs | slowest of 600: 2293 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 118 µs | slowest of 600: 442 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 774 µs | slowest of 600: 1979 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 797 µs | slowest of 600: 2769 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2618 µs | slowest of 600: 5981 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 2932 µs | slowest of 600: 3520 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 862 µs | slowest of 600: 2640 µs | sum -1.300
-== on Roblox, a Luau execution task
-tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 3333 µs | slowest of 600: 4591 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 727 µs | slowest of 600: 1482 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 3362 µs | slowest of 600: 4430 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 549 µs | slowest of 600: 4501 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 789 µs | slowest of 600: 1224 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 804 µs | slowest of 600: 1149 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 4558 µs | slowest of 600: 9050 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 5049 µs | slowest of 600: 8240 µs | sum -1.300
-tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 1007 µs | slowest of 600: 1434 µs | sum -1.300
-parts, a frame of 100 fired and 100 ended | by hand: Instance.new and Destroy | 2005 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | by hand: Clone and Destroy | 2619 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | by hand: a list, moved far away | 631 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | by hand: a list, moved with BulkMoveTo | 416 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | Rivet: Part(...) and Destroy | 2223 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | PartCache (synergence) | 1159 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | ObjectCache (Pyseph) | 507 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | @rbxts/objectcache | 537 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | GoodPool, forInstance | 1500 µs | parts in sight 3100
-parts, a frame of 100 fired and 100 ended | create-pool (create-utils) | 791 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | InstancePool (@rbxts/object-pool) | 1125 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ObjectPool | 1832 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ManualObjectPool | 880 µs | parts in sight 3000
-parts, a frame of 100 fired and 100 ended | InstanceCache (@rbxts/instance-cache) | 2862 µs | parts in sight 3000 | taken back: 0 of 9000
+tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 980 µs | 1 in 100 slower than 2032 µs | slowest of 600: 3140 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 682 µs | 1 in 100 slower than 989 µs | slowest of 600: 1387 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 489 µs | 1 in 100 slower than 1167 µs | slowest of 600: 1671 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 122 µs | 1 in 100 slower than 203 µs | slowest of 600: 1071 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 766 µs | 1 in 100 slower than 1004 µs | slowest of 600: 2639 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 778 µs | 1 in 100 slower than 1149 µs | slowest of 600: 2533 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2377 µs | 1 in 100 slower than 2734 µs | slowest of 600: 3965 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 3038 µs | 1 in 100 slower than 4452 µs | slowest of 600: 7547 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 858 µs | 1 in 100 slower than 1304 µs | slowest of 600: 1881 µs | sum -1.300
+== on Roblox, a Luau execution task, run 1 of 3
+tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 2934 µs | 1 in 100 slower than 3581 µs | slowest of 600: 3809 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 750 µs | 1 in 100 slower than 974 µs | slowest of 600: 1170 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 1481 µs | 1 in 100 slower than 3631 µs | slowest of 600: 4703 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 570 µs | 1 in 100 slower than 765 µs | slowest of 600: 1500 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 886 µs | 1 in 100 slower than 1362 µs | slowest of 600: 3992 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 880 µs | 1 in 100 slower than 1102 µs | slowest of 600: 1676 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 3807 µs | 1 in 100 slower than 4940 µs | slowest of 600: 5703 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 4627 µs | 1 in 100 slower than 5692 µs | slowest of 600: 6324 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 984 µs | 1 in 100 slower than 1368 µs | slowest of 600: 2111 µs | sum -1.300
+parts, a frame of 100 fired and 100 ended | by hand: Instance.new and Destroy | 2195 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: Clone and Destroy | 2524 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved far away | 803 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved with BulkMoveTo | 420 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | Rivet: Part(...) and Destroy | 1980 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | PartCache (synergence) | 1042 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | ObjectCache (Pyseph) | 610 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/objectcache | 554 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | GoodPool, forInstance | 1476 µs | parts in sight 3100
+parts, a frame of 100 fired and 100 ended | create-pool (create-utils) | 899 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstancePool (@rbxts/object-pool) | 1192 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ObjectPool | 2061 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ManualObjectPool | 827 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstanceCache (@rbxts/instance-cache) | 2781 µs | parts in sight 3000 | taken back: 0 of 9000
+== on Roblox, a Luau execution task, run 2 of 3
+tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 994 µs | 1 in 100 slower than 1608 µs | slowest of 600: 6566 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 586 µs | 1 in 100 slower than 803 µs | slowest of 600: 834 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 945 µs | 1 in 100 slower than 1369 µs | slowest of 600: 1652 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 482 µs | 1 in 100 slower than 782 µs | slowest of 600: 1484 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 673 µs | 1 in 100 slower than 906 µs | slowest of 600: 956 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 684 µs | 1 in 100 slower than 926 µs | slowest of 600: 945 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2533 µs | 1 in 100 slower than 4561 µs | slowest of 600: 5156 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 3251 µs | 1 in 100 slower than 5696 µs | slowest of 600: 5910 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 744 µs | 1 in 100 slower than 958 µs | slowest of 600: 1019 µs | sum -1.300
+parts, a frame of 100 fired and 100 ended | by hand: Instance.new and Destroy | 1440 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: Clone and Destroy | 2060 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved far away | 673 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved with BulkMoveTo | 260 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | Rivet: Part(...) and Destroy | 1491 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | PartCache (synergence) | 853 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | ObjectCache (Pyseph) | 382 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/objectcache | 358 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | GoodPool, forInstance | 1296 µs | parts in sight 3100
+parts, a frame of 100 fired and 100 ended | create-pool (create-utils) | 564 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstancePool (@rbxts/object-pool) | 788 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ObjectPool | 1426 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ManualObjectPool | 572 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstanceCache (@rbxts/instance-cache) | 2438 µs | parts in sight 3000 | taken back: 0 of 9000
+== on Roblox, a Luau execution task, run 3 of 3
+tables, a frame of 10,000 bullets, 500 replaced | by hand: a new table | 1005 µs | 1 in 100 slower than 1411 µs | slowest of 600: 1724 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | by hand: the old table reused | 587 µs | 1 in 100 slower than 996 µs | slowest of 600: 1138 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: a struct in a list | 1063 µs | 1 in 100 slower than 3029 µs | slowest of 600: 3660 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | Rivet: an entity struct | 484 µs | 1 in 100 slower than 759 µs | slowest of 600: 912 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | GoodPool | 792 µs | 1 in 100 slower than 1240 µs | slowest of 600: 1441 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | create-pool (create-utils) | 673 µs | 1 in 100 slower than 1008 µs | slowest of 600: 1073 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | ObjectPool (@rbxts/object-pool) | 2562 µs | 1 in 100 slower than 3520 µs | slowest of 600: 5463 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ObjectPool | 3305 µs | 1 in 100 slower than 6408 µs | slowest of 600: 7157 µs | sum -1.300
+tables, a frame of 10,000 bullets, 500 replaced | @rbxts/allocator, ManualObjectPool | 779 µs | 1 in 100 slower than 1141 µs | slowest of 600: 1712 µs | sum -1.300
+parts, a frame of 100 fired and 100 ended | by hand: Instance.new and Destroy | 2007 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: Clone and Destroy | 2428 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved far away | 601 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | by hand: a list, moved with BulkMoveTo | 343 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | Rivet: Part(...) and Destroy | 1841 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | PartCache (synergence) | 922 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | ObjectCache (Pyseph) | 614 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/objectcache | 395 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | GoodPool, forInstance | 1332 µs | parts in sight 3100
+parts, a frame of 100 fired and 100 ended | create-pool (create-utils) | 636 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstancePool (@rbxts/object-pool) | 851 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ObjectPool | 1485 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | @rbxts/allocator, ManualObjectPool | 625 µs | parts in sight 3000
+parts, a frame of 100 fired and 100 ended | InstanceCache (@rbxts/instance-cache) | 2636 µs | parts in sight 3000 | taken back: 0 of 9000

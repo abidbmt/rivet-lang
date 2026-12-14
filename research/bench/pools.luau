@@ -1,6 +1,7 @@
 -- Pain 38: every pool in the collection, on two jobs. Tables: 10,000 bullets live, each a small
 -- table; every frame each moves and ages, and the 500 whose life ends are replaced, by a new table
--- or one from the pool. The median frame and the slowest of 600 say what the collector costs.
+-- or one from the pool. The median frame, the 1 in 100 slower, and the slowest of 600 say what the
+-- collector costs.
 -- Parts, on Roblox only: each frame 100 bullets are fired as Parts and the 100 fired 30 frames
 -- before go, so 3,000 are out at once; each frame is timed with the work a pool put off to the end
 -- of the frame. Each library is used as its README uses it, beside the same by hand and in Rivet.
@@ -206,7 +207,18 @@ end, function(b)
 	manualPool:FreeObj(b)
 end))
 
+-- Before each form, the collector finishes what the form before left: a full collection off
+-- Roblox, and on Roblox, where a script cannot ask for one, two seconds of frames.
+local function settle()
+	if roblox then
+		task.wait(2)
+	else
+		collectgarbage("collect")
+	end
+end
+
 for _, f in forms do
+	settle()
 	local ok, message = pcall(f.start)
 	if not ok then
 		print(`tables | {f.name} | does not start: {message}`)
@@ -225,11 +237,10 @@ for _, f in forms do
 		f.step()
 		times[k] = os.clock() - t
 	end
-	local worst = 0
-	for _, t in times do
-		worst = math.max(worst, t)
-	end
-	print(`tables, a frame of 10,000 bullets, 500 replaced | {f.name} | {string.format("%.0f", median(times) * 1e6)} µs | slowest of {FRAMES}: {string.format("%.0f", worst * 1e6)} µs | sum {string.format("%.3f", f.sum())}`)
+	local sorted = table.clone(times)
+	table.sort(sorted)
+	local p99, worst = sorted[math.ceil(FRAMES * 0.99)], sorted[FRAMES]
+	print(`tables, a frame of 10,000 bullets, 500 replaced | {f.name} | {string.format("%.0f", median(times) * 1e6)} µs | 1 in 100 slower than {string.format("%.0f", p99 * 1e6)} µs | slowest of {FRAMES}: {string.format("%.0f", worst * 1e6)} µs | sum {string.format("%.3f", f.sum())}`)
 end
 
 if not roblox then

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Pain 38, pools: runs research/bench/pools.luau off Roblox, interpreted (-O2) and native
-# (--codegen -O2), the tables job; with ROBLOX=1 on Roblox too, the tables job and the parts job.
+# (--codegen -O2), the tables job; with ROBLOX=1 on Roblox too, the tables job and the parts job,
+# in three Luau execution tasks, since a server's frames vary more than a machine's.
 # Rivet's rows are what pools.rivet compiles to at -O1.
 #   ROBLOX=1 sh research/bench/pools.sh > research/bench/pools.out
 set -e
@@ -22,6 +23,8 @@ $L -O2 "$T/all.luau"
 echo "== native, --codegen -O2"
 $L --codegen -O2 "$T/all.luau"
 [ -n "$ROBLOX" ] || exit 0
-echo "== on Roblox, a Luau execution task"
 python3 "$here/bundle.py" --roblox "$T/roblox.luau" "$here/pools.luau" $specs
-python3 "$root/tools/roblox-run.py" "$T/roblox.luau" | grep ' | '
+for run in 1 2 3; do
+  echo "== on Roblox, a Luau execution task, run $run of 3"
+  python3 "$root/tools/roblox-run.py" "$T/roblox.luau" | grep ' | '
+done
