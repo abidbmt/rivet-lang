@@ -10,9 +10,12 @@ local function unwrap(v)
 	end
 	return v
 end
-local function wrap(inst)
+local function wrap(inst, fakes)
 	local proxy = setmetatable({}, {
 		__index = function(_, k)
+			if fakes and fakes[k] ~= nil then
+				return fakes[k]
+			end
 			local v = inst[k]
 			if type(v) == "function" then
 				return function(_, ...)
@@ -39,6 +42,14 @@ local function server()
 		PlayerAdded = { Connect = function(_, f) table.insert(added, f) end },
 		PlayerRemoving = { Connect = function(_, f) table.insert(removing, f) end },
 		GetPlayers = function() return table.clone(players) end,
+		GetPlayerFromCharacter = function(_, body)
+			for _, p in players do
+				if p.Character == body then
+					return p
+				end
+			end
+			return nil
+		end,
 	}
 	local s = {}
 	s.game = setmetatable({
@@ -53,7 +64,10 @@ local function server()
 	s.Instance = {
 		new = function(class)
 			if class ~= "RemoteEvent" then
-				return wrap(RealInstance.new(class))
+				-- A check may stand in for some of an Instance's events, which
+				-- a script can't fire: `fakes_for(class, inst)` gives them.
+				local inst = RealInstance.new(class)
+				return wrap(inst, s.fakes_for and s.fakes_for(class, inst))
 			end
 			local r = { handlers = {}, sent = {} }
 			r.OnServerEvent = { Connect = function(_, f) table.insert(r.handlers, f) end }

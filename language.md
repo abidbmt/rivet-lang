@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 8 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 9 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -257,7 +257,13 @@ for player in Players.GetPlayers() {
 let found = workspace.FindFirstChild("Coin")
 let model = found as? Model
 best = coin
+let head = model?.FindFirstChild("Head") as? BasePart
+let at = head?.Position ?? coin.Position
+head?.Destroy()
+let sure = model!
 ```
+
+`?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
 ### Game forms
 
@@ -441,6 +447,37 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+### Errors
+
+`Result[T, E]` holds a value, `Ok(v)`, or an error, `Err(e)`. `try` gives back the error at once, and gives the value otherwise. Before a Roblox call, `try` catches the call's error as a `string`. `??` gives a value for an error, as for a `nil`. `match` takes `Ok` and `Err` apart. A call that gives back a Result nobody looks at is a compile error; `let _ =` drops it on purpose.
+
+```rivet
+enum BuyError {
+    Locked
+    TooPoor
+}
+fn buy(coins: int, price: int) -> Result[int, BuyError] {
+    if price > coins {
+        return Err(.TooPoor)
+    }
+    Ok(coins - price)
+}
+fn buy_two(coins: int) -> Result[int, BuyError] {
+    let left = try buy(coins, 10)
+    buy(left, 10)
+}
+match buy_two(25) {
+    Ok(left) => print("left: {left}")
+    Err(TooPoor) => print("too poor")
+    Err(Locked) => print("locked")
+}
+let after = buy(5, 10) ?? 0
+let _ = buy(5, 10)
+fn name_of(id: User) -> Result[string, string] {
+    Ok(try await Players.GetNameFromUserIdAsync(id))
+}
+```
+
 ### Tests
 
 `test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, a player's saved struct or a wait, is a compile error at the test, naming the path to it.
@@ -495,7 +532,7 @@ let (_, label) = pair
 
 ### Operators
 
-`..` sits between the comparisons and `+ -`; `as` beside `as?`; `?.` and `!` with fields.
+`..` sits between the comparisons and `+ -`; `as` beside `as?`.
 
 ```rivet
 let whole = 3.0 as int
@@ -504,12 +541,7 @@ let is_part = hit is BasePart
 
 ### Optional values
 
-`?.` reads through a `nil`, `!` stops with an error naming the expression.
-
 ```rivet
-let head = character?.FindFirstChild("Head")
-let name = player?.Name ?? "nobody"
-let root = character!.PrimaryPart
 let next = queue.pop() ?? break
 ```
 
@@ -584,18 +616,6 @@ let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
-let k: Result[int, string] = Ok(1)
-```
-
-### Errors
-
-`Result[T, E]` holds a value or an error. `try` gives back the error at once.
-
-```rivet
-fn load(player: Player) -> Result[Progress, LoadError] {
-    let raw = try store.GetAsync("player_{player.UserId}")
-    Ok(Progress(coins: raw as int))
-}
 ```
 
 ### Modules

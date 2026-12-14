@@ -1,0 +1,19 @@
+use rules.{Hue}
+
+pub let NIGHT = Color3.fromRGB(16, 20, 38)
+pub let PANEL = Color3.fromRGB(24, 26, 44)
+pub let GOLD = Color3.fromRGB(255, 196, 92)
+pub let LIGHT = Color3.fromRGB(240, 236, 226)
+pub let GREY = Color3.fromRGB(86, 88, 104)
+pub let GRASS = Color3.fromRGB(34, 62, 44)
+pub let WATER = Color3.fromRGB(28, 52, 92)
+pub let WOOD = Color3.fromRGB(96, 70, 48)
+
+pub fn hue_color(hue: Hue) -> Color3 {
+    match hue {
+        Gold => Color3.fromRGB(255, 176, 64)
+        Rose => Color3.fromRGB(255, 110, 140)
+        Jade => Color3.fromRGB(90, 220, 150)
+        Sky => Color3.fromRGB(110, 170, 255)
+    }
+}

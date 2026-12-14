@@ -106,7 +106,11 @@ fn fmt(args: &[&str]) -> ExitCode {
         match rivet::syntax::format::format(&text) {
             Ok(out) if out == text => {}
             Ok(_) if check => {
-                println!("{} is not in Rivet's layout: rivet fmt {}", path.display(), path.display());
+                println!(
+                    "{} is not in Rivet's layout: rivet fmt {}",
+                    path.display(),
+                    path.display()
+                );
                 failed = true;
             }
             Ok(out) => {

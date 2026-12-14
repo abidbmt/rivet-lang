@@ -2513,7 +2513,11 @@ impl Writer<'_> {
                 self.line(&format!("local {l}, {r} = {}, {}", vs[0].text, vs[1].text));
                 let test = if results {
                     let eq = format!("rivet_result_eq({l}, {r})");
-                    if op == BinOp::Eq { eq } else { format!("not {eq}") }
+                    if op == BinOp::Eq {
+                        eq
+                    } else {
+                        format!("not {eq}")
+                    }
                 } else {
                     let (sym, _) = op_info(op);
                     format!("{l} {sym} {r}")
@@ -2838,14 +2842,14 @@ impl Writer<'_> {
                     levels.push(false);
                 }
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
                 break;
             }
             let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en, result));
             let simple = arm.guard.is_none_or(|g| !self.needs_stmts(g));
             if simple {
-                let g = arm.guard.map(|g| self.guard_text(arm, g, &reads));
+                let g = arm.guard.map(|g| self.guard_text(arm, g, reads));
                 let cond = match (pat, g) {
                     (Some(p), Some(g)) => format!("{} and {}", p.at(P_AND), g.at(P_AND + 1)),
                     (Some(p), None) => p.text,
@@ -2860,7 +2864,7 @@ impl Writer<'_> {
                     chain = true;
                 }
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
             } else {
                 let nested = chain;
@@ -2874,7 +2878,7 @@ impl Writer<'_> {
                     self.line(&format!("if {} then", p.text));
                     self.indent += 1;
                 }
-                self.declare_binds(arm, &reads, None);
+                self.declare_binds(arm, reads, None);
                 let gv = self.value(arm.guard.unwrap());
                 self.line(&format!("{g} = {}", gv.text));
                 if pat.is_some() {
@@ -2885,7 +2889,7 @@ impl Writer<'_> {
                 levels.push(nested);
                 chain = true;
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
             }
         }
@@ -3455,7 +3459,8 @@ impl Writer<'_> {
                 } else if let Some(l) = bind {
                     // `if let` on a local that never changes: the local is
                     // the name, as in `x?.field`.
-                    let (l, then, els) = (*l, then.tail.unwrap(), els.as_ref().unwrap().tail.unwrap());
+                    let (l, then, els) =
+                        (*l, then.tail.unwrap(), els.as_ref().unwrap().tail.unwrap());
                     let c = self.value(*cond).at(P_ATOM);
                     let saved = std::mem::replace(&mut self.names[l as usize], c.clone());
                     let a = self.value(then);

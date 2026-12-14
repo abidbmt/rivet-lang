@@ -788,3 +788,68 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
                    right: .Red
   why:     the first thing anyone wants after a failure is what the value was. `expect(a == b)`, and `!=`, `<`, `<=`, `>`, `>=`, on numbers, strings, bools, enum cases with no values and Vector3s, keeps both sides and prints them on failure: a case as `.Blue`, a string in quotes, a Vector3 as `Vector3(2, 4, 6)`. Anything else prints the line and the expect's text. The comparison is kept apart from the optimizer's folding, so the report is the same at every level (hard limit 1, checked by cargo test). A test that stops with an error, such as a list's place past its end, names its Rivet line through the line map; what a failed test printed is shown under it.
   undo:    easy: luau.rs Expect, runtime.rs TESTS
+
+2026-12-14  Game 9 is Lanterns, and it brings Results, `try`, `?.`, `!` and `rivet fmt`
+  before:  -- games 1 to 8 touch no pain on errors, nil chains or the tool kit
+  after:   examples/lanterns: wishes released as lanterns over a lake, lit by other players; rules give back Results
+  why:     the highest-ranked pains no game has touched (research/pains/ranking.md): 30, tooling is a kit put together by hand (3rd overall); 8, errors are plain text and pcall loses them (9th); 19, nil checks at every step of a FindFirstChild chain (16th). 33 (8th, syncing with Studio), 34 (10th, packages) and 32 (13th, the editor) rank between them but need Studio, a registry or an editor, which no game exercises; they wait for the tools step. A wish game has real failures to carry: Roblox's text filter fails, a wish is too long, a color is locked.
+  undo:    easy: it is one example
+
+2026-12-14  `Result[T, E]`, `Ok(v)`, `Err(e)`, and `match`, `??` and `==` on them
+  before:  -- Luau: local ok, err = pcall(buy, coins, price); if not ok then ... err is a string, or anything
+           fn buy(coins: int, price: int) -> int?    -- Rivet before: nil says no, not why
+  after:   fn buy(coins: int, price: int) -> Result[int, BuyError] {
+               if price > coins { return Err(.TooPoor) }
+               Ok(coins - price)
+           }
+           match buy(25, 10) {
+               Ok(left) => print(left)
+               Err(TooPoor) => print("too poor")
+               Err(Locked) => print("locked")
+           }
+           let left = buy(5, 10) ?? 0
+  why:     pain 8. The error has a type, usually an enum, so `match` checks every case is handled and the screen turns each into words. The names are Rust's and Swift's, which most readers already know. `??` gives a value for an error as it does for a nil, so there is one operator to learn. `==` works when both sides could be printed by a test. No `.unwrap()`: `??` and `match` say what happens instead.
+  undo:    medium: check.rs result_type, luau.rs MakeOk/MakeErr
+
+2026-12-14  `Ok(v)` is `v` itself in Luau; `Err(e)` is a table
+  before:  -- a Result as a table, every time: { ok = true, value = v }
+  after:   -- Luau: Ok(v) is v; Ok() is nil; Err(e) is { rivet_err, e }
+           if type(r) == "table" then return r end           -- try, when T can't be a table
+           if type(r) == "table" and r[1] == rivet_err then  -- when it can
+  why:     the sheet's speed and Luau a person can read. The good path makes nothing: a Result costs nothing until something fails, and a function that gives back `Result[int, E]` gives back a number in Luau. `rivet_err` is a frozen table made once, so no value of the game can pass for an error. A Result can't hold a Result, which keeps this one test enough.
+  undo:    easy: luau.rs is_err, runtime.rs RESULT
+
+2026-12-14  `try` passes an error up; before a Roblox call, it catches the call's error
+  before:  local ok, result = pcall(TextService.FilterStringAsync, TextService, wish, id)
+           if not ok then warn(result) return end
+  after:   let filtered = try await TextService.FilterStringAsync(wish, player.UserId) ?? return Err("no filter result")
+           -- Luau: local ok, v = pcall(TextService.FilterStringAsync, TextService, wish, id)
+           --       if not ok then return { rivet_err, tostring(v) } end
+  why:     pain 8. One word, in front, as in Swift and Zig: Rust's `?` at the end hides among `?.` and `??`. On a Rivet Result, `try` gives back its error. On a Roblox method, where errors are thrown, `try` is the pcall, and the error is its message as a `string`, so the function's error type must be `string`. A Roblox call without `try` still stops the handler, as Luau does. `try` is only allowed in a function that gives back a Result.
+  undo:    easy: check.rs try_, luau.rs try_call
+
+2026-12-14  A Result nobody looks at is a compile error
+  before:  buy(coins, 10)      -- the failure goes unseen
+  after:   error: this gives back a Result, and nothing looks at it
+           let _ = buy(coins, 10)   -- dropped on purpose
+  why:     pain 8: "a failure is easy to ignore". Rust warns; Rivet has no warnings, so it is an error, with `let _ =` written where dropping it is meant.
+  undo:    easy: check.rs unused
+
+2026-12-14  `?.` reads through a nil; `!` says the value is there
+  before:  local character = player.Character
+           local head = character and character:FindFirstChild("Head")
+           if not head or not head:IsA("BasePart") then head = nil end
+           local player = Players.LocalPlayer :: Player     -- or assert(...)
+  after:   let head = player.Character?.FindFirstChild("Head") as? BasePart
+           head?.Destroy()
+           let player = Players.LocalPlayer!
+           -- `!` on nil: error: `Players.LocalPlayer` is nil
+  why:     pain 19. The forms of Swift, Kotlin and TypeScript. `?.` stops at the nil it meets; the rest of the chain is checked as usual, so `head?.Position.Y` is an error that asks for `?.` again (Kotlin's rule), and each nil step shows. `!` stops with the expression's own text, which `assert` leaves to the writer. Luau: `if x ~= nil then x.f else nil`, and `x or error(...)`; a call through `?.` is held in a local once.
+  undo:    easy: check.rs opt_field, Unwrap
+
+2026-12-14  `rivet fmt`: one layout, keeping the line breaks as written
+  before:  -- StyLua, set up by hand, with a stylua.toml of choices (pain 30)
+  after:   $ rivet fmt examples/lanterns           -- writes the files in the layout
+           $ rivet fmt --check examples/lanterns   -- says which files are not, and changes nothing
+  why:     pain 30. As gofmt: one layout, no settings, inside the one command. It sets the spacing and the indent (four spaces, one level per open bracket, one more on a line that continues), keeps where lines break, keeps one blank line at most, and keeps a comment's column where the code fits. It reads the file's tokens again after and changes nothing if they differ, so it can't change what a program means. Breaking long lines is left out: where a line breaks says something, and a layout that moves code about makes diffs hard to read. Every Rivet file in the repository and every sample in language.md is in the layout, and cargo test keeps it so.
+  undo:    easy: syntax/format.rs

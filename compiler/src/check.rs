@@ -1642,7 +1642,10 @@ impl<'a> Checker<'a> {
         }
         let x = self.p.expr(e);
         if matches!(self.p.types.get(x.ty), Ty::Result(..))
-            && matches!(x.kind, TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..))
+            && matches!(
+                x.kind,
+                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+            )
         {
             let span = x.span;
             self.diags.push(
@@ -2787,17 +2790,24 @@ impl<'a> Checker<'a> {
                 let ty = self.p.expr(v).ty;
                 if !self.p.types.is_optional(ty) {
                     if ty != ERROR {
-                        let msg = format!("`!` goes after a value that may be nil, and this is {}", self.name_of(ty));
+                        let msg = format!(
+                            "`!` goes after a value that may be nil, and this is {}",
+                            self.name_of(ty)
+                        );
                         self.error(span, msg);
                     }
                     return v;
                 }
                 let inner = self.p.types.strip_optional(ty);
                 let what = crate::syntax::print::print_expr(self.tree, *a);
-                let msg = self.p.add(TExprKind::String(format!("`{what}` is nil")), STRING, span);
+                let msg = self
+                    .p
+                    .add(TExprKind::String(format!("`{what}` is nil")), STRING, span);
                 // Typed as the value it stands for, so `x or error(...)` can
                 // write it: `error` never comes back.
-                let stop = self.p.add(TExprKind::Builtin(Builtin::Error, vec![msg]), inner, span);
+                let stop = self
+                    .p
+                    .add(TExprKind::Builtin(Builtin::Error, vec![msg]), inner, span);
                 self.p.add(TExprKind::Coalesce(v, stop), inner, span)
             }
             ExprKind::Prefix(PrefixOp::Await, a) => {
@@ -3735,7 +3745,9 @@ impl<'a> Checker<'a> {
             }
         }
         match &c.kind {
-            ExprKind::Name(name) if self.lookup(name).is_none() && (name == "Ok" || name == "Err") => {
+            ExprKind::Name(name)
+                if self.lookup(name).is_none() && (name == "Ok" || name == "Err") =>
+            {
                 return self.result_case(name == "Ok", args, hint, span);
             }
             ExprKind::Name(name) if self.lookup(name).is_none() => {
@@ -4698,7 +4710,13 @@ impl<'a> Checker<'a> {
 
     /// `Ok(x)`, `Err(e)`, `Ok(_)`, `Ok` or `_` over a Result: case 0 is
     /// `Ok`, case 1 `Err`.
-    fn result_pattern(&mut self, id: tree::PatId, t: TypeId, e: TypeId, alternatives: bool) -> Pattern {
+    fn result_pattern(
+        &mut self,
+        id: tree::PatId,
+        t: TypeId,
+        e: TypeId,
+        alternatives: bool,
+    ) -> Pattern {
         let pat = self.tree.pat(id);
         let span = pat.span;
         let (word, args) = match &pat.kind {
@@ -4706,7 +4724,10 @@ impl<'a> Checker<'a> {
             PatKind::Name(n) => (n.clone(), None),
             PatKind::Case { path, args } if path.len() == 1 => (path[0].text.clone(), args.clone()),
             _ => {
-                self.error(span, "a Result's arms are `Ok(value) => ...` and `Err(error) => ...`");
+                self.error(
+                    span,
+                    "a Result's arms are `Ok(value) => ...` and `Err(error) => ...`",
+                );
                 return Pattern::Any;
             }
         };
@@ -4771,7 +4792,10 @@ impl<'a> Checker<'a> {
     /// read as the one it holds.
     fn result_type(&mut self, t: TypeId, e: TypeId, span: Span) -> TypeId {
         if matches!(self.p.types.get(t), Ty::Result(..)) {
-            self.error(span, "a Result can't hold a Result: `try` the inner one first");
+            self.error(
+                span,
+                "a Result can't hold a Result: `try` the inner one first",
+            );
             return ERROR;
         }
         self.p.types.add(Ty::Result(t, e))
@@ -4781,19 +4805,22 @@ impl<'a> Checker<'a> {
     /// when that is known.
     fn result_case(&mut self, ok: bool, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
         let word = if ok { "Ok" } else { "Err" };
-        let want = hint
-            .map(|t| self.p.types.strip_optional(t))
-            .and_then(|t| match self.p.types.get(t) {
-                Ty::Result(a, e) => Some((*a, *e)),
-                _ => None,
-            });
+        let want =
+            hint.map(|t| self.p.types.strip_optional(t))
+                .and_then(|t| match self.p.types.get(t) {
+                    Ty::Result(a, e) => Some((*a, *e)),
+                    _ => None,
+                });
         if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
             self.error(a.span, format!("`{word}` takes its value without a name"));
         }
         if ok && args.is_empty() {
             let (t, e) = want.unwrap_or((UNIT, NEVER));
             if t != UNIT && t != ERROR {
-                let msg = format!("`Ok()` holds no value, and this Result holds {}", self.name_of(t));
+                let msg = format!(
+                    "`Ok()` holds no value, and this Result holds {}",
+                    self.name_of(t)
+                );
                 self.error(span, msg);
                 return self.err_expr(span);
             }
@@ -4853,7 +4880,11 @@ impl<'a> Checker<'a> {
         let (fails_with, kind, ty) = match self.p.types.get(vty).clone() {
             Ty::Result(t, e) => (e, TExprKind::Try(v), t),
             Ty::Error => return v,
-            _ if matches!(self.p.expr(call).kind, TExprKind::Method(..) | TExprKind::Static(..)) => {
+            _ if matches!(
+                self.p.expr(call).kind,
+                TExprKind::Method(..) | TExprKind::Static(..)
+            ) =>
+            {
                 (STRING, TExprKind::TryCall(v), vty)
             }
             _ => {
@@ -4882,8 +4913,15 @@ impl<'a> Checker<'a> {
                     };
                     let e = self.name_of(fails_with);
                     self.diags.push(
-                        Diagnostic::new(span, format!("`try` gives back the error from its function, and this one {what}"))
-                            .help(format!("make it give back `Result[..., {e}]`, or `match` the Result here")),
+                        Diagnostic::new(
+                            span,
+                            format!(
+                                "`try` gives back the error from its function, and this one {what}"
+                            ),
+                        )
+                        .help(format!(
+                            "make it give back `Result[..., {e}]`, or `match` the Result here"
+                        )),
                     );
                 }
                 return self.err_expr(span);

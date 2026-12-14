@@ -21,8 +21,8 @@ pub fn format(text: &str) -> Result<String, Diagnostic> {
     super::parse(text)?;
     let out = Layout::new(text, &tokens).run();
     let again = lex(&out).map_err(|_| broke())?;
-    let same = tokens.len() == again.len()
-        && tokens.iter().zip(&again).all(|(a, b)| a.tok == b.tok);
+    let same =
+        tokens.len() == again.len() && tokens.iter().zip(&again).all(|(a, b)| a.tok == b.tok);
     if !same {
         return Err(broke());
     }
@@ -239,7 +239,11 @@ impl<'a> Layout<'a> {
                 (false, Some(o)) => o.indent + 1,
                 _ => 0,
             } + usize::from(!closes && self.carries_on(i, prev, open.last().copied()));
-            self.blank_line(if prev.is_none() { 0 } else { blank }, prev, open.last().copied());
+            self.blank_line(
+                if prev.is_none() { 0 } else { blank },
+                prev,
+                open.last().copied(),
+            );
             blank = 0;
             self.push_indent(indent);
             let mut k = i;
@@ -281,7 +285,8 @@ impl<'a> Layout<'a> {
             if let Some(c) = rest.find("--") {
                 let comment = rest[c..].trim_end();
                 let col_was = end + c - self.starts[last_line];
-                let indent_was = self.line_text(line).len() - self.line_text(line).trim_start().len();
+                let indent_was =
+                    self.line_text(line).len() - self.line_text(line).trim_start().len();
                 let here = self.out.len() - self.out.rfind('\n').map_or(0, |p| p + 1);
                 let want = (col_was + indent * 4).saturating_sub(indent_was);
                 let pad = if want > here { want - here } else { 1 };
@@ -330,7 +335,8 @@ impl<'a> Layout<'a> {
     fn track(&self, k: usize, open: &mut Vec<Open>, indent: usize) {
         let t = &self.toks[k].tok;
         if is_open(t) {
-            let tight = matches!(t, Tok::LBrace) && k > 0 && matches!(self.toks[k - 1].tok, Tok::Dot);
+            let tight =
+                matches!(t, Tok::LBrace) && k > 0 && matches!(self.toks[k - 1].tok, Tok::Dot);
             open.push(Open {
                 tok: k,
                 indent,
@@ -408,7 +414,11 @@ impl<'a> Layout<'a> {
                 Tok::String(_) if triple => {
                     out.push((t.span.start as usize, t.span.end as usize));
                 }
-                Tok::StrStart(_) => depth.push(if triple { t.span.start as usize } else { usize::MAX }),
+                Tok::StrStart(_) => depth.push(if triple {
+                    t.span.start as usize
+                } else {
+                    usize::MAX
+                }),
                 Tok::StrEnd(_) => {
                     if let Some(s) = depth.pop()
                         && s != usize::MAX
