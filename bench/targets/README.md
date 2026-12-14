@@ -44,8 +44,8 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 
 | Job | Off Roblox, interpreted | Off Roblox, native | On Roblox |
 |---|---|---|---|
-| swarm | Rivet SWARM_I, target SWARM_TI | Rivet SWARM_N, target SWARM_TN | Rivet 1.610, target 1.748 |
-| towers | Rivet 5.754, target 6.061 | Rivet 1.947, target 2.877 | Rivet 8.917, target 9.492 |
+| swarm | Rivet 1.107, target 1.216 | Rivet 0.258, target 0.290 | Rivet 1.524, target 1.751 |
+| towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
