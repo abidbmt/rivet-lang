@@ -3576,18 +3576,20 @@ impl<'a> Checker<'a> {
         // A value of Roblox's or a data store's, `any`, is asked what Luau type it holds.
         if from == ANY {
             let test = match self.p.types.get(to).clone() {
-                _ if to == INT => Some("int"),
-                _ if to == NUMBER => Some("number"),
-                _ if to == STRING => Some("string"),
-                _ if to == BOOL => Some("boolean"),
-                Ty::Map(k, v) if k == STRING && v == ANY => Some("table"),
-                Ty::List(v) if v == ANY => Some("table"),
+                _ if to == INT => Some("int".to_string()),
+                _ if to == NUMBER => Some("number".to_string()),
+                _ if to == STRING => Some("string".to_string()),
+                _ if to == BOOL => Some("boolean".to_string()),
+                Ty::Map(k, v) if k == STRING && v == ANY => Some("table".to_string()),
+                Ty::List(v) if v == ANY => Some("table".to_string()),
+                // An attribute can hold an item of one of Roblox's enums.
+                Ty::Enum(e) => Some(format!("enum:{}", api().enums[e as usize].name)),
                 Ty::Error => return self.err_expr(span),
                 _ => None,
             };
             let Some(test) = test else {
                 let msg = format!(
-                    "{word} from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not {}",
+                    "{word} from `any` gives an int, a number, a string, a bool, an item of a Roblox enum, an `[any]` or a `[string: any]`, not {}",
                     self.name_of(to)
                 );
                 self.error(span, msg);

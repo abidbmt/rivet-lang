@@ -2218,3 +2218,23 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- ports/simple-game/stand-in.luau: the world, then --#program where the port runs, then the play
   why:     an original that needs Roblox's instances, signals and data stores runs off Roblox only inside a stand-in world, and its files must stay as their authors wrote them. `compiler/tests/ports.rs` reads `--#include path` in a drive or a stand-in as that file, and `--#program` as where the port runs. The stand-in's Instances are userdata, as Roblox's are, since a `Result` tells an `Err` from an Instance by `type`.
   undo:    easy: compiler/tests/ports.rs `expand`
+
+2026-12-14  An attribute's Roblox enum item, and its change, read from Rivet
+  before:  let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- error: `as?` from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not Enum.KeyCode
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+           -- error: `on` needs an event, such as `part.Touched`, and this is RBXScriptSignal
+  after:   let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- Luau: if not (typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode) then key = nil end
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+  why:     WTH's activation (ports/wth-activation) keeps a part's key in an attribute and switches a part on and off when its `Activatable` attribute changes. An attribute holds an EnumItem as well as the values `as?` already asked for, so `as?` asks its enum too. GetAttributeChangedSignal fires with no values, as GetPropertyChangedSignal does (its docs: "similar to GetPropertyChangedSignal() but for attributes"), so tools/roblox-api.py types it `event()` and `on` takes it. Both were what the port needed and small.
+  undo:    easy: check.rs `as_opt`; luau.rs `class_test`, `class_test_fails`; the override in tools/roblox-api.py
+
+2026-12-14  A port that can't print what its original prints says what it prints instead
+  before:  every port prints expected.out
+  after:   ports/wth-activation/port.out: expected.out with KeyPad pressed, five lines more
+           -- original:  if not gameProcessed and inputObject == activation.ActivationKeyCode(instance) then
+           -- Rivet:     error: InputObject and Enum.KeyCode? are never equal
+           -- port:      if not processed and input.KeyCode == activation_key_code(instance) {
+  why:     the original compares an `InputObject` with an `Enum.KeyCode`, which are never equal, so its KeyCode way of switching on never works. Rivet refuses the line, so the port must write what it means. `compiler/tests/ports.rs` checks a port against `port.out` where there is one, the original still against `expected.out`, and fails if the two are the same; the port's README names each line that differs. The old harness had the same, `apart:`.
+  undo:    easy: compiler/tests/ports.rs `port_out`

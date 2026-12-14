@@ -18,3 +18,7 @@ print(describe(workspace.GetAttribute("Coins")))
 let color = BrickColor.new("Really red")
 let near = BrickColor.new(1)
 print(color.Name + near.Name)
+let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
+if workspace.GetAttribute("Material") is Enum.Material {
+    print(key == Enum.KeyCode.Q)
+}

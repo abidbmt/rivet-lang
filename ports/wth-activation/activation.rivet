@@ -1,0 +1,146 @@
+use touch.{is_toucher_valid}
+
+client fn activatable(instance: Instance) -> bool {
+    instance.GetAttribute("Activatable") as? bool ?? false
+}
+
+client fn max_activation_distance(instance: Instance) -> number? {
+    let max = instance.GetAttribute("MaxActivationDistance") as? number ?? return nil
+    if max > 0 { max } else { nil }
+}
+
+client fn activation_key_code(instance: Instance) -> Enum.KeyCode? {
+    instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+}
+
+client fn new_click_detector(scope: Folder, parent: Instance) -> ClickDetector {
+    let detector = ClickDetector(
+        Name: "ActivationClickDetector",
+        MaxActivationDistance: math.huge,
+        Parent: parent,
+    )
+    on scope.Destroying {
+        detector.Destroy()
+    }
+    detector
+}
+
+client fn click_detector_of(scope: Folder, parent: Instance) -> ClickDetector {
+    let found = parent.FindFirstChild("ActivationClickDetector")
+    let detector = if let real = found as? ClickDetector {
+        real
+    } else {
+        if let fake = found {
+            -- someones trying to troll the game
+            fake.Name = fake.Name + "_FAKE"
+        }
+        new_click_detector(scope, parent)
+    }
+    if let max = max_activation_distance(parent) {
+        detector.MaxActivationDistance = max
+    }
+    detector
+}
+
+client fn new_proximity_prompt(scope: Folder, parent: Instance) -> ProximityPrompt {
+    let prompt = ProximityPrompt(
+        Name: "ActivationProximityPrompt",
+        ActionText: "",
+        RequiresLineOfSight: false,
+        MaxActivationDistance: math.huge,
+        Parent: parent,
+    )
+    on scope.Destroying {
+        prompt.Destroy()
+    }
+    prompt
+}
+
+client fn proximity_prompt_of(scope: Folder, parent: Instance) -> ProximityPrompt {
+    let found = parent.FindFirstChild("ActivationProximityPrompt")
+    let prompt = if let real = found as? ProximityPrompt {
+        real
+    } else {
+        if let fake = found {
+            -- someones trying to troll the game
+            fake.Name = fake.Name + "_FAKE"
+        }
+        new_proximity_prompt(scope, parent)
+    }
+    if let max = max_activation_distance(parent) {
+        prompt.MaxActivationDistance = max
+    }
+    on scope.Destroying {
+        prompt.Enabled = false
+    }
+    prompt.Enabled = true
+    prompt
+}
+
+client fn implement(scope: Folder, instance: Instance, when_activated: fn(Instance)) {
+    let me = Players.LocalPlayer
+    match instance.GetAttribute("ActivationBehavior") as? string ?? "" {
+        "Touch" => {
+            let part = instance as? BasePart ?? return
+            on part.Touched until scope |toucher| {
+                if is_toucher_valid(instance, toucher) {
+                    when_activated(instance)
+                }
+            }
+        }
+        "Prompt" => {
+            let prompt = if let own = instance as? ProximityPrompt {
+                own
+            } else if let part = instance as? BasePart {
+                proximity_prompt_of(scope, part)
+            } else {
+                return
+            }
+            on prompt.Triggered until scope |player| {
+                if player == me {
+                    when_activated(instance)
+                }
+            }
+        }
+        "Click" => {
+            let click = if let own = instance as? ClickDetector {
+                own
+            } else if let part = instance as? BasePart {
+                click_detector_of(scope, part)
+            } else {
+                return
+            }
+            on click.MouseClick until scope |player| {
+                if player == me {
+                    when_activated(instance)
+                }
+            }
+        }
+        "KeyCode" => {
+            on UserInputService.InputBegan until scope |input, processed| {
+                if not processed and input.KeyCode == activation_key_code(instance) {
+                    when_activated(instance)
+                }
+            }
+        }
+        -- HumanoidStateChanged, Interval and Node: TODO in the original
+        _ => {}
+    }
+}
+
+pub client fn on_activated(instance: Instance, when_activated: fn(Instance)) {
+    var scope = Folder(Name: "Activation")
+    if activatable(instance) {
+        implement(scope, instance, when_activated)
+    }
+    on instance.GetAttributeChangedSignal("Activatable") until instance {
+        scope.Destroy()
+        scope = Folder(Name: "Activation")
+        if activatable(instance) {
+            implement(scope, instance, when_activated)
+        }
+    }
+    on instance.Destroying {
+        scope.Destroy()
+    }
+}
