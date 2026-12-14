@@ -1633,6 +1633,7 @@ impl<'a> Checker<'a> {
             ["string"] => STRING,
             ["bool"] => BOOL,
             ["buffer"] => BUFFER,
+            ["any"] => ANY,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -4080,6 +4081,31 @@ impl<'a> Checker<'a> {
             Some(c) => Ty::Class(c),
             None => self.p.types.get(from).clone(),
         };
+        // A value of Roblox's or a data store's, `any`, is asked what Luau type it holds.
+        if from == ANY {
+            let test = match self.p.types.get(to).clone() {
+                _ if to == INT => Some("int"),
+                _ if to == NUMBER => Some("number"),
+                _ if to == STRING => Some("string"),
+                _ if to == BOOL => Some("boolean"),
+                Ty::Map(k, v) if k == STRING && v == ANY => Some("table"),
+                Ty::List(v) if v == ANY => Some("table"),
+                Ty::Error => return self.err_expr(span),
+                _ => None,
+            };
+            let Some(test) = test else {
+                let msg = format!(
+                    "{word} from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not {}",
+                    self.name_of(to)
+                );
+                self.error(span, msg);
+                return self.err_expr(span);
+            };
+            let ty = self.p.types.optional(to);
+            return self
+                .p
+                .add(TExprKind::AsClass(v, format!("type:{test}")), ty, span);
+        }
         match (from_class, self.p.types.get(to).clone()) {
             (Ty::Class(a), Ty::Tag(sid)) => {
                 let b = self.p.types.tag_bases[&sid];
@@ -8241,7 +8267,25 @@ impl<'a> Checker<'a> {
             let required = s.params.iter().filter(|p| !p.optional).count();
             n >= required && (n <= s.params.len() || s.rest.is_some())
         };
-        let Some(sig) = forms.iter().find(fits).copied() else {
+        // Of the forms that take this many values, the first whose types the
+        // values written out fit: `BrickColor.new("Really red")` is the form
+        // that takes a name, not the one that takes a number.
+        let by_count: Vec<&Sig> = forms.iter().filter(fits).copied().collect();
+        let sig = if by_count.len() > 1 {
+            by_count
+                .iter()
+                .find(|s| {
+                    args.iter().enumerate().all(|(i, a)| {
+                        let p = s.params.get(i).map(|p| &p.ty).or(s.rest.as_ref());
+                        p.is_none_or(|p| self.written_fits(a.value, p))
+                    })
+                })
+                .copied()
+                .or(by_count.first().copied())
+        } else {
+            by_count.first().copied()
+        };
+        let Some(sig) = sig else {
             let counts: Vec<String> = forms
                 .iter()
                 .map(|s| {
@@ -8275,6 +8319,47 @@ impl<'a> Checker<'a> {
         }
         let ret = self.p.types.from_api(&sig.ret);
         (out, ret)
+    }
+
+    /// Whether a value, as far as its text shows, can be given where Roblox
+    /// takes `ty`: a written string, number, bool or list, or a local. Any
+    /// other value may be anything.
+    fn written_fits(&self, value: ExprId, ty: &roblox::ApiType) -> bool {
+        use roblox::ApiType as A;
+        let ty = match ty {
+            A::Optional(t) => t.as_ref(),
+            t => t,
+        };
+        if matches!(ty, A::Any) {
+            return true;
+        }
+        match &self.tree.expr(value).kind {
+            ExprKind::String(_) | ExprKind::Interp(_) => matches!(ty, A::String),
+            ExprKind::Number(..) => matches!(ty, A::Number | A::Int),
+            ExprKind::Bool(_) => matches!(ty, A::Bool),
+            ExprKind::List(_) => matches!(ty, A::List(_)),
+            ExprKind::Name(n) => match self.lookup(n) {
+                Some(Binding::Local(l)) => {
+                    let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
+                    match ty {
+                        A::String => have == STRING,
+                        A::Number | A::Int => have == NUMBER || have == INT,
+                        A::Bool => have == BOOL,
+                        A::Named(n) => match self.p.types.get(have) {
+                            Ty::Class(c) => api()
+                                .class_index
+                                .get(n)
+                                .is_some_and(|&want| api().is_a(*c as usize, want)),
+                            Ty::Data(d) => api().datatypes[*d as usize].name == *n,
+                            _ => true,
+                        },
+                        _ => true,
+                    }
+                }
+                _ => true,
+            },
+            _ => true,
+        }
     }
 
     /// A package's function that takes one table of fields, called with the

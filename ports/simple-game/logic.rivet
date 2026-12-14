@@ -1,0 +1,76 @@
+use coins.{spawn_coin}
+use outside.{shop_init, apply_upgrades, spawn_trees}
+
+struct Saved {
+    coins: int
+    SpeedPurchases: int
+    JumpPurchases: int
+}
+
+let coin_store = DataStoreService.GetDataStore("PlayerCoinsStore")!
+let board_store = DataStoreService.GetOrderedDataStore("GlobalCoinLeaderboard")!
+
+fn save(player: Player) {
+    let coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as? IntValue ?? return
+    let data = Saved(
+        coins: coins.Value,
+        SpeedPurchases: player.GetAttribute("SpeedPurchases") as? int ?? 0,
+        JumpPurchases: player.GetAttribute("JumpPurchases") as? int ?? 0,
+    )
+    let _ = catch await coin_store.SetAsync("{player.UserId}", data)
+    let _ = catch await board_store.SetAsync("{player.UserId}", coins.Value)
+}
+
+fn player_added(player: Player) {
+    let leaderstats = Folder(Name: "leaderstats", Parent: player)
+    let coins = IntValue(Name: "Coins", Value: 0, Parent: leaderstats)
+    let (saved, _) = catch await coin_store.GetAsync("{player.UserId}") ?? (nil, nil)
+    if let old = saved as? int {
+        coins.Value = old
+    } else if let new = saved as? [string: any] {
+        coins.Value = new["coins"] as? int ?? 0
+        player.SetAttribute("SpeedPurchases", new["SpeedPurchases"] as? int ?? 0)
+        player.SetAttribute("JumpPurchases", new["JumpPurchases"] as? int ?? 0)
+    }
+    on player.CharacterAdded |_| {
+        apply_upgrades(player)
+    }
+}
+
+pub fn init() {
+    shop_init()
+    Part(
+        Name: "Baseplate",
+        Size: Vector3(100, 1, 100),
+        Position: Vector3(0, 0, 0),
+        Anchored: true,
+        BrickColor: BrickColor.new("Dark green"),
+        Parent: workspace,
+    )
+    SpawnLocation(
+        Name: "SpawnLocation",
+        Size: Vector3(12, 1, 12),
+        Position: Vector3(0, 1, 0),
+        Anchored: true,
+        BrickColor: BrickColor.new("Medium stone grey"),
+        Parent: workspace,
+    )
+    spawn {
+        spawn_trees()
+    }
+    on Players.PlayerAdded until workspace |player| {
+        await player_added(player)
+    }
+    on Players.PlayerRemoving until workspace |player| {
+        await save(player)
+    }
+    spawn_coin()
+    spawn {
+        loop {
+            await task.wait(60)
+            for player in Players.GetPlayers() {
+                await save(player)
+            }
+        }
+    }
+}

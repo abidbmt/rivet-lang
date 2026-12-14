@@ -429,7 +429,7 @@ visited.clear()
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 ```rivet
 let coin = Part(
@@ -790,6 +790,18 @@ let (coins, info) = await store.UpdateAsync("player-1", |old, info| {
 })
 let (saved, _) = await store.GetAsync("player-1")
 let now: int = saved ?? 0
+```
+
+`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again. A save written by an older game, or an attribute, is read so.
+
+```rivet
+let (old, _) = await store.GetAsync("player-2")
+if let coins = old as? int {
+    print("an old save: {coins}")
+} else if let fields = old as? [string: any] {
+    print("a new save: {fields["coins"] as? int ?? 0}")
+}
+let speed = workspace.GetAttribute("Speed") as? number ?? 16
 ```
 
 ### Tags and attributes
