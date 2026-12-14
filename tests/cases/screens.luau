@@ -941,17 +941,17 @@ end, {
 	{"coins", "int", nil},
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_dirty)
-local GOLD = Color3.fromRGB(240, 200, 60)
-local function stars(n)
-	local s = ""
+local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
+local function stars(n: number)
+	local s: string = ""
 	for _ = 1, n do
 		s ..= "*"
 	end
 	return s
 end
-local round = 1
-local names = {}
-local open = true
+local round: number = 1
+local names: {any} = {}
+local open: boolean = true
 local sign = Instance.new("SurfaceGui")
 sign.Name = "Sign"
 do
@@ -986,7 +986,7 @@ do
 				_6.Parent = sign
 			end
 			local function _8()
-				for _, name in names do
+				for _, name: string in names do
 					rivet_row(name, function()
 						do
 							local _9 = Instance.new("StringValue")
@@ -1005,7 +1005,7 @@ end
 sign.Parent = workspace
 round += 1
 rivet_show(rivet_shows[1])
-local function add(player, name)
+local function add(player, name: string)
 	table.insert(names, name)
 	rivet_show(rivet_shows[2])
 end
@@ -1025,13 +1025,13 @@ remote_close.OnServerEvent:Connect(rivet_thread("remote `close`", function(playe
 	close(player)
 end, true))
 local function earn(player)
-	local p = Progress.saves[player]
+	local p: {any} = Progress.saves[player]
 	if p == nil then
 		return
 	end
 	p.coins += 1
 	rivet_dirty(Progress, p)
-	local p_owned = p.owned
+	local p_owned: {any} = p.owned
 	p_owned["hat"] = (p_owned["hat"] or 0) + 1
 	rivet_dirty(Progress, p)
 end

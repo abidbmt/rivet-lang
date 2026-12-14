@@ -899,8 +899,8 @@ end, {
 	{"lit", "int", nil},
 }, rivet_dirty)
 local lamp, spark, launch, light
-local function check_wish(text, sparks, since_last)
-	local wish = string.match(text, "^%s*(.-)%s*$")
+local function check_wish(text: string, sparks: number, since_last: number)
+	local wish: string = string.match(text, "^%s*(.-)%s*$")
 	if wish == "" then
 		return {rivet_err, "Empty"}
 	end
@@ -915,7 +915,7 @@ local function check_wish(text, sparks, since_last)
 	end
 	return wish
 end
-local function why(e)
+local function why(e: string)
 	if e == "Empty" then
 		return "Write a wish first"
 	elseif e == "TooLong" then
@@ -926,7 +926,7 @@ local function why(e)
 		return "Your last lantern is still lifting off"
 	end
 end
-local function hue_name(hue)
+local function hue_name(hue: string)
 	if hue == "Gold" then
 		return "Gold"
 	elseif hue == "Rose" then
@@ -937,7 +937,7 @@ local function hue_name(hue)
 		return "Sky"
 	end
 end
-local function hue_price(hue)
+local function hue_price(hue: string)
 	if hue == "Gold" then
 		return 0
 	elseif hue == "Rose" then
@@ -948,7 +948,7 @@ local function hue_price(hue)
 		return 80
 	end
 end
-local function hue_needs(hue)
+local function hue_needs(hue: string)
 	if hue == "Gold" or hue == "Rose" then
 		return 0
 	elseif hue == "Jade" then
@@ -957,55 +957,55 @@ local function hue_needs(hue)
 		return 5
 	end
 end
-local function buy_hue(hue, owned, sparks, released)
+local function buy_hue(hue: string, owned: boolean, sparks: number, released: number)
 	if owned then
 		return 0
 	end
 	if released < hue_needs(hue) then
 		return {rivet_err, "Locked"}
 	end
-	local price = hue_price(hue)
+	local price: number = hue_price(hue)
 	return if sparks < price then {rivet_err, "TooPoor"} else price
 end
-local function buy_why(e, hue)
+local function buy_why(e: string, hue: string)
 	if e == "Locked" then
 		return `{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns`
 	else
 		return `{hue_name(hue)} lanterns cost {hue_price(hue)} sparks`
 	end
 end
-local function may_light(owner, by, already)
+local function may_light(owner: number, by: number, already: boolean)
 	if owner == by then
 		return {rivet_err, "Own"}
 	end
 	return if already then {rivet_err, "Already"} else nil
 end
-local function light_why(e)
+local function light_why(e: string)
 	if e == "Own" then
 		return "That one is yours: the others light it"
 	else
 		return "You lit that one already"
 	end
 end
-local function glow_title(lit)
+local function glow_title(lit: number)
 	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
 end
-local function drift(from, age, seed)
-	local reach = math.min(age * 0.6, 8)
-	local turn = age * 0.5 + seed
+local function drift(from: vector, age: number, seed: number)
+	local reach: number = math.min(age * 0.6, 8)
+	local turn: number = age * 0.5 + seed
 	return Vector3.new(from.X + math.cos(turn) * reach, from.Y + 4 + age * 3, from.Z + math.sin(turn) * reach - age * 0.8)
 end
-local function spark_spot(i)
-	local turn = i * 2.39996
-	local reach = 18 + i * 37 % 42
+local function spark_spot(i: number)
+	local turn: number = i * 2.39996
+	local reach: number = 18 + i * 37 % 42
 	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
 end
-local function pick_hue(player, hue)
-	local keeper = Keeper.saves[player]
+local function pick_hue(player, hue: string)
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
 	end
-	local keeper_sparks = keeper.sparks
+	local keeper_sparks: number = keeper.sparks
 	local _1 = keeper.hues[hue]
 	if _1 == nil then
 		_1 = false
@@ -1035,7 +1035,7 @@ remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", function
 	rivet_heard(player, "pick_hue", "e", hue)
 	pick_hue(player, hue)
 end, true))
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper)
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, keeper: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1060,15 +1060,15 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:41", function(player, k
 	end
 	folder.Parent = player
 end, true))
-local NIGHT = Color3.fromRGB(16, 20, 38)
-local PANEL = Color3.fromRGB(24, 26, 44)
-local GOLD = Color3.fromRGB(255, 196, 92)
-local LIGHT = Color3.fromRGB(240, 236, 226)
-local GREY = Color3.fromRGB(86, 88, 104)
-local GRASS = Color3.fromRGB(34, 62, 44)
-local WATER = Color3.fromRGB(28, 52, 92)
-local WOOD = Color3.fromRGB(96, 70, 48)
-local function hue_color(hue)
+local NIGHT: Color3 = Color3.fromRGB(16, 20, 38)
+local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
+local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
+local GREY: Color3 = Color3.fromRGB(86, 88, 104)
+local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
+local WATER: Color3 = Color3.fromRGB(28, 52, 92)
+local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
+local function hue_color(hue: string)
 	if hue == "Gold" then
 		return Color3.fromRGB(255, 176, 64)
 	elseif hue == "Rose" then
@@ -1079,7 +1079,7 @@ local function hue_color(hue)
 		return Color3.fromRGB(110, 170, 255)
 	end
 end
-local DOCK = Vector3.new(0, 1.2, -24)
+local DOCK: vector = Vector3.new(0, 1.2, -24)
 local function build_meadow()
 	Lighting.ClockTime = 20.5
 	Lighting.Brightness = 1
@@ -1126,8 +1126,8 @@ local function build_meadow()
 		spark(spark_spot(i), meadow)
 	end
 end
-function lamp(turn, meadow)
-	local at = Vector3.new(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
+function lamp(turn: number, meadow)
+	local at: vector = Vector3.new(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
 	do
 		local _10 = Instance.new("Part")
 		_10.Name = "Post"
@@ -1157,7 +1157,7 @@ function lamp(turn, meadow)
 	end
 	part_.Parent = meadow
 end
-function spark(at, meadow)
+function spark(at: vector, meadow)
 	local mote = Instance.new("Part")
 	mote.Name = "Spark"
 	mote.Shape = Enum.PartType.Ball
@@ -1188,7 +1188,7 @@ function spark(at, meadow)
 		if player == nil then
 			return
 		end
-		local keeper = Keeper.saves[player]
+		local keeper: {any} = Keeper.saves[player]
 		if keeper == nil then
 			return
 		end
@@ -1202,10 +1202,10 @@ function spark(at, meadow)
 		end, true))
 	end, true))
 end
-local sky = {}
-local last_release = {}
-local regions = {}
-local function shown_wish(player, wish)
+local sky: {any} = {}
+local last_release: {any} = {}
+local regions: {any} = {}
+local function shown_wish(player, wish: string)
 	local _15, filtered = pcall(TextService.FilterStringAsync, TextService, wish, player.UserId)
 	if not _15 then return {rivet_err, tostring(filtered)} end
 	if filtered == nil then
@@ -1234,12 +1234,12 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at lanterns.rivet:40", functio
 	regions[player] = nil
 	last_release[player] = nil
 end, true))
-local function release(player, text)
-	local keeper = Keeper.saves[player]
+local function release(player, text: string)
+	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
 	end
-	local since = os.clock() - (last_release[player] or -100)
+	local since: number = os.clock() - (last_release[player] or -100)
 	local _21
 	local _22 = check_wish(text, keeper.sparks, since)
 	if type(_22) ~= "table" then
@@ -1250,7 +1250,7 @@ local function release(player, text)
 		remote_tell:FireClient(player, why(e))
 		return
 	end
-	local wish = _21
+	local wish: string = _21
 	last_release[player] = os.clock()
 	keeper.sparks -= 10
 	rivet_dirty(Keeper, keeper)
@@ -1294,9 +1294,9 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	rivet_heard(player, "release", "s", text)
 	release(player, text)
 end))
-function launch(owner, wish, hue, from)
-	local region = regions[owner] or ""
-	local signed = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
+function launch(owner, wish: string, hue: string, from: vector)
+	local region: string = regions[owner] or ""
+	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
 	local part = Instance.new("Part")
 	part.Name = "Lantern"
 	part.Size = Vector3.new(2, 2.6, 2)
@@ -1341,7 +1341,7 @@ function launch(owner, wish, hue, from)
 	glow.Range = 14
 	glow.Brightness = 1
 	glow.Parent = part
-	local lantern = {part = part, glow = glow, owner = owner, from = from, born = os.clock(), seed = #sky, lit_by = {}}
+	local lantern: {any} = {part = part, glow = glow, owner = owner, from = from, born = os.clock(), seed = #sky, lit_by = {}}
 	local detector = Instance.new("ClickDetector")
 	detector.MaxActivationDistance = 300
 	detector.Parent = part
@@ -1367,8 +1367,8 @@ function launch(owner, wish, hue, from)
 		end
 	end
 end
-function light(lantern, by)
-	local lantern_lit_by = lantern.lit_by
+function light(lantern: {any}, by)
+	local lantern_lit_by: {any} = lantern.lit_by
 	local _29 = lantern.owner.UserId
 	local _30 = by.UserId
 	local _31 = lantern_lit_by[by.UserId]
@@ -1382,13 +1382,13 @@ function light(lantern, by)
 		lantern_glow.Brightness += 0.6
 		local lantern_glow_ = lantern.glow
 		lantern_glow_.Range += 2
-		local giver = Keeper.saves[by]
+		local giver: {any}? = Keeper.saves[by]
 		if giver ~= nil then
 			giver.sparks += 2
 			rivet_dirty(Keeper, giver)
 		end
 		remote_tell:FireClient(by, `You lit {lantern.owner.DisplayName}'s lantern: +{2} sparks`)
-		local owner = Keeper.saves[lantern.owner]
+		local owner: {any}? = Keeper.saves[lantern.owner]
 		if owner ~= nil then
 			owner.lit += 1
 			rivet_show(rivet_shows[4])
@@ -1400,10 +1400,10 @@ function light(lantern, by)
 		remote_tell:FireClient(by, light_why(e))
 	end
 end
-RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function(dt)
-	local now = os.clock()
-	for _, lantern in sky do
-		local age = now - lantern.born
+RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function(dt: number)
+	local now: number = os.clock()
+	for _, lantern: {any} in sky do
+		local age: number = now - lantern.born
 		lantern.part.CFrame = CFrame.new(drift(lantern.from, age, lantern.seed))
 		if age > 60 then
 			lantern.part.Transparency = 0.15 + (age - 70 + 10) / 12

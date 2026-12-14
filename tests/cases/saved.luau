@@ -643,7 +643,7 @@ end, {
 	{"best", {maybe = "number"}, nil},
 	{"color", "Color3", nil},
 }, false)
-Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:20", function(player, garden)
+Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:20", function(player, garden: {any})
 	table.insert(garden.plants, {seed = "Pumpkin", spot = Vector3.new(1, 2, 3), planted = 0, turned = CFrame.new(0, 0, 0)})
 	garden.gold += garden.seeds["Carrot"] or 0
 	print(player.Name)

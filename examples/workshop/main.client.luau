@@ -489,7 +489,7 @@ end, {
 local function helpers()
 	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 end
-local function helper_name(helper)
+local function helper_name(helper: string)
 	if helper == "Apprentice" then
 		return "Apprentice"
 	elseif helper == "Waterwheel" then
@@ -500,7 +500,7 @@ local function helper_name(helper)
 		return "Steam engine"
 	end
 end
-local function gives(helper)
+local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -511,7 +511,7 @@ local function gives(helper)
 		return 180
 	end
 end
-local function first_price(helper)
+local function first_price(helper: string)
 	if helper == "Apprentice" then
 		return 15
 	elseif helper == "Waterwheel" then
@@ -522,51 +522,51 @@ local function first_price(helper)
 		return 7500
 	end
 end
-local function price(helper, owned)
-	local p = first_price(helper)
+local function price(helper: string, owned: number)
+	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer)
-	local p = 25
+local function hammer_price(hammer: number)
+	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop)
-	local sum = 0
-	local workshop_helpers = workshop.helpers
-	for _, helper in helpers() do
+local function rate(workshop: {any})
+	local sum: number = 0
+	local workshop_helpers: {any} = workshop.helpers
+	for _, helper: string in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local BRASS = Color3.fromRGB(214, 168, 72)
-local STONE = Color3.fromRGB(70, 74, 82)
-local PANEL = Color3.fromRGB(34, 30, 28)
-local GREEN = Color3.fromRGB(70, 160, 90)
-local GREY = Color3.fromRGB(90, 90, 96)
-local LIGHT = Color3.fromRGB(245, 236, 220)
-local tab = "Shop"
-local board = {}
-local note = ""
-local notes = 0
-local function show_board(entries)
+local BRASS: Color3 = Color3.fromRGB(214, 168, 72)
+local STONE: Color3 = Color3.fromRGB(70, 74, 82)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
+local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
+local GREY: Color3 = Color3.fromRGB(90, 90, 96)
+local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local tab: string = "Shop"
+local board: {any} = {}
+local note: string = ""
+local notes: number = 0
+local function show_board(entries: {any})
 	board = entries
 	rivet_show(rivet_shows[2])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
-local function tell(text)
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[3])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at main.rivet:114", function()
 		if notes == this_note then
 			note = ""
@@ -575,19 +575,19 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local function have(helper)
+local function have(helper: string)
 	return Workshop.record.helpers[helper] or 0
 end
-local function cost(helper)
+local function cost(helper: string)
 	return price(helper, have(helper))
 end
-local function pay_color(cost_)
+local function pay_color(cost_: number)
 	return if Workshop.record.gears >= cost_ then GREEN else GREY
 end
-local function tab_color(chosen)
+local function tab_color(chosen: boolean)
 	return if chosen then BRASS else GREY
 end
-local function shop_row(helper)
+local function shop_row(helper: string)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -841,7 +841,7 @@ do
 						_27.Parent = frame_____
 					end
 					do
-						for _, helper in helpers() do
+						for _, helper: string in helpers() do
 							shop_row(helper).Parent = frame_____
 						end
 					end
@@ -895,7 +895,7 @@ do
 					end
 					local function _34()
 						for i = 1, #board do
-							local entry = board[i] or rivet_past_end(board, i)
+							local entry: {any} = board[i] or rivet_past_end(board, i)
 							do
 								local _35 = Instance.new("TextLabel")
 								_35.Text = `{i}.  {entry.name}    {short(entry.made)}`
@@ -929,7 +929,7 @@ do
 			frame____.Parent = screengui
 		end
 		screengui.Parent = gui
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:481", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:481", function(input, typing: boolean)
 			if not typing and input.KeyCode == Enum.KeyCode.F then
 				remote_strike:FireServer()
 			end

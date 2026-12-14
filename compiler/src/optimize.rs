@@ -154,7 +154,7 @@ fn reachable(p: &Program) -> Vec<TExprId> {
 ///
 /// A fold that would give NaN or an infinity is left for run time, so the
 /// value's bits, and how it prints, stay exactly what Luau gives. Only `+ - *
-/// /` and minus are folded: Rust and Luau give the same bits for those.
+/// / //` and minus are folded: Rust and Luau give the same bits for those.
 fn fold_constants(p: &mut Program) {
     // The value of each `let`, which never changes.
     let mut let_value: Vec<Option<TExprId>> = vec![None; p.locals.len()];
@@ -204,6 +204,10 @@ fn fold(p: &mut Program, e: TExprId, let_value: &[Option<TExprId>], done: &mut [
                     BinOp::Sub => finite(x - y),
                     BinOp::Mul => finite(x * y),
                     BinOp::Div => finite(x / y),
+                    // Luau's `//` is `floor(a / b)`, bit for bit
+                    // (VM/src/lnumutils.h, luai_numidiv); by 0 it stops or
+                    // gives an infinity, which is left for run time.
+                    BinOp::FloorDiv if *y != 0.0 => finite((x / y).floor()),
                     _ => None,
                 },
                 (TExprKind::String(x), TExprKind::String(y)) if *op == BinOp::Join => {

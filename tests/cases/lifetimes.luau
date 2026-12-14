@@ -155,18 +155,18 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
-local function countdown(from)
+local function countdown(from: number)
 	for i = 0, from - 1 do
 		print(`{from - i}`)
 		task.wait(1)
 	end
 end
-local function round(number)
+local function round(number: number)
 	local arena = Instance.new("Folder")
 	arena.Name = `Round {number}`
 	arena.Parent = workspace
-	local frames = 0
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at lifetimes.rivet:12", function(dt)
+	local frames: number = 0
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at lifetimes.rivet:12", function(dt: number)
 		frames += 1
 	end, true)), arena)
 	rivet_until(task.delay(30, rivet_thread("`after` at lifetimes.rivet:15", function()

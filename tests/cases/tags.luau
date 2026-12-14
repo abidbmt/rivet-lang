@@ -217,7 +217,7 @@ local remote_hit = Instance.new("RemoteEvent")
 remote_hit.Name = "hit"
 remote_hit.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local function make(at)
+local function make(at: vector)
 	local part = Instance.new("Part")
 	part.Name = "Rock"
 	part.Position = at

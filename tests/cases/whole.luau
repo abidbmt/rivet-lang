@@ -11,22 +11,22 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
-local function share(pot, people)
+local function share(pot: number, people: number)
 	return pot // (if people == 0 then rivet_nonzero(0, "//") else people)
 end
-local function left(pot, people)
+local function left(pot: number, people: number)
 	return pot % (if people == 0 then rivet_nonzero(0, "%") else people)
 end
-local coins = 100
+local coins: number = 100
 coins //= 3
 print(coins)
-local most = math.max(coins, 40)
-local least = math.min(coins, 40, 50)
-local gap = math.abs(least - most)
-local kept = math.clamp(coins, 0, 20)
+local most: number = math.max(coins, 40)
+local least: number = math.min(coins, 40, 50)
+local gap: number = math.abs(least - most)
+local kept: number = math.clamp(coins, 0, 20)
 local _1 = math.round(7.5)
 if _1 * 0 ~= 0 then rivet_whole("math.round") end
-local near = _1
+local near: number = _1
 print(most + least + gap + kept + near)
 print(share(10, 3) + left(10, 3))
 local _2 = math.floor(7.5) + math.ceil(0.25)

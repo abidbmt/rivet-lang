@@ -364,7 +364,7 @@ end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_hit = rivet_remotes:WaitForChild("hit")
 local function count()
-	local n = 0
+	local n: number = 0
 	for _, _ in rivet_tagged("Rock", "BasePart") do
 		n += 1
 	end

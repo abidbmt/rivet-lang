@@ -896,7 +896,7 @@ end, {
 local function helpers()
 	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 end
-local function helper_name(helper)
+local function helper_name(helper: string)
 	if helper == "Apprentice" then
 		return "Apprentice"
 	elseif helper == "Waterwheel" then
@@ -907,7 +907,7 @@ local function helper_name(helper)
 		return "Steam engine"
 	end
 end
-local function gives(helper)
+local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -918,7 +918,7 @@ local function gives(helper)
 		return 180
 	end
 end
-local function first_price(helper)
+local function first_price(helper: string)
 	if helper == "Apprentice" then
 		return 15
 	elseif helper == "Waterwheel" then
@@ -929,40 +929,40 @@ local function first_price(helper)
 		return 7500
 	end
 end
-local function price(helper, owned)
-	local p = first_price(helper)
+local function price(helper: string, owned: number)
+	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer)
-	local p = 25
+local function hammer_price(hammer: number)
+	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop)
-	local sum = 0
-	local workshop_helpers = workshop.helpers
-	for _, helper in helpers() do
+local function rate(workshop: {any})
+	local sum: number = 0
+	local workshop_helpers: {any} = workshop.helpers
+	for _, helper: string in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
-local BRASS = Color3.fromRGB(214, 168, 72)
-local STONE = Color3.fromRGB(70, 74, 82)
-local PANEL = Color3.fromRGB(34, 30, 28)
-local GREEN = Color3.fromRGB(70, 160, 90)
-local GREY = Color3.fromRGB(90, 90, 96)
-local LIGHT = Color3.fromRGB(245, 236, 220)
-local total = 0
+local BRASS: Color3 = Color3.fromRGB(214, 168, 72)
+local STONE: Color3 = Color3.fromRGB(70, 74, 82)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
+local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
+local GREY: Color3 = Color3.fromRGB(90, 90, 96)
+local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local total: number = 0
 local function strike_for(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
@@ -984,14 +984,14 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	rivet_heard(player, "strike", "")
 	strike(player)
 end, true))
-local function hire(player, helper)
-	local workshop = Workshop.saves[player]
+local function hire(player, helper: string)
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local owned = workshop.helpers[helper] or 0
-	local cost_ = price(helper, owned)
-	local workshop_gears = workshop.gears
+	local owned: number = workshop.helpers[helper] or 0
+	local cost_: number = price(helper, owned)
+	local workshop_gears: number = workshop.gears
 	if workshop_gears < cost_ then
 		remote_tell:FireClient(player, `{helper_name(helper)}: {short(cost_)} gears, and you have {short(workshop_gears)}`)
 		return
@@ -1013,12 +1013,12 @@ remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", function(player,
 	hire(player, helper)
 end, true))
 local function sharpen(player)
-	local workshop = Workshop.saves[player]
+	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return
 	end
-	local cost_ = hammer_price(workshop.hammer)
-	local workshop_gears_ = workshop.gears
+	local cost_: number = hammer_price(workshop.hammer)
+	local workshop_gears_: number = workshop.gears
 	if workshop_gears_ < cost_ then
 		remote_tell:FireClient(player, `Sharpening: {short(cost_)} gears, and you have {short(workshop_gears_)}`)
 		return
@@ -1037,18 +1037,18 @@ remote_sharpen.OnServerEvent:Connect(rivet_thread("remote `sharpen`", function(p
 	sharpen(player)
 end, true))
 local function ranking()
-	local all = {}
+	local all: {any} = {}
 	for _, player in Players:GetPlayers() do
-		local workshop = Workshop.saves[player]
+		local workshop: {any} = Workshop.saves[player]
 		if workshop == nil then
 			continue
 		end
 		table.insert(all, {name = player.DisplayName, made = workshop.made})
 	end
 	for i = 2, #all do
-		local j = i
+		local j: number = i
 		while j > 1 and (all[j - 1] or rivet_past_end(all, j - 1)).made < (all[j] or rivet_past_end(all, j)).made do
-			local held = all[j] or rivet_past_end(all, j)
+			local held: {any} = all[j] or rivet_past_end(all, j)
 			local _1 = j
 			local _2 = all[j - 1] or rivet_past_end(all, j - 1)
 			if all[_1] == nil then rivet_past_end(all, _1) end
@@ -1059,8 +1059,8 @@ local function ranking()
 			j -= 1
 		end
 	end
-	local top = {}
-	for _, entry in all do
+	local top: {any} = {}
+	for _, entry: {any} in all do
 		if #top < 5 then
 			table.insert(top, entry)
 		end
@@ -1121,15 +1121,15 @@ do
 end
 part.Parent = workspace
 task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
-	local ticks = 0
+	local ticks: number = 0
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			local workshop = Workshop.saves[player]
+			local workshop: {any} = Workshop.saves[player]
 			if workshop == nil then
 				continue
 			end
-			local made = rate(workshop)
+			local made: number = rate(workshop)
 			workshop.gears += made
 			rivet_dirty(Workshop, workshop)
 			workshop.made += made
@@ -1146,14 +1146,14 @@ task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
 		end
 	end
 end))
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop)
-	local workshop_seen = workshop.seen
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop: {any})
+	local workshop_seen: number = workshop.seen
 	if workshop_seen > 0 then
-		local away = os.time() - workshop_seen
+		local away: number = os.time() - workshop_seen
 		if away > 28800 then
 			away = 28800
 		end
-		local earned = away * rate(workshop) // 2
+		local earned: number = away * rate(workshop) // 2
 		if earned > 0 then
 			workshop.gears += earned
 			rivet_dirty(Workshop, workshop)

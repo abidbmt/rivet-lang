@@ -140,7 +140,7 @@ message.Position = UDim2.new(0.5, -240, 1, -96)
 message.BackgroundTransparency = 0.4
 message.TextScaled = true
 message.Text = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
-local function say(text)
+local function say(text: string)
 	message.Text = text
 end
 remote_say.OnClientEvent:Connect(rivet_thread("remote `say`", say, true))
@@ -166,7 +166,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:383", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:383", function(input, typing: boolean)
 			if typing then
 				return
 			end

@@ -1013,7 +1013,7 @@ local total, wall, gate, rock, cart
 local function ores()
 	return {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
 end
-local function ore_name(ore)
+local function ore_name(ore: string)
 	if ore == "Stone" then
 		return "Stone"
 	elseif ore == "Copper" then
@@ -1028,7 +1028,7 @@ local function ore_name(ore)
 		return "Crystal"
 	end
 end
-local function worth(ore)
+local function worth(ore: string)
 	if ore == "Stone" then
 		return 1
 	elseif ore == "Copper" then
@@ -1043,7 +1043,7 @@ local function worth(ore)
 		return 80
 	end
 end
-local function toughness(ore)
+local function toughness(ore: string)
 	if ore == "Stone" then
 		return 3
 	elseif ore == "Copper" then
@@ -1058,7 +1058,7 @@ local function toughness(ore)
 		return 30
 	end
 end
-local function power(pick)
+local function power(pick: number)
 	if pick == 1 then
 		return 1
 	elseif pick == 2 then
@@ -1071,15 +1071,15 @@ local function power(pick)
 		return 8
 	end
 end
-local function pick_price(pick)
+local function pick_price(pick: number)
 	local _1 = math.round(40 * 3 ^ (pick - 1))
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return _1
 end
-local function bag_size(pick)
+local function bag_size(pick: number)
 	return 10 + pick * 10
 end
-local function chance(zone, ore)
+local function chance(zone: number, ore: string)
 	if zone == 1 then
 		if ore == "Stone" then
 			return 60
@@ -1110,12 +1110,12 @@ local function chance(zone, ore)
 		end
 	end
 end
-local function grow(zone, roll)
-	local function _2(o)
+local function grow(zone: number, roll: number)
+	local function _2(o: string)
 		return chance(zone, o)
 	end
-	local left = roll * total(ores(), _2)
-	for _, ore in ores() do
+	local left: number = roll * total(ores(), _2)
+	for _, ore: string in ores() do
 		left = left - chance(zone, ore)
 		if left < 0 then
 			return ore
@@ -1123,45 +1123,45 @@ local function grow(zone, roll)
 	end
 	return "Stone"
 end
-local function sale(bag, rate)
-	local coins = 0
-	for _, ore in ores() do
+local function sale(bag: {any}, rate: number)
+	local coins: number = 0
+	for _, ore: string in ores() do
 		coins = coins + (bag[ore] or 0) * worth(ore)
 	end
 	return coins * rate // 100
 end
-local function bag_count(bag)
-	local n = 0
-	for _, ore in ores() do
+local function bag_count(bag: {any})
+	local n: number = 0
+	for _, ore: string in ores() do
 		n = n + (bag[ore] or 0)
 	end
 	return n
 end
-local function toll(coins, left)
+local function toll(coins: number, left: number)
 	return math.max(0, math.min(25, coins, left))
 end
-local function title(mined)
+local function title(mined: number)
 	return if mined >= 1000 then "Deepwright" else if mined >= 300 then "Delver" else if mined >= 100 then "Prospector" else if mined >= 25 then "Miner" else "Digger"
 end
-function total(items, score)
-	local sum = 0
+function total(items: {any}, score)
+	local sum: number = 0
 	for _, item in items do
 		sum = sum + score(item)
 	end
 	return sum
 end
-local PANEL = Color3.fromRGB(28, 26, 32)
-local LIGHT = Color3.fromRGB(236, 230, 220)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(96, 98, 108)
-local DUST = Color3.fromRGB(150, 136, 118)
-local SLATE = Color3.fromRGB(74, 76, 86)
-local DEEP = Color3.fromRGB(52, 40, 70)
-local CLIFF = Color3.fromRGB(110, 96, 84)
-local IRON_GATE = Color3.fromRGB(120, 70, 50)
-local OPEN = Color3.fromRGB(120, 220, 140)
-local WOOD = Color3.fromRGB(110, 80, 54)
-local function ore_color(ore)
+local PANEL: Color3 = Color3.fromRGB(28, 26, 32)
+local LIGHT: Color3 = Color3.fromRGB(236, 230, 220)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(96, 98, 108)
+local DUST: Color3 = Color3.fromRGB(150, 136, 118)
+local SLATE: Color3 = Color3.fromRGB(74, 76, 86)
+local DEEP: Color3 = Color3.fromRGB(52, 40, 70)
+local CLIFF: Color3 = Color3.fromRGB(110, 96, 84)
+local IRON_GATE: Color3 = Color3.fromRGB(120, 70, 50)
+local OPEN: Color3 = Color3.fromRGB(120, 220, 140)
+local WOOD: Color3 = Color3.fromRGB(110, 80, 54)
+local function ore_color(ore: string)
 	if ore == "Stone" then
 		return Color3.fromRGB(140, 136, 130)
 	elseif ore == "Copper" then
@@ -1176,7 +1176,7 @@ local function ore_color(ore)
 		return Color3.fromRGB(150, 110, 255)
 	end
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function paint(rock_)
@@ -1191,7 +1191,7 @@ end, true))
 local function regrow(rock_)
 	paint(rock_)
 	rivet_until(task.delay(12, rivet_thread("`after` at quarry.rivet:39", function()
-		local ore = grow(rivet_Rock_zone(rock_), math.random())
+		local ore: string = grow(rivet_Rock_zone(rock_), math.random())
 		rock_:SetAttribute("ore", ore)
 		rock_:SetAttribute("hits", toughness(ore))
 		paint(rock_)
@@ -1249,7 +1249,7 @@ local function build_quarry()
 	wall(Vector3.new(-44, 0, 67), Vector3.new(4, 24, 90), quarry)
 	wall(Vector3.new(44, 0, 67), Vector3.new(4, 24, 90), quarry)
 	wall(Vector3.new(0, 0, 112), Vector3.new(92, 24, 4), quarry)
-	for _, z in {22, 70} do
+	for _, z: number in {22, 70} do
 		wall(Vector3.new(-25, 0, z), Vector3.new(38, 24, 4), quarry)
 		wall(Vector3.new(25, 0, z), Vector3.new(38, 24, 4), quarry)
 		wall(Vector3.new(0, 16, z), Vector3.new(12, 8, 4), quarry)
@@ -1268,7 +1268,7 @@ local function build_quarry()
 	cart(Vector3.new(-30, 0, 8), 100, quarry)
 	cart(Vector3.new(30, 0, 100), 150, quarry)
 end
-function wall(at, size, quarry)
+function wall(at: vector, size: vector, quarry)
 	do
 		local _6 = Instance.new("Part")
 		_6.Name = "Cliff"
@@ -1280,7 +1280,7 @@ function wall(at, size, quarry)
 		_6.Parent = quarry
 	end
 end
-function gate(at, label, cost, quarry)
+function gate(at: vector, label: string, cost: number, quarry)
 	local part = Instance.new("Part")
 	part.Name = label
 	part.Size = Vector3.new(12, 12, 2)
@@ -1291,9 +1291,9 @@ function gate(at, label, cost, quarry)
 	part.Parent = quarry
 	return rivet_tag(part, "Gate", "label", label, "cost", cost)
 end
-function rock(at, zone, behind, quarry)
-	local spot = at + Vector3.new(math.random(-4, 4), 2, math.random(-4, 4))
-	local size = 3.5 + zone * 0.8
+function rock(at: vector, zone: number, behind, quarry)
+	local spot: vector = at + Vector3.new(math.random(-4, 4), 2, math.random(-4, 4))
+	local size: number = 3.5 + zone * 0.8
 	local part = Instance.new("Part")
 	part.Name = "Rock"
 	part.Shape = Enum.PartType.Ball
@@ -1301,10 +1301,10 @@ function rock(at, zone, behind, quarry)
 	part.CFrame = CFrame.new(spot)
 	part.Anchored = true
 	part.Parent = quarry
-	local ore = grow(zone, math.random())
+	local ore: string = grow(zone, math.random())
 	rivet_tag(part, "Rock", "ore", ore, "hits", toughness(ore), "zone", zone, "behind", behind)
 end
-function cart(at, rate, quarry)
+function cart(at: vector, rate: number, quarry)
 	local part = Instance.new("Part")
 	part.Name = "Cart"
 	part.Size = Vector3.new(6, 4, 4)
@@ -1316,17 +1316,17 @@ function cart(at, rate, quarry)
 	rivet_tag(part, "Cart", "rate", rate)
 end
 local function buy_pick(player)
-	local miner = Miner.saves[player]
+	local miner: {any} = Miner.saves[player]
 	if miner == nil then
 		return
 	end
-	local miner_pick = miner.pick
+	local miner_pick: number = miner.pick
 	if miner_pick >= 5 then
 		remote_tell:FireClient(player, "Your pick is the best in the quarry")
 		return
 	end
-	local price = pick_price(miner_pick)
-	local miner_coins = miner.coins
+	local price: number = pick_price(miner_pick)
+	local miner_coins: number = miner.coins
 	if miner_coins < price then
 		remote_tell:FireClient(player, `The next pick costs {price} coins`)
 		return
@@ -1345,7 +1345,7 @@ remote_buy_pick.OnServerEvent:Connect(rivet_thread("remote `buy_pick`", function
 	rivet_heard(player, "buy_pick", "")
 	buy_pick(player)
 end, true))
-Miner.loaded:Connect(rivet_thread("`on` at miner.rivet:42", function(player, miner)
+Miner.loaded:Connect(rivet_thread("`on` at miner.rivet:42", function(player, miner: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1387,7 +1387,7 @@ local function near(player, part)
 	return vector.magnitude(root.Position - part.Position) <= 14 + vector.magnitude(part.Size) / 2
 end
 local function strike(player, rock_)
-	local miner = Miner.saves[player]
+	local miner: {any} = Miner.saves[player]
 	if miner == nil then
 		return
 	end
@@ -1403,8 +1403,8 @@ local function strike(player, rock_)
 		remote_tell:FireClient(player, `That rock is past the {rivet_Gate_label(gate_)}`)
 		return
 	end
-	local miner_bag = miner.bag
-	local miner_pick_ = miner.pick
+	local miner_bag: {any} = miner.bag
+	local miner_pick_: number = miner.pick
 	if bag_count(miner_bag) >= bag_size(miner_pick_) then
 		remote_tell:FireClient(player, "Your bag is full: sell your ore at a cart")
 		return
@@ -1432,7 +1432,7 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	strike(player, rock_)
 end, true))
 local function pay(player, gate_)
-	local miner = Miner.saves[player]
+	local miner: {any} = Miner.saves[player]
 	if miner == nil then
 		return
 	end
@@ -1443,8 +1443,8 @@ local function pay(player, gate_)
 		remote_tell:FireClient(player, "Walk up to the gate to pay toward it")
 		return
 	end
-	local miner_coins_ = miner.coins
-	local give = toll(miner_coins_, rivet_Gate_cost(gate_) - rivet_Gate_paid(gate_))
+	local miner_coins_: number = miner.coins
+	local give: number = toll(miner_coins_, rivet_Gate_cost(gate_) - rivet_Gate_paid(gate_))
 	if give == 0 then
 		remote_tell:FireClient(player, "You have no coins: sell your ore at a cart")
 		return
@@ -1469,7 +1469,7 @@ remote_pay.OnServerEvent:Connect(rivet_thread("remote `pay`", function(player, g
 	pay(player, gate_)
 end, true))
 local function sell(player, cart_)
-	local miner = Miner.saves[player]
+	local miner: {any} = Miner.saves[player]
 	if miner == nil then
 		return
 	end
@@ -1477,13 +1477,13 @@ local function sell(player, cart_)
 		remote_tell:FireClient(player, "Walk up to the cart to sell")
 		return
 	end
-	local miner_bag_ = miner.bag
-	local count = bag_count(miner_bag_)
+	local miner_bag_: {any} = miner.bag
+	local count: number = bag_count(miner_bag_)
 	if count == 0 then
 		remote_tell:FireClient(player, "Your bag is empty: click a rock to mine it")
 		return
 	end
-	local coins = sale(miner_bag_, rivet_Cart_rate(cart_))
+	local coins: number = sale(miner_bag_, rivet_Cart_rate(cart_))
 	miner.coins += coins
 	rivet_show(rivet_shows[4])
 	rivet_dirty(Miner, miner)

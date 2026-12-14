@@ -129,11 +129,11 @@ do
 		end
 	end
 end
-local phase = "Lobby"
-local seconds_left = 0
-local heard = {}
-local last_hit = -100
-local function start_round(length)
+local phase: string = "Lobby"
+local seconds_left: number = 0
+local heard: {any} = {}
+local last_hit: number = -100
+local function start_round(length: number)
 	phase = "Playing"
 	seconds_left = length
 	task.spawn(rivet_thread("`spawn` at test-waits.rivet:14", function()
@@ -151,14 +151,14 @@ local function ring_later()
 	table.insert(heard, "now")
 end
 local function can_hit()
-	local now = os.clock()
+	local now: number = os.clock()
 	if now - last_hit < 1 then
 		return false
 	end
 	last_hit = now
 	return true
 end
-local function countdown(from)
+local function countdown(from: number)
 	for i = 1, from do
 		task.wait(1)
 		table.insert(heard, `{from - i}`)

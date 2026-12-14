@@ -499,7 +499,7 @@ end, {
 local function fishes()
 	return {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}
 end
-local function fish_name(fish)
+local function fish_name(fish: string)
 	if fish == "Sardine" then
 		return "Sardine"
 	elseif fish == "Mackerel" then
@@ -516,24 +516,24 @@ local function fish_name(fish)
 		return "Moonfish"
 	end
 end
-local function bucket_size(rod)
+local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
-local function rod_price(rod)
-	local p = 60
+local function rod_price(rod: number)
+	local p: number = 60
 	for _ = 3, rod do
 		p = p * 5 // 2
 	end
 	return p
 end
-local function title(caught)
+local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
-local function best(items, score)
+local function best(items: {any}, score)
 	local top = nil
-	local high = 0
+	local high: number = 0
 	for _, item in items do
-		local s = score(item)
+		local s: number = score(item)
 		if top == nil or s > high then
 			top = item
 			high = s
@@ -541,8 +541,8 @@ local function best(items, score)
 	end
 	return top
 end
-local function count(items, keep)
-	local n = 0
+local function count(items: {any}, keep)
+	local n: number = 0
 	for _, item in items do
 		if keep(item) then
 			n += 1
@@ -550,13 +550,13 @@ local function count(items, keep)
 	end
 	return n
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(5, rivet_thread("`after` at angler.rivet:20", function()
 		if notes == this_note then
 			note = ""
@@ -565,11 +565,11 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local PANEL = Color3.fromRGB(22, 30, 42)
-local LIGHT = Color3.fromRGB(238, 234, 222)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(96, 100, 112)
-local function fish_color(fish)
+local PANEL: Color3 = Color3.fromRGB(22, 30, 42)
+local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(96, 100, 112)
+local function fish_color(fish: string)
 	if fish == "Sardine" then
 		return Color3.fromRGB(170, 190, 210)
 	elseif fish == "Mackerel" then
@@ -586,31 +586,31 @@ local function fish_color(fish)
 		return Color3.fromRGB(250, 240, 160)
 	end
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function heaviest()
-	local function _1(c)
+	local function _1(c: {any})
 		return c.weight
 	end
-	local top = best(Angler.record.bucket, _1)
+	local top: {any} = best(Angler.record.bucket, _1)
 	if top == nil then
 		return "nothing yet"
 	end
 	return `{top.weight} kg {fish_name(top.fish)}`
 end
 local function record()
-	local r = Angler.record.record
+	local r: {any} = Angler.record.record
 	if r == nil then
 		return "none yet"
 	end
 	return `{r.weight} kg {fish_name(r.fish)}`
 end
-local function journal_text(fish)
-	local seen = Angler.record.caught[fish] or 0
+local function journal_text(fish: string)
+	local seen: number = Angler.record.caught[fish] or 0
 	return if seen > 0 then `{fish_name(fish)}   {seen}` else "???"
 end
-local function journal_row(fish, i)
+local function journal_row(fish: string, i: number)
 	local _2 = Instance.new("TextLabel")
 	local function _3()
 		return journal_text(fish)
@@ -628,11 +628,11 @@ local function journal_row(fish, i)
 	return _2
 end
 local function rod_text()
-	local rod = Angler.record.rod
+	local rod: number = Angler.record.rod
 	return if rod >= 5 then "Best rod" else `Better rod: {rod_price(rod + 1)}`
 end
 local function rod_ready()
-	local rod = Angler.record.rod
+	local rod: number = Angler.record.rod
 	return rod < 5 and Angler.record.coins >= rod_price(rod + 1)
 end
 do
@@ -706,7 +706,7 @@ do
 				do
 					local _12 = Instance.new("TextLabel")
 					local function _13()
-						local function _14(f)
+						local function _14(f: string)
 							return (Angler.record.caught[f] or 0) > 0
 						end
 						return `Journal: {count(fishes(), _14)} of {#fishes()}`
@@ -807,7 +807,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:135", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:135", function(input, typing: boolean)
 			if typing then
 				return
 			end

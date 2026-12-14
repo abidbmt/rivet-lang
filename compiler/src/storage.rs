@@ -76,6 +76,30 @@ impl Storage {
         out
     }
 
+    /// Whether a column holds `false` where its optional field is `nil`. A
+    /// column with `nil` in it has holes, and Luau keeps a table that is
+    /// mostly holes in its hash part, not its array: the swarm's `burning`
+    /// column made every read of it three times slower (decisions.md,
+    /// 2026-12-14). Not for a field that can hold `false` itself.
+    pub fn nil_as_false(&self, p: &Program, s: StructId, key: &str) -> bool {
+        p.structs[s as usize]
+            .fields
+            .iter()
+            .find(|(n, _, _)| n == key)
+            .is_some_and(|(_, t, _)| match p.types.get(*t) {
+                Ty::Optional(inner) => !matches!(
+                    p.types.get(*inner),
+                    Ty::Bool
+                        | Ty::Any
+                        | Ty::Param(_)
+                        | Ty::Error
+                        | Ty::Optional(_)
+                        | Ty::Result(..)
+                ),
+                _ => false,
+            })
+    }
+
     /// The column whose length is the list's: the first field that is
     /// never nil.
     pub fn length_key(&self, p: &Program, s: StructId) -> String {

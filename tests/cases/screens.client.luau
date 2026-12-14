@@ -581,10 +581,10 @@ end, {
 	{"coins", "int", nil},
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_shows[6])
-local GOLD = Color3.fromRGB(240, 200, 60)
-local tab = "Shop"
-local board = {}
-local function show_board(entries)
+local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
+local tab: string = "Shop"
+local board: {any} = {}
+local function show_board(entries: {any})
 	board = entries
 	rivet_show(rivet_shows[5])
 end
@@ -592,7 +592,7 @@ remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show
 local function coins_text()
 	return `{Progress.record.coins} coins`
 end
-local function row(entry)
+local function row(entry: {any})
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 30)
 	do
@@ -660,7 +660,7 @@ do
 					_8.Parent = frame_
 				end
 				local function _9()
-					for _, entry in board do
+					for _, entry: {any} in board do
 						rivet_row(entry, function()
 							row(entry).Parent = frame_
 						end)

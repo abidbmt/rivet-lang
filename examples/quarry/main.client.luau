@@ -634,7 +634,7 @@ end, {
 local function ores()
 	return {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
 end
-local function ore_name(ore)
+local function ore_name(ore: string)
 	if ore == "Stone" then
 		return "Stone"
 	elseif ore == "Copper" then
@@ -649,7 +649,7 @@ local function ore_name(ore)
 		return "Crystal"
 	end
 end
-local function toughness(ore)
+local function toughness(ore: string)
 	if ore == "Stone" then
 		return 3
 	elseif ore == "Copper" then
@@ -664,7 +664,7 @@ local function toughness(ore)
 		return 30
 	end
 end
-local function power(pick)
+local function power(pick: number)
 	if pick == 1 then
 		return 1
 	elseif pick == 2 then
@@ -677,30 +677,30 @@ local function power(pick)
 		return 8
 	end
 end
-local function pick_price(pick)
+local function pick_price(pick: number)
 	local _1 = math.round(40 * 3 ^ (pick - 1))
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return _1
 end
-local function bag_size(pick)
+local function bag_size(pick: number)
 	return 10 + pick * 10
 end
-local function bag_count(bag)
-	local n = 0
-	for _, ore in ores() do
+local function bag_count(bag: {any})
+	local n: number = 0
+	for _, ore: string in ores() do
 		n = n + (bag[ore] or 0)
 	end
 	return n
 end
-local function title(mined)
+local function title(mined: number)
 	return if mined >= 1000 then "Deepwright" else if mined >= 300 then "Delver" else if mined >= 100 then "Prospector" else if mined >= 25 then "Miner" else "Digger"
 end
-local PANEL = Color3.fromRGB(28, 26, 32)
-local LIGHT = Color3.fromRGB(236, 230, 220)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(96, 98, 108)
-local OPEN = Color3.fromRGB(120, 220, 140)
-local function ore_color(ore)
+local PANEL: Color3 = Color3.fromRGB(28, 26, 32)
+local LIGHT: Color3 = Color3.fromRGB(236, 230, 220)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(96, 98, 108)
+local OPEN: Color3 = Color3.fromRGB(120, 220, 140)
+local function ore_color(ore: string)
 	if ore == "Stone" then
 		return Color3.fromRGB(140, 136, 130)
 	elseif ore == "Copper" then
@@ -715,7 +715,7 @@ local function ore_color(ore)
 		return Color3.fromRGB(150, 110, 255)
 	end
 end
-local function short(n)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function shut_by(rock_)
@@ -725,13 +725,13 @@ local function shut_by(rock_)
 	end
 	return if rivet_Gate_paid(gate_) < rivet_Gate_cost(gate_) then gate_ else nil
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at miner.rivet:18", function()
 		if notes == this_note then
 			note = ""
@@ -740,8 +740,8 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local news = ""
-local function opened(who, label)
+local news: string = ""
+local function opened(who: string, label: string)
 	news = `{who} opened the {label}`
 	rivet_show(rivet_shows[2])
 	task.delay(6, rivet_thread("`after` at digging.rivet:86", function()
@@ -766,11 +766,11 @@ local function gate_text(gate_)
 	return if rivet_Gate_paid(gate_) >= rivet_Gate_cost(gate_) then `{rivet_Gate_label(gate_)}: open` else `{rivet_Gate_label(gate_)}: {rivet_Gate_paid(gate_)} of {rivet_Gate_cost(gate_)} coins`
 end
 local function pick_text()
-	local pick = Miner.record.pick
+	local pick: number = Miner.record.pick
 	return if pick >= 5 then "Best pick" else `Better pick: {pick_price(pick)}`
 end
 local function pick_ready()
-	local pick = Miner.record.pick
+	local pick: number = Miner.record.pick
 	return pick < 5 and Miner.record.coins >= pick_price(pick)
 end
 do
@@ -978,7 +978,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:124", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:124", function(input, typing: boolean)
 			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end
