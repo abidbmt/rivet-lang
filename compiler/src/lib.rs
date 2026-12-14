@@ -17,6 +17,7 @@ pub mod linemap;
 pub mod luau;
 pub mod optimize;
 pub mod place;
+pub mod profile;
 pub mod project;
 pub mod roblox;
 pub mod runtime;

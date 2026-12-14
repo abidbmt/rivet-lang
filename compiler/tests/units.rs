@@ -300,3 +300,77 @@ fn a_broken_archive_says_what_is_wrong() {
     }
     assert!(archive::read(b"PK\x03\x04 cut off").is_err());
 }
+
+/// `rivet profile` names game 2's handler, its step and its remote in Rivet,
+/// from a Script Profiler export in the form Roblox's docs give
+/// (create.roblox.com, studio/optimization/scriptprofiler, read 2026-12-14),
+/// and from a `luau --profile` dump.
+#[test]
+fn a_profile_names_rivet_handlers_and_functions() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/wave-defense");
+    let file = rivet::project::load(&root).unwrap();
+    let sides = rivet::compile_sides(&file, Level::O1).unwrap();
+    let server = &sides.server;
+    let at = |name: &str| {
+        server
+            .functions
+            .iter()
+            .find(|(_, n)| n.starts_with(name))
+            .unwrap_or_else(|| panic!("no {name} in {:?}", server.functions))
+            .0
+    };
+    let (beat, step, build) = (
+        at("the `on` at main.rivet:356"),
+        at("step"),
+        at("the remote `build`"),
+    );
+    let src = "ServerScriptService.Rivet.main";
+    // Heartbeat → the handler (10 ms, 2 by itself) → step (8 ms); and the
+    // remote, 1 ms; 1 ms of another script.
+    let json = format!(
+        r#"{{"Version":2,"SessionStartTime":1,"SessionEndTime":2,
+        "Categories":[{{"Name":"Heartbeat","NodeId":1}}],
+        "Nodes":[
+          {{"TotalDuration":12000,"FunctionIds":[1,3,4],"NodeIds":[2,4,5]}},
+          {{"TotalDuration":10000,"FunctionIds":[2],"NodeIds":[3]}},
+          {{"TotalDuration":8000}},
+          {{"TotalDuration":1000}},
+          {{"TotalDuration":1000}}
+        ],
+        "Functions":[
+          {{"Source":"{src}","Line":{beat},"TotalDuration":10000}},
+          {{"Source":"{src}","Name":"step","Line":{step},"TotalDuration":8000}},
+          {{"Source":"{src}","Line":{build},"TotalDuration":1000}},
+          {{"Source":"Workspace.Other","Name":"spin","Line":3,"TotalDuration":1000}}
+        ]}}"#
+    );
+    let modules = [rivet::profile::Module {
+        luau: server,
+        ends: &[".Rivet.main"],
+    }];
+    let report = rivet::profile::report(&rivet::profile::read(&json).unwrap(), &modules);
+    assert_eq!(
+        report,
+        "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
+         83.3%  16.7%  the `on` at main.rivet:356\n \
+         66.7%  66.7%  step, main.rivet:182\n  \
+         8.3%   8.3%  the remote `build`\n         \
+         8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
+    );
+    let dump = format!(
+        "800 x/main.luau,step,{step};x/main.luau,,{beat};x/main.luau,,1\n200 x/main.luau,,{beat};x/main.luau,,1\n"
+    );
+    let modules = [rivet::profile::Module {
+        luau: server,
+        ends: &["main.luau"],
+    }];
+    let report = rivet::profile::report(&rivet::profile::read(&dump).unwrap(), &modules);
+    assert!(
+        report.contains(" 80.0%  80.0%  step, main.rivet:182\n"),
+        "{report}"
+    );
+    assert!(
+        report.contains("100.0%  20.0%  the `on` at main.rivet:356\n"),
+        "{report}"
+    );
+}
