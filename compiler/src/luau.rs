@@ -7117,8 +7117,19 @@ impl Writer<'_> {
 }
 
 /// The test `as?` makes of `v`: a Roblox class, or with `type:`, what Luau
-/// value an `any` holds. The second value says it is more than one term.
+/// value an `any` holds, with `any:` an Instance of a class, and with
+/// `data:` a Roblox data type. The second value says it is more than one
+/// term.
 fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
+    if let Some(c) = class.strip_prefix("any:") {
+        return (
+            format!("typeof({v}) == \"Instance\" and {v}:IsA(\"{c}\")"),
+            true,
+        );
+    }
+    if let Some(d) = class.strip_prefix("data:") {
+        return (format!("typeof({v}) == \"{d}\""), true);
+    }
     match class.strip_prefix("type:") {
         Some("int") => (format!("type({v}) == \"number\" and {v} % 1 == 0"), true),
         Some(luau) => match luau.strip_prefix("enum:") {
@@ -7136,6 +7147,12 @@ fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
 /// The test that `v` is not what `as?` asks for, with the `nil` it leaves
 /// alone: `class_test`'s other side.
 fn class_test_fails(v: &str, class: &str, optional: bool) -> String {
+    if let Some(c) = class.strip_prefix("any:") {
+        return format!("not (typeof({v}) == \"Instance\" and {v}:IsA(\"{c}\"))");
+    }
+    if let Some(d) = class.strip_prefix("data:") {
+        return format!("typeof({v}) ~= \"{d}\"");
+    }
     match class.strip_prefix("type:") {
         Some("int") => format!("not (type({v}) == \"number\" and {v} % 1 == 0)"),
         Some(luau) => match luau.strip_prefix("enum:") {

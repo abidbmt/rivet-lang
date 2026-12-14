@@ -1,1 +1,1 @@
-let p = workspace.GetAttribute("x") as? Vector3
+let p = workspace.GetAttribute("x") as? [int]

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 
 do
-	local map, files, shift = "1 0 253 20 254 21 260 22 261 23 262 25 265 26 268 29 281 30 284 33 285 34 291 35 292 34 294 38 295 39 297 41 298 42 299 43 304 0", {"children.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 252 20 253 21 259 22 260 23 261 25 264 26 267 29 280 30 283 33 284 34 290 35 291 34 293 38 294 39 296 41 297 42 298 43 303 0", {"children.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -248,7 +248,6 @@ end
 local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
 local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
 local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
 local function open(found)
 	local chest = rivet_as_kids(found, rivet_kids_Chest)
@@ -282,7 +281,7 @@ local function open(found)
 end
 
 local function near(player, at: vector)
-	local body = rivet_as_kids(rivet_as_kids(player.Character, rivet_kids_Character, false), rivet_kids_Body, false)
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
 
 	if body == nil then
 		return false
