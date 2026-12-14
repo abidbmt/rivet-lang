@@ -44,6 +44,9 @@ pub enum Ty {
     Enum(u32),
     /// A Roblox event, with the types its handlers are given.
     Signal(Vec<TypeId>),
+    /// `Result[T, E]`: a value, or what went wrong. In Luau an `Ok` is its
+    /// value itself and an `Err` a table `{rivet_err, e}`.
+    Result(TypeId, TypeId),
 }
 
 pub struct Types {
@@ -143,12 +146,20 @@ impl Types {
             (_, Ty::Optional(b)) => self.fits(from, *b),
             (Ty::Class(a), Ty::Class(b)) => api().is_a(*a as usize, *b as usize),
             (Ty::List(a), Ty::List(b)) => a == b,
+            (Ty::Result(a, e), Ty::Result(b, f)) => self.fits(*a, *b) && self.fits(*e, *f),
             _ => false,
         }
     }
 
     /// The type both branches of an `if` or a `??` fit, if there is one.
     pub fn join(&mut self, a: TypeId, b: TypeId) -> Option<TypeId> {
+        if let (Ty::Result(t, e), Ty::Result(u, f)) = (self.get(a).clone(), self.get(b).clone())
+            && !(self.fits(a, b) || self.fits(b, a))
+        {
+            let ok = self.join(t, u)?;
+            let err = self.join(e, f)?;
+            return Some(self.add(Ty::Result(ok, err)));
+        }
         if self.fits(a, b) && !matches!(self.get(b), Ty::Error | Ty::Never) {
             Some(b)
         } else if self.fits(b, a) {
@@ -201,6 +212,7 @@ impl Types {
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
+            Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
             Ty::Signal(ps) => format!(
                 "an event giving ({})",
                 ps.iter()

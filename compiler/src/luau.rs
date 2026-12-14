@@ -418,6 +418,13 @@ fn write_with(
     if past_end {
         w.lines(crate::runtime::PAST_END);
     }
+    let results = used.iter().any(|&e| {
+        matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
+            || matches!(program.expr(e).kind, TExprKind::TryCall(_))
+    });
+    if results {
+        w.lines(crate::runtime::RESULT);
+    }
     // What this side's properties and blocks follow, and the saved structs a
     // client reads as `.mine`.
     let mut followed: HashSet<u32> = HashSet::new();
@@ -1688,7 +1695,7 @@ impl Writer<'_> {
                 then,
                 els,
             } => {
-                bind.is_some()
+                (bind.is_some() && !self.held_local(*cond))
                     || self.needs_stmts(*cond)
                     || !self.simple_branch(then)
                     || !els.as_ref().is_some_and(|b| self.simple_branch(b))
@@ -1700,6 +1707,7 @@ impl Writer<'_> {
                     || self.needs_stmts(*l)
                     || self.needs_stmts(*i)
             }
+            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
             TExprKind::Coalesce(..) if self.or_form(e) => false,
             TExprKind::Coalesce(a, b) => {
                 !self.stable(*a)
@@ -1782,6 +1790,12 @@ impl Writer<'_> {
             && !self.needs_stmts(*a)
             && !self.needs_stmts(*b)
             && self.p.expr(*b).ty != NEVER
+    }
+
+    /// A local that never changes, which `if let` can read in place of its
+    /// own name.
+    fn held_local(&self, e: TExprId) -> bool {
+        matches!(self.p.expr(e).kind, TExprKind::Local(l) if !self.p.locals[l as usize].mutable)
     }
 
     /// An expression whose value statements written before it cannot change,
@@ -2245,6 +2259,21 @@ impl Writer<'_> {
         let x = self.p.expr(value);
         match &x.kind {
             TExprKind::NewInstance(class, props) => self.new_instance(&lhs, name, class, props),
+            TExprKind::TryCall(c) => {
+                let c = *c;
+                self.try_call(c, &lhs, name);
+            }
+            TExprKind::OrElse(a, b) => {
+                let (a, b) = (*a, *b);
+                self.or_else(&lhs, name, a, b);
+            }
+            TExprKind::Try(v) => {
+                let v = *v;
+                let rty = self.p.expr(v).ty;
+                self.bind(name, v, declare);
+                let test = self.is_err(name, rty);
+                self.line(&format!("if {test} then return {name} end"));
+            }
             TExprKind::Coalesce(a, b) if !self.or_form(value) => {
                 let b = *b;
                 self.bind(name, *a, declare);
@@ -2453,6 +2482,9 @@ impl Writer<'_> {
                 self.indent -= 1;
                 self.line("end");
             }
+            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => {
+                self.value(e);
+            }
             TExprKind::Remove(m, k) => {
                 let vs = self.values(&[*m, *k]);
                 self.line(&format!("{}[{}] = nil", vs[0].text, vs[1].text));
@@ -2470,17 +2502,28 @@ impl Writer<'_> {
                 let (op, args) = (*op, args.clone());
                 let at = self.place_of(x.span);
                 let what = self.source_of(x.span);
-                let shows: Vec<&str> = args
+                let shows: Vec<String> = args
                     .iter()
                     .map(|&a| self.shows_as(self.p.expr(a).ty))
                     .collect();
-                let (a, b) = (shows[0], shows[1]);
+                let (a, b) = (&shows[0], &shows[1]);
+                let results = self.is_result(args[0]) || self.is_result(args[1]);
                 let vs = self.values(&args);
                 let (l, r) = (self.temp(), self.temp());
                 self.line(&format!("local {l}, {r} = {}, {}", vs[0].text, vs[1].text));
-                let (sym, _) = op_info(op);
+                let test = if results {
+                    let eq = format!("rivet_result_eq({l}, {r})");
+                    if op == BinOp::Eq {
+                        eq
+                    } else {
+                        format!("not {eq}")
+                    }
+                } else {
+                    let (sym, _) = op_info(op);
+                    format!("{l} {sym} {r}")
+                };
                 self.line(&format!(
-                    "if not ({l} {sym} {r}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
+                    "if not ({test}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
                 ));
             }
             TExprKind::Call(..)
@@ -2529,14 +2572,106 @@ impl Writer<'_> {
     /// How a failed `expect` shows a value of this type: `e` for a case,
     /// `.Blue`; `s` for a string, in quotes; `v` for a Vector3; else as Luau
     /// prints it.
-    fn shows_as(&self, ty: crate::types::TypeId) -> &'static str {
+    /// A Result is `R`, then how its `Ok` and its `Err` show, apart by `|`;
+    /// `u` is the nothing an `Ok()` holds.
+    fn shows_as(&self, ty: crate::types::TypeId) -> String {
         match self.p.types.get(ty) {
-            Ty::OwnEnum(_) => "e",
-            Ty::String => "s",
-            Ty::Data(_) => "v",
+            Ty::OwnEnum(_) => "e".into(),
+            Ty::String => "s".into(),
+            Ty::Data(_) => "v".into(),
+            Ty::Unit => "u".into(),
             Ty::Optional(t) => self.shows_as(*t),
-            _ => "",
+            Ty::Result(t, e) => format!("R{}|{}", self.shows_as(*t), self.shows_as(*e)),
+            _ => String::new(),
         }
+    }
+
+    fn is_result(&self, e: TExprId) -> bool {
+        matches!(self.p.types.get(self.p.expr(e).ty), Ty::Result(..))
+    }
+
+    /// Whether a value of this type can be a Luau table, so that an `Err`
+    /// is told from it by its mark and not by its type alone.
+    fn table_like(&self, ty: crate::types::TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Optional(t) => self.table_like(*t),
+            Ty::OwnEnum(e) => self.p.enums[*e as usize].has_data(),
+            Ty::Struct(_) | Ty::List(_) | Ty::Map(..) | Ty::Tuple(_) | Ty::Any | Ty::Error => true,
+            Ty::Result(t, _) => self.table_like(*t),
+            _ => false,
+        }
+    }
+
+    /// The test that a held Result is an `Err`, as Luau text that an `and`
+    /// can hold.
+    fn is_err(&self, v: &str, rty: crate::types::TypeId) -> String {
+        let ok = match self.p.types.get(rty) {
+            Ty::Result(t, _) => *t,
+            _ => rty,
+        };
+        if self.table_like(ok) {
+            format!("type({v}) == \"table\" and {v}[1] == rivet_err")
+        } else {
+            format!("type({v}) == \"table\"")
+        }
+    }
+
+    /// `try` before a Roblox call: the call in `pcall`, its value into
+    /// `name` (declared by `lhs`), and back with `Err(message)` when Roblox
+    /// stops it.
+    fn try_call(&mut self, mut c: TExprId, lhs: &str, name: &str) {
+        while let TExprKind::Await(i) = self.p.expr(c).kind {
+            c = i;
+        }
+        let (f, args) = match &self.p.expr(c).kind {
+            TExprKind::Method(o, m, args) => {
+                let (o, m, args) = (*o, m.clone(), args.clone());
+                let ov = self.value(o);
+                let ov = if args.iter().any(|&a| self.needs_stmts(a)) || !self.stable(o) {
+                    let t = self.temp();
+                    self.line(&format!("local {t} = {}", ov.text));
+                    t
+                } else {
+                    ov.at(P_ATOM)
+                };
+                let vs = self.values(&args);
+                let mut all = vec![ov.clone()];
+                all.extend(vs.into_iter().map(|v| v.text));
+                (format!("{ov}.{m}"), all)
+            }
+            TExprKind::Static(path, args) => {
+                let (path, args) = (path.clone(), args.clone());
+                let vs = self.values(&args);
+                (path, vs.into_iter().map(|v| v.text).collect())
+            }
+            _ => unreachable!("the checker lets `try` before a Roblox call only"),
+        };
+        let ok = self.temp();
+        let mut call = vec![f];
+        call.extend(args);
+        let names = if lhs.starts_with("local ") {
+            format!("local {ok}, {name}")
+        } else {
+            self.line(&format!("local {ok}"));
+            format!("{ok}, {name}")
+        };
+        self.line(&format!("{names} = pcall({})", call.join(", ")));
+        self.line(&format!(
+            "if not {ok} then return {{rivet_err, tostring({name})}} end"
+        ));
+    }
+
+    /// `result ?? b` into `name`, declared by `lhs`: the `Ok`'s value, or `b`.
+    fn or_else(&mut self, lhs: &str, name: &str, a: TExprId, b: TExprId) {
+        let rty = self.p.expr(a).ty;
+        let v = self.value(a);
+        self.line(&format!("{lhs} = {}", v.text));
+        let test = self.is_err(name, rty);
+        self.line(&format!("if {test} then"));
+        self.indent += 1;
+        self.tail(b, &Tail::Assign(name.to_string()));
+        self.indent -= 1;
+        self.line("end");
     }
 
     /// `return`, `break` or `continue`. Luau wants each last in its block,
@@ -2645,7 +2780,12 @@ impl Writer<'_> {
             }
             _ => None,
         };
-        let (sv, tag, reads) = if let Some((o, f, slots)) = flat {
+        let result = matches!(self.p.types.get(sty), Ty::Result(..)).then_some(sty);
+        let (sv, tag, reads) = if result.is_some() {
+            let v = self.value(scrutinee);
+            let sv = self.held(scrutinee, v);
+            (sv.clone(), sv, Vec::new())
+        } else if let Some((o, f, slots)) = flat {
             let v = self.value(o);
             let ov = self.held(o, v);
             let t = self.temp();
@@ -2675,13 +2815,24 @@ impl Writer<'_> {
         };
         // An unguarded last arm takes what is left, since the checker found
         // every case handled.
-        let total = matches!(self.p.types.get(sty), Ty::OwnEnum(_) | Ty::Bool);
+        let total = matches!(
+            self.p.types.get(sty),
+            Ty::OwnEnum(_) | Ty::Bool | Ty::Result(..)
+        );
         // Each `if` chain still open, and whether it sits in an `else` of the
         // one before.
         let mut levels: Vec<bool> = Vec::new();
         let mut chain = false;
         let n = arms.len();
         for (i, arm) in arms.iter().enumerate() {
+            // A Result's `Ok` is the value itself, and its `Err` holds the
+            // error second.
+            let reads = match (result, arm.pats.as_slice()) {
+                (Some(_), [Pattern::Case(0, _)]) => vec![sv.clone()],
+                (Some(_), [Pattern::Case(_, _)]) => vec![format!("{sv}[2]")],
+                _ => reads.clone(),
+            };
+            let reads = &reads;
             let any = arm.pats.iter().any(|p| matches!(p, Pattern::Any));
             if arm.guard.is_none() && (any || (i + 1 == n && total)) {
                 if chain {
@@ -2691,14 +2842,14 @@ impl Writer<'_> {
                     levels.push(false);
                 }
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
                 break;
             }
-            let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en));
+            let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en, result));
             let simple = arm.guard.is_none_or(|g| !self.needs_stmts(g));
             if simple {
-                let g = arm.guard.map(|g| self.guard_text(arm, g, &reads));
+                let g = arm.guard.map(|g| self.guard_text(arm, g, reads));
                 let cond = match (pat, g) {
                     (Some(p), Some(g)) => format!("{} and {}", p.at(P_AND), g.at(P_AND + 1)),
                     (Some(p), None) => p.text,
@@ -2713,7 +2864,7 @@ impl Writer<'_> {
                     chain = true;
                 }
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
             } else {
                 let nested = chain;
@@ -2727,7 +2878,7 @@ impl Writer<'_> {
                     self.line(&format!("if {} then", p.text));
                     self.indent += 1;
                 }
-                self.declare_binds(arm, &reads, None);
+                self.declare_binds(arm, reads, None);
                 let gv = self.value(arm.guard.unwrap());
                 self.line(&format!("{g} = {}", gv.text));
                 if pat.is_some() {
@@ -2738,7 +2889,7 @@ impl Writer<'_> {
                 levels.push(nested);
                 chain = true;
                 self.indent += 1;
-                self.arm_body(arm, &reads, tail);
+                self.arm_body(arm, reads, tail);
                 self.indent -= 1;
             }
         }
@@ -2751,10 +2902,25 @@ impl Writer<'_> {
     }
 
     /// The test that an arm's patterns fit.
-    fn pat_cond(&mut self, pats: &[Pattern], sv: &str, tag: &str, en: Option<EnumId>) -> Val {
+    fn pat_cond(
+        &mut self,
+        pats: &[Pattern],
+        sv: &str,
+        tag: &str,
+        en: Option<EnumId>,
+        result: Option<crate::types::TypeId>,
+    ) -> Val {
         let mut parts = Vec::new();
         for p in pats {
             match p {
+                Pattern::Case(c, _) if let Some(rty) = result => {
+                    let err = self.is_err(sv, rty);
+                    parts.push(match (*c, err.contains(" and ")) {
+                        (0, true) => format!("not ({err})"),
+                        (0, false) => format!("type({sv}) ~= \"table\""),
+                        _ => err,
+                    });
+                }
                 Pattern::Case(c, _) => {
                     let name = &self.p.enums[en.unwrap() as usize].cases[*c as usize].name;
                     parts.push(format!("{tag} == \"{name}\""));
@@ -2962,6 +3128,46 @@ impl Writer<'_> {
                 self.tail(b, &Tail::Assign(t.clone()));
                 self.indent -= 1;
                 self.line("end");
+                Val::atom(t)
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if self.is_result(*a) || self.is_result(*b) =>
+            {
+                let vs = self.values(&[*a, *b]);
+                let call = format!("rivet_result_eq({}, {})", vs[0].text, vs[1].text);
+                if *op == BinOp::Eq {
+                    Val::atom(call)
+                } else {
+                    Val {
+                        text: format!("not {call}"),
+                        prec: P_UNARY,
+                    }
+                }
+            }
+            TExprKind::MakeOk(None) => Val::atom("nil".into()),
+            TExprKind::MakeOk(Some(v)) => self.value(*v),
+            TExprKind::MakeErr(v) => {
+                let v = self.value(*v);
+                Val::atom(format!("{{rivet_err, {}}}", v.text))
+            }
+            TExprKind::Try(v) => {
+                let v = *v;
+                let rty = self.p.expr(v).ty;
+                let val = self.value(v);
+                let t = self.held(v, val);
+                let test = self.is_err(&t, rty);
+                self.line(&format!("if {test} then return {t} end"));
+                Val::atom(t)
+            }
+            TExprKind::TryCall(c) => {
+                let t = self.temp();
+                self.try_call(*c, &format!("local {t}"), &t);
+                Val::atom(t)
+            }
+            TExprKind::OrElse(a, b) => {
+                let (a, b) = (*a, *b);
+                let t = self.temp();
+                self.or_else(&format!("local {t}"), &t, a, b);
                 Val::atom(t)
             }
             TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
@@ -3250,6 +3456,20 @@ impl Writer<'_> {
                     self.line(&format!("local {t}"));
                     self.if_stmt(*cond, *bind, then, els.as_ref(), &Tail::Assign(t.clone()));
                     Val::atom(t)
+                } else if let Some(l) = bind {
+                    // `if let` on a local that never changes: the local is
+                    // the name, as in `x?.field`.
+                    let (l, then, els) =
+                        (*l, then.tail.unwrap(), els.as_ref().unwrap().tail.unwrap());
+                    let c = self.value(*cond).at(P_ATOM);
+                    let saved = std::mem::replace(&mut self.names[l as usize], c.clone());
+                    let a = self.value(then);
+                    let b = self.value(els);
+                    self.names[l as usize] = saved;
+                    Val {
+                        text: format!("if {c} ~= nil then {} else {}", a.text, b.text),
+                        prec: 0,
+                    }
                 } else {
                     let c = self.value(*cond);
                     let a = self.value(then.tail.unwrap());

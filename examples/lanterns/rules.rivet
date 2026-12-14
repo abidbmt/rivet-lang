@@ -1,0 +1,214 @@
+-- The festival's rules: plain values, so `rivet test` checks them off Roblox.
+
+pub let WISH_LIMIT = 60       -- letters in a wish
+pub let LANTERN_COST = 10     -- sparks for one lantern
+pub let WAIT = 5              -- seconds between one player's lanterns
+pub let LIGHT_GIFT = 2        -- sparks for lighting someone else's lantern
+pub let SPARKS = 24           -- sparks in the meadow at once
+pub let RISE = 3              -- studs a lantern climbs each second
+pub let WIND = 0.8            -- studs a second the lanterns drift over the lake
+pub let SWAY = 8              -- the widest a lantern sways from its path
+
+pub enum Hue {
+    Gold
+    Rose
+    Jade
+    Sky
+}
+
+pub enum WishError {
+    Empty
+    TooLong
+    TooPoor
+    TooSoon
+}
+
+pub enum BuyError {
+    Locked
+    TooPoor
+}
+
+pub enum LightError {
+    Own
+    Already
+}
+
+-- A wish as it will fly, once the meadow's rules allow it.
+pub fn check_wish(text: string, sparks: int, since_last: number) -> Result[string, WishError] {
+    let wish = string.match(text, "^%s*(.-)%s*$")
+    if wish == "" {
+        return Err(.Empty)
+    }
+    if string.len(wish) > WISH_LIMIT {
+        return Err(.TooLong)
+    }
+    if sparks < LANTERN_COST {
+        return Err(.TooPoor)
+    }
+    if since_last < WAIT {
+        return Err(.TooSoon)
+    }
+    Ok(wish)
+}
+
+pub fn why(e: WishError) -> string {
+    match e {
+        Empty => "Write a wish first"
+        TooLong => "A wish fits in {WISH_LIMIT} letters"
+        TooPoor => "A lantern costs {LANTERN_COST} sparks: gather them in the meadow"
+        TooSoon => "Your last lantern is still lifting off"
+    }
+}
+
+pub fn hue_name(hue: Hue) -> string {
+    match hue {
+        Gold => "Gold"
+        Rose => "Rose"
+        Jade => "Jade"
+        Sky => "Sky"
+    }
+}
+
+pub fn hue_price(hue: Hue) -> int {
+    match hue {
+        Gold => 0
+        Rose => 20
+        Jade => 40
+        Sky => 80
+    }
+}
+
+-- Lanterns a player must have released before a hue opens.
+pub fn hue_needs(hue: Hue) -> int {
+    match hue {
+        Gold | Rose => 0
+        Jade => 2
+        Sky => 5
+    }
+}
+
+-- What a hue costs this player now: nothing once owned.
+pub fn buy_hue(hue: Hue, owned: bool, sparks: int, released: int) -> Result[int, BuyError] {
+    if owned {
+        return Ok(0)
+    }
+    if released < hue_needs(hue) {
+        return Err(.Locked)
+    }
+    let price = hue_price(hue)
+    if sparks < price { Err(.TooPoor) } else { Ok(price) }
+}
+
+pub fn buy_why(e: BuyError, hue: Hue) -> string {
+    match e {
+        Locked => "{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns"
+        TooPoor => "{hue_name(hue)} lanterns cost {hue_price(hue)} sparks"
+    }
+}
+
+pub fn may_light(owner: int, by: int, already: bool) -> Result[(), LightError] {
+    if owner == by {
+        return Err(.Own)
+    }
+    if already { Err(.Already) } else { Ok() }
+}
+
+pub fn light_why(e: LightError) -> string {
+    match e {
+        Own => "That one is yours: the others light it"
+        Already => "You lit that one already"
+    }
+}
+
+pub fn glow_title(lit: int) -> string {
+    if lit < 3 {
+        "Ember"
+    } else if lit < 10 {
+        "Glow"
+    } else if lit < 30 {
+        "Beacon"
+    } else {
+        "Star"
+    }
+}
+
+-- Where a lantern is, `age` seconds after it left `from`: it climbs, sways
+-- in a widening circle, and drifts out over the lake.
+pub fn drift(from: Vector3, age: number, seed: int) -> Vector3 {
+    let reach = math.min(age * 0.6, SWAY)
+    let turn = age * 0.5 + seed
+    Vector3(
+        from.X + math.cos(turn) * reach,
+        from.Y + 4 + age * RISE,
+        from.Z + math.sin(turn) * reach - age * WIND,
+    )
+}
+
+-- Where spark `i` waits: scattered on the near shore, never in the lake.
+pub fn spark_spot(i: int) -> Vector3 {
+    let turn = i * 2.39996
+    let reach = 18 + (i * 37) % 42
+    Vector3(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
+}
+
+test("a wish needs words") {
+    expect(check_wish("", 50, 99) == Err(.Empty))
+    expect(check_wish("    ", 50, 99) == Err(.Empty))
+}
+
+test("a wish is trimmed, and flies") {
+    expect(check_wish("  rain tomorrow ", 50, 99) == Ok("rain tomorrow"))
+}
+
+test("a long wish is turned away") {
+    expect(check_wish(string.rep("a", WISH_LIMIT), 50, 99) == Ok(string.rep("a", WISH_LIMIT)))
+    expect(check_wish(string.rep("a", WISH_LIMIT + 1), 50, 99) == Err(.TooLong))
+}
+
+test("a lantern costs ten sparks, and waits for the last one") {
+    expect(check_wish("rain", 9, 99) == Err(.TooPoor))
+    expect(check_wish("rain", 10, 4.9) == Err(.TooSoon))
+    expect(check_wish("rain", 10, 5) == Ok("rain"))
+}
+
+test("gold is free, and sky waits for five lanterns") {
+    expect(buy_hue(.Gold, false, 0, 0) == Ok(0))
+    expect(buy_hue(.Rose, false, 19, 0) == Err(.TooPoor))
+    expect(buy_hue(.Rose, false, 20, 0) == Ok(20))
+    expect(buy_hue(.Sky, false, 500, 4) == Err(.Locked))
+    expect(buy_hue(.Sky, false, 500, 5) == Ok(80))
+    expect(buy_hue(.Sky, true, 0, 0) == Ok(0))
+}
+
+test("nobody lights their own lantern, or one twice") {
+    expect(may_light(7, 7, false) == Err(.Own))
+    expect(may_light(7, 8, true) == Err(.Already))
+    expect(may_light(7, 8, false) == Ok())
+}
+
+test("titles grow with light") {
+    expect(glow_title(0) == "Ember")
+    expect(glow_title(3) == "Glow")
+    expect(glow_title(10) == "Beacon")
+    expect(glow_title(30) == "Star")
+}
+
+test("a lantern climbs, and sways no wider than its path allows") {
+    let from = Vector3(10, 5, 0)
+    var last = from.Y
+    for t in 1..60 {
+        let at = drift(from, t, 3)
+        expect(at.Y > last)
+        last = at.Y
+        let off = Vector3(at.X - from.X, 0, at.Z - from.Z + t * WIND)
+        expect(off.Magnitude <= SWAY + 0.001)
+    }
+}
+
+test("every spark lands on the shore, out of the lake") {
+    for i in 1..SPARKS {
+        let at = spark_spot(i)
+        expect(math.abs(at.X) < 80)
+        expect(at.Z > -12 and at.Z < 80)
+    }
+}

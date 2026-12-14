@@ -22,4 +22,4 @@ pub fn later() -> int {
     3
 }
 
-pub server remote fn sell(player: Player) { }
+pub server remote fn sell(player: Player) {}

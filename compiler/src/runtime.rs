@@ -851,13 +851,35 @@ end"#;
 /// The tests' module, off Roblox: a Vector3 is Luau's vector, as on Roblox,
 /// made through a stand-in of `Vector3.new`; `rivet_expect` stops a test
 /// with where it failed and, for a comparison, both sides.
+/// What a Result needs: the mark an `Err`'s table holds first, so it is told
+/// from an `Ok` holding a table, and `==` on two Results.
+pub const RESULT: &str = r#"local rivet_err = table.freeze({})
+local function rivet_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == rivet_err
+	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+		return false
+	end
+	if err then
+		return a[2] == b[2]
+	end
+	return a == b
+end"#;
+
 pub const TESTS: &str = r#"local Vector3 = {
 	new = function(x: number?, y: number?, z: number?): vector
 		return vector.create(x or 0, y or 0, z or 0)
 	end,
 }
 local function rivet_shown(v: any, how: string): string
-	if v == nil then
+	if string.sub(how, 1, 1) == "R" then
+		local bar = string.find(how, "|", 1, true) :: number
+		if type(v) == "table" then
+			return `Err({rivet_shown(v[2], string.sub(how, bar + 1))})`
+		end
+		return `Ok({rivet_shown(v, string.sub(how, 2, bar - 1))})`
+	elseif how == "u" then
+		return ""
+	elseif v == nil then
 		return "nil"
 	elseif how == "e" then
 		return "." .. v

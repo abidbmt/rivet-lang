@@ -7,6 +7,7 @@
     python3 tests/roblox/run.py workshop  # game 6 played by a test player, with its screen
     python3 tests/roblox/run.py keep      # game 7 played by a test player, with its screen
     python3 tests/roblox/run.py beacons   # game 8 played by two test players, with a screen
+    python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -29,6 +30,7 @@ CHECKS = {
     "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
     "keep": ("examples/keep/main.rivet", "Hero", ["one"]),
     "beacons": ("examples/beacons/main.rivet", "Fighter", ["one"]),
+    "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""

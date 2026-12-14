@@ -1,0 +1,18 @@
+fn shown(player: Player, text: string) -> Result[string, string] {
+    let result = try await TextService.FilterStringAsync(text, player.UserId) ?? return Err("no result")
+    Ok(try await result.GetNonChatStringForBroadcastAsync())
+}
+fn name_of(id: User) -> Result[string, string] {
+    let name = try await Players.GetNameFromUserIdAsync(id)
+    Ok(name)
+}
+on Players.PlayerAdded |player| {
+    let head = player.Character?.FindFirstChild("Head") as? BasePart
+    head?.Destroy()
+    match await shown(player, "hello") {
+        Ok(text) => print(text)
+        Err(why) => print("filter failed: {why}")
+    }
+    let name = await name_of(User.fromId(-5)) ?? "someone"
+    print(name)
+}

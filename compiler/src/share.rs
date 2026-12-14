@@ -375,7 +375,9 @@ impl Scan<'_> {
                 self.cond -= 1;
                 self.live = start && end && self.live;
             }
-            TExprKind::Binary(BinOp::And | BinOp::Or, a, b) | TExprKind::Coalesce(a, b) => {
+            TExprKind::Binary(BinOp::And | BinOp::Or, a, b)
+            | TExprKind::Coalesce(a, b)
+            | TExprKind::OrElse(a, b) => {
                 self.expr(*a);
                 let b = *b;
                 self.branches(&[&|s: &mut Self| s.expr(b)], true);
@@ -432,6 +434,8 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
         | TExprKind::Return(_)
+        | TExprKind::Try(_)
+        | TExprKind::TryCall(_)
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => {

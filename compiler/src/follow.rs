@@ -795,7 +795,9 @@ fn jump_out(p: &Program, b: &Block, loops: u32) -> Option<Span> {
             return closure_body(p, *body).and_then(|b| jump_out(p, b, loops));
         }
         match &x.kind {
-            TExprKind::Return(_) => return Some(x.span),
+            TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_) => {
+                return Some(x.span);
+            }
             TExprKind::Break | TExprKind::Continue if loops == 0 => return Some(x.span),
             TExprKind::Closure { .. } => return None,
             _ => {}

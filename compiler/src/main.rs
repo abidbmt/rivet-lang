@@ -16,6 +16,8 @@ usage:
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1]
                                     run the program's tests off Roblox, each on its own
+  rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
+                                    one layout; with --check, list the ones it would change
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
@@ -43,6 +45,7 @@ fn main() -> ExitCode {
                 .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
         }
         ["run", file] => return run(Path::new(file), level),
+        ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["test", path] => return test(Path::new(path), level),
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
@@ -79,6 +82,76 @@ fn main() -> ExitCode {
             }
             ExitCode::FAILURE
         }
+    }
+}
+
+/// `rivet fmt`: each file in its layout, written back, or with `--check`
+/// listed when it would change.
+fn fmt(args: &[&str]) -> ExitCode {
+    let check = args.contains(&"--check");
+    let mut files = Vec::new();
+    for a in args.iter().filter(|a| **a != "--check") {
+        rivet_files(Path::new(a), &mut files);
+    }
+    let mut failed = false;
+    for path in files {
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("{}: {e}", path.display());
+                failed = true;
+                continue;
+            }
+        };
+        match rivet::syntax::format::format(&text) {
+            Ok(out) if out == text => {}
+            Ok(_) if check => {
+                println!(
+                    "{} is not in Rivet's layout: rivet fmt {}",
+                    path.display(),
+                    path.display()
+                );
+                failed = true;
+            }
+            Ok(out) => {
+                if let Err(e) = std::fs::write(&path, out) {
+                    eprintln!("{}: {e}", path.display());
+                    failed = true;
+                } else {
+                    println!("formatted {}", path.display());
+                }
+            }
+            Err(d) => {
+                let name = path.to_string_lossy().into_owned();
+                eprint!("{}", d.render(&SourceFile::new(name, text)));
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// A `.rivet` file, or every one in a folder and the folders in it, in order.
+fn rivet_files(path: &Path, out: &mut Vec<PathBuf>) {
+    if path.is_dir() {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(path)
+            .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect())
+            .unwrap_or_default();
+        entries.sort();
+        for e in entries {
+            if e.is_dir() && e.file_name().is_some_and(|n| n == "build") {
+                continue;
+            }
+            if e.is_dir() || e.extension().is_some_and(|x| x == "rivet") {
+                rivet_files(&e, out);
+            }
+        }
+    } else {
+        out.push(path.to_path_buf());
     }
 }
 

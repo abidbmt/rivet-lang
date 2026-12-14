@@ -1,0 +1,48 @@
+result-errors.rivet:9:13: error: `try` gives back the error from its function, and this one gives back int
+  9 |     let t = try check(text)
+    |             ^^^^^^^^^^^^^^^
+   help: make it give back `Result[..., Why]`, or `match` the Result here
+result-errors.rivet:12:11: error: `try` gives back the error from a function, and this is the top level
+  12 | let top = try check("x")
+     |           ^^^^^^^^^^^^^^
+    help: `match` the Result here, or move the lines into a function that gives back a Result
+result-errors.rivet:14:13: error: `try` goes before a Result, or a Roblox call that can fail, and this is int
+  14 |     let n = try 5
+     |             ^^^^^
+result-errors.rivet:18:13: error: this fails with Why, and this function's errors are string
+  18 |     let t = try check("x")
+     |             ^^^^^^^^^^^^^^
+result-errors.rivet:22:13: error: a Roblox call fails with its message, a string, and this function's errors are Why
+  22 |     let p = try await Players.GetUserIdFromNameAsync("x")
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: put the call in a function that gives back `Result[..., string]`, and `match` that
+result-errors.rivet:26:5: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+  26 |     check("x")
+     |     ^^^^^^^^^^
+    help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose
+result-errors.rivet:29:5: error: this `match` misses `Err`
+  29 |     match check("x") {
+     |     ^^^^^^^^^^^^^^^^^^
+    help: add `Err(_) => ...`
+result-errors.rivet:34:5: error: `?.` reads through a value that may be nil, and this is int: write `.`
+  34 |     x?.foo ?? 1
+     |     ^^^^^^
+result-errors.rivet:34:8: error: int has no field `foo`
+  34 |     x?.foo ?? 1
+     |        ^^^
+result-errors.rivet:37:5: error: `!` goes after a value that may be nil, and this is int
+  37 |     x!
+     |     ^^
+result-errors.rivet:39:12: error: two Result[string, Why] values are compared with `match`
+  39 | let same = check("a") == check("b")
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `==` compares Results that hold numbers, strings, bools, Vector3s or cases that hold no values
+result-errors.rivet:41:5: error: `Ok()` holds no value, and this Result holds int
+  41 |     Ok()
+     |     ^^^^
+result-errors.rivet:43:16: error: a Result can't hold a Result: `try` the inner one first
+  43 | fn nested() -> Result[Result[int, Why], Why] {
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+result-errors.rivet:44:5: error: a Result can't hold a Result: `try` the inner one first
+  44 |     Ok(Ok(1))
+     |     ^^^^^^^^^

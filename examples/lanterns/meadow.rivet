@@ -1,0 +1,68 @@
+use rules.{SPARKS, spark_spot}
+use look.{GRASS, WATER, WOOD, GOLD}
+use keeper.{Keeper}
+
+let SPARK_BACK = 8   -- seconds before a gathered spark comes back
+pub let DOCK = Vector3(0, 1.2, -24)
+
+pub fn build_meadow() {
+    Lighting.ClockTime = 20.5
+    Lighting.Brightness = 1
+    let meadow = Folder(Name: "Meadow", Parent: workspace) {
+        Part(Name: "Grass", Size: Vector3(180, 0.4, 160), CFrame: CFrame(0, 0.2, 10), Color: GRASS, Material: .Grass, Anchored: true)
+        Part(Name: "Lake", Size: Vector3(80, 0.4, 56), CFrame: CFrame(0, 0.3, -50), Color: WATER, Material: .Glass, Transparency: 0.25, Anchored: true)
+        Part(Name: "Dock", Size: Vector3(8, 0.6, 26), CFrame: CFrame(0, 0.8, -24), Color: WOOD, Material: .WoodPlanks, Anchored: true)
+    }
+    for i in 1..8 {
+        lamp(i * 0.785398, meadow)
+    }
+    for i in 1..SPARKS {
+        spark(spark_spot(i), meadow)
+    }
+}
+
+fn lamp(turn: number, meadow: Folder) {
+    let at = Vector3(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
+    Part(Name: "Post", Size: Vector3(0.6, 9, 0.6), CFrame: CFrame(at + Vector3(0, 4.5, 0)), Color: WOOD, Anchored: true, Parent: meadow)
+    Part(
+        Name: "Lamp",
+        Shape: .Ball,
+        Size: Vector3(1.8, 1.8, 1.8),
+        CFrame: CFrame(at + Vector3(0, 9.4, 0)),
+        Color: GOLD,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: meadow,
+    ) {
+        PointLight(Color: GOLD, Range: 18, Brightness: 1.5)
+    }
+}
+
+-- A spark: walk into it for one more, and it comes back a little later.
+fn spark(at: Vector3, meadow: Folder) {
+    let mote = Part(
+        Name: "Spark",
+        Shape: .Ball,
+        Size: Vector3(1.2, 1.2, 1.2),
+        CFrame: CFrame(at),
+        Color: GOLD,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: meadow,
+    ) {
+        PointLight(Color: GOLD, Range: 6, Brightness: 2)
+    }
+    on mote.Touched |hit| {
+        let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
+        let keeper = Keeper.of(player) ?? return
+        keeper.sparks += 1
+        mote.Transparency = 1
+        mote.CanTouch = false
+        after(SPARK_BACK) {
+            mote.Transparency = 0
+            mote.CanTouch = true
+        }
+    }
+}

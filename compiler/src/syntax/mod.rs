@@ -5,6 +5,7 @@
 //! exactly its language. Nothing after the syntax tree depends on how the text
 //! looked.
 
+pub mod format;
 pub mod lexer;
 pub mod parser;
 pub mod print;

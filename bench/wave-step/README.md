@@ -15,6 +15,15 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 9
+
+Game 9's check, after Results, `try`, `?.`, `!` and `rivet fmt` (the step uses none of them). The
+step's Luau is byte for byte what game 8's compiler wrote. Off Roblox
+([bench-game9.out](bench-game9.out), middle of nine runs, taking turns): Rivet 3.20 ms against the
+bar's 3.19 interpreted, 1.06 against 1.05 native; the bar with a table per enemy 3.74 and 1.57. On
+Roblox 0.750, taking turns: Rivet 3.41 and 3.43 ms, the bar 3.40 and 3.38. Rivet stays level with the
+bar, and hard limit 3 holds.
+
 ## Results, 2026-12-14, game 8
 
 Game 8's check, after tests written in Rivet (a test is left out of the game's Luau). The step's Luau
