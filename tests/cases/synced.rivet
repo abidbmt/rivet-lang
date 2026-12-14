@@ -1,0 +1,50 @@
+enum Stage {
+    Waiting
+    Racing(lap: int)
+    Done
+}
+
+struct Row {
+    name: string
+    laps: int = 0
+}
+
+struct Race {
+    stage: Stage = .Waiting
+    left: int = 30
+    leader: string? = nil
+}
+
+synced var race = Race()
+synced var rows: [Row] = []
+synced var wind = 4.5
+
+fn lap(row: Row) {
+    row.laps += 1
+}
+
+server remote fn start(player: Player) {
+    race.stage = .Racing(lap: 1)
+    race.left = 29
+    race.leader = player.Name
+    rows.push(Row(name: player.Name))
+    wind = 6.5
+}
+
+server remote fn go(player: Player) {
+    for row in rows {
+        if row.name == player.Name {
+            lap(row)
+        }
+    }
+}
+
+server remote fn again(player: Player) {
+    race.left = race.left
+    wind = 6.5
+}
+
+server remote fn finish(player: Player) {
+    race = Race(stage: .Done, left: 0, leader: race.leader)
+    rows.clear()
+}
