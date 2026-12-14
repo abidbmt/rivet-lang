@@ -1374,3 +1374,24 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   chest.Glwo   -- the same, and: help: did you mean `Glow`?
   why:     the distance behind every suggestion counted a swap as two changes, too far for a four-letter name. Optimal string alignment counts it once; tag-errors gained a suggestion it lacked.
   undo:    easy: check.rs edit_distance
+
+2026-12-14  Roblox's methods typed as its docs describe them: `NextInteger` an int, `LoadAnimation` never nil, `Clone` its class
+  before:  let pad = list[random.NextInteger(1, list.len())]   -- error: a list's place is an int, and this is number
+           let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+           let copy = template.Clone() as? Model ?? return
+           on parent.GetPropertyChangedSignal("CFrame") until parent { }   -- error: `on` needs an event
+  after:   let pad = list[random.NextInteger(1, list.len())]
+           let open_track = animator.LoadAnimation(model.chestOpen)
+           let copy = template.Clone() ?? return              -- a Model?, since the template is a Model
+           on parent.GetPropertyChangedSignal("CFrame") until parent { }
+  why:     research/real-code.md, items 5 and 6: real files met these in their first lines. Each comes from the sentence in Roblox's docs (creator-docs f1ece7cb, the same Studio build as api.txt), written beside it in tools/roblox-api.py: NextInteger "Returns a pseudorandom integer"; LoadAnimation returns "A new AnimationTrack" and throws where it can't; Clone returns "The copy of the root instance", nil when it isn't Archivable; the event GetPropertyChangedSignal gives "will not pass any arguments". The API file says the last two with two new types, `Self` and `event()`, so the facts stay in the tool. GetAttributeChangedSignal and the other methods that give a signal stay refused by `on`: their docs don't say what they fire with. Checked on real Roblox 2026-12-14: NextInteger(1, 3) gave 1 a third of 1,000 times, a clone's two moves ran the handler twice, an unarchivable part's Clone gave nil, LoadAnimation gave an AnimationTrack. treasure-chests.rivet loses three `?? return`.
+  undo:    easy: tools/roblox-api.py OVERRIDES, NEVER_NIL; roblox.rs `Self`, `event()`
+
+2026-12-14  `list.remove(i)`, `list.join(sep)` and `map.len()`
+  before:  local removed = table.remove(list, index)            -- Luau; Rivet had no form
+           local names = table.concat(stuck, ", ")
+  after:   let pad = list.remove(index)                         -- the rest move down; past either end it stops as list[i] does
+           let names = stuck(children, in_degree).join(", ")    -- a list of strings only
+           print(ages.len())                                    -- counts the keys one by one
+  why:     `table.remove` is 1.0 and `table.concat` 1.1 per 1,000 lines of real code (research/forms/counts.md), and Miner's Haven and luau_scheduler use both. They are list methods beside `push` and `retain`, by the names Luau's and Rust's own use (`remove`, `join`, `len`). `remove(i)` stops past either end with the message a read gives ("no place 5 in a list of 2"), where `table.remove` would quietly give nil at the end plus one. `join` of anything but strings is an error that says to make each a string, since Luau's would write numbers its own way. A map's count walks it: Luau keeps none, and the language says so. A list that is `remove`d is not kept one list per field.
+  undo:    easy: check.rs list methods, luau.rs, runtime.rs LIST_REMOVE, MAP_LEN

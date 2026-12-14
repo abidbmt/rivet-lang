@@ -103,6 +103,10 @@ fn analyzed(dir: &Path) -> String {
         .filter(|p| p.extension().is_some_and(|x| x == "luau"))
         .collect();
     files.sort();
+    // RIVET_CASES may pick only cases that write no Luau.
+    if files.is_empty() && std::env::var_os("RIVET_CASES").is_some() {
+        return String::new();
+    }
     assert!(!files.is_empty());
     let run = Command::new(luau_analyze())
         .args(&files)

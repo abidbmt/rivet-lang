@@ -876,11 +876,11 @@ impl Analysis {
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
                 Ty::List(_) => {
-                    names = ["len", "push", "clear", "retain"]
+                    names = ["len", "push", "clear", "retain", "remove", "join"]
                         .map(String::from)
                         .to_vec()
                 }
-                Ty::Map(..) => names = ["remove", "clear"].map(String::from).to_vec(),
+                Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
                 Ty::OwnEnum(e) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
@@ -1071,12 +1071,15 @@ fn list_method(name: &str) -> Option<&'static str> {
         "push" => "list.push(value)",
         "clear" => "list.clear()",
         "retain" => "list.retain(|value| keep)",
+        "remove" => "list.remove(i) -> value",
+        "join" => "list.join(sep) -> string",
         _ => return None,
     })
 }
 
 fn map_method(name: &str) -> Option<&'static str> {
     Some(match name {
+        "len" => "map.len() -> int",
         "remove" => "map.remove(key)",
         "clear" => "map.clear()",
         _ => return None,
@@ -1097,6 +1100,11 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Optional(t) => format!("{}?", api_ty(t)),
         ApiType::List(t) => format!("[{}]", api_ty(t)),
         ApiType::Tuple(ts) => format!("({})", ts.iter().map(api_ty).collect::<Vec<_>>().join(", ")),
+        ApiType::Event(ps) => format!(
+            "event({})",
+            ps.iter().map(api_ty).collect::<Vec<_>>().join(", ")
+        ),
+        ApiType::Same => "Self".into(),
     }
 }
 

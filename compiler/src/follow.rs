@@ -533,8 +533,10 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
             Ty::Struct(s) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => return None,
         },
-        TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) => ShowKey::List(p.expr(*l).ty),
-        TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
+        TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
+            ShowKey::List(p.expr(*l).ty)
+        }
+        TExprKind::Index(m, _) | TExprKind::MapLen(m) => ShowKey::Map(p.expr(*m).ty),
         // Any side, or Studio, may change these: each is seen through its
         // signal.
         TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
@@ -675,9 +677,10 @@ fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
             Some((ShowKey::Map(p.expr(*m).ty), *m))
         }
-        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::Retain(l, _) => {
-            Some((ShowKey::List(p.expr(*l).ty), *l))
-        }
+        TExprKind::Push(l, _)
+        | TExprKind::Clear(l)
+        | TExprKind::Retain(l, _)
+        | TExprKind::ListRemove(l, _) => Some((ShowKey::List(p.expr(*l).ty), *l)),
         TExprKind::Remove(m, _) => Some((ShowKey::Map(p.expr(*m).ty), *m)),
         _ => None,
     }

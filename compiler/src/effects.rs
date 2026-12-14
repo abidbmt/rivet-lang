@@ -28,8 +28,8 @@ use crate::types::{Ty, TypeId};
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
     pub fields: HashSet<(StructId, String)>,
-    /// Lists whose length or order may change (push, clear, retain), by the
-    /// list's type.
+    /// Lists whose length or order may change (push, clear, retain,
+    /// remove), by the list's type.
     pub resized: HashSet<TypeId>,
     /// Lists whose places are set, `list[i] = v`, by the list's type.
     pub items: HashSet<TypeId>,
@@ -517,7 +517,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
             d.maps.insert(p.expr(*m).ty);
         }
-        TExprKind::Push(l, _) | TExprKind::Clear(l) => {
+        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
             d.resized.insert(p.expr(*l).ty);
         }
         TExprKind::Retain(l, keep) => {

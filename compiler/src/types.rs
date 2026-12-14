@@ -420,6 +420,12 @@ impl Types {
                 let ts = ts.iter().map(|t| self.from_api(t)).collect();
                 self.add(Ty::Tuple(ts))
             }
+            ApiType::Event(ps) => {
+                let ps = ps.iter().map(|t| self.from_api(t)).collect();
+                self.add(Ty::Signal(ps))
+            }
+            // Only a method gives it, and the checker puts the class there.
+            ApiType::Same => ANY,
         }
     }
 }

@@ -428,6 +428,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Push(..)
         | TExprKind::Clear(_)
         | TExprKind::Retain(..)
+        | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
