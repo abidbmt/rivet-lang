@@ -3230,7 +3230,7 @@ class OpenCloudApiV1 Instance deprecated
 class OpenCloudService Instance service deprecated
 class OperationGraph Instance creatable
 class OrderedDataStore GlobalDataStore
-  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: any, maxValue: any) -> DataStorePages? yields
+  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: int = default, maxValue: int = default) -> DataStorePages? yields
 class OutfitPages Pages
 class OutputLink Object
 class PVAdornment GuiBase3d

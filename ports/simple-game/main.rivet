@@ -1,0 +1,5 @@
+use logic.{init}
+use board.{start_board}
+
+init()
+start_board()

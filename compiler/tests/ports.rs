@@ -13,6 +13,10 @@
 //!   map holds, and the stand-in, which gives it what it uses of Roblox, runs
 //!   it.
 //!
+//! - In either, a line `--#include path` is that file of the port's folder,
+//!   so a harness and an original are written once and kept unchanged; in
+//!   the stand-in, a line `--#program` is where the port runs, if not last.
+//!
 //! RIVET_PORTS=name runs only the ports whose name holds `name`.
 
 use std::path::{Path, PathBuf};
@@ -60,6 +64,28 @@ fn ports() -> Vec<PathBuf> {
     all
 }
 
+/// `text` with each `--#include path` line replaced by that file of `dir`.
+fn expand(dir: &Path, text: &str) -> String {
+    let mut out = String::new();
+    for line in text.lines() {
+        match line.strip_prefix("--#include ") {
+            Some(path) => {
+                let file = std::fs::read_to_string(dir.join(path.trim()))
+                    .unwrap_or_else(|_| panic!("{}: no {path} to include", dir.display()));
+                out.push_str(&file);
+                if !file.ends_with('\n') {
+                    out.push('\n');
+                }
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
+
 /// What a Luau file prints, run from `dir` with Luau's `flags`.
 fn run(dir: &Path, script: &Path, flags: &[&str]) -> String {
     let done = Command::new(luau_binary())
@@ -93,9 +119,18 @@ fn every_port_prints_what_its_original_prints() {
                 ));
             }
         };
-        if dir.join("drive.luau").exists() {
+        if let Ok(drive) = std::fs::read_to_string(dir.join("drive.luau")) {
+            // A drive that includes files runs as one, written out; one that
+            // requires its original runs where it is.
+            let script = if drive.contains("--#include ") {
+                let script = scratch.join(format!("{name}-original.luau"));
+                std::fs::write(&script, expand(dir, &drive)).unwrap();
+                script
+            } else {
+                PathBuf::from("drive.luau")
+            };
             for flags in [&["-O0"][..], &["-O2"], &["-O2", "--codegen"]] {
-                let printed = run(dir, Path::new("drive.luau"), flags);
+                let printed = run(dir, &script, flags);
                 check(
                     &mut failures,
                     format!("the original, at {}", flags.join(" ")),
@@ -104,7 +139,9 @@ fn every_port_prints_what_its_original_prints() {
             }
         }
         let file = rivet::project::load(dir).unwrap();
-        let stand_in = std::fs::read_to_string(dir.join("stand-in.luau")).ok();
+        let stand_in = std::fs::read_to_string(dir.join("stand-in.luau"))
+            .ok()
+            .map(|t| expand(dir, &t));
         for &level in &Level::ALL {
             let sides = match rivet::compile_sides(&file, level) {
                 Ok(s) => s,
@@ -121,7 +158,12 @@ fn every_port_prints_what_its_original_prints() {
             let text = match &stand_in {
                 Some(around) => {
                     let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
-                    format!("local function program()\n{rest}end\n{around}program()\n")
+                    let around = if around.lines().any(|l| l == "--#program") {
+                        around.replace("\n--#program\n", "\nprogram()\n")
+                    } else {
+                        format!("{around}program()\n")
+                    };
+                    format!("local function program()\n{rest}end\n{around}")
                 }
                 None => luau.text.clone(),
             };

@@ -533,7 +533,9 @@ pub enum TExprKind {
     Return(Option<TExprId>),
     Break,
     Continue,
-    /// `value as? Class`: the value when it is a `Class`, else nil.
+    /// `value as? Class`: the value when it is a `Class`, else nil. From
+    /// `any`, the class is `type:int`, `type:number`, `type:string`,
+    /// `type:boolean` or `type:table`, a test of what Luau value it holds.
     AsClass(TExprId, String),
     /// `value as? Rock`, for a tag struct: the Instance when it is of the
     /// tag struct's class and carries its tag, else nil.
