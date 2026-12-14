@@ -282,7 +282,7 @@ on Players.PlayerAdded |player| {
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs. A `client remote fn` is called from the server with the player first, or with `.all` for every player.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
@@ -292,6 +292,10 @@ server remote fn place_wall(player: Player, at: Vector3) {
 }
 client remote fn show_text(text: string) {
     label.Text = text
+}
+@limit(per_second: 4)
+server remote fn wave(player: Player) {
+    show_text.all("{player.Name} waves")
 }
 client {
     let me = Players.LocalPlayer ?? return
@@ -489,7 +493,7 @@ await sleep(10)
 
 Remotes that answer, and state a screen follows:
 
-A remote can give back a value, and carry a limit:
+A remote can give back a value:
 
 ```rivet
 @limit(per_second: 4)

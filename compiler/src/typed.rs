@@ -174,6 +174,9 @@ pub struct Function {
     pub span: Span,
     pub side: Side,
     pub remote: Remote,
+    /// `@limit(per_second: n)` on a server remote: how many calls each
+    /// player may make a second, the rest dropped.
+    pub limit: Option<f64>,
 }
 
 /// One pattern of a `match` arm.

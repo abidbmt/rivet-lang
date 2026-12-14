@@ -32,9 +32,10 @@ The pains it removes (plan.md):
 21. **Data stores, by hand (in part).** `saved struct Progress` loads on join with retries, checks
    every field, saves on leave, every minute and at shutdown, and never saves over a record that
    failed to load. Not yet: a session lock, budgets.
-36. **Fast code means rewrites (in part).** The compiler writes `local function` and the vector
-   library itself. The rest of the gap to hand-written Luau is in
-   [bench/wave-step](../../bench/wave-step/README.md).
+36. **Fast code means rewrites (in part).** The compiler writes `local function`, the vector
+   library, one list per field for `enemies` and each read once, so the step runs as fast as the
+   hand-written bar ([bench/wave-step](../../bench/wave-step/README.md)). Closures in hot loops
+   are next.
 
 Checked on real Roblox, 2026-12-14: 70 seconds in the test place ran the lobby, wave 1 and the start
 of wave 2 with no error.

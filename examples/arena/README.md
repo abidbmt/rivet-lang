@@ -1,0 +1,40 @@
+# Game 3: Arena
+
+Fight with three tools from the backpack: a sword, a fireball and a heal. Four training dummies walk
+to the nearest player and hit them; a defeated dummy comes back after six seconds. Every defeat by a
+player counts on the leaderboard and shows on everyone's screen. About 430 lines of Rivet, in
+[main.rivet](main.rivet).
+
+```sh
+cd compiler
+cargo run -- place ../examples/arena     # build/place.rbxl: open it in Studio and press Play
+python3 ../tools/roblox-run.py ../examples/arena 30   # 30 s on real Roblox, no players
+```
+
+Press 1, 2 or 3 to take a tool, then click: the sword hits what is in front of you, the fireball
+flies to where you click, and the heal gives back 35 health. The bar at the bottom shows when each
+is ready again. Two players can fight each other too.
+
+The client asks and the server decides: `cast(.Fireball, at)` on the client is a call to the
+server's `cast`, which checks the cooldown, the caster's health and the aim before anything happens.
+
+The pains it removes (plan.md):
+
+4. **No real enums.** `Ability` is an enum: `cast` sends it, and a `match` that misses one does
+   not compile.
+11. **A client can send a remote anything.** `cast`'s `ability` must be one of the three, and `at`
+   a Vector3 with no NaN or infinity, or the call is dropped before the body runs.
+12. **Remote names are strings.** `cast(ability, at)` on the client, `cooled(player, ...)` and
+   `told.all(...)` on the server: a typo is a compile error.
+14. **Calling the wrong side fails at run time.** `bar`, `feed` and `ready_at` live on the client;
+   `fighters` and `dummies` on the server.
+15. **Shared code is duplicated.** `Ability`, `label` and `ability_named` are written once and used
+   on both sides.
+16. **Rate limits written again in every game.** `@limit(per_second: 6)` before `cast` drops a
+   player's calls past six a second, before anything else runs. Cooldowns are still game code.
+36. **Fast code means rewrites (in part).** `dummies` and `fireballs` are kept one list per field
+   and their loops read each list once, without a line of it in the game.
+
+Checked on real Roblox, 2026-12-14: 30 seconds in the test place built the arena, its 24 walls and
+four dummies with no error; a copy that hurt every dummy saw them go and come back six seconds
+later. The tools, aiming and the screen need a player, so they are untested until the owner plays.

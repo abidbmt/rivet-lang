@@ -8,6 +8,33 @@ pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: nu
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 
+/// `@limit(per_second: n)` on a server remote: each player has a bucket of n
+/// calls, at least one, that fills at n a second; a call when it is empty is
+/// dropped. A player's bucket goes when they leave.
+pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Player) -> boolean
+	local most = math.max(per_second, 1)
+	local buckets = {}
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		buckets[player] = nil
+	end)
+	return function(player)
+		local now = os.clock()
+		local bucket = buckets[player]
+		if bucket == nil then
+			bucket = { most, now }
+			buckets[player] = bucket
+		end
+		local calls = math.min(most, bucket[1] + (now - bucket[2]) * per_second)
+		bucket[2] = now
+		if calls < 1 then
+			bucket[1] = calls
+			return false
+		end
+		bucket[1] = calls - 1
+		return true
+	end
+end"#;
+
 /// `saved struct`: each one loads for a player when they join, and saves when
 /// they leave, every minute and when the server closes. A save that did not
 /// load is never written back, so an outage cannot wipe progress.

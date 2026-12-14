@@ -78,6 +78,15 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     }
 }
 
+/// Whether the `@` options before a declaration are built: none, or
+/// `@limit` before a `server remote fn`.
+fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
+    attrs.is_empty()
+        || (matches!(decl, DeclKind::Fn(_))
+            && fn_mods(mods) == Some((Side::Server, Remote::Server))
+            && attrs.iter().all(|a| a.name.text == "limit"))
+}
+
 /// The side and remote kind the words before a `fn` give it, or `None` for
 /// words that are not built.
 fn fn_mods(mods: &[tree::Name]) -> Option<(Side, Remote)> {
@@ -564,9 +573,9 @@ impl<'a> Checker<'a> {
             if let StmtKind::Decl {
                 attrs,
                 mods,
-                decl: DeclKind::Fn(f),
+                decl: decl @ DeclKind::Fn(f),
             } = &tree.stmt(id).kind
-                && attrs.is_empty()
+                && attrs_built(attrs, mods, decl)
                 && let Some((side, remote)) = fn_mods(mods)
             {
                 if self.top.contains_key(&f.name.text) {
@@ -576,7 +585,9 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
+                let limit = self.limit(attrs);
                 if let Some(fid) = self.fn_signature(f, side, remote) {
+                    self.p.fns[fid as usize].limit = limit;
                     self.top.insert(f.name.text.clone(), Binding::Fn(fid));
                 }
             }
@@ -667,8 +678,55 @@ impl<'a> Checker<'a> {
             span: f.name.span,
             side,
             remote,
+            limit: None,
         });
         Some(fid)
+    }
+
+    /// `@limit(per_second: n)`: how many calls a second each player may make
+    /// to a server remote. `n` is a number written out, above 0.
+    fn limit(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
+        let mut limit = None;
+        for a in attrs {
+            if limit.is_some() {
+                self.error(a.span, "a remote takes one `@limit`".to_string());
+                continue;
+            }
+            let value = match a.args.as_deref() {
+                Some(
+                    [
+                        tree::Arg {
+                            name: Some(n),
+                            value,
+                        },
+                    ],
+                ) if n.text == "per_second" => *value,
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            a.span,
+                            "`@limit` takes how many calls a second".to_string(),
+                        )
+                        .help("`@limit(per_second: 4)`"),
+                    );
+                    continue;
+                }
+            };
+            let e = self.tree.expr(value);
+            match e.kind {
+                ExprKind::Number(n, _) if n > 0.0 && n.is_finite() => limit = Some(n),
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            e.span,
+                            "`per_second` is a number above 0, written out".to_string(),
+                        )
+                        .help("`@limit(per_second: 4)`, or `0.5` for one call every two seconds"),
+                    );
+                }
+            }
+        }
+        limit
     }
 
     /// A remote's values cross the network, so each must be one the side
@@ -822,8 +880,20 @@ impl<'a> Checker<'a> {
         let stmt = self.tree.stmt(id);
         let span = stmt.span;
         match &stmt.kind {
-            StmtKind::Decl { attrs, mods, decl } if attrs.is_empty() && mods_built(mods, decl) => {
+            StmtKind::Decl { attrs, mods, decl }
+                if attrs_built(attrs, mods, decl) && mods_built(mods, decl) =>
+            {
                 self.decl(decl, mods, span, out)
+            }
+            // `@limit` on anything but a server remote.
+            StmtKind::Decl { attrs, mods, decl }
+                if mods_built(mods, decl) && attrs.iter().all(|a| a.name.text == "limit") =>
+            {
+                let at = attrs[0].span;
+                self.diags.push(
+                    Diagnostic::new(at, "`@limit` goes before a `server remote fn`".to_string())
+                        .help("it limits how often each player calls it"),
+                );
             }
             StmtKind::Decl { attrs, mods, .. } => {
                 let at = attrs

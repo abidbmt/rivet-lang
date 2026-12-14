@@ -28,3 +28,18 @@ remote-errors.rivet:19:14: error: a saved field holds an int, a number, a string
 remote-errors.rivet:24:5: error: `client` goes at the top level of the file
   24 |     client let x = 1
      |     ^^^^^^
+remote-errors.rivet:26:1: error: `@limit` goes before a `server remote fn`
+  26 | @limit(per_second: 4)
+     | ^^^^^^^^^^^^^^^^^^^^^
+    help: it limits how often each player calls it
+remote-errors.rivet:30:20: error: `per_second` is a number above 0, written out
+  30 | @limit(per_second: 0)
+     |                    ^
+    help: `@limit(per_second: 4)`, or `0.5` for one call every two seconds
+remote-errors.rivet:34:1: error: `@limit` takes how many calls a second
+  34 | @limit(4)
+     | ^^^^^^^^^
+    help: `@limit(per_second: 4)`
+remote-errors.rivet:39:1: error: a remote takes one `@limit`
+  39 | @limit(per_second: 3)
+     | ^^^^^^^^^^^^^^^^^^^^^
