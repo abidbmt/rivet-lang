@@ -32,6 +32,7 @@ pub mod roblox;
 pub mod runtime;
 pub mod share;
 pub mod source;
+pub mod standin;
 pub mod storage;
 pub mod syntax;
 pub mod tests;

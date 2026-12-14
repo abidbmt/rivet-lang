@@ -1,0 +1,5 @@
+use courtyard.{build_courtyard}
+use round.{burn}
+
+let (_, cinder) = build_courtyard()
+burn(cinder)

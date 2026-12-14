@@ -528,6 +528,9 @@ fn run_each(
         };
         let (passed, why) = match result.split_once('\n') {
             None if result == "ok" => (true, String::new()),
+            // A warning Roblox printed after the outcome, such as a data
+            // store's queue, doesn't change it.
+            Some(("ok", _)) => (true, String::new()),
             Some(("expect", why)) => (false, why.to_string()),
             Some(("error", why)) => (false, format!("stopped with an error: {why}")),
             _ => (false, result.clone()),
@@ -859,6 +862,9 @@ fn run_task(
     };
     let (passed, why) = match result.split_once('\n') {
         None if result == "ok" => (true, String::new()),
+        // A warning Roblox printed after the outcome, such as a data
+        // store's queue, doesn't change it.
+        Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
         Some(("error", why)) => (false, format!("stopped with an error: {why}")),
         _ => (false, result.clone()),
