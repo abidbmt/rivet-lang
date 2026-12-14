@@ -26,6 +26,7 @@ pub mod packages;
 pub mod place;
 pub mod profile;
 pub mod project;
+pub mod proofs;
 pub mod publish;
 pub mod ranges;
 pub mod roblox;

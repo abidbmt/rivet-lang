@@ -2,10 +2,6 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from generic-types.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local Outcome_Waiting = table.freeze({"Waiting"})
 
 local function Signal_connect(self: {any}, call)
@@ -43,7 +39,7 @@ local function first(list: {any})
 		return {"Failed", "empty"}
 	end
 
-	return {"Done", list[1] or rivet_past_end(list, 1)}
+	return {"Done", list[1]}
 end
 
 local function show(o: {any})
