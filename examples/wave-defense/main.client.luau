@@ -4,10 +4,10 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 456 407 457 408 458 409 459 410 460 411 461 412 463 415 464 416 467 415 469 419 471 420 477 421 483 422 488 423 494 425 495 426 496 427 499 430 500 431 502 433 510 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 398 407 399 408 400 409 401 410 402 411 403 412 405 415 406 416 409 415 411 419 413 420 419 421 425 422 430 423 436 425 437 426 438 427 441 430 442 431 450 433 464 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -77,44 +77,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -135,7 +97,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -174,25 +137,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -441,11 +385,9 @@ do
 		return nil, at
 	end
 
-	local names_Kind = {"Turret", "Wall"}
-
 	function rivet_pack.build(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, if a1 == "Turret" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -497,9 +439,21 @@ do
 			end
 
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				remote_build:FireServer(rivet_pack.build("Turret", mouse.Hit.Position))
+				local _3 = buffer.create(13)
+				buffer.writeu8(_3, 0, 0)
+				local _4 = mouse.Hit.Position
+				buffer.writef32(_3, 1, _4.X)
+				buffer.writef32(_3, 5, _4.Y)
+				buffer.writef32(_3, 9, _4.Z)
+				remote_build:FireServer(_3)
 			elseif input.KeyCode == Enum.KeyCode.R then
-				remote_build:FireServer(rivet_pack.build("Wall", mouse.Hit.Position))
+				local _5 = buffer.create(13)
+				buffer.writeu8(_5, 0, 1)
+				local _6 = mouse.Hit.Position
+				buffer.writef32(_5, 1, _6.X)
+				buffer.writef32(_5, 5, _6.Y)
+				buffer.writef32(_5, 9, _6.Z)
+				remote_build:FireServer(_5)
 			end
 		end, true))
 	end

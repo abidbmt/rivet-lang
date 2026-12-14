@@ -3,10 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 207 5 209 6 210 7 211 8 212 9 213 5 215 18 216 19 218 22 219 23 220 22 222 26 223 27 224 26 226 30 228 32 229 33 232 34 239 37 240 38 243 41 244 42 247 45 248 46 251 49 252 50 253 52 255 53 256 54 257 55 258 56 259 57 260 58 261 59 262 60 263 61 264 64 266 66 267 67 271 68 281 69 287 70 293 71 294 72 295 73 297 75 298 76 299 77 300 78 305 83 306 84 309 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 151 5 153 6 154 7 155 8 156 9 157 5 159 18 160 19 162 22 163 23 164 22 166 26 167 27 168 26 170 30 172 32 173 33 176 34 183 37 184 38 187 41 188 42 191 45 192 46 195 49 196 50 197 52 199 53 200 54 201 55 202 56 203 57 204 58 205 59 206 60 207 61 208 64 210 66 211 67 215 68 225 69 231 70 237 71 238 72 239 73 241 75 242 76 243 77 244 78 249 83 250 84 253 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -76,44 +76,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -134,7 +96,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -173,25 +136,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then

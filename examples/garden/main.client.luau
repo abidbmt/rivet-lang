@@ -4,10 +4,10 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 456 254 457 255 458 256 459 257 460 258 461 259 462 262 463 263 464 264 465 265 466 266 467 267 469 270 470 271 473 270 475 319 477 320 483 321 489 322 493 323 494 324 495 325 501 327 502 328 503 329 506 332 507 333 509 335 511 337 513 339 515 341 517 343 525 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 398 254 399 255 400 256 401 257 402 258 403 259 404 262 405 263 406 264 407 265 408 266 409 267 411 270 412 271 415 270 417 319 419 320 425 321 431 322 435 323 436 324 437 325 443 327 444 328 445 329 448 332 449 333 451 335 455 337 459 339 463 341 465 343 473 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -77,44 +77,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -135,7 +97,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -174,25 +137,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -444,11 +388,9 @@ do
 		return nil, at
 	end
 
-	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
-
 	function rivet_pack.pick(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Carrot" then 0 elseif a1 == "Pumpkin" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -506,11 +448,17 @@ do
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				remote_tap:FireServer(mouse.Hit.Position)
 			elseif input.KeyCode == Enum.KeyCode.One then
-				remote_pick:FireServer(rivet_pack.pick("Carrot"))
+				local _2 = buffer.create(1)
+				buffer.writeu8(_2, 0, 0)
+				remote_pick:FireServer(_2)
 			elseif input.KeyCode == Enum.KeyCode.Two then
-				remote_pick:FireServer(rivet_pack.pick("Pumpkin"))
+				local _3 = buffer.create(1)
+				buffer.writeu8(_3, 0, 1)
+				remote_pick:FireServer(_3)
 			elseif input.KeyCode == Enum.KeyCode.Three then
-				remote_pick:FireServer(rivet_pack.pick("Sunflower"))
+				local _4 = buffer.create(1)
+				buffer.writeu8(_4, 0, 2)
+				remote_pick:FireServer(_4)
 			elseif input.KeyCode == Enum.KeyCode.B then
 				remote_buy:FireServer()
 			elseif input.KeyCode == Enum.KeyCode.C then

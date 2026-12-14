@@ -10,10 +10,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 1285 140 1293 0 1294 6 1296 22 1297 23 1298 22 1300 27 1301 28 1302 29 1303 28 1305 33 1306 34 1309 33 1311 38 1312 39 1313 40 1314 39 1316 44 1317 45 1318 44 1320 48 1321 49 1322 48 1324 53 1325 54 1326 53 1328 58 1329 59 1330 60 1331 61 1332 60 1334 65 1335 66 1336 65 1338 79 1339 80 1340 79 1342 170 1343 171 1349 172 1354 175 1355 176 1361 177 1363 179 1364 180 1367 183 1370 184 1373 185 1375 186 1378 190 1379 191 1380 192 1386 193 1388 194 1392 196 1393 197 1395 199 1398 202 1399 199 1401 205 1402 206 1406 207 1418 208 1431 206 1434 211 1435 212 1436 213 1437 214 1438 215 1439 216 1440 217 1441 218 1442 219 1443 220 1444 221 1446 224 1447 225 1448 226 1449 227 1450 228 1451 229 1452 230 1453 231 1454 232 1455 233 1456 234 1457 235 1459 237 1460 238 1469 225 1471 241 1472 242 1476 249 1477 250 1478 251 1479 252 1480 253 1481 255 1485 256 1487 257 1488 258 1489 259 1490 260 1491 261 1492 262 1493 263 1494 256 1497 266 1499 267 1500 268 1501 269 1502 270 1503 271 1504 272 1505 273 1506 266 1509 276 1511 277 1512 278 1513 279 1514 280 1515 281 1516 282 1517 283 1518 276 1521 286 1522 287 1523 288 1524 289 1525 290 1526 291 1527 292 1528 293 1529 294 1531 295 1532 296 1541 286 1544 255 1546 300 1547 301 1548 302 1549 304 1552 311 1553 304 1555 314 1556 315 1558 316 1559 317 1560 318 1561 319 1562 320 1563 321 1564 322 1565 315 1567 325 1569 327 1571 328 1572 329 1573 330 1574 331 1575 332 1576 333 1577 334 1578 335 1579 327 1582 361 1583 362 1584 364 1585 365 1586 366 1588 375 1597 376 1598 377 1601 380 1602 381 1604 384 1605 385 1606 386 1608 388 1609 389 1610 390 1614 394 1615 395 1618 398 1619 399 1620 400 1621 401 1622 402 1623 403 1624 404 1625 405 1626 406 1627 407 1628 408 1629 409 1630 410 1631 413 1634 416 1635 417 1636 420 1638 422 1639 423 1641 424 1644 427 1645 429 1646 430 1647 431 1648 432 1649 433 1650 434 1651 435 1652 436 1653 437 1654 438 1656 440 1657 441 1665 443 1667 444 1668 445 1669 446 1670 447 1671 448 1672 449 1673 443 1677 429 1678 453 1681 457 1682 458 1683 459 1685 461 1686 462 1689 465 1690 466 1691 467 1692 469 1695 470 1701 476 1702 477 1709 478 1711 480 1712 481 1713 482 1716 485 1717 486 1718 487 1719 488 1720 489 1726 493 1727 494 1734 495 1736 497 1737 498 1743 499 1744 500 1747 504 1748 505 1750 507 1751 508 1752 509 1754 511 1755 512 1756 513 1761 518 1762 519 1763 520 1769 521 1770 522 1773 525 1775 527 1776 528 1777 529 1778 530 1780 532 1783 535 1789 537 1790 538 1793 541 1794 542 1795 543 1802 549 1803 550 1804 551 1806 553 1807 554 1820 555 1821 556 1823 558 1824 559 1829 564 1830 565 1834 567 1835 568 1837 570 1838 571 1839 572 1842 575 1843 576 1845 578 1846 579 1847 580 1850 583 1851 584 1855 588 1856 589 1857 588 1859 694 1860 695 1861 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 210, "meadow.rivet", 244, "sky.rivet", 337, "screen.rivet", 620, "main.rivet", 690}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1230 140 1238 0 1239 6 1241 22 1242 23 1243 22 1245 27 1246 28 1247 29 1248 28 1250 33 1251 34 1254 33 1256 38 1257 39 1258 40 1259 39 1261 44 1262 45 1263 44 1265 48 1266 49 1267 48 1269 53 1270 54 1271 53 1273 58 1274 59 1275 60 1276 61 1277 60 1279 65 1280 66 1281 65 1283 79 1284 80 1285 79 1287 170 1288 171 1294 172 1299 175 1300 176 1306 177 1308 179 1309 180 1312 183 1315 184 1318 185 1320 186 1323 190 1324 191 1325 192 1331 193 1333 194 1337 196 1338 197 1340 199 1343 202 1344 199 1346 205 1347 206 1351 207 1363 208 1376 206 1379 211 1380 212 1381 213 1382 214 1383 215 1384 216 1385 217 1386 218 1387 219 1388 220 1389 221 1391 224 1392 225 1393 226 1394 227 1395 228 1396 229 1397 230 1398 231 1399 232 1400 233 1401 234 1402 235 1404 237 1405 238 1414 225 1416 241 1417 242 1421 249 1422 250 1423 251 1424 252 1425 253 1426 255 1430 256 1432 257 1433 258 1434 259 1435 260 1436 261 1437 262 1438 263 1439 256 1442 266 1444 267 1445 268 1446 269 1447 270 1448 271 1449 272 1450 273 1451 266 1454 276 1456 277 1457 278 1458 279 1459 280 1460 281 1461 282 1462 283 1463 276 1466 286 1467 287 1468 288 1469 289 1470 290 1471 291 1472 292 1473 293 1474 294 1476 295 1477 296 1486 286 1489 255 1491 300 1492 301 1493 302 1494 304 1497 311 1498 304 1500 314 1501 315 1503 316 1504 317 1505 318 1506 319 1507 320 1508 321 1509 322 1510 315 1512 325 1514 327 1516 328 1517 329 1518 330 1519 331 1520 332 1521 333 1522 334 1523 335 1524 327 1527 361 1528 362 1529 364 1530 365 1531 366 1533 375 1542 376 1543 377 1546 380 1547 381 1549 384 1550 385 1551 386 1553 388 1554 389 1555 390 1559 394 1560 395 1563 398 1564 399 1565 400 1566 401 1567 402 1568 403 1569 404 1570 405 1571 406 1572 407 1573 408 1574 409 1575 410 1576 413 1579 416 1580 417 1581 420 1583 422 1584 423 1586 424 1589 427 1590 429 1591 430 1592 431 1593 432 1594 433 1595 434 1596 435 1597 436 1598 437 1599 438 1601 440 1602 441 1610 443 1612 444 1613 445 1614 446 1615 447 1616 448 1617 449 1618 443 1622 429 1623 453 1626 457 1627 458 1628 459 1630 461 1631 462 1634 465 1635 466 1636 467 1637 469 1640 470 1646 476 1647 477 1654 478 1656 480 1657 481 1658 482 1661 485 1662 486 1663 487 1664 488 1665 489 1671 493 1672 494 1679 495 1681 497 1682 498 1688 499 1689 500 1692 504 1693 505 1695 507 1696 508 1697 509 1699 511 1700 512 1701 513 1706 518 1707 519 1708 520 1714 521 1715 522 1718 525 1720 527 1721 528 1722 529 1723 530 1725 532 1728 535 1734 537 1735 538 1738 541 1739 542 1740 543 1747 549 1748 550 1749 551 1751 553 1752 554 1765 555 1766 556 1768 558 1769 559 1774 564 1775 565 1779 567 1780 568 1782 570 1783 571 1784 572 1787 575 1788 576 1790 578 1791 579 1792 580 1795 583 1796 584 1800 588 1801 589 1802 588 1804 694 1805 695 1806 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 210, "meadow.rivet", 244, "sky.rivet", 337, "screen.rivet", 620, "main.rivet", 690}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -83,44 +83,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -141,7 +103,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -180,25 +143,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -618,7 +562,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -644,8 +590,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -707,7 +652,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -738,7 +683,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out

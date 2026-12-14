@@ -9,10 +9,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 795 319 806 34 807 35 808 34 810 38 811 39 812 40 813 39 814 41 815 39 816 42 817 39 818 43 819 39 820 44 821 39 822 45 823 39 824 46 825 39 826 38 828 150 829 151 830 150 832 155 833 156 835 158 836 159 839 162 840 159 842 165 843 166 844 165 846 203 847 204 848 205 850 207 851 208 853 210 854 211 855 212 859 216 860 212 862 229 863 230 865 232 866 233 867 234 871 238 872 234 874 328 875 329 877 331 878 332 880 333 881 334 883 336 884 337 885 338 891 331 892 372 893 373 894 374 895 375 897 383 898 384 899 385 900 384 901 386 902 384 903 387 904 384 905 388 906 384 907 389 908 384 909 390 910 384 911 391 912 384 913 383 915 396 916 397 917 396 919 795 920 796 930 797 931 796 933 800 934 801 940 802 941 801 943 805 944 806 945 807 946 806 948 810 949 811 951 812 956 813 957 814 958 815 960 816 965 817 966 818 967 811 968 810 970 822 971 823 972 824 973 823 975 827 976 828 977 829 978 828 980 832 982 833 983 834 989 836 994 837 997 838 1002 839 1003 840 1004 841 1005 842 1006 843 1007 844 1008 845 1009 846 1010 837 1013 849 1016 850 1021 851 1022 852 1023 853 1024 854 1025 855 1026 856 1027 857 1028 849 1031 860 1033 861 1034 862 1035 863 1036 864 1037 865 1038 866 1039 867 1040 868 1041 860 1044 872 1045 873 1046 874 1047 875 1048 876 1050 877 1051 878 1057 880 1060 881 1069 882 1070 883 1071 884 1072 885 1073 886 1074 887 1075 880 1078 890 1080 891 1086 872 1087 896 1088 897 1089 898 1090 899 1092 900 1093 901 1094 902 1095 903 1096 904 1097 905 1098 906 1099 907 1101 908 1102 909 1109 901 1111 912 1112 913 1115 916 1117 917 1122 918 1123 919 1125 920 1130 921 1131 922 1132 923 1134 924 1135 925 1142 916 1144 928 1145 929 1149 896 1150 933 1152 934 1158 935 1163 936 1164 937 1165 938 1166 939 1167 940 1168 941 1170 942 1171 943 1178 933 1181 836 1182 947 1188 949 1189 950 1190 951 1193 954 1194 955 1202 0", {"rules.rivet", 0, "angler.rivet", 315, "look.rivet", 369, "market.rivet", 404, "fishing.rivet", 491, "harbor.rivet", 613, "screen.rivet", 788, "main.rivet", 958}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 740 319 751 34 752 35 753 34 755 38 756 39 757 40 758 39 759 41 760 39 761 42 762 39 763 43 764 39 765 44 766 39 767 45 768 39 769 46 770 39 771 38 773 150 774 151 775 150 777 155 778 156 780 158 781 159 784 162 785 159 787 165 788 166 789 165 791 203 792 204 793 205 795 207 796 208 798 210 799 211 800 212 804 216 805 212 807 229 808 230 810 232 811 233 812 234 816 238 817 234 819 328 820 329 822 331 823 332 825 333 826 334 828 336 829 337 830 338 836 331 837 372 838 373 839 374 840 375 842 383 843 384 844 385 845 384 846 386 847 384 848 387 849 384 850 388 851 384 852 389 853 384 854 390 855 384 856 391 857 384 858 383 860 396 861 397 862 396 864 795 865 796 875 797 876 796 878 800 879 801 885 802 886 801 888 805 889 806 890 807 891 806 893 810 894 811 896 812 901 813 902 814 903 815 905 816 910 817 911 818 912 811 913 810 915 822 916 823 917 824 918 823 920 827 921 828 922 829 923 828 925 832 927 833 928 834 934 836 939 837 942 838 947 839 948 840 949 841 950 842 951 843 952 844 953 845 954 846 955 837 958 849 961 850 966 851 967 852 968 853 969 854 970 855 971 856 972 857 973 849 976 860 978 861 979 862 980 863 981 864 982 865 983 866 984 867 985 868 986 860 989 872 990 873 991 874 992 875 993 876 995 877 996 878 1002 880 1005 881 1014 882 1015 883 1016 884 1017 885 1018 886 1019 887 1020 880 1023 890 1025 891 1031 872 1032 896 1033 897 1034 898 1035 899 1037 900 1038 901 1039 902 1040 903 1041 904 1042 905 1043 906 1044 907 1046 908 1047 909 1054 901 1056 912 1057 913 1060 916 1062 917 1067 918 1068 919 1070 920 1075 921 1076 922 1077 923 1079 924 1080 925 1087 916 1089 928 1090 929 1094 896 1095 933 1097 934 1103 935 1108 936 1109 937 1110 938 1111 939 1112 940 1113 941 1115 942 1116 943 1123 933 1126 836 1127 947 1133 949 1134 950 1135 951 1138 954 1139 955 1147 0", {"rules.rivet", 0, "angler.rivet", 315, "look.rivet", 369, "market.rivet", 404, "fishing.rivet", 491, "harbor.rivet", 613, "screen.rivet", 788, "main.rivet", 958}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -82,44 +82,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -140,7 +102,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -179,25 +142,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -570,7 +514,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -596,8 +542,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -659,7 +604,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -690,7 +635,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -788,7 +733,7 @@ end
 local rivet_shape_Catch = {}
 
 rivet_shape_Catch.fields = {
-	{"fish", {cases = {Sardine = true, Mackerel = true, Cod = true, Salmon = true, Tuna = true, Swordfish = true, Moonfish = true}}, nil},
+	{"fish", {cases = {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}}, nil},
 	{"weight", "number", nil},
 }
 
@@ -798,27 +743,27 @@ end, {
 	{"coins", "int", nil},
 	{"rod", "int", nil},
 	{"bucket", {list = rivet_shape_Catch}, nil},
-	{"caught", {key = {cases = {Sardine = true, Mackerel = true, Cod = true, Salmon = true, Tuna = true, Swordfish = true, Moonfish = true}}, map = "int"}, nil},
+	{"caught", {key = {cases = {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}}, map = "int"}, nil},
 	{"landed", "int", nil},
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13], rivet_shows[14])
 
 local function fishes()
-	return {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}
+	return {0, 1, 2, 3, 4, 5, 6}
 end
 
-local function fish_name(fish: string)
-	if fish == "Sardine" then
+local function fish_name(fish: number)
+	if fish == 0 then
 		return "Sardine"
-	elseif fish == "Mackerel" then
+	elseif fish == 1 then
 		return "Mackerel"
-	elseif fish == "Cod" then
+	elseif fish == 2 then
 		return "Cod"
-	elseif fish == "Salmon" then
+	elseif fish == 3 then
 		return "Salmon"
-	elseif fish == "Tuna" then
+	elseif fish == 4 then
 		return "Tuna"
-	elseif fish == "Swordfish" then
+	elseif fish == 5 then
 		return "Swordfish"
 	else
 		return "Moonfish"
@@ -894,18 +839,18 @@ local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
 local GREY: Color3 = Color3.fromRGB(96, 100, 112)
 
-local function fish_color(fish: string)
-	if fish == "Sardine" then
+local function fish_color(fish: number)
+	if fish == 0 then
 		return Color3.fromRGB(170, 190, 210)
-	elseif fish == "Mackerel" then
+	elseif fish == 1 then
 		return Color3.fromRGB(80, 150, 140)
-	elseif fish == "Cod" then
+	elseif fish == 2 then
 		return Color3.fromRGB(170, 150, 110)
-	elseif fish == "Salmon" then
+	elseif fish == 3 then
 		return Color3.fromRGB(240, 130, 110)
-	elseif fish == "Tuna" then
+	elseif fish == 4 then
 		return Color3.fromRGB(70, 90, 150)
-	elseif fish == "Swordfish" then
+	elseif fish == 5 then
 		return Color3.fromRGB(120, 120, 200)
 	else
 		return Color3.fromRGB(250, 240, 160)
@@ -940,12 +885,12 @@ local function record()
 	return `{r.weight} kg {fish_name(r.fish)}`
 end
 
-local function journal_text(fish: string)
+local function journal_text(fish: number)
 	local seen: number = Angler.record.caught[fish] or 0
 	return if seen > 0 then `{fish_name(fish)}   {seen}` else "???"
 end
 
-local function journal_row(fish: string, i: number)
+local function journal_row(fish: number, i: number)
 	local _2 = Instance.new("TextLabel")
 
 	local function _3()
@@ -1058,7 +1003,7 @@ do
 					local _12 = Instance.new("TextLabel")
 
 					local function _13()
-						local function _14(f: string)
+						local function _14(f: number)
 							return (Angler.record.caught[f] or 0) > 0
 						end
 

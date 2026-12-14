@@ -82,7 +82,7 @@ if PART == "one" then
 	check("a Vector3 comes back", typeof(plant.spot) == "Vector3" and plant.spot == Vector3.new(1, 2, 3))
 	local want = CFrame.new(1, 2, 3) * CFrame.Angles(0, 1, 0)
 	check("a CFrame comes back", typeof(plant.turned) == "CFrame" and near(plant.turned.Z, 3) and near(plant.turned.LookVector.X, want.LookVector.X))
-	check("a Color3 and an enum come back", math.abs(g.color.G - 160 / 255) < 1e-6 and plant.seed == "Pumpkin" and g.seeds.Carrot == 3)
+	check("a Color3 and an enum come back", math.abs(g.color.G - 160 / 255) < 1e-6 and plant.seed == 1 and g.seeds[0] == 3)
 
 	-- A second server waits while the first holds the save, and loads it once let go.
 	local q = player(9001, "Ana")
@@ -107,8 +107,8 @@ if PART == "one" then
 	check("an old save loads", wait_for(function() return GA.saves[b] ~= nil end, 15))
 	g = GA.saves[b]
 	check("@was reads the old name", g.gold == 52)
-	check("a list item that doesn't fit is left out", #g.plants == 2 and g.plants[1].seed == "Carrot" and g.plants[1].planted == 0)
-	check("a map entry that doesn't fit is left out", g.seeds.Beet == nil and g.seeds.Carrot == 2)
+	check("a list item that doesn't fit is left out", #g.plants == 2 and g.plants[1].seed == 0 and g.plants[1].planted == 0)
+	check("a map entry that doesn't fit is left out", g.seeds.Beet == nil and g.seeds[0] == 2)
 	g.best = 0 / 0
 	A.leave(b)
 	wait_for(unlocked(9002), 20)

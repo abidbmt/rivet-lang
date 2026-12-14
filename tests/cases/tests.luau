@@ -7,18 +7,18 @@ local blue_points: number = 0
 local shots: {any} = {}
 
 local function pick_team(red: number, blue: number)
-	return if red > blue then "Blue" else "Red"
+	return if red > blue then 1 else 0
 end
 
-local function point(team: string)
-	if team == "Red" then
+local function point(team: number)
+	if team == 0 then
 		red_points += 1
 	else
 		blue_points += 1
 	end
 end
 
-local function fire(team: string, from: vector)
+local function fire(team: number, from: vector)
 	table.insert(shots, {from = from, team = team, speed = 60})
 end
 
@@ -28,11 +28,11 @@ end
 
 local function leader()
 	if red_points > blue_points then
-		return "Red"
+		return 0
 	end
 
 	if blue_points > red_points then
-		return "Blue"
+		return 1
 	end
 
 	return nil

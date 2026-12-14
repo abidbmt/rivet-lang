@@ -99,13 +99,13 @@ end
 check("a strike makes a gear", w.gears == 10 and w.made == 10)
 check("the leaderboard follows it", made.Value == 10)
 check("so does the sign over the anvil", sign.Text == "10 gears made here")
-A.fire("hire", p, "Apprentice")
+A.fire("hire", p, 0)
 check("a helper costs 15", w.gears == 10 and A.last("tell", p) == "Apprentice: 15 gears, and you have 10")
 for _ = 1, 5 do
 	A.fire("strike", p)
 end
-A.fire("hire", p, "Apprentice")
-check("and is hired with 15", w.gears == 0 and w.helpers.Apprentice == 1)
+A.fire("hire", p, 0)
+check("and is hired with 15", w.gears == 0 and w.helpers[0] == 1)
 A.fire_raw("hire", p, "Robot")
 A.fire_raw("hire", p, buffer.fromstring("\9"))
 check("a helper that doesn't exist is refused", w.helpers.Robot == nil)

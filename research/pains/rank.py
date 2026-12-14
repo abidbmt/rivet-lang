@@ -1,4 +1,4 @@
-# Ranks the 40 pains from code.py's and fixes.py's counts, by kind of project, and writes ranking.md and
+# Ranks the pains from code.py's and fixes.py's counts, by kind of project, and writes ranking.md and
 # out/ranking.json.
 #
 # Code: for each project, the lines that go to a pain per 1,000 lines of its code (tests left out); for each
@@ -105,7 +105,7 @@ def pct(x): return f'{100 * x:.1f}%'
 
 def write_md(out, overall, order, prec):
     L = []
-    L.append('# The 40 pains, ranked by real code\n')
+    L.append('# The pains, ranked by real code\n')
     L.append('Written by `rank.py` from `out/code.json`, `out/fixes.json`, `kinds.tsv` and `precision.tsv`. '
              'How each number is made is in [README.md](README.md).\n')
     L.append('| Group | Projects | Lines of code | Counted for code (≥300 lines) | Bug-fix commits | Counted for fixes (≥10 fixes) |')

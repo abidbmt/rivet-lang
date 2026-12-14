@@ -4,10 +4,10 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 973 418 982 18 983 19 984 18 986 22 987 23 988 24 989 23 990 25 991 23 992 26 993 23 994 27 995 23 996 28 997 23 998 29 999 23 1000 22 1002 46 1003 47 1004 48 1005 47 1006 49 1007 47 1008 50 1009 47 1010 51 1011 47 1012 52 1013 47 1014 53 1015 47 1016 46 1018 58 1019 59 1020 60 1021 59 1022 61 1023 59 1024 62 1025 59 1026 63 1027 59 1028 64 1029 59 1030 58 1032 69 1033 70 1036 69 1038 74 1039 75 1040 74 1042 127 1043 128 1045 130 1046 131 1049 134 1050 131 1052 142 1053 143 1054 142 1056 205 1057 206 1058 207 1059 208 1060 214 1062 217 1063 218 1064 219 1065 218 1066 220 1067 218 1068 221 1069 218 1070 222 1071 218 1072 223 1073 218 1074 224 1075 218 1076 217 1078 229 1079 230 1080 229 1082 286 1083 287 1089 288 1090 287 1092 425 1093 426 1095 428 1096 429 1098 430 1099 431 1101 433 1102 434 1103 435 1109 428 1110 565 1112 567 1113 568 1116 570 1117 571 1122 567 1124 580 1125 581 1126 582 1127 581 1128 583 1131 584 1132 583 1133 586 1134 583 1135 581 1136 580 1138 590 1139 591 1140 590 1142 594 1143 595 1144 596 1145 595 1147 599 1148 600 1149 601 1150 600 1152 604 1154 605 1155 606 1161 608 1166 609 1169 610 1174 611 1175 612 1176 613 1177 614 1178 615 1179 616 1180 617 1181 618 1182 609 1185 621 1188 622 1193 623 1194 624 1195 625 1196 626 1197 627 1198 628 1199 629 1200 621 1203 632 1205 633 1206 634 1207 635 1208 636 1209 637 1210 638 1211 639 1212 640 1213 632 1216 643 1218 644 1223 645 1224 646 1226 647 1231 648 1232 649 1233 650 1235 651 1236 652 1243 643 1245 655 1246 656 1249 659 1251 660 1257 661 1262 662 1263 663 1264 664 1265 665 1266 666 1267 667 1269 668 1270 669 1277 659 1279 672 1282 673 1288 674 1293 675 1294 676 1295 677 1296 678 1297 679 1298 680 1299 681 1300 672 1304 608 1306 687 1307 688 1308 689 1309 690 1310 691 1312 693 1313 694 1316 695 1322 696 1327 697 1328 698 1329 699 1330 700 1331 701 1332 694 1336 688 1339 706 1340 707 1341 708 1342 709 1343 710 1345 712 1346 713 1349 714 1355 715 1360 716 1361 717 1362 718 1363 719 1364 720 1365 713 1369 707 1372 725 1373 726 1374 727 1375 728 1376 729 1378 731 1379 732 1397 726 1400 736 1406 738 1407 739 1408 740 1411 743 1417 745 1420 746 1422 747 1425 748 1427 749 1430 750 1432 748 1433 746 1440 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "miner.rivet", 414, "digging.rivet", 466, "screen.rivet", 573, "main.rivet", 753}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 920 418 929 18 930 19 931 18 933 22 934 23 935 24 936 23 937 25 938 23 939 26 940 23 941 27 942 23 943 28 944 23 945 29 946 23 947 22 949 46 950 47 951 48 952 47 953 49 954 47 955 50 956 47 957 51 958 47 959 52 960 47 961 53 962 47 963 46 965 58 966 59 967 60 968 59 969 61 970 59 971 62 972 59 973 63 974 59 975 64 976 59 977 58 979 69 980 70 983 69 985 74 986 75 987 74 989 127 990 128 992 130 993 131 996 134 997 131 999 142 1000 143 1001 142 1003 205 1004 206 1005 207 1006 208 1007 214 1009 217 1010 218 1011 219 1012 218 1013 220 1014 218 1015 221 1016 218 1017 222 1018 218 1019 223 1020 218 1021 224 1022 218 1023 217 1025 229 1026 230 1027 229 1029 286 1030 287 1036 288 1037 287 1039 425 1040 426 1042 428 1043 429 1045 430 1046 431 1048 433 1049 434 1050 435 1056 428 1057 565 1059 567 1060 568 1063 570 1064 571 1069 567 1071 580 1072 581 1073 582 1074 581 1075 583 1078 584 1079 583 1080 586 1081 583 1082 581 1083 580 1085 590 1086 591 1087 590 1089 594 1090 595 1091 596 1092 595 1094 599 1095 600 1096 601 1097 600 1099 604 1101 605 1102 606 1108 608 1113 609 1116 610 1121 611 1122 612 1123 613 1124 614 1125 615 1126 616 1127 617 1128 618 1129 609 1132 621 1135 622 1140 623 1141 624 1142 625 1143 626 1144 627 1145 628 1146 629 1147 621 1150 632 1152 633 1153 634 1154 635 1155 636 1156 637 1157 638 1158 639 1159 640 1160 632 1163 643 1165 644 1170 645 1171 646 1173 647 1178 648 1179 649 1180 650 1182 651 1183 652 1190 643 1192 655 1193 656 1196 659 1198 660 1204 661 1209 662 1210 663 1211 664 1212 665 1213 666 1214 667 1216 668 1217 669 1224 659 1226 672 1229 673 1235 674 1240 675 1241 676 1242 677 1243 678 1244 679 1245 680 1246 681 1247 672 1251 608 1253 687 1254 688 1255 689 1256 690 1257 691 1259 693 1260 694 1263 695 1269 696 1274 697 1275 698 1276 699 1277 700 1278 701 1279 694 1283 688 1286 706 1287 707 1288 708 1289 709 1290 710 1292 712 1293 713 1296 714 1302 715 1307 716 1308 717 1309 718 1310 719 1311 720 1312 713 1316 707 1319 725 1320 726 1321 727 1322 728 1323 729 1325 731 1326 732 1344 726 1347 736 1353 738 1354 739 1355 740 1358 743 1364 745 1367 746 1369 747 1372 748 1374 749 1377 750 1379 748 1380 746 1387 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "miner.rivet", 414, "digging.rivet", 466, "screen.rivet", 573, "main.rivet", 753}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -77,44 +77,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -135,7 +97,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -174,25 +137,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -525,15 +469,17 @@ rivet_watch_tag("Gate", "BasePart", "label", rivet_shows[11])
 rivet_watch_tag("Gate", "BasePart", "cost", rivet_shows[12])
 rivet_watch_tag("Gate", "BasePart", "paid", rivet_shows[13])
 rivet_watch_tag("Cart", "BasePart", "rate", rivet_shows[14])
+local rivet_names_Ore = {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
 
 local function rivet_Rock_ore(i: Instance): any
 	local v = i:GetAttribute("ore")
+	local c = if type(v) == "string" then table.find(rivet_names_Ore, v) else nil
 
-	if v == "Stone" or v == "Copper" or v == "Iron" or v == "Silver" or v == "Gold" or v == "Crystal" then
-		return v
+	if c ~= nil then
+		return c - 1
 	end
 
-	return "Stone"
+	return 0
 end
 
 local function rivet_Rock_hits(i: Instance): any
@@ -755,7 +701,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -781,8 +729,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -844,7 +791,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -875,7 +822,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -975,40 +922,40 @@ local Miner = rivet_mine("Miner", function()
 end, {
 	{"coins", "int", nil},
 	{"pick", "int", nil},
-	{"bag", {key = {cases = {Stone = true, Copper = true, Iron = true, Silver = true, Gold = true, Crystal = true}}, map = "int"}, nil},
+	{"bag", {key = {cases = {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}}, map = "int"}, nil},
 	{"mined", "int", nil},
 }, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
 local function ores()
-	return {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
+	return {0, 1, 2, 3, 4, 5}
 end
 
-local function ore_name(ore: string)
-	if ore == "Stone" then
+local function ore_name(ore: number)
+	if ore == 0 then
 		return "Stone"
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return "Copper"
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return "Iron"
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return "Silver"
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return "Gold"
 	else
 		return "Crystal"
 	end
 end
 
-local function toughness(ore: string)
-	if ore == "Stone" then
+local function toughness(ore: number)
+	if ore == 0 then
 		return 3
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return 5
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return 8
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return 12
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return 18
 	else
 		return 30
@@ -1042,7 +989,7 @@ end
 @native local function bag_count(bag: {any})
 	local n: number = 0
 
-	for _, ore: string in ores() do
+	for _, ore: number in ores() do
 		n = n + (bag[ore] or 0)
 	end
 
@@ -1059,16 +1006,16 @@ local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
 local GREY: Color3 = Color3.fromRGB(96, 98, 108)
 local OPEN: Color3 = Color3.fromRGB(120, 220, 140)
 
-local function ore_color(ore: string)
-	if ore == "Stone" then
+local function ore_color(ore: number)
+	if ore == 0 then
 		return Color3.fromRGB(140, 136, 130)
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return Color3.fromRGB(200, 110, 60)
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return Color3.fromRGB(170, 150, 140)
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return Color3.fromRGB(210, 220, 235)
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return Color3.fromRGB(250, 200, 60)
 	else
 		return Color3.fromRGB(150, 110, 255)

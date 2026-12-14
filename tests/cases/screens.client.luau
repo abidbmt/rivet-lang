@@ -3,10 +3,10 @@
 --!optimize 2
 -- Written by Rivet from screens.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 
 do
-	local map, files, shift = "1 0 1078 11 1085 16 1086 95 1087 96 1089 98 1090 99 1094 98 1098 102 1099 103 1100 102 1102 107 1103 108 1107 109 1114 108 1115 109 1117 113 1119 114 1125 115 1131 117 1136 118 1148 120 1158 121 1165 120 1167 124 1168 125 1170 126 1173 129 1182 130 1187 132 1190 133 1197 136 1199 137 1210 129 1213 117 1219 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1023 11 1030 16 1031 95 1032 96 1034 98 1035 99 1039 98 1043 102 1044 103 1045 102 1047 107 1048 108 1052 109 1059 108 1060 109 1062 113 1064 114 1070 115 1076 117 1081 118 1093 120 1103 121 1110 120 1112 124 1113 125 1115 126 1118 129 1127 130 1132 132 1135 133 1142 136 1144 137 1155 129 1158 117 1164 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -76,44 +76,6 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-
-	local function call_text(call: { any }): string
-		local values = {}
-
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
-
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -134,7 +96,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -173,25 +136,6 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
-
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -860,7 +804,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -886,8 +832,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
@@ -949,7 +894,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -980,7 +925,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 				return false, nil
 			end
 
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 
 		return true, out
@@ -1083,7 +1028,7 @@ end, {
 }, rivet_shows[7])
 
 local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
-local tab: string = "Shop"
+local tab: number = 0
 local board: {any} = {}
 
 local function show_board(entries: {any})
@@ -1149,7 +1094,7 @@ do
 			shop.Text = "Shop"
 
 			local function _5()
-				return if tab == "Shop" then GOLD else Color3.new(0, 0, 0)
+				return if tab == 0 then GOLD else Color3.new(0, 0, 0)
 			end
 
 			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[5])
@@ -1165,7 +1110,7 @@ do
 			shop.Parent = screengui
 
 			shop.Activated:Connect(rivet_thread("`on` at screens.rivet:124", function()
-				tab = "Shop"
+				tab = 0
 				rivet_show(rivet_shows[5])
 				remote_earn:FireServer()
 			end, true))
@@ -1173,7 +1118,7 @@ do
 			local frame_ = Instance.new("Frame")
 
 			local function _7()
-				return tab == "Board"
+				return tab == 1
 			end
 
 			rivet_follow(frame_, "Visible", _7, rivet_shows[5])

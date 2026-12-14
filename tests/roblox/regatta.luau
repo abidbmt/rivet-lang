@@ -168,7 +168,7 @@ local errors = 0
 local listening = real:GetService("ScriptContext").Error:Connect(function()
 	errors += 1
 end)
-A.fire_raw("launch", ava, { name = "Cheat", hull = "Clipper", fittings = { { "Sail", 99 } } })
+A.fire_raw("launch", ava, { name = "Cheat", hull = 2, fittings = { { "Sail", 99 } } })
 task.wait(1.1)
 -- Three bytes: no name, a hull past the last, no fittings.
 local bad = buffer.create(3)

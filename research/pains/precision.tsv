@@ -158,3 +158,115 @@ pain	evidence	verdicts	note
 40	fix-msg	yyyyyynyyy	
 40	fix-diff	yyyyyyyyyy	
 40	fix-both	yyyyyyyyyy	
+41	code-luau	yyyyyyyyyyyyyyyyyyyy	
+41	code-ts	yyyyyyyyyyyyyyyyyyyy	
+41	fix-msg	yyyyyyyyyy	
+41	fix-diff	nynnnnyyyyyyynnnnnyy	plugin and widget fixes that touch mouse code
+41	fix-both	yyyyyyyyyy	
+42	code-luau	yyyyyyyyyyyyyyyyyyyy	
+42	code-ts	yyyyyyyyyyyyyy	
+42	fix-msg	nyyyyyynny	an ability bar, a crash guard
+42	fix-diff	yynnyyynnyyy	fixes in files that only name the modules
+42	fix-both	yy	
+43	code-luau	yynyyyyyyyyyyyyyyyyy	a type list
+43	code-ts	yyy	
+43	fix-msg	n	a missing dependency
+43	fix-diff	yy	
+44	code-luau	yyyyyyyyyyyynyyyyyyy	a Premium check
+44	code-ts	nyyyynynnyyyyyyyyyyy	Premium checks
+44	fix-msg	nyyyynnnnn	a deploy tool's products, a Studio tool
+44	fix-diff	y	
+44	fix-both	y	
+45	code-luau	yyyyyyyynyyyyyyyyyyn	a setting's name, an API dump
+45	code-ts	yyyyyyyyyyyyyyyyyyyy	
+45	fix-msg	ynyyyyyyyy	a plugin's reset button
+45	fix-diff	nyyyyyynynnnnnnnyyyn	fixes in code that only connects to a character
+46	code-luau	ynyyynnyynynnynyyyyn	noclip and camera settings in tools
+46	code-ts	yyyyyyyyynnnnnnnnnny	a game's text that names flinging
+46	fix-msg	yyyyynynnn	noclip commands, an input library
+46	fix-diff	ynynyyyyy	a stream rewind, styling
+46	fix-both	n	a command's text
+47	code-luau	yyyyyyyyyyyynynyyyyy	serializers of Region3 and OverlapParams
+47	code-ts	yyyyyyyyyyyyyyyyyyyy	
+47	fix-msg	ynnynyyyyy	collisions in build tools
+47	fix-diff	nnnnnnnnnnyyyyyynnyy	docs, types, exports, a plugin
+47	fix-both	nyyyyyyy	a serializer
+48	code-luau	yyyyyyyyyyyyyyyyyyyy	
+48	code-ts	yyyyyyyyyyyyyyyyyyyy	
+48	fix-msg	ynynynyyyn	UI springs, an emulator's audio
+48	fix-diff	ynyynnnyyynynnnnnn	renames and other fixes near sound code
+48	fix-both	yyyyyyyyyy	
+49	code-luau	yyyyyyyyyyyyyyyyyyyy	
+49	code-ts	yyyyyyyyyyyyyyyyyyyy	
+49	fix-msg	nnynyynnny	icons in UI code, trading
+49	fix-diff	ynynnnnnnnyyyynn	fixes near an id
+49	fix-both	y	
+50	code-luau	nyyyyynyyyyyynyynyyn	type lists, serializers, a highlighter
+50	code-ts	yyyyyyyyyyyyyyyyyyyy	
+50	fix-msg	nnnyyynnyy	an engine's AI, ragdolls
+50	fix-diff	yyyyyyyyyyn	a state machine library
+50	fix-both	y	
+51	code-luau	yyyyyyyyyyyyyyyynyyy	a tool's place ids
+51	code-ts	nnyyyyyyyyy	an API dump
+51	fix-msg	yy	
+51	fix-diff	nnnnnnn	Studio checks and a restart command
+52	code-luau	yyyyynyyyynnyyyyynyy	mocks of DataStore pages, an API dump
+52	code-ts	yyyyyyyyyyyyyyyyyyyy	
+52	fix-msg	yyynyny	a deploy tool, a sync tool
+52	fix-diff	yyynyyynyy	types, casing
+53	code-luau	yyynyyyyyyyynynnyyyy	image and docs URLs
+53	code-ts	yyyyyyyyyyyyyyyyyyyy	
+53	fix-msg	nnyyynyyny	a Discord library, CI keys
+53	fix-diff	yyyynnnyyyyy	docs URLs
+54	code-luau	nnnnnnnnyynynyyynnyy	UI and library settings, ProfileService internals
+54	fix-msg	yyynnnnyny	deploy tools, themes
+54	fix-diff	nnnnnn	a deploy tool's ConfigService, library settings
+55	code-luau	nnnyyynnnynyynyyyyny	a Discord bot's logger, debug asserts, a plugin
+55	code-ts	yyyyyyyyyyynyyyyyyyy	a scripting language's context
+55	fix-msg	ynnnnyynyy	tools' debug modes
+55	fix-diff	nnnnnnnnnnynnnnnnnyn	a Discord bot, debug flags left in
+55	fix-both	nnn	debug flags, a tool
+56	code-luau	yyyyyyyyyyyyyyyyyyyy	
+56	code-ts	yyyyyyyyyyyyyyyyyyyy	
+56	fix-msg	ynyyynyyyn	Studio tools
+56	fix-diff	nnnnnnynnnyynnnnnnnn	fixes in code that only checks for Studio
+56	fix-both	yyyny	strict flags
+58	code-luau	yynynyyyyyyyyyyyyyny	a type checker, UI hit tests
+58	code-ts	yyyyyyyyyyyyyyyyyyyy	
+58	fix-msg	yyyyyyynnn	slicing, a test, a network split
+58	fix-diff	nnnynnnynyyyynnnnnny	a state machine library's own logic
+58	fix-both	ynyy	a doc example
+59	code-luau	yyyyyyyyyyyyynnnyyyy	class lists, an API dump
+59	code-ts	yyyyyyyyyyyyyyyyyyyy	
+59	fix-msg	ynnnynnyyn	particles, an editor, network frames
+59	fix-diff	nnnnyynnynnnnnnnnnnn	require paths, types
+59	fix-both	ynyn	a dependency alias
+60	code-luau	nynyyyyynnnnyynnyyyy	a PlayerState module, humanoid states, layout tables
+60	code-ts	yyyyyyyyynyyyyyynyyn	humanoid states
+60	fix-msg	ynynyyynny	types, animation transitions
+60	fix-diff	nnnnnnnnyynynnnnnnnn	a state machine library's types
+60	fix-both	yyyn	types
+61	code-luau	yyynyyyynynyynynyyyn	clocks as seeds and keys, tools
+61	code-ts	yyyyyyyyyyyyyyyyyyyy	
+61	fix-msg	ynnnyyynnn	tools' clocks, types
+61	fix-diff	ynnnnynyyyyynnynynnn	timeouts in tools
+61	fix-both	yyyynyy	a type
+62	code-luau	yyyynyyynyyynyyynyyy	a command parser, a service list, a pretty printer
+62	code-ts	yyynyyyyyyyyyyyyyyyy	an inspector
+62	fix-msg	ynnnnnnyyn	markup in a compiler, tools
+62	fix-diff	nnnnnynnyyyn	logs, labels
+62	fix-both	yyyny	casing
+63	code-luau	yyyyyyyyyyyyyyyyyyyy	
+63	fix-msg	nnynnyy	map loading
+63	fix-diff	y	
+64	code-luau	yyyyyyyyyyyyynyyyyyy	a script sandbox
+64	code-ts	yyyyyyyyyyy	
+64	fix-msg	ynnnyyyyyn	editors, a runtime
+64	fix-diff	nynnny	a chat message call, types
+64	fix-both	yy	
+65	fix-msg	nyynynyyyy	a tool, trade screens
+66	code-luau	yyyyyyyyynnyynnyyyyy	rounding, a minified file
+66	code-ts	yyyyyyyyyyyyyyyyynyy	rounding
+66	fix-msg	nnnnnn	milliseconds in tools
+66	fix-diff	nnnnnnnnnnynnnnnnnnn	fixes near an angle
+67	fix-msg	yyynyyyyny	a release, a flag removed
