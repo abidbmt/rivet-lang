@@ -46,6 +46,8 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 |---|---|---|---|
 | swarm | Rivet 1.107, target 1.216 | Rivet 0.258, target 0.290 | Rivet 1.524, target 1.751 |
 | towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
+| snapshot, µs a snapshot | Rivet 18.86, target 17.08 | Rivet 3.95, target 3.70 | Rivet 27.48, target 15.12 |
+| snapshot, µs a cast | Rivet 0.814, target 0.312 | Rivet 0.794, target 0.165 | Rivet 3.105, target 1.279 |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
@@ -55,8 +57,24 @@ Mob`, which the compiler keeps in groups by `burning` and `frozen` as the target
 once per group with those known; columns carry their type for native code; `math.abs(x) > 500` is
 two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
 to the index test; `towers[t]` is tested once for `nearest[t]` and `best[t]` too, since the three
-only ever grow together. Screens and networking are still behind: the first is the screens brief,
-the second the remotes thread's buffers.
+only ever grow together. Screens are still behind (the screens brief), and so is networking.
+
+Networking ([snapshot/step12.out](snapshot/step12.out), nine runs each, off Roblox and on it) is
+close on the snapshot and behind on casts. A snapshot went from 61.7 µs to 18.9 interpreted against
+17.1 by hand, and from 54.4 to 3.95 native against 3.70. Each Snap is 16 bytes, as by hand: its int
+fields are a u16 and a u8, the widths the program's own values need (`ranges.rs`); the server writes
+them at fixed offsets into a buffer of the snapshot's size; the client's `show` reads the buffer
+itself, each field into a local, with no table for the list or its Snaps (decisions.md, 2026-12-14).
+On Roblox each task ran on one of two speeds of machine, so the middle of nine says which kind most
+runs got. Counting the `--!native` runs too, which run the same in a task: on the fast machines Rivet
+took 15.7 to 16.8 µs a snapshot (6 of 18 runs) and the target 14.3 to 15.9 (9 of 18), on the slow
+ones 27.1 to 32.5 against 24.8 to 32.6. What is left is Rivet's own: an enum is
+its case's name in Luau, so the server picks the byte by comparing names (`if c == "Idle" then 0
+elseif ...`) and the client looks the name up; a sum of `math.floor` calls is checked once for NaN,
+since an int is whole; and the remote's function runs inside `rivet_thread`, which times it for the
+slow-thread warning and names it in a stop. A cast costs 2.6 times the target off Roblox and 1.4 on
+the fast machines on Roblox, for the same reasons and one more: the server keeps each call it hears
+(`rivet_heard`, two tables, `os.clock` and `coroutine.running`) so a stop can name the last twelve.
 
 ## Running
 

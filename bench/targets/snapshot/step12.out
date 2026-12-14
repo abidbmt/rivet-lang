@@ -1,0 +1,32 @@
+# python3 bench/targets/run.py snapshot rivet target, then ROUNDS=0 ... --roblox 9
+snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                        18.861 us a snapshot   (9 runs: 18.115, 19.776, 18.745, 18.81, 14.786, 19.071, 18.861, 18.945, 19.086)
+target                       17.076 us a snapshot   (9 runs: 17.769, 17.054, 16.827, 13.573, 17.076, 17.391, 13.664, 17.595, 17.198)
+rivet                         0.814 us a cast   (9 runs: 0.776, 0.823, 0.807, 0.825, 0.646, 0.814, 0.83, 0.814, 0.822)
+target                        0.312 us a cast   (9 runs: 0.336, 0.308, 0.307, 0.248, 0.312, 0.317, 0.244, 0.312, 0.314)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1613, cast 29
+target                   show 1612, cast 29
+== off Roblox, native, --codegen -O2
+rivet                         3.948 us a snapshot   (9 runs: 4.278, 3.516, 4.074, 4.298, 3.139, 3.901, 3.87, 4.07, 3.948)
+target                        3.698 us a snapshot   (9 runs: 3.698, 4.538, 3.81, 3.789, 3.619, 3.644, 3.692, 3.597, 4.353)
+rivet                         0.794 us a cast   (9 runs: 0.834, 0.656, 0.794, 0.796, 0.636, 0.753, 0.801, 0.795, 0.769)
+target                        0.165 us a cast   (9 runs: 0.159, 0.172, 0.164, 0.163, 0.16, 0.165, 0.166, 0.166, 0.181)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1613, cast 29
+target                   show 1612, cast 29
+== on Roblox 0.750, Luau execution tasks
+rivet                        27.480 us a snapshot   (9 runs: 16.362, 27.48, 15.83, 27.762, 28.362, 27.12, 30.192, 27.231, 28.398)
+target                       15.116 us a snapshot   (9 runs: 14.437, 15.551, 26.194, 29.381, 15.116, 32.614, 14.252, 14.752, 14.463)
+rivet --!native              27.575 us a snapshot   (9 runs: 15.935, 15.775, 32.462, 27.575, 15.686, 28.234, 29.455, 28.326, 16.822)
+target --!native             25.317 us a snapshot   (9 runs: 14.454, 28.243, 14.471, 25.317, 26.704, 29.958, 27.663, 15.879, 24.778)
+rivet                         3.105 us a cast   (9 runs: 1.905, 3.159, 1.734, 3.136, 3.251, 2.937, 3.233, 3.105, 2.935)
+target                        1.279 us a cast   (9 runs: 1.279, 1.276, 2.13, 2.263, 1.301, 2.617, 1.253, 1.27, 1.273)
+rivet --!native               2.901 us a cast   (9 runs: 1.764, 1.79, 3.456, 2.901, 1.771, 3.106, 3.382, 3.191, 1.827)
+target --!native              2.016 us a cast   (9 runs: 1.268, 2.371, 1.294, 2.066, 2.267, 2.172, 2.016, 1.412, 1.995)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1613 (1056), cast 29
+target                   show 1612 (1055), cast 29
+rivet --!native          show 1613 (1056), cast 29
+target --!native         show 1612 (1055), cast 29

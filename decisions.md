@@ -2000,3 +2000,58 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            let (at, label) = seat(3) ?? (0, "none")      -- Luau: local _1 = rivet_tuple(2, seat(3)) or {0, "none"}
   why:     UpdateAsync's function gives Roblox three values or nil, as Lapis writes `return transformed, userIds, metadata` and `return nil`; a table there would be saved as the key's value, with no error. A tuple a function gives was already Luau's several values; now an optional one is too, everywhere, so one rule holds and a function value can go to Roblox or to Rivet alike. A caller that keeps it tells `nil` from a tuple by how many values came (`rivet_tuple`, written only where such a call is held), so `(nil, 1)` stays a tuple; Roblox reads a first value of nil as nil, which is its own rule. A held optional tuple given back is `if t == nil then return nil end return t[1], t[2]`. Nothing used optional tuples before: `if let (a, b) =` and `== nil` on one are still planned, so `??` takes one apart. Checked at both levels: tests/cases/optional-tuples.rivet.
   undo:    easy: luau.rs gives_many, optional_tuple, returned, returned_held; runtime.rs TUPLE
+
+2026-12-14  An int field whose every value the program bounds goes over the wire in 1, 2 or 4 bytes
+  before:  struct Snap { id: int, position: Vector3, health: int, state: State }
+           Snap(id: k * 613 % 65536, ...)                    -- and `e.health = (k * 7 + s) % 101`
+           -- Luau: at = int(at, v3.id)                      -- a zigzag varint, 1 to 3 bytes, read back byte by byte
+           --       at = int(at, v3.health)
+  after:   -- the same Rivet
+           -- Luau: buffer.writeu16(out, at, v4.id)          -- every value is 0 to 65,535
+           --       buffer.writeu8(out, at + 14, v4.health)  -- 0 to 100
+           --       ... at += 16                              -- each Snap 16 bytes, as the target's
+  why:     step 12, networking: the packed snapshot was 61.7 µs off Roblox against 17.4 by hand, and 72.6 on Roblox against 21.4. The target, and every fast library in research/packing.md (Zap, Blink, ByteNet, Squash), write an int field at a fixed width the person names in a schema; Rivet has no schema, so the compiler finds the width from every value the program puts in the field (`ranges.rs`): written numbers, `%` by a positive bound, `+`, `-`, `*`, `//`, unary `-`, `math.clamp`, a `for` range's name, and a `let`'s value, through its sets. The first of u8, i8, u16, i16, u32 and i32 that holds them is used. A field with any value it can't bound (a parameter, a field read, `+=`, which reads the field) stays a varint, and so do fields of saved structs (their values may come from a save an older program wrote), entity, tag and children structs, and a field set through a value whose type isn't its struct. Fixed widths put every field at a known offset, so an item is read and written at `at + 2`, `at + 14`, with one `at += 16`. A field the server reads from a client holds whatever fits its bytes, so it packs again the same way; the guarded reader checks a list's whole size once (`n * 27 > len - at`) instead of each read. `tests/cases/wire.rivet` has a field at each width, and `tests/roblox/run.py wire` sends both ends of each, cut and long buffers and random bytes.
+  undo:    easy: ranges.rs; wire.rs `int_widths` and `Shape::Fixed`
+
+2026-12-14  A client remote whose list of structs is read field by field reads its buffer itself
+  before:  client remote fn show(snaps: [Snap]) {
+               for e in snaps { seen += e.id + e.health; ... }
+           }
+           -- Luau: remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
+           --           show(rivet_unpack.show(...))     -- a table for the list and one for each Snap
+           --       end, true))
+           --       @native local function show(snaps: {any})
+           --           for _, e: {any} in snaps do seen = seen + (e.id + e.health) ...
+  after:   -- the same Rivet
+           -- Luau: @native local function show(rivet_b: buffer, rivet_x)
+           --           local rivet_len, rivet_at = buffer.len(rivet_b), 0
+           --           local rivet_n
+           --           rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+           --           for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * 16, 16 do
+           --               local e_id = buffer.readu16(rivet_b, rivet_at)
+           --               local e_position_X = buffer.readf32(rivet_b, rivet_at + 2)
+           --               ...
+           --               seen = seen + (e_id + e_health)
+           --       remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", show, true))
+  why:     reading the snapshot took 32 µs of the 72.6 on Roblox, 7 of it making the tables the handler is given and then walked once (bench/targets/README.md). The target reads each field as it adds up, and so does the remote's function now: when the last value is a list of structs, the body has one `for` over it at its top level and names the list nowhere else, and the item is only read field by field (directly, or a vector field through `let`s that are only read by their parts), each field the body reads goes into a local, a vector read only by its parts as three numbers, and no table is made. Fields of a fixed size are read at the item's offset, and the `for` steps by the item's size. Anything else (the item kept, passed or compared whole, the list read twice, a server remote, an `@latest` one, a test) gets the tables, as before. The client keeps `rivet_unpack.<remote>` beside it, which the checks read what the server sent with. Off Roblox, middle of nine: 28.8 µs a snapshot to 20.3 interpreted, 10.6 to 5.0 native. `tests/roblox/run.py wire` runs the client's function on what the server sends, at each int width, with 200 cells and none.
+  undo:    easy: wire.rs `Fuse` and `plan_fuses`; luau.rs `fused_fn` and `fused_each`
+
+2026-12-14  A remote's packing writes into a buffer of the size its values take, at fixed offsets
+  before:  -- Luau: function rivet_pack.show(a1)
+           --           local at = 0
+           --           at = uint(at, #l1)
+           --           for i2 = 1, #l1 do
+           --               if at + 45 > room then grow(at + 45) end      -- the shared buffer, checked each item
+           --               ...
+           --               buffer.writeu8(out, at, cases_State[v3.state])
+           --           return taken(at)                                    -- copied out
+  after:   -- Luau: @native function rivet_pack.show(a1)
+           --           local n1 = #a1
+           --           local out, at = buffer.create(uintsize(n1) + n1 * 16), 0
+           --           ...
+           --               local c6 = v4.state
+           --               buffer.writeu8(out, at + 15, if c6 == "Idle" then 0 elseif c6 == "Running" then 1 elseif c6 == "Attacking" then 2 else 3)
+           --               at += 16
+           --           return out
+  why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
+  undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`

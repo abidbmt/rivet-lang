@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1194 16 1195 19 1196 20 1197 21 1198 22 1200 24 1201 22 1202 28 1203 29 1204 30 1205 31 1208 32 1218 33 1227 34 1229 35 1238 36 1241 37 1255 31 1256 41 1258 51 1259 52 1262 53 1265 54 1277 55 1279 56 1294 52 1295 61 1296 62 1299 61 1307 65 1308 66 1311 65 1319 69 1320 70 1323 69 1327 73 1328 74 1331 73 1338 77 1339 78 1342 77 1346 81 1347 82 1351 83 1353 84 1357 81 1361 129 1362 130 1364 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1205 16 1206 19 1207 20 1208 21 1209 22 1211 24 1212 22 1213 28 1214 29 1215 30 1216 31 1219 32 1229 33 1238 34 1240 35 1249 36 1252 37 1266 31 1267 41 1269 51 1270 52 1273 53 1276 54 1288 55 1290 56 1305 52 1306 61 1307 62 1310 61 1318 65 1319 66 1322 65 1330 69 1331 70 1334 69 1338 73 1339 74 1342 73 1349 77 1350 78 1353 77 1357 81 1358 82 1362 83 1364 84 1368 81 1372 129 1373 130 1375 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -491,7 +491,7 @@ rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -505,48 +505,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -558,7 +567,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -617,17 +626,19 @@ do
 		end
 		return true, a1, a2
 	end
-	function rivet_pack.show_board(a1)
+	@native function rivet_pack.show_board(a1)
 		local at = 0
 		local l1 = a1
-		at = uint(at, #l1)
-		for i2 = 1, #l1 do
+		local n4 = #l1
+		at = uint(out, at, n4)
+		for i2 = 1, n4 do
 			local v3 = l1[i2]
 			at = str(at, v3.name)
-			if at + 16 > room then
-				grow(at + 16)
+			if at + 1 > room then
+				grow(at + 1)
 			end
-			at = int(at, v3.made)
+			buffer.writeu8(out, at, v3.made)
+			at += 1
 		end
 		return taken(at)
 	end

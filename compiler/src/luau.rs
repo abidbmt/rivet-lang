@@ -342,6 +342,11 @@ fn write_with(
             reserved.insert(format!("rivet_shape_{}", def.name));
         }
     }
+    // A client remote's own function reads its buffer with each enum's names
+    // (`wire::Fuse`).
+    for def in &program.enums {
+        reserved.insert(format!("rivet_names_{}", def.name));
+    }
     for n in [
         "rivet_past_end",
         "rivet_nonzero",
@@ -387,6 +392,13 @@ fn write_with(
         "rivet_last",
         "rivet_to",
         "rivet_at",
+        "rivet_b",
+        "rivet_x",
+        "rivet_xn",
+        "rivet_len",
+        "rivet_n",
+        "rivet_readint",
+        "rivet_readuint",
         "rivet_remove",
         "rivet_has",
         "rivet_slot",
@@ -496,6 +508,9 @@ fn write_with(
         frames: Vec::new(),
         functions: Vec::new(),
         native: native_fns(program),
+        widths: wire::int_widths(program),
+        fuses: HashMap::new(),
+        fuse: None,
         ent: Vec::new(),
         whole_fns: whole_fns(program, file),
         steady: crate::lists::steady(program),
@@ -893,6 +908,7 @@ fn write_with(
     }
     w.declared_cases = consts.into_iter().collect();
     if !remotes.is_empty() && !testing {
+        w.fuses = w.plan_fuses(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
     }
@@ -2005,6 +2021,14 @@ struct Writer<'a> {
     many_ret: bool,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
+    /// The fixed width of each struct's int field that has one
+    /// (`wire::int_widths`).
+    widths: HashMap<(StructId, usize), wire::Width>,
+    /// The client remotes whose own function reads the buffer
+    /// (`wire::Fuse`), by function.
+    fuses: HashMap<FnId, wire::Fuse>,
+    /// The `Fuse` of the function being written, if it has one.
+    fuse: Option<wire::Fuse>,
     /// What code changes, for loops over entity structs; made when first
     /// needed.
     analysis: Option<crate::effects::Analysis>,
@@ -3784,6 +3808,12 @@ impl Writer<'_> {
     fn stmt(&mut self, s: &TStmt, last: bool) {
         self.at = self.file.text_line(s.span().start);
         match s {
+            // A name for an item's field that is read as its parts.
+            TStmt::Let { local, .. }
+                if self
+                    .fuse
+                    .as_ref()
+                    .is_some_and(|z| z.aliases.contains_key(local)) => {}
             TStmt::Let { local, value, .. } => self.let_(*local, *value),
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
             TStmt::Assign { place, value, .. } => {
@@ -3904,6 +3934,18 @@ impl Writer<'_> {
                 self.line("end");
             }
             TStmt::Each {
+                var: Some(item),
+                list,
+                body,
+                ..
+            } if self.fuse.as_ref().is_some_and(|z| {
+                z.item == *item
+                    && matches!(self.p.expr(*list).kind, TExprKind::Local(l) if l == z.list)
+            }) =>
+            {
+                self.fused_each(body)
+            }
+            TStmt::Each {
                 var, list, body, ..
             } if let Some(c) = self.columnar(*list) => self.each_columns(c, *var, body),
             TStmt::Each {
@@ -3963,6 +4005,7 @@ impl Writer<'_> {
                 self.indent -= 1;
                 self.line("end");
             }
+            TStmt::Fn { f, .. } if self.fuses.contains_key(f) => self.fused_fn(*f),
             TStmt::Fn { f, .. } => {
                 let slots = self.slot_params(*f);
                 let func = &self.p.fns[*f as usize];
@@ -4185,6 +4228,68 @@ impl Writer<'_> {
         }
     }
 
+    /// A client remote's function that reads its buffer itself
+    /// (`wire::Fuse`): the values before the list first, then the list's
+    /// items as its `for` goes over them.
+    fn fused_fn(&mut self, f: FnId) {
+        let func = &self.p.fns[f as usize];
+        let head = format!(
+            "{}{}function {}(rivet_b: buffer, rivet_x)",
+            if self.native.contains(&f) {
+                "@native "
+            } else {
+                ""
+            },
+            if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
+                ""
+            } else {
+                "local "
+            },
+            self.fn_names[f as usize],
+        );
+        self.named(func.name.clone());
+        self.line(&head);
+        self.indent += 1;
+        for l in self.fuse_head(f) {
+            self.line(&l);
+        }
+        let sums = self
+            .whole_fns
+            .get(&f)
+            .map(|w| w.sums.clone())
+            .unwrap_or_default();
+        self.covered.extend(sums.iter().copied());
+        let outer = self.fuse.replace(self.fuses[&f].clone());
+        self.fn_block(&func.body, &Tail::Discard);
+        self.fuse = outer;
+        for c in &sums {
+            self.covered.remove(c);
+        }
+        self.indent -= 1;
+        self.line("end");
+        self.connect_remote(f);
+    }
+
+    /// The `for` of a `wire::Fuse`: each turn reads its item's fields first.
+    fn fused_each(&mut self, body: &Block) {
+        let z = self.fuse.clone().unwrap();
+        match z.each {
+            Some(n) => self.line(&format!(
+                "for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * {n}, {n} do"
+            )),
+            None => self.line("for _ = 1, rivet_n do"),
+        }
+        self.indent += 1;
+        self.enter_loop(body);
+        for l in self.fuse_item(&z) {
+            self.line(&l);
+        }
+        self.loop_block(body, &Tail::Discard);
+        self.leave_loop();
+        self.indent -= 1;
+        self.line("end");
+    }
+
     /// The side that runs a remote hears it: a server checks each value a
     /// client sends, and drops the call if one does not fit.
     fn connect_remote(&mut self, f: FnId) {
@@ -4337,7 +4442,9 @@ impl Writer<'_> {
                     self.line(&format!(
                         "{remote}_sure.OnClientEvent:Connect({remote}_heard)"
                     ));
-                } else if !self.packs(f) {
+                } else if !self.packs(f) || self.fuses.contains_key(&f) {
+                    // The function takes the values as sent, or reads the
+                    // buffer itself.
                     self.line(&format!(
                         "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
                     ));
@@ -6212,6 +6319,22 @@ impl Writer<'_> {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 Val::atom(format!("{}({})", b.name(), args.join(", ")))
+            }
+            TExprKind::Field(o, f)
+                if let Some(z) = &self.fuse
+                    && let Some(part) = z.part(self.p, *o, f) =>
+            {
+                // A part of an item's field read straight from the buffer.
+                Val::atom(part.to_string())
+            }
+            TExprKind::Field(o, f)
+                if let TExprKind::Local(l) = self.p.expr(*o).kind
+                    && let Some(z) = &self.fuse
+                    && z.item == l =>
+            {
+                // An item of a list read straight from the buffer: its
+                // field's local (`wire::Fuse`).
+                Val::atom(z.fields[f].clone())
             }
             TExprKind::Field(o, f) => {
                 // A Vector3 is Luau's vector on Roblox: the vector library gives the same
