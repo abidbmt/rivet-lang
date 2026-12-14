@@ -333,6 +333,13 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
+    /// `defer { ... }`: `body` runs when the block this is in ends, however
+    /// it ends, after everything else in it; several run last first. It
+    /// cannot wait, and nothing in it leaves it.
+    Defer {
+        body: Block,
+        span: Span,
+    },
 }
 
 impl TStmt {
@@ -348,7 +355,8 @@ impl TStmt {
             | TStmt::On { span, .. }
             | TStmt::After { span, .. }
             | TStmt::Spawn { span, .. }
-            | TStmt::Client { span, .. } => *span,
+            | TStmt::Client { span, .. }
+            | TStmt::Defer { span, .. } => *span,
         }
     }
 }
@@ -856,7 +864,7 @@ impl Program {
                 delay, until, body, ..
             } => (std::iter::once(*delay).chain(*until).collect(), vec![body]),
             TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
-            TStmt::Client { body, .. } => (vec![], vec![body]),
+            TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (vec![], vec![body]),
             TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
         };
         for e in exprs {

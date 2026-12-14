@@ -1,0 +1,11 @@
+off Roblox, 20000 runs a round
+bare      0.322 µs a run
+xpcall    0.397 µs a run
+finally   0.701 µs a run
+defer     0.770 µs a run
+native:
+off Roblox, 20000 runs a round
+bare      0.181 µs a run
+xpcall    0.218 µs a run
+finally   0.375 µs a run
+defer     0.407 µs a run
