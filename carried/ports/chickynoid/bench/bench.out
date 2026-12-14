@@ -1,5 +1,0 @@
-5 full runs, 3 processes a form a run; every process ends the same: True
-interpreted: original 5.2339, rivet 4.9918 us a character a step; original over rivet 104.8% [98.4, 112.8], level
-  of which the stand-in's sweep, the same Luau in both: 2.6613 us a character a step, 2.3 sweeps a character a step
-native: original 3.9468, rivet 3.4142 us a character a step; original over rivet 115.6% [107.9, 120.4], the Rivet ahead
-  of which the stand-in's sweep, the same Luau in both: 1.9163 us a character a step, 2.3 sweeps a character a step
