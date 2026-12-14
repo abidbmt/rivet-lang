@@ -183,7 +183,7 @@ fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
                 .unwrap_or(0);
             tag + values
         }
-        Ty::Data(d) => match api().datatypes[*d as usize].name.as_str() {
+        Ty::Data(d, _) => match api().datatypes[*d as usize].name.as_str() {
             "Vector3" | "Color3" => 12,
             "Vector2" => 8,
             "CFrame" => 48,
@@ -293,6 +293,23 @@ struct Checker<'a> {
     names: Names,
     /// The Luau packages each module brings in with `use astar`.
     pkg_uses: Vec<HashSet<String>>,
+}
+
+impl Checker<'_> {
+    /// The Luau package a name stands for in this file, by the name the
+    /// checker knows it by: the game's names in the game's files, a Rivet
+    /// package's own names in its files. In a file alone, names are as
+    /// written.
+    fn pkg_lib(&self, written: &str) -> Option<String> {
+        let scope = &self.parts[self.cur].scope;
+        if scope.is_empty() {
+            return Some(written.to_string());
+        }
+        match scope.get(written) {
+            Some(crate::packages::Named::Luau(n)) => Some(n.clone()),
+            _ => None,
+        }
+    }
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -580,14 +597,15 @@ impl<'a> Checker<'a> {
         let module: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
         let path_span = path[0].span.to(path[path.len() - 1].span);
         // `use astar`: a Luau package, a library of this file from here on.
-        if let Some(&l) = api().library_index.get(module[0])
+        if let Some(lib) = self.pkg_lib(module[0])
+            && let Some(&l) = api().library_index.get(lib.as_str())
             && api().libraries[l].package
-            && self.parts[self.cur].root.is_empty()
+            && (self.parts[self.cur].root.is_empty() || !self.parts[self.cur].scope.is_empty())
         {
             let alias = module[0].to_string();
             match kind {
                 tree::UseKind::Plain if module.len() == 1 => {
-                    self.pkg_uses[self.cur].insert(alias);
+                    self.pkg_uses[self.cur].insert(lib);
                 }
                 _ if stage == Stage::Values => {
                     self.diags.push(
@@ -602,7 +620,19 @@ impl<'a> Checker<'a> {
             }
             return;
         }
-        let module = format!("{}{}", self.parts[self.cur].root, module.join("."));
+        // A Rivet package's own name for another Rivet package reads that
+        // package's files, by its folder.
+        let module = match self.parts[self.cur].scope.get(module[0]) {
+            Some(crate::packages::Named::Rivet(folder)) => {
+                let mut m = folder.clone();
+                for rest in &module[1..] {
+                    m.push('.');
+                    m.push_str(rest);
+                }
+                m
+            }
+            _ => format!("{}{}", self.parts[self.cur].root, module.join(".")),
+        };
         let tree::UseKind::Names(names) = kind else {
             if stage == Stage::Values {
                 let d = Diagnostic::new(
@@ -885,9 +915,9 @@ impl<'a> Checker<'a> {
         let elsewhere = (0..self.declared.len())
             .find(|&m| m != self.cur && self.declared[m].contains_key(name));
         let a_let = self.declared.iter().any(|d| d.contains_key(name));
-        let package = api
-            .library_index
-            .get(name)
+        let package = self
+            .pkg_lib(name)
+            .and_then(|n| api.library_index.get(n.as_str()))
             .is_some_and(|&l| api.libraries[l].package);
         if package {
             d = Diagnostic::new(
@@ -1182,7 +1212,7 @@ impl<'a> Checker<'a> {
                     return self.p.types.add(Ty::Class(c as u32));
                 }
                 if let Some(&d) = api.datatype_index.get(*name) {
-                    return self.p.types.add(Ty::Data(d as u32));
+                    return self.p.types.add(Ty::Data(d as u32, Vec::new()));
                 }
                 let near = Self::nearest(
                     name,
@@ -1199,15 +1229,22 @@ impl<'a> Checker<'a> {
                 self.diags.push(d);
                 ERROR
             }
-            [pkg, name]
-                if self.pkg_uses[self.cur].contains(*pkg)
-                    && api.datatype_index.contains_key(&format!("{pkg}.{name}")) =>
+            [written, name]
+                if self
+                    .pkg_lib(written)
+                    .is_some_and(|pkg| self.pkg_uses[self.cur].contains(&pkg)
+                        && api.datatype_index.contains_key(&format!("{pkg}.{name}"))) =>
             {
+                let pkg = self.pkg_lib(written).unwrap();
                 let d = api.datatype_index[&format!("{pkg}.{name}")];
-                self.p.types.add(Ty::Data(d as u32))
+                self.p.types.add(Ty::Data(d as u32, Vec::new()))
             }
-            [pkg, name] if self.pkg_uses[self.cur].contains(*pkg) => {
-                let prefix = format!("{pkg}.");
+            [pkg, name]
+                if self
+                    .pkg_lib(pkg)
+                    .is_some_and(|lib| self.pkg_uses[self.cur].contains(&lib)) =>
+            {
+                let prefix = format!("{}.", self.pkg_lib(pkg).unwrap());
                 let near = Self::nearest(
                     name,
                     api.datatypes
@@ -1857,7 +1894,7 @@ impl<'a> Checker<'a> {
     fn attributable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
-            Ty::Data(d) => matches!(
+            Ty::Data(d, _) => matches!(
                 api().datatypes[*d as usize].name.as_str(),
                 "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
             ),
@@ -1874,7 +1911,7 @@ impl<'a> Checker<'a> {
         let kept = "a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these";
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => None,
-            Ty::Data(d) => {
+            Ty::Data(d, _) => {
                 let name = &api().datatypes[*d as usize].name;
                 if matches!(name.as_str(), "Vector3" | "CFrame" | "Color3") {
                     None
@@ -2650,7 +2687,7 @@ impl<'a> Checker<'a> {
     fn sendable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
-            Ty::Data(_) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
+            Ty::Data(..) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.sendable(*t),
             _ => false,
@@ -3672,7 +3709,7 @@ impl<'a> Checker<'a> {
                             }
                         }
                     }
-                    Ty::Data(d) if api().datatypes[d as usize].settable.contains(&field.text) => {
+                    Ty::Data(d, _) if api().datatypes[d as usize].settable.contains(&field.text) => {
                         let ty = self
                             .p
                             .types
@@ -4801,7 +4838,7 @@ impl<'a> Checker<'a> {
                 let ty = self.p.expr(a).ty;
                 match self.p.types.get(ty) {
                     Ty::Int | Ty::Number | Ty::Error => self.p.add(TExprKind::Neg(a), ty, span),
-                    Ty::Data(_) => self.p.add(TExprKind::Neg(a), ty, span),
+                    Ty::Data(..) => self.p.add(TExprKind::Neg(a), ty, span),
                     _ => {
                         let msg = format!("`-` needs a number, and this is {}", self.name_of(ty));
                         let s = self.p.expr(a).span;
@@ -5093,14 +5130,18 @@ impl<'a> Checker<'a> {
             let ty = self.p.types.from_api(t);
             return self.p.add(TExprKind::Global(name.to_string()), ty, span);
         }
-        if api
-            .library_index
-            .get(name)
-            .is_some_and(|&l| api.libraries[l].package && !self.pkg_uses[self.cur].contains(name))
+        if let Some(lib) = self.pkg_lib(name)
+            && api
+                .library_index
+                .get(lib.as_str())
+                .is_some_and(|&l| api.libraries[l].package && !self.pkg_uses[self.cur].contains(&lib))
         {
             return self.unknown_name(name, span);
         }
-        if api.library_index.contains_key(name)
+        if api
+            .library_index
+            .get(name)
+            .is_some_and(|&l| !api.libraries[l].package)
             || api.datatype_index.contains_key(name)
             || name == "Enum"
         {
@@ -5127,10 +5168,22 @@ impl<'a> Checker<'a> {
             ExprKind::Name(n) if self.lookup(n).is_none() => {
                 if n == "Enum" {
                     Some(Space::Enums)
-                } else if let Some(&l) = api.library_index.get(n.as_str()) {
+                } else if let Some(&l) = api
+                    .library_index
+                    .get(n.as_str())
+                    .filter(|&&l| !api.libraries[l].package)
+                {
+                    Some(Space::Library(l))
+                } else if let Some(lib) = self.pkg_lib(n)
+                    && let Some(&l) = api.library_index.get(lib.as_str())
+                {
                     // A package's library is the file's only after `use`.
-                    (!api.libraries[l].package || self.pkg_uses[self.cur].contains(n))
+                    self.pkg_uses[self.cur]
+                        .contains(&lib)
                         .then_some(Space::Library(l))
+                } else if api.library_index.contains_key(n.as_str()) {
+                    // Another file's name for a package.
+                    None
                 } else {
                     api.datatype_index
                         .get(n.as_str())
@@ -5858,7 +5911,7 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Data(d) => match api.datatypes[d as usize].fields.get(&field.text) {
+            Ty::Data(d, _) => match api.datatypes[d as usize].fields.get(&field.text) {
                 Some(t) => {
                     let ty = self.p.types.from_api(t);
                     self.p
@@ -6263,7 +6316,7 @@ impl<'a> Checker<'a> {
     fn data_op(&mut self, a: TypeId, op: &str, b: TypeId) -> Option<TypeId> {
         let api = api();
         for t in [a, b] {
-            if let Ty::Data(d) = self.p.types.get(t).clone() {
+            if let Ty::Data(d, _) = self.p.types.get(t).clone() {
                 for (ta, o, tb, r) in &api.datatypes[d as usize].ops {
                     if o != op {
                         continue;
@@ -7086,7 +7139,7 @@ impl<'a> Checker<'a> {
                 (true, 0, None) => Some(STRING),
                 (true, 1, Some("at")) => {
                     let d = api().datatype_index["Vector3"];
-                    Some(self.p.types.add(Ty::Data(d as u32)))
+                    Some(self.p.types.add(Ty::Data(d as u32, Vec::new())))
                 }
                 (false, 0, None) => Some(player),
                 _ => None,
@@ -7224,7 +7277,7 @@ impl<'a> Checker<'a> {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Nil => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.shown(*t),
-            Ty::Data(d) => api().datatypes[*d as usize].name == "Vector3",
+            Ty::Data(d, _) => api().datatypes[*d as usize].name == "Vector3",
             _ => false,
         }
     }
@@ -7376,7 +7429,7 @@ impl<'a> Checker<'a> {
             let list: Vec<String> = missing.iter().map(|m| format!("`{m}`")).collect();
             self.error(span, format!("`{path}` needs {}", list.join(", ")));
         }
-        let table_ty = self.p.types.add(Ty::Data(d as u32));
+        let table_ty = self.p.types.add(Ty::Data(d as u32, Vec::new()));
         self.p.add(TExprKind::NewMap(given), table_ty, span)
     }
 
@@ -7445,7 +7498,7 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Data(d) => match api.datatypes[d as usize].methods.get(&name.text) {
+            Ty::Data(d, _) => match api.datatypes[d as usize].methods.get(&name.text) {
                 Some(sig) => {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
                     let (args, ret) = self.sig_args(&path, &[sig], args, span);
@@ -8858,7 +8911,7 @@ impl<'a> Checker<'a> {
                 | Ty::Number
                 | Ty::String
                 | Ty::Bool
-                | Ty::Data(_)
+                | Ty::Data(..)
                 | Ty::Enum(_)
                 | Ty::OwnEnum(..)
         );
@@ -8884,7 +8937,7 @@ impl<'a> Checker<'a> {
                     || g.starts_with("math.pi")
                     || g.starts_with("math.huge")
             }
-            TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(_)),
+            TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(..)),
             _ => false,
         };
         ok && self.p.children(v).into_iter().all(|c| self.pure(c))

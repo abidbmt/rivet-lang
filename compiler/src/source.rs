@@ -35,6 +35,12 @@ pub struct SourceFile {
     /// The Luau packages the game uses (`packages`), which add to Roblox's
     /// API while it compiles; none for a file alone.
     pub packages: Option<std::sync::Arc<crate::roblox::Packages>>,
+    /// What the names of packages stand for in the game's files (`""`) and
+    /// in each Rivet package's, by its folder; empty for a file alone.
+    pub scopes: std::collections::HashMap<
+        String,
+        std::collections::HashMap<String, crate::packages::Named>,
+    >,
 }
 
 /// One file of a project inside a `SourceFile`'s text.
@@ -50,6 +56,10 @@ pub struct Part {
     /// `shapes.` for a file of the package `shapes`, whose `use geo` reads
     /// its own `geo.rivet`.
     pub root: String,
+    /// What the names of packages stand for in this file: the game's, or
+    /// its Rivet package's own (`packages::Installed::scopes`). Empty for a
+    /// file alone, where names are as written.
+    pub scope: std::sync::Arc<std::collections::HashMap<String, crate::packages::Named>>,
     /// Its first byte in the text.
     pub start: u32,
     /// How many lines of the text come before it.
@@ -94,6 +104,7 @@ impl SourceFile {
                 name: name.clone(),
                 module,
                 root: String::new(),
+                scope: Default::default(),
                 start: 0,
                 lines_before: 0,
             }],
@@ -101,6 +112,7 @@ impl SourceFile {
             text,
             line_starts,
             packages: None,
+            scopes: std::collections::HashMap::new(),
         }
     }
 
@@ -117,6 +129,7 @@ impl SourceFile {
                 root: package_of(name)
                     .map(|p| format!("{p}."))
                     .unwrap_or_default(),
+                scope: Default::default(),
                 start: text.len() as u32,
                 lines_before,
             });

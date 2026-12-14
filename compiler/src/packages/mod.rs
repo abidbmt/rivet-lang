@@ -319,12 +319,19 @@ impl LockedLuau {
 /// A Rivet package, as `rivet.lock` holds it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LockedRivet {
+    /// Its folder in `packages/`: for one the game names, the game's name
+    /// for it; for one only a package names, that name, made one no other
+    /// package holds.
     pub alias: String,
-    /// Where it came from, as `rivet.toml` writes it.
+    /// Where it came from, as the first `rivet.toml` to name it writes it.
     pub source: String,
     /// For a git repository, the commit; for a folder, nothing, since its
     /// files are copied again on every build.
     pub commit: Option<String>,
+    /// The packages its own `rivet.toml` names, by its own name for each:
+    /// `scope/name@1.2.3` for a Luau package, `rivet:<folder>` for a Rivet
+    /// one.
+    pub uses: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -334,6 +341,32 @@ pub struct Lock {
     pub game: Vec<(String, String)>,
     pub luau: Vec<LockedLuau>,
     pub rivet: Vec<LockedRivet>,
+}
+
+/// `alias = target`, as a list entry of `rivet.lock` writes it.
+fn pairs(list: Option<&toml::Val>, at: &dyn Fn(String) -> String) -> Result<Vec<(String, String)>, String> {
+    match list {
+        Some(toml::Val::List(l)) => l
+            .iter()
+            .map(|d| {
+                d.split_once('=')
+                    .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
+                    .ok_or_else(|| at(format!("`{d}` is not `name = what it stands for`")))
+            })
+            .collect(),
+        _ => Ok(Vec::new()),
+    }
+}
+
+fn write_pairs(key: &str, list: &[(String, String)], out: &mut String) {
+    if list.is_empty() {
+        return;
+    }
+    let items: Vec<String> = list
+        .iter()
+        .map(|(a, id)| toml::quote(&format!("{a} = {id}")))
+        .collect();
+    out.push_str(&format!("{key} = [{}]\n", items.join(", ")));
 }
 
 impl Lock {
@@ -360,31 +393,19 @@ impl Lock {
                     }
                 }
                 ("luau", true) => {
-                    let deps = match t.get("dependencies") {
-                        Some(toml::Val::List(l)) => l
-                            .iter()
-                            .map(|d| {
-                                d.split_once('=')
-                                    .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
-                                    .ok_or_else(|| {
-                                        at(format!("`{d}` is not `name = scope/name@version`"))
-                                    })
-                            })
-                            .collect::<Result<_, _>>()?,
-                        _ => Vec::new(),
-                    };
                     lock.luau.push(LockedLuau {
                         name: need("name")?,
                         version: Version::parse(&need("version")?).map_err(at)?,
                         realm: t.str("realm").unwrap_or("shared").to_string(),
                         blake3: need("blake3")?,
-                        deps,
+                        deps: pairs(t.get("dependencies"), &at)?,
                     });
                 }
                 ("rivet", true) => lock.rivet.push(LockedRivet {
                     alias: need("name")?,
                     source: need("source")?,
                     commit: t.str("commit").map(str::to_string),
+                    uses: pairs(t.get("uses"), &at)?,
                 }),
                 (name, _) => {
                     return Err(at(format!(
@@ -416,14 +437,7 @@ impl Lock {
             ));
             out.push_str(&format!("realm = {}\n", toml::quote(&l.realm)));
             out.push_str(&format!("blake3 = {}\n", toml::quote(&l.blake3)));
-            if !l.deps.is_empty() {
-                let deps: Vec<String> = l
-                    .deps
-                    .iter()
-                    .map(|(a, id)| toml::quote(&format!("{a} = {id}")))
-                    .collect();
-                out.push_str(&format!("dependencies = [{}]\n", deps.join(", ")));
-            }
+            write_pairs("dependencies", &l.deps, &mut out);
         }
         for r in &self.rivet {
             out.push_str("\n[[rivet]]\n");
@@ -432,6 +446,7 @@ impl Lock {
             if let Some(c) = &r.commit {
                 out.push_str(&format!("commit = {}\n", toml::quote(c)));
             }
+            write_pairs("uses", &r.uses, &mut out);
         }
         let path = dir.join(LOCK);
         if std::fs::read_to_string(&path).is_ok_and(|old| old == out) {
@@ -444,40 +459,51 @@ impl Lock {
         self.luau.iter().find(|l| l.id() == id)
     }
 
-    /// Whether this lock holds what `wants` asks for, so nothing needs
-    /// resolving again.
-    fn answers(&self, wants: &[Want]) -> bool {
-        let mut game = 0;
-        for w in wants {
-            let target = self
-                .game
+    /// What one owner's names stand for: the game's (`None`) or a Rivet
+    /// package's, by its folder.
+    fn names_of(&self, owner: Option<&str>) -> &[(String, String)] {
+        match owner {
+            None => &self.game,
+            Some(f) => self
+                .rivet
+                .iter()
+                .find(|r| r.alias == f)
+                .map_or(&[], |r| r.uses.as_slice()),
+        }
+    }
+
+    /// Whether this lock holds a version for every Luau package each owner
+    /// asks for, and no other, so nothing needs resolving again.
+    fn answers_luau(&self, wants: &[(Option<String>, Want)]) -> bool {
+        for (owner, w) in wants {
+            let Source::Registry { name, req } = &w.source else {
+                continue;
+            };
+            let Some((_, id)) = self
+                .names_of(owner.as_deref())
                 .iter()
                 .find(|(a, _)| *a == w.alias)
-                .map(|(_, t)| t);
-            match (&w.source, target) {
-                (Source::Registry { name, req }, Some(id)) => {
-                    let Some(l) = self.luau_by_id(id) else {
-                        return false;
-                    };
-                    if l.name != *name || !req.matches(&l.version) {
-                        return false;
-                    }
-                }
-                (Source::Path(_) | Source::Git { .. }, Some(t)) if t == "rivet" => {
-                    let src = w.source.write();
-                    if !self
-                        .rivet
-                        .iter()
-                        .any(|r| r.alias == w.alias && r.source == src)
-                    {
-                        return false;
-                    }
-                }
-                _ => return false,
+            else {
+                return false;
+            };
+            let Some(l) = self.luau_by_id(id) else {
+                return false;
+            };
+            if l.name != *name || !req.matches(&l.version) {
+                return false;
             }
-            game += 1;
         }
-        game == self.game.len()
+        let held = self
+            .game
+            .iter()
+            .chain(self.rivet.iter().flat_map(|r| r.uses.iter()))
+            .filter(|(_, t)| t != "rivet" && !t.starts_with("rivet:"))
+            .count();
+        let asked = wants
+            .iter()
+            .filter(|(_, w)| matches!(w.source, Source::Registry { .. }))
+            .count();
+        held == asked
     }
 }
 
@@ -692,6 +718,16 @@ pub struct Installed {
     pub lock: Lock,
 }
 
+/// What a name a file writes after `use` stands for, in the game or in a
+/// Rivet package.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Named {
+    /// A Luau package, by the name the checker and the Luau know it by.
+    Luau(String),
+    /// A Rivet package, by its folder in `packages/`.
+    Rivet(String),
+}
+
 impl Installed {
     /// The Luau package each of the game's names stands for.
     pub fn luau_roots(&self) -> Vec<(String, &LockedLuau)> {
@@ -712,15 +748,92 @@ impl Installed {
             .collect()
     }
 
+    /// Every Rivet package's folder in `packages/`: the game's and theirs.
+    pub fn rivet_folders(&self) -> Vec<String> {
+        self.lock.rivet.iter().map(|r| r.alias.clone()).collect()
+    }
+
     pub fn luau_dir(&self, l: &LockedLuau) -> PathBuf {
         self.dir.join(FOLDER).join(INDEX).join(l.folder())
+    }
+
+    /// Every Luau package a file of the game or of a Rivet package names,
+    /// each under one name for the whole game: the game's name for it, or
+    /// a package's own name for it when no other package already stands
+    /// for that name, or the package's folder and its name, `tally_signal`.
+    /// Each with who names it and how. The game's come first.
+    pub fn libraries(&self) -> Vec<(String, &LockedLuau, Vec<(Option<String>, String)>)> {
+        let mut out: Vec<(String, &LockedLuau, Vec<(Option<String>, String)>)> = self
+            .luau_roots()
+            .into_iter()
+            .map(|(a, l)| (a.clone(), l, vec![(None, a)]))
+            .collect();
+        for r in &self.lock.rivet {
+            for (alias, id) in &r.uses {
+                let Some(l) = self.lock.luau_by_id(id) else {
+                    continue;
+                };
+                let user = (Some(r.alias.clone()), alias.clone());
+                if let Some(e) = out.iter_mut().find(|(n, x, _)| n == alias && x.id() == *id) {
+                    e.2.push(user);
+                    continue;
+                }
+                let taken = |n: &str, out: &[(String, &LockedLuau, Vec<(Option<String>, String)>)]| {
+                    out.iter().any(|(m, _, _)| m == n) || self.lock.game.iter().any(|(g, _)| g == n)
+                };
+                let mut name = alias.clone();
+                let mut k = 1;
+                while taken(&name, &out) {
+                    name = if k == 1 {
+                        format!("{}_{alias}", r.alias)
+                    } else {
+                        format!("{}_{alias}{k}", r.alias)
+                    };
+                    k += 1;
+                }
+                out.push((name, l, vec![user]));
+            }
+        }
+        out
+    }
+
+    /// What each name stands for in each file: the game's (`""`) and each
+    /// Rivet package's, by its folder.
+    pub fn scopes(&self) -> HashMap<String, HashMap<String, Named>> {
+        let mut out: HashMap<String, HashMap<String, Named>> = HashMap::new();
+        out.insert(String::new(), HashMap::new());
+        for r in &self.lock.rivet {
+            out.insert(r.alias.clone(), HashMap::new());
+        }
+        for (alias, t) in &self.lock.game {
+            if t == "rivet" {
+                out.get_mut("").unwrap().insert(alias.clone(), Named::Rivet(alias.clone()));
+            }
+        }
+        for r in &self.lock.rivet {
+            for (alias, t) in &r.uses {
+                if let Some(f) = t.strip_prefix("rivet:") {
+                    out.get_mut(&r.alias)
+                        .unwrap()
+                        .insert(alias.clone(), Named::Rivet(f.to_string()));
+                }
+            }
+        }
+        for (name, _, users) in self.libraries() {
+            for (owner, alias) in users {
+                out.entry(owner.unwrap_or_default())
+                    .or_default()
+                    .insert(alias, Named::Luau(name.clone()));
+            }
+        }
+        out
     }
 }
 
 /// The game's packages as `rivet.lock` names them, without touching the
 /// network. A game with no `rivet.toml` has none. A lock that no longer
-/// answers `rivet.toml`, or a package missing from `packages/`, is an error
-/// that says to build once.
+/// answers `rivet.toml`, or a Rivet package's own, or a package missing
+/// from `packages/`, is an error that says to build once.
 pub fn installed(dir: &Path) -> Result<Installed, String> {
     let wants = read_manifest(dir)?;
     if wants.is_empty() {
@@ -736,8 +849,40 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
             MANIFEST
         )
     };
-    if !lock.answers(&wants) {
+    let root = dir.join(FOLDER);
+    // Every owner's wants: the game's, and each Rivet package's own.
+    let mut all: Vec<(Option<String>, Want)> = wants.iter().map(|w| (None, w.clone())).collect();
+    for r in &lock.rivet {
+        for w in read_manifest(&root.join(&r.alias))? {
+            all.push((Some(r.alias.clone()), w));
+        }
+    }
+    if !lock.answers_luau(&all) {
         return Err(fetch());
+    }
+    for (owner, w) in &all {
+        if matches!(w.source, Source::Registry { .. }) {
+            continue;
+        }
+        let held = lock
+            .names_of(owner.as_deref())
+            .iter()
+            .find(|(a, _)| *a == w.alias)
+            .map(|(_, t)| t.clone());
+        let folder = match (owner, held) {
+            (None, Some(t)) if t == "rivet" => w.alias.clone(),
+            (Some(_), Some(t)) if t.starts_with("rivet:") => t["rivet:".len()..].to_string(),
+            _ => return Err(fetch()),
+        };
+        if !lock.rivet.iter().any(|r| r.alias == folder) {
+            return Err(fetch());
+        }
+        if owner.is_none() {
+            let src = w.source.write();
+            if !lock.rivet.iter().any(|r| r.alias == folder && r.source == src) {
+                return Err(fetch());
+            }
+        }
     }
     let inst = Installed {
         dir: dir.to_path_buf(),
@@ -749,16 +894,140 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
         }
     }
     for r in &inst.lock.rivet {
-        if !dir.join(FOLDER).join(&r.alias).is_dir() {
+        if !root.join(&r.alias).is_dir() {
             return Err(fetch());
         }
     }
     Ok(inst)
 }
 
-/// Makes `packages/` hold what `rivet.toml` asks for: resolves again only
-/// what `rivet.lock` no longer answers, downloads what is missing, checks
-/// each download against the lock, copies Rivet packages from their folders,
+/// A Rivet package waiting to be installed: who names it, by what name, and
+/// where its folder's relative paths start (none inside a git repository).
+struct Pending {
+    owner: Option<String>,
+    alias: String,
+    source: Source,
+    base: Option<PathBuf>,
+}
+
+/// Puts every Rivet package the game reaches into `packages/`: the game's
+/// own under the game's name for each, then the ones they name, each once
+/// for the place it comes from. Gives each package's own wants, and where
+/// each owner's name for a Rivet package went.
+fn install_rivet(
+    dir: &Path,
+    wants: &[Want],
+    old: &Lock,
+    log: &mut dyn FnMut(&str),
+) -> Result<(Vec<LockedRivet>, Vec<(Option<String>, Want)>), String> {
+    let root = dir.join(FOLDER);
+    let mut queue: std::collections::VecDeque<Pending> = wants
+        .iter()
+        .filter(|w| !matches!(w.source, Source::Registry { .. }))
+        .map(|w| Pending {
+            owner: None,
+            alias: w.alias.clone(),
+            source: w.source.clone(),
+            base: Some(dir.to_path_buf()),
+        })
+        .collect();
+    // The game's names are its packages' folders, so keep them first.
+    let game_names: Vec<String> = queue.iter().map(|p| p.alias.clone()).collect();
+    let mut out: Vec<LockedRivet> = Vec::new();
+    // Where each package went, by where it comes from.
+    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut theirs: Vec<(Option<String>, Want)> = Vec::new();
+    let mut origin: HashMap<String, Option<PathBuf>> = HashMap::new();
+    while let Some(p) = queue.pop_front() {
+        let from_path = |base: &Option<PathBuf>, path: &str| -> Result<PathBuf, String> {
+            let Some(b) = base else {
+                return Err(format!(
+                    "`{}` names the folder {path}, and a package fetched with git can only name packages by git address or registry",
+                    p.owner.clone().unwrap_or_default()
+                ));
+            };
+            let at = resolve_path(b, path);
+            Ok(at.canonicalize().unwrap_or(at))
+        };
+        let key = match &p.source {
+            Source::Path(path) => from_path(&p.base, path)?.display().to_string(),
+            Source::Git { url, rev } => format!("{url}#{}", rev.clone().unwrap_or_default()),
+            Source::Registry { .. } => unreachable!(),
+        };
+        let folder = match seen.get(&key) {
+            Some(f) => f.clone(),
+            None => {
+                let mut folder = p.alias.clone();
+                if p.owner.is_some() {
+                    let taken = |f: &str| {
+                        out.iter().any(|r| r.alias == f)
+                            || game_names.iter().any(|g| g == f)
+                    };
+                    let mut k = 2;
+                    while taken(&folder) {
+                        folder = format!("{}{k}", p.alias);
+                        k += 1;
+                    }
+                }
+                let src = p.source.write();
+                let to = root.join(&folder);
+                let (commit, base) = match &p.source {
+                    Source::Path(path) => {
+                        let from = from_path(&p.base, path)?;
+                        copy_rivet(&from, &to)?;
+                        (None, Some(from))
+                    }
+                    Source::Git { url, rev } => {
+                        let held = old
+                            .rivet
+                            .iter()
+                            .find(|r| r.alias == folder && r.source == src)
+                            .and_then(|h| h.commit.clone());
+                        let current = std::fs::read_to_string(to.join(".rivet-commit")).ok();
+                        let commit = if held.is_some() && current == held {
+                            held.unwrap()
+                        } else {
+                            fetch_git(url, held.as_deref().or(rev.as_deref()), &to, log)?
+                        };
+                        (Some(commit), None)
+                    }
+                    Source::Registry { .. } => unreachable!(),
+                };
+                seen.insert(key, folder.clone());
+                origin.insert(folder.clone(), base.clone());
+                out.push(LockedRivet {
+                    alias: folder.clone(),
+                    source: src,
+                    commit,
+                    uses: Vec::new(),
+                });
+                for w in read_manifest(&to)? {
+                    match &w.source {
+                        Source::Registry { .. } => theirs.push((Some(folder.clone()), w)),
+                        _ => queue.push_back(Pending {
+                            owner: Some(folder.clone()),
+                            alias: w.alias.clone(),
+                            source: w.source.clone(),
+                            base: base.clone(),
+                        }),
+                    }
+                }
+                folder
+            }
+        };
+        if let Some(o) = &p.owner {
+            let entry = out.iter_mut().find(|r| r.alias == *o).unwrap();
+            entry.uses.push((p.alias.clone(), format!("rivet:{folder}")));
+        }
+    }
+    out.sort_by(|a, b| a.alias.cmp(&b.alias));
+    Ok((out, theirs))
+}
+
+/// Makes `packages/` hold what `rivet.toml` asks for, and what the Rivet
+/// packages it names ask for in theirs: resolves again only what
+/// `rivet.lock` no longer answers, downloads what is missing, checks each
+/// download against the lock, copies Rivet packages from their folders,
 /// and takes out what nothing asks for. Says what it did on `log`.
 pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, String> {
     let wants = read_manifest(dir)?;
@@ -769,43 +1038,50 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
             lock: Lock::default(),
         });
     }
-    let mut lock = old.clone().unwrap_or_default();
-    if !lock.answers(&wants) {
-        lock = relock(&wants, &lock, &mut |n| fetch_index(n))?;
-    }
-    // Rivet packages: copied from their folder each time; a git repository
-    // is fetched again only when its commit is not the one held.
-    let root = dir.join(FOLDER);
-    for w in &wants {
-        match &w.source {
-            Source::Path(p) => {
-                let from = resolve_path(dir, p);
-                copy_rivet(&from, &root.join(&w.alias))?;
-            }
-            Source::Git { url, rev } => {
-                let held = lock.rivet.iter().find(|r| r.alias == w.alias);
-                let have = root.join(&w.alias).join(".rivet-commit");
-                let current = std::fs::read_to_string(&have).ok();
-                let want_commit = held.and_then(|h| h.commit.clone());
-                if want_commit.is_none() || current.as_deref() != want_commit.as_deref() {
-                    let commit = fetch_git(
-                        url,
-                        want_commit.as_deref().or(rev.as_deref()),
-                        &root.join(&w.alias),
-                        log,
-                    )?;
-                    let src = w.source.write();
-                    lock.rivet.retain(|r| r.alias != w.alias);
-                    lock.rivet.push(LockedRivet {
-                        alias: w.alias.clone(),
-                        source: src,
-                        commit: Some(commit),
-                    });
-                }
-            }
-            Source::Registry { .. } => {}
+    let old = old.unwrap_or_default();
+    let (mut rivet, theirs) = install_rivet(dir, &wants, &old, log)?;
+    // Every Luau package anyone asks for, by who asks.
+    let mut luau_wants: Vec<(Option<String>, Want)> = wants
+        .iter()
+        .filter(|w| matches!(w.source, Source::Registry { .. }))
+        .map(|w| (None, w.clone()))
+        .collect();
+    luau_wants.extend(theirs);
+    // The lock as it was, with the Rivet packages as they are now.
+    let mut lock = old.clone();
+    for r in rivet.iter_mut() {
+        let before = old.rivet.iter().find(|o| o.alias == r.alias);
+        if let Some(b) = before {
+            r.uses.extend(
+                b.uses
+                    .iter()
+                    .filter(|(a, t)| {
+                        !t.starts_with("rivet:")
+                            && luau_wants
+                                .iter()
+                                .any(|(o, w)| o.as_deref() == Some(&r.alias) && w.alias == *a)
+                    })
+                    .cloned(),
+            );
         }
     }
+    lock.rivet = rivet.clone();
+    if !lock.answers_luau(&luau_wants) {
+        lock = relock(&luau_wants, &old, rivet, &mut |n| fetch_index(n))?;
+    }
+    lock.game = wants
+        .iter()
+        .map(|w| match &w.source {
+            Source::Registry { .. } => lock
+                .game
+                .iter()
+                .find(|(a, _)| *a == w.alias)
+                .cloned()
+                .unwrap_or_else(|| (w.alias.clone(), String::new())),
+            _ => (w.alias.clone(), "rivet".into()),
+        })
+        .collect();
+    let root = dir.join(FOLDER);
     // Luau packages: downloaded when missing, and checked against the lock.
     for l in lock.luau.iter_mut() {
         let folder = root.join(INDEX).join(l.folder());
@@ -838,9 +1114,6 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
         };
         unpacked.map_err(|e| format!("{}: {e}", l.id()))?;
     }
-    lock.rivet
-        .retain(|r| wants.iter().any(|w| w.alias == r.alias));
-    lock.rivet.sort_by(|a, b| a.alias.cmp(&b.alias));
     // What nothing asks for goes.
     if root.is_dir() {
         let keep_index: Vec<String> = lock.luau.iter().map(|l| l.folder()).collect();
@@ -875,17 +1148,24 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
     installed(dir)
 }
 
-/// A lock for `wants`, resolved again, keeping the versions `old` held
-/// wherever they still fit.
+/// A lock for every owner's Luau wants, resolved again, keeping the
+/// versions `old` held wherever they still fit. Requirements from the game
+/// and from its Rivet packages are resolved together, so one line of
+/// versions gets one version for all of them.
 fn relock(
-    wants: &[Want],
+    wants: &[(Option<String>, Want)],
     old: &Lock,
+    mut rivet: Vec<LockedRivet>,
     index: &mut dyn FnMut(&str) -> Result<Vec<Release>, String>,
 ) -> Result<Lock, String> {
+    // Each root by `owner/alias`, `/alias` for the game's.
+    let key = |owner: &Option<String>, alias: &str| {
+        format!("{}/{alias}", owner.clone().unwrap_or_default())
+    };
     let roots: Vec<(String, String, Req)> = wants
         .iter()
-        .filter_map(|w| match &w.source {
-            Source::Registry { name, req } => Some((w.alias.clone(), name.clone(), req.clone())),
+        .filter_map(|(o, w)| match &w.source {
+            Source::Registry { name, req } => Some((key(o, &w.alias), name.clone(), req.clone())),
             _ => None,
         })
         .collect();
@@ -894,7 +1174,7 @@ fn relock(
         .iter()
         .map(|l| (l.name.clone(), l.version.clone()))
         .collect();
-    let (game, mut luau) = resolve(&roots, &prefer, index)?;
+    let (picked, mut luau) = resolve(&roots, &prefer, index)?;
     for l in luau.iter_mut() {
         if let Some(o) = old
             .luau
@@ -904,36 +1184,24 @@ fn relock(
             l.blake3 = o.blake3.clone();
         }
     }
-    let mut lock = Lock {
-        game: Vec::new(),
-        luau,
-        rivet: old.rivet.clone(),
-    };
-    for w in wants {
-        match &w.source {
-            Source::Registry { .. } => {
-                let id = game.iter().find(|(a, _)| *a == w.alias).unwrap().1.clone();
-                lock.game.push((w.alias.clone(), id));
-            }
-            Source::Path(_) | Source::Git { .. } => {
-                let src = w.source.write();
-                if !lock
-                    .rivet
-                    .iter()
-                    .any(|r| r.alias == w.alias && r.source == src)
-                {
-                    lock.rivet.retain(|r| r.alias != w.alias);
-                    lock.rivet.push(LockedRivet {
-                        alias: w.alias.clone(),
-                        source: src,
-                        commit: None,
-                    });
+    let mut game = Vec::new();
+    for r in rivet.iter_mut() {
+        r.uses.retain(|(_, t)| t.starts_with("rivet:"));
+    }
+    for (o, w) in wants {
+        let Some((_, id)) = picked.iter().find(|(k, _)| *k == key(o, &w.alias)) else {
+            continue;
+        };
+        match o {
+            None => game.push((w.alias.clone(), id.clone())),
+            Some(f) => {
+                if let Some(r) = rivet.iter_mut().find(|r| r.alias == *f) {
+                    r.uses.push((w.alias.clone(), id.clone()));
                 }
-                lock.game.push((w.alias.clone(), "rivet".into()));
             }
         }
     }
-    Ok(lock)
+    Ok(Lock { game, luau, rivet })
 }
 
 fn resolve_path(dir: &Path, p: &str) -> PathBuf {
@@ -1032,12 +1300,8 @@ fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
             from.display()
         ));
     }
-    if !read_manifest(from)?.is_empty() {
-        return Err(format!(
-            "{}: a Rivet package that uses packages of its own isn't built yet",
-            from.display()
-        ));
-    }
+    // Checks its own rivet.toml before anything is copied.
+    read_manifest(from)?;
     let mut files = Vec::new();
     rivet_package_files(from, from, &mut files)?;
     let mut keep = std::collections::HashSet::new();
@@ -1254,7 +1518,17 @@ pub fn describe(inst: &Installed, alias: &str) -> Result<String, String> {
             names.join(", ")
         });
         if !read.types.is_empty() {
-            let types: Vec<String> = read.types.iter().map(|t| t.name.clone()).collect();
+            let types: Vec<String> = read
+                .types
+                .iter()
+                .map(|t| {
+                    if t.params.is_empty() {
+                        t.name.clone()
+                    } else {
+                        format!("{}[{}]", t.name, t.params.join(", "))
+                    }
+                })
+                .collect();
             out.push_str(&format!("\n  types: {}", types.join(", ")));
         }
         for (what, why) in &read.left_out {
@@ -1526,14 +1800,22 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
     }
     let mut roots_server = Vec::new();
     let mut roots_client = Vec::new();
-    for (alias, l) in inst.luau_roots() {
+    for (alias, l, users) in inst.libraries() {
         let (_, lib) = lib_of(&l.id())?;
         let (linst, lfile) = lib_paths(l, lib);
+        let called: Vec<String> = users
+            .iter()
+            .map(|(owner, name)| match owner {
+                None => format!("the game calls `{name}`"),
+                Some(o) => format!("{o} calls `{name}`"),
+            })
+            .collect();
         let link = tree::Item::module(
             &alias,
             format!(
-                "-- Written by Rivet: {}, which the game calls `{alias}`.\nreturn require(script.Parent._Index[\"{}\"]{linst})\n",
+                "-- Written by Rivet: {}, which {}.\nreturn require(script.Parent._Index[\"{}\"]{linst})\n",
                 l.id(),
+                called.join(" and "),
                 l.folder(),
             ),
         );

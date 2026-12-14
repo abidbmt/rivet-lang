@@ -612,3 +612,114 @@ fn a_package_from_pesde() {
     );
     let _ = std::fs::remove_dir_all(game);
 }
+
+#[test]
+fn a_rivet_package_with_packages_of_its_own() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    {
+        let mut r = registry.lock().unwrap();
+        for v in ["0.1.4", "1.2.0"] {
+            r.publish(
+                "acme/vec",
+                v,
+                &[],
+                &[("default.project.json", PROJECT), ("src/init.luau", VEC_1)],
+            );
+        }
+    }
+    let base = stand_in(registry.clone());
+    let beside = fresh("nested-beside");
+    let shapes = beside.join("shapes");
+    std::fs::create_dir_all(&shapes).unwrap();
+    std::fs::write(
+        shapes.join("lib.rivet"),
+        "pub fn area(w: int, h: int) -> int {\n    w * h\n}\n",
+    )
+    .unwrap();
+    // tally names its own packages: vec's old line, and shapes beside it.
+    let tally = beside.join("tally");
+    std::fs::create_dir_all(&tally).unwrap();
+    std::fs::write(
+        tally.join("rivet.toml"),
+        "[packages]\nvec = \"acme/vec@0.1.4\"\nshapes = \"../shapes\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tally.join("lib.rivet"),
+        "use vec\nuse shapes.{area}\n\npub fn reach(x: number, y: number) -> number {\n    vec.length(vec.Vec(x: x, y: y))\n}\n\npub fn cells(w: int, h: int) -> int {\n    area(w, h)\n}\n",
+    )
+    .unwrap();
+    let game = fresh("nested-game");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use vec\nuse tally.{reach, cells}\nuse shapes.{area}\n\ntest(\"packages that use packages\") {\n    expect(reach(3, 4) == 5)\n    expect(cells(2, 3) == area(3, 2))\n    expect(vec.length(vec.Vec(x: 6, y: 8)) == 10)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    for what in ["acme/vec", shapes.to_str().unwrap(), tally.to_str().unwrap()] {
+        let (ok, out) = rivet(&base, &["add", g, what]);
+        assert!(ok, "{what}: {out}");
+    }
+
+    // tally's vec is the 0.1 line, beside the game's 1.2; shapes is one copy.
+    let lock = read(&game.join("rivet.lock"));
+    assert!(
+        lock.contains("version = \"0.1.4\"") && lock.contains("version = \"1.2.0\""),
+        "{lock}"
+    );
+    assert!(lock.contains("\"vec = acme/vec@0.1.4\""), "{lock}");
+    assert!(lock.contains("\"shapes = rivet:shapes\""), "{lock}");
+    assert!(game.join("packages/tally/lib.rivet").is_file());
+    assert!(game.join("packages/shapes/lib.rivet").is_file());
+    assert!(!game.join("packages/shapes2").exists());
+
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(ok, "{out}");
+    let place = game.join("build/studio/server/Packages");
+    assert!(place.join("vec.luau").is_file(), "{place:?}");
+    assert!(place.join("tally_vec.luau").is_file(), "{place:?}");
+    let tally_luau = read(&game.join("build/studio/server/main.luau"));
+    assert!(tally_luau.contains("tally_vec"), "{tally_luau}");
+
+    // A build with no packages/ installs them again from the lock alone.
+    std::fs::remove_dir_all(game.join("packages")).unwrap();
+    let heard = registry.lock().unwrap().heard.len();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(ok, "{out}");
+    let asked = registry.lock().unwrap().heard[heard..].to_vec();
+    assert!(asked.iter().all(|h| !h.contains("index")), "{asked:?}");
+    assert!(game.join("packages/tally/rivet.toml").is_file());
+    assert_eq!(read(&game.join("rivet.lock")), lock);
+
+    // A package's own names stay its own: the game didn't name tally's.
+    std::fs::write(
+        game.join("main.rivet"),
+        "use tally.{reach}\n\nlet n = vec.length(vec.Vec(x: 1, y: 2)) + reach(1, 1)\n",
+    )
+    .unwrap();
+    let toml = read(&game.join("rivet.toml")).replace("vec = \"acme/vec@1.2.0\"\n", "");
+    std::fs::write(game.join("rivet.toml"), toml).unwrap();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(!ok && out.contains("no name `vec` here"), "{out}");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use tally.{reach}\nuse shapes.{area}\n\nlet n = reach(1, 1)\n",
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("rivet.toml"),
+        read(&game.join("rivet.toml")).replace("shapes = ", "# shapes = "),
+    )
+    .unwrap();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(
+        !ok && out.contains("`shapes` is a package of `tally`, not of this game"),
+        "{out}"
+    );
+
+    for d in [game, beside] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
