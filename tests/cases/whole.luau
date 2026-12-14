@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from whole.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_nonzero(n: number, op: string, ...): number

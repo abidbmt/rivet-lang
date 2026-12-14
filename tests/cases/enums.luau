@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from enums.rivet at -O1. Edit the Rivet file, not this one.
 local Goal_Walking = table.freeze({"Walking"})
