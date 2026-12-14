@@ -1,0 +1,10 @@
+let ages = ["Ana": 31]
+for age in ages {
+    print(age)
+}
+for (name, age, extra) in ages {
+    print(name)
+}
+for (name, age) in ages {
+    let n: int = name
+}

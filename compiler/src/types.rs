@@ -33,9 +33,13 @@ pub enum Ty {
     Map(TypeId, TypeId),
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, TypeId),
-    Struct(StructId),
-    /// A Rivet enum: one of its cases, each with its own values.
-    OwnEnum(EnumId),
+    /// A struct, with the types in its type parameters' places: none for a
+    /// struct that takes none, `[int]` for `Signal[int]`, and its own
+    /// parameters inside it, `Signal[T]`.
+    Struct(StructId, Vec<TypeId>),
+    /// A Rivet enum: one of its cases, each with its own values; with type
+    /// arguments as a struct has.
+    OwnEnum(EnumId, Vec<TypeId>),
     /// A Roblox class, by its index in the API.
     Class(u32),
     /// A `tag struct`: an Instance of its base class that carries its tag,
@@ -248,8 +252,8 @@ impl Types {
                     format!("fn({}) -> {}", ps.join(", "), self.name(*r))
                 }
             }
-            Ty::Struct(s) => self.struct_names[*s as usize].clone(),
-            Ty::OwnEnum(e) => self.enum_names[*e as usize].clone(),
+            Ty::Struct(s, args) => self.with_args(&self.struct_names[*s as usize], args),
+            Ty::OwnEnum(e, args) => self.with_args(&self.enum_names[*e as usize], args),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
             Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
@@ -266,6 +270,15 @@ impl Types {
         }
     }
 
+    /// `Signal[int]`: a name with the types in its parameters' places.
+    fn with_args(&self, name: &str, args: &[TypeId]) -> String {
+        if args.is_empty() {
+            return name.to_string();
+        }
+        let args: Vec<String> = args.iter().map(|&t| self.name(t)).collect();
+        format!("{name}[{}]", args.join(", "))
+    }
+
     /// A new type parameter, named `name`.
     pub fn param(&mut self, name: &str) -> TypeId {
         let i = self.param_names.len() as u32;
@@ -279,7 +292,9 @@ impl Types {
             Ty::Param(_) => true,
             Ty::Optional(t) | Ty::List(t) => self.has_param(*t),
             Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
-            Ty::Tuple(ts) | Ty::Signal(ts) => ts.iter().any(|t| self.has_param(*t)),
+            Ty::Tuple(ts) | Ty::Signal(ts) | Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) => {
+                ts.iter().any(|t| self.has_param(*t))
+            }
             Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
             _ => false,
         }
@@ -316,6 +331,14 @@ impl Types {
             Ty::Signal(ts) => {
                 let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
                 self.add(Ty::Signal(ts))
+            }
+            Ty::Struct(s, ts) => {
+                let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::Struct(s, ts))
+            }
+            Ty::OwnEnum(e, ts) => {
+                let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::OwnEnum(e, ts))
             }
             Ty::Fn(ps, r) => {
                 let ps = ps.iter().map(|&t| self.subst(t, found)).collect();
@@ -376,6 +399,14 @@ impl Types {
                 self.learn(wr, hr, found)
             }
             (Ty::Tuple(ws), Ty::Tuple(hs)) if ws.len() == hs.len() => {
+                for (w, h) in ws.iter().zip(&hs) {
+                    self.learn(*w, *h, found)?;
+                }
+                Ok(())
+            }
+            (Ty::Struct(a, ws), Ty::Struct(b, hs)) | (Ty::OwnEnum(a, ws), Ty::OwnEnum(b, hs))
+                if a == b && ws.len() == hs.len() =>
+            {
                 for (w, h) in ws.iter().zip(&hs) {
                     self.learn(*w, *h, found)?;
                 }
