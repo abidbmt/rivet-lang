@@ -1,0 +1,8 @@
+for text in ["42", " 42 ", "2.5", "nan", "inf", "-7", "0x1F", "1e3", "9007199254740991", "9007199254740992", "abc", ""] {
+    let n = int.parse(text) ?? -1
+    let x = number.parse(text) ?? -1
+    print("{text}: {n} {x}")
+}
+
+let id = int.parse("123") ?? 0
+print(id + 1)

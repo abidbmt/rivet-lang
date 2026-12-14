@@ -310,6 +310,7 @@ impl Parser {
                             ty,
                             value: left,
                             children,
+                            mutable: false,
                         });
                     }
                     let (value, _) = self.climb(left, L_POSTFIX, L_COALESCE)?;
@@ -318,6 +319,7 @@ impl Parser {
                         ty,
                         value,
                         children: None,
+                        mutable: false,
                     });
                 }
                 let value = self.expr()?;
@@ -326,6 +328,26 @@ impl Parser {
                     ty,
                     value,
                     children: None,
+                    mutable: false,
+                })
+            }
+            // `var (a, b) = f()`: each part a name that changes.
+            Tok::Var if *self.peek2() == Tok::LParen => {
+                self.bump();
+                let pat = self.pattern()?;
+                let ty = if self.eat(&Tok::Colon) {
+                    Some(self.ty()?)
+                } else {
+                    None
+                };
+                self.expect(&Tok::Eq, "`=`")?;
+                let value = self.expr()?;
+                Ok(DeclKind::Let {
+                    pat,
+                    ty,
+                    value,
+                    children: None,
+                    mutable: true,
                 })
             }
             Tok::Var => {
@@ -479,7 +501,25 @@ impl Parser {
                     self.bump();
                     self.expect(&Tok::As, "`as` and a name for the Luau module")?;
                     let name = self.name("a name for the Luau module")?;
-                    return Ok(DeclKind::UseLuau { path, name });
+                    let mut items = Vec::new();
+                    if self.eat(&Tok::LBrace) {
+                        while !self.at(&Tok::RBrace) {
+                            if self.eat(&Tok::Let) {
+                                let n = self.name("the value's name")?;
+                                self.expect(&Tok::Colon, "`:` and the value's type")?;
+                                items.push(LuauItem::Let(n, self.ty()?));
+                            } else if self.at(&Tok::Fn) {
+                                items.push(LuauItem::Fn(self.fn_decl()?));
+                            } else {
+                                return Err(self.expected("`fn` or `let`"));
+                            }
+                            if !self.eat(&Tok::Newline) {
+                                break;
+                            }
+                        }
+                        self.expect(&Tok::RBrace, "`}`")?;
+                    }
+                    return Ok(DeclKind::UseLuau { path, name, items });
                 }
                 let mut path = vec![self.name("a module's name after `use`")?];
                 loop {

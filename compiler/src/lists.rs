@@ -22,6 +22,99 @@ use crate::typed::*;
 /// Every list that never gets shorter, by its name and the names of its
 /// copies, with the group of lists that always have its length.
 pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
+    let k = kept(p);
+    let Kept {
+        made,
+        made_in,
+        copies,
+        steady,
+        any_push,
+    } = k;
+    let root = |l: LocalId| copies.get(&l).copied().unwrap_or(l);
+    let mut out: HashMap<LocalId, u32> = HashMap::new();
+    // Where each is pushed onto: a block and the statement's place in it.
+    let mut pushes: HashMap<LocalId, Vec<(*const Block, usize, TExprId)>> = HashMap::new();
+    for b in crate::effects::all_blocks(p) {
+        for (i, st) in b.stmts.iter().enumerate() {
+            if let TStmt::Expr { expr, .. } = st
+                && let TExprKind::Push(l, v) = &p.expr(*expr).kind
+                && let TExprKind::Local(n) = p.expr(*l).kind
+            {
+                pushes
+                    .entry(root(n))
+                    .or_default()
+                    .push((b as *const Block, i, *v));
+            }
+        }
+    }
+    // Lists pushed once each, one after another in the same lines, with
+    // values that call nothing, and made the same length.
+    let mut group_of: HashMap<LocalId, u32> = HashMap::new();
+    let mut next = 0u32;
+    let mut runs: HashMap<(*const Block, usize), Vec<LocalId>> = HashMap::new();
+    for &l in &steady {
+        let one = pushes.get(&l).filter(|v| v.len() == 1 && any_push[&l] == 1);
+        if let Some(v) = one {
+            let (b, i, value) = v[0];
+            if !calls(p, value) {
+                runs.entry((b, i)).or_default().push(l);
+                continue;
+            }
+        }
+        group_of.insert(l, next);
+        next += 1;
+    }
+    // Join pushes in neighbouring statements of one block.
+    let mut sites: Vec<(*const Block, usize)> = runs.keys().copied().collect();
+    sites.sort();
+    let mut i = 0;
+    while i < sites.len() {
+        let mut j = i;
+        while j + 1 < sites.len()
+            && sites[j + 1].0 == sites[i].0
+            && sites[j + 1].1 == sites[j].1 + 1
+        {
+            j += 1;
+        }
+        // One group per length the lists were made with and the lines that
+        // made them, so none is made again while the others grow.
+        let mut by_len: HashMap<(usize, *const Block), u32> = HashMap::new();
+        for site in &sites[i..=j] {
+            for &l in &runs[site] {
+                let g = *by_len.entry((made[&l], made_in[&l])).or_insert_with(|| {
+                    next += 1;
+                    next - 1
+                });
+                group_of.insert(l, g);
+            }
+        }
+        i = j + 1;
+    }
+    for (&l, &g) in &group_of {
+        out.insert(l, g);
+    }
+    for (&c, &l) in &copies {
+        if let Some(&g) = group_of.get(&l) {
+            out.insert(c, g);
+        }
+    }
+    out
+}
+
+/// What [`steady`] and [`lengths`] start from.
+struct Kept {
+    /// The lists named by a `let` with a list written out, and their length.
+    made: HashMap<LocalId, usize>,
+    made_in: HashMap<LocalId, *const Block>,
+    /// Each copy's list.
+    copies: HashMap<LocalId, LocalId>,
+    /// The lists that never get shorter.
+    steady: Vec<LocalId>,
+    /// How many pushes each has.
+    any_push: HashMap<LocalId, usize>,
+}
+
+fn kept(p: &Program) -> Kept {
     // The lists named by a `let` with a list written out, and their length.
     let mut made: HashMap<LocalId, usize> = HashMap::new();
     let mut made_in: HashMap<LocalId, *const Block> = HashMap::new();
@@ -94,7 +187,6 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
             }
         }
     }
-    let mut out: HashMap<LocalId, u32> = HashMap::new();
     let mut bad = std::collections::HashSet::new();
     for &e in &live {
         if let TExprKind::Local(l) = p.expr(e).kind
@@ -117,8 +209,6 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
         }
     }
     let steady: Vec<LocalId> = made.keys().copied().filter(|l| !bad.contains(l)).collect();
-    // Where each is pushed onto: a block and the statement's place in it.
-    let mut pushes: HashMap<LocalId, Vec<(*const Block, usize, TExprId)>> = HashMap::new();
     let mut any_push: HashMap<LocalId, usize> = HashMap::new();
     for x in live.iter().map(|&e| p.expr(e)) {
         if let TExprKind::Push(l, _) = &x.kind
@@ -127,68 +217,29 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
             *any_push.entry(root(n)).or_default() += 1;
         }
     }
-    for b in crate::effects::all_blocks(p) {
-        for (i, st) in b.stmts.iter().enumerate() {
-            if let TStmt::Expr { expr, .. } = st
-                && let TExprKind::Push(l, v) = &p.expr(*expr).kind
-                && let TExprKind::Local(n) = p.expr(*l).kind
-            {
-                pushes
-                    .entry(root(n))
-                    .or_default()
-                    .push((b as *const Block, i, *v));
-            }
-        }
+    Kept {
+        made,
+        made_in,
+        copies,
+        steady,
+        any_push,
     }
-    // Lists pushed once each, one after another in the same lines, with
-    // values that call nothing, and made the same length.
-    let mut group_of: HashMap<LocalId, u32> = HashMap::new();
-    let mut next = 0u32;
-    let mut runs: HashMap<(*const Block, usize), Vec<LocalId>> = HashMap::new();
-    for &l in &steady {
-        let one = pushes.get(&l).filter(|v| v.len() == 1 && any_push[&l] == 1);
-        if let Some(v) = one {
-            let (b, i, value) = v[0];
-            if !calls(p, value) {
-                runs.entry((b, i)).or_default().push(l);
-                continue;
-            }
-        }
-        group_of.insert(l, next);
-        next += 1;
-    }
-    // Join pushes in neighbouring statements of one block.
-    let mut sites: Vec<(*const Block, usize)> = runs.keys().copied().collect();
-    sites.sort();
-    let mut i = 0;
-    while i < sites.len() {
-        let mut j = i;
-        while j + 1 < sites.len()
-            && sites[j + 1].0 == sites[i].0
-            && sites[j + 1].1 == sites[j].1 + 1
-        {
-            j += 1;
-        }
-        // One group per length the lists were made with and the lines that
-        // made them, so none is made again while the others grow.
-        let mut by_len: HashMap<(usize, *const Block), u32> = HashMap::new();
-        for site in &sites[i..=j] {
-            for &l in &runs[site] {
-                let g = *by_len.entry((made[&l], made_in[&l])).or_insert_with(|| {
-                    next += 1;
-                    next - 1
-                });
-                group_of.insert(l, g);
-            }
-        }
-        i = j + 1;
-    }
-    for (&l, &g) in &group_of {
-        out.insert(l, g);
-    }
-    for (&c, &l) in &copies {
-        if let Some(&g) = group_of.get(&l) {
-            out.insert(c, g);
+}
+
+/// Lists that keep the length they were made with, by name and the names of
+/// their copies: lists that never get shorter and are never pushed onto, as
+/// a table of constants is. A place below that length needs no test.
+pub fn lengths(p: &Program) -> HashMap<LocalId, usize> {
+    let k = kept(p);
+    let mut out: HashMap<LocalId, usize> = k
+        .steady
+        .iter()
+        .filter(|l| !k.any_push.contains_key(l))
+        .map(|l| (*l, k.made[l]))
+        .collect();
+    for (&c, l) in &k.copies {
+        if let Some(&n) = out.get(l) {
+            out.insert(c, n);
         }
     }
     out

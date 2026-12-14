@@ -31,13 +31,14 @@ struct ComponentRecord {
     move_row: fn(Archetype, int, Archetype)
 }
 
+-- Ids up to this are components'; entities come after them.
+let HI_COMPONENT_ID = 256
+
 pub struct World {
     sparse: [int: Record] = [:]
     dense: [int] = []
     alive_count: int = 0
-
-    -- Ids up to 256 are components'; entities come after them.
-    max_id: int = 256
+    max_id: int = HI_COMPONENT_ID
     max_component_id: int = 0
     root: Archetype = Archetype(id: 0, types: [], ids: Set([]))
     archetypes: [int: Archetype] = [:]

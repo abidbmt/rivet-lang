@@ -74,6 +74,12 @@ pub enum Builtin {
     /// `expect(a == b)`, or another comparison, on values a failure can
     /// show: its values are the two sides, and a failure shows both.
     ExpectCmp(BinOp),
+    /// `int.parse(text)`: the whole number the text writes, as Luau's
+    /// `tonumber` reads it, if it is one an int holds exactly; else nil.
+    ParseInt,
+    /// `number.parse(text)`: the number the text writes, if it is one and
+    /// neither an infinity nor NaN; else nil.
+    ParseNumber,
 }
 
 impl Builtin {
@@ -90,6 +96,8 @@ impl Builtin {
             Builtin::Warn => "warn",
             Builtin::Error => "error",
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
+            Builtin::ParseInt => "rivet_int_parse",
+            Builtin::ParseNumber => "rivet_number_parse",
         }
     }
 }

@@ -534,6 +534,8 @@ fn write_with(
         promoted: Vec::new(),
         steady: crate::lists::steady(program),
         tested: vec![HashSet::new()],
+        lengths: crate::lists::lengths(program),
+        ranges: crate::ranges::Ranges::of(program),
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -563,20 +565,43 @@ fn write_with(
     // Each Luau package this side calls, from the side's own `Packages`
     // folder; off Roblox, the tests' copy of it beside their module.
     let packages = packages_used(program, &used);
-    if testing && !packages.is_empty() {
+    let api = crate::roblox::api();
+    if testing
+        && packages
+            .iter()
+            .any(|a| api.libraries[api.library_index[a]].place.is_none())
+    {
         w.line(&format!(
             "do local r = require(\"./Packages/{}\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end",
             crate::packages::STAND_IN_MODULE
         ));
     }
+    let mut place_modules = Vec::new();
     for alias in packages {
-        if testing {
+        let lib = &api.libraries[api.library_index[&alias]];
+        if let Some(path) = &lib.place {
+            place_modules.push((alias, path.clone(), lib.functions.clone()));
+        } else if testing {
             w.line(&format!("local {alias} = require(\"./Packages/{alias}\")"));
         } else {
             w.line(&format!(
                 "local {alias} = require(script.Parent.Packages.{alias})"
             ));
         }
+    }
+    // A Luau module of the place, by its path, checked at once for each
+    // function the game says it has.
+    if !place_modules.is_empty() {
+        w.lines(crate::runtime::LUAU_MODULE);
+    }
+    for (alias, path, fns) in place_modules {
+        let mut names = String::new();
+        for (name, _) in &fns {
+            let _ = write!(names, ", \"{name}\"");
+        }
+        w.line(&format!(
+            "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
+        ));
     }
     let past_end = used
         .iter()
@@ -616,6 +641,17 @@ fn write_with(
         .any(|&e| matches!(program.expr(e).kind, TExprKind::MapLen(_)))
     {
         w.lines(crate::runtime::MAP_LEN);
+    }
+    for (b, text) in [
+        (Builtin::ParseInt, crate::runtime::INT_PARSE),
+        (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
+    ] {
+        if used
+            .iter()
+            .any(|&e| matches!(program.expr(e).kind, TExprKind::Builtin(x, _) if x == b))
+        {
+            w.lines(text);
+        }
     }
     if used.iter().any(|&e| {
         matches!(program.expr(e).kind, TExprKind::NewSet(l)
@@ -2344,6 +2380,10 @@ struct Writer<'a> {
     steady: HashMap<LocalId, u32>,
     /// Places of them tested already, by the blocks written so far.
     tested: Vec<HashSet<(u32, LocalId)>>,
+    /// Lists that keep the length they were made with ([`crate::lists`]).
+    lengths: HashMap<LocalId, usize>,
+    /// The bounds of int values, for an index that stays within a list.
+    ranges: crate::ranges::Ranges<'a>,
     /// Each entity struct's columns, by field: the module's locals.
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
@@ -6230,6 +6270,21 @@ impl Writer<'_> {
     fn tested_place(&self, l: TExprId, i: TExprId) -> bool {
         crate::lists::place(self.p, &self.steady, l, i)
             .is_some_and(|k| self.tested.iter().any(|f| f.contains(&k)))
+            || self.within(l, i)
+    }
+
+    /// Whether `list[i]` is a place a list of constant length always has:
+    /// `ROUNDS[t]` in `for t in 1..64`, with `ROUNDS` 64 long.
+    fn within(&self, l: TExprId, i: TExprId) -> bool {
+        let TExprKind::Local(l) = self.p.expr(l).kind else {
+            return false;
+        };
+        let Some(&n) = self.lengths.get(&l) else {
+            return false;
+        };
+        self.ranges
+            .bounds(i)
+            .is_some_and(|b| b.lo >= 1.0 && b.hi <= n as f64)
     }
 
     /// `math.abs(x) > 500` as `-500 > x or x > 500`, with `x` held in a

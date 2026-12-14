@@ -2466,6 +2466,91 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     Roblox lands a task on one of two speeds of machine, so the middle of nine separate tasks said mostly which kind each form drew: Rivet ran 15.7 to 16.8 µs a snapshot on the fast ones and 27.1 to 32.5 on the slow. Run in one task, both forms get the same machine. Seven turns, not three, since one turn on a slow machine moved by a tenth; the report's task-by-task line says how often each form was faster. Off Roblox, Luau compiles natively only the `@native` functions of a module that has any: the target has none, so all of its module was native, stand-ins included, and Rivet's stand-ins were interpreted beside its native code.
   undo:    easy: bench/targets/run.py `together`, `native`, `paired_with_target`
 
+2026-12-14  `var (a, b) = ...` takes a tuple apart into names that can change
+  before:  let (moved_pos, moved_vel, hit_something) = self.project_velocity(state.pos, flat_vel, delta)
+           var walk_vel = moved_vel                       -- Chickynoid's port, to change one part
+  after:   var (walk_pos, walk_vel, hit_something) = self.project_velocity(state.pos, flat_vel, delta)
+           -- Luau: local walk_pos: vector, walk_vel: vector, hit_something: boolean = Simulation_project_velocity(...)
+  why:     the brief from the ports (PR 88 and 91). Luau's `local a, b = f()` names parts that can all change; Rivet had only `let`, so a part to be changed was named twice. `var` before the pattern, as `var` before a name; every part it names can change, `_` still skips one. Setting a part of a `let (c, d)` now says how: "declare them with `var` to change them: `var (c, d) = ...`". The grammar takes `var (` as a pattern, since `var` alone is always followed by a name.
+  undo:    easy: parser.rs `var_decl`, tree.rs `DeclKind::Let.mutable`; check.rs `let_parts`
+
+2026-12-14  `for` walks a struct through its `fn next(self) -> T?`
+  before:  let moving = query2(world, position, velocity)
+           while let (e, p, v) = moving.next() {          -- jecs's port
+               set(world, e, position, p + v * DT)
+           }
+  after:   for (e, p, v) in query2(world, position, velocity) {
+               set(world, e, position, p + v * DT)
+           }
+           -- Luau, as `while let` writes it:
+           --   local walk: {any} = query2(world, position, velocity)
+           --   while true do
+           --       local e: number?, p: vector?, v: vector? = Query2_next(walk)
+           --       if e ~= nil then ... else break end
+           --   end
+  why:     jecs's query is an iterator (`for e, p, v in world:query(A, B)`), and every walk over a struct that hands out values one by one, a query, a path, a queue, is a `for` to whoever reads it. Of the ways other languages let a type be walked: Luau's `__iter` needs a metatable, which Rivet's structs don't have and which native code calls through; Rust's `Iterator` and Swift's `Sequence` are traits, and Rivet has none yet; Python's `__next__` and Lua's generic `for` call a function until it gives nil. The last fits Rivet as it is: a method named `next` that takes only `self` and gives an optional value, a tuple for several names. The `for` calls it directly, so the walk is a plain call in a `while`, as fast as the `while let` it replaces. A struct is walked from where it is, so a second `for` over a finished walk gives nothing; a fresh walk is a fresh struct. A struct with no such `next` says what it needs.
+  undo:    easy: check.rs `for_next`; the ports go back to `while let`
+
+2026-12-14  Every struct, list, map and set has `copy()`
+  before:  fn copy(self) -> State {                       -- Chickynoid's port, a hand copy naming every field
+               State(pos: self.pos, vel: self.vel, ...)   -- 11 fields; Constants has another, of 16
+           }
+  after:   let saved = state.copy()
+           -- Luau: local saved: {any} = table.clone(state)
+  why:     Chickynoid calls `DeepCopy` on its state and constants to keep a step's snapshot; a hand copy must name each field, and goes stale when one is added. A copy is one level deep, as Luau's `table.clone`, Python's `copy.copy` and JavaScript's spread are: a list in a field is still the one both share. A deep copy would have to decide for each Instance, closure and shared struct inside, so it is left to code that knows. `table.clone` is the fastest copy Luau has: 92 ns for an 11-field struct off Roblox, Luau 0.750, where a written-out table of its fields takes 111 to 163. A saved struct can't be copied, since the copy would be saved nowhere, and a struct can't declare its own `copy`.
+  undo:    easy: check.rs `copy_of`; Chickynoid's port gets its two `copy` methods back
+
+2026-12-14  A default reads a `let` whose value is written out
+  before:  max_id: int = 256                              -- jecs's port; jecs writes HI_COMPONENT_ID
+  after:   let HI_COMPONENT_ID = 256
+           struct World {
+               max_id: int = HI_COMPONENT_ID
+           }
+           -- Luau: {..., max_id = 256, ...}
+  why:     a default is worked out where the struct is made or the function called, which may be in another file or before the top-level line that makes the `let` runs, so it could read no `let`, and a game's named constants had to be written again by hand. A `let` of the same file whose value is written out, a number, string or bool, or an operator or another such `let` over those, has its value before anything runs, so a default may read it, and the Luau holds the value itself. A `let` made by a call, a list, or a `var` still can't be read, and the error now says which `let` would do.
+  undo:    easy: check.rs `constant_let`
+
+2026-12-14  `int.parse(text)` and `number.parse(text)` read a number from text
+  before:  fn digits(text: string) -> int? {              -- simple-game's port and decimal's, by hand
+               var n = 0
+               for i in 1..string.len(text) { ... string.byte(text, i) - 48 ... }
+               n
+           }
+  after:   let user_id = int.parse(entry["key"] as? string ?? "") ?? 0
+           -- Luau: local user_id: number = rivet_int_parse(...) or 0
+           --       rivet_int_parse: tonumber, then nil unless whole and within 9,007,199,254,740,991
+  why:     pains 1 and 7. Luau's `tonumber` gives `nil` for text that isn't a number, which Rivet's type has to say, and it reads "inf" and "nan" as numbers, which a client can send to break a sum (a NaN price passes every `<` check). `int.parse` gives an `int?`, nil unless the number is whole and within JavaScript's safe integers, past which ints stop being exact; `number.parse` a `number?`, nil for an infinity or NaN. Both read what `tonumber` reads, so " 42 ", "0x1F" and "1e3" are numbers, and "1_000" and "0b101" are not (Luau 0.750, measured). On the type's name, as Rust's `str::parse`, Swift's `Int(text)` and C#'s `int.Parse`, since a free `parse` couldn't say which.
+  undo:    easy: check.rs `parse`; runtime.rs INT_PARSE, NUMBER_PARSE
+
+2026-12-14  A Luau module of the place: `use "@game/…" as shop { … }`
+  before:  -- simple-game's port: outside.rivet, a Rivet file standing in for its two Luau modules
+           pub fn init_shop() { ... }
+  after:   use "@game/ServerScriptService/Modules/ShopManager" as shop {
+               fn init()
+               fn applyUpgrades(player: Player, character: Model)
+           }
+           shop.init()
+           -- Luau: local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"),
+           --           "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades")
+  why:     pains 24 and 34, and step 5's games, which live beside Luau their owners already have. A game's own Luau module has no package and often no type annotations, so the game writes what it uses of it, as Rust's `extern` block and TypeScript's `declare module` do, and Rivet checks every call against that. Roblox's `require` takes `@game/` paths since release 700 (platform/roblox.md); a path is the module's place in the DataModel, so a rename shows in one line. The module is checked once, when the game starts: a function named that it doesn't have stops the game there, naming the module and function, instead of at the first call. Only Luau's own values cross, as a Luau package's do. A test that calls one is set aside for `--roblox`, since the stand-in server has no place to require from. Not yet run on real Roblox: the test place has no module of its own to require.
+  undo:    easy: parser.rs `use_decl`, check.rs `luau_module`, modules.rs; simple-game's port gets outside.rivet back
+
+2026-12-14  A list that keeps its length is read with no test where the index stays within it
+  before:  local t1: number = h + s1 + choice + (ROUNDS[t] or rivet_past_end(ROUNDS, t)) + ...
+  after:   local t1: number = h + s1 + choice + ROUNDS[t] + ...     -- in `for t in 1..64`, ROUNDS 64 long
+  why:     hard limit 2. SHA-256's port reads its 64 round constants from a list, and each read was tested against the end; the original writes the 64 rounds out by hand. A list named by a `let` with its items written out, never pushed onto or made shorter and never passed on (crate::lists, as for lists that only grow), keeps its length, and an index whose bounds are known (crate::ranges: a `for i in a..b`'s `i`, a sum of such) within 1 and that length needs no test. Off Roblox, Luau 0.750, 8 hashes of 64 KB, middle of 7: native 15.0 to 11.5 ms (4,000 of 40 bytes: 9.3 to 6.7), interpreted 116 to 111. The original takes 2.2 native and 93 interpreted. The rest of the gap is the written-out rounds: by hand, writing the 64 rounds out took the port to 8.1 ms, and writing the 48 schedule rounds out too took it to 98.8, as native code gave up on the function. Rivet doesn't write loops out, since how big a function native code takes is not documented and the fall is 12 times. A `{number}` type on the list's local took 11.9 to 11.4, too little for now.
+  undo:    easy: lists.rs `lengths`, ranges.rs `Ranges`; luau.rs `within`
+
+2026-12-14  Reads moved out of a `while` run only when the loop does
+  before:  local self_a_columns: {any} = self_a.columns      -- jecs's query: every `next()`, even when the loop runs no turn
+           while self.row == 0 do ... end
+  after:   if self.row == 0 then
+               local self_a_columns: {any} = self_a.columns
+               while self.row == 0 do ... end
+           end
+  why:     hard limit 2. A read a loop can't change is read once before the loop (share.rs), which is a gain for a loop that runs, and a loss for one that runs no turn. A `for` over a list or range nearly always runs; a `while` often doesn't, as in jecs's query, whose loop runs once per archetype while `next()` runs once per entity. When the `while`'s test reads only what can't fail or change anything, compared, the reads moved out go under an `if` of the same test, which costs one more test when the loop runs. jecs's port, 50,000 entities for 20 steps, middle of 5, Luau 0.750: interpreted 158 to 140 ms, native 119 to 109; jecs itself takes 127 and 78.
+  undo:    easy: share.rs `guardable`, `copy_test`
+
 2026-12-14  A Luau package's generic function or type is a Rivet generic one; a type pack is one type
   before:  $ rivet add game sleitnick/signal
            sleitnick/signal@2.0.3: `use signal`, then signal.Is()

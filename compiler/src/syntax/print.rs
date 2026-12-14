@@ -49,6 +49,28 @@ pub fn print_expr(tree: &Tree, e: ExprId) -> String {
     p.out
 }
 
+/// One type, on its own: `[Player: int]?`.
+pub fn print_type(tree: &Tree, t: TypeId) -> String {
+    let mut p = Printer {
+        tree,
+        out: String::new(),
+        indent: 0,
+    };
+    p.ty(t);
+    p.out
+}
+
+/// One pattern, on its own.
+pub fn print_pat(tree: &Tree, pat: PatId) -> String {
+    let mut p = Printer {
+        tree,
+        out: String::new(),
+        indent: 0,
+    };
+    p.pat(pat);
+    p.out
+}
+
 struct Printer<'a> {
     tree: &'a Tree,
     out: String,
@@ -234,8 +256,9 @@ impl Printer<'_> {
                 ty,
                 value,
                 children,
+                mutable,
             } => {
-                self.out.push_str("let ");
+                self.out.push_str(if *mutable { "var " } else { "let " });
                 self.pat(*pat);
                 if let Some(t) = ty {
                     self.out.push_str(": ");
@@ -373,10 +396,20 @@ impl Printer<'_> {
                     }
                 }
             }
-            DeclKind::UseLuau { path, name } => {
+            DeclKind::UseLuau { path, name, items } => {
                 self.out.push_str("use \"");
                 escape(&mut self.out, path);
                 let _ = write!(self.out, "\" as {}", name.text);
+                if !items.is_empty() {
+                    self.out.push(' ');
+                    self.members(items.len(), |p, i| match &items[i] {
+                        LuauItem::Fn(f) => p.fn_decl(f),
+                        LuauItem::Let(n, t) => {
+                            let _ = write!(p.out, "let {}: ", n.text);
+                            p.ty(*t);
+                        }
+                    });
+                }
             }
         }
     }

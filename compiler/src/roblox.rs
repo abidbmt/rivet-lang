@@ -120,6 +120,9 @@ pub struct Library {
     pub name: String,
     /// A Luau package's (`with`), which the game's Luau requires.
     pub package: bool,
+    /// For a Luau module of the place, `use "@game/..." as shop { ... }`,
+    /// the path the game's Luau requires it by.
+    pub place: Option<String>,
     pub consts: HashMap<String, ApiType>,
     /// Several forms of one name are kept in order: `math.random`.
     pub functions: Vec<(String, Sig)>,
@@ -591,7 +594,7 @@ fn split_top(text: &str) -> Vec<&str> {
     out
 }
 
-fn ty_of(text: &str) -> Result<ApiType, String> {
+pub(crate) fn ty_of(text: &str) -> Result<ApiType, String> {
     let text = text.trim();
     // `fn(A, B) -> R`: a function Roblox calls, as `UpdateAsync` takes. What
     // follows `->` is the type it gives back, `?` and all; an optional
