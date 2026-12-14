@@ -1166,6 +1166,38 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Structured logs stay unused: `LogService:Error` in Roblox's server logs carries no stack trace ("a known issue", Roblox's server-logs post, read 2026-12-14) and was reported to still print inside `pcall` (platform/roblox.md). Stops keep `error()`; see "Stops grouped in the Error Report" under Start now.
   undo:    easy: publish.rs errors; the key needs universe:read
 
+2026-12-14  Rivet's editor support is its own language server, `rivet lsp`, inside the compiler
+  before:  -- Luau: install luau-lsp, point it at Roblox's definitions, run Rojo for a sourcemap so it knows
+           -- the place's tree, and set its flags; its types are checked in the editor only (pain 3)
+  after:   -- install rivet-vscode-win32-x64.vsix (it carries rivet.exe), open a game's folder
+           let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_RACH))
+                                                                    ~~~~~~~~~ no name `FULL_RACH` here
+                                                                              help: did you mean `FULL_REACH`?
+  why:     step 9 and pain 32. The editor asks the compiler itself: the same lexer, the same checker and the same errors `rivet build` gives, on the unsaved text of every file of the game, so the editor and the build never disagree, which is pain 3's other half. Written in the compiler with no dependency (Language Server Protocol 3.17 over stdin and stdout, JSON by hand, `compiler/src/editor/`); a change checks the whole game again, so there is nothing to keep in step and no cache to go stale but each file's `use`s, kept by the hash of its text. Measured on the release build, 2026-12-14: Beacons' 2,445 lines show a typed error in 8 ms, answer a hover in 0.1 ms and complete in 10 ms, in 12 MB; a made-up game of 55,951 lines shows the error in 105 ms and completes in 105 ms, in 100 MB, against the research bar of under 100 ms on 49,000 lines (research/editors-packages-runtimes.md). Past that size the next step is checking only the files that changed. The checker notes what each name means as it resolves it (`names.rs`); completion, go to definition, references, rename and hover read that. The VS Code extension only starts the server: vscode-languageclient 12.0.0 bundled by esbuild, and `rivet.exe` inside the package, as the three language servers in the collection's pain 32 list ship theirs (luau-lsp af698a2, Instar 45bc679, lunaut 12c5c96, each on vscode-languageclient with its binary in a per-platform package); the other seven projects on that list are a grammar, editor plugins for Neovim, Zed and JetBrains, and Studio plugins. Proved in VS Code 1.150.0 itself, run headless on a small game of five files made for the tests (`compiler/tests/editor/game`, `editors/vscode/test`): a typed mistake shows its error before the file is saved, and the colours, completion, definition, rename, hover and format all answer. The owner tries it in their own editor.
+  undo:    easy: compiler/src/editor/, names.rs, editors/vscode/
+
+2026-12-14  A name's colour is what the checker says it is
+  before:  -- a TextMate grammar guesses from the text: `Side` capitalised looks like a type, `level` like any name
+  after:   pub fn other(side: Side) -> Side {      -- side: parameter, Side: enum
+               match side { Red => .Blue ... }     -- Red, Blue: enum cases
+           math.floor(full * 0.5)                  -- math: library, floor: function, full: a `let`
+           fighter.coins += KILL_COINS             -- coins: field, KILL_COINS: a `let` from rules.rivet
+  why:     the plan asks that the colours come from how the compiler reads the code, so they always match the language. Every name gets its colour from the checker's own resolution (semantic tokens), with standard token types so every theme colours them: a field, a case, a parameter, a `let` (read only) or `var`, a function, a struct, an enum, a type parameter, a Roblox class, property, method or event, a library. A test reads every case and every game and finds no name left uncoloured. While a line doesn't read yet, names keep the colours they had. The TextMate grammar the extension ships is written by the compiler from the lexer's words (`editor/grammar.rs`, checked by a test), and colours only what the lexer alone knows: words, strings, numbers, comments, operators, so it can never say something the checker doesn't. It also colours ```rivet blocks in Markdown, such as language.md.
+  undo:    easy: editor/analysis.rs colours, editor/grammar.rs
+
+2026-12-14  Renaming a saved field keeps old saves: the rename writes `@was`
+  before:  saved struct Fighter {
+               coins: int = 0
+           }
+           fighter.coins += KILL_COINS
+  after:   saved struct Fighter {            -- F2 on `coins`, `gold`
+               @was(coins)
+               gold: int = 0
+           }
+           fighter.gold += KILL_COINS        -- and every other use, in every file
+  why:     pain 27, renaming a field means finding every use by hand, and pain 22, a renamed save field loses progress. A rename changes every use the checker resolved to that thing, across files, and then checks the renamed game: a name that would hide, or be hidden by, a name already there is refused. A field whose name is outside the code, in a save (a saved struct, or a struct a saved field holds) or as an attribute (a tag struct), gets `@was(old)`, so old saves and Studio's attributes still load. What can't keep its old name is refused with why: a saved struct's name (it names the data store), a tag struct's name (it is the tag on Instances in the place), a case of an enum a save holds, and a field that already has a `@was`. Roblox's and Luau's names are not renamed.
+  undo:    easy: editor/server.rs rename
+
 2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
   before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
            -- nothing happens until BindToClose, which has 30 seconds for every player's save

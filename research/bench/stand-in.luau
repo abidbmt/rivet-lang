@@ -444,8 +444,12 @@ if __standin then
 	Font = { new = font, fromEnum = function(e) return font(tostring(e)) end, fromName = function(n) return font(n) end, fromId = function(id) return font(tostring(id)) end }
 	local _, brick = valueType("BrickColor", function(n) return { Name = tostring(n), Color = c3(0, 0, 0) } end)
 	BrickColor = { new = brick }
-	local _, cf = valueType("CFrame", function(x, y, z) return { Position = vector.create(x or 0, y or 0, z or 0) } end)
-	CFrame = { new = cf, identity = cf(0, 0, 0) }
+	local cfmt, cf = valueType("CFrame", function(x, y, z) return { Position = vector.create(x or 0, y or 0, z or 0) } end)
+	cfmt.__mul = function(a, b) return if typeof(b) == "CFrame" then cf(0, 0, 0) else b end
+	-- What a library asks of a CFrame as it loads: rotations as numbers, all 0 here.
+	setmetatable(cfmt, { __index = function() return function() return 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 end end })
+	-- A library may make CFrames as it loads, as tables of rotations (packing); none is read here.
+	CFrame = setmetatable({ new = cf, identity = cf(0, 0, 0) }, { __index = function() return function() return cf(0, 0, 0) end end })
 	local _, ti = valueType("TweenInfo", function(...) return { ... } end)
 	TweenInfo = { new = ti }
 	local _, rect = valueType("Rect", function(a, b, c, d)
@@ -460,6 +464,8 @@ if __standin then
 	Axes, Faces, PhysicalProperties, Ray = unused("Axes"), unused("Faces"), unused("PhysicalProperties"), unused("Ray")
 	Region3, Region3int16, Vector2int16, Vector3int16 = unused("Region3"), unused("Region3int16"), unused("Vector2int16"), unused("Vector3int16")
 	ColorSequenceKeypoint, NumberSequenceKeypoint = unused("ColorSequenceKeypoint"), unused("NumberSequenceKeypoint")
+	FloatCurveKey, RotationCurveKey, PathWaypoint, CatalogSearchParams = unused("FloatCurveKey"), unused("RotationCurveKey"), unused("PathWaypoint"), unused("CatalogSearchParams")
+	OverlapParams, RaycastParams, Content, SharedTable = OverlapParams or unused("OverlapParams"), RaycastParams or unused("RaycastParams"), unused("Content"), unused("SharedTable")
 	local _, ns = valueType("NumberSequence", function(...) return { ... } end)
 	NumberSequence = { new = ns }
 	local _, cs = valueType("ColorSequence", function(...) return { ... } end)
@@ -470,6 +476,7 @@ if __standin then
 	enumMeta.__index = enumMeta
 	local enumItems = {}
 	Enum = setmetatable({}, { __index = function(_, enumName)
+		if enumName == "GetEnums" then return function() return {} end end
 		local e = setmetatable({}, { __type = "Enum", __index = function(t, item)
 			if item == "FromName" then return function(_, name) return t[name] end end
 			if item == "GetEnumItems" then return function() return {} end end

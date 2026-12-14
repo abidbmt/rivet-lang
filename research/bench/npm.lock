@@ -14,6 +14,7 @@
 @rbxts/destroyable 1.0.11
 @rbxts/destroyed-instance-logging 1.0.5
 @rbxts/dumpster 1.0.8
+@rbxts/flamework-binary-serializer 0.7.0
 @rbxts/fp-source 0.1.0
 @rbxts/hotfusion 0.3.0-hotfusion.1
 @rbxts/jsnatives 1.1.5

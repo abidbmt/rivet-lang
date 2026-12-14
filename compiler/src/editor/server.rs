@@ -1,0 +1,1145 @@
+//! `rivet lsp`: Rivet's language server, spoken over stdin and stdout as the
+//! Language Server Protocol 3.17 says
+//! (microsoft.github.io/language-server-protocol/specifications/lsp/3.17).
+//!
+//! Every open file belongs to a unit: the project whose folder holds
+//! `main.rivet` above it, or the file alone. A change checks the whole unit
+//! again with the editor's unsaved text, so an error shows in every file it
+//! touches. Messages that arrive together are read first and the unit
+//! checked once, so typing fast does not queue checks.
+
+use std::cell::RefCell;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+
+use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
+use super::json::{self, Json, obj};
+use crate::diag::Diagnostic;
+use crate::names::{Recv, Sym};
+use crate::project::Use;
+use crate::source::{SourceFile, Span};
+use crate::types::Ty;
+
+/// Runs the server until the editor says `exit` or closes stdin.
+pub fn run() -> Result<(), String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        while let Some(m) = read_message(&mut input) {
+            if tx.send(m).is_err() {
+                break;
+            }
+        }
+    });
+    let mut server = Server::default();
+    while let Ok(first) = rx.recv() {
+        let mut batch = vec![first];
+        batch.extend(rx.try_iter());
+        for m in batch {
+            if let Some(code) = server.handle(m) {
+                server.flush();
+                std::process::exit(code);
+            }
+        }
+        server.flush();
+    }
+    Ok(())
+}
+
+/// One message: its headers, then `Content-Length` bytes of JSON.
+fn read_message(input: &mut impl BufRead) -> Option<Json> {
+    loop {
+        let mut length = None;
+        loop {
+            let mut line = String::new();
+            if input.read_line(&mut line).ok()? == 0 {
+                return None;
+            }
+            let line = line.trim_end();
+            if line.is_empty() {
+                break;
+            }
+            if let Some(v) = line.strip_prefix("Content-Length:") {
+                length = v.trim().parse::<usize>().ok();
+            }
+        }
+        let mut body = vec![0; length?];
+        input.read_exact(&mut body).ok()?;
+        match json::parse(&String::from_utf8_lossy(&body)) {
+            Ok(j) => return Some(j),
+            Err(e) => eprintln!("rivet lsp: {e}"),
+        }
+    }
+}
+
+fn send(m: Json) {
+    let body = m.to_string();
+    let mut out = std::io::stdout().lock();
+    let _ = write!(out, "Content-Length: {}\r\n\r\n{body}", body.len());
+    let _ = out.flush();
+}
+
+/// What the editor sees as one program.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+enum UnitKey {
+    /// A project: the folder holding `main.rivet`.
+    Project(PathBuf),
+    /// A file alone, by its URI.
+    File(String),
+}
+
+#[derive(Default)]
+struct Unit {
+    /// The last check, if it got as far as reading the files.
+    now: Option<Analysis>,
+    /// The last check that parsed, while `now` did not: its colours and
+    /// names stand in.
+    good: Option<Analysis>,
+    /// The URI of each part of `now`.
+    uris: Vec<String>,
+    /// URIs given diagnostics last time, so a fixed file is cleared.
+    published: HashSet<String>,
+}
+
+#[derive(Default)]
+struct Server {
+    /// Open files' text, by URI.
+    docs: HashMap<String, String>,
+    units: HashMap<UnitKey, Unit>,
+    dirty: HashSet<UnitKey>,
+    shutdown: bool,
+    /// Each file's `use`s, by a hash of its text, so a check reads again
+    /// only the files that changed.
+    uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
+}
+
+/// Why a request failed: shown to the person in the editor.
+struct Failed(String);
+
+impl Server {
+    /// Handles one message. `Some(code)` when the server should exit.
+    fn handle(&mut self, m: Json) -> Option<i32> {
+        let method = m.get("method").str().unwrap_or("").to_string();
+        let id = m.get("id").clone();
+        let params = m.get("params");
+        if id.is_null() {
+            match method.as_str() {
+                "exit" => return Some(if self.shutdown { 0 } else { 1 }),
+                "textDocument/didOpen" => {
+                    let uri = params
+                        .at("textDocument.uri")
+                        .str()
+                        .unwrap_or("")
+                        .to_string();
+                    let text = params
+                        .at("textDocument.text")
+                        .str()
+                        .unwrap_or("")
+                        .to_string();
+                    self.docs.insert(uri.clone(), text);
+                    let key = self.unit_of(&uri);
+                    self.dirty.insert(key);
+                }
+                "textDocument/didChange" => {
+                    let uri = params
+                        .at("textDocument.uri")
+                        .str()
+                        .unwrap_or("")
+                        .to_string();
+                    if let Some(c) = params.get("contentChanges").arr().last()
+                        && let Some(t) = c.get("text").str()
+                    {
+                        self.docs.insert(uri.clone(), t.to_string());
+                    }
+                    let key = self.unit_of(&uri);
+                    self.dirty.insert(key);
+                }
+                "textDocument/didClose" => {
+                    let uri = params
+                        .at("textDocument.uri")
+                        .str()
+                        .unwrap_or("")
+                        .to_string();
+                    let key = self.unit_of(&uri);
+                    self.docs.remove(&uri);
+                    if let UnitKey::File(_) = key {
+                        if let Some(u) = self.units.remove(&key) {
+                            for uri in u.published {
+                                publish(&uri, Vec::new());
+                            }
+                        }
+                    } else {
+                        self.dirty.insert(key);
+                    }
+                }
+                "workspace/didChangeWatchedFiles" => {
+                    for k in self.units.keys() {
+                        if let UnitKey::Project(_) = k {
+                            self.dirty.insert(k.clone());
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return None;
+        }
+        self.flush();
+        let result = match method.as_str() {
+            "initialize" => Ok(capabilities()),
+            "shutdown" => {
+                self.shutdown = true;
+                Ok(Json::Null)
+            }
+            "textDocument/semanticTokens/full" => self.semantic_tokens(params),
+            "textDocument/definition" => self.definition(params),
+            "textDocument/references" => self.references(params),
+            "textDocument/prepareRename" => self.prepare_rename(params),
+            "textDocument/rename" => self.rename(params),
+            "textDocument/completion" => self.completion(params),
+            "textDocument/hover" => self.hover(params),
+            "textDocument/formatting" => self.formatting(params),
+            _ => {
+                send(obj![
+                    ("jsonrpc", "2.0"),
+                    ("id", id),
+                    (
+                        "error",
+                        obj![
+                            ("code", Json::Num(-32601.0)),
+                            ("message", format!("rivet lsp has no `{method}`"))
+                        ]
+                    ),
+                ]);
+                return None;
+            }
+        };
+        match result {
+            Ok(r) => send(obj![("jsonrpc", "2.0"), ("id", id), ("result", r)]),
+            Err(Failed(msg)) => send(obj![
+                ("jsonrpc", "2.0"),
+                ("id", id),
+                (
+                    "error",
+                    obj![("code", Json::Num(-32803.0)), ("message", msg)]
+                ),
+            ]),
+        }
+        None
+    }
+
+    /// The unit a file belongs to: the nearest folder above it holding
+    /// `main.rivet`, on disk or open in the editor.
+    fn unit_of(&self, uri: &str) -> UnitKey {
+        let Some(path) = uri_to_path(uri) else {
+            return UnitKey::File(uri.to_string());
+        };
+        let mut dir = path.parent();
+        while let Some(d) = dir {
+            let main = d.join("main.rivet");
+            if main.is_file() || self.docs.contains_key(&path_to_uri(&main)) {
+                return UnitKey::Project(d.to_path_buf());
+            }
+            dir = d.parent();
+        }
+        UnitKey::File(uri.to_string())
+    }
+
+    /// Checks every unit that changed, and sends each file its errors.
+    fn flush(&mut self) {
+        for key in std::mem::take(&mut self.dirty) {
+            self.check(&key);
+        }
+    }
+
+    /// The unit's files as one source, with the editor's text for those
+    /// open, and the URI of each; or the one file a mistake stops it at.
+    fn load(
+        &self,
+        key: &UnitKey,
+        change: Option<(&str, &str)>,
+    ) -> Result<(SourceFile, Vec<String>), (String, String, Diagnostic)> {
+        match key {
+            UnitKey::File(uri) => {
+                let text = match change {
+                    Some((u, t)) if u == uri => t.to_string(),
+                    _ => self.docs.get(uri).cloned().unwrap_or_default(),
+                };
+                let name = uri.rsplit('/').next().unwrap_or("main.rivet").to_string();
+                Ok((SourceFile::new(name, text), vec![uri.clone()]))
+            }
+            UnitKey::Project(root) => {
+                let mut given = HashMap::new();
+                for (uri, text) in &self.docs {
+                    if let Some(name) = uri_to_path(uri).and_then(|p| relative(root, &p)) {
+                        given.insert(name, text.clone());
+                    }
+                }
+                if let Some((u, t)) = change
+                    && let Some(name) = uri_to_path(u).and_then(|p| relative(root, &p))
+                {
+                    given.insert(name, t.to_string());
+                }
+                let mut cache = self.uses.borrow_mut();
+                if cache.len() > 4096 {
+                    cache.clear();
+                }
+                let mut uses = |text: &str| {
+                    let mut h = DefaultHasher::new();
+                    text.hash(&mut h);
+                    cache
+                        .entry(h.finish())
+                        .or_insert_with(|| crate::project::uses_of(text))
+                        .clone()
+                };
+                let loaded = crate::project::load_using(root, &given, &mut uses);
+                drop(cache);
+                match loaded {
+                    Ok(file) => {
+                        let uris = file
+                            .parts
+                            .iter()
+                            .map(|p| self.uri_for(&root.join(&p.name)))
+                            .collect();
+                        Ok((file, uris))
+                    }
+                    Err(crate::project::LoadError::At { file, text, diag }) => {
+                        Err((self.uri_for(&root.join(&file)), text, diag))
+                    }
+                    Err(crate::project::LoadError::Io(e)) => {
+                        let main = self.uri_for(&root.join("main.rivet"));
+                        Err((main, String::new(), Diagnostic::new(Span::default(), e)))
+                    }
+                }
+            }
+        }
+    }
+
+    /// The URI the editor uses for a file: its own, when it is open.
+    fn uri_for(&self, path: &Path) -> String {
+        let uri = path_to_uri(path);
+        self.docs
+            .keys()
+            .find(|u| uri_to_path(u).is_some_and(|p| p == path))
+            .cloned()
+            .unwrap_or(uri)
+    }
+
+    fn check(&mut self, key: &UnitKey) {
+        let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
+        match self.load(key, None) {
+            Ok((file, uris)) => {
+                let a = analysis::analyze(file, None);
+                for d in &a.diags {
+                    let part = a.part_of(d.span.start);
+                    let base = a.file.parts[part].start;
+                    let text = a.part_text(part);
+                    let local = Span {
+                        start: d.span.start - base,
+                        end: d.span.end.max(d.span.start) - base,
+                    };
+                    sent.entry(uris[part].clone())
+                        .or_default()
+                        .push(diagnostic(text, local, d));
+                }
+                for uri in &uris {
+                    sent.entry(uri.clone()).or_default();
+                }
+                let unit = self.units.entry(key.clone()).or_default();
+                if a.parsed {
+                    unit.now = Some(a);
+                    unit.good = None;
+                } else {
+                    if let Some(prev) = unit.now.take()
+                        && prev.parsed
+                    {
+                        unit.good = Some(prev);
+                    }
+                    unit.now = Some(a);
+                }
+                unit.uris = uris;
+            }
+            Err((uri, text, d)) => {
+                sent.entry(uri)
+                    .or_default()
+                    .push(diagnostic(&text, d.span, &d));
+                let unit = self.units.entry(key.clone()).or_default();
+                if let Some(prev) = unit.now.take()
+                    && prev.parsed
+                {
+                    unit.good = Some(prev);
+                }
+                unit.uris.clear();
+            }
+        }
+        let unit = self.units.entry(key.clone()).or_default();
+        for uri in unit.published.iter() {
+            sent.entry(uri.clone()).or_default();
+        }
+        unit.published = sent
+            .iter()
+            .filter(|(_, d)| !d.is_empty())
+            .map(|(u, _)| u.clone())
+            .collect();
+        let mut sent: Vec<_> = sent.into_iter().collect();
+        sent.sort_by(|a, b| a.0.cmp(&b.0));
+        for (uri, diags) in sent {
+            publish(&uri, diags);
+        }
+    }
+
+    /// The unit, its analysis and the part a URI is.
+    fn find(&self, uri: &str) -> Option<(&Unit, &Analysis, usize)> {
+        let unit = self.units.get(&self.unit_of(uri))?;
+        let a = unit.now.as_ref()?;
+        let part = unit.uris.iter().position(|u| u == uri)?;
+        Some((unit, a, part))
+    }
+
+    /// The byte of the joined text at a request's position.
+    fn offset(&self, params: &Json) -> Option<(String, &Unit, &Analysis, u32)> {
+        let uri = params.at("textDocument.uri").str()?.to_string();
+        let (unit, a, part) = self.find(&uri)?;
+        let local = position_to_offset(a.part_text(part), params.get("position"));
+        Some((uri, unit, a, a.file.parts[part].start + local))
+    }
+
+    fn location(&self, unit: &Unit, a: &Analysis, span: Span) -> Json {
+        let part = a.part_of(span.start);
+        obj![
+            ("uri", unit.uris[part].as_str()),
+            ("range", range_in(a, span)),
+        ]
+    }
+
+    fn semantic_tokens(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        // While a project's file doesn't read, the file is coloured alone:
+        // its tokens, and its names as they were last.
+        let empty = HashMap::new();
+        let alone;
+        let (a, part, fallback) = match self.find(uri) {
+            Some((unit, a, part)) => (a, part, fallback_of(Some(unit), &empty)),
+            None => {
+                let Some(text) = self.docs.get(uri) else {
+                    return Ok(obj![("data", Vec::<Json>::new())]);
+                };
+                alone = Analysis::unread(SourceFile::new("", text.clone()));
+                let unit = self.units.get(&self.unit_of(uri));
+                return Ok(Self::tokens(&alone, 0, fallback_of(unit, &empty)));
+            }
+        };
+        Ok(Self::tokens(a, part, fallback))
+    }
+
+    fn tokens(a: &Analysis, part: usize, fallback: &HashMap<String, (Kind, u32)>) -> Json {
+        let text = a.part_text(part);
+        let colours = a.colours(part, fallback);
+        let lines = Lines::new(text);
+        let mut data = Vec::new();
+        let (mut last_line, mut last_col) = (0u32, 0u32);
+        for c in colours {
+            // A token never spans lines; a comment or string that would is
+            // cut at its line's end.
+            let (line, col) = lines.pos(text, c.start);
+            let end = (c.end as usize).min(lines.line_end(text, line) as usize);
+            let len = utf16_len(&text[c.start as usize..end.max(c.start as usize)]);
+            if len == 0 {
+                continue;
+            }
+            let dl = line - last_line;
+            let dc = if dl == 0 { col - last_col } else { col };
+            data.extend([dl, dc, len, c.kind as u32, c.mods].map(|n| Json::Num(n as f64)));
+            (last_line, last_col) = (line, col);
+        }
+        obj![("data", data)]
+    }
+
+    fn definition(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((_, unit, a, at)) = self.offset(params) else {
+            return Ok(Json::Null);
+        };
+        let Some((_, Meaning::Own(sym))) = a.meaning_at(at) else {
+            return Ok(Json::Null);
+        };
+        Ok(a.def_span(sym)
+            .map_or(Json::Null, |sp| self.location(unit, a, sp)))
+    }
+
+    fn references(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((_, unit, a, at)) = self.offset(params) else {
+            return Ok(Json::Null);
+        };
+        let Some((_, Meaning::Own(sym))) = a.meaning_at(at) else {
+            return Ok(Json::Null);
+        };
+        let declaration = params.at("context.includeDeclaration") != &Json::Bool(false);
+        let mut spans = a.references(sym);
+        if !declaration && let Some(d) = a.def_span(sym) {
+            spans.retain(|s| s.start != d.start);
+        }
+        Ok(Json::Arr(
+            spans
+                .into_iter()
+                .map(|s| self.location(unit, a, s))
+                .collect(),
+        ))
+    }
+
+    fn hover(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((_, _, a, at)) = self.offset(params) else {
+            return Ok(Json::Null);
+        };
+        let Some((span, meaning)) = a.meaning_at(at) else {
+            return Ok(Json::Null);
+        };
+        Ok(obj![
+            (
+                "contents",
+                obj![
+                    ("kind", "markdown"),
+                    ("value", format!("```rivet\n{}\n```", a.describe(&meaning))),
+                ]
+            ),
+            ("range", range_in(a, span)),
+        ])
+    }
+
+    fn formatting(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        let Some(text) = self.docs.get(uri) else {
+            return Ok(Json::Null);
+        };
+        match crate::syntax::format::format(text) {
+            Ok(out) if out == *text => Ok(Json::Arr(Vec::new())),
+            Ok(out) => {
+                let lines = Lines::new(text);
+                let (l, c) = lines.pos(text, text.len() as u32);
+                Ok(Json::Arr(vec![obj![
+                    ("range", range(0, 0, l, c)),
+                    ("newText", out),
+                ]]))
+            }
+            // The error is already shown under the line.
+            Err(_) => Ok(Json::Null),
+        }
+    }
+
+    /// What can be renamed at a point: a name the program declares, and not
+    /// one whose old name stays in the place or in players' saves.
+    fn renamable(a: &Analysis, at: u32) -> Result<(Span, Sym), Failed> {
+        let Some((span, meaning)) = a.meaning_at(at) else {
+            return Err(Failed("no name here that this program declares".into()));
+        };
+        let Meaning::Own(sym) = meaning else {
+            return Err(Failed(format!(
+                "`{}` is Roblox's or Luau's, so it keeps its name",
+                &a.file.text[span.start as usize..span.end as usize]
+            )));
+        };
+        let p = &a.program;
+        match sym {
+            Sym::Struct(s) if p.structs[s as usize].saved => Err(Failed(format!(
+                "`{}` names the data store every player's save is in: renamed, every save would be lost",
+                p.structs[s as usize].name
+            ))),
+            Sym::Struct(s) if p.structs[s as usize].tag.is_some() => Err(Failed(format!(
+                "`{}` is the tag on Instances in the place too: renamed, those tagged in Studio would no longer be found",
+                p.structs[s as usize].name
+            ))),
+            Sym::Case(e, _) if saved_enum(a, e) => Err(Failed(format!(
+                "saves hold `{}`'s cases by name: renamed, a save holding this one would load the field's default",
+                p.enums[e as usize].name
+            ))),
+            Sym::Field(s, i)
+                if keeps_name(a, s) && p.structs[s as usize].was[i as usize].is_some() =>
+            {
+                Err(Failed(format!(
+                    "`{}` already loads from `@was({})`; one rename at a time, once old saves have moved",
+                    p.structs[s as usize].fields[i as usize].0,
+                    p.structs[s as usize].was[i as usize].as_ref().unwrap()
+                )))
+            }
+            _ => Ok((span, sym)),
+        }
+    }
+
+    fn prepare_rename(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((_, _, a, at)) = self.offset(params) else {
+            return Ok(Json::Null);
+        };
+        let (span, _) = Self::renamable(a, at)?;
+        Ok(obj![
+            ("range", range_in(a, span)),
+            (
+                "placeholder",
+                &a.file.text[span.start as usize..span.end as usize]
+            ),
+        ])
+    }
+
+    fn rename(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((uri, unit, a, at)) = self.offset(params) else {
+            return Ok(Json::Null);
+        };
+        let new = params.get("newName").str().unwrap_or("");
+        let ok = new
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && new.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !ok {
+            return Err(Failed(format!(
+                "`{new}` is not a name: letters, digits and `_`"
+            )));
+        }
+        if crate::syntax::lexer::keywords().any(|k| k == new) {
+            return Err(Failed(format!("`{new}` is one of Rivet's words")));
+        }
+        let (_, sym) = Self::renamable(a, at)?;
+        let mut edits: Vec<(usize, Span, String)> = a
+            .references(sym)
+            .into_iter()
+            .map(|sp| (a.part_of(sp.start), sp, new.to_string()))
+            .collect();
+        // A saved field keeps its old name for the saves already written.
+        if let Sym::Field(s, i) = sym
+            && keeps_name(a, s)
+            && let Some(def) = a.def_span(sym)
+        {
+            let part = a.part_of(def.start);
+            let line_start = a.file.text[..def.start as usize]
+                .rfind('\n')
+                .map_or(0, |i| i + 1);
+            let indent: String = a.file.text[line_start..]
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .collect();
+            let old = &a.program.structs[s as usize].fields[i as usize].0;
+            let at = Span::new(line_start, line_start);
+            edits.push((part, at, format!("{indent}@was({old})\n")));
+        }
+        // The program after the rename must check as well as before.
+        let before: HashSet<String> = a.diags.iter().map(|d| d.message.clone()).collect();
+        let mut texts: HashMap<usize, String> = HashMap::new();
+        let mut sorted = edits.clone();
+        sorted.sort_by_key(|x| std::cmp::Reverse(x.1.start));
+        for (part, sp, t) in &sorted {
+            let base = a.file.parts[*part].start;
+            let text = texts
+                .entry(*part)
+                .or_insert_with(|| a.part_text(*part).to_string());
+            text.replace_range((sp.start - base) as usize..(sp.end - base) as usize, t);
+        }
+        let key = self.unit_of(&uri);
+        let mut copy = Server {
+            docs: self.docs.clone(),
+            ..Server::default()
+        };
+        for (part, t) in &texts {
+            copy.docs.insert(unit.uris[*part].clone(), t.clone());
+        }
+        if let Ok((file, _)) = copy.load(&key, None) {
+            let after = analysis::analyze(file, None);
+            if let Some(d) = after.diags.iter().find(|d| !before.contains(&d.message)) {
+                return Err(Failed(format!(
+                    "renamed to `{new}`, the program would not check: {}",
+                    d.message
+                )));
+            }
+            // Each renamed name must still mean the one thing, and nothing
+            // else may come to mean it: `new` must not hide, or be hidden by,
+            // a name already there.
+            let grown = new.len() as i64
+                - (a.references(sym).first().map_or(0, |s| s.end - s.start)) as i64;
+            let mut meant = HashSet::new();
+            let mut count = 0;
+            for (part, sp, t) in &edits {
+                if t != new {
+                    continue;
+                }
+                let base = a.file.parts[*part].start;
+                let local = (sp.start - base) as i64;
+                let shift: i64 = edits
+                    .iter()
+                    .filter(|(p, s, _)| p == part && s.start < sp.start)
+                    .map(|(_, s, t)| {
+                        if t == new {
+                            grown
+                        } else {
+                            t.len() as i64 - (s.end - s.start) as i64
+                        }
+                    })
+                    .sum();
+                let name = &a.file.parts[*part].name;
+                let Some(np) = after.file.parts.iter().find(|p| &p.name == name) else {
+                    continue;
+                };
+                let at = np.start as i64 + local + shift;
+                count += 1;
+                match after.meaning_at(at as u32) {
+                    Some((_, Meaning::Own(s))) => {
+                        meant.insert(s);
+                    }
+                    _ => {
+                        meant.insert(Sym::Fn(u32::MAX));
+                    }
+                }
+            }
+            let same = meant.len() == 1
+                && meant
+                    .iter()
+                    .next()
+                    .is_some_and(|s| after.references(*s).len() == count);
+            if !same {
+                return Err(Failed(format!(
+                    "`{new}` is already a name there: renamed, some names would mean something else"
+                )));
+            }
+        }
+        let mut changes: Vec<(String, Json)> = Vec::new();
+        for (part, sp, t) in edits {
+            let base = a.file.parts[part].start;
+            let text = a.part_text(part);
+            let local = Span::new((sp.start - base) as usize, (sp.end - base) as usize);
+            let edit = obj![("range", span_range(text, local)), ("newText", t)];
+            let uri = &unit.uris[part];
+            match changes.iter_mut().find(|(u, _)| u == uri) {
+                Some((_, Json::Arr(list))) => list.push(edit),
+                _ => changes.push((uri.clone(), Json::Arr(vec![edit]))),
+            }
+        }
+        Ok(obj![("changes", Json::Obj(changes))])
+    }
+
+    fn completion(&self, params: &Json) -> Result<Json, Failed> {
+        let empty = || Ok(Json::Arr(Vec::new()));
+        let Some(uri) = params.at("textDocument.uri").str() else {
+            return empty();
+        };
+        let Some(text) = self.docs.get(uri) else {
+            return empty();
+        };
+        let cursor = position_to_offset(text, params.get("position")) as usize;
+        let bytes = text.as_bytes();
+        let mut start = cursor;
+        while start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_') {
+            start -= 1;
+        }
+        let after_dot = start > 0 && bytes[start - 1] == b'.';
+        // A name where none is typed yet, so the text reads.
+        let mut edited = text.clone();
+        let mut at = cursor;
+        if start == cursor {
+            edited.insert_str(cursor, "rivet_completing");
+            at = cursor;
+        }
+        let key = self.unit_of(uri);
+        let mut items: Vec<(String, Kind, String)> = Vec::new();
+        if let Ok((file, uris)) = self.load(&key, Some((uri, &edited)))
+            && let Some(part) = uris.iter().position(|u| u == uri)
+        {
+            let joined = file.parts[part].start + at as u32;
+            let a = analysis::analyze(file, Some(joined));
+            if a.parsed && after_dot {
+                if let Some(&(_, r)) = a
+                    .names
+                    .members
+                    .iter()
+                    .rev()
+                    .find(|(sp, _)| sp.start <= joined && joined <= sp.end)
+                {
+                    items = a.members_of(r);
+                }
+            } else if a.parsed {
+                items = a.scope_names();
+            }
+        }
+        if items.is_empty() {
+            let unit = self.units.get(&key);
+            let good = unit.and_then(|u| u.good.as_ref().or(u.now.as_ref().filter(|a| a.parsed)));
+            if let Some(g) = good {
+                items = if after_dot {
+                    receiver_before(text, start - 1)
+                        .and_then(|name| guess_receiver(g, name))
+                        .map(|r| g.members_of(r))
+                        .unwrap_or_default()
+                } else {
+                    top_names(g)
+                };
+            }
+        }
+        Ok(Json::Arr(
+            items
+                .into_iter()
+                .filter(|(n, _, _)| n != "rivet_completing")
+                .map(|(label, kind, detail)| {
+                    obj![
+                        ("label", label),
+                        ("kind", Json::Num(completion_kind(kind) as f64)),
+                        ("detail", detail),
+                    ]
+                })
+                .collect(),
+        ))
+    }
+}
+
+/// Whether a save can hold the enum's cases: a field of a kept struct holds
+/// it, at any depth.
+fn saved_enum(a: &Analysis, e: u32) -> bool {
+    let p = &a.program;
+    let kept = p.kept();
+    fn holds(p: &crate::typed::Program, t: u32, e: u32) -> bool {
+        match p.types.get(t) {
+            Ty::OwnEnum(x) => *x == e,
+            Ty::Optional(t) | Ty::List(t) => holds(p, *t, e),
+            Ty::Map(k, v) => holds(p, *k, e) || holds(p, *v, e),
+            _ => false,
+        }
+    }
+    p.structs
+        .iter()
+        .enumerate()
+        .any(|(i, s)| kept[i] && s.fields.iter().any(|(_, t, _)| holds(p, *t, e)))
+}
+
+/// Whether a struct's field names live outside the code: in saves, or as
+/// attributes on Instances.
+fn keeps_name(a: &Analysis, s: u32) -> bool {
+    a.program.kept()[s as usize] || a.program.structs[s as usize].tag.is_some()
+}
+
+/// The name before a `.` at byte `dot`, if a plain name is there.
+fn receiver_before(text: &str, dot: usize) -> Option<&str> {
+    let b = text.as_bytes();
+    let end = dot;
+    let mut start = end;
+    while start > 0 && (b[start - 1].is_ascii_alphanumeric() || b[start - 1] == b'_') {
+        start -= 1;
+    }
+    (start < end).then(|| &text[start..end])
+}
+
+/// What a name meant in the last check that read the program, by its text.
+fn guess_receiver(a: &Analysis, name: &str) -> Option<Recv> {
+    let p = &a.program;
+    if let Some(i) = p.structs.iter().position(|s| s.name == name) {
+        return Some(Recv::Struct(i as u32));
+    }
+    if let Some(i) = p.enums.iter().position(|e| e.name == name) {
+        return Some(Recv::OwnEnum(i as u32));
+    }
+    let api = crate::roblox::api();
+    if let Some(&l) = api.library_index.get(name) {
+        return Some(Recv::Library(l));
+    }
+    if let Some(&d) = api.datatype_index.get(name) {
+        return Some(Recv::DataType(d));
+    }
+    if name == "Enum" {
+        return Some(Recv::Enums);
+    }
+    p.locals
+        .iter()
+        .rev()
+        .find(|l| l.name == name)
+        .map(|l| Recv::Ty(l.ty))
+}
+
+/// The program's functions, structs, enums and top-level names, with
+/// Rivet's words: what completes when the text does not read.
+fn top_names(a: &Analysis) -> Vec<(String, Kind, String)> {
+    let p = &a.program;
+    let mut out: Vec<(String, Kind, String)> = Vec::new();
+    for (i, f) in p.fns.iter().enumerate() {
+        if f.test.is_none() {
+            out.push((
+                f.name.clone(),
+                Kind::Function,
+                a.describe(&Meaning::Own(Sym::Fn(i as u32))),
+            ));
+        }
+    }
+    for (i, s) in p.structs.iter().enumerate() {
+        out.push((
+            s.name.clone(),
+            Kind::Struct,
+            a.describe(&Meaning::Own(Sym::Struct(i as u32))),
+        ));
+    }
+    for (i, e) in p.enums.iter().enumerate() {
+        out.push((
+            e.name.clone(),
+            Kind::Enum,
+            a.describe(&Meaning::Own(Sym::Enum(i as u32))),
+        ));
+    }
+    for k in crate::syntax::lexer::keywords() {
+        out.push((k.to_string(), Kind::Keyword, String::new()));
+    }
+    out
+}
+
+fn completion_kind(k: Kind) -> u32 {
+    match k {
+        Kind::Method => 2,
+        Kind::Function => 3,
+        Kind::Parameter | Kind::Variable => 6,
+        Kind::Class | Kind::Type => 7,
+        Kind::Namespace => 9,
+        Kind::Property => 10,
+        Kind::Enum => 13,
+        Kind::Keyword => 14,
+        Kind::EnumMember => 20,
+        Kind::Struct => 22,
+        Kind::Event => 23,
+        Kind::TypeParameter => 25,
+        _ => 1,
+    }
+}
+
+fn capabilities() -> Json {
+    obj![
+        (
+            "capabilities",
+            obj![
+                ("positionEncoding", "utf-16"),
+                (
+                    "textDocumentSync",
+                    obj![("openClose", true), ("change", 1u32)]
+                ),
+                (
+                    "semanticTokensProvider",
+                    obj![
+                        (
+                            "legend",
+                            obj![
+                                (
+                                    "tokenTypes",
+                                    TOKEN_TYPES
+                                        .iter()
+                                        .map(|t| Json::from(*t))
+                                        .collect::<Vec<_>>()
+                                ),
+                                (
+                                    "tokenModifiers",
+                                    TOKEN_MODIFIERS
+                                        .iter()
+                                        .map(|t| Json::from(*t))
+                                        .collect::<Vec<_>>()
+                                ),
+                            ]
+                        ),
+                        ("full", true),
+                    ]
+                ),
+                ("definitionProvider", true),
+                ("referencesProvider", true),
+                ("hoverProvider", true),
+                ("documentFormattingProvider", true),
+                ("renameProvider", obj![("prepareProvider", true)]),
+                (
+                    "completionProvider",
+                    obj![("triggerCharacters", vec![Json::from(".")])]
+                ),
+            ]
+        ),
+        (
+            "serverInfo",
+            obj![("name", "rivet"), ("version", env!("CARGO_PKG_VERSION"))]
+        ),
+    ]
+}
+
+fn publish(uri: &str, diags: Vec<Json>) {
+    send(obj![
+        ("jsonrpc", "2.0"),
+        ("method", "textDocument/publishDiagnostics"),
+        ("params", obj![("uri", uri), ("diagnostics", diags)]),
+    ]);
+}
+
+fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
+    let mut message = d.message.clone();
+    if let Some(h) = &d.help {
+        message.push_str("\nhelp: ");
+        message.push_str(h);
+    }
+    obj![
+        ("range", span_range(text, span)),
+        ("severity", 1u32),
+        ("source", "rivet"),
+        ("message", message),
+    ]
+}
+
+/// Line starts of a text, for turning bytes into the editor's positions:
+/// lines from 0, and columns in UTF-16 units, as LSP counts by default.
+struct Lines {
+    starts: Vec<u32>,
+}
+
+impl Lines {
+    fn new(text: &str) -> Lines {
+        let mut starts = vec![0];
+        starts.extend(
+            text.bytes()
+                .enumerate()
+                .filter(|(_, b)| *b == b'\n')
+                .map(|(i, _)| i as u32 + 1),
+        );
+        Lines { starts }
+    }
+
+    fn pos(&self, text: &str, offset: u32) -> (u32, u32) {
+        let offset = offset.min(text.len() as u32);
+        let line = match self.starts.binary_search(&offset) {
+            Ok(i) => i,
+            Err(i) => i - 1,
+        };
+        let start = self.starts[line] as usize;
+        let mut end = offset as usize;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        (line as u32, utf16_len(&text[start..end]))
+    }
+
+    /// The byte where a line's text ends, before its line break.
+    fn line_end(&self, text: &str, line: u32) -> u32 {
+        let end = self
+            .starts
+            .get(line as usize + 1)
+            .map_or(text.len() as u32, |s| s - 1);
+        if end > 0 && text.as_bytes().get(end as usize - 1) == Some(&b'\r') {
+            end - 1
+        } else {
+            end
+        }
+    }
+}
+
+fn utf16_len(s: &str) -> u32 {
+    s.chars().map(|c| c.len_utf16() as u32).sum()
+}
+
+fn range(l1: u32, c1: u32, l2: u32, c2: u32) -> Json {
+    obj![
+        ("start", obj![("line", l1), ("character", c1)]),
+        ("end", obj![("line", l2), ("character", c2)]),
+    ]
+}
+
+/// A span of one file's own text as the editor's range.
+fn span_range(text: &str, span: Span) -> Json {
+    let lines = Lines::new(text);
+    let (l1, c1) = lines.pos(text, span.start);
+    let (l2, c2) = lines.pos(text, span.end.max(span.start));
+    range(l1, c1, l2, c2)
+}
+
+/// A span of the joined text as a range in its own file.
+fn range_in(a: &Analysis, span: Span) -> Json {
+    let part = a.part_of(span.start);
+    let base = a.file.parts[part].start;
+    span_range(
+        a.part_text(part),
+        Span {
+            start: span.start - base,
+            end: span.end - base,
+        },
+    )
+}
+
+/// The byte of a text an editor position names.
+fn position_to_offset(text: &str, pos: &Json) -> u32 {
+    let line = pos.get("line").num().unwrap_or(0.0) as usize;
+    let col = pos.get("character").num().unwrap_or(0.0) as u32;
+    let start = text
+        .split_inclusive('\n')
+        .take(line)
+        .map(str::len)
+        .sum::<usize>();
+    let mut units = 0;
+    let mut at = start;
+    for c in text[start..].chars() {
+        if units >= col || c == '\n' {
+            break;
+        }
+        units += c.len_utf16() as u32;
+        at += c.len_utf8();
+    }
+    at as u32
+}
+
+/// A file's path in a project, with `/`, if it is in the project's folder.
+fn relative(root: &Path, path: &Path) -> Option<String> {
+    let rel = path.strip_prefix(root).ok()?;
+    let parts: Vec<String> = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    let name = parts.join("/");
+    (name.ends_with(".rivet") && !parts.iter().any(|p| p == "build")).then_some(name)
+}
+
+/// A `file:` URI as a path: `file:///c%3A/x/main.rivet` is `c:/x/main.rivet`.
+pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(h) = rest
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(h);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    let mut path = String::from_utf8(out).ok()?;
+    // `/c:/x` on Windows is `c:/x`.
+    let b = path.as_bytes();
+    if b.len() >= 3 && b[0] == b'/' && b[2] == b':' && b[1].is_ascii_alphabetic() {
+        path = format!("{}{}", (b[1] as char).to_ascii_lowercase(), &path[2..]);
+    }
+    Some(PathBuf::from(path))
+}
+
+/// A path as a `file:` URI, written as VS Code writes them.
+pub fn path_to_uri(path: &Path) -> String {
+    let mut p = path.to_string_lossy().replace('\\', "/");
+    let b = p.as_bytes();
+    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
+        p = format!("/{}{}", (b[0] as char).to_ascii_lowercase(), &p[1..]);
+    }
+    let mut out = String::from("file://");
+    for c in p.bytes() {
+        if c.is_ascii_alphanumeric() || b"-._~/".contains(&c) {
+            out.push(c as char);
+        } else {
+            out.push_str(&format!("%{c:02X}"));
+        }
+    }
+    out
+}
+
+/// Names coloured by their text, from the unit's last check that parsed,
+/// for a check that did not.
+fn fallback_of<'a>(
+    unit: Option<&'a Unit>,
+    empty: &'a HashMap<String, (Kind, u32)>,
+) -> &'a HashMap<String, (Kind, u32)> {
+    unit.and_then(|u| u.good.as_ref())
+        .map_or(empty, |g| g.name_colours())
+}
