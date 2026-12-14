@@ -9,6 +9,9 @@
 //!   module at -O1, which must compile in `luau-compile` at every level.
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
 //!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
+//! - Every Luau written, at every level, server's and client's, must give
+//!   nothing in `luau-analyze` run as Studio runs it: Studio's type checks and
+//!   lints stay quiet on Rivet's output.
 //!
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
@@ -77,6 +80,35 @@ fn cases() -> Vec<PathBuf> {
 /// `luau-compile`, beside `luau`.
 fn luau_compile() -> PathBuf {
     luau_binary().with_file_name("luau-compile")
+}
+
+/// `luau-analyze`, beside `luau`.
+fn luau_analyze() -> PathBuf {
+    luau_binary().with_file_name("luau-analyze")
+}
+
+/// What `luau-analyze`, with its defaults (nonstrict, the new solver, lints
+/// on), says about every Luau file in `dir`: what Studio's Script Analysis
+/// would show.
+fn analyzed(dir: &Path) -> String {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "luau"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty());
+    let run = Command::new(luau_analyze())
+        .args(&files)
+        .output()
+        .unwrap_or_else(|e| {
+            panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
+        });
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    )
 }
 
 /// What one file did at one level.
@@ -267,6 +299,12 @@ fn cases_print_what_they_should_at_every_level() {
                 }
             }
         }
+    }
+    let said = analyzed(&scratch);
+    if !said.is_empty() {
+        failures.push(format!(
+            "luau-analyze, as Studio checks scripts, reports on Rivet's Luau:\n{said}"
+        ));
     }
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(

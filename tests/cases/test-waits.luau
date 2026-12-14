@@ -1,8 +1,10 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from test-waits.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 130 6 131 7 132 8 133 9 134 11 135 12 136 13 137 14 138 15 139 16 140 17 142 19 145 23 146 24 147 25 149 27 151 30 152 31 153 32 154 33 156 35 157 36 158 35 159 39 160 40 161 41 162 42 165 46 166 47 168 48 169 47 170 49 171 47 172 50 173 47 174 46 175 54 176 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 5
+	local map, files, shift = "1 0 132 6 133 7 134 8 135 9 136 11 137 12 138 13 139 14 140 15 141 16 142 17 144 19 147 23 148 24 149 25 151 27 153 30 154 31 155 32 156 33 158 35 159 36 160 35 161 39 162 40 163 41 164 42 167 46 168 47 170 48 171 47 172 49 173 47 174 50 175 47 176 46 177 54 178 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

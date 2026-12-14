@@ -405,8 +405,12 @@ fn write_with(
         testing,
         covered: HashSet::new(),
     };
-    // Luau's level 2 inlines local functions. Live games run at 2 already, and
-    // Studio's tests at 1 unless a script asks (decisions.md).
+    // Studio checks and lints every script with no `--!` line; Rivet has
+    // checked this one already. Luau's level 2 inlines local functions. Live
+    // games run at 2 already, and Studio's tests at 1 unless a script asks
+    // (decisions.md).
+    w.line("--!nocheck");
+    w.line("--!nolint");
     w.line("--!optimize 2");
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
