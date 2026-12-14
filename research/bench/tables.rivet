@@ -1,0 +1,147 @@
+struct Player {
+    name: string
+    score: int
+    alive: bool
+}
+
+struct Score {
+    score: int
+}
+
+fn top_sum(players: [Player]) -> int {
+    let scores: [int] = []
+    for p in players {
+        if p.alive {
+            scores.push(p.score)
+        }
+    }
+    table.sort(scores, |a: int, b: int| a > b)
+    var sum = 0
+    for i in 1..10 {
+        sum += scores[i]
+    }
+    sum
+}
+
+fn first_over(players: [Player], at: int) -> string {
+    for p in players {
+        if p.score >= at {
+            return p.name
+        }
+    }
+    ""
+}
+
+fn reversed(players: [Player]) -> [Player] {
+    let out: [Player] = []
+    var i = players.len()
+    while i >= 1 {
+        out.push(players[i])
+        i -= 1
+    }
+    out
+}
+
+fn queue_run(start: int, frames: int, per: int) -> int {
+    let queue: [int] = []
+    var next = 0
+    for _ in 1..start {
+        next += 1
+        queue.push(next)
+    }
+    var sum = 0
+    for _ in 1..frames {
+        for _ in 1..per {
+            next += 1
+            queue.push(next)
+        }
+        for _ in 1..per {
+            sum += queue.remove(1)
+        }
+    }
+    sum
+}
+
+fn heap_push(heap: [number], key: number) {
+    heap.push(key)
+    var i = heap.len()
+    while i > 1 {
+        let parent = i // 2
+        if heap[parent] <= key {
+            break
+        }
+        heap[i] = heap[parent]
+        i = parent
+    }
+    heap[i] = key
+}
+
+fn heap_pop(heap: [number]) -> number {
+    let top = heap[1]
+    let last = heap.remove(heap.len())
+    let n = heap.len()
+    if n > 0 {
+        var i = 1
+        while true {
+            var c = i * 2
+            if c > n {
+                break
+            }
+            if c < n and heap[c + 1] < heap[c] {
+                c += 1
+            }
+            if last <= heap[c] {
+                break
+            }
+            heap[i] = heap[c]
+            i = c
+        }
+        heap[i] = last
+    }
+    top
+}
+
+fn heap_run(keys: [number], steps: [number]) -> number {
+    let heap: [number] = []
+    for k in keys {
+        heap_push(heap, k)
+    }
+    var sum = 0.0
+    for step in steps {
+        let low = heap_pop(heap)
+        sum += low
+        heap_push(heap, low + step)
+    }
+    sum
+}
+
+fn set_run(values: [int]) -> int {
+    let seen: Set[int] = Set([])
+    for v in values {
+        seen.add(v)
+    }
+    var hits = 0
+    for v in values {
+        if seen.has(v + 1) {
+            hits += 1
+        }
+    }
+    hits + seen.len()
+}
+
+fn state_run(count: int, ids: [int]) -> int {
+    let state: [int: Score] = [:]
+    for id in 1..count {
+        state[id] = Score(score: 0)
+    }
+    for id in ids {
+        if let s = state[id] {
+            s.score += 1
+        }
+    }
+    var sum = 0
+    for (_, s) in state {
+        sum += s.score
+    }
+    sum
+}
