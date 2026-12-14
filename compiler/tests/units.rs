@@ -40,7 +40,8 @@ fn numbers_are_written_back_exactly() {
     ] {
         let file = SourceFile::new("t.rivet", rivet);
         let out = rivet::compile(&file, Level::O1).unwrap().text;
-        assert_eq!(out.lines().nth(2), Some(luau), "{rivet}");
+        let first = out.lines().find(|l| !l.starts_with("--"));
+        assert_eq!(first, Some(luau), "{rivet}");
     }
 }
 

@@ -1,8 +1,10 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from saved.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 568 20 569 21 570 22 571 23 573 0", {"saved.rivet", 0}, debug.info(1, "l") - 5
+	local map, files, shift = "1 0 570 20 571 21 572 22 573 23 575 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
