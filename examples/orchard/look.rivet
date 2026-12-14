@@ -1,0 +1,21 @@
+use rules.{Fruit}
+
+pub let PANEL = Color3.fromRGB(34, 30, 26)
+pub let LIGHT = Color3.fromRGB(240, 232, 214)
+pub let GOLD = Color3.fromRGB(246, 196, 84)
+pub let GREY = Color3.fromRGB(110, 106, 100)
+pub let GRASS = Color3.fromRGB(96, 150, 70)
+pub let PATH = Color3.fromRGB(176, 150, 110)
+pub let BARK = Color3.fromRGB(96, 66, 44)
+pub let LEAF = Color3.fromRGB(70, 120, 60)
+pub let WOOD = Color3.fromRGB(150, 104, 64)
+pub let AWNING = Color3.fromRGB(200, 70, 60)
+pub let OFFER = Color3.fromRGB(120, 200, 140)
+
+pub fn fruit_color(fruit: Fruit) -> Color3 {
+    match fruit {
+        Apple => Color3.fromRGB(220, 50, 50)
+        Pear => Color3.fromRGB(200, 210, 80)
+        Plum => Color3.fromRGB(120, 60, 160)
+    }
+}

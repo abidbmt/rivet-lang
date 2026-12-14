@@ -550,6 +550,16 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::EntityRemove(s, _) => {
             d.removed.insert(*s);
         }
+        // A player who joins, leaves or calls a remote runs the game's
+        // handlers, which may change anything; joining and leaving wait.
+        TExprKind::Play(what, _) => match what {
+            Play::Join | Play::Leave => {
+                d.all = true;
+                d.yields = true;
+            }
+            Play::Call(_) => d.all = true,
+            Play::Last(_) => {}
+        },
         _ => {}
     }
 }

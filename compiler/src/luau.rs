@@ -102,6 +102,17 @@ pub fn has_client(program: &Program) -> bool {
 /// Whether a top-level statement is written into this side's module, or
 /// with `tests`, into the tests' module: only what the tests reach.
 fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
+    // The game, with its tests on Roblox.
+    if let Some(r) = tests
+        && r.on_roblox
+    {
+        if let TStmt::Fn { f, .. } = s
+            && p.fns[*f as usize].test.is_some()
+        {
+            return r.roblox.iter().any(|(g, _)| g == f);
+        }
+        return belongs(p, s, side, None);
+    }
     if let Some(r) = tests {
         return match s {
             TStmt::Fn { f, .. } => r.fns[*f as usize],
@@ -147,6 +158,19 @@ pub fn write_side(
 /// The module `rivet test` runs off Roblox: the tests, what they reach, and
 /// a runner that runs the test its first value names, or lists them all.
 pub fn write_tests(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    reach: &Reach,
+) -> Luau {
+    write_module(program, storage, file, header, Side::Server, Some(reach))
+}
+
+/// The game's server module with its tests on Roblox, for a Luau execution
+/// task: it gives back the tests, and a test player given to Roblox is its
+/// stand-in Instance (`runtime::PLAY`).
+pub fn write_roblox_tests(
     program: &Program,
     storage: &Storage,
     file: &SourceFile,
@@ -260,7 +284,7 @@ fn write_with(
     spill: &Spill,
     tests: Option<&Reach>,
 ) -> Luau {
-    let testing = tests.is_some();
+    let testing = tests.is_some_and(|r| !r.on_roblox);
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
@@ -440,6 +464,7 @@ fn write_with(
         row_each: false,
         spilled: spill.locals.clone(),
         testing,
+        play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
         analysis: None,
         fresh: HashSet::new(),
@@ -468,7 +493,10 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        w.lines(crate::runtime::EXPECT);
         w.lines(crate::runtime::TESTS);
+    } else if w.play {
+        w.lines(crate::runtime::EXPECT);
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -849,9 +877,9 @@ fn write_with(
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
         // Progress.loaded` hears each of them.
-        let kinds: Vec<&str> = saved
+        let kinds: Vec<String> = saved
             .iter()
-            .map(|&s| w.saved_names[s as usize].as_str())
+            .map(|&s| w.saved_names[s as usize].clone())
             .collect();
         // Each product, by its id: the saved struct that records its
         // purchases, its name, and its function.
@@ -877,6 +905,11 @@ fn write_with(
                 ))
             })
             .collect();
+        if w.play {
+            // A test player's join waits for these to load.
+            let line = format!("rivet_play.kinds = {{{}}}", kinds.join(", "));
+            w.line(&line);
+        }
         if products.is_empty() {
             w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
         } else {
@@ -887,8 +920,32 @@ fn write_with(
             ));
         }
     }
-    // A ModuleScript must give exactly one value.
-    w.line("return nil");
+    if w.play {
+        // The tests on Roblox, for the task to run one of.
+        let tests: Vec<(&str, String)> = body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Fn { f, .. } => program.fns[*f as usize]
+                    .test
+                    .as_deref()
+                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                _ => None,
+            })
+            .collect();
+        w.line("return {");
+        w.indent += 1;
+        for (name, f) in tests {
+            let mut n = String::new();
+            string(&mut n, name);
+            w.line(&format!("{{{n}, {f}}},"));
+        }
+        w.indent -= 1;
+        w.line("}");
+    } else {
+        // A ModuleScript must give exactly one value.
+        w.line("return nil");
+    }
     let mut text = w.text;
     if threads {
         text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
@@ -1481,6 +1538,9 @@ struct Writer<'a> {
     spilled: HashSet<LocalId>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
+    /// player is a table, so one given to Roblox is its stand-in Instance.
+    play: bool,
     /// What `Luau::functions` holds, as it is written.
     functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
@@ -1836,6 +1896,10 @@ impl Writer<'_> {
                 let name = &api.enums[*e as usize].name;
                 format!("typeof({v}) == \"EnumItem\" and {v}.EnumType == Enum.{name}")
             }
+            // In a test on Roblox, a player is its stand-in.
+            Ty::Class(c) if self.play && api.classes[*c as usize].name == "Player" => {
+                format!("rivet_play.is_player({v})")
+            }
             Ty::Class(c) => {
                 let name = &api.classes[*c as usize].name;
                 format!("typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\")")
@@ -1917,9 +1981,27 @@ impl Writer<'_> {
         for _ in 0..self.indent {
             self.text.push('\t');
         }
+        // A statement that starts with `(`, such as `(x or error(...)).f =
+        // v`, would read as a call of the line before, so a `;` ends that
+        // line; first in a block, there is none to end.
+        if text.starts_with('(') && self.after_statement() {
+            self.text.push(';');
+        }
         self.text.push_str(text);
         self.text.push('\n');
         self.map.push(self.at);
+    }
+
+    /// Whether the last line of code, skipping comments, is at this line's
+    /// indent or deeper, so this line follows a statement rather than opens
+    /// a block.
+    fn after_statement(&self) -> bool {
+        let done = self.text.trim_end_matches('\t');
+        done.lines()
+            .rev()
+            .map(|l| (l.len() - l.trim_start_matches('\t').len(), l.trim()))
+            .find(|(_, l)| !l.is_empty() && !l.starts_with("--"))
+            .is_some_and(|(tabs, _)| tabs >= self.indent)
     }
 
     fn rivet_line(&self, e: TExprId) -> u32 {
@@ -3016,7 +3098,13 @@ impl Writer<'_> {
                     }
                     Place::Field(o, f) => {
                         let mut vs = self.values(&[*o, *value]);
-                        let mut v = vs.pop().unwrap();
+                        let v = vs.pop().unwrap();
+                        let mut v = if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_))
+                        {
+                            self.to_roblox(*value, v)
+                        } else {
+                            v
+                        };
                         let ov = vs.pop().unwrap().at(P_ATOM);
                         if self.false_column(*o, f) {
                             v = self.or_false(*value, v);
@@ -3548,14 +3636,31 @@ impl Writer<'_> {
                 continue;
             }
             let val = self.value(*v);
+            let val = self.to_roblox(*v, val);
             self.line(&format!("{name}{} = {}", field_access(prop), val.text));
         }
         if let Some(v) = parent {
             self.at = self.rivet_line(v);
             let val = self.value(v);
+            let val = self.to_roblox(v, val);
             self.line(&format!("{name}.Parent = {}", val.text));
         }
         self.at = saved;
+    }
+
+    /// A value given to Roblox: in a test on Roblox, a test player is a
+    /// table, and Roblox gets the Instance that stands in for it.
+    fn to_roblox(&self, e: TExprId, v: Val) -> Val {
+        if !self.play {
+            return v;
+        }
+        let t = self.p.types.strip_optional(self.p.expr(e).ty);
+        match self.p.types.get(t) {
+            Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player" => {
+                Val::atom(format!("rivet_play.real({})", v.text))
+            }
+            _ => v,
+        }
     }
 
     /// An expression on its own line, run for what it does.
@@ -3737,7 +3842,8 @@ impl Writer<'_> {
             | TExprKind::TagRemove(..)
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
-            | TExprKind::ListRemove(..) => {
+            | TExprKind::ListRemove(..)
+            | TExprKind::Play(..) => {
                 let v = self.value(e);
                 self.line(&v.text);
             }
@@ -4613,8 +4719,19 @@ impl Writer<'_> {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
                 }
+                let stand_in =
+                    matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
                 let o = it.next().unwrap().at(P_ATOM);
-                let args: Vec<String> = it.map(|v| v.text).collect();
+                let args: Vec<String> = it
+                    .zip(args.iter())
+                    .map(|(v, &a)| {
+                        if stand_in {
+                            v.text
+                        } else {
+                            self.to_roblox(a, v).text
+                        }
+                    })
+                    .collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
             }
             TExprKind::Static(path, args)
@@ -4806,6 +4923,33 @@ impl Writer<'_> {
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[*f as usize].clone().unwrap();
                 Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
+            }
+            // What a test on Roblox does as its players, through the stand-in
+            // server it runs on (`runtime::PLAY`).
+            TExprKind::Play(what, args) => {
+                let vs = self.values(args);
+                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(match what {
+                    Play::Join => {
+                        if args.len() == 1 {
+                            args.push("nil".into());
+                        }
+                        format!("rivet_play.join({})", args.join(", "))
+                    }
+                    Play::Leave => format!("rivet_play.leave({})", args[0]),
+                    Play::Call(f) => {
+                        let r = self.remote_names[*f as usize].clone().unwrap();
+                        let player = args.remove(0);
+                        format!(
+                            "rivet_play.from({player}, {r}):FireServer({})",
+                            args.join(", ")
+                        )
+                    }
+                    Play::Last(f) => {
+                        let r = self.remote_names[*f as usize].clone().unwrap();
+                        format!("rivet_play.last({r}, {})", args[0])
+                    }
+                })
             }
             TExprKind::SavedOf(sid, player) => {
                 let v = self.value(*player);
