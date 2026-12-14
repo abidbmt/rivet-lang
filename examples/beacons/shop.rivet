@@ -114,7 +114,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         let toggle = TextButton(
             Text: if shop_open { "Close (B)" } else { "Shop (B)" },

@@ -18,7 +18,7 @@ pub server remote fn cast(player: Player, at: Vector3) {
         reel(player, angler, line)
         return
     }
-    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
     if not in_water(at) {
         tell(player, "Click the sea to cast")
         return

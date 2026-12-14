@@ -1,0 +1,113 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== interpreted, -O2
+20 systems, a frame | by hand, one loop | 1.00 µs | 0.050 µs a system
+20 systems, a frame | by hand, a connection each | 1.52 µs | 0.076 µs a system
+20 systems, a frame | Rivet, an `on` each | 6.43 µs | 0.321 µs a system
+20 systems, a frame | matter 0.9.0-beta.0 (matter-ecs), Loop | 31.83 µs | 1.591 µs a system
+20 systems, a frame | matter 0.8.4 (ukendio), Loop | 41.33 µs | 2.067 µs a system
+20 systems, a frame | @rbxts/matter 0.8.5, Loop | 49.04 µs | 2.452 µs a system
+20 systems, a frame | planck, a phase on the event | 27.87 µs | 1.393 µs a system
+ran wrong | rubine, tasks in a phase | 0 system runs in 500 frames; first stop: /tmp/rivet-bench/systems/all.luau:33546: attempt to index nil with number
+20 systems, a frame | rubine, systems of one entity in a phase | 20.87 µs | 1.044 µs a system
+20 systems, a frame | jecs-topo-runtime 0.0.3, Loop | 28.89 µs | 1.444 µs a system
+20 systems, a frame | topo-runtime 0.8.0, a step each | 23.50 µs | 1.175 µs a system
+a stop | by hand, one loop | systems run in frames 1 to 6: 20, 20, 4, 20, 20, 20 | told: 1 | names the line: yes
+what it said | by hand, one loop | stop: /tmp/rivet-bench/systems/all.luau:44865: out of ammo
+a stop | by hand, a connection each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 1 | names the line: yes
+what it said | by hand, a connection each | stop: /tmp/rivet-bench/systems/all.luau:44865: out of ammo
+a stop | Rivet, an `on` each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 1 | names the line: yes
+what it said | Rivet, an `on` each | stop: systems-stop.rivet:19: out of ammo /   at systems-stop.rivet:19 /   in the `on` at systems-stop.rivet:17
+a stop | matter 0.9.0-beta.0 (matter-ecs), Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | matter 0.9.0-beta.0 (matter-ecs), Loop | 
+a stop | matter 0.8.4 (ukendio), Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | matter 0.8.4 (ukendio), Loop | 
+a stop | @rbxts/matter 0.8.5, Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | @rbxts/matter 0.8.5, Loop | 
+a stop | planck, a phase on the event | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | planck, a phase on the event | 
+a stop | rubine, tasks in a phase | systems run in frames 1 to 6: 0, 0, 0, 0, 0, 0 | told: 6 | names the line: no
+what it said | rubine, tasks in a phase | stop: /tmp/rivet-bench/systems/all.luau:33546: attempt to index nil with number / stop: /tmp/rivet-bench/systems/all.luau:33546: attempt to index nil with number / stop: /tmp/rivet-bench/systems/all.luau:33546: attempt to index nil with number / stop: /tmp/rivet-bench/systems/all.luau:33546: attempt
+a stop | rubine, systems of one entity in a phase | systems run in frames 1 to 6: 20, 20, 4, 20, 20, 20 | told: 1 | names the line: yes
+what it said | rubine, systems of one entity in a phase | stop: /tmp/rivet-bench/systems/all.luau:33574: /tmp/rivet-bench/systems/all.luau:44865: out of ammo / /tmp/rivet-bench/systems/all.luau:44865 / /tmp/rivet-bench/systems/all.luau:44649 function system5 / 
+a stop | jecs-topo-runtime 0.0.3, Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | jecs-topo-runtime 0.0.3, Loop | 
+a stop | topo-runtime 0.8.0, a step each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 0 | names the line: no
+what it said | topo-runtime 0.8.0, a step each | 
+20 systems with a hook, a frame | by hand: a time kept per system | 2.41 µs | 0.121 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | by hand: a value kept per system | 1.04 µs | 0.052 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.9.0-beta.0 | 47.41 µs | 2.370 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.8.4 (ukendio) | 55.94 µs | 2.797 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, planck's matter hooks plugin | 65.41 µs | 3.271 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, jecs-topo-runtime 0.0.3 | 48.46 µs | 2.423 µs a system | fired 20 times in the first 500 frames
+hook does not load | useThrottle, topo-hooks 0.5.1 | /tmp/rivet-bench/systems/all.luau:8887: src is not a valid member of topo-runtime
+hook does not load | useChange, topo-hooks 0.5.1 | /tmp/rivet-bench/systems/all.luau:8498: src is not a valid member of topo-runtime
+20 systems with a hook, a frame | useChange, jecs-hooks 0.0.2 | 77.30 µs | 3.865 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, pretty-matter-hooks 0.12.3 | 89.96 µs | 4.498 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, matter-hooks (lasttalon) | 65.79 µs | 3.290 µs a system | fired 1020 times in the first 500 frames
+== native, --codegen -O2
+20 systems, a frame | by hand, one loop | 0.95 µs | 0.048 µs a system
+20 systems, a frame | by hand, a connection each | 1.49 µs | 0.074 µs a system
+20 systems, a frame | Rivet, an `on` each | 5.32 µs | 0.266 µs a system
+20 systems, a frame | matter 0.9.0-beta.0 (matter-ecs), Loop | 29.76 µs | 1.488 µs a system
+20 systems, a frame | matter 0.8.4 (ukendio), Loop | 36.09 µs | 1.805 µs a system
+20 systems, a frame | @rbxts/matter 0.8.5, Loop | 34.18 µs | 1.709 µs a system
+20 systems, a frame | planck, a phase on the event | 28.25 µs | 1.413 µs a system
+20 systems, a frame | rubine, systems of one entity in a phase | 19.94 µs | 0.997 µs a system
+20 systems, a frame | jecs-topo-runtime 0.0.3, Loop | 30.21 µs | 1.511 µs a system
+20 systems, a frame | topo-runtime 0.8.0, a step each | 25.05 µs | 1.253 µs a system
+20 systems with a hook, a frame | by hand: a time kept per system | 2.46 µs | 0.123 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | by hand: a value kept per system | 1.10 µs | 0.055 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.9.0-beta.0 | 50.62 µs | 2.531 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.8.4 (ukendio) | 56.30 µs | 2.815 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, planck's matter hooks plugin | 65.02 µs | 3.251 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, jecs-topo-runtime 0.0.3 | 46.30 µs | 2.315 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useChange, jecs-hooks 0.0.2 | 74.56 µs | 3.728 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, pretty-matter-hooks 0.12.3 | 75.78 µs | 3.789 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, matter-hooks (lasttalon) | 55.67 µs | 2.783 µs a system | fired 1020 times in the first 500 frames
+== on Roblox, a Luau execution task
+20 systems, a frame | by hand, one loop | 1.38 µs | 0.069 µs a system
+20 systems, a frame | by hand, a connection each | 2.50 µs | 0.125 µs a system
+20 systems, a frame | Rivet, an `on` each | 6.90 µs | 0.345 µs a system
+20 systems, a frame | matter 0.9.0-beta.0 (matter-ecs), Loop | 54.97 µs | 2.749 µs a system
+20 systems, a frame | matter 0.8.4 (ukendio), Loop | 68.29 µs | 3.414 µs a system
+20 systems, a frame | @rbxts/matter 0.8.5, Loop | 60.20 µs | 3.010 µs a system
+20 systems, a frame | planck, a phase on the event | 48.25 µs | 2.413 µs a system
+ran wrong | rubine, tasks in a phase | 0 system runs in 500 frames; first stop: TaskScript:20858: attempt to index nil with number
+20 systems, a frame | rubine, systems of one entity in a phase | 33.63 µs | 1.682 µs a system
+20 systems, a frame | jecs-topo-runtime 0.0.3, Loop | 54.88 µs | 2.744 µs a system
+20 systems, a frame | topo-runtime 0.8.0, a step each | 45.30 µs | 2.265 µs a system
+a stop | by hand, one loop | systems run in frames 1 to 6: 20, 20, 4, 20, 20, 20 | told: 1 | names the line: yes
+what it said | by hand, one loop | error: TaskScript:28938: out of ammo / TaskScript, line 28938 / TaskScript, line 28739 - function system5 / TaskScript, line 28804 / 
+a stop | by hand, a connection each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 1 | names the line: yes
+what it said | by hand, a connection each | error: TaskScript:28938: out of ammo / TaskScript, line 28938 / TaskScript, line 28739 - function system5 / 
+a stop | Rivet, an `on` each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 1 | names the line: yes
+what it said | Rivet, an `on` each | error: systems-stop.rivet:19: out of ammo /   at systems-stop.rivet:19 /   in the `on` at systems-stop.rivet:17 / TaskScript, line 28646 / 
+a stop | matter 0.9.0-beta.0 (matter-ecs), Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | matter 0.9.0-beta.0 (matter-ecs), Loop | error: TaskScript->system5: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 / TaskScript:11296 /  /  / warning: Matter: The above error will be suppressed for the next 10 seconds
+a stop | matter 0.8.4 (ukendio), Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | matter 0.8.4 (ukendio), Loop | error: TaskScript->system5: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 / TaskScript:14990 /  /  / warning: Matter: The above error will be suppressed for the next 10 seconds
+a stop | @rbxts/matter 0.8.5, Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | @rbxts/matter 0.8.5, Loop | error: TaskScript->system5: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 /  /  / warning: Matter: The above error will be suppressed for the next 10 seconds
+a stop | planck, a phase on the event | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | planck, a phase on the event | error: TaskScript:28938: out of ammo / TaskScript:18963 / TaskScript:28938 / TaskScript:28739 function system5 / TaskScript:18959 / TaskScript:18958 / TaskScript:18945 /  /  / warning: Planck: Error occurred in system 'system5', this error will be ignored for 10 seconds
+a stop | rubine, tasks in a phase | systems run in frames 1 to 6: 0, 0, 0, 0, 0, 0 | told: 6 | names the line: no
+what it said | rubine, tasks in a phase | error: TaskScript:20858: attempt to index nil with number / TaskScript, line 20858 - function step /  / error: TaskScript:20858: attempt to index nil with number / TaskScript, line 20858 - function step /  / error: TaskScript:20858: attempt to index nil with number / TaskScript, line 20858 - functio
+a stop | rubine, systems of one entity in a phase | systems run in frames 1 to 6: 20, 20, 4, 20, 20, 20 | told: 1 | names the line: yes
+what it said | rubine, systems of one entity in a phase | error: TaskScript:20881: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 /  / TaskScript, line 20797 - function no_yield / TaskScript, line 20881 - function step / 
+a stop | jecs-topo-runtime 0.0.3, Loop | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | jecs-topo-runtime 0.0.3, Loop | error: TaskScript->system5: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 /  /  / warning: The above error will be suppressed for the next 10 seconds
+a stop | topo-runtime 0.8.0, a step each | systems run in frames 1 to 6: 20, 20, 19, 20, 20, 20 | told: 2 | names the line: yes
+what it said | topo-runtime 0.8.0, a step each | error: TaskScript:system5: TaskScript:28938: out of ammo / TaskScript:28938 / TaskScript:28739 function system5 /  /  / warning: The above error will be suppressed for the next 10 seconds
+20 systems with a hook, a frame | by hand: a time kept per system | 2.44 µs | 0.122 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | by hand: a value kept per system | 1.82 µs | 0.091 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.9.0-beta.0 | 104.96 µs | 5.248 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, matter 0.8.4 (ukendio) | 112.30 µs | 5.615 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, planck's matter hooks plugin | 122.49 µs | 6.125 µs a system | fired 20 times in the first 500 frames
+20 systems with a hook, a frame | useThrottle, jecs-topo-runtime 0.0.3 | 90.52 µs | 4.526 µs a system | fired 20 times in the first 500 frames
+hook does not load | useThrottle, topo-hooks 0.5.1 | TaskScript:5087: src is not a valid member of topo-runtime
+hook does not load | useChange, topo-hooks 0.5.1 | TaskScript:4843: src is not a valid member of topo-runtime
+20 systems with a hook, a frame | useChange, jecs-hooks 0.0.2 | 124.89 µs | 6.244 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, pretty-matter-hooks 0.12.3 | 133.74 µs | 6.687 µs a system | fired 1020 times in the first 500 frames
+20 systems with a hook, a frame | useChange, matter-hooks (lasttalon) | 104.33 µs | 5.216 µs a system | fired 1020 times in the first 500 frames
+Roblox's event, fired | 20 connections | 5.26 µs
+Roblox's event, fired | one connection calling the 20 | 0.53 µs

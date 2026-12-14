@@ -324,7 +324,7 @@ client fn shop_row(helper: Helper) -> Frame {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
         -- What you have, what your helpers make, and how near the next sharpening is.
         Frame(

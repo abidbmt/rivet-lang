@@ -54,15 +54,9 @@ client remote fn fell(line: Fell) {
     }
 }
 
--- A character, with the two children every Roblox avatar has.
-pub type Body = Model {
-    Humanoid: Humanoid
-    HumanoidRootPart: BasePart
-}
-
 -- A player's character while it lives.
-pub fn body_of(player: Player) -> Body? {
-    let body = player.Character as? Body ?? return nil
+pub fn body_of(player: Player) -> Character? {
+    let body = player.Character ?? return nil
     if body.Humanoid.Health > 0 { body } else { nil }
 }
 

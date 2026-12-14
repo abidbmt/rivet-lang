@@ -1,0 +1,124 @@
+use rules.{beeps}
+use look.{BRASS, FAR, NEAR}
+use comber.{Comber}
+use treasure.{dig, nearest, bury}
+
+-- The detector each player carries: a Tool, made again for every life, since Roblox gives each new character a new Backpack.
+pub type Detector = Tool {
+    Handle: BasePart {
+        Lamp: PointLight
+        Beep: Sound
+    }
+}
+
+let heard: [Player: int] = [:]
+
+fn make_detector(player: Player, pack: Backpack) {
+    if pack.FindFirstChild("Detector") != nil or player.Character?.FindFirstChild("Detector") != nil {
+        return
+    }
+    let tool = Tool(Name: "Detector", ToolTip: "Click to dig", CanBeDropped: false, Parent: pack) {
+        let handle = Part(Name: "Handle", Size: Vector3(0.3, 0.3, 4), Color: BRASS, Material: .Metal, CanCollide: false) {
+            PointLight(Name: "Lamp", Color: FAR, Range: 6, Brightness: 0)
+            Sound(Name: "Beep", SoundId: "rbxasset://sounds/electronicpingshort.wav", Volume: 0.35)
+        }
+        let coil = Part(
+            Name: "Coil",
+            Shape: .Cylinder,
+            Size: Vector3(0.2, 1.8, 1.8),
+            CFrame: CFrame(0, -0.3, -2.2) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: Color3.fromRGB(40, 40, 46),
+            Material: .Metal,
+            CanCollide: false,
+            Massless: true,
+        )
+        WeldConstraint(Part0: handle, Part1: coil)
+    }
+    on tool.Activated until tool {
+        let _ = dig(player)
+    }
+}
+
+-- A new character is given a detector once its Backpack is there: the old one goes with the old character.
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded |body| {
+        let character = await body as? Character ?? return
+        let pack = await player.Backpack ?? return
+        make_detector(player, pack)
+        character.Humanoid.WalkSpeed = 18
+    }
+}
+
+on Players.PlayerRemoving |player| {
+    heard.remove(player)
+}
+
+-- Five times a second, everyone holding a detector hears how near the nearest find is.
+pub fn listen() {
+    spawn {
+        loop {
+            await task.wait(0.2)
+            for player in Players.GetPlayers() {
+                let comber = Comber.of(player) ?? continue
+                let character = player.Character ?? continue
+                let now = if character.FindFirstChild("Detector") != nil {
+                    beeps(nearest(character.HumanoidRootPart.Position), comber.level)
+                } else {
+                    0
+                }
+                if now != (heard[player] ?? 0) {
+                    heard[player] = now
+                    beep(player, now)
+                }
+            }
+        }
+    }
+}
+
+pub client var rate = 0
+
+client remote fn beep(now: int) {
+    rate = now
+}
+
+-- The detector in this player's hands, when they hold it.
+client fn held() -> Detector? {
+    let character = Players.LocalPlayer?.Character ?? return nil
+    character.FindFirstChild("Detector") as? Detector
+}
+
+client {
+    spawn {
+        loop {
+            if rate == 0 {
+                await task.wait(0.1)
+                continue
+            }
+            if let detector = held() {
+                let lamp = detector.Handle.Lamp
+                lamp.Color = FAR.Lerp(NEAR, rate / 8)
+                lamp.Brightness = 5
+                detector.Handle.Beep.PlaybackSpeed = 0.9 + rate * 0.05
+                detector.Handle.Beep.Play()
+                after(0.07) {
+                    lamp.Brightness = 0
+                }
+            }
+            await task.wait(1 / rate)
+        }
+    }
+}
+
+test("each character gets a detector, and holding it beeps faster near a find") {
+    let at = Vector3(600, 0, -600)
+    bury(at, .OldCoin)
+    let ana = await join("Ana", at: at + Vector3(10, 3, 0))
+    await task.wait(0.5)
+    let pack = await ana.Backpack
+    let tool = pack?.FindFirstChild("Detector") as? Detector
+    expect(tool != nil)
+    expect(beep.last(ana) == nil)
+    tool!.Parent = ana.Character
+    await task.wait(0.5)
+    expect(beep.last(ana) == 4)
+}

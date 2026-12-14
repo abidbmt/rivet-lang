@@ -56,6 +56,9 @@ local function client_part(expose_client)
 		WaitForChild = function()
 			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
 		end,
+		FindFirstChild = function()
+			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
+		end,
 		GetMouse = function()
 			return { Button1Down = { Connect = function() end }, Hit = CFrame.new() }
 		end,
@@ -481,6 +484,9 @@ for _, f in character_added do
 	local body = RealInstance.new("Model")
 	local h = RealInstance.new("Humanoid")
 	h.Parent = body
+	local root = RealInstance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Parent = body
 	f(body)
 	h.Health = 30
 end
