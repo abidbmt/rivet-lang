@@ -308,14 +308,111 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             keyed.insert(*e);
         }
     }
+    // A kept row's properties that read its item only through fields it
+    // reads nowhere else are set again by themselves when one item's field
+    // changes; the row stays.
+    let mut patched: HashMap<TExprId, Vec<String>> = HashMap::new();
+    let following: HashSet<TExprId> = remakes.iter().map(|(e, _)| *e).collect();
+    let mut wraps: Vec<(TExprId, usize, LocalId, Vec<String>)> = Vec::new();
+    for &e in &keyed {
+        let TExprKind::Remake { body, .. } = &p.expr(e).kind else {
+            continue;
+        };
+        let Some(b) = closure_body(p, *body) else {
+            continue;
+        };
+        let [
+            TStmt::Each {
+                var: Some(v),
+                body: row,
+                ..
+            },
+        ] = b.stmts.as_slice()
+        else {
+            continue;
+        };
+        let Ty::Struct(s) = p.types.get(p.locals[*v as usize].ty) else {
+            continue;
+        };
+        let pure = |x: TExprId| {
+            let mut t = Touch::default();
+            writes_expr(p, mk, x, &mut t);
+            let t = resolve(&t, &fn_writes);
+            t.keys.is_empty() && !t.other && !has_await(p, x)
+        };
+        let mut r = RowReads {
+            p,
+            item: *v,
+            pure: &pure,
+            follows: &following,
+            later: 0,
+            fixed: HashSet::new(),
+            whole: false,
+            props: Vec::new(),
+        };
+        r.block(row, &mut None);
+        if r.whole {
+            continue;
+        }
+        let fields: Vec<String> = p.structs[*s as usize]
+            .fields
+            .iter()
+            .map(|f| f.0.clone())
+            .filter(|f| !r.fixed.contains(f))
+            .collect();
+        if fields.is_empty() {
+            continue;
+        }
+        for (inst, j, fs) in r.props {
+            if fs.iter().all(|f| fields.contains(f)) {
+                wraps.push((inst, j, *v, fs.into_iter().collect()));
+            }
+        }
+        patched.insert(e, fields);
+    }
+    for (inst, j, item, fs) in wraps {
+        let v = match &p.expr(inst).kind {
+            TExprKind::NewInstance(_, list) => list[j].1,
+            _ => continue,
+        };
+        let vty = p.expr(v).ty;
+        let span = p.expr(v).span;
+        let ity = p.locals[item as usize].ty;
+        let fty = p.types.add(Ty::Fn(vec![ity], vty));
+        let closure = p.add(
+            TExprKind::Closure {
+                params: vec![item],
+                body: Block {
+                    stmts: Vec::new(),
+                    tail: Some(v),
+                },
+            },
+            fty,
+            span,
+        );
+        let f = p.add(TExprKind::RowField(fs, closure), vty, span);
+        if let TExprKind::NewInstance(_, list) = &mut p.exprs[inst as usize].kind {
+            list[j].1 = f;
+        }
+    }
+    // Each set a kept row joins, with the fields its rows set by themselves.
+    let mut patch_fields: HashSet<(u32, String)> = HashSet::new();
     for (e, keys) in remakes {
         let shows = idx(&keys);
+        let fields = patched.remove(&e).unwrap_or_default();
+        for &i in &shows {
+            patch_fields.extend(fields.iter().map(|f| (i, f.clone())));
+        }
         if let TExprKind::Remake {
-            shows: s, keyed: k, ..
+            shows: s,
+            keyed: k,
+            fields: f,
+            ..
         } = &mut p.exprs[e as usize].kind
         {
             *s = shows;
             *k = keyed.contains(&e);
+            *f = fields;
         }
     }
     p.mine_shows = held.iter().map(|(s, keys)| (*s, idx(keys))).collect();
@@ -326,6 +423,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         index: &index,
         held: &held,
         mk,
+        patch_fields: &patch_fields,
     };
     let mut body = std::mem::take(&mut p.body);
     ctx.block(p, &mut body);
@@ -450,6 +548,158 @@ impl Made_<'_> {
         }
         if let Some(e) = b.tail {
             self.expr(e, t);
+        }
+    }
+}
+
+/// How a kept row reads its item (`item`): the fields it reads outside its
+/// Instances' properties, or the item whole; and each property that reads the
+/// item only through its fields, with them.
+struct RowReads<'a> {
+    p: &'a Program,
+    item: LocalId,
+    /// Whether a property's value changes nothing and can't wait.
+    pure: &'a dyn Fn(TExprId) -> bool,
+    /// The blocks made again when what they follow changes.
+    follows: &'a HashSet<TExprId>,
+    /// How many function values deep the walk is: what is made there may be
+    /// made later, outside the row's making.
+    later: u32,
+    fixed: HashSet<String>,
+    whole: bool,
+    props: Vec<(TExprId, usize, BTreeSet<String>)>,
+}
+
+impl RowReads<'_> {
+    /// `prop`, inside a property that may be set again: the fields it reads.
+    fn expr(&mut self, e: TExprId, prop: &mut Option<BTreeSet<String>>) {
+        let p = self.p;
+        match &p.expr(e).kind {
+            TExprKind::Field(o, f) if p.expr(*o).kind == TExprKind::Local(self.item) => {
+                match prop {
+                    Some(fs) => fs.insert(f.clone()),
+                    None => self.fixed.insert(f.clone()),
+                };
+                return;
+            }
+            TExprKind::Local(l) if *l == self.item => {
+                self.whole = true;
+                return;
+            }
+            // A block among children made once, as the row is made.
+            TExprKind::Remake { owner, body, .. } if !self.follows.contains(&e) => {
+                self.expr(*owner, prop);
+                if let TExprKind::Closure { body, .. } = &p.expr(*body).kind {
+                    self.block(body, prop);
+                }
+                return;
+            }
+            // Run later, or again: what it reads stays as made.
+            TExprKind::Closure { body, .. } => {
+                self.later += 1;
+                self.block(body, &mut None);
+                self.later -= 1;
+                return;
+            }
+            TExprKind::NewInstance(_, list) if prop.is_none() && self.later == 0 => {
+                for (j, (name, v)) in list.iter().enumerate() {
+                    let simple = name != "Parent"
+                        && !matches!(p.expr(*v).kind, TExprKind::Follow(..))
+                        && (self.pure)(*v)
+                        && !self.makes(*v);
+                    if simple {
+                        let mut fs = Some(BTreeSet::new());
+                        self.expr(*v, &mut fs);
+                        let fs = fs.unwrap_or_default();
+                        if !fs.is_empty() {
+                            self.props.push((e, j, fs));
+                        }
+                    } else {
+                        self.expr(*v, &mut None);
+                    }
+                }
+                return;
+            }
+            _ => {}
+        }
+        for c in p.children(e) {
+            self.expr(c, prop);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for a in arms {
+                for pat in &a.pats {
+                    if let Pattern::Value(v) = pat {
+                        self.expr(*v, prop);
+                    }
+                }
+                if let Some(g) = a.guard {
+                    self.expr(g, prop);
+                }
+            }
+        }
+        for b in p.inner_blocks(e) {
+            self.block(b, prop);
+        }
+    }
+
+    /// Whether a value makes an Instance or a function value.
+    fn makes(&self, v: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(v, &mut |x| {
+            found |= matches!(
+                self.p.expr(x).kind,
+                TExprKind::NewInstance(..) | TExprKind::Closure { .. } | TExprKind::Remake { .. }
+            );
+        });
+        found
+    }
+
+    fn block(&mut self, b: &Block, prop: &mut Option<BTreeSet<String>>) {
+        for s in &b.stmts {
+            match s {
+                // A function made in the row may read the item later.
+                TStmt::Fn { .. } => self.whole = true,
+                TStmt::Assign { place, .. } => {
+                    let mut o = match place {
+                        Place::Local(l) => {
+                            self.whole |= *l == self.item;
+                            None
+                        }
+                        Place::Field(o, _) | Place::Index(o, _) | Place::ListIndex(o, _) => {
+                            Some(*o)
+                        }
+                    };
+                    while let Some(x) = o {
+                        o = match &self.p.expr(x).kind {
+                            TExprKind::Local(l) => {
+                                self.whole |= *l == self.item;
+                                None
+                            }
+                            TExprKind::Field(y, _)
+                            | TExprKind::Index(y, _)
+                            | TExprKind::ListIndex(y, _) => Some(*y),
+                            _ => None,
+                        };
+                    }
+                }
+                _ => {}
+            }
+            for e in crate::effects::stmt_roots(s) {
+                self.expr(e, prop);
+            }
+            for inner in stmt_blocks(s) {
+                match s {
+                    TStmt::On { .. }
+                    | TStmt::After { .. }
+                    | TStmt::Spawn { .. }
+                    | TStmt::Client { .. }
+                    | TStmt::Defer { .. } => self.block(inner, &mut None),
+                    _ => self.block(inner, prop),
+                }
+            }
+        }
+        if let Some(e) = b.tail {
+            self.expr(e, prop);
         }
     }
 }
@@ -941,10 +1191,54 @@ fn saved_root(p: &Program, mut e: TExprId, pick: impl Fn(StructId) -> bool) -> O
 
 /// Puts a `Show` after each change something follows, and a `Dirty` after
 /// each change to a mirrored struct.
+/// `list[i].field = value`, with a named list, an index that is a name or a
+/// number, and a value that calls and changes nothing: after it, `list[i]` is
+/// the item that changed.
+fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, String)> {
+    let TStmt::Assign {
+        place: Place::Field(o, field),
+        value,
+        ..
+    } = s
+    else {
+        return None;
+    };
+    let TExprKind::ListIndex(list, index) = p.expr(*o).kind else {
+        return None;
+    };
+    let named = matches!(p.expr(list).kind, TExprKind::Local(_))
+        && matches!(
+            p.expr(index).kind,
+            TExprKind::Local(_) | TExprKind::Number(_)
+        );
+    let mut quiet = true;
+    p.each_expr(*value, &mut |x| {
+        quiet &= matches!(
+            p.expr(x).kind,
+            TExprKind::Number(_)
+                | TExprKind::String(_)
+                | TExprKind::Bool(_)
+                | TExprKind::Nil
+                | TExprKind::Local(_)
+                | TExprKind::Binary(..)
+                | TExprKind::Neg(_)
+                | TExprKind::Not(_)
+                | TExprKind::Field(..)
+                | TExprKind::Index(..)
+                | TExprKind::ListIndex(..)
+                | TExprKind::ListLen(_)
+                | TExprKind::Interp(_)
+        );
+    });
+    (named && quiet).then(|| (list, index, field.clone()))
+}
+
 struct Mark<'a> {
     index: &'a HashMap<ShowKey, u32>,
     held: &'a [(StructId, BTreeSet<ShowKey>)],
     mk: &'a BTreeSet<ShowKey>,
+    /// Each set a kept row joins, with each field its rows set by themselves.
+    patch_fields: &'a HashSet<(u32, String)>,
 }
 
 impl Mark<'_> {
@@ -974,13 +1268,28 @@ impl Mark<'_> {
                 },
                 _ => (Vec::new(), None, s.span()),
             };
+            let item = one_item(p, &s);
             out.push(s);
             let shows: Vec<u32> = keys
                 .iter()
                 .filter_map(|k| self.index.get(k).copied())
                 .collect();
             if !shows.is_empty() {
-                let e = p.add(TExprKind::Show(shows), crate::types::UNIT, span);
+                let kind = match item {
+                    Some((list, index, field))
+                        if shows
+                            .iter()
+                            .any(|&i| self.patch_fields.contains(&(i, field.clone()))) =>
+                    {
+                        let (lt, it) = (p.expr(list).ty, p.expr(index).ty);
+                        let (lk, ik) = (p.expr(list).kind.clone(), p.expr(index).kind.clone());
+                        let list = p.add(lk, lt, span);
+                        let index = p.add(ik, it, span);
+                        TExprKind::ShowItem(shows, list, index, field)
+                    }
+                    _ => TExprKind::Show(shows),
+                };
+                let e = p.add(kind, crate::types::UNIT, span);
                 out.push(TStmt::Expr { expr: e, span });
             }
             for (s, held) in self.held {

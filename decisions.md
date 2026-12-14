@@ -1637,3 +1637,15 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
                best[t] = k
   why:     step 12, the towers: the step-11 note named the tests in the inner loop. A list named by a `let` with a list written out, whose name is only ever indexed, set at an index, counted, pushed onto or walked, never gets shorter: once `towers[t]` passed, it passes again while `t` is the same. `towers`, `best` and `nearest` are pushed onto one after another, once each, with values that call nothing, by the same lines that made them: they always have the same length when other code runs, so one test stands for all three. A test counts from the end of the statement that ran it, never one behind `and`, `or`, `??` or a branch. A list passed anywhere, emptied, taken from by `remove`, kept by `retain` or made again counts as one that may get shorter (`tests/cases/list-tested.rivet`). Towers off Roblox, nine runs in turns, with the two entries above and the compares: 5.754 ms a step interpreted against the target's 6.061, 1.947 native against 2.877 (6.28 and 2.16 before).
   undo:    easy: lists.rs, luau.rs tested_place
+
+2026-12-14  A change to one item's field sets only the properties of its row that read it
+  before:  set_price: (items[i] or rivet_past_end(items, i)).price = price
+                      rivet_show(rivet_shows[1])        -- walks all 50 rows, compares each item, makes the changed row again
+  after:   row:       local function _6(item: {any})
+                          return `{item.price} coins`
+                      end
+                      rivet_field(_5, "Text", _6, item, "price")
+           set_price: (items[i] or rivet_past_end(items, i)).price = price
+                      rivet_show_item(items[i], "price", rivet_shows[1])   -- sets that one label; the row stays
+  why:     step 12, the screens' price job (research/screens.md, "Rivet's own screens"): 74 µs on Roblox against 2.6 by hand, since every change to `items` walked the list. The compiler sees which fields of the item a row reads and where. A field read only in the row's own properties (not in an `if`'s head, a `for`, a handler, a function value or a function call given the item whole) can be set again by itself, so those properties are recorded per row and `list[i].field = v` hands the changed item to the rows. Everything else still runs the whole list, as before: a field read elsewhere, an item replaced, added or removed, a change through anything but a named list and a name or number for the index. A list made again with equal items keeps its rows, and the next field change reaches them. On Roblox, one Luau execution task each, three runs: 6.9, 5.9, 5.6 µs a price change against 3.9, 4.7, 3.4 by hand (it was 74); building the shop 1.3 to 1.4 times by hand, as before. `tests/roblox/run.py screens` checks the label is the same Instance after the change, and that a field read in an `if` makes the row again. Rivet code doesn't change.
+  undo:    medium: follow.rs RowReads and one_item, luau.rs RowField and ShowItem, runtime.rs rows(fields)

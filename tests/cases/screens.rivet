@@ -40,6 +40,36 @@ let sign = SurfaceGui(Name: "Sign", Parent: workspace) {
 }
 round += 1
 
+-- A row that reads its item's field only in a property keeps the row when
+-- that field changes; one read anywhere else makes the row again.
+struct Ware {
+    name: string
+    price: int
+    stock: int
+}
+
+var wares = [Ware(name: "hat", price: 5, stock: 2), Ware(name: "cap", price: 3, stock: 1)]
+let stall = Folder(Name: "Stall", Parent: workspace) {
+    for ware in wares {
+        StringValue(Name: ware.name, Value: "{ware.name}: {ware.price}")
+        if ware.stock == 0 {
+            BoolValue(Name: "{ware.name} sold out")
+        }
+    }
+}
+
+server remote fn reprice(player: Player, i: int, price: int) {
+    wares[i].price = price
+}
+
+server remote fn restock(player: Player, i: int, stock: int) {
+    wares[i].stock = stock
+}
+
+server remote fn reload(player: Player) {
+    wares = [Ware(name: "hat", price: wares[1].price, stock: 2), Ware(name: "cap", price: 3, stock: 1)]
+}
+
 server remote fn add(player: Player, name: string) {
     names.push(name)
 }
