@@ -120,6 +120,23 @@ let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
 ```
 
+A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
+
+```rivet
+fn tally(items: [int]) -> int {
+    var total = 0
+    fn keep(n: int) {
+        if n > 0 {
+            total += n
+        }
+    }
+    for item in items {
+        keep(item)
+    }
+    total
+}
+```
+
 A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, nothing more.
 
 ```rivet
@@ -140,6 +157,37 @@ fn none[T]() -> [T] {
     []
 }
 let nothing: [string] = none()
+```
+
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+
+```rivet
+fn low_high(items: [int]) -> (int, int) {
+    var low = items[1]
+    var high = items[1]
+    for n in items {
+        low = math.min(low, n)
+        high = math.max(high, n)
+    }
+    (low, high)
+}
+let (low, high) = low_high([4, 9, 2])
+let pair: (int, string) = (1, "one")
+let (_, word) = pair
+for (who, points) in [("Ana", 3), ("Bo", 5)] {
+    print("{who}: {points}")
+}
+```
+
+A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
+
+```rivet
+fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+    "{label}: {count} at {radius}"
+}
+let ring = spread(8)
+let wide = spread(8, radius: 20)
+let stars = spread(8, label: "star")
 ```
 
 ### Control flow
@@ -328,7 +376,7 @@ if let age = ages["Ana"] {
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 ```rivet
 let coin = Part(
@@ -348,6 +396,7 @@ for player in Players.GetPlayers() {
 }
 let found = workspace.FindFirstChild("Coin")
 let model = found as? Model
+let is_part = found is BasePart
 best = coin
 let head = model?.FindFirstChild("Head") as? BasePart
 let at = head?.Position ?? coin.Position
@@ -582,6 +631,25 @@ client {
         if not typing {
             place_wall(Vector3(0, 0, 0))
         }
+    }
+}
+```
+
+A server remote can give back a value. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
+
+```rivet
+enum Opening {
+    Rewarded
+    Wait(seconds: int)
+}
+@limit(per_second: 4)
+server remote fn open_chest(player: Player, name: string) -> Opening {
+    if name == "gold" { Opening.Rewarded } else { Opening.Wait(5) }
+}
+client fn open(name: string) {
+    match await open_chest(name) {
+        Rewarded => print("opened")
+        Wait(seconds) => print("wait {seconds} s")
     }
 }
 ```
@@ -861,6 +929,20 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+
+```rivet
+fn save_coins(store: DataStore, key: string, coins: int) {
+    match catch await store.SetAsync(key, coins) {
+        Ok(_) => print("saved")
+        Err(message) => warn("not saved: {message}")
+    }
+}
+fn shown_name(id: User) -> string {
+    catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+}
+```
+
 ### Tests
 
 `test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
@@ -969,15 +1051,7 @@ let poem = """
     first line
     second line, {coins}
     """
-let pair = (1, "one")
 let steps = 1..10
-```
-
-### Names
-
-```rivet
-let (x, y) = pair
-let (_, label) = pair
 ```
 
 ### Operators
@@ -986,7 +1060,6 @@ let (_, label) = pair
 
 ```rivet
 let whole = 3.0 as int
-let is_part = hit is BasePart
 ```
 
 ### Optional values
@@ -997,13 +1070,7 @@ let next = queue.pop() ?? break
 
 ### Functions
 
-A function value's parameters have no defaults; a named `fn`'s can.
-
 ```rivet
-fn spread(count: int, radius: number = 10) -> [Vector3] {
-    (1..count).map(|i| Vector3(i * radius, 0, 0))
-}
-let ring = spread(8, radius: 20)
 let double = |x: int| x * 2
 let shout = |text: string| -> string { text.upper() + "!" }
 fn first[T](items: [T]) -> T? {
@@ -1062,22 +1129,9 @@ type PlayerId = int
 
 ```rivet
 let h: Set[string] = Set(["x"])
-let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
-```
-
-### Errors
-
-`catch` before a Roblox call gives its error as a value, a `Result[T, string]`, where `try` would pass it up:
-
-```rivet
-match catch await store.SetAsync(key, coins) {
-    Ok(_) => print("saved")
-    Err(message) => warn("not saved: {message}")
-}
-let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 ```
 
 ### Modules
@@ -1115,15 +1169,6 @@ ScreenGui(Name: "Shop") {
     card("Swords") {
         TextButton(Text: "Buy")
     }
-}
-```
-
-A remote can give back a value:
-
-```rivet
-@limit(per_second: 4)
-server remote fn buy(player: Player, item: Item, count: int) -> bool {
-    true
 }
 ```
 

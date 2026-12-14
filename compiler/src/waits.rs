@@ -68,8 +68,13 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
     let api = api();
     match &p.expr(e).kind {
         TExprKind::Call(f, _) => match p.expr(*f).kind {
-            // A remote sends a message and goes on.
-            TExprKind::Fn(g) => p.fns[g as usize].remote == Remote::No && waits[g as usize],
+            // A remote sends a message and goes on, unless its client waits
+            // for the value it gives back.
+            TExprKind::Fn(g) => match p.fns[g as usize].remote {
+                Remote::No => waits[g as usize],
+                Remote::Server => p.fns[g as usize].ret != crate::types::UNIT,
+                Remote::Client => false,
+            },
             _ => false,
         },
         TExprKind::Method(o, name, _) => match p.types.class_of(p.expr(*o).ty) {
@@ -94,6 +99,9 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,
+        // A test player's call of a remote that gives back a value waits
+        // for it.
+        TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
         _ => false,
     }
 }

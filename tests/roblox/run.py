@@ -18,6 +18,7 @@
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
     python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
     python3 tests/roblox/run.py sends     # structs, lists and cases a client sends, read whole, and cheats dropped
+    python3 tests/roblox/run.py answers   # remotes that give back a value: answered, dropped, stopped
     python3 tests/roblox/run.py latest    # @latest remotes: lost and late calls, the newest still arrives
     python3 tests/roblox/run.py quarry --server-authority
 
@@ -64,6 +65,7 @@ CHECKS = {
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
     "wire": ("tests/cases/wire.rivet", "", ["one"]),
     "sends": ("tests/cases/sends.rivet", "", ["one"]),
+    "answers": ("tests/cases/answers.rivet", "", ["one"]),
     "latest": ("tests/cases/latest.rivet", "", ["one"]),
 }
 

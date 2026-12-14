@@ -460,6 +460,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Return(_)
         | TExprKind::Try(_)
         | TExprKind::TryCall(_)
+        | TExprKind::Catch(_)
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {

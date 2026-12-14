@@ -1777,12 +1777,95 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Not built: an `@latest` server remote. A client's calls are what the server checks and limits, and none of the games sends a client's state many times a second.
   undo:    easy: check.rs `latest`, runtime.rs LATEST and NEWEST, luau.rs (the two remotes), wire.rs `start`
 
+2026-12-14  Tuples: `(int, string)`, `let (a, b) = f()`, given back as Luau's several values
+  before:  fn low_high(items: [int]) -> (int, int) { }       -- error: a tuple type is planned
+           let (_, size) = model.GetBoundingBox()           -- error: a Roblox function that gives back more than one value is planned
+  after:   fn low_high(items: [int]) -> (int, int) {
+               (low, high)                                  -- Luau: return low, high
+           }
+           let (low, high) = low_high([4, 9, 2])            -- Luau: local low: number, high: number = low_high({4, 9, 2})
+           let (_, size) = model.GetBoundingBox()           -- Luau: local _, size: vector = model:GetBoundingBox()
+           let pair: (int, string) = (1, "one")             -- any other tuple is a table, {1, "one"}
+           match parse(text) {
+               Ok((name, n)) => print("{name} {n}")
+           }
+           for (who, points) in [("Ana", 3), ("Bo", 5)] { }
+  why:     several values given back are 5.0 per 1,000 lines of Luau, and as many taken from one call (research/forms/README.md); throttle meets them in a Result, and 21 Roblox functions give two or three (`GetBoundingBox`, `ToOrientation`, `string.find`). A call that gives a tuple gives Luau's several values, so `let (a, b) = f()` makes no table, as Luau by hand; a tuple held whole, put in a list or a Result, or read from a call in any other place is a table `{a, b}`, which `{f()}` makes from a call. The checker writes `let (a, b) = e` as the tuple in a name and a `let` for each part, so every pass sees plain `let`s, and the writer puts them back on one line when nothing else reads the tuple. Because the convention is the call's, a type parameter can't stand for a tuple (a generic body can't know to take several values), and research/forms' "`Signal[T]` with a tuple `T`" is not taken: a struct names what it holds. Tuples are told apart by their values, so `==` on them is an error, and a tuple can't be saved or sent in a remote yet. Not built: `t.0`, a tuple pattern of literals in `match`, an `if` on an arm that takes a tuple apart.
+  undo:    medium: check.rs let_parts, take_apart, tuple_in_pattern; luau.rs is_many, spread, parts_let
+
+2026-12-14  A parameter's default, and values named in a call: `spread(8, radius: 20)`
+  before:  fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool?) {
+               let quiet = quiet ?? false                    -- Luau by hand: quiet = quiet or false
+           }
+           teleport(ore, code, tycoon, nil)
+           teleport(ore, code, tycoon, true)                -- which value is `true`?
+  after:   fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool = false) { }
+           teleport(ore, code, tycoon)                      -- Luau: teleport(ore, code, tycoon, false)
+           teleport(ore, code, tycoon, quiet: true)         -- Luau: teleport(ore, code, tycoon, true)
+           coin.paid(times: 4)                              -- a method's too: Coin_paid(coin, 0, 4)
+  why:     `x = x or v` at the top of a function is 0.9 per 1,000 lines of Luau, in 47% of projects (research/forms/counts.md), and wrong when `false` is given; physics.rivet met both forms. The caller writes the default in, so the function takes every value and Luau sees a plain call with nothing to test, and a default is worked out at each call, so `[]` is a new list every time (Python's shared default list can't happen). Because it is written where the call is, a default can't read a `let`, the rule a field's default already keeps. Values without names come first; named values follow in the order the function names them, as Swift does, so they run as written and a reader finds each where the function has it. A remote's parameters have no defaults yet (the client and server would both have to write it), and a function value's values have no names, since its type has none. Generic calls now learn `T` from every other value before an empty `[]` or `{}`, so `first([], fallback: "none")` knows the list.
+  undo:    easy: check.rs param_default, arrange, fn_call; typed.rs Function.defaults
+
+2026-12-14  A function inside a function: `fn` in a block is Luau's `local function`
+  before:  pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
+               var first = 1
+               let update_window = || { ... }                -- error: a function inside a block is planned
+           }
+  after:   fn window(size: int) -> string {
+               var first = 1
+               fn update(top: int) -> bool {                 -- Luau: local function update(top: number)
+                   first = top                               -- sets the name above it
+                   true
+               }
+               let changed = update(4)
+           }
+           fn count_down(from: int) {
+               fn step(n: int) { if n > 0 { step(n - 1) } }  -- its own body calls it
+           }
+           let add = |k: int| { total += k }                 -- Luau now: local function add(k: number), not local _1 = ...; local add = _1
+  why:     `local function f()` is 21.6 per 1,000 lines of Luau, in 98% of projects (research/forms/counts.md), and virtual-list.rivet keeps two inside its screen function to share its state. It is a function value in a name, made where it is written, so it reads and sets the names above it as a closure does and every pass already knows what such a call may change; its types come from its line, so its own body can call it. A line above it can't call it, as in Luau, and the error says it is made further down: letting it be called earlier would let it read names not made yet. Top-level functions still call each other in any order. A `let` of a function value is now written `local function name` too, which reads as a person writes it. Generic ones and defaults inside a block stay planned and say so.
+  undo:    easy: check.rs inner_fn, below; luau.rs local_function
+
+2026-12-14  `x is T`: whether `x as? T` would give one, as a bool
+  before:  let old_style = (root.PrimaryPart as? Interact) != nil   -- `is` was planned
+           if found.IsA("Part") { }                             -- found: Instance?, an error until checked for nil
+  after:   let old_style = root.PrimaryPart is Interact          -- a tag struct: rivet_as_tag(...) ~= nil
+           if found is Part { }                                 -- Luau: if found ~= nil and found:IsA("Part") then
+           print(thing is Lamp)                                 -- a type with children: its class and children, looked at once
+  why:     `:IsA` is 2.6 per 1,000 lines of Luau and 1.7 of roblox-ts (research/forms/counts.md), and treasure-chests met `is` first. It takes every type `as?` takes, with the same checks and the same errors ("Part is never Model"), since it is `(x as? T) != nil`; a class is tested in place, with the `nil` test only when `x` may be `nil`, which is what a person writes. `is` on values other than Instances stays planned and says so.
+  undo:    easy: check.rs as_opt, ExprKind::Is; luau.rs the `AsClass ~= nil` arm
+
+2026-12-14  A server remote can give back a value, which its client waits for
+  before:  server remote fn open_chest(player: Player, root: Instance) -> Opening { }   -- error: planned
+           -- by hand: a second remote back to the client, and a table of waiting threads keyed by a number
+  after:   server remote fn open_chest(player: Player, root: Instance) -> Opening {
+               Opening.Rewarded
+           }
+           let opening = await open_chest(root)              -- on a client; stops, naming the line, if the server dropped the call or stopped in it
+           -- Luau, the client: rivet_ask(remote_open_chest, "open_chest", root)
+           -- Luau, the server: rivet_answer(player, rivet_n, true, open_chest(player, root))
+  why:     treasure-chests met it first: its Luau asks the server with `network:invokeServer("playerRequest_openTreasureChest", treasureChest)` and waits. Roblox's RemoteFunction is not used: its docs say "Roblox doesn't guarantee the relative order of RemoteFunction invocations and RemoteEvent messages", while RemoteEvents "arrive in the order you fire them, including across different RemoteEvent instances" (creator-docs, scripting/events/remote.md, read 2026-12-14). So the call is the remote's own RemoteEvent with a number first, and the server answers on one more, `rivet reply`, with that number: what it sent the player before the answer is heard first, and a call keeps its place among the player's other calls. Every check a server remote makes still runs first; a call that fails one, or is past its `@limit`, is answered with nothing, and a stop in the remote with `false`, so the client's call stops instead of waiting forever. The server's error text stays on the server. A call without a number is dropped unanswered, and a player who left is not answered. The answer goes as Roblox sends it, not packed: what a server sends a client, which now includes an enum whose cases hold values (a list, its case first) while none is optional, since a `nil` would cut the list short. A `client remote fn` can't give back a value: Roblox's docs on InvokeClient say "If the client doesn't return a value, the server yields forever". In a test, `await open_chest(ana, root)` plays Ana's call and gives the answer. Checked on Roblox: `tests/roblox/run.py answers`, 16 checks.
+  undo:    medium: luau.rs asks, connect_remote, the call; runtime.rs ASK, ANSWER, rivet_play.ask, rivet_thread's `stopped`
+
+2026-12-14  `catch` built, and `warn`
+  before:  let found = catch workspace.FindFirstChild("Box")   -- error: `catch` is planned
+           warn("not saved")                                   -- error: no name `warn` here
+  after:   let found = catch workspace.FindFirstChild("Box")   -- Result[Instance?, string]
+           -- Luau: local ok, found = pcall(workspace.FindFirstChild, workspace, "Box")
+           --       if not ok then found = {rivet_err, tostring(found)} end
+           let size = catch model.GetBoundingBox()              -- several values: Result[(CFrame, Vector3), string]
+           -- Luau: local ok, a, b = pcall(model.GetBoundingBox, model)
+           --       local size = if ok then {a, b} else {rivet_err, tostring(a)}
+           warn("not saved: {message}")                         -- Luau's warn; off Roblox it prints "warning:"
+  why:     the form was chosen above (`catch` ... (planned)); this builds it on `try`'s pcall, so the two write the same call. It goes before a Roblox method or library call only: before a Result it is an error that says the Result already holds its error. A `catch` nobody looks at is an error, as any Result is. `warn` takes what `print` takes; throttle.rivet's retries use it. Checked on Roblox: tests/cases/roblox-catch.rivet (a JSON error, a failed user lookup, GetBoundingBox's two values, a DataStore read).
+  undo:    easy: check.rs catch_; luau.rs catch_call, pcall_of; typed.rs Builtin::Warn
+
 2026-12-14  Game 16 is Cove: a beach where players find buried treasure with a metal detector
   before:  -- open pains after game 15, by rank: 19 (16th overall, 4th in games: WaitForChild waits forever,
            -- FindFirstChild chains) in part, since `as?` looks once and never waits, and the children Roblox
            -- makes itself (a character's parts, PlayerGui, Backpack) were still found by name in every game;
-           -- every pain ranked above it is answered (5 and 10 by PR 68's methods and generic structs) or held
-           -- by a running thread (8's `catch` by the forms thread, 40 by step 12, 24 by step 13)
+           -- every pain ranked above it is answered (5 and 10 by PR 68's methods and generic structs, 8 by
+           -- PR 75's `catch`) or held by a running thread (40 by step 12, 24 by step 13)
   after:   examples/cove: about 640 lines in eight files; a detector Tool given to each new character's new
            Backpack, a chest a client sees before its parts arrive, and the character read in every dig
   why:     Track 1 picks the highest-ranked open pain no running thread holds. A metal detector is the plainest game made of what pain 19 is about: the Tool lives in a Backpack that Roblox makes again for every life (create.roblox.com Backpack: "When the character dies, the client destroys the Backpack and replaces it with a new one"), every dig reads the character's root, and a chest raised on the server reaches a client as a model whose parts come after it.

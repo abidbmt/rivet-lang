@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 335 29 336 30 337 31 338 30 339 32 340 30 341 33 342 30 343 29 344 37 345 38 346 39 347 38 348 40 349 38 350 41 351 38 352 42 353 38 354 37 355 387 356 388 357 389 358 390 359 391 360 393 361 394 362 395 363 396 364 397 365 398 366 399 367 400 368 402 369 404 370 405 372 404 375 408 376 409 378 408 379 412 380 413 381 414 389 413 390 417 392 418 396 419 400 420 404 421 405 422 406 423 410 424 411 425 415 426 422 427 426 428 428 430 429 431 430 432 435 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 344 29 345 30 346 31 347 30 348 32 349 30 350 33 351 30 352 29 353 37 354 38 355 39 356 38 357 40 358 38 359 41 360 38 361 42 362 38 363 37 364 387 365 388 366 389 367 390 368 391 369 393 370 394 371 395 372 396 373 397 374 398 375 399 376 400 377 402 378 404 379 405 381 404 384 408 385 409 387 408 388 412 389 413 390 414 398 413 399 417 401 418 405 419 409 420 413 421 414 422 415 423 419 424 420 425 424 426 431 427 435 428 437 430 438 431 439 432 444 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -90,7 +90,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -111,6 +116,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

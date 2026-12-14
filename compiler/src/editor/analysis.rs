@@ -144,8 +144,8 @@ const MODIFIERS: &[&str] = &[
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "error", "expect", "join", "leave", "spawn", "after", "defer", "test", "client", "Ok",
-    "Err",
+    "print", "warn", "error", "expect", "join", "leave", "spawn", "after", "defer", "test",
+    "client", "Ok", "Err",
 ];
 
 impl Analysis {

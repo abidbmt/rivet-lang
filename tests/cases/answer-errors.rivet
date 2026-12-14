@@ -1,0 +1,25 @@
+enum Step {
+    Go(to: Vector3?)
+    Stay
+}
+
+client remote fn ask_name(text: string) -> string {
+    text
+}
+
+server remote fn where_to(player: Player) -> Step {
+    Step.Stay
+}
+
+server remote fn pair(player: Player) -> (int, int) {
+    (1, 2)
+}
+
+server remote fn count(player: Player) -> int {
+    1
+}
+
+client {
+    let n = count()
+    print(n)
+}

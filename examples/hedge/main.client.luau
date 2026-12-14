@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 556 141 557 142 558 141 559 240 560 242 561 243 562 244 563 253 564 254 565 256 566 257 568 258 569 259 570 260 571 261 572 262 577 256 578 481 580 482 581 483 585 484 589 485 591 486 595 487 596 488 597 489 598 490 602 491 603 492 604 493 605 494 606 485 608 496 610 497 614 498 615 499 616 500 617 501 618 502 619 503 620 504 621 496 623 506 625 507 626 508 627 509 628 510 629 511 630 512 631 513 632 514 633 506 635 516 636 517 640 518 644 519 645 520 646 521 647 522 648 523 649 524 650 525 651 526 657 516 659 484 663 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 565 141 566 142 567 141 568 240 569 242 570 243 571 244 572 253 573 254 574 256 575 257 577 258 578 259 579 260 580 261 581 262 586 256 587 481 589 482 590 483 594 484 598 485 600 486 604 487 605 488 606 489 607 490 611 491 612 492 613 493 614 494 615 485 617 496 619 497 623 498 624 499 625 500 626 501 627 502 628 503 629 504 630 496 632 506 634 507 635 508 636 509 637 510 638 511 639 512 640 513 641 514 642 506 644 516 645 517 649 518 653 519 654 520 655 521 656 522 657 523 658 524 659 525 660 526 666 516 668 484 672 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -89,7 +89,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -110,6 +115,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
