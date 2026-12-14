@@ -635,7 +635,7 @@ end
 function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
-local function price(power: string, level_: number)
+@native local function price(power: string, level_: number)
 	local p: number
 	if power == "Bolt" then
 		p = 20
@@ -649,12 +649,12 @@ local function price(power: string, level_: number)
 	end
 	return p
 end
-local function level(hero: {any}, power: string)
+@native local function level(hero: {any}, power: string)
 	return hero.levels[power] or 1
 end
 local note: string = ""
 local notes: number = 0
-local function tell(text: string)
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
@@ -1007,7 +1007,7 @@ do
 					_35.SortOrder = Enum.SortOrder.LayoutOrder
 					_35.Parent = frame_____
 				end
-				local function _36()
+				@native local function _36()
 					for _, line: {any} in board do
 						rivet_row(line, function()
 							board_row(line).Parent = frame_____

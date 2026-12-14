@@ -161,7 +161,7 @@ local function shout(text: string)
 	end, true))
 end
 remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
-local function knocked(push: vector)
+@native local function knocked(push: vector)
 	local player = Players.LocalPlayer
 	if player == nil then
 		return

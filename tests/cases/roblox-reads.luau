@@ -138,7 +138,7 @@ local base = Instance.new("Part")
 base.Name = "Base"
 base.Anchored = true
 base.Parent = workspace
-base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", function(name: string)
+base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", @native function(name: string)
 	do
 		local towers_size: {any} = towers.size
 		for t = 1, #towers_size do
@@ -146,7 +146,7 @@ base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", function(name
 		end
 	end
 end, true))
-base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", function(hit)
+base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", @native function(hit)
 	do
 		local towers_hits: {any} = towers.hits
 		for t = 1, #towers.size do
@@ -170,7 +170,7 @@ local function wait_for(t: {any})
 	local found = workspace:WaitForChild("Base", 5)
 	print(before + t.hits)
 end
-local function place()
+@native local function place()
 	local spots: {any} = spots
 	do
 		local towers_size: {any} = towers.size
@@ -179,7 +179,7 @@ local function place()
 		end
 	end
 end
-local function place_slowly()
+@native local function place_slowly()
 	do
 		local towers_size: {any} = towers.size
 		for t = 1, #towers_size do

@@ -8,7 +8,7 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
-local function pick(items: {any}, chance, roll: number)
+@native local function pick(items: {any}, chance, roll: number)
 	local total_: number = 0
 	for _, item in items do
 		total_ = total_ + chance(item)
@@ -22,7 +22,7 @@ local function pick(items: {any}, chance, roll: number)
 	end
 	return nil
 end
-local function best(items: {any}, score)
+@native local function best(items: {any}, score)
 	local top = nil
 	local high: number = 0
 	for _, item in items do
@@ -34,7 +34,7 @@ local function best(items: {any}, score)
 	end
 	return top
 end
-local function total(items: {any}, value)
+@native local function total(items: {any}, value)
 	local sum: number = 0
 	for _, item in items do
 		sum = sum + value(item)

@@ -990,12 +990,12 @@ end
 local function glow_title(lit: number)
 	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
 end
-local function drift(from: vector, age: number, seed: number)
+@native local function drift(from: vector, age: number, seed: number)
 	local reach: number = math.min(age * 0.6, 8)
 	local turn: number = age * 0.5 + seed
 	return Vector3.new(from.X + math.cos(turn) * reach, from.Y + 4 + age * 3, from.Z + math.sin(turn) * reach - age * 0.8)
 end
-local function spark_spot(i: number)
+@native local function spark_spot(i: number)
 	local turn: number = i * 2.39996
 	local reach: number = 18 + i * 37 % 42
 	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
@@ -1080,7 +1080,7 @@ local function hue_color(hue: string)
 	end
 end
 local DOCK: vector = Vector3.new(0, 1.2, -24)
-local function build_meadow()
+@native local function build_meadow()
 	Lighting.ClockTime = 20.5
 	Lighting.Brightness = 1
 	local meadow = Instance.new("Folder")
@@ -1126,7 +1126,7 @@ local function build_meadow()
 		spark(spark_spot(i), meadow)
 	end
 end
-function lamp(turn: number, meadow)
+@native function lamp(turn: number, meadow)
 	local at: vector = Vector3.new(math.cos(turn) * 62, 0, 20 + math.sin(turn) * 40)
 	do
 		local _10 = Instance.new("Part")
@@ -1157,7 +1157,7 @@ function lamp(turn: number, meadow)
 	end
 	part_.Parent = meadow
 end
-function spark(at: vector, meadow)
+@native function spark(at: vector, meadow)
 	local mote = Instance.new("Part")
 	mote.Name = "Spark"
 	mote.Shape = Enum.PartType.Ball
@@ -1294,7 +1294,7 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	rivet_heard(player, "release", "s", text)
 	release(player, text)
 end))
-function launch(owner, wish: string, hue: string, from: vector)
+@native function launch(owner, wish: string, hue: string, from: vector)
 	local region: string = regions[owner] or ""
 	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
 	local part = Instance.new("Part")
@@ -1400,7 +1400,7 @@ function light(lantern: {any}, by)
 		remote_tell:FireClient(by, light_why(e))
 	end
 end
-RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at lanterns.rivet:131", @native function(dt: number)
 	local now: number = os.clock()
 	for _, lantern: {any} in sky do
 		local age: number = now - lantern.born

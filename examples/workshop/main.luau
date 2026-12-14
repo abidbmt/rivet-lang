@@ -907,7 +907,7 @@ local function helper_name(helper: string)
 		return "Steam engine"
 	end
 end
-local function gives(helper: string)
+@native local function gives(helper: string)
 	if helper == "Apprentice" then
 		return 1
 	elseif helper == "Waterwheel" then
@@ -929,21 +929,21 @@ local function first_price(helper: string)
 		return 7500
 	end
 end
-local function price(helper: string, owned: number)
+@native local function price(helper: string, owned: number)
 	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
 	end
 	return p
 end
-local function hammer_price(hammer: number)
+@native local function hammer_price(hammer: number)
 	local p: number = 25
 	for _ = 2, hammer do
 		p *= 3
 	end
 	return p
 end
-local function rate(workshop: {any})
+@native local function rate(workshop: {any})
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
 	for _, helper: string in helpers() do
@@ -1036,7 +1036,7 @@ remote_sharpen.OnServerEvent:Connect(rivet_thread("remote `sharpen`", function(p
 	rivet_heard(player, "sharpen", "")
 	sharpen(player)
 end, true))
-local function ranking()
+@native local function ranking()
 	local all: {any} = {}
 	for _, player in Players:GetPlayers() do
 		local workshop: {any} = Workshop.saves[player]
@@ -1120,7 +1120,7 @@ do
 	billboardgui.Parent = part
 end
 part.Parent = workspace
-task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
+task.spawn(rivet_thread("`spawn` at main.rivet:230", @native function()
 	local ticks: number = 0
 	while true do
 		task.wait(1)

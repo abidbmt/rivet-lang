@@ -757,14 +757,14 @@ end
 local function abilities()
 	return {"Dash", "Shield", "Mend", "Turret"}
 end
-local function side_name(side: string)
+@native local function side_name(side: string)
 	if side == "Red" then
 		return "Red"
 	else
 		return "Blue"
 	end
 end
-local function weapon_name(weapon: string)
+@native local function weapon_name(weapon: string)
 	if weapon == "Blaster" then
 		return "Blaster"
 	elseif weapon == "Scatter" then
@@ -786,7 +786,7 @@ local function ability_name(ability: string)
 		return "Turret"
 	end
 end
-local function gun(weapon: string)
+@native local function gun(weapon: string)
 	if weapon == "Blaster" then
 		return {damage = 14, speed = 110, reach = 180, wait = 0.35, pellets = 1, spread = 0, splash = 0, drops = false, pierces = false, walls = 1}
 	elseif weapon == "Scatter" then
@@ -819,10 +819,10 @@ local function ability_says(ability: string)
 		return "A turret that fires at enemies for 12 s."
 	end
 end
-local function fly(at: vector, speed: vector, dt: number)
+@native local function fly(at: vector, speed: vector, dt: number)
 	return at + speed * dt
 end
-local function fall(speed: vector, dt: number, drops: boolean)
+@native local function fall(speed: vector, dt: number, drops: boolean)
 	return if drops then speed - Vector3.new(0, 60 * dt, 0) else speed
 end
 local function weapon_price(weapon: string)
@@ -865,7 +865,7 @@ local GREY: Color3 = Color3.fromRGB(92, 94, 104)
 local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
 local LIGHT: Color3 = Color3.fromRGB(238, 238, 232)
 local ROBUX: Color3 = Color3.fromRGB(0, 176, 111)
-local function side_color(side: string)
+@native local function side_color(side: string)
 	if side == "Red" then
 		return RED
 	else
@@ -875,7 +875,7 @@ end
 local function maybe_color(side: string?)
 	return if side ~= nil then side_color(side) else GREY
 end
-local function shot_size(weapon: string)
+@native local function shot_size(weapon: string)
 	if weapon == "Blaster" then
 		return 1.6
 	elseif weapon == "Scatter" then
@@ -897,7 +897,7 @@ local function ability_color(ability: string)
 		return Color3.fromRGB(200, 150, 255)
 	end
 end
-local function beacon_of(side: string)
+@native local function beacon_of(side: string)
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == side then
 			return beacon_
@@ -919,7 +919,7 @@ local function beacon_hp(side: string)
 	end
 	return _2
 end
-local function relays_up(side: string)
+@native local function relays_up(side: string)
 	local n: number = 0
 	for _, relay_ in rivet_tagged("Relay", "BasePart") do
 		if rivet_Relay_side(relay_) == side and rivet_Relay_hp(relay_) > 0 then
@@ -930,7 +930,7 @@ local function relays_up(side: string)
 end
 local note: string = ""
 local notes: number = 0
-local function tell(text: string)
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
@@ -944,7 +944,7 @@ local function tell(text: string)
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local feed: {any} = {}
-local function fell(line: {any})
+@native local function fell(line: {any})
 	table.insert(feed, {fell = line, ends = os.clock() + 8})
 	rivet_show(rivet_shows[2])
 	local feed_len: number = #feed
@@ -956,7 +956,7 @@ local function fell(line: {any})
 		feed = last
 		rivet_show(rivet_shows[2])
 	end
-	task.delay(8.1, rivet_thread("`after` at combat.rivet:52", function()
+	task.delay(8.1, rivet_thread("`after` at combat.rivet:52", @native function()
 		do
 			local _4 = feed
 			local _5 = 0
@@ -977,7 +977,7 @@ end
 remote_fell.OnClientEvent:Connect(rivet_thread("remote `fell`", fell, true))
 local drawn: {any} = {}
 local ids: {any} = {}
-local function shots_flew(list: {any})
+@native local function shots_flew(list: {any})
 	for _, f: {any} in list do
 		local part = Instance.new("Part")
 		part.Name = "Shot"
@@ -997,7 +997,7 @@ local function shots_flew(list: {any})
 	end
 end
 remote_shots_flew.OnClientEvent:Connect(rivet_thread("remote `shots_flew`", shots_flew, true))
-local function shots_landed(list: {any})
+@native local function shots_landed(list: {any})
 	for _, l: {any} in list do
 		local d: {any}? = drawn[l.id]
 		if d ~= nil then
@@ -1026,7 +1026,7 @@ local function shots_landed(list: {any})
 	end
 end
 remote_shots_landed.OnClientEvent:Connect(rivet_thread("remote `shots_landed`", shots_landed, true))
-function flash(at: vector, color: Color3, size: number)
+@native function flash(at: vector, color: Color3, size: number)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(size, size, size)
@@ -1043,7 +1043,7 @@ function flash(at: vector, color: Color3, size: number)
 	end, true))
 end
 do
-	RunService.RenderStepped:Connect(rivet_thread("`on` at shots.rivet:274", function(dt: number)
+	RunService.RenderStepped:Connect(rivet_thread("`on` at shots.rivet:274", @native function(dt: number)
 		for _, id: number in ids do
 			local d: {any} = drawn[id]
 			if d == nil then
@@ -1103,7 +1103,7 @@ local function show_round(round: {any})
 	rivet_show(rivet_shows[5])
 end
 remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round, true))
-local function show_side(side: string)
+@native local function show_side(side: string)
 	mine = side
 	rivet_show(rivet_shows[6])
 end
@@ -1524,7 +1524,7 @@ local function weapon_text()
 	local level: number = Fighter.record.guns[weapon] or 1
 	return `{weapon_name(weapon)} {level}: click`
 end
-local function owned_text()
+@native local function owned_text()
 	local text: string = ""
 	local key: number = 1
 	for _, weapon: string in weapons() do
@@ -1560,7 +1560,7 @@ local function row_label(row: {any}, order: number)
 	_48.TextXAlignment = Enum.TextXAlignment.Left
 	return _48
 end
-local function rows_of(list: {any}, side: string)
+@native local function rows_of(list: {any}, side: string)
 	local out: {any} = {}
 	for _, row: {any} in list do
 		if row.side == side then
@@ -1593,7 +1593,7 @@ local function result_list(side: string, x: number)
 			_50.Parent = frame______
 		end
 		side_title(side).Parent = frame______
-		local function _51()
+		@native local function _51()
 			for _, row: {any} in rows_of(results.rows, side) do
 				rivet_row(row, function()
 					row_label(row, 1).Parent = frame______
@@ -1617,7 +1617,7 @@ local function board_list(side: string, x: number)
 			_52.Parent = frame_______
 		end
 		side_title(side).Parent = frame_______
-		local function _53()
+		@native local function _53()
 			for _, row: {any} in rows_of(board, side) do
 				rivet_row(row, function()
 					row_label(row, 1).Parent = frame_______
@@ -1727,7 +1727,7 @@ do
 					_64.SortOrder = Enum.SortOrder.LayoutOrder
 					_64.Parent = frame_________
 				end
-				local function _65()
+				@native local function _65()
 					for _, line: {any} in feed do
 						rivet_row(line, function()
 							do

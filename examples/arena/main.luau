@@ -269,7 +269,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:123", function(p
 	fighters[player] = nil
 end, true))
 local dummies = {home = {}, model = {}, humanoid = {}, root = {}, next_swing = {}}
-local function body_of(player)
+@native local function body_of(player)
 	local character = player.Character
 	if character == nil then
 		return nil
@@ -290,7 +290,7 @@ local function body_of(player)
 	end
 	return {name = player.Name, humanoid = humanoid, root = root, player = player}
 end
-local function bodies()
+@native local function bodies()
 	local found: {any} = {}
 	for _, player in Players:GetPlayers() do
 		local body: {any}? = body_of(player)
@@ -309,7 +309,7 @@ local function bodies()
 	end
 	return found
 end
-local function hurt(body: {any}, amount: number, by)
+@native local function hurt(body: {any}, amount: number, by)
 	local body_humanoid = body.humanoid
 	if body_humanoid.Health <= 0 then
 		return
@@ -330,7 +330,7 @@ local function hurt(body: {any}, amount: number, by)
 	fighter_kills.Value += 1
 	remote_told:FireAllClients(`{killer.Name} defeated {body.name}`)
 end
-local function flash(at: vector, color: Color3, size: number)
+@native local function flash(at: vector, color: Color3, size: number)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(size, size, size)
@@ -346,7 +346,7 @@ local function flash(at: vector, color: Color3, size: number)
 		part:Destroy()
 	end, true))
 end
-local function spawn_dummy(home: vector)
+@native local function spawn_dummy(home: vector)
 	local model = Instance.new("Model")
 	model.Name = "Dummy"
 	local root = Instance.new("Part")
@@ -387,7 +387,7 @@ end
 for _, spot: vector in DUMMY_SPOTS do
 	spawn_dummy(spot)
 end
-local function step_dummies(now: number, dt: number)
+@native local function step_dummies(now: number, dt: number)
 	local players: {any} = {}
 	for _, player in Players:GetPlayers() do
 		local body: {any}? = body_of(player)
@@ -429,7 +429,7 @@ local function step_dummies(now: number, dt: number)
 		end
 	end
 end
-local function clear_dummies()
+@native local function clear_dummies()
 	do
 		local dummies_home: {any}, dummies_model: {any}, dummies_humanoid: {any}, dummies_root: {any} = dummies.home, dummies.model, dummies.humanoid, dummies.root
 		for dummy = 1, #dummies_home do
@@ -468,7 +468,7 @@ local function clear_dummies()
 	end
 end
 local fireballs = {part = {}, position = {}, velocity = {}, owner = {}, ends = {}}
-local function swing(player, body: {any})
+@native local function swing(player, body: {any})
 	local body_root = body.root
 	local front: vector = body_root.CFrame.LookVector
 	local body_humanoid_ = body.humanoid
@@ -477,7 +477,7 @@ local function swing(player, body: {any})
 			continue
 		end
 		local offset: vector = other.root.Position - body_root.Position
-		if vector.magnitude(offset) <= 8 and vector.normalize(offset):Dot(front) > 0.3 then
+		if vector.magnitude(offset) <= 8 and vector.dot(vector.normalize(offset), front) > 0.3 then
 			hurt(other, 25, player)
 		end
 	end
@@ -555,7 +555,7 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	rivet_heard(player, "cast", "ev", ability, at)
 	cast(player, ability, at)
 end, true))
-local function step_fireballs(now: number, dt: number)
+@native local function step_fireballs(now: number, dt: number)
 	local targets: {any} = bodies()
 	do
 		local fireballs_part: {any}, fireballs_position: {any}, fireballs_velocity: {any}, fireballs_owner: {any}, fireballs_ends: {any} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
@@ -604,7 +604,7 @@ local function step_fireballs(now: number, dt: number)
 		end
 	end
 end
-RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", @native function(dt: number)
 	local now: number = os.clock()
 	step_dummies(now, dt)
 	step_fireballs(now, dt)

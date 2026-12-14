@@ -172,7 +172,7 @@ remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player,
 	rivet_heard(player, "wave", "v", times)
 	wave(player, times)
 end, true))
-local function crunch(player, count: number)
+@native local function crunch(player, count: number)
 	local sum: number = 0
 	for i = 1, count do
 		sum += i % 7

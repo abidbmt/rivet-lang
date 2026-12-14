@@ -232,7 +232,7 @@ do
 			end
 			remote_cast:FireServer(ability, mouse.Hit.Position)
 		end, true))
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", function(dt: number)
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", @native function(dt: number)
 			local now: number = os.clock()
 			bar.Text = `{waiting("Sword", now)}    {waiting("Fireball", now)}    {waiting("Heal", now)}`
 		end, true))

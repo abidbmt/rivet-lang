@@ -212,7 +212,7 @@ end
 (kept[1] or rivet_past_end(kept, 1)).health = 99
 print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2)).health} {#kept}`)
 local box: {any} = {size = 2, count = 0}
-local function grow(b: {any})
+@native local function grow(b: {any})
 	b.size *= 2
 end
 print(box.size * box.size)
@@ -221,7 +221,7 @@ print(box.size * box.size)
 grow(box)
 print(box.size + box.size)
 local sizes: {any} = {1, 2, 3}
-local function total(b: {any})
+@native local function total(b: {any})
 	local t: number = 0
 	local b_size: number = b.size
 	local sizes_len: number = #sizes
@@ -232,7 +232,7 @@ local function total(b: {any})
 	return t
 end
 print(total(box))
-local function shrink_all(b: {any})
+@native local function shrink_all(b: {any})
 	local t: number = 0
 	for _, s: number in sizes do
 		t = t + b.size

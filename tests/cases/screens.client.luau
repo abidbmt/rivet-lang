@@ -659,7 +659,7 @@ do
 					local _8 = Instance.new("UIListLayout")
 					_8.Parent = frame_
 				end
-				local function _9()
+				@native local function _9()
 					for _, entry: {any} in board do
 						rivet_row(entry, function()
 							row(entry).Parent = frame_

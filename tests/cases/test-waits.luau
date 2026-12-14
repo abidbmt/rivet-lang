@@ -136,7 +136,7 @@ local last_hit: number = -100
 local function start_round(length: number)
 	phase = "Playing"
 	seconds_left = length
-	task.spawn(rivet_thread("`spawn` at test-waits.rivet:14", function()
+	task.spawn(rivet_thread("`spawn` at test-waits.rivet:14", @native function()
 		while seconds_left > 0 do
 			task.wait(1)
 			seconds_left -= 1
@@ -158,7 +158,7 @@ local function can_hit()
 	last_hit = now
 	return true
 end
-local function countdown(from: number)
+@native local function countdown(from: number)
 	for i = 1, from do
 		task.wait(1)
 		table.insert(heard, `{from - i}`)

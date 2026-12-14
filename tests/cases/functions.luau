@@ -12,7 +12,7 @@ local function sign(x: number)
 	end
 	return if x == 0 then 0 else 1
 end
-local function first_even(from: number, to: number)
+@native local function first_even(from: number, to: number)
 	for i = from, to do
 		if i % 2 == 0 then
 			return i

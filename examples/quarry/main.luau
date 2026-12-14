@@ -1028,7 +1028,7 @@ local function ore_name(ore: string)
 		return "Crystal"
 	end
 end
-local function worth(ore: string)
+@native local function worth(ore: string)
 	if ore == "Stone" then
 		return 1
 	elseif ore == "Copper" then
@@ -1079,7 +1079,7 @@ end
 local function bag_size(pick: number)
 	return 10 + pick * 10
 end
-local function chance(zone: number, ore: string)
+@native local function chance(zone: number, ore: string)
 	if zone == 1 then
 		if ore == "Stone" then
 			return 60
@@ -1110,7 +1110,7 @@ local function chance(zone: number, ore: string)
 		end
 	end
 end
-local function grow(zone: number, roll: number)
+@native local function grow(zone: number, roll: number)
 	local function _2(o: string)
 		return chance(zone, o)
 	end
@@ -1123,14 +1123,14 @@ local function grow(zone: number, roll: number)
 	end
 	return "Stone"
 end
-local function sale(bag: {any}, rate: number)
+@native local function sale(bag: {any}, rate: number)
 	local coins: number = 0
 	for _, ore: string in ores() do
 		coins = coins + (bag[ore] or 0) * worth(ore)
 	end
 	return coins * rate // 100
 end
-local function bag_count(bag: {any})
+@native local function bag_count(bag: {any})
 	local n: number = 0
 	for _, ore: string in ores() do
 		n = n + (bag[ore] or 0)
@@ -1143,7 +1143,7 @@ end
 local function title(mined: number)
 	return if mined >= 1000 then "Deepwright" else if mined >= 300 then "Delver" else if mined >= 100 then "Prospector" else if mined >= 25 then "Miner" else "Digger"
 end
-function total(items: {any}, score)
+@native function total(items: {any}, score)
 	local sum: number = 0
 	for _, item in items do
 		sum = sum + score(item)
@@ -1209,7 +1209,7 @@ local function swing_open(gate_)
 	gate_.Transparency = 0.7
 	gate_.CanCollide = false
 end
-local function build_quarry()
+@native local function build_quarry()
 	Lighting.ClockTime = 15.5
 	local quarry = Instance.new("Folder")
 	quarry.Name = "Quarry"
@@ -1268,7 +1268,7 @@ local function build_quarry()
 	cart(Vector3.new(-30, 0, 8), 100, quarry)
 	cart(Vector3.new(30, 0, 100), 150, quarry)
 end
-function wall(at: vector, size: vector, quarry)
+@native function wall(at: vector, size: vector, quarry)
 	do
 		local _6 = Instance.new("Part")
 		_6.Name = "Cliff"
@@ -1291,7 +1291,7 @@ function gate(at: vector, label: string, cost: number, quarry)
 	part.Parent = quarry
 	return rivet_tag(part, "Gate", "label", label, "cost", cost)
 end
-function rock(at: vector, zone: number, behind, quarry)
+@native function rock(at: vector, zone: number, behind, quarry)
 	local spot: vector = at + Vector3.new(math.random(-4, 4), 2, math.random(-4, 4))
 	local size: number = 3.5 + zone * 0.8
 	local part = Instance.new("Part")

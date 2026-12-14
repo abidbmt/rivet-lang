@@ -685,7 +685,7 @@ end
 local function bag_size(pick: number)
 	return 10 + pick * 10
 end
-local function bag_count(bag: {any})
+@native local function bag_count(bag: {any})
 	local n: number = 0
 	for _, ore: string in ores() do
 		n = n + (bag[ore] or 0)

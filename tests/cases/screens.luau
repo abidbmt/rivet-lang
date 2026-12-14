@@ -942,7 +942,7 @@ end, {
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_dirty)
 local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
-local function stars(n: number)
+@native local function stars(n: number)
 	local s: string = ""
 	for _ = 1, n do
 		s ..= "*"
@@ -985,7 +985,7 @@ do
 				rivet_follow(_6, "Text", _7, rivet_shows[2])
 				_6.Parent = sign
 			end
-			local function _8()
+			@native local function _8()
 				for _, name: string in names do
 					rivet_row(name, function()
 						do

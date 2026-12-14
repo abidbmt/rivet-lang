@@ -1030,7 +1030,7 @@ local function share(chest: number, people: number)
 	end
 	return {each = chest // (if people == 0 then rivet_nonzero(0, "//") else people), left = chest % (if people == 0 then rivet_nonzero(0, "%") else people)}
 end
-local function drift(want_: number, roll: number)
+@native local function drift(want_: number, roll: number)
 	local _3 = want_ + (100 - want_) // 4 + math.round((roll - 0.5) * 30)
 	if _3 * 0 ~= 0 then rivet_whole("math.round") end
 	local pushed: number = _3
@@ -1045,7 +1045,7 @@ end
 local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
-local function rod_price(rod: number)
+@native local function rod_price(rod: number)
 	local p: number = 60
 	for _ = 3, rod do
 		p = p * 5 // 2
@@ -1055,7 +1055,7 @@ end
 local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
-local function pick(items: {any}, chance_, roll: number)
+@native local function pick(items: {any}, chance_, roll: number)
 	local all: number = 0
 	for _, item in items do
 		all = all + chance_(item)
@@ -1073,7 +1073,7 @@ local function pick(items: {any}, chance_, roll: number)
 	end
 	return items[items_len] or rivet_past_end(items, items_len)
 end
-local function best(items: {any}, score)
+@native local function best(items: {any}, score)
 	local top = nil
 	local high: number = 0
 	for _, item in items do
@@ -1085,14 +1085,14 @@ local function best(items: {any}, score)
 	end
 	return top
 end
-local function total(items: {any}, value)
+@native local function total(items: {any}, value)
 	local sum: number = 0
 	for _, item in items do
 		sum = sum + value(item)
 	end
 	return sum
 end
-local function count(items: {any}, keep)
+@native local function count(items: {any}, keep)
 	local n: number = 0
 	for _, item in items do
 		if keep(item) then
@@ -1188,10 +1188,10 @@ local wants: {any} = {}
 local wanted: string = "Cod"
 local chest: number = 0
 local last_cast: {any} = {}
-local function want(fish: string)
+@native local function want(fish: string)
 	return wants[fish] or 100
 end
-local function move_market()
+@native local function move_market()
 	for _, fish: string in fishes() do
 		wants[fish] = drift(want(fish), math.random())
 		rivet_show(rivet_shows[14], rivet_shows[2])
@@ -1206,7 +1206,7 @@ local function move_market()
 	rivet_show(rivet_shows[14], rivet_shows[2])
 	rivet_dirty(Angler)
 end
-local function share_chest()
+@native local function share_chest()
 	local now: number = os.clock()
 	local anglers: {any} = Players:GetPlayers()
 	local function _9(p)
@@ -1284,13 +1284,13 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at market.rivet:61", function(
 end, true))
 local function open_market()
 	move_market()
-	task.spawn(rivet_thread("`spawn` at market.rivet:67", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:67", @native function()
 		while true do
 			task.wait(30)
 			move_market()
 		end
 	end))
-	task.spawn(rivet_thread("`spawn` at market.rivet:73", function()
+	task.spawn(rivet_thread("`spawn` at market.rivet:73", @native function()
 		while true do
 			task.wait(90)
 			share_chest()
@@ -1425,7 +1425,7 @@ end
 Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:106", function(player)
 	end_line(player)
 end, true))
-local function build_harbor()
+@native local function build_harbor()
 	Lighting.ClockTime = 17.6
 	local harbor = Instance.new("Folder")
 	harbor.Name = "Harbor"
@@ -1480,7 +1480,7 @@ local function build_harbor()
 	stall(harbor)
 	chest_box(harbor)
 end
-function post(at: vector, harbor)
+@native function post(at: vector, harbor)
 	do
 		local _16 = Instance.new("Part")
 		_16.Name = "Post"

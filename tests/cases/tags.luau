@@ -233,7 +233,7 @@ local function strike(rock)
 		rock:RemoveTag("Rock")
 	end
 end
-local function first_rock()
+@native local function first_rock()
 	for _, rock in rivet_tagged("Rock", "BasePart") do
 		return rock
 	end

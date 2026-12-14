@@ -519,7 +519,7 @@ end
 local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
-local function rod_price(rod: number)
+@native local function rod_price(rod: number)
 	local p: number = 60
 	for _ = 3, rod do
 		p = p * 5 // 2
@@ -529,7 +529,7 @@ end
 local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
-local function best(items: {any}, score)
+@native local function best(items: {any}, score)
 	local top = nil
 	local high: number = 0
 	for _, item in items do
@@ -541,7 +541,7 @@ local function best(items: {any}, score)
 	end
 	return top
 end
-local function count(items: {any}, keep)
+@native local function count(items: {any}, keep)
 	local n: number = 0
 	for _, item in items do
 		if keep(item) then
@@ -552,7 +552,7 @@ local function count(items: {any}, keep)
 end
 local note: string = ""
 local notes: number = 0
-local function tell(text: string)
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1

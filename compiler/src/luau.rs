@@ -36,6 +36,20 @@ pub struct Luau {
     pub functions: Vec<(u32, String)>,
 }
 
+/// Vector3's methods written with Luau's vector library, which Roblox runs as
+/// fast calls, about 40% faster: each gives the same result as the method on
+/// Roblox 0.750 for all 78,400 pairs of values tried, NaN and infinities
+/// among them (bench/vector-twins/roblox.out). `Angle`, `Lerp`, `Max` and
+/// `Min` differ on some, so they stay methods.
+const VECTOR_TWINS: &[(&str, &str)] = &[
+    ("Abs", "abs"),
+    ("Ceil", "ceil"),
+    ("Floor", "floor"),
+    ("Sign", "sign"),
+    ("Cross", "cross"),
+    ("Dot", "dot"),
+];
+
 /// Luau's reserved words, which no Luau local may be named.
 const LUAU_KEYWORDS: &[&str] = &[
     "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if",
@@ -167,7 +181,11 @@ fn write_module(
 /// The number of locals a module declares at its top level.
 fn top_locals(text: &str) -> usize {
     text.lines()
-        .filter_map(|l| l.strip_prefix("local "))
+        .filter_map(|l| {
+            l.strip_prefix("@native ")
+                .unwrap_or(l)
+                .strip_prefix("local ")
+        })
         .map(|rest| match rest.strip_prefix("function ") {
             Some(_) => 1,
             None => rest.split('=').next().unwrap_or("").split(',').count(),
@@ -411,6 +429,7 @@ fn write_with(
         testing,
         covered: HashSet::new(),
         functions: Vec::new(),
+        native: native_fns(program),
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -919,6 +938,94 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
     early
 }
 
+/// Whether a block runs a loop, in its own lines: not in a function value,
+/// handler, timer or `spawn` block inside it, which are functions of their
+/// own in the Luau.
+fn has_loop(p: &Program, b: &Block) -> bool {
+    let mut found = false;
+    walk_own(p, b, &mut |s| {
+        found |= matches!(
+            s,
+            TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. }
+        );
+    });
+    if !found {
+        p.each_expr_in_block(b, &mut |e| {
+            found |= matches!(p.expr(e).kind, TExprKind::Retain(..));
+        });
+    }
+    found
+}
+
+/// Calls `f` on every statement of a block that runs as part of it, in the
+/// blocks inside it too, but not in a function value, handler, timer, `spawn`
+/// block or declared function.
+fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
+    fn exprs(p: &Program, e: TExprId, f: &mut dyn FnMut(&TStmt)) {
+        for c in p.children(e) {
+            exprs(p, c, f);
+        }
+        if !matches!(p.expr(e).kind, TExprKind::Closure { .. }) {
+            for inner in p.inner_blocks(e) {
+                walk_own(p, inner, f);
+            }
+        }
+    }
+    for s in &b.stmts {
+        f(s);
+        for e in crate::effects::stmt_roots(s) {
+            exprs(p, e, f);
+        }
+        match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                walk_own(p, body, f)
+            }
+            _ => {}
+        }
+    }
+    if let Some(t) = b.tail {
+        exprs(p, t, f);
+    }
+}
+
+/// The functions written `@native`, so Roblox runs them as native code on
+/// its servers, where it runs only what is marked (platform/luau.md): each
+/// function with a loop of its own, and each function called inside such a
+/// loop, to a fixed point. Code that runs once or rarely stays bytecode,
+/// which keeps a big game's native code small.
+fn native_fns(p: &Program) -> HashSet<FnId> {
+    let mut native: HashSet<FnId> = (0..p.fns.len() as FnId)
+        .filter(|&f| has_loop(p, &p.fns[f as usize].body))
+        .collect();
+    loop {
+        let mut more = Vec::new();
+        for &f in &native {
+            for b in crate::effects::blocks_within(p, &p.fns[f as usize].body) {
+                for s in &b.stmts {
+                    let body = match s {
+                        TStmt::While { body, .. }
+                        | TStmt::Range { body, .. }
+                        | TStmt::Each { body, .. } => body,
+                        _ => continue,
+                    };
+                    p.each_expr_in_block(body, &mut |e| {
+                        if let TExprKind::Call(c, _) = &p.expr(e).kind
+                            && let TExprKind::Fn(g) = p.expr(*c).kind
+                            && !native.contains(&g)
+                        {
+                            more.push(g);
+                        }
+                    });
+                }
+            }
+        }
+        if more.is_empty() {
+            return native;
+        }
+        native.extend(more);
+    }
+}
+
 /// An int's `//` or `%` whose right side may be 0: written through
 /// `rivet_nonzero`, since an int is always a whole number.
 fn checked_division(p: &Program, e: TExprId) -> bool {
@@ -1248,6 +1355,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
+    /// The functions written `@native` (`native_fns`).
+    native: HashSet<FnId>,
 }
 
 impl Writer<'_> {
@@ -2517,7 +2626,12 @@ impl Writer<'_> {
                 let func = &self.p.fns[*f as usize];
                 let params: Vec<String> = func.params.iter().map(|&l| self.typed_name(l)).collect();
                 let head = format!(
-                    "{}function {}({})",
+                    "{}{}function {}({})",
+                    if self.native.contains(f) {
+                        "@native "
+                    } else {
+                        ""
+                    },
                     if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
                         ""
                     } else {
@@ -2578,8 +2692,12 @@ impl Writer<'_> {
                 let s = vs.pop().unwrap();
                 let params: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
                 let started = self.started("`on`");
+                let frame = matches!(&self.p.expr(*signal).kind,
+                    TExprKind::Field(o, name) if matches!(&self.p.expr(*o).kind, TExprKind::Service(svc) if svc == "RunService")
+                        && matches!(name.as_str(), "Heartbeat" | "Stepped" | "RenderStepped" | "PreSimulation" | "PostSimulation" | "PreAnimation" | "PreRender"));
+                let native = self.native_head(body, frame);
                 let head = format!(
-                    "{}:Connect(rivet_thread({started}, function({})",
+                    "{}:Connect(rivet_thread({started}, {native}function({})",
                     s.at(P_ATOM),
                     params.join(", ")
                 );
@@ -2595,7 +2713,11 @@ impl Writer<'_> {
                 let owner = until.map(|_| vs.pop().unwrap());
                 let d = vs.pop().unwrap();
                 let started = self.started("`after`");
-                let head = format!("task.delay({}, rivet_thread({started}, function()", d.text);
+                let native = self.native_head(body, false);
+                let head = format!(
+                    "task.delay({}, rivet_thread({started}, {native}function()",
+                    d.text
+                );
                 let close = self.thread_close(body);
                 self.name_thread("`after`");
                 self.handler_body(&head, body, owner, &close);
@@ -2607,7 +2729,10 @@ impl Writer<'_> {
                         let close = self.thread_close(body);
                         self.name_thread("`spawn`");
                         self.handler_body(
-                            &format!("task.spawn(rivet_thread({started}, function()"),
+                            &format!(
+                                "task.spawn(rivet_thread({started}, {}function()",
+                                self.native_head(body, false)
+                            ),
                             body,
                             None,
                             &close,
@@ -2620,7 +2745,8 @@ impl Writer<'_> {
                         let owner = self.value(*u);
                         self.name_thread("`spawn`");
                         self.line(&format!(
-                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, function()"
+                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, {}function()",
+                            self.native_head(body, false)
                         ));
                         self.indent += 1;
                         self.block(body, &Tail::Discard);
@@ -3201,6 +3327,32 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
             _ => return None,
         })
+    }
+
+    /// The function of Luau's vector library that does what a Vector3's
+    /// method does, with the same result for every value tried on Roblox
+    /// (bench/vector-twins), if it has one.
+    fn vector_twin(&self, o: TExprId, method: &str) -> Option<&'static str> {
+        let Ty::Data(d) = self.p.types.get(self.p.expr(o).ty) else {
+            return None;
+        };
+        if crate::roblox::api().datatypes[*d as usize].name != "Vector3" {
+            return None;
+        }
+        VECTOR_TWINS
+            .iter()
+            .find(|(m, _)| *m == method)
+            .map(|(_, f)| *f)
+    }
+
+    /// `@native ` before a handler's, timer's or thread's function that has a
+    /// loop of its own or runs every frame, else nothing (`native_fns`).
+    fn native_head(&self, body: &Block, every_frame: bool) -> &'static str {
+        if every_frame || has_loop(self.p, body) {
+            "@native "
+        } else {
+            ""
+        }
     }
 
     /// A local's name as it is declared: with its Luau type, where one
@@ -3945,6 +4097,10 @@ impl Writer<'_> {
                 all.extend(args);
                 let vs = self.values(&all);
                 let mut it = vs.into_iter();
+                if let Some(twin) = self.vector_twin(*o, name) {
+                    let all: Vec<String> = it.map(|v| v.text).collect();
+                    return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
                 let o = it.next().unwrap().at(P_ATOM);
                 let args: Vec<String> = it.map(|v| v.text).collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
@@ -4105,7 +4261,12 @@ impl Writer<'_> {
             TExprKind::Closure { params, body } => {
                 let t = self.temp();
                 let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-                self.line(&format!("local function {t}({})", ps.join(", ")));
+                let native = if has_loop(self.p, body) {
+                    "@native "
+                } else {
+                    ""
+                };
+                self.line(&format!("{native}local function {t}({})", ps.join(", ")));
                 self.indent += 1;
                 let gives = match self.p.types.get(x.ty) {
                     Ty::Fn(_, r) => *r != crate::types::UNIT,
