@@ -2216,6 +2216,9 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
+        // The lines are the struct's, so a line map names it.
+        let outer = self.at;
+        self.at = self.rivet_line(fresh);
         self.line(&format!(
             "local {name} = rivet_saved(\"{}\", function()",
             def.name
@@ -2233,6 +2236,7 @@ impl Writer<'_> {
         self.indent -= 1;
         let mirror = if mirror { "rivet_dirty" } else { "false" };
         self.line(&format!("}}, {mirror})"));
+        self.at = outer;
     }
 
     /// A client's copy of its player's saved struct, `Progress.mine`: its
@@ -2241,6 +2245,9 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
+        // The lines are the struct's, so a line map names it.
+        let outer = self.at;
+        self.at = self.rivet_line(fresh);
         self.line(&format!(
             "local {name} = rivet_mine(\"{}\", function()",
             def.name
@@ -2272,6 +2279,7 @@ impl Writer<'_> {
         } else {
             self.line(&format!("}}, {})", shows.join(", ")));
         }
+        self.at = outer;
     }
 
     /// `rivet_Rock_hits(rock)`: a tag struct's field, read from its

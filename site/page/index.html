@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivet</title>
+<meta name="claude:search" content="A playground for Rivet, a language for Roblox games that compiles to Luau: type Rivet on the left and see the Luau it becomes on the right, with each line linked to the lines it wrote. Each game also has a page of its key lines beside the Luau Rivet writes and hand-written Luau, and a page of common mistakes with the error Rivet gives. Like a compiler explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121314);--ink:light-dark(#17191c,#e8e6e3);--soft:light-dark(#5b6067,#a3a6aa);
+--band:light-dark(#23272d,#1b1d20);--bandink:#f1efe9;--line:light-dark(#dfe1e4,#2c2f33);
+--code:light-dark(#f5f5f3,#1a1c1f);--accent:#e0561b;--accentsoft:light-dark(#fde9df,#3a2116);
+--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdecea,#3b1715);--good:light-dark(#1d6b3a,#7fd69b);--goodbg:light-dark(#e6f4ea,#14301e);
+--kw:light-dark(#a1340c,#ff9e6b);--str:light-dark(#1d6b3a,#9bd5a6);--num:light-dark(#6b3fa0,#c7a6ef);--com:light-dark(#7d8288,#7d8288);--attr:light-dark(#0b6b8a,#7cc7e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code,pre,.CodeMirror{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+code{overflow-wrap:anywhere;font-size:.92em;background:var(--code);padding:1px 4px;border-radius:3px}
+a{color:var(--accent)}
+header{background:var(--band);color:var(--bandink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 18px;position:sticky;top:0;z-index:5}
+header b{font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+header b i{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffb38a,var(--accent) 55%,#8c2f08)}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a,nav select{color:var(--bandink);text-decoration:none;font:600 15px "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:6px;background:transparent;border:0;min-height:40px}
+nav a[aria-current]{background:#ffffff1f}
+nav select{background:#ffffff14;cursor:pointer}
+nav select option{color:#17191c}
+nav a:focus-visible,nav select:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:none}main.on{display:block}
+/* Playground */
+#play{height:calc(100dvh - var(--head,60px));min-height:520px}
+#play.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.bar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.bar h1{font-size:20px;margin:0 8px 0 0;line-height:1.1}
+.bar .hint{color:var(--soft);font-size:14px}
+select,button{font:15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}.seg button+button{border-left:0}
+.pane{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.pane:last-of-type{border-right:0}
+.tabs{display:flex;gap:2px;padding:6px 10px 0;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;min-height:36px;color:var(--soft);white-space:nowrap;font-size:14px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);background:none}
+.tabs .label{margin-left:auto;color:var(--soft);font-size:13px;align-self:center;white-space:nowrap;padding:0 4px}
+.pane .CodeMirror{flex:1;height:auto;min-height:0;font-size:13.5px;line-height:1.5;background:var(--bg);color:var(--ink)}
+.CodeMirror-gutters{background:var(--bg);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--soft)}
+.CodeMirror-cursor{border-left:2px solid var(--accent)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:light-dark(#dde7f3,#2b3a4d)!important}
+.cm-keyword{color:var(--kw);font-weight:600}.cm-string{color:var(--str)}.cm-number,.cm-atom{color:var(--num)}.cm-comment{color:var(--com);font-style:italic}.cm-meta,.cm-attribute{color:var(--attr)}.cm-builtin{color:var(--attr)}.cm-variable-2,.cm-variable-3{color:inherit}
+.lit{background:var(--accentsoft)}
+.err-line{background:var(--badbg)}
+.err-mark{text-decoration:underline wavy var(--bad);text-decoration-skip-ink:none}
+.fold{color:var(--soft);font-style:italic;cursor:pointer;font-family:"IBM Plex Sans",sans-serif}
+#errors{grid-column:1/-1;max-height:32vh;overflow:auto;border-top:1px solid var(--line);background:var(--code)}
+#errors:empty{display:none}
+#errors pre{margin:0;padding:10px 18px;font-size:13px;line-height:1.45;cursor:pointer;border-bottom:1px solid var(--line);white-space:pre}
+#errors pre:hover{background:var(--badbg)}
+#errors .state{padding:10px 18px;color:var(--soft);font-size:14px}
+.ok{color:var(--good)}.bad{color:var(--bad)}
+@media(max-width:860px){#play{height:auto}#play.on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 60vh auto 60vh}.pane{border-right:0;border-bottom:1px solid var(--line)}#errors{grid-row:3}}
+/* Game pages */
+.page{max-width:1240px;margin:0 auto;padding:28px 18px 80px}
+.page h1{font-size:44px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
+.page .lead{font-size:18px;max-width:70ch;color:var(--soft);margin:0 0 18px}
+.jump{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 28px;font-weight:600}
+.page h2{font-size:28px;margin:44px 0 6px;padding-top:12px;border-top:3px solid var(--ink)}
+.page h2+p{color:var(--soft);margin:0 0 18px;max-width:70ch}
+.page h3{font-size:20px;margin:30px 0 4px}
+.note{max-width:75ch;margin:0 0 12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.three>div{display:flex;flex-direction:column}
+.three h4{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:8px;color:var(--soft)}
+.three h4 span:first-child{color:var(--ink)}
+.three div:first-child h4 span:first-child{color:var(--accent)}
+pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 14px;font-size:12.5px;line-height:1.5;tab-size:4;border:1px solid var(--line)}
+.three div:first-child pre.code{border-color:var(--accent)}
+.open{margin-top:8px;font-size:14px}
+@media(max-width:1000px){.three{grid-template-columns:minmax(0,1fr)}}
+.slip{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px 20px;align-items:start;margin:26px 0;padding-top:18px;border-top:1px solid var(--line)}
+.slip h3{margin:0 0 8px}
+.diff{font-size:13px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.diff div{padding:6px 12px;white-space:pre;overflow-x:auto;font-family:"JetBrains Mono",monospace}
+.diff .was{background:var(--goodbg)}.diff .now{background:var(--badbg)}
+.diff small{display:block;font:12px "IBM Plex Sans",sans-serif;color:var(--soft);padding:4px 12px 0}
+.said{background:var(--band);color:#f1efe9;border-radius:6px;padding:12px 14px;font-size:12.5px;line-height:1.5;margin:0}
+.said .e{color:#ff8a65;font-weight:600}.said .h{color:#8fd3a8}
+.luau{font-size:15px;color:var(--soft);margin:10px 0 0}
+@media(max-width:860px){.slip{grid-template-columns:minmax(0,1fr)}.page h1{font-size:34px}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
+.grid a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.grid a:hover{border-color:var(--accent)}
+.grid a b{display:block;font-size:17px}.grid a span{color:var(--soft);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <b><i></i>Rivet</b>
+  <nav>
+    <a href="#playground" id="nav-play">Playground</a>
+    <a href="#games" id="nav-games">Games</a>
+    <select id="nav-game" aria-label="Open a game's page"><option value="">A game's page…</option></select>
+  </nav>
+</header>
+
+<main id="play">
+  <div class="bar">
+    <h1>Playground</h1>
+    <select id="example" aria-label="Start from a game"></select>
+    <span class="seg" role="group" aria-label="Optimization level">
+      <button id="o0" title="No optimization">-O0</button><button id="o1" class="on" title="What a game is built with">-O1</button>
+    </span>
+    <span class="hint" id="status">Loading the compiler…</span>
+  </div>
+  <section class="pane">
+    <div class="tabs" id="files"></div>
+    <div id="editor" style="display:contents"></div>
+  </section>
+  <section class="pane">
+    <div class="tabs" id="sides"></div>
+    <div id="output" style="display:contents"></div>
+  </section>
+  <div id="errors"></div>
+</main>
+
+<main id="games"><div class="page">
+  <h1>The games</h1>
+  <p class="lead">Each game Rivet has built, with its key lines beside the Luau Rivet writes and the Luau a careful hand would write, and the mistakes it catches.</p>
+  <div class="grid" id="game-list"></div>
+</div></main>
+
+<main id="game"><div class="page" id="game-page"></div></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/lua/lua.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ticks = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+// Rivet's look, as the VS Code extension colours it.
+CodeMirror.defineSimpleMode('rivet', {start: [
+  {regex: /--.*/, token: 'comment'},
+  {regex: /"(?:[^\\"]|\\.)*"?/, token: 'string'},
+  {regex: /\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\b/, token: 'number'},
+  {regex: /\b(?:true|false|nil|self)\b/, token: 'atom'},
+  {regex: /\b(?:client|entity|pub|remote|saved|server|tag)\b(?=\s+(?:client|entity|pub|remote|saved|server|tag|fn|struct|enum|let|var|type|trait)\b)/, token: 'keyword'},
+  {regex: /\b(?:and|as|await|break|catch|continue|else|enum|fn|for|if|impl|in|is|let|loop|match|not|on|or|return|struct|trait|try|type|until|use|var|while|test|expect|after|every|spawn|defer)\b/, token: 'keyword'},
+  {regex: /@[A-Za-z_]\w*/, token: 'meta'},
+  {regex: /[A-Z]\w*/, token: 'builtin'},
+  {regex: /[a-z_]\w*/, token: 'variable'},
+]});
+
+let pages = {games: []}, examples = {}, wasm = null;
+let level = store.get('rivet.level') || '-O1';
+let current = null;      // {game, files: {name: text}, open: name}
+let result = null, side = 'server';
+let timer = 0;
+
+const edit = CodeMirror($('editor'), {mode: 'rivet', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, extraKeys: {Tab: cm => cm.execCommand('indentMore'), 'Shift-Tab': cm => cm.execCommand('indentLess')}});
+const out = CodeMirror($('output'), {mode: 'lua', lineNumbers: true, readOnly: true, tabSize: 4});
+
+// The compiler, as WebAssembly.
+async function loadCompiler() {
+  const bytes = await (await fetch('rivet.wasm')).arrayBuffer();
+  const {instance} = await WebAssembly.instantiate(bytes, {});
+  wasm = instance.exports;
+}
+function compile(files) {
+  const enc = new TextEncoder().encode(JSON.stringify({level, files}));
+  try {
+    const p = wasm.alloc(enc.length);
+    new Uint8Array(wasm.memory.buffer, p, enc.length).set(enc);
+    const o = wasm.compile(p, enc.length);
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, o, wasm.out_len())));
+  } catch (e) {
+    let why = '';
+    try { const o = wasm.panic_message(); why = new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, o, wasm.out_len())); } catch {}
+    loadCompiler();   // a stopped module can't run again
+    return {ok: false, errors: [{text: 'The compiler stopped on a bug of its own' + (why ? ':\n' + why : '.') + '\n'}]};
+  }
+}
+
+// Which Rivet line each Luau line came from, as file and line.
+function placeOf(line) {
+  if (!result || !result.files || !line) return null;
+  let at = null;
+  for (const [name, before] of result.files) if (before < line) at = [name, line - before];
+  return at;
+}
+function lineIn(name, line) {
+  if (!result || !result.files) return line;
+  const f = result.files.find(f => f[0] === name);
+  return f ? f[1] + line : line;
+}
+
+function run() {
+  if (!wasm || !current) return;
+  const files = Object.entries(current.files);
+  const t = performance.now();
+  result = compile(files);
+  const ms = Math.round(performance.now() - t);
+  if (result.ok) {
+    $('status').innerHTML = `<span class="ok">Compiled</span> in ${ms} ms. Click a line to see what it became.`;
+  } else {
+    $('status').innerHTML = `<span class="bad">${result.errors.length} ${result.errors.length === 1 ? 'mistake' : 'mistakes'}</span>, as Rivet says them below.`;
+  }
+  showSides();
+  showErrors();
+}
+
+function showSides() {
+  const sides = result && result.ok ? ['server'].concat(result.client ? ['client'] : []) : [];
+  if (!sides.includes(side)) side = 'server';
+  $('sides').innerHTML = sides.map(s => `<button data-side="${s}" class="${s === side ? 'on' : ''}">${s === 'server' ? 'Luau on the server' : "Luau on each player's client"}</button>`).join('')
+    + (result && result.ok ? `<span class="label">${result[side].text.split('\n').length - 1} lines</span>` : '');
+  for (const b of $('sides').querySelectorAll('button')) b.onclick = () => { side = b.dataset.side; showSides(); };
+  if (!result || !result.ok) { if (!result) out.setValue(''); return; }
+  const mod = result[side];
+  out.setValue(mod.text);
+  // Rivet's runtime, which no Rivet line wrote, folded.
+  const lines = mod.lines;
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i] === 0) {
+      let j = i;
+      while (j < lines.length && lines[j] === 0) j++;
+      if (j - i >= 10) {
+        const w = document.createElement('span');
+        w.className = 'fold';
+        w.textContent = `▸ ${j - i} lines of Rivet's runtime, which no line of yours wrote`;
+        const m = out.markText({line: i + 1, ch: 0}, {line: j - 1, ch: out.getLine(j - 1).length}, {replacedWith: w, clearOnEnter: true});
+        w.onclick = () => m.clear();
+      }
+      i = j;
+    } else i++;
+  }
+  light();
+}
+
+function showErrors() {
+  const box = $('errors');
+  for (let l = 0; l < edit.lineCount(); l++) edit.removeLineClass(l, 'background', 'err-line');
+  for (const m of edit.getAllMarks()) m.clear();
+  if (!result || result.ok) { box.innerHTML = ''; return; }
+  box.innerHTML = result.errors.map((e, k) => `<pre data-k="${k}">${said(e.text)}</pre>`).join('');
+  for (const p of box.querySelectorAll('pre')) p.onclick = () => {
+    const e = result.errors[+p.dataset.k];
+    if (!e.file) return;
+    openFile(e.file);
+    edit.setCursor({line: e.line - 1, ch: e.col - 1});
+    edit.focus();
+  };
+  for (const e of result.errors) {
+    if (!e.file || e.file !== current.open) continue;
+    edit.addLineClass(e.line - 1, 'background', 'err-line');
+    const to = e.end_line === e.line && e.end_col > e.col ? {line: e.end_line - 1, ch: e.end_col - 1} : {line: e.line - 1, ch: e.col};
+    edit.markText({line: e.line - 1, ch: e.col - 1}, to, {className: 'err-mark'});
+  }
+}
+
+// An error as Rivet prints it, coloured.
+function said(text) {
+  return esc(text).replace(/(error:)/g, '<span class="e">$1</span>').replace(/^(\s*help:.*)$/gm, '<span class="h">$1</span>');
+}
+
+// The Luau lines the Rivet line under the cursor wrote.
+function light() {
+  for (let l = 0; l < out.lineCount(); l++) out.removeLineClass(l, 'background', 'lit');
+  for (let l = 0; l < edit.lineCount(); l++) edit.removeLineClass(l, 'background', 'lit');
+  if (!result || !result.ok) return;
+  const at = lineIn(current.open, edit.getCursor().line + 1);
+  edit.addLineClass(edit.getCursor().line, 'background', 'lit');
+  const lines = result[side].lines;
+  let first = -1;
+  lines.forEach((l, i) => { if (l === at) { out.addLineClass(i, 'background', 'lit'); if (first < 0) first = i; } });
+  if (first >= 0) {
+    const r = out.getScrollInfo(), y = out.heightAtLine(first, 'local');
+    if (y < r.top || y > r.top + r.clientHeight - 40) out.scrollTo(null, Math.max(0, y - r.clientHeight / 3));
+  }
+}
+edit.on('cursorActivity', light);
+out.on('cursorActivity', () => {
+  if (!result || !result.ok) return;
+  const at = placeOf(result[side].lines[out.getCursor().line]);
+  if (!at) return;
+  openFile(at[0]);
+  edit.setCursor({line: at[1] - 1, ch: 0});
+});
+edit.on('change', () => {
+  if (!current) return;
+  current.files[current.open] = edit.getValue();
+  store.set('rivet.draft', JSON.stringify(current));
+  clearTimeout(timer);
+  timer = setTimeout(run, 250);
+});
+
+function showFiles() {
+  const names = Object.keys(current.files).sort((a, b) => (a === 'main.rivet') - (b === 'main.rivet') || a.localeCompare(b));
+  $('files').innerHTML = names.map(n => `<button data-f="${esc(n)}" class="${n === current.open ? 'on' : ''}">${esc(n)}</button>`).join('')
+    + `<span class="label">${current.game ? 'your copy of ' + esc(titleOf(current.game)) : 'your own'}</span>`;
+  for (const b of $('files').querySelectorAll('button')) b.onclick = () => openFile(b.dataset.f);
+}
+function openFile(name) {
+  if (!current.files[name] || name === current.open && edit.getValue() === current.files[name]) return;
+  current.open = name;
+  const keep = current;
+  current = null;           // no compile for the swap itself
+  edit.setValue(keep.files[name]);
+  edit.clearHistory();
+  current = keep;
+  showFiles();
+  showErrors();
+  light();
+}
+function start(game, file, line) {
+  const files = game ? Object.fromEntries(examples[game]) : {'main.rivet': 'let greeting = "hello"\nprint(greeting)\n'};
+  current = {game, files: {}, open: ''};
+  current.files = files;
+  $('example').value = game || '';
+  openFile(file && files[file] ? file : 'main.rivet');
+  store.set('rivet.draft', JSON.stringify(current));
+  run();
+  if (line) { edit.setCursor({line: line - 1, ch: 0}); edit.scrollIntoView(null, 120); }
+}
+const titleOf = g => (pages.games.find(p => p.game === g) || {title: g}).title.replace(/^Game \d+: /, '');
+
+$('example').onchange = () => start($('example').value);
+for (const [id, l] of [['o0', '-O0'], ['o1', '-O1']]) $(id).onclick = () => {
+  level = l; store.set('rivet.level', l);
+  $('o0').classList.toggle('on', l === '-O0'); $('o1').classList.toggle('on', l === '-O1');
+  run();
+};
+$('o0').classList.toggle('on', level === '-O0'); $('o1').classList.toggle('on', level === '-O1');
+
+// A game's page: its key lines beside Luau, and its mistakes.
+function hl(text, mode) {
+  const el = document.createElement('pre');
+  el.className = 'code';
+  CodeMirror.runMode(text.replace(/\n$/, ''), mode, el);
+  return el.outerHTML;
+}
+const count = t => t ? t.replace(/\n$/, '').split('\n').length : 0;
+function gamePage(g) {
+  const p = pages.games.find(x => x.game === g);
+  if (!p) { location.hash = 'games'; return; }
+  const beside = p.beside.map((b, k) => {
+    const luau = [b.server && ['the server', b.server], b.client && ["each player's client", b.client]].filter(Boolean);
+    return `<h3>${esc(b.title)}</h3>${b.note ? `<p class="note">${ticks(b.note)}</p>` : ''}
+    <div class="three">
+      <div><h4><span>Rivet</span><span>${count(b.rivet)} lines · ${esc(b.file)}:${b.line}</span></h4>${hl(b.rivet, 'rivet')}
+        <a class="open" href="#playground" data-open="${k}">Open this in the playground</a></div>
+      <div><h4><span>The Luau Rivet writes</span><span>${luau.length ? luau.map(l => count(l[1])).reduce((a, c) => a + c, 0) + ' lines' + (luau.length > 1 || luau[0][0] !== 'the server' ? ', ' + luau.map(l => 'on ' + l[0]).join(' and ') : '') : 'none'}</span></h4>${luau.length ? luau.map(l => hl(l[1], 'lua')).join('') : '<pre class="code">-- None in the game: tests run only under rivet test,\n-- and the game\'s Luau leaves them out.</pre>'}</div>
+      <div><h4><span>Luau by hand</span><span>${count(b.by_hand)} lines</span></h4>${hl(b.by_hand, 'lua')}</div>
+    </div>`;
+  }).join('');
+  const slips = p.slips.map(s => `<div class="slip">
+      <div><h3>${esc(s.title)}</h3>
+        <div class="diff"><small>${esc(s.file)}, line ${s.line}, as the game has it</small><div class="was">${esc(s.before)}</div><small>with the slip</small><div class="now">${esc(s.after)}</div></div>
+        ${s.note ? `<p class="luau">${ticks(s.note)}</p>` : ''}</div>
+      <div><pre class="said">${said(s.error)}</pre></div>
+    </div>`).join('');
+  $('game-page').innerHTML = `<h1>${esc(p.title)}</h1><p class="lead">${ticks(p.about)}</p>
+    <div class="jump"><a href="#${g}-beside">Rivet beside Luau</a><a href="#${g}-mistakes">Mistakes and what Rivet says</a><a href="#playground" data-play>Open the whole game in the playground</a></div>
+    <h2 id="${g}-beside">Rivet beside Luau</h2><p>The game's key lines, the Luau Rivet writes for them at -O1, and the Luau a careful hand would write for the same thing.</p>${beside}
+    <h2 id="${g}-mistakes">Mistakes and what Rivet says</h2><p>A few common slips, each made in the real game, and the error Rivet gives for it when you build. Each is checked by the compiler's tests, so the errors are the ones Rivet gives today.</p>${slips}`;
+  for (const a of $('game-page').querySelectorAll('[data-open]')) a.onclick = e => { e.preventDefault(); const b = p.beside[+a.dataset.open]; go('playground'); start(examples[g] ? g : null, b.file, b.line); };
+  const whole = $('game-page').querySelector('[data-play]');
+  if (examples[g]) whole.onclick = e => { e.preventDefault(); go('playground'); start(g); };
+  else whole.remove();
+  for (const a of $('game-page').querySelectorAll('.jump a[href*="-"]')) a.onclick = e => { e.preventDefault(); document.getElementById(a.getAttribute('href').slice(1)).scrollIntoView(); };
+}
+
+// Views on the hash: #playground, #games, #<game>.
+function go(view) { if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); route(); }
+function route() {
+  let h = location.hash.slice(1) || 'playground';
+  let anchor = null;
+  const m = h.match(/^(.*)-(beside|mistakes)$/);
+  if (m && pages.games.some(p => p.game === m[1])) { anchor = h; h = m[1]; }
+  const isGame = pages.games.some(p => p.game === h);
+  $('play').classList.toggle('on', h === 'playground');
+  $('games').classList.toggle('on', h === 'games');
+  $('game').classList.toggle('on', isGame);
+  $('nav-play').toggleAttribute('aria-current', h === 'playground');
+  $('nav-games').toggleAttribute('aria-current', h === 'games' || isGame);
+  $('nav-game').value = isGame ? h : '';
+  if (isGame) { gamePage(h); if (anchor) document.getElementById(anchor)?.scrollIntoView(); else scrollTo(0, 0); }
+  if (h === 'playground') { edit.refresh(); out.refresh(); }
+  if (!isGame && !['playground', 'games'].includes(h)) go('playground');
+}
+addEventListener('hashchange', route);
+const head = () => document.documentElement.style.setProperty('--head', document.querySelector('header').offsetHeight + 'px');
+new ResizeObserver(head).observe(document.querySelector('header'));
+$('nav-game').onchange = () => { if ($('nav-game').value) location.hash = $('nav-game').value; };
+
+(async () => {
+  try {
+    [pages, examples] = await Promise.all([fetch('pages.json').then(r => r.json()), fetch('examples.json').then(r => r.json())]);
+  } catch (e) { $('status').textContent = 'Could not load the games: ' + e; }
+  const playable = pages.games.filter(p => examples[p.game]);
+  $('example').innerHTML = '<option value="">Your own code</option>' + playable.map(p => `<option value="${p.game}">${esc(p.title)}</option>`).join('');
+  $('nav-game').innerHTML = '<option value="">A game\'s page…</option>' + pages.games.map(p => `<option value="${p.game}">${esc(p.title)}</option>`).join('');
+  $('game-list').innerHTML = pages.games.map(p => `<a href="#${p.game}"><b>${esc(p.title)}</b><span>${p.beside.length} side by side · ${p.slips.length} mistakes</span></a>`).join('');
+  route();
+  try { await loadCompiler(); }
+  catch (e) { $('status').innerHTML = `<span class="bad">The compiler could not start here:</span> ${esc(e.message || e)}`; return; }
+  let draft = null;
+  try { draft = JSON.parse(store.get('rivet.draft')); } catch {}
+  if (draft && draft.files && draft.files[draft.open] !== undefined) {
+    current = draft;
+    $('example').value = draft.game || '';
+    const open = draft.open; draft.open = '';
+    openFile(open);
+    run();
+  } else start(playable[0] ? playable[0].game : null);
+})();
+}
+</script>
+</body>
+</html>

@@ -2115,3 +2115,23 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
   why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
   undo:    easy: compiler/src/json.rs
+
+2026-12-14  The owner sees Rivet in one page: a playground, and each game beside Luau with its slips
+  before:  -- language.md and the games, read only on GitHub
+  after:   https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#playground   -- type Rivet, see its Luau as you type
+           https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#keep         -- key lines: Rivet | Luau Rivet writes | Luau by hand; 3 slips, each with the error
+           https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq              -- language.md as a doc, a comment on any line
+           -- site/games/keep.md
+           ## beside: A purchase, in a file of its own
+           rivet: hero.rivet "@limit(per_second: 6)"
+           ## slip: A name another file doesn't have
+           main.rivet: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, HEART_MAX, hearts}`
+  why:     plan.md's "Seeing Rivet and saying what you think". The compiler itself runs in the page, as WebAssembly (site/playground, 1.9 MB, a game of seven files in about 100 ms), so the playground is the real compiler at -O0 or -O1, and a click on a Rivet line lights the Luau it wrote, through the line map. A game's page is cut from the game by its spec, so `cargo test --test site` compiles every game, checks each slip fails, and keeps site/pages.json true: a compiler change that moves a page shows in its pull request. The hand-written Luau is what a careful Roblox programmer writes, with ProfileStore read at 45c9847 for saves. One artifact holds the playground and every game, so a new game adds a spec, not a page. The doc mirrors language.md by section, so a change replaces only its sections and the owner's comments on the rest stay.
+  undo:    easy: site/, compiler/tests/site.rs, project.rs `load_files`
+
+2026-12-14  A saved struct's setup maps to the struct's line
+  before:  saved struct Garden { coins: int = 40 }
+           -- Luau: local Garden = rivet_saved("Garden", ...)   -- mapped to no Rivet line
+  after:   -- the same Rivet and Luau; the map gives the `local Garden` line the struct's line
+  why:     the game pages cut a struct's Luau through the line map, and the playground lights it when the struct's line is picked; a stop there names the struct too. Only the map strings of the games' Luau changed.
+  undo:    easy: luau.rs `saved` and `mine`, two lines each
