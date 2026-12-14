@@ -456,4 +456,58 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet place examples/wave-defense --template ~/.cache/rivet/template.rbxl
   why:     the owner asked: the place keeps every setting saved in the test place, and Rivet replaces only its own two Rivet folders. Lune 0.11.2 stands in for reading and writing place files.
   undo:    easy: leave out --template
+
+2026-12-14  At -O1, a list of structs is kept one list per field
+  before:  local enemies = {}
+           table.insert(enemies, {position = p, next = 1, health = 20, goal = Goal_Walking})
+           for _, enemy in enemies do enemy.health -= 5 end
+  after:   local enemies = {position = {}, next = {}, health = {}, goal = {}, goal_1 = {}, goal_2 = {}}
+           local _n = #enemies.position + 1
+           enemies.position[_n] = p   ...
+           local enemies_health = enemies.health
+           for enemy = 1, #enemies.position do enemies_health[enemy] -= 5 end
+  why:     the hand-written bar's layout, and most of game 2's speed gap. Only a top-level `let` list whose items never leave it: used in `for`, `push` of a new struct, `retain`, `clear` and `len()`. A list whose items are passed, kept or indexed stays a list of tables, so sharing a struct still means the same table.
+  undo:    easy: compiler/src/storage.rs
+
+2026-12-14  At -O1, an enum with values is kept in its struct's own fields
+  before:  enemy.goal = {"Hitting", building, now + 1}
+           local _1 = enemy.goal[1]
+  after:   enemy.goal, enemy.goal_1, enemy.goal_2 = "Hitting", building, now + 1
+           local _1 = enemy.goal
+  why:     no table made on every change, and `match` reads the case in place. A case with fewer values sets the rest to false, so nothing is held on to. Where the whole value is needed, as a function's argument, it is made then. Saved structs keep the table, as the save's shape.
+  undo:    easy: compiler/src/storage.rs
+
+2026-12-14  At -O1, a read is shared while nothing can change it, and lifted out of a loop that cannot
+  before:  if enemy.next > #PATH then ... end
+           local offset = PATH[enemy.next] - enemy.position
+           enemy.position = PATH[enemy.next]
+  after:   local PATH_len = #PATH                        (before the loop)
+           local enemy_next = enemy.next
+           if enemy_next > PATH_len then ... end
+           local PATH_item = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)
+           local offset = PATH_item - enemy_position
+  why:     the "locals cached by hand" of pain 36. What can change a read comes from each function's effects: the fields it sets, the lists it resizes, the functions it calls; a Roblox call counts every handler that can run inside it. A list's place is shared only where it is read first, so a past-end error comes at the same line after the same effects (hard limit 1).
+  undo:    easy: compiler/src/share.rs, compiler/src/effects.rs
+
+2026-12-14  A function's loop reads a top-level name once, before it
+  before:  local function step(now, dt)
+               for ... do ... grid[key_of(p)] ... PATH[n] ... end
+  after:   local function step(now, dt)
+               local PATH = PATH
+               local grid = grid
+               for ... do ... end
+  why:     a top-level name is an upvalue inside a function, a slower read than a local; the bar caches them by hand. Only names that never change, and only for a loop that cannot yield, the one way the top level could run meanwhile.
+  undo:    easy
+
+2026-12-14  The Roblox API marks a method that can yield
+  before:  fn WaitForChild(childName: string, timeOut: number) -> Instance?
+  after:   fn WaitForChild(childName: string, timeOut: number) -> Instance? yields
+  why:     other code can run before such a call returns, so no read is shared across it. From the API dump's Yields and CanYield tags, 317 methods.
+  undo:    easy
+
+2026-12-14  The speed check's runs take turns between the forms
+  before:  rivet ×5, tables ×5, bar ×5
+  after:   (rivet, tables, bar) ×9
+  why:     the machine is shared, and a busy spell slowed whichever form ran in it; taking turns spreads it over all three.
+  undo:    easy
 ```

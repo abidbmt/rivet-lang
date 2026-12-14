@@ -20,6 +20,12 @@
 //!   runs no turn or the branch that reads it never runs: these reads never
 //!   fail and have no effects, so that changes nothing a program can see.
 //!
+//! - **A top-level name, in a function's loop**, when the name never changes
+//!   and the loop cannot yield: `local PATH = PATH` before the loop, so the
+//!   loop reads a local, not an upvalue. Only a yield lets the top level run
+//!   meanwhile. A list kept by field is left out: its loops read its columns
+//!   once already.
+//!
 //! A list's place, `PATH[next]`, can fail past the list's end. It is shared
 //! only within a block, and only when it is the first thing its statement
 //! does: the error comes at the same line, after the same effects (hard
