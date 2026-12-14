@@ -149,7 +149,7 @@ client fn feed_text(line: Line) -> string {
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Beacons", ResetOnSpawn: false, Parent: gui) {
         -- The match's clock, and each beacon's health.
         Frame(Position: UDim2(0.5, -260, 0, 12), Size: UDim2(0, 520, 0, 88), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {
@@ -440,7 +440,8 @@ client {
 
     -- Your health, from your character's Humanoid.
     on player.CharacterAdded |body| {
-        let humanoid = await body.WaitForChild("Humanoid", 10) as? Humanoid ?? return
+        let character = await body as? Character ?? return
+        let humanoid = character.Humanoid
         health = humanoid.Health
         max_health = humanoid.MaxHealth
         on humanoid.HealthChanged |now| {

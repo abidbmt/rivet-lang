@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 239 366 240 367 241 368 242 369 243 370 244 371 245 374 246 375 248 374 249 378 251 379 255 380 262 381 267 382 271 383 272 384 273 385 275 387 276 388 278 390 284 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 322 366 323 367 324 368 325 369 326 370 327 371 328 374 329 375 331 374 332 378 334 379 338 380 342 381 347 382 351 383 352 384 353 385 355 387 356 388 358 390 364 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -131,6 +131,89 @@ do
 		end
 	end
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_build = rivet_remotes:WaitForChild("build")
 local remote_say = rivet_remotes:WaitForChild("say")
@@ -252,10 +335,7 @@ do
 		if player == nil then
 			return
 		end
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:380")
 		if gui == nil then
 			return
 		end

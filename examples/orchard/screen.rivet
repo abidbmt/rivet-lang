@@ -28,14 +28,14 @@ client fn asking(fruit: Fruit) -> int {
 
 -- The other player standing nearest, if any.
 client fn nearest(me: Player) -> Player? {
-    let mine = me.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return nil
+    let mine = me.Character?.HumanoidRootPart ?? return nil
     var best: Player? = nil
     var best_distance = 60.0
     for other in Players.GetPlayers() {
         if other == me {
             continue
         }
-        let root = other.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? continue
+        let root = other.Character?.HumanoidRootPart ?? continue
         let distance = (root.Position - mine.Position).Magnitude
         if distance < best_distance {
             best = other
@@ -75,7 +75,7 @@ client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
 
 client {
     let me = Players.LocalPlayer!
-    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await me.PlayerGui ?? return
     ScreenGui(Name: "Orchard", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Grower.mine.coins} coins    {title(Grower.mine.pies)}    {Grower.mine.pies} pies baked",

@@ -293,7 +293,7 @@ on Players.PlayerRemoving |player| {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     let screen = ScreenGui(Name: "Garden", ResetOnSpawn: false, Parent: gui)
     message.Parent = screen
     help.Parent = screen

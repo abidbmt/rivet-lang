@@ -1,0 +1,64 @@
+-- Waiting for children: a whole tree with `await x as? T`, one child marked
+-- `?` with `await x.Child`, and Roblox's own children of a player.
+type Chest = Model {
+    Lid: BasePart
+    Base: BasePart {
+        Hinge: Attachment
+    }
+    Glow: PointLight?
+}
+
+fn root_of(player: Player) -> Vector3? {
+    player.Character?.HumanoidRootPart?.Position
+}
+
+fn fill(chest: Model, parts: int) {
+    after(0.2) {
+        Part(Name: "Lid", Parent: chest)
+    }
+    if parts > 1 {
+        after(0.4) {
+            Part(Name: "Base", Parent: chest) {
+                Attachment(Name: "Hinge")
+            }
+        }
+    }
+}
+
+spawn {
+    let whole = Model(Name: "Whole", Parent: workspace)
+    fill(whole, 2)
+    let chest = await whole as? Chest ?? return
+    print("whole: {chest.Lid.Name} {chest.Base.Hinge.Name}")
+    after(0.3) {
+        PointLight(Name: "Glow", Parent: chest)
+    }
+    let glow = await chest.Glow ?? return
+    print("glow: {glow.Name}")
+    let gone = Model(Name: "Gone", Parent: workspace)
+    fill(gone, 1)
+    after(1) {
+        gone.Destroy()
+    }
+    if let never = await gone as? Chest {
+        print("gone: {never.Name}")
+    } else {
+        print("gone: nil")
+    }
+    let slow = Model(Name: "Slow", Parent: workspace)
+    fill(slow, 1)
+    after(6) {
+        Part(Name: "Base", Parent: slow) {
+            Attachment(Name: "Hinge")
+        }
+    }
+    let late = await slow as? Chest ?? return
+    print("slow: {late.Name}")
+    let body = Model(Name: "Body", Parent: workspace)
+    after(0.1) {
+        Humanoid(Parent: body)
+        Part(Name: "HumanoidRootPart", Parent: body)
+    }
+    let character = await body as? Character ?? return
+    print("character: {character.Humanoid.Health} {character.Head == nil}")
+}

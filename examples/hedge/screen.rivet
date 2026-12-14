@@ -4,7 +4,7 @@ use keeper.{Keeper, note}
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Hedge", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "Jar {Keeper.mine.jar} / {CARRY}",

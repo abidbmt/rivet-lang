@@ -66,6 +66,79 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 	return x
 end"#;
 
+/// `await body as? Character` (`name` nil) and `await player.Backpack` (the
+/// child's name): waits until `x`, or its child of that name, is what `kind`
+/// says, a class's name or a type with children's table, and gives it; `nil`
+/// once `x` is destroyed. Nothing is looked at again until something is added
+/// under `x`. Past 5 seconds it warns once, as Roblox's `WaitForChild` does,
+/// naming the Rivet line and what is missing.
+pub const WAIT_KIDS: &str = r#"local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end"#;
+
 /// `chest.Glow`, a child marked `?`: the child of that name when it is of
 /// the class, and nil otherwise. A read looks at the child's class alone:
 /// its own children are looked at when they are read.
@@ -1809,8 +1882,10 @@ local function rivet_person(name, id)
 		Name = name, DisplayName = name, UserId = id, Parent = nil, Character = nil, Team = nil,
 		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
-		Chatted = rivet_signal(),
+		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
 	}
+	local pack = rivet_real_instance.new("Backpack")
+	pack.Parent = root
 	for _, m in { "FindFirstChild", "FindFirstChildOfClass", "FindFirstChildWhichIsA", "WaitForChild",
 		"GetChildren", "GetDescendants", "GetAttribute", "SetAttribute", "GetAttributes",
 		"GetAttributeChangedSignal" } do
@@ -1861,6 +1936,17 @@ function rivet_play.join(name, at)
 		root.CanCollide = false
 		root.CFrame = CFrame.new(at)
 		root.Parent = body
+		local head = rivet_real_instance.new("Part")
+		head.Name = "Head"
+		head.Size = Vector3.new(2, 1, 1)
+		head.Anchored = true
+		head.CanCollide = false
+		head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+		head.Parent = body
+		local humanoid = rivet_real_instance.new("Humanoid")
+		humanoid.RequiresNeck = false
+		humanoid.BreakJointsOnDeath = false
+		humanoid.Parent = body
 		body.PrimaryPart = root
 		body.Parent = workspace
 		p.Character = body

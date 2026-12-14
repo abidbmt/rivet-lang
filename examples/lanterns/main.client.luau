@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 579 63 580 64 581 65 582 64 583 66 584 64 585 67 586 64 587 68 588 64 589 63 590 72 591 73 592 74 593 73 594 75 595 73 596 76 597 73 598 77 599 73 600 72 601 82 602 83 603 84 604 83 605 85 606 83 607 86 608 83 609 82 610 123 611 124 612 123 613 226 614 227 615 229 616 230 618 231 619 232 620 233 621 234 622 235 627 229 628 264 629 265 630 266 631 267 632 272 633 273 634 274 635 273 636 275 637 273 638 276 639 273 640 277 641 273 642 272 643 497 644 498 645 499 646 500 647 499 648 501 653 502 654 501 655 504 656 501 657 506 658 501 659 499 660 498 661 510 662 511 663 512 667 513 668 514 669 515 670 516 674 517 675 518 676 519 677 520 678 521 684 523 685 524 687 526 688 524 689 529 691 530 692 531 699 532 703 534 705 535 709 536 710 537 711 538 712 539 713 540 714 541 715 542 716 543 717 534 719 545 721 546 722 547 723 548 724 549 725 550 726 551 727 552 728 553 729 545 731 557 737 558 742 559 743 560 744 561 745 562 746 563 747 564 748 565 749 566 750 567 751 568 752 569 758 559 759 571 760 572 761 573 762 574 763 575 767 576 768 577 769 578 770 579 771 580 777 571 778 582 779 583 780 584 782 586 787 587 788 588 789 589 790 590 792 586 794 557 795 594 796 595 800 596 804 597 805 598 806 599 807 600 808 601 809 602 810 603 811 604 817 594 819 532 823 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 662 63 663 64 664 65 665 64 666 66 667 64 668 67 669 64 670 68 671 64 672 63 673 72 674 73 675 74 676 73 677 75 678 73 679 76 680 73 681 77 682 73 683 72 684 82 685 83 686 84 687 83 688 85 689 83 690 86 691 83 692 82 693 123 694 124 695 123 696 226 697 227 698 229 699 230 701 231 702 232 703 233 704 234 705 235 710 229 711 264 712 265 713 266 714 267 715 272 716 273 717 274 718 273 719 275 720 273 721 276 722 273 723 277 724 273 725 272 726 497 727 498 728 499 729 500 730 499 731 501 736 502 737 501 738 504 739 501 740 506 741 501 742 499 743 498 744 510 745 511 746 512 750 513 751 514 752 515 753 516 757 517 758 518 759 519 760 520 761 521 767 523 768 524 770 526 771 524 772 529 774 530 775 531 779 532 783 534 785 535 789 536 790 537 791 538 792 539 793 540 794 541 795 542 796 543 797 534 799 545 801 546 802 547 803 548 804 549 805 550 806 551 807 552 808 553 809 545 811 557 817 558 822 559 823 560 824 561 825 562 826 563 827 564 828 565 829 566 830 567 831 568 832 569 838 559 839 571 840 572 841 573 842 574 843 575 847 576 848 577 849 578 850 579 851 580 857 571 858 582 859 583 860 584 862 586 867 587 868 588 869 589 870 590 872 586 874 557 875 594 876 595 880 596 884 597 885 598 886 599 887 600 888 601 889 602 890 603 891 604 897 594 899 532 903 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -265,6 +265,89 @@ local rivet_shows = {
 	rivet_set(), -- Keeper.sparks
 	rivet_set(), -- the entries of every [Hue: bool]
 }
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_pick_hue = rivet_remotes:WaitForChild("pick_hue")
@@ -689,10 +772,7 @@ end
 do
 	local function _5()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:40")
 		if gui == nil then
 			return
 		end

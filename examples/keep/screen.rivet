@@ -79,7 +79,7 @@ client fn board_row(line: Line) -> TextLabel {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Keep", ResetOnSpawn: false, Parent: gui) {
         -- The round, and the heart's health.
         Frame(Position: UDim2(0.5, -220, 0, 12), Size: UDim2(0, 440, 0, 76), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {

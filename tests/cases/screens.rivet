@@ -74,7 +74,7 @@ client fn row(entry: Entry) -> Frame {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: coins_text(), TextColor3: GOLD)
         let shop = TextButton(Text: "Shop", BackgroundColor3: if tab == .Shop { GOLD } else { Color3.new(0, 0, 0) }) {

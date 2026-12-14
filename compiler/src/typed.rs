@@ -505,6 +505,12 @@ pub enum TExprKind {
     /// marked `?` stops, naming the line, when it is gone; one marked `?` is
     /// nil when it is missing or of another type.
     Child(TExprId, StructId, u32),
+    /// `await body as? Character`: waits until the Instance holds each child
+    /// not marked `?`, of its type; `nil` when it is destroyed first.
+    AsKidsWait(TExprId, StructId),
+    /// `await player.Backpack`: a child marked `?`, waited for until one of
+    /// that name and type is there; `nil` when the parent is destroyed first.
+    ChildWait(TExprId, StructId, u32),
     /// `rock.hits`: a tag struct's field, read from the Instance's
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
@@ -791,6 +797,8 @@ impl Program {
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::Child(a, _, _)
+            | TExprKind::AsKidsWait(a, _)
+            | TExprKind::ChildWait(a, _, _)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
@@ -833,6 +841,8 @@ impl Program {
             | TExprKind::AsTag(..)
             | TExprKind::AsKids(..)
             | TExprKind::Child(..)
+            | TExprKind::AsKidsWait(..)
+            | TExprKind::ChildWait(..)
             | TExprKind::Attr(..)
             | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)

@@ -287,6 +287,17 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
+                Ty::Class(c)
+                    if matches!(name, "PlayerGui" | "Backpack")
+                        && api.is_a(*c as usize, api.class("Player")?) =>
+                {
+                    Some((
+                        Kind::Property,
+                        format!(
+                            "Player.{name}: {name}?, a child Roblox makes; `await` waits for it"
+                        ),
+                    ))
+                }
                 Ty::Class(c) => class_member(*c as usize),
                 Ty::Tag(s) | Ty::Kids(s) => class_member(*p.types.tag_bases.get(s)? as usize),
                 Ty::Data(d) => {
@@ -476,7 +487,10 @@ impl Analysis {
         if BUILTINS.contains(&name) {
             return Some((Kind::Function, LIBRARY));
         }
-        if matches!(name, "int" | "number" | "string" | "bool" | "Result") {
+        if matches!(
+            name,
+            "int" | "number" | "string" | "bool" | "Result" | "Character"
+        ) {
             return Some((Kind::Type, LIBRARY));
         }
         if name == "Enum" || api.library_index.contains_key(name) {
@@ -1001,6 +1015,12 @@ impl Analysis {
                 for n in ["int", "number", "string", "bool", "Result"] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }
+                add(
+                    "Character",
+                    Kind::Type,
+                    "Character, a player's character: a Model with Humanoid, HumanoidRootPart and Head?".to_string(),
+                    &mut out,
+                );
                 for c in &api.classes {
                     add(
                         &c.name,

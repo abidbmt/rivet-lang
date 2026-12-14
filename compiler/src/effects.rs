@@ -529,7 +529,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Children are the engine's: a handler can move them.
         TExprKind::AsKids(..) | TExprKind::Child(..) => d.roblox = true,
         // Waits for an Instance, so any handler may run meanwhile.
-        TExprKind::AttrWait(..) => {
+        TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {
             d.roblox = true;
             d.yields = true;
         }

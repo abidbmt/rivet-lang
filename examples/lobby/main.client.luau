@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 137 235 138 236 139 237 140 238 141 239 142 240 143 242 144 243 145 244 146 245 147 246 148 247 149 248 150 249 151 252 152 253 154 252 155 256 156 257 157 258 158 259 159 260 163 256 164 267 165 268 169 269 173 270 177 271 179 267 180 274 182 275 186 276 193 277 197 278 198 279 202 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 221 229 222 230 223 231 224 232 225 233 226 234 227 236 228 237 229 238 230 239 231 240 232 241 233 242 234 243 235 246 236 247 238 246 239 250 240 251 241 252 242 253 243 254 247 250 248 261 249 262 253 263 257 264 261 265 263 261 264 268 266 269 270 270 274 271 278 272 279 273 283 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -130,6 +130,90 @@ do
 		end
 	end
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_status = rivet_remotes:WaitForChild("status")
 local remote_shout = rivet_remotes:WaitForChild("shout")
@@ -154,7 +238,7 @@ end
 remote_status.OnClientEvent:Connect(rivet_thread("remote `status`", status, true))
 local function shout(text: string)
 	shout_label.Text = text
-	task.delay(3, rivet_thread("`after` at main.rivet:258", function()
+	task.delay(3, rivet_thread("`after` at main.rivet:252", function()
 		if shout_label.Text == text then
 			shout_label.Text = ""
 		end
@@ -166,7 +250,7 @@ remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
 	if player == nil then
 		return
 	end
-	local character = player.Character
+	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
 	if character == nil then
 		return
 	end
@@ -183,10 +267,7 @@ do
 		if player == nil then
 			return
 		end
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:270")
 		if gui == nil then
 			return
 		end
