@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1151 22 1152 23 1155 24 1164 25 1174 23 1176 28 1177 29 1178 30 1179 31 1180 32 1181 33 1182 34 1183 35 1184 36 1185 37 1186 40 1187 41 1188 40 1189 79 1190 80 1191 81 1192 80 1193 82 1194 80 1195 83 1196 80 1197 79 1198 87 1199 88 1200 89 1201 88 1202 90 1203 88 1204 91 1205 88 1206 87 1207 95 1208 96 1209 97 1210 96 1211 98 1212 96 1213 99 1214 96 1215 95 1216 104 1217 105 1218 106 1219 105 1220 107 1221 105 1222 108 1223 105 1224 104 1225 112 1226 113 1229 114 1230 113 1232 115 1233 113 1234 116 1235 113 1236 117 1237 113 1238 112 1239 121 1240 122 1243 123 1244 122 1246 124 1247 122 1248 125 1249 122 1250 126 1251 122 1252 121 1253 130 1254 131 1255 132 1256 133 1258 135 1259 133 1260 139 1261 140 1264 141 1266 143 1267 144 1269 145 1271 146 1275 150 1277 151 1278 152 1281 155 1282 156 1283 157 1285 159 1286 157 1287 164 1288 165 1289 166 1291 167 1294 168 1297 169 1301 173 1302 169 1303 177 1304 178 1305 179 1306 178 1307 180 1308 178 1309 181 1310 178 1311 182 1312 178 1313 177 1314 186 1315 187 1316 188 1317 187 1318 189 1319 187 1320 190 1321 187 1322 191 1323 187 1324 186 1325 196 1326 197 1327 198 1328 199 1330 201 1331 199 1332 204 1333 205 1334 204 1335 250 1336 251 1337 250 1338 255 1339 256 1340 255 1341 259 1342 260 1343 261 1346 262 1357 263 1367 264 1377 265 1388 261 1389 267 1390 268 1391 269 1392 270 1394 272 1406 275 1407 276 1418 279 1419 280 1420 281 1421 280 1422 282 1423 280 1424 283 1425 280 1426 279 1427 288 1428 289 1429 290 1431 291 1440 292 1445 293 1457 292 1459 291 1460 296 1461 298 1463 299 1464 300 1465 301 1466 302 1468 303 1469 304 1471 306 1472 307 1473 306 1474 310 1475 311 1476 312 1485 311 1486 314 1489 316 1490 317 1491 318 1492 319 1495 322 1496 323 1497 324 1498 325 1502 329 1503 330 1505 333 1506 334 1507 335 1516 367 1517 368 1518 369 1519 370 1520 374 1521 376 1525 377 1526 378 1527 379 1529 381 1530 382 1531 383 1532 384 1535 387 1536 388 1537 389 1539 391 1543 393 1546 394 1547 395 1548 396 1549 397 1550 398 1553 400 1556 375 1567 404 1568 405 1569 406 1573 407 1576 408 1578 409 1579 410 1583 412 1585 415 1586 416 1587 417 1588 416 1589 418 1590 416 1591 419 1592 416 1593 420 1594 416 1595 415 1596 425 1597 426 1598 427 1600 429 1601 430 1602 431 1604 433 1606 434 1607 435 1608 436 1609 437 1610 438 1614 443 1615 444 1616 445 1617 446 1620 449 1621 446 1622 453 1623 454 1624 455 1625 456 1626 457 1627 458 1628 459 1629 460 1631 462 1632 463 1634 465 1635 466 1636 467 1637 468 1638 469 1639 470 1641 472 1642 473 1643 474 1645 476 1646 477 1647 478 1648 479 1651 482 1652 483 1653 484 1654 485 1656 487 1660 494 1661 495 1662 494 1663 718 1664 719 1665 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1149 22 1150 23 1153 24 1162 25 1172 23 1174 28 1175 29 1176 30 1177 31 1178 32 1179 33 1180 34 1181 35 1182 36 1183 37 1184 40 1185 41 1186 40 1187 79 1188 80 1189 81 1190 80 1191 82 1192 80 1193 83 1194 80 1195 79 1196 87 1197 88 1198 89 1199 88 1200 90 1201 88 1202 91 1203 88 1204 87 1205 95 1206 96 1207 97 1208 96 1209 98 1210 96 1211 99 1212 96 1213 95 1214 104 1215 105 1216 106 1217 105 1218 107 1219 105 1220 108 1221 105 1222 104 1223 112 1224 113 1227 114 1228 113 1230 115 1231 113 1232 116 1233 113 1234 117 1235 113 1236 112 1237 121 1238 122 1241 123 1242 122 1244 124 1245 122 1246 125 1247 122 1248 126 1249 122 1250 121 1251 130 1252 131 1253 132 1254 133 1256 135 1257 133 1258 139 1259 140 1262 141 1264 143 1265 144 1267 145 1269 146 1273 150 1275 151 1276 152 1279 155 1280 156 1281 157 1283 159 1284 157 1285 164 1286 165 1287 166 1289 167 1292 168 1295 169 1299 173 1300 169 1301 177 1302 178 1303 179 1304 178 1305 180 1306 178 1307 181 1308 178 1309 182 1310 178 1311 177 1312 186 1313 187 1314 188 1315 187 1316 189 1317 187 1318 190 1319 187 1320 191 1321 187 1322 186 1323 196 1324 197 1325 198 1326 199 1328 201 1329 199 1330 204 1331 205 1332 204 1333 250 1334 251 1335 250 1336 255 1337 256 1338 255 1339 259 1340 260 1341 261 1344 262 1355 263 1365 264 1375 265 1386 261 1387 267 1388 268 1389 269 1390 270 1392 272 1404 275 1405 276 1416 279 1417 280 1418 281 1419 280 1420 282 1421 280 1422 283 1423 280 1424 279 1425 288 1426 289 1427 290 1429 291 1438 292 1443 293 1455 292 1457 291 1458 296 1459 298 1461 299 1462 300 1463 301 1464 302 1466 303 1467 304 1469 306 1470 307 1471 306 1472 310 1473 311 1474 312 1483 311 1484 314 1487 316 1488 317 1489 318 1490 319 1493 322 1494 323 1495 324 1496 325 1500 329 1501 330 1503 333 1504 334 1505 335 1514 367 1515 368 1516 369 1517 370 1518 374 1519 376 1523 377 1524 378 1525 379 1527 381 1528 382 1529 383 1530 384 1533 387 1534 388 1535 389 1537 391 1541 393 1544 394 1545 395 1546 396 1547 397 1548 398 1551 400 1554 375 1565 404 1566 405 1567 406 1571 407 1574 408 1576 409 1577 410 1581 412 1583 415 1584 416 1585 417 1586 416 1587 418 1588 416 1589 419 1590 416 1591 420 1592 416 1593 415 1594 425 1595 426 1596 427 1598 429 1599 430 1600 431 1602 433 1604 434 1605 435 1606 436 1607 437 1608 438 1612 443 1613 444 1614 445 1615 446 1618 449 1619 446 1620 453 1621 454 1622 455 1623 456 1624 457 1625 458 1626 459 1627 460 1629 462 1630 463 1632 465 1633 466 1634 467 1635 468 1636 469 1637 470 1639 472 1640 473 1641 474 1643 476 1644 477 1645 478 1646 479 1649 482 1650 483 1651 484 1652 485 1654 487 1658 494 1659 495 1660 494 1661 718 1662 719 1663 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -456,9 +456,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Stage = {"Entries", "Racing", "Finished"}
-	local names_Hull = {"Raft", "Sloop", "Clipper"}
-	local names_Fitting = {"Sail", "Oars", "Flag", "Lantern"}
 	function rivet_pack.show_stage(a1)
 		local at = 0
 		local c1 = a1[1]
@@ -529,8 +526,8 @@ do
 			if at + 1 > len then
 				return false
 			end
-			local v5 = names_Hull[buffer.readu8(b, at) + 1]
-			if v5 == nil then
+			local v5 = buffer.readu8(b, at)
+			if v5 > 2 then
 				return false
 			end
 			at += 1
@@ -544,27 +541,27 @@ do
 				if at + 1 > len then
 					return false
 				end
-				local c10 = names_Fitting[buffer.readu8(b, at) + 1]
-				if c10 == nil then
+				local c10 = buffer.readu8(b, at)
+				if c10 > 3 then
 					return false
 				end
 				at += 1
 				local v9
-				if c10 == "Sail" then
+				if c10 == 0 then
 					local v11
 					v11, at = readint(b, at, len)
 					if v11 == nil then
 						return false
 					end
 					v9 = {"Sail", v11}
-				elseif c10 == "Oars" then
+				elseif c10 == 1 then
 					local v12
 					v12, at = readint(b, at, len)
 					if v12 == nil then
 						return false
 					end
 					v9 = {"Oars", v12}
-				elseif c10 == "Flag" then
+				elseif c10 == 2 then
 					if at + 12 > len then
 						return false
 					end
@@ -619,7 +616,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -640,8 +639,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -690,7 +688,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -713,7 +711,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1186,37 +1184,37 @@ local PICKED: Color3 = Color3.fromRGB(90, 170, 120)
 local function flag_colors()
 	return {Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 180, 90), Color3.fromRGB(150, 70, 200)}
 end
-local function hull_name(hull: string)
-	if hull == "Raft" then
+local function hull_name(hull: number)
+	if hull == 0 then
 		return "Raft"
-	elseif hull == "Sloop" then
+	elseif hull == 1 then
 		return "Sloop"
 	else
 		return "Clipper"
 	end
 end
-local function slots(hull: string)
-	if hull == "Raft" then
+local function slots(hull: number)
+	if hull == 0 then
 		return 3
-	elseif hull == "Sloop" then
+	elseif hull == 1 then
 		return 5
 	else
 		return 7
 	end
 end
-local function hull_cost(hull: string)
-	if hull == "Raft" then
+local function hull_cost(hull: number)
+	if hull == 0 then
 		return 0
-	elseif hull == "Sloop" then
+	elseif hull == 1 then
 		return 20
 	else
 		return 60
 	end
 end
-local function hull_speed(hull: string)
-	if hull == "Raft" then
+local function hull_speed(hull: number)
+	if hull == 0 then
 		return 2
-	elseif hull == "Sloop" then
+	elseif hull == 1 then
 		return 3
 	else
 		return 4
@@ -1259,7 +1257,7 @@ end
 end
 @native local function check(design: {any}, coins: number)
 	local design_fittings: {any} = design.fittings
-	local design_hull: string = design.hull
+	local design_hull: number = design.hull
 	if #design_fittings > slots(design_hull) then
 		return {rivet_err, `A {hull_name(design_hull)} holds {slots(design_hull)} fittings`}
 	end
@@ -1329,7 +1327,7 @@ end
 	end
 	return kept
 end
-local function boat(hull: string, fittings: {any})
+local function boat(hull: number, fittings: {any})
 	return {name = nil, hull = hull, fittings = fittings}
 end
 @native local function lane_x(lane: number)
@@ -1415,10 +1413,10 @@ end
 		_14.Parent = workspace
 	end
 end
-local function hull_size(hull: string)
-	if hull == "Raft" then
+local function hull_size(hull: number)
+	if hull == 0 then
 		return Vector3.new(5, 0.8, 7)
-	elseif hull == "Sloop" then
+	elseif hull == 1 then
 		return Vector3.new(5, 1.4, 10)
 	else
 		return Vector3.new(6, 1.6, 14)
@@ -1433,7 +1431,7 @@ end
 	hull.Size = size
 	hull.CFrame = spot(lane, 0)
 	hull.Color = PLANK
-	hull.Material = if design.hull == "Raft" then Enum.Material.WoodPlanks else Enum.Material.Wood
+	hull.Material = if design.hull == 0 then Enum.Material.WoodPlanks else Enum.Material.Wood
 	hull.Anchored = true
 	hull.CanCollide = false
 	do
@@ -1658,7 +1656,7 @@ local function run_races()
 	end))
 end
 local function sloop(fittings: {any})
-	return {name = nil, hull = "Sloop", fittings = fittings}
+	return {name = nil, hull = 1, fittings = fittings}
 end
 build_lake()
 run_races()

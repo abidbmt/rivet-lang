@@ -7,7 +7,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 334 12 335 14 336 15 337 16 339 18 340 19 341 20 343 22 344 23 345 24 347 26 348 24 349 14 360 29 361 30 362 31 363 30 364 29 371 34 372 36 373 34 374 35 390 39 391 40 392 41 393 40 394 39 405 0", {"answers.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 333 12 334 14 335 15 336 16 338 18 339 19 340 20 342 22 343 23 344 24 346 26 347 24 348 14 359 29 360 30 361 31 362 30 363 29 370 34 371 36 372 34 373 35 389 39 390 40 391 41 392 40 393 39 404 0", {"answers.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -295,7 +295,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Opening = {"Rewarded", "Wait", "Refused"}
 	function rivet_unpack.ping(b, x)
 		if type(b) ~= "buffer" then
 			return false

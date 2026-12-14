@@ -483,7 +483,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
 	function rivet_unpack.pick_hue(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -492,8 +491,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Hue[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 3 then
 			return false
 		end
 		return true, a1
@@ -531,7 +530,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -552,8 +553,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -602,7 +602,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -625,7 +625,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1053,11 +1053,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	end)
 end
 local Keeper = rivet_saved("Keeper", function()
-	return {sparks = 20, hues = {["Gold"] = true}, hue = "Gold", released = 0, lit = 0}
+	return {sparks = 20, hues = {[0] = true}, hue = 0, released = 0, lit = 0}
 end, {
 	{"sparks", "int", nil},
-	{"hues", {key = {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, map = "bool"}, nil},
-	{"hue", {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, nil},
+	{"hues", {key = {cases = {"Gold", "Rose", "Jade", "Sky"}}, map = "bool"}, nil},
+	{"hue", {cases = {"Gold", "Rose", "Jade", "Sky"}}, nil},
 	{"released", "int", nil},
 	{"lit", "int", nil},
 }, rivet_dirty)
@@ -1065,73 +1065,73 @@ local lamp, spark, launch, light
 local function check_wish(text: string, sparks: number, since_last: number)
 	local wish: string = string.match(text, "^%s*(.-)%s*$")
 	if wish == "" then
-		return {rivet_err, "Empty"}
+		return {rivet_err, 0}
 	end
 	if string.len(wish) > 60 then
-		return {rivet_err, "TooLong"}
+		return {rivet_err, 1}
 	end
 	if sparks < 10 then
-		return {rivet_err, "TooPoor"}
+		return {rivet_err, 2}
 	end
 	if since_last < 5 then
-		return {rivet_err, "TooSoon"}
+		return {rivet_err, 3}
 	end
 	return wish
 end
-local function why(e: string)
-	if e == "Empty" then
+local function why(e: number)
+	if e == 0 then
 		return "Write a wish first"
-	elseif e == "TooLong" then
+	elseif e == 1 then
 		return `A wish fits in {60} letters`
-	elseif e == "TooPoor" then
+	elseif e == 2 then
 		return `A lantern costs {10} sparks: gather them in the meadow`
 	else
 		return "Your last lantern is still lifting off"
 	end
 end
-local function hue_name(hue: string)
-	if hue == "Gold" then
+local function hue_name(hue: number)
+	if hue == 0 then
 		return "Gold"
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return "Rose"
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return "Jade"
 	else
 		return "Sky"
 	end
 end
-local function hue_price(hue: string)
-	if hue == "Gold" then
+local function hue_price(hue: number)
+	if hue == 0 then
 		return 0
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return 20
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 40
 	else
 		return 80
 	end
 end
-local function hue_needs(hue: string)
-	if hue == "Gold" or hue == "Rose" then
+local function hue_needs(hue: number)
+	if hue == 0 or hue == 1 then
 		return 0
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 2
 	else
 		return 5
 	end
 end
-local function buy_hue(hue: string, owned: boolean, sparks: number, released: number)
+local function buy_hue(hue: number, owned: boolean, sparks: number, released: number)
 	if owned then
 		return 0
 	end
 	if released < hue_needs(hue) then
-		return {rivet_err, "Locked"}
+		return {rivet_err, 0}
 	end
 	local price: number = hue_price(hue)
-	return if sparks < price then {rivet_err, "TooPoor"} else price
+	return if sparks < price then {rivet_err, 1} else price
 end
-local function buy_why(e: string, hue: string)
-	if e == "Locked" then
+local function buy_why(e: number, hue: number)
+	if e == 0 then
 		return `{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns`
 	else
 		return `{hue_name(hue)} lanterns cost {hue_price(hue)} sparks`
@@ -1139,12 +1139,12 @@ local function buy_why(e: string, hue: string)
 end
 local function may_light(owner: number, by: number, already: boolean)
 	if owner == by then
-		return {rivet_err, "Own"}
+		return {rivet_err, 0}
 	end
-	return if already then {rivet_err, "Already"} else nil
+	return if already then {rivet_err, 1} else nil
 end
-local function light_why(e: string)
-	if e == "Own" then
+local function light_why(e: number)
+	if e == 0 then
 		return "That one is yours: the others light it"
 	else
 		return "You lit that one already"
@@ -1163,7 +1163,7 @@ end
 	local reach: number = 18 + i * 37 % 42
 	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
 end
-local function pick_hue(player, hue: string)
+local function pick_hue(player, hue: number)
 	local keeper: {any} = Keeper.saves[player]
 	if keeper == nil then
 		return
@@ -1232,12 +1232,12 @@ local GREY: Color3 = Color3.fromRGB(86, 88, 104)
 local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
 local WATER: Color3 = Color3.fromRGB(28, 52, 92)
 local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
-local function hue_color(hue: string)
-	if hue == "Gold" then
+local function hue_color(hue: number)
+	if hue == 0 then
 		return Color3.fromRGB(255, 176, 64)
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return Color3.fromRGB(255, 110, 140)
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return Color3.fromRGB(90, 220, 150)
 	else
 		return Color3.fromRGB(110, 170, 255)
@@ -1455,7 +1455,7 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	rivet_heard(player, "release", "s", text)
 	release(player, text)
 end))
-@native function launch(owner, wish: string, hue: string, from: vector)
+@native function launch(owner, wish: string, hue: number, from: vector)
 	local region: string = regions[owner] or ""
 	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
 	local part = Instance.new("Part")

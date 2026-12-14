@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1205 16 1206 19 1207 20 1208 21 1209 22 1211 24 1212 22 1213 28 1214 29 1215 30 1216 31 1219 32 1229 33 1238 34 1240 35 1249 36 1252 37 1266 31 1267 41 1269 51 1270 52 1273 53 1276 54 1288 55 1290 56 1305 52 1306 61 1307 62 1310 61 1318 65 1319 66 1322 65 1330 69 1331 70 1334 69 1338 73 1339 74 1342 73 1349 77 1350 78 1353 77 1357 81 1358 82 1362 83 1364 84 1368 81 1372 129 1373 130 1375 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1206 16 1207 19 1208 20 1209 21 1210 22 1212 24 1213 22 1214 28 1215 29 1216 30 1217 31 1220 32 1230 33 1239 34 1241 35 1250 36 1253 37 1267 31 1268 41 1270 51 1271 52 1274 53 1277 54 1289 55 1291 56 1306 52 1307 61 1308 62 1311 61 1319 65 1320 66 1323 65 1331 69 1332 70 1335 69 1339 73 1340 74 1343 73 1350 77 1351 78 1354 77 1358 81 1359 82 1363 83 1365 84 1369 81 1373 129 1374 130 1376 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -675,7 +675,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -696,8 +698,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -746,7 +747,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -769,7 +770,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end

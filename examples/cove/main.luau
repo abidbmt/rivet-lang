@@ -6,7 +6,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1120 17 1121 18 1122 17 1123 21 1124 22 1125 23 1126 22 1127 24 1128 22 1129 25 1130 22 1131 26 1132 22 1133 27 1134 22 1135 21 1136 31 1137 32 1138 33 1139 32 1140 34 1141 32 1142 35 1143 32 1144 36 1145 32 1146 37 1147 32 1148 31 1149 42 1150 43 1151 44 1152 43 1153 45 1154 43 1155 46 1156 43 1157 47 1158 43 1159 48 1160 43 1161 42 1162 53 1163 54 1164 55 1165 56 1166 57 1167 58 1170 61 1171 58 1172 65 1173 66 1174 67 1175 66 1176 68 1177 66 1178 69 1179 66 1180 70 1181 66 1182 65 1183 74 1184 75 1185 76 1186 75 1187 77 1188 75 1189 78 1190 75 1191 79 1192 75 1193 74 1194 84 1195 85 1196 86 1197 87 1199 89 1202 87 1203 92 1204 93 1205 92 1206 153 1207 154 1208 155 1209 156 1210 157 1211 158 1212 159 1213 160 1214 161 1215 162 1216 163 1217 164 1218 166 1219 167 1220 168 1221 167 1222 169 1223 167 1224 170 1225 167 1226 171 1227 167 1228 172 1229 167 1230 166 1231 177 1232 180 1233 181 1237 182 1238 183 1239 184 1240 185 1243 186 1253 187 1263 188 1273 189 1275 190 1276 191 1277 192 1278 193 1279 194 1280 195 1281 196 1282 197 1283 189 1285 199 1296 185 1297 201 1298 202 1299 203 1301 204 1302 205 1303 206 1304 207 1305 208 1306 209 1307 210 1308 211 1309 203 1311 214 1312 215 1314 217 1315 218 1317 219 1318 220 1319 221 1320 222 1321 223 1322 224 1323 225 1324 226 1325 218 1327 229 1329 232 1330 233 1331 234 1332 235 1334 236 1335 237 1336 238 1337 239 1338 240 1339 241 1340 242 1341 243 1342 235 1343 245 1344 246 1346 247 1347 248 1348 249 1349 250 1350 251 1351 252 1352 253 1353 254 1354 246 1357 260 1358 261 1359 262 1369 263 1379 264 1380 265 1390 267 1397 268 1400 269 1411 268 1413 267 1415 297 1416 298 1419 299 1428 300 1438 298 1440 305 1441 306 1445 307 1446 308 1449 309 1452 310 1455 311 1456 312 1458 313 1461 318 1462 320 1466 321 1467 322 1468 323 1470 325 1471 326 1472 327 1473 328 1475 330 1478 331 1480 332 1482 319 1489 352 1490 353 1491 355 1492 356 1494 359 1495 360 1496 361 1497 362 1498 363 1500 365 1502 368 1503 369 1504 370 1507 374 1508 375 1509 374 1510 379 1511 380 1512 381 1513 382 1515 384 1516 382 1517 388 1518 389 1528 390 1529 391 1530 392 1532 394 1533 395 1534 396 1535 397 1536 398 1537 399 1538 400 1541 403 1543 404 1556 405 1557 406 1558 407 1559 408 1561 410 1563 412 1564 413 1565 414 1566 413 1567 417 1568 418 1570 421 1571 422 1572 423 1573 424 1574 425 1575 426 1576 427 1577 428 1578 429 1579 431 1586 432 1587 433 1588 434 1591 439 1592 440 1595 441 1603 442 1612 441 1613 444 1623 445 1635 440 1636 447 1640 448 1641 449 1642 450 1643 451 1644 452 1645 453 1646 454 1648 456 1649 457 1650 458 1653 512 1654 514 1655 515 1667 516 1669 518 1674 519 1681 520 1689 521 1697 519 1698 523 1699 524 1700 525 1701 526 1702 527 1703 528 1704 529 1705 530 1706 531 1707 523 1708 533 1715 518 1716 535 1717 536 1720 541 1721 542 1722 543 1726 544 1730 545 1731 546 1734 550 1735 551 1737 555 1738 556 1739 557 1740 558 1741 559 1742 560 1746 561 1750 562 1751 567 1752 568 1753 569 1759 738 1760 739 1761 740 1762 0", {"rules.rivet", 0, "look.rivet", 150, "beach.rivet", 174, "comber.rivet", 272, "treasure.rivet", 333, "detector.rivet", 498, "screen.rivet", 622, "main.rivet", 733}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1119 17 1120 18 1121 17 1122 21 1123 22 1124 23 1125 22 1126 24 1127 22 1128 25 1129 22 1130 26 1131 22 1132 27 1133 22 1134 21 1135 31 1136 32 1137 33 1138 32 1139 34 1140 32 1141 35 1142 32 1143 36 1144 32 1145 37 1146 32 1147 31 1148 42 1149 43 1150 44 1151 43 1152 45 1153 43 1154 46 1155 43 1156 47 1157 43 1158 48 1159 43 1160 42 1161 53 1162 54 1163 55 1164 56 1165 57 1166 58 1169 61 1170 58 1171 65 1172 66 1173 67 1174 66 1175 68 1176 66 1177 69 1178 66 1179 70 1180 66 1181 65 1182 74 1183 75 1184 76 1185 75 1186 77 1187 75 1188 78 1189 75 1190 79 1191 75 1192 74 1193 84 1194 85 1195 86 1196 87 1198 89 1201 87 1202 92 1203 93 1204 92 1205 153 1206 154 1207 155 1208 156 1209 157 1210 158 1211 159 1212 160 1213 161 1214 162 1215 163 1216 164 1217 166 1218 167 1219 168 1220 167 1221 169 1222 167 1223 170 1224 167 1225 171 1226 167 1227 172 1228 167 1229 166 1230 177 1231 180 1232 181 1236 182 1237 183 1238 184 1239 185 1242 186 1252 187 1262 188 1272 189 1274 190 1275 191 1276 192 1277 193 1278 194 1279 195 1280 196 1281 197 1282 189 1284 199 1295 185 1296 201 1297 202 1298 203 1300 204 1301 205 1302 206 1303 207 1304 208 1305 209 1306 210 1307 211 1308 203 1310 214 1311 215 1313 217 1314 218 1316 219 1317 220 1318 221 1319 222 1320 223 1321 224 1322 225 1323 226 1324 218 1326 229 1328 232 1329 233 1330 234 1331 235 1333 236 1334 237 1335 238 1336 239 1337 240 1338 241 1339 242 1340 243 1341 235 1342 245 1343 246 1345 247 1346 248 1347 249 1348 250 1349 251 1350 252 1351 253 1352 254 1353 246 1356 260 1357 261 1358 262 1368 263 1378 264 1379 265 1389 267 1396 268 1399 269 1410 268 1412 267 1414 297 1415 298 1418 299 1427 300 1437 298 1439 305 1440 306 1444 307 1445 308 1448 309 1451 310 1454 311 1455 312 1457 313 1460 318 1461 320 1465 321 1466 322 1467 323 1469 325 1470 326 1471 327 1472 328 1474 330 1477 331 1479 332 1481 319 1488 352 1489 353 1490 355 1491 356 1493 359 1494 360 1495 361 1496 362 1497 363 1499 365 1501 368 1502 369 1503 370 1506 374 1507 375 1508 374 1509 379 1510 380 1511 381 1512 382 1514 384 1515 382 1516 388 1517 389 1527 390 1528 391 1529 392 1531 394 1532 395 1533 396 1534 397 1535 398 1536 399 1537 400 1540 403 1542 404 1555 405 1556 406 1557 407 1558 408 1560 410 1562 412 1563 413 1564 414 1565 413 1566 417 1567 418 1569 421 1570 422 1571 423 1572 424 1573 425 1574 426 1575 427 1576 428 1577 429 1578 431 1585 432 1586 433 1587 434 1590 439 1591 440 1594 441 1602 442 1611 441 1612 444 1622 445 1634 440 1635 447 1639 448 1640 449 1641 450 1642 451 1643 452 1644 453 1645 454 1647 456 1648 457 1649 458 1652 512 1653 514 1654 515 1666 516 1668 518 1673 519 1680 520 1688 521 1696 519 1697 523 1698 524 1699 525 1700 526 1701 527 1702 528 1703 529 1704 530 1705 531 1706 523 1707 533 1714 518 1715 535 1716 536 1719 541 1720 542 1721 543 1725 544 1729 545 1730 546 1733 550 1734 551 1736 555 1737 556 1738 557 1739 558 1740 559 1741 560 1745 561 1749 562 1750 567 1751 568 1752 569 1758 738 1759 739 1760 740 1761 0", {"rules.rivet", 0, "look.rivet", 150, "beach.rivet", 174, "comber.rivet", 272, "treasure.rivet", 333, "detector.rivet", 498, "screen.rivet", 622, "main.rivet", 733}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -539,14 +539,12 @@ do
 		end
 		return nil, at
 	end
-	local cases_Find = {BottleCap = 0, OldCoin = 1, SilverRing = 2, Doubloon = 3, Crown = 4}
-	local names_Find = {"BottleCap", "OldCoin", "SilverRing", "Doubloon", "Crown"}
 	function rivet_pack.unearthed(a1, a2)
 		local out, at = buffer.create(1), 0
 		local x, xn = {}, 0
 		xn += 1
 		x[xn] = a1
-		buffer.writeu8(out, at, cases_Find[a2])
+		buffer.writeu8(out, at, a2)
 		return out, x
 	end
 	function rivet_pack.beep(a1)
@@ -587,7 +585,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -608,8 +608,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -658,7 +657,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -681,7 +680,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1114,46 +1113,46 @@ end, {
 	{"coins", "int", nil},
 	{"found", "int", nil},
 	{"level", "int", nil},
-	{"finds", {key = {cases = {BottleCap = true, OldCoin = true, SilverRing = true, Doubloon = true, Crown = true}}, map = "int"}, nil},
+	{"finds", {key = {cases = {"BottleCap", "OldCoin", "SilverRing", "Doubloon", "Crown"}}, map = "int"}, nil},
 }, rivet_dirty)
 local palm, stand, puff, raise
 local function finds()
-	return {"BottleCap", "OldCoin", "SilverRing", "Doubloon", "Crown"}
+	return {0, 1, 2, 3, 4}
 end
-local function find_name(find: string)
-	if find == "BottleCap" then
+local function find_name(find: number)
+	if find == 0 then
 		return "Bottle cap"
-	elseif find == "OldCoin" then
+	elseif find == 1 then
 		return "Old coin"
-	elseif find == "SilverRing" then
+	elseif find == 2 then
 		return "Silver ring"
-	elseif find == "Doubloon" then
+	elseif find == 3 then
 		return "Gold doubloon"
 	else
 		return "Pirate crown"
 	end
 end
-local function worth(find: string)
-	if find == "BottleCap" then
+local function worth(find: number)
+	if find == 0 then
 		return 1
-	elseif find == "OldCoin" then
+	elseif find == 1 then
 		return 5
-	elseif find == "SilverRing" then
+	elseif find == 2 then
 		return 15
-	elseif find == "Doubloon" then
+	elseif find == 3 then
 		return 40
 	else
 		return 120
 	end
 end
-@native local function weight(find: string)
-	if find == "BottleCap" then
+@native local function weight(find: number)
+	if find == 0 then
 		return 40
-	elseif find == "OldCoin" then
+	elseif find == 1 then
 		return 30
-	elseif find == "SilverRing" then
+	elseif find == 2 then
 		return 18
-	elseif find == "Doubloon" then
+	elseif find == 3 then
 		return 9
 	else
 		return 3
@@ -1161,13 +1160,13 @@ end
 end
 @native local function pick(roll: number)
 	local left: number = roll
-	for _, find: string in finds() do
+	for _, find: number in finds() do
 		left = left - weight(find)
 		if left <= 0 then
 			return find
 		end
 	end
-	return "BottleCap"
+	return 0
 end
 @native local function range(level: number)
 	if level == 1 then
@@ -1215,14 +1214,14 @@ local LIGHT: Color3 = Color3.fromRGB(240, 236, 224)
 local GOLD: Color3 = Color3.fromRGB(250, 210, 100)
 local FAR: Color3 = Color3.fromRGB(120, 200, 255)
 local NEAR: Color3 = Color3.fromRGB(255, 90, 60)
-local function find_color(find: string)
-	if find == "BottleCap" then
+local function find_color(find: number)
+	if find == 0 then
 		return Color3.fromRGB(200, 60, 60)
-	elseif find == "OldCoin" then
+	elseif find == 1 then
 		return Color3.fromRGB(170, 120, 70)
-	elseif find == "SilverRing" then
+	elseif find == 2 then
 		return Color3.fromRGB(210, 220, 230)
-	elseif find == "Doubloon" then
+	elseif find == 3 then
 		return GOLD
 	else
 		return Color3.fromRGB(255, 120, 230)
@@ -1437,7 +1436,7 @@ Comber.loaded:Connect(rivet_thread("`on` at comber.rivet:25", function(player, c
 	end
 	folder.Parent = player
 end, true))
-local function keep(player, find: string)
+local function keep(player, find: number)
 	local comber: {any} = Comber.saves[player]
 	if comber == nil then
 		return
@@ -1488,7 +1487,7 @@ remote_upgrade.OnServerEvent:Connect(rivet_thread("remote `upgrade`", function(p
 end, true))
 local buried: {any} = {}
 local last_dig: {any} = {}
-local function bury(at: vector, find: string)
+local function bury(at: vector, find: number)
 	table.insert(buried, {at = at, find = find})
 end
 @native local function bury_somewhere()
@@ -1588,7 +1587,7 @@ function puff(at: vector)
 		dust:Destroy()
 	end, true))
 end
-function raise(at: vector, find: string)
+function raise(at: vector, find: number)
 	local model = Instance.new("Model")
 	model.Name = "Chest"
 	do
@@ -1714,7 +1713,7 @@ local function make_detector(player, pack)
 	end
 	tool.Parent = pack
 	rivet_until(tool.Activated:Connect(rivet_thread("`on` at detector.rivet:37", function()
-		local _: string? = dig(player)
+		local _: number? = dig(player)
 	end, true)), tool)
 end
 Players.PlayerAdded:Connect(rivet_thread("`on` at detector.rivet:43", function(player)

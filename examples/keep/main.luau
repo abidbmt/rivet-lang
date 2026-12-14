@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1160 1 1161 2 1162 3 1163 4 1164 5 1165 6 1166 7 1167 8 1168 9 1169 12 1170 13 1171 12 1172 23 1173 24 1174 25 1175 26 1176 27 1177 28 1178 29 1179 30 1180 31 1181 32 1182 33 1183 34 1184 36 1185 37 1188 49 1189 50 1190 49 1191 53 1192 54 1193 55 1194 54 1195 56 1196 54 1197 57 1198 54 1199 53 1200 61 1201 62 1202 63 1203 62 1204 64 1205 62 1206 65 1207 62 1208 61 1209 69 1210 70 1211 69 1212 73 1213 74 1214 73 1215 77 1216 78 1217 77 1218 81 1219 82 1220 81 1221 86 1222 87 1224 88 1225 87 1226 89 1227 87 1228 90 1229 87 1230 92 1231 93 1233 95 1234 93 1235 106 1236 107 1237 106 1238 124 1239 126 1243 127 1244 128 1245 129 1247 130 1248 131 1250 133 1252 134 1254 135 1256 125 1267 138 1268 139 1271 140 1280 141 1290 139 1292 154 1293 155 1294 156 1295 155 1296 157 1297 155 1298 158 1299 155 1300 159 1301 155 1302 154 1303 164 1304 165 1305 166 1306 165 1307 167 1308 165 1309 168 1310 165 1311 169 1312 165 1313 164 1314 173 1315 174 1316 175 1317 174 1318 176 1319 174 1320 177 1321 174 1322 178 1323 174 1324 173 1325 182 1326 183 1327 184 1328 183 1329 185 1330 183 1331 186 1332 183 1333 187 1334 183 1335 182 1336 191 1337 192 1338 193 1339 192 1340 194 1341 192 1342 195 1343 192 1344 196 1345 192 1346 191 1347 200 1348 201 1349 202 1350 201 1351 203 1352 201 1353 204 1354 201 1355 205 1356 201 1357 200 1358 209 1359 210 1360 211 1361 210 1362 212 1363 210 1364 213 1365 210 1366 214 1367 210 1368 209 1369 220 1370 242 1371 243 1372 244 1373 246 1374 247 1375 248 1376 249 1377 250 1378 251 1379 252 1380 253 1381 254 1382 255 1383 256 1384 258 1385 259 1398 249 1399 261 1401 264 1402 265 1404 266 1406 268 1408 269 1409 270 1411 272 1412 273 1416 274 1417 275 1419 276 1421 277 1423 278 1424 279 1426 281 1429 285 1430 286 1431 287 1433 289 1435 293 1436 294 1437 295 1438 296 1439 297 1441 299 1443 300 1444 301 1445 302 1447 303 1449 305 1450 306 1452 307 1453 308 1458 312 1459 313 1460 314 1463 317 1477 333 1478 335 1479 336 1481 339 1482 340 1484 341 1486 343 1487 344 1488 345 1489 344 1490 349 1491 350 1495 351 1496 350 1497 355 1498 356 1499 357 1500 358 1501 359 1502 360 1503 361 1504 362 1505 363 1506 364 1507 365 1508 367 1509 368 1512 382 1513 384 1517 385 1521 386 1522 387 1523 388 1524 389 1526 391 1527 392 1528 393 1529 394 1530 395 1531 396 1532 397 1535 400 1539 401 1540 402 1542 403 1544 405 1545 406 1546 407 1548 383 1558 411 1559 413 1563 414 1567 415 1568 416 1569 417 1570 418 1572 420 1573 421 1574 422 1575 423 1576 424 1577 425 1578 426 1582 412 1589 476 1590 477 1591 478 1592 480 1593 481 1594 480 1595 484 1596 485 1597 484 1598 489 1599 490 1600 491 1601 492 1603 494 1604 495 1605 496 1608 499 1609 500 1610 501 1613 504 1614 505 1616 507 1617 505 1618 510 1619 511 1620 512 1621 513 1623 515 1625 519 1626 520 1627 521 1628 522 1629 523 1631 525 1633 526 1634 527 1635 528 1636 529 1640 530 1643 531 1646 534 1647 535 1649 537 1650 535 1651 540 1652 541 1653 542 1654 543 1658 544 1659 545 1663 547 1664 548 1667 549 1669 550 1671 552 1674 555 1676 558 1677 559 1679 560 1680 561 1681 562 1682 563 1683 564 1684 565 1685 566 1686 567 1687 568 1688 569 1691 572 1692 573 1694 575 1695 576 1697 578 1698 579 1699 580 1702 583 1703 584 1704 585 1705 586 1707 589 1708 590 1709 591 1710 592 1711 593 1712 594 1714 596 1715 597 1716 598 1719 603 1720 605 1721 606 1722 607 1723 608 1724 609 1725 610 1726 611 1730 616 1731 617 1733 836 1734 837 1735 836 1736 841 1738 842 1739 843 1740 844 1741 845 1742 846 1743 847 1744 848 1745 841 1746 850 1747 851 1748 852 1749 853 1750 854 1751 855 1755 856 1756 857 1760 858 1761 860 1762 861 1772 862 1777 863 1779 864 1783 865 1784 866 1785 867 1786 868 1787 869 1788 870 1789 863 1792 862 1794 850 1795 874 1797 875 1798 876 1799 877 1800 878 1801 879 1802 880 1803 881 1804 874 1805 883 1807 884 1808 885 1809 886 1810 887 1811 883 1812 889 1813 890 1814 891 1815 892 1817 893 1818 894 1819 895 1820 896 1821 897 1822 898 1823 899 1824 892 1827 904 1828 905 1830 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 429, "screen.rivet", 618, "main.rivet", 831}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1158 1 1159 2 1160 3 1161 4 1162 5 1163 6 1164 7 1165 8 1166 9 1167 12 1168 13 1169 12 1170 23 1171 24 1172 25 1173 26 1174 27 1175 28 1176 29 1177 30 1178 31 1179 32 1180 33 1181 34 1182 36 1183 37 1186 49 1187 50 1188 49 1189 53 1190 54 1191 55 1192 54 1193 56 1194 54 1195 57 1196 54 1197 53 1198 61 1199 62 1200 63 1201 62 1202 64 1203 62 1204 65 1205 62 1206 61 1207 69 1208 70 1209 69 1210 73 1211 74 1212 73 1213 77 1214 78 1215 77 1216 81 1217 82 1218 81 1219 86 1220 87 1222 88 1223 87 1224 89 1225 87 1226 90 1227 87 1228 92 1229 93 1231 95 1232 93 1233 106 1234 107 1235 106 1236 124 1237 126 1241 127 1242 128 1243 129 1245 130 1246 131 1248 133 1250 134 1252 135 1254 125 1265 138 1266 139 1269 140 1278 141 1288 139 1290 154 1291 155 1292 156 1293 155 1294 157 1295 155 1296 158 1297 155 1298 159 1299 155 1300 154 1301 164 1302 165 1303 166 1304 165 1305 167 1306 165 1307 168 1308 165 1309 169 1310 165 1311 164 1312 173 1313 174 1314 175 1315 174 1316 176 1317 174 1318 177 1319 174 1320 178 1321 174 1322 173 1323 182 1324 183 1325 184 1326 183 1327 185 1328 183 1329 186 1330 183 1331 187 1332 183 1333 182 1334 191 1335 192 1336 193 1337 192 1338 194 1339 192 1340 195 1341 192 1342 196 1343 192 1344 191 1345 200 1346 201 1347 202 1348 201 1349 203 1350 201 1351 204 1352 201 1353 205 1354 201 1355 200 1356 209 1357 210 1358 211 1359 210 1360 212 1361 210 1362 213 1363 210 1364 214 1365 210 1366 209 1367 220 1368 242 1369 243 1370 244 1371 246 1372 247 1373 248 1374 249 1375 250 1376 251 1377 252 1378 253 1379 254 1380 255 1381 256 1382 258 1383 259 1396 249 1397 261 1399 264 1400 265 1402 266 1404 268 1406 269 1407 270 1409 272 1410 273 1414 274 1415 275 1417 276 1419 277 1421 278 1422 279 1424 281 1427 285 1428 286 1429 287 1431 289 1433 293 1434 294 1435 295 1436 296 1437 297 1439 299 1441 300 1442 301 1443 302 1445 303 1447 305 1448 306 1450 307 1451 308 1456 312 1457 313 1458 314 1461 317 1475 333 1476 335 1477 336 1479 339 1480 340 1482 341 1484 343 1485 344 1486 345 1487 344 1488 349 1489 350 1493 351 1494 350 1495 355 1496 356 1497 357 1498 358 1499 359 1500 360 1501 361 1502 362 1503 363 1504 364 1505 365 1506 367 1507 368 1510 382 1511 384 1515 385 1519 386 1520 387 1521 388 1522 389 1524 391 1525 392 1526 393 1527 394 1528 395 1529 396 1530 397 1533 400 1537 401 1538 402 1540 403 1542 405 1543 406 1544 407 1546 383 1556 411 1557 413 1561 414 1565 415 1566 416 1567 417 1568 418 1570 420 1571 421 1572 422 1573 423 1574 424 1575 425 1576 426 1580 412 1587 476 1588 477 1589 478 1590 480 1591 481 1592 480 1593 484 1594 485 1595 484 1596 489 1597 490 1598 491 1599 492 1601 494 1602 495 1603 496 1606 499 1607 500 1608 501 1611 504 1612 505 1614 507 1615 505 1616 510 1617 511 1618 512 1619 513 1621 515 1623 519 1624 520 1625 521 1626 522 1627 523 1629 525 1631 526 1632 527 1633 528 1634 529 1638 530 1641 531 1644 534 1645 535 1647 537 1648 535 1649 540 1650 541 1651 542 1652 543 1656 544 1657 545 1661 547 1662 548 1665 549 1667 550 1669 552 1672 555 1674 558 1675 559 1677 560 1678 561 1679 562 1680 563 1681 564 1682 565 1683 566 1684 567 1685 568 1686 569 1689 572 1690 573 1692 575 1693 576 1695 578 1696 579 1697 580 1700 583 1701 584 1702 585 1703 586 1705 589 1706 590 1707 591 1708 592 1709 593 1710 594 1712 596 1713 597 1714 598 1717 603 1718 605 1719 606 1720 607 1721 608 1722 609 1723 610 1724 611 1728 616 1729 617 1731 836 1732 837 1733 836 1734 841 1736 842 1737 843 1738 844 1739 845 1740 846 1741 847 1742 848 1743 841 1744 850 1745 851 1746 852 1747 853 1748 854 1749 855 1753 856 1754 857 1758 858 1759 860 1760 861 1770 862 1775 863 1777 864 1781 865 1782 866 1783 867 1784 868 1785 869 1786 870 1787 863 1790 862 1792 850 1793 874 1795 875 1796 876 1797 877 1798 878 1799 879 1800 880 1801 881 1802 874 1803 883 1805 884 1806 885 1807 886 1808 887 1809 883 1810 889 1811 890 1812 891 1813 892 1815 893 1816 894 1817 895 1818 896 1819 897 1820 898 1821 899 1822 892 1825 904 1826 905 1828 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 429, "screen.rivet", 618, "main.rivet", 831}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -546,9 +546,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Power = {"Bolt", "Nova", "Haste"}
-	local cases_Stage = {Waiting = 0, Starting = 1, Fighting = 2, Resting = 3, Won = 4, Lost = 5}
-	local names_Stage = {"Waiting", "Starting", "Fighting", "Resting", "Won", "Lost"}
 	function rivet_unpack.buy(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -557,15 +554,15 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Power[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 2 then
 			return false
 		end
 		return true, a1
 	end
 	function rivet_pack.show_round(a1)
 		local at = 2
-		buffer.writeu8(out, at, cases_Stage[a1.stage])
+		buffer.writeu8(out, at, a1.stage)
 		buffer.writeu8(out, at + 1, a1.wave)
 		at += 2
 		at = int(at, a1.heart)
@@ -626,7 +623,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -647,8 +646,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -697,7 +695,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -720,7 +718,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1151,7 +1149,7 @@ local Hero = rivet_saved("Hero", function()
 	return {coins = 0, levels = {}, best_wave = 0, wins = 0, kills = 0}
 end, {
 	{"coins", "int", nil},
-	{"levels", {key = {cases = {Bolt = true, Nova = true, Haste = true}}, map = "int"}, nil},
+	{"levels", {key = {cases = {"Bolt", "Nova", "Haste"}}, map = "int"}, nil},
 	{"best_wave", "int", nil},
 	{"wins", "int", nil},
 	{"kills", "int", nil},
@@ -1186,21 +1184,21 @@ local function flash(at: vector, color_: Color3, size_: number)
 	end, true))
 end
 local function powers()
-	return {"Bolt", "Nova", "Haste"}
+	return {0, 1, 2}
 end
-local function power_name(power: string)
-	if power == "Bolt" then
+local function power_name(power: number)
+	if power == 0 then
 		return "Bolt"
-	elseif power == "Nova" then
+	elseif power == 1 then
 		return "Nova"
 	else
 		return "Haste"
 	end
 end
-local function power_says(power: string, level_: number)
-	if power == "Bolt" then
+local function power_says(power: number, level_: number)
+	if power == 0 then
 		return `{bolt_damage(level_)} damage a click`
-	elseif power == "Nova" then
+	elseif power == 1 then
 		return `{nova_radius(level_)} studs around you, Q`
 	else
 		return `bolt every {bolt_wait(level_)} s`
@@ -1218,11 +1216,11 @@ end
 function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
-@native local function price(power: string, level_: number)
+@native local function price(power: number, level_: number)
 	local p: number
-	if power == "Bolt" then
+	if power == 0 then
 		p = 20
-	elseif power == "Nova" then
+	elseif power == 1 then
 		p = 30
 	else
 		p = 25
@@ -1232,10 +1230,10 @@ end
 	end
 	return p
 end
-@native local function level(hero: {any}, power: string)
+@native local function level(hero: {any}, power: number)
 	return hero.levels[power] or 1
 end
-local function buy(player, power: string)
+local function buy(player, power: number)
 	local hero: {any} = Hero.saves[player]
 	if hero == nil then
 		return
@@ -1289,78 +1287,78 @@ Hero.loaded:Connect(rivet_thread("`on` at hero.rivet:99", function(player, hero:
 	end
 	folder.Parent = player
 end, true))
-local function kind_name(kind: string)
-	if kind == "Grunt" then
+local function kind_name(kind: number)
+	if kind == 0 then
 		return "Grunt"
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return "Runner"
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return "Brute"
 	else
 		return "Boss"
 	end
 end
-local function speed(kind: string)
-	if kind == "Grunt" then
+local function speed(kind: number)
+	if kind == 0 then
 		return 7
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return 13
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return 4.5
 	else
 		return 3
 	end
 end
-local function toughness(kind: string)
-	if kind == "Grunt" then
+local function toughness(kind: number)
+	if kind == 0 then
 		return 30
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return 18
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return 120
 	else
 		return 900
 	end
 end
-local function reward(kind: string)
-	if kind == "Grunt" then
+local function reward(kind: number)
+	if kind == 0 then
 		return 3
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return 4
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return 10
 	else
 		return 60
 	end
 end
-local function bite(kind: string)
-	if kind == "Grunt" then
+local function bite(kind: number)
+	if kind == 0 then
 		return 4
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return 3
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return 12
 	else
 		return 40
 	end
 end
-local function size(kind: string)
-	if kind == "Grunt" then
+local function size(kind: number)
+	if kind == 0 then
 		return Vector3.new(3, 4, 3)
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return Vector3.new(2, 3, 2)
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return Vector3.new(5, 6, 5)
 	else
 		return Vector3.new(9, 11, 9)
 	end
 end
-local function color(kind: string)
-	if kind == "Grunt" then
+local function color(kind: number)
+	if kind == 0 then
 		return Color3.fromRGB(110, 160, 70)
-	elseif kind == "Runner" then
+	elseif kind == 1 then
 		return Color3.fromRGB(220, 200, 60)
-	elseif kind == "Brute" then
+	elseif kind == 2 then
 		return Color3.fromRGB(150, 70, 60)
 	else
 		return Color3.fromRGB(110, 40, 140)
@@ -1370,7 +1368,7 @@ local GATES: {any} = {Vector3.new(0, 0, -76), Vector3.new(76, 0, 0), Vector3.new
 local monsters: {any} = {}
 local heart: number = 400
 local scores: {any} = {}
-@native local function spawn_monster(kind: string, gate: number)
+@native local function spawn_monster(kind: number, gate: number)
 	local tall: number = size(kind).Y
 	local at: vector = (GATES[gate] or rivet_past_end(GATES, gate)) + Vector3.new(math.random(-8, 8), tall / 2, math.random(-8, 8))
 	local part = Instance.new("Part")
@@ -1541,9 +1539,9 @@ end
 	if vector.magnitude(monster_position__ - hand) > 90 then
 		return
 	end
-	r.bolt = now + bolt_wait(level(hero, "Haste"))
+	r.bolt = now + bolt_wait(level(hero, 2))
 	beam(hand, monster_position__)
-	hurt(monster, bolt_damage(level(hero, "Bolt")), player)
+	hurt(monster, bolt_damage(level(hero, 0)), player)
 end
 remote_bolt.OnServerEvent:Connect(rivet_thread("remote `bolt`", function(player, at)
 	if not remote_bolt_limit(player) then
@@ -1571,11 +1569,11 @@ end, true))
 	end
 	r.nova = now + 6
 	remote_nova_cooled:FireClient(player, 6)
-	local radius: number = nova_radius(level(hero, "Nova"))
+	local radius: number = nova_radius(level(hero, 1))
 	flash(root.Position, EMBER, radius * 2)
 	for _, monster: {any} in monsters do
 		if vector.magnitude(monster.position - root.Position) <= radius then
-			hurt(monster, nova_damage(level(hero, "Nova")), player)
+			hurt(monster, nova_damage(level(hero, 1)), player)
 		end
 	end
 end
@@ -1586,7 +1584,7 @@ remote_nova.OnServerEvent:Connect(rivet_thread("remote `nova`", function(player)
 	rivet_heard(player, "nova", "")
 	nova(player)
 end, true))
-local stage: string = "Waiting"
+local stage: number = 0
 local wave: number = 0
 local seconds: number = 0
 local function now_view()
@@ -1598,20 +1596,20 @@ end
 @native local function wave_kinds(wave: number)
 	local kinds: {any} = {}
 	for _ = 1, 4 + wave * 2 do
-		table.insert(kinds, "Grunt")
+		table.insert(kinds, 0)
 	end
 	if wave >= 3 then
 		for _ = 1, wave do
-			table.insert(kinds, "Runner")
+			table.insert(kinds, 1)
 		end
 	end
 	if wave >= 5 then
 		for _ = 1, wave // 2 do
-			table.insert(kinds, "Brute")
+			table.insert(kinds, 2)
 		end
 	end
 	if wave % 5 == 0 then
-		table.insert(kinds, "Boss")
+		table.insert(kinds, 3)
 	end
 	return kinds
 end
@@ -1649,7 +1647,7 @@ end
 	return all
 end
 @native local function finish(won: boolean)
-	stage = if won then "Won" else "Lost"
+	stage = if won then 4 else 5
 	for _, player in Players:GetPlayers() do
 		local hero: {any} = Hero.saves[player]
 		if hero == nil then
@@ -1679,7 +1677,7 @@ end
 	scores = {}
 	for w = 1, 10 do
 		wave = w
-		stage = "Fighting"
+		stage = 2
 		local kinds: {any} = wave_kinds(w)
 		for i = 1, #kinds do
 			spawn_monster(kinds[i] or rivet_past_end(kinds, i), (i - 1) % 4 + 1)
@@ -1695,7 +1693,7 @@ end
 			break
 		end
 		if w < 10 then
-			stage = "Resting"
+			stage = 3
 			count_down(8)
 		end
 	end
@@ -1706,17 +1704,17 @@ end
 end
 @native local function run_rounds()
 	while true do
-		stage = "Waiting"
+		stage = 0
 		wave = 0
 		while #Players:GetPlayers() == 0 do
 			task.wait(1)
 		end
-		stage = "Starting"
+		stage = 1
 		count_down(15)
 		play_round()
 	end
 end
-local sent: {any} = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
+local sent: {any} = {stage = 0, wave = 0, heart = 0, left = 0, seconds = 0}
 task.spawn(rivet_thread("`spawn` at round.rivet:176", @native function()
 	while true do
 		task.wait(0.25)

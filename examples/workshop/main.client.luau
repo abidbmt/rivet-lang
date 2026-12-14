@@ -482,7 +482,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Helper = {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 	@native function rivet_unpack.show_board(b, x)
 		local len, at = buffer.len(b), 0
 		local n1
@@ -505,7 +504,7 @@ do
 	end
 	function rivet_pack.hire(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Apprentice" then 0 elseif a1 == "Waterwheel" then 1 elseif a1 == "Furnace" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -541,7 +540,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -562,8 +563,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -612,7 +612,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -635,7 +635,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -715,46 +715,46 @@ end, {
 	{"gears", "int", nil},
 	{"made", "int", nil},
 	{"hammer", "int", nil},
-	{"helpers", {key = {cases = {Apprentice = true, Waterwheel = true, Furnace = true, Engine = true}}, map = "int"}, nil},
+	{"helpers", {key = {cases = {"Apprentice", "Waterwheel", "Furnace", "Engine"}}, map = "int"}, nil},
 	{"seen", "int", nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9])
 local function helpers()
-	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
+	return {0, 1, 2, 3}
 end
-local function helper_name(helper: string)
-	if helper == "Apprentice" then
+local function helper_name(helper: number)
+	if helper == 0 then
 		return "Apprentice"
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return "Waterwheel"
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return "Furnace"
 	else
 		return "Steam engine"
 	end
 end
-@native local function gives(helper: string)
-	if helper == "Apprentice" then
+@native local function gives(helper: number)
+	if helper == 0 then
 		return 1
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return 6
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return 35
 	else
 		return 180
 	end
 end
-local function first_price(helper: string)
-	if helper == "Apprentice" then
+local function first_price(helper: number)
+	if helper == 0 then
 		return 15
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return 120
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return 1000
 	else
 		return 7500
 	end
 end
-@native local function price(helper: string, owned: number)
+@native local function price(helper: number, owned: number)
 	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
@@ -771,7 +771,7 @@ end
 @native local function rate(workshop: {any})
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
-	for _, helper: string in helpers() do
+	for _, helper: number in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
@@ -785,7 +785,7 @@ local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
 local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
 local GREY: Color3 = Color3.fromRGB(90, 90, 96)
 local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
-local tab: string = "Shop"
+local tab: number = 0
 local board: {any} = {}
 local note: string = ""
 local notes: number = 0
@@ -809,10 +809,10 @@ local function tell(text: string)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local function have(helper: string)
+local function have(helper: number)
 	return Workshop.record.helpers[helper] or 0
 end
-local function cost(helper: string)
+local function cost(helper: number)
 	return price(helper, have(helper))
 end
 local function pay_color(cost_: number)
@@ -821,7 +821,7 @@ end
 local function tab_color(chosen: boolean)
 	return if chosen then BRASS else GREY
 end
-local function shop_row(helper: string)
+local function shop_row(helper: number)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -1015,7 +1015,7 @@ do
 				shop_tab.Text = "Shop"
 				shop_tab.Size = UDim2.new(0.5, -4, 0, 36)
 				local function _22()
-					return tab_color(tab == "Shop")
+					return tab_color(tab == 0)
 				end
 				rivet_follow(shop_tab, "BackgroundColor3", _22, rivet_shows[1])
 				shop_tab.TextColor3 = LIGHT
@@ -1030,7 +1030,7 @@ do
 				end
 				shop_tab.Parent = frame____
 				shop_tab.Activated:Connect(rivet_thread("`on` at main.rivet:403", function()
-					tab = "Shop"
+					tab = 0
 					rivet_show(rivet_shows[1])
 				end, true))
 				local board_tab = Instance.new("TextButton")
@@ -1038,7 +1038,7 @@ do
 				board_tab.Position = UDim2.new(0.5, 4, 0, 0)
 				board_tab.Size = UDim2.new(0.5, -4, 0, 36)
 				local function _24()
-					return tab_color(tab == "Board")
+					return tab_color(tab == 1)
 				end
 				rivet_follow(board_tab, "BackgroundColor3", _24, rivet_shows[1])
 				board_tab.TextColor3 = LIGHT
@@ -1053,12 +1053,12 @@ do
 				end
 				board_tab.Parent = frame____
 				board_tab.Activated:Connect(rivet_thread("`on` at main.rivet:417", function()
-					tab = "Board"
+					tab = 1
 					rivet_show(rivet_shows[1])
 				end, true))
 				local frame_____ = Instance.new("Frame")
 				local function _26()
-					return tab == "Shop"
+					return tab == 0
 				end
 				rivet_follow(frame_____, "Visible", _26, rivet_shows[1])
 				frame_____.Position = UDim2.new(0, 0, 0, 44)
@@ -1072,7 +1072,7 @@ do
 						_27.Parent = frame_____
 					end
 					do
-						for _, helper: string in helpers() do
+						for _, helper: number in helpers() do
 							shop_row(helper).Parent = frame_____
 						end
 					end
@@ -1105,7 +1105,7 @@ do
 				frame_____.Parent = frame____
 				local frame______ = Instance.new("Frame")
 				local function _31()
-					return tab == "Board"
+					return tab == 1
 				end
 				rivet_follow(frame______, "Visible", _31, rivet_shows[1])
 				frame______.Position = UDim2.new(0, 0, 0, 44)

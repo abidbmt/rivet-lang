@@ -3,8 +3,8 @@
 --!optimize 2
 -- Written by Rivet from enums.rivet at -O1. Edit the Rivet file, not this one.
 local Goal_Walking = table.freeze({"Walking"})
-local function price(kind: string)
-	if kind == "Turret" then
+local function price(kind: number)
+	if kind == 0 then
 		return 20
 	else
 		return 5
@@ -25,10 +25,10 @@ local function describe(goal: {any})
 		return `stunned until {ends}`
 	end
 end
-print(price("Turret") + price("Wall"))
-local kind: string = "Wall"
-print(kind == "Wall")
-print(kind ~= "Wall")
+print(price(0) + price(1))
+local kind: number = 1
+print(kind == 1)
+print(kind ~= 1)
 local enemy: {any} = {name = "Grub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false}
 print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
 print(enemy.goal == "Walking")

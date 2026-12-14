@@ -474,10 +474,9 @@ do
 		end
 		return nil, at
 	end
-	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
 	function rivet_pack.pick_hue(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Gold" then 0 elseif a1 == "Rose" then 1 elseif a1 == "Jade" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -513,7 +512,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -534,8 +535,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -584,7 +584,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -607,7 +607,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -682,40 +682,40 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 	return mine
 end
 local Keeper = rivet_mine("Keeper", function()
-	return {sparks = 20, hues = {["Gold"] = true}, hue = "Gold", released = 0, lit = 0}
+	return {sparks = 20, hues = {[0] = true}, hue = 0, released = 0, lit = 0}
 end, {
 	{"sparks", "int", nil},
-	{"hues", {key = {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, map = "bool"}, nil},
-	{"hue", {cases = {Gold = true, Rose = true, Jade = true, Sky = true}}, nil},
+	{"hues", {key = {cases = {"Gold", "Rose", "Jade", "Sky"}}, map = "bool"}, nil},
+	{"hue", {cases = {"Gold", "Rose", "Jade", "Sky"}}, nil},
 	{"released", "int", nil},
 	{"lit", "int", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
-local function hue_name(hue: string)
-	if hue == "Gold" then
+local function hue_name(hue: number)
+	if hue == 0 then
 		return "Gold"
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return "Rose"
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return "Jade"
 	else
 		return "Sky"
 	end
 end
-local function hue_price(hue: string)
-	if hue == "Gold" then
+local function hue_price(hue: number)
+	if hue == 0 then
 		return 0
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return 20
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 40
 	else
 		return 80
 	end
 end
-local function hue_needs(hue: string)
-	if hue == "Gold" or hue == "Rose" then
+local function hue_needs(hue: number)
+	if hue == 0 or hue == 1 then
 		return 0
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return 2
 	else
 		return 5
@@ -743,18 +743,18 @@ local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
 local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
 local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
 local GREY: Color3 = Color3.fromRGB(86, 88, 104)
-local function hue_color(hue: string)
-	if hue == "Gold" then
+local function hue_color(hue: number)
+	if hue == 0 then
 		return Color3.fromRGB(255, 176, 64)
-	elseif hue == "Rose" then
+	elseif hue == 1 then
 		return Color3.fromRGB(255, 110, 140)
-	elseif hue == "Jade" then
+	elseif hue == 2 then
 		return Color3.fromRGB(90, 220, 150)
 	else
 		return Color3.fromRGB(110, 170, 255)
 	end
 end
-local function hue_text(hue: string)
+local function hue_text(hue: number)
 	local keeper: {any} = Keeper.record
 	if keeper.hue == hue then
 		return `{hue_name(hue)} *`
@@ -772,7 +772,7 @@ local function hue_text(hue: string)
 		end
 	end
 end
-local function hue_button(hue: string, x: number)
+local function hue_button(hue: number, x: number)
 	local button = Instance.new("TextButton")
 	local function _2()
 		return hue_text(hue)
@@ -895,10 +895,10 @@ do
 				frame_.Size = UDim2.new(1, -16, 0, 48)
 				frame_.BackgroundTransparency = 1
 				do
-					hue_button("Gold", 0).Parent = frame_
-					hue_button("Rose", 0.25).Parent = frame_
-					hue_button("Jade", 0.5).Parent = frame_
-					hue_button("Sky", 0.75).Parent = frame_
+					hue_button(0, 0).Parent = frame_
+					hue_button(1, 0.25).Parent = frame_
+					hue_button(2, 0.5).Parent = frame_
+					hue_button(3, 0.75).Parent = frame_
 				end
 				frame_.Parent = frame
 			end

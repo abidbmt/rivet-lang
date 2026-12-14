@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 867 1 868 2 869 3 870 5 871 6 872 7 873 8 874 9 875 12 876 13 877 12 878 49 879 50 880 49 881 53 882 54 883 55 884 54 885 56 886 54 887 57 888 54 889 53 890 61 891 62 892 63 893 62 894 64 895 62 896 65 897 62 898 61 899 69 900 70 901 69 902 73 903 74 904 73 905 81 906 82 907 81 908 86 909 87 911 88 912 87 913 89 914 87 915 90 916 87 917 92 918 93 920 95 921 93 922 106 923 107 924 106 925 110 926 111 927 113 928 114 930 115 931 116 932 117 933 118 934 119 939 113 940 372 941 374 942 375 944 376 945 377 949 374 950 464 951 465 952 467 953 469 956 468 961 472 962 473 965 472 968 625 969 627 970 628 972 629 973 628 974 630 975 628 976 631 977 628 978 632 979 628 980 633 981 628 982 634 983 628 984 627 985 638 986 639 987 638 988 642 989 643 990 642 991 647 992 648 996 649 1001 650 1003 651 1007 652 1008 653 1009 654 1010 655 1011 656 1012 657 1013 658 1014 650 1016 660 1018 661 1022 662 1023 663 1024 664 1025 665 1026 666 1027 667 1028 660 1030 669 1031 670 1035 671 1036 672 1037 673 1041 674 1042 675 1043 676 1044 677 1045 678 1051 669 1052 680 1053 681 1056 648 1057 681 1058 687 1059 688 1061 689 1062 690 1063 691 1064 692 1065 693 1066 694 1067 688 1069 698 1071 699 1075 700 1079 701 1083 703 1089 704 1094 705 1096 706 1100 707 1101 708 1102 709 1103 710 1104 711 1105 712 1106 705 1108 714 1113 715 1118 716 1119 717 1123 718 1127 719 1128 720 1134 716 1136 714 1138 703 1139 726 1141 727 1145 728 1146 729 1147 730 1148 731 1149 732 1150 733 1151 734 1152 735 1153 726 1155 739 1156 740 1157 741 1158 742 1159 743 1160 744 1161 745 1162 746 1163 747 1164 748 1170 739 1171 750 1172 751 1176 752 1177 753 1178 754 1182 755 1183 756 1184 757 1185 758 1186 759 1192 750 1193 762 1195 763 1199 764 1203 765 1204 766 1205 767 1206 768 1207 769 1208 770 1209 762 1211 774 1212 775 1216 776 1217 777 1218 778 1219 779 1220 780 1221 781 1222 782 1223 783 1229 774 1230 785 1231 786 1234 788 1235 789 1239 790 1240 791 1241 792 1242 793 1243 794 1248 795 1250 796 1254 788 1255 801 1256 802 1260 803 1261 804 1262 805 1263 806 1264 807 1265 808 1270 809 1277 810 1283 811 1286 812 1292 801 1294 701 1295 817 1299 818 1300 819 1302 821 1303 822 1304 823 1306 825 1307 826 1309 828 1316 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 429, "screen.rivet", 618, "main.rivet", 831}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 865 1 866 2 867 3 868 5 869 6 870 7 871 8 872 9 873 12 874 13 875 12 876 49 877 50 878 49 879 53 880 54 881 55 882 54 883 56 884 54 885 57 886 54 887 53 888 61 889 62 890 63 891 62 892 64 893 62 894 65 895 62 896 61 897 69 898 70 899 69 900 73 901 74 902 73 903 81 904 82 905 81 906 86 907 87 909 88 910 87 911 89 912 87 913 90 914 87 915 92 916 93 918 95 919 93 920 106 921 107 922 106 923 110 924 111 925 113 926 114 928 115 929 116 930 117 931 118 932 119 937 113 938 372 939 374 940 375 942 376 943 377 947 374 948 464 949 465 950 467 951 469 954 468 959 472 960 473 963 472 966 625 967 627 968 628 970 629 971 628 972 630 973 628 974 631 975 628 976 632 977 628 978 633 979 628 980 634 981 628 982 627 983 638 984 639 985 638 986 642 987 643 988 642 989 647 990 648 994 649 999 650 1001 651 1005 652 1006 653 1007 654 1008 655 1009 656 1010 657 1011 658 1012 650 1014 660 1016 661 1020 662 1021 663 1022 664 1023 665 1024 666 1025 667 1026 660 1028 669 1029 670 1033 671 1034 672 1035 673 1039 674 1040 675 1041 676 1042 677 1043 678 1049 669 1050 680 1051 681 1054 648 1055 681 1056 687 1057 688 1059 689 1060 690 1061 691 1062 692 1063 693 1064 694 1065 688 1067 698 1069 699 1073 700 1077 701 1081 703 1087 704 1092 705 1094 706 1098 707 1099 708 1100 709 1101 710 1102 711 1103 712 1104 705 1106 714 1111 715 1116 716 1117 717 1121 718 1125 719 1126 720 1132 716 1134 714 1136 703 1137 726 1139 727 1143 728 1144 729 1145 730 1146 731 1147 732 1148 733 1149 734 1150 735 1151 726 1153 739 1154 740 1155 741 1156 742 1157 743 1158 744 1159 745 1160 746 1161 747 1162 748 1168 739 1169 750 1170 751 1174 752 1175 753 1176 754 1180 755 1181 756 1182 757 1183 758 1184 759 1190 750 1191 762 1193 763 1197 764 1201 765 1202 766 1203 767 1204 768 1205 769 1206 770 1207 762 1209 774 1210 775 1214 776 1215 777 1216 778 1217 779 1218 780 1219 781 1220 782 1221 783 1227 774 1228 785 1229 786 1232 788 1233 789 1237 790 1238 791 1239 792 1240 793 1241 794 1246 795 1248 796 1252 788 1253 801 1254 802 1258 803 1259 804 1260 805 1261 806 1262 807 1263 808 1268 809 1275 810 1281 811 1284 812 1290 801 1292 701 1293 817 1297 818 1298 819 1300 821 1301 822 1302 823 1304 825 1305 826 1307 828 1314 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 429, "screen.rivet", 618, "main.rivet", 831}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -604,19 +604,16 @@ do
 		end
 		return nil, at
 	end
-	local names_Power = {"Bolt", "Nova", "Haste"}
-	local cases_Stage = {Waiting = 0, Starting = 1, Fighting = 2, Resting = 3, Won = 4, Lost = 5}
-	local names_Stage = {"Waiting", "Starting", "Fighting", "Resting", "Won", "Lost"}
 	function rivet_pack.buy(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Bolt" then 0 elseif a1 == "Nova" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 	function rivet_unpack.show_round(b, x)
 		local len, at = buffer.len(b), 2
 		local a1
 		do
-			local v1 = names_Stage[buffer.readu8(b, at) + 1]
+			local v1 = buffer.readu8(b, at)
 			local v2 = buffer.readu8(b, at + 1)
 			at += 2
 			local v3
@@ -686,7 +683,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -707,8 +706,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -757,7 +755,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -780,7 +778,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -858,7 +856,7 @@ local Hero = rivet_mine("Hero", function()
 	return {coins = 0, levels = {}, best_wave = 0, wins = 0, kills = 0}
 end, {
 	{"coins", "int", nil},
-	{"levels", {key = {cases = {Bolt = true, Nova = true, Haste = true}}, map = "int"}, nil},
+	{"levels", {key = {cases = {"Bolt", "Nova", "Haste"}}, map = "int"}, nil},
 	{"best_wave", "int", nil},
 	{"wins", "int", nil},
 	{"kills", "int", nil},
@@ -876,21 +874,21 @@ local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function powers()
-	return {"Bolt", "Nova", "Haste"}
+	return {0, 1, 2}
 end
-local function power_name(power: string)
-	if power == "Bolt" then
+local function power_name(power: number)
+	if power == 0 then
 		return "Bolt"
-	elseif power == "Nova" then
+	elseif power == 1 then
 		return "Nova"
 	else
 		return "Haste"
 	end
 end
-local function power_says(power: string, level_: number)
-	if power == "Bolt" then
+local function power_says(power: number, level_: number)
+	if power == 0 then
 		return `{bolt_damage(level_)} damage a click`
-	elseif power == "Nova" then
+	elseif power == 1 then
 		return `{nova_radius(level_)} studs around you, Q`
 	else
 		return `bolt every {bolt_wait(level_)} s`
@@ -905,11 +903,11 @@ end
 function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
-@native local function price(power: string, level_: number)
+@native local function price(power: number, level_: number)
 	local p: number
-	if power == "Bolt" then
+	if power == 0 then
 		p = 20
-	elseif power == "Nova" then
+	elseif power == 1 then
 		p = 30
 	else
 		p = 25
@@ -919,7 +917,7 @@ end
 	end
 	return p
 end
-@native local function level(hero: {any}, power: string)
+@native local function level(hero: {any}, power: number)
 	return hero.levels[power] or 1
 end
 local note: string = ""
@@ -947,7 +945,7 @@ local function nova_cooled(seconds: number)
 	end, true))
 end
 remote_nova_cooled.OnClientEvent:Connect(rivet_thread("remote `nova_cooled`", nova_cooled, true))
-local view: {any} = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
+local view: {any} = {stage = 0, wave = 0, heart = 0, left = 0, seconds = 0}
 local board: {any} = {}
 local function show_round(round: {any})
 	view = round
@@ -968,15 +966,15 @@ end, true))
 local shop_open: boolean = false
 local function round_text()
 	local _1 = view.stage
-	if _1 == "Waiting" then
+	if _1 == 0 then
 		return "Waiting for players"
-	elseif _1 == "Starting" then
+	elseif _1 == 1 then
 		return `The round starts in {view.seconds}`
-	elseif _1 == "Fighting" then
+	elseif _1 == 2 then
 		return `Wave {view.wave} of {10}: {view.left} monsters`
-	elseif _1 == "Resting" then
+	elseif _1 == 3 then
 		return `Wave {view.wave + 1} comes in {view.seconds}`
-	elseif _1 == "Won" then
+	elseif _1 == 4 then
 		return "The heart held!"
 	else
 		return `The heart fell on wave {view.wave}`
@@ -985,10 +983,10 @@ end
 local function pay_color(cost: number)
 	return if Hero.record.coins >= cost then GREEN else GREY
 end
-local function next_price(power: string)
+local function next_price(power: number)
 	return price(power, level(Hero.record, power) + 1)
 end
-local function shop_row(power: string)
+local function shop_row(power: number)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -1246,7 +1244,7 @@ do
 					_31.Parent = frame____
 				end
 				do
-					for _, power: string in powers() do
+					for _, power: number in powers() do
 						shop_row(power).Parent = frame____
 					end
 				end

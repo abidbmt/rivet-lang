@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 591 65 592 66 593 65 594 79 595 80 596 79 597 146 598 147 599 149 600 150 602 151 603 152 604 153 605 154 606 155 611 149 612 161 613 162 629 163 630 164 631 165 632 166 634 161 635 212 636 215 637 216 638 349 639 351 640 352 643 351 644 570 646 571 647 572 651 573 655 574 657 575 661 576 662 577 663 578 664 579 665 580 666 581 667 582 668 583 669 574 671 585 673 586 677 587 678 588 679 589 680 590 681 591 682 592 683 593 684 585 686 595 688 596 689 597 690 598 691 599 692 600 693 601 694 602 695 603 696 595 698 605 700 606 704 607 708 608 709 609 710 610 711 611 712 612 713 613 714 614 715 605 717 616 719 617 720 618 724 619 725 620 726 621 727 622 728 623 729 624 730 625 731 626 732 616 735 573 739 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 592 65 593 66 594 65 595 79 596 80 597 79 598 146 599 147 600 149 601 150 603 151 604 152 605 153 606 154 607 155 612 149 613 161 614 162 630 163 631 164 632 165 633 166 635 161 636 212 637 215 638 216 639 349 640 351 641 352 644 351 645 570 647 571 648 572 652 573 656 574 658 575 662 576 663 577 664 578 665 579 666 580 667 581 668 582 669 583 670 574 672 585 674 586 678 587 679 588 680 589 681 590 682 591 683 592 684 593 685 585 687 595 689 596 690 597 691 598 692 599 693 600 694 601 695 602 696 603 697 595 699 605 701 606 705 607 709 608 710 609 711 610 712 611 713 612 714 613 715 614 716 605 718 616 720 617 721 618 725 619 726 620 727 621 728 622 729 623 730 624 731 625 732 626 733 616 736 573 740 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -413,7 +413,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -434,8 +436,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -484,7 +485,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -507,7 +508,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end

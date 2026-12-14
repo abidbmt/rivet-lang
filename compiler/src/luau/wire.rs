@@ -12,7 +12,7 @@
 //!   int field whose every value fits 1, 2 or 4 bytes (`crate::ranges`):
 //!   those bytes, signed when it can be below 0.
 //! - number: f64. bool: one byte, 0 or 1. An enum without values: its case's
-//!   index from 0, one byte (two past 256 cases).
+//!   place from 0, which is its value in Luau, one byte (two past 256 cases).
 //! - string: its length in bytes as a count, then its bytes.
 //! - Vector3, Vector2, Color3: their numbers as f32, which Roblox keeps them
 //!   in. CFrame: its twelve components as f32.
@@ -129,7 +129,7 @@ enum Shape {
     Bool,
     /// A string, with the most characters a client may send in it.
     Str(u32),
-    /// An enum without values, kept in Luau as its case's name.
+    /// An enum without values, kept in Luau as its case's place from 0.
     Case(EnumId),
     /// An enum whose cases hold values, kept in Luau as a table: the case's
     /// name, then its values.
@@ -357,16 +357,11 @@ impl Gen<'_, '_> {
                 ));
                 self.pend += 1;
             }
-            Shape::Case(e)
-                if !v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                    && self.w.p.enums[*e as usize].cases.len() <= FEW_CASES =>
-            {
-                // The chain reads the case once.
-                let c = self.name("c");
-                self.line(&format!("local {c} = {v}"));
-                self.write_case(*e, &c);
+            Shape::Case(e) => {
+                let (ty, n) = self.case_type(*e);
+                self.line(&format!("buffer.write{ty}(out, {}, {v})", self.here(0)));
+                self.pend += n;
             }
-            Shape::Case(e) => self.write_case(*e, v),
             Shape::Cases(e) => {
                 let c = self.name("c");
                 self.line(&format!("local {c} = {v}[1]"));
@@ -436,14 +431,20 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// An enum's case, by its name in `v`, as its index.
-    fn write_case(&mut self, e: EnumId, v: &str) {
-        let def = &self.w.p.enums[e as usize];
-        let (ty, n) = if self.case_width(e) == 1 {
+    /// How a case's place is written and read: `u8`, or `u16` past 256
+    /// cases, and its bytes.
+    fn case_type(&self, e: EnumId) -> (&'static str, u32) {
+        if self.case_width(e) == 1 {
             ("u8", 1)
         } else {
             ("u16", 2)
-        };
+        }
+    }
+
+    /// The case of an enum with values, by its name in `v`, as its place.
+    fn write_case(&mut self, e: EnumId, v: &str) {
+        let def = &self.w.p.enums[e as usize];
+        let (ty, n) = self.case_type(e);
         // A few cases are told apart by `==` on the name, which beats
         // looking it up in native code; more by `cases_`.
         let index = if def.cases.len() == 1 {
@@ -623,20 +624,20 @@ impl Gen<'_, '_> {
         }
     }
 
-    /// Reads an enum's case into a new local `v`, as its name.
+    /// Reads an enum's case into a new local `v`, as its place from 0; a
+    /// client's is checked to be one of the cases.
     fn read_case(&mut self, e: EnumId, v: &str) {
-        let name = self.w.p.enums[e as usize].name.clone();
-        let width = self.case_width(e);
+        let count = self.w.p.enums[e as usize].cases.len();
+        let (ty, width) = self.case_type(e);
         self.bound(width);
-        let read = if width == 1 { "readu8" } else { "readu16" };
-        let (names, b) = (self.n(&format!("names_{name}")), self.n("b"));
+        let b = self.n("b");
         self.line(&format!(
-            "local {v} = {names}[buffer.{read}({b}, {}) + 1]",
+            "local {v} = buffer.read{ty}({b}, {})",
             self.here(0)
         ));
         self.pend += width;
-        if self.guarded {
-            self.fail(&format!("{v} == nil"));
+        if self.guarded && count < 1 << (8 * width) {
+            self.fail(&format!("{v} > {}", count - 1));
         }
     }
 
@@ -707,7 +708,7 @@ impl Gen<'_, '_> {
                         self.line("else");
                     } else {
                         let word = if k == 0 { "if" } else { "elseif" };
-                        self.line(&format!("{word} {c} == \"{name}\" then"));
+                        self.line(&format!("{word} {c} == {i} then"));
                     }
                     self.depth += 1;
                     if fields.is_empty() {
@@ -1313,15 +1314,6 @@ impl Writer<'_> {
         let mut shared = Vec::new();
         if !self.fuses.is_empty() {
             shared.extend(["readuint".to_string(), "readint".to_string()]);
-            let mut fused = Vec::new();
-            for z in self.fuses.values() {
-                self.enums_in(&Shape::Struct(z.s), &mut fused);
-            }
-            fused.sort();
-            fused.dedup();
-            for e in fused {
-                shared.push(format!("names_{}", self.p.enums[e as usize].name));
-            }
         }
         if !shared.is_empty() {
             let names: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
@@ -1331,28 +1323,24 @@ impl Writer<'_> {
         self.line("do");
         self.indent += 1;
         self.lines(crate::runtime::WIRE);
+        // An enum with values is a table whose first item is its case's
+        // name: a few cases are written by an `if` chain on it (`write_case`),
+        // more by `cases_`.
         for &e in &enums {
             let def = &self.p.enums[e as usize];
+            if !def.has_data() || def.cases.len() <= FEW_CASES {
+                continue;
+            }
             let mut to_index = String::new();
-            let mut names = Vec::new();
             for (i, c) in def.cases.iter().enumerate() {
                 if is_luau_name(&c.name) {
                     to_index.push_str(&format!("{} = {i}, ", c.name));
                 } else {
                     to_index.push_str(&format!("[\"{}\"] = {i}, ", c.name));
                 }
-                names.push(format!("\"{}\"", c.name));
             }
             let to_index = to_index.trim_end_matches(", ");
-            // A few cases are written by an `if` chain (`write_case`).
-            if def.cases.len() > FEW_CASES {
-                self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
-            }
-            self.line(&format!(
-                "local names_{} = {{{}}}",
-                def.name,
-                names.join(", ")
-            ));
+            self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
         }
         if !shared.is_empty() {
             let to: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();

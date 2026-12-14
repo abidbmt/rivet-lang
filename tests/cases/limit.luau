@@ -4,7 +4,7 @@
 -- Written by Rivet from limit.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 299 6 300 8 302 7 313 11 314 13 316 12 326 16 327 17 329 16 333 20 334 22 336 21 349 0", {"limit.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 298 6 299 8 301 7 312 11 313 13 315 12 325 16 326 17 328 16 332 20 333 22 335 21 348 0", {"limit.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -276,7 +276,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Ability = {"Sword", "Heal"}
 	function rivet_unpack.cast(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -285,8 +284,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Ability[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 1 then
 			return false
 		end
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
@@ -296,7 +295,7 @@ do
 		return true, a1, a2
 	end
 end
-local function cast(player, ability: string, at: vector)
+local function cast(player, ability: number, at: vector)
 	print(`{player.Name} casts at {at.X}`)
 end
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ...)

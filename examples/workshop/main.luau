@@ -453,7 +453,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Helper = {"Apprentice", "Waterwheel", "Furnace", "Engine"}
 	@native function rivet_pack.show_board(a1)
 		local at = 0
 		local l1 = a1
@@ -477,8 +476,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Helper[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 3 then
 			return false
 		end
 		return true, a1
@@ -516,7 +515,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -537,8 +538,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -587,7 +587,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -610,7 +610,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1043,46 +1043,46 @@ end, {
 	{"gears", "int", nil},
 	{"made", "int", nil},
 	{"hammer", "int", nil},
-	{"helpers", {key = {cases = {Apprentice = true, Waterwheel = true, Furnace = true, Engine = true}}, map = "int"}, nil},
+	{"helpers", {key = {cases = {"Apprentice", "Waterwheel", "Furnace", "Engine"}}, map = "int"}, nil},
 	{"seen", "int", nil},
 }, rivet_dirty)
 local function helpers()
-	return {"Apprentice", "Waterwheel", "Furnace", "Engine"}
+	return {0, 1, 2, 3}
 end
-local function helper_name(helper: string)
-	if helper == "Apprentice" then
+local function helper_name(helper: number)
+	if helper == 0 then
 		return "Apprentice"
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return "Waterwheel"
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return "Furnace"
 	else
 		return "Steam engine"
 	end
 end
-@native local function gives(helper: string)
-	if helper == "Apprentice" then
+@native local function gives(helper: number)
+	if helper == 0 then
 		return 1
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return 6
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return 35
 	else
 		return 180
 	end
 end
-local function first_price(helper: string)
-	if helper == "Apprentice" then
+local function first_price(helper: number)
+	if helper == 0 then
 		return 15
-	elseif helper == "Waterwheel" then
+	elseif helper == 1 then
 		return 120
-	elseif helper == "Furnace" then
+	elseif helper == 2 then
 		return 1000
 	else
 		return 7500
 	end
 end
-@native local function price(helper: string, owned: number)
+@native local function price(helper: number, owned: number)
 	local p: number = first_price(helper)
 	for _ = 1, owned do
 		p = p * 23 // 20
@@ -1099,7 +1099,7 @@ end
 @native local function rate(workshop: {any})
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
-	for _, helper: string in helpers() do
+	for _, helper: number in helpers() do
 		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
 	end
 	return sum
@@ -1137,7 +1137,7 @@ remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(pla
 	rivet_heard(player, "strike", "")
 	strike(player)
 end, true))
-local function hire(player, helper: string)
+local function hire(player, helper: number)
 	local workshop: {any} = Workshop.saves[player]
 	if workshop == nil then
 		return

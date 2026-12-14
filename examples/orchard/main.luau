@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1166 16 1167 17 1168 16 1169 20 1170 21 1172 22 1173 21 1174 23 1175 21 1176 24 1177 21 1178 26 1179 21 1180 30 1181 31 1182 32 1183 31 1184 33 1185 31 1186 34 1187 31 1188 30 1189 39 1190 40 1191 41 1192 40 1193 42 1194 40 1195 43 1196 40 1197 39 1198 48 1199 49 1200 50 1201 49 1202 51 1203 49 1204 52 1205 49 1206 48 1207 56 1208 57 1209 56 1210 60 1211 61 1212 62 1213 63 1215 65 1216 63 1217 69 1218 70 1219 71 1220 72 1222 74 1223 72 1224 78 1225 79 1226 80 1227 81 1228 82 1230 84 1231 82 1232 88 1233 89 1234 88 1235 92 1236 93 1237 92 1238 97 1239 98 1240 97 1241 166 1242 167 1245 168 1254 169 1264 167 1266 174 1267 175 1268 176 1269 177 1270 178 1271 179 1272 180 1273 181 1274 182 1275 183 1276 184 1277 186 1278 187 1279 188 1280 187 1281 189 1282 187 1283 190 1284 187 1285 186 1286 205 1287 206 1288 207 1290 210 1291 211 1293 215 1294 216 1295 217 1296 218 1297 219 1298 220 1301 224 1302 225 1303 226 1306 227 1316 228 1327 226 1328 231 1329 232 1330 233 1331 234 1332 235 1333 236 1334 237 1337 240 1345 241 1355 242 1357 245 1358 246 1368 247 1375 248 1377 255 1378 256 1388 257 1389 256 1390 261 1391 263 1395 264 1396 265 1398 267 1399 268 1400 269 1402 271 1403 272 1404 273 1405 274 1407 276 1409 277 1411 278 1412 279 1414 262 1424 283 1425 285 1429 286 1430 287 1431 288 1433 290 1434 291 1435 292 1437 294 1439 295 1440 296 1443 297 1446 298 1448 299 1450 284 1460 304 1461 305 1462 306 1463 307 1466 310 1467 307 1468 313 1469 314 1470 315 1472 317 1473 315 1474 374 1475 383 1476 385 1480 386 1481 387 1483 389 1484 390 1485 391 1487 393 1488 394 1489 395 1491 397 1505 398 1506 399 1507 400 1509 384 1520 403 1521 404 1522 405 1523 406 1526 409 1527 406 1528 412 1529 413 1543 414 1545 418 1546 420 1550 421 1554 422 1555 423 1560 424 1563 425 1564 426 1566 428 1568 429 1569 430 1571 432 1573 433 1574 434 1576 436 1580 437 1584 438 1587 439 1590 440 1592 441 1594 442 1595 443 1597 419 1604 446 1605 448 1609 449 1610 450 1612 447 1619 454 1620 455 1621 456 1622 457 1625 460 1640 708 1641 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1168 16 1169 17 1170 16 1171 20 1172 21 1174 22 1175 21 1176 23 1177 21 1178 24 1179 21 1180 26 1181 21 1182 30 1183 31 1184 32 1185 31 1186 33 1187 31 1188 34 1189 31 1190 30 1191 39 1192 40 1193 41 1194 40 1195 42 1196 40 1197 43 1198 40 1199 39 1200 48 1201 49 1202 50 1203 49 1204 51 1205 49 1206 52 1207 49 1208 48 1209 56 1210 57 1211 56 1212 60 1213 61 1214 62 1215 63 1217 65 1218 63 1219 69 1220 70 1221 71 1222 72 1224 74 1225 72 1226 78 1227 79 1228 80 1229 81 1230 82 1232 84 1233 82 1234 88 1235 89 1236 88 1237 92 1238 93 1239 92 1240 97 1241 98 1242 97 1243 166 1244 167 1247 168 1256 169 1266 167 1268 174 1269 175 1270 176 1271 177 1272 178 1273 179 1274 180 1275 181 1276 182 1277 183 1278 184 1279 186 1280 187 1281 188 1282 187 1283 189 1284 187 1285 190 1286 187 1287 186 1288 205 1289 206 1290 207 1292 210 1293 211 1295 215 1296 216 1297 217 1298 218 1299 219 1300 220 1303 224 1304 225 1305 226 1308 227 1318 228 1329 226 1330 231 1331 232 1332 233 1333 234 1334 235 1335 236 1336 237 1339 240 1347 241 1357 242 1359 245 1360 246 1370 247 1377 248 1379 255 1380 256 1390 257 1391 256 1392 261 1393 263 1397 264 1398 265 1400 267 1401 268 1402 269 1404 271 1405 272 1406 273 1407 274 1409 276 1411 277 1413 278 1414 279 1416 262 1426 283 1427 285 1431 286 1432 287 1433 288 1435 290 1436 291 1437 292 1439 294 1441 295 1442 296 1445 297 1448 298 1450 299 1452 284 1462 304 1463 305 1464 306 1465 307 1468 310 1469 307 1470 313 1471 314 1472 315 1474 317 1475 315 1476 374 1477 383 1478 385 1482 386 1483 387 1485 389 1486 390 1487 391 1489 393 1490 394 1491 395 1493 397 1507 398 1508 399 1509 400 1511 384 1522 403 1523 404 1524 405 1525 406 1528 409 1529 406 1530 412 1531 413 1545 414 1547 418 1548 420 1552 421 1556 422 1557 423 1562 424 1565 425 1566 426 1568 428 1570 429 1571 430 1573 432 1575 433 1576 434 1578 436 1582 437 1586 438 1589 439 1592 440 1594 441 1596 442 1597 443 1599 419 1606 446 1607 448 1611 449 1612 450 1614 447 1621 454 1622 455 1623 456 1624 457 1627 460 1642 708 1643 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -372,12 +372,14 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 		end,
 	}
 end
+local rivet_names_Fruit = {"Apple", "Pear", "Plum"}
 local function rivet_Tree_fruit(i: Instance): any
 	local v = i:GetAttribute("fruit")
-	if v == "Apple" or v == "Pear" or v == "Plum" then
-		return v
+	local c = if type(v) == "string" then table.find(rivet_names_Fruit, v) else nil
+	if c ~= nil then
+		return c - 1
 	end
-	return "Apple"
+	return 0
 end
 local function rivet_Tree_ripe(i: Instance): any
 	local v = i:GetAttribute("ripe")
@@ -561,7 +563,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Fruit = {"Apple", "Pear", "Plum"}
 	function rivet_unpack.offer(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -579,8 +580,8 @@ do
 		if at + 1 > len then
 			return false
 		end
-		local a2 = names_Fruit[buffer.readu8(b, at) + 1]
-		if a2 == nil then
+		local a2 = buffer.readu8(b, at)
+		if a2 > 2 then
 			return false
 		end
 		at += 1
@@ -632,7 +633,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -653,8 +656,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -703,7 +705,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -726,7 +728,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1157,66 +1159,66 @@ local Grower = rivet_saved("Grower", function()
 	return {coins = 0, basket = {}, picked = 0, pies = 0, trades = 0}
 end, {
 	{"coins", "int", nil},
-	{"basket", {key = {cases = {Apple = true, Pear = true, Plum = true}}, map = "int"}, nil},
+	{"basket", {key = {cases = {"Apple", "Pear", "Plum"}}, map = "int"}, nil},
 	{"picked", "int", nil},
 	{"pies", "int", nil},
 	{"trades", "int", nil},
 }, rivet_dirty)
 local tree
 local function fruits()
-	return {"Apple", "Pear", "Plum"}
+	return {0, 1, 2}
 end
-@native local function fruit_name(fruit: string, count: number)
+@native local function fruit_name(fruit: number, count: number)
 	local one: string
-	if fruit == "Apple" then
+	if fruit == 0 then
 		one = "Apple"
-	elseif fruit == "Pear" then
+	elseif fruit == 1 then
 		one = "Pear"
 	else
 		one = "Plum"
 	end
 	return if count == 1 then `1 {one}` else `{count} {one}s`
 end
-@native local function price(fruit: string)
-	if fruit == "Apple" then
+@native local function price(fruit: number)
+	if fruit == 0 then
 		return 2
-	elseif fruit == "Pear" then
+	elseif fruit == 1 then
 		return 3
 	else
 		return 5
 	end
 end
-local function crop(fruit: string)
-	if fruit == "Apple" then
+local function crop(fruit: number)
+	if fruit == 0 then
 		return 4
-	elseif fruit == "Pear" then
+	elseif fruit == 1 then
 		return 3
 	else
 		return 2
 	end
 end
-@native local function needs(fruit: string)
-	if fruit == "Apple" then
+@native local function needs(fruit: number)
+	if fruit == 0 then
 		return 3
-	elseif fruit == "Pear" then
+	elseif fruit == 1 then
 		return 2
 	else
 		return 1
 	end
 end
-@native local function held(basket: {any}, fruit: string)
+@native local function held(basket: {any}, fruit: number)
 	return basket[fruit] or 0
 end
 @native local function basket_count(basket: {any})
 	local n: number = 0
-	for _, fruit: string in fruits() do
+	for _, fruit: number in fruits() do
 		n = n + held(basket, fruit)
 	end
 	return n
 end
 @native local function pies_in(basket: {any})
 	local pies: number = 24
-	for _, fruit: string in fruits() do
+	for _, fruit: number in fruits() do
 		pies = math.min(pies, held(basket, fruit) // rivet_nonzero(needs(fruit), "//"))
 	end
 	return pies
@@ -1224,7 +1226,7 @@ end
 @native local function sale(basket: {any})
 	local pies: number = pies_in(basket)
 	local coins: number = pies * 40
-	for _, fruit: string in fruits() do
+	for _, fruit: number in fruits() do
 		coins = coins + (held(basket, fruit) - pies * needs(fruit)) * price(fruit)
 	end
 	return coins
@@ -1274,10 +1276,10 @@ local LEAF: Color3 = Color3.fromRGB(70, 120, 60)
 local WOOD: Color3 = Color3.fromRGB(150, 104, 64)
 local AWNING: Color3 = Color3.fromRGB(200, 70, 60)
 local OFFER: Color3 = Color3.fromRGB(120, 200, 140)
-local function fruit_color(fruit: string)
-	if fruit == "Apple" then
+local function fruit_color(fruit: number)
+	if fruit == 0 then
 		return Color3.fromRGB(220, 50, 50)
-	elseif fruit == "Pear" then
+	elseif fruit == 1 then
 		return Color3.fromRGB(200, 210, 80)
 	else
 		return Color3.fromRGB(120, 60, 160)
@@ -1325,9 +1327,9 @@ end
 		end
 	end
 	orchard.Parent = workspace
-	local rows: {any} = {"Apple", "Pear", "Plum"}
+	local rows: {any} = {0, 1, 2}
 	for row = 1, 3 do
-		local fruit: string = rows[row] or rivet_past_end(rows, row)
+		local fruit: number = rows[row] or rivet_past_end(rows, row)
 		for i = 0, 3 do
 			local z: number = -40 + row * 24 + 0
 			tree(Vector3.new(-18 - i * 12, 0, z), fruit, orchard)
@@ -1354,7 +1356,7 @@ end
 	end
 	rivet_tag(counter, "Stall")
 end
-@native function tree(at: vector, fruit: string, orchard)
+@native function tree(at: vector, fruit: number, orchard)
 	do
 		local _8 = Instance.new("Part")
 		_8.Name = "Trunk"
@@ -1372,7 +1374,7 @@ end
 	crown.CFrame = CFrame.new(at + Vector3.new(0, 11, 0))
 	crown.Anchored = true
 	crown.Parent = orchard
-	rivet_tag(crown, "Tree", "fruit", fruit)
+	rivet_tag(crown, "Tree", "fruit", rivet_names_Fruit[fruit + 1])
 end
 local function near(player, part)
 	local root
@@ -1457,7 +1459,7 @@ remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player,
 	rivet_heard(player, "sell", "i", stall)
 	sell(player, stall)
 end, true))
-@native local function ripe_tree(fruit: string)
+@native local function ripe_tree(fruit: number)
 	for _, tree_ in rivet_tagged("Tree", "BasePart") do
 		if rivet_Tree_fruit(tree_) == fruit and rivet_Tree_ripe(tree_) then
 			return tree_
@@ -1472,7 +1474,7 @@ end
 	return nil
 end
 local offers: {any} = {}
-@native local function offer(player, buyer, fruit: string, count: number, asked: number)
+@native local function offer(player, buyer, fruit: number, count: number, asked: number)
 	local seller: {any} = Grower.saves[player]
 	if seller == nil then
 		return
@@ -1557,7 +1559,7 @@ local function accept(player)
 	if seller == nil then
 		return
 	end
-	local o_fruit: string = o.fruit
+	local o_fruit: number = o.fruit
 	local o_count: number = o.count
 	if held(seller.basket, o_fruit) < o_count then
 		remote_tell:FireClient(player, `{o_seller.Name} no longer has {fruit_name(o_fruit, o_count)}`)
@@ -1574,11 +1576,11 @@ local function accept(player)
 		return
 	end
 	local seller_basket: {any} = seller.basket
-	local o_fruit_: string = o.fruit
+	local o_fruit_: number = o.fruit
 	seller_basket[o_fruit_] = held(seller_basket, o_fruit_) - o.count
 	rivet_dirty(Grower, seller)
 	local buyer_basket: {any} = buyer.basket
-	local o_fruit__: string = o.fruit
+	local o_fruit__: number = o.fruit
 	buyer_basket[o_fruit__] = held(buyer_basket, o_fruit__) + o.count
 	rivet_dirty(Grower, buyer)
 	seller.coins += o.asked

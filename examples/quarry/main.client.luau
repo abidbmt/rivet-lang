@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 741 18 742 19 743 18 744 22 745 23 746 24 747 23 748 25 749 23 750 26 751 23 752 27 753 23 754 28 755 23 756 29 757 23 758 22 759 46 760 47 761 48 762 47 763 49 764 47 765 50 766 47 767 51 768 47 769 52 770 47 771 53 772 47 773 46 774 58 775 59 776 60 777 59 778 61 779 59 780 62 781 59 782 63 783 59 784 64 785 59 786 58 787 69 788 70 791 69 792 74 793 75 794 74 795 122 796 123 797 124 798 125 800 127 801 125 802 135 803 136 804 135 805 196 806 197 807 198 808 199 809 205 810 208 811 209 812 210 813 209 814 211 815 209 816 212 817 209 818 213 819 209 820 214 821 209 822 215 823 209 824 208 825 220 826 221 827 220 828 276 829 277 833 278 834 277 835 349 836 350 837 352 838 353 840 354 841 355 842 356 843 357 844 358 849 352 850 467 851 469 852 470 854 471 855 472 859 469 860 481 861 482 862 483 863 482 864 484 866 485 867 484 868 487 869 484 870 482 871 481 872 491 873 492 874 491 875 495 876 496 877 497 878 496 879 500 880 501 881 502 882 501 883 505 885 506 886 507 890 508 894 509 896 510 900 511 901 512 902 513 903 514 904 515 905 516 906 517 907 518 908 509 910 520 912 521 916 522 917 523 918 524 919 525 920 526 921 527 922 528 923 520 925 530 927 531 928 532 929 533 930 534 931 535 932 536 933 537 934 538 935 530 937 540 938 541 942 542 943 543 944 544 948 545 949 546 950 547 951 548 952 549 958 540 959 551 960 552 962 554 963 555 967 556 971 557 972 558 973 559 974 560 975 561 976 562 977 563 978 564 984 554 985 566 987 567 991 568 995 569 996 570 997 571 998 572 999 573 1000 574 1001 575 1002 566 1005 508 1006 581 1007 582 1012 583 1030 582 1032 586 1033 587 1038 588 1056 587 1058 591 1059 592 1064 593 1079 592 1081 597 1085 598 1086 599 1087 600 1089 602 1093 603 1095 604 1097 605 1099 606 1101 607 1103 608 1105 606 1106 604 1111 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 744 18 745 19 746 18 747 22 748 23 749 24 750 23 751 25 752 23 753 26 754 23 755 27 756 23 757 28 758 23 759 29 760 23 761 22 762 46 763 47 764 48 765 47 766 49 767 47 768 50 769 47 770 51 771 47 772 52 773 47 774 53 775 47 776 46 777 58 778 59 779 60 780 59 781 61 782 59 783 62 784 59 785 63 786 59 787 64 788 59 789 58 790 69 791 70 794 69 795 74 796 75 797 74 798 122 799 123 800 124 801 125 803 127 804 125 805 135 806 136 807 135 808 196 809 197 810 198 811 199 812 205 813 208 814 209 815 210 816 209 817 211 818 209 819 212 820 209 821 213 822 209 823 214 824 209 825 215 826 209 827 208 828 220 829 221 830 220 831 276 832 277 836 278 837 277 838 349 839 350 840 352 841 353 843 354 844 355 845 356 846 357 847 358 852 352 853 467 854 469 855 470 857 471 858 472 862 469 863 481 864 482 865 483 866 482 867 484 869 485 870 484 871 487 872 484 873 482 874 481 875 491 876 492 877 491 878 495 879 496 880 497 881 496 882 500 883 501 884 502 885 501 886 505 888 506 889 507 893 508 897 509 899 510 903 511 904 512 905 513 906 514 907 515 908 516 909 517 910 518 911 509 913 520 915 521 919 522 920 523 921 524 922 525 923 526 924 527 925 528 926 520 928 530 930 531 931 532 932 533 933 534 934 535 935 536 936 537 937 538 938 530 940 540 941 541 945 542 946 543 947 544 951 545 952 546 953 547 954 548 955 549 961 540 962 551 963 552 965 554 966 555 970 556 974 557 975 558 976 559 977 560 978 561 979 562 980 563 981 564 987 554 988 566 990 567 994 568 998 569 999 570 1000 571 1001 572 1002 573 1003 574 1004 575 1005 566 1008 508 1009 581 1010 582 1015 583 1033 582 1035 586 1036 587 1041 588 1059 587 1061 591 1062 592 1067 593 1082 592 1084 597 1088 598 1089 599 1090 600 1092 602 1096 603 1098 604 1100 605 1102 606 1104 607 1106 608 1108 606 1109 604 1114 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -388,12 +388,14 @@ rivet_watch_tag("Gate", "BasePart", "label", rivet_shows[11])
 rivet_watch_tag("Gate", "BasePart", "cost", rivet_shows[12])
 rivet_watch_tag("Gate", "BasePart", "paid", rivet_shows[13])
 rivet_watch_tag("Cart", "BasePart", "rate", rivet_shows[14])
+local rivet_names_Ore = {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
 local function rivet_Rock_ore(i: Instance): any
 	local v = i:GetAttribute("ore")
-	if v == "Stone" or v == "Copper" or v == "Iron" or v == "Silver" or v == "Gold" or v == "Crystal" then
-		return v
+	local c = if type(v) == "string" then table.find(rivet_names_Ore, v) else nil
+	if c ~= nil then
+		return c - 1
 	end
-	return "Stone"
+	return 0
 end
 local function rivet_Rock_hits(i: Instance): any
 	local v = i:GetAttribute("hits")
@@ -562,7 +564,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -583,8 +587,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -633,7 +636,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -656,7 +659,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -735,37 +738,37 @@ local Miner = rivet_mine("Miner", function()
 end, {
 	{"coins", "int", nil},
 	{"pick", "int", nil},
-	{"bag", {key = {cases = {Stone = true, Copper = true, Iron = true, Silver = true, Gold = true, Crystal = true}}, map = "int"}, nil},
+	{"bag", {key = {cases = {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}}, map = "int"}, nil},
 	{"mined", "int", nil},
 }, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 local function ores()
-	return {"Stone", "Copper", "Iron", "Silver", "Gold", "Crystal"}
+	return {0, 1, 2, 3, 4, 5}
 end
-local function ore_name(ore: string)
-	if ore == "Stone" then
+local function ore_name(ore: number)
+	if ore == 0 then
 		return "Stone"
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return "Copper"
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return "Iron"
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return "Silver"
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return "Gold"
 	else
 		return "Crystal"
 	end
 end
-local function toughness(ore: string)
-	if ore == "Stone" then
+local function toughness(ore: number)
+	if ore == 0 then
 		return 3
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return 5
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return 8
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return 12
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return 18
 	else
 		return 30
@@ -794,7 +797,7 @@ local function bag_size(pick: number)
 end
 @native local function bag_count(bag: {any})
 	local n: number = 0
-	for _, ore: string in ores() do
+	for _, ore: number in ores() do
 		n = n + (bag[ore] or 0)
 	end
 	return n
@@ -807,16 +810,16 @@ local LIGHT: Color3 = Color3.fromRGB(236, 230, 220)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
 local GREY: Color3 = Color3.fromRGB(96, 98, 108)
 local OPEN: Color3 = Color3.fromRGB(120, 220, 140)
-local function ore_color(ore: string)
-	if ore == "Stone" then
+local function ore_color(ore: number)
+	if ore == 0 then
 		return Color3.fromRGB(140, 136, 130)
-	elseif ore == "Copper" then
+	elseif ore == 1 then
 		return Color3.fromRGB(200, 110, 60)
-	elseif ore == "Iron" then
+	elseif ore == 2 then
 		return Color3.fromRGB(170, 150, 140)
-	elseif ore == "Silver" then
+	elseif ore == 3 then
 		return Color3.fromRGB(210, 220, 235)
-	elseif ore == "Gold" then
+	elseif ore == 4 then
 		return Color3.fromRGB(250, 200, 60)
 	else
 		return Color3.fromRGB(150, 110, 255)

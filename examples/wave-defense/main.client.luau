@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 337 366 338 367 339 368 340 369 341 370 342 371 343 374 344 375 346 374 347 378 349 379 353 380 357 381 362 382 366 383 367 384 368 385 370 387 371 388 373 390 379 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 336 366 337 367 338 368 339 369 340 370 341 371 342 374 343 375 345 374 346 378 348 379 352 380 356 381 361 382 365 383 366 384 367 385 369 387 370 388 372 390 378 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -324,10 +324,9 @@ do
 		end
 		return nil, at
 	end
-	local names_Kind = {"Turret", "Wall"}
 	function rivet_pack.build(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, if a1 == "Turret" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -368,9 +367,9 @@ do
 				return
 			end
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				remote_build:FireServer(rivet_pack.build("Turret", mouse.Hit.Position))
+				remote_build:FireServer(rivet_pack.build(0, mouse.Hit.Position))
 			elseif input.KeyCode == Enum.KeyCode.R then
-				remote_build:FireServer(rivet_pack.build("Wall", mouse.Hit.Position))
+				remote_build:FireServer(rivet_pack.build(1, mouse.Hit.Position))
 			end
 		end, true))
 	end

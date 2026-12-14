@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 348 29 349 30 350 31 351 30 352 32 353 30 354 33 355 30 356 29 357 37 358 38 359 39 360 38 361 40 362 38 363 41 364 38 365 42 366 38 367 37 368 387 369 388 370 389 371 390 372 391 373 393 374 394 375 395 376 396 377 397 378 398 379 399 380 400 381 402 382 404 383 405 385 404 388 408 389 409 391 408 392 412 393 413 394 414 402 413 403 417 405 418 409 419 413 420 417 421 418 422 419 423 423 424 424 425 428 426 435 427 439 428 441 430 442 431 443 432 448 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 347 29 348 30 349 31 350 30 351 32 352 30 353 33 354 30 355 29 356 37 357 38 358 39 359 38 360 40 361 38 362 41 363 38 364 42 365 38 366 37 367 387 368 388 369 389 370 390 371 391 372 393 373 394 374 395 375 396 376 397 377 398 378 399 379 400 380 402 381 404 382 405 384 404 387 408 388 409 390 408 391 412 392 413 393 414 401 413 402 417 404 418 408 419 412 420 416 421 417 422 418 423 422 424 423 425 427 426 434 427 438 428 440 430 441 431 442 432 447 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -329,10 +329,9 @@ do
 		end
 		return nil, at
 	end
-	local names_Ability = {"Sword", "Fireball", "Heal"}
 	function rivet_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, if a1 == "Sword" then 0 elseif a1 == "Fireball" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -340,15 +339,15 @@ do
 	end
 	function rivet_unpack.cooled(b, x)
 		local at = 0
-		local a1 = names_Ability[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 		local a2 = buffer.readf64(b, at + 1)
 		return a1, a2
 	end
 end
-local function label(ability: string)
-	if ability == "Sword" then
+local function label(ability: number)
+	if ability == 0 then
 		return "Sword"
-	elseif ability == "Fireball" then
+	elseif ability == 1 then
 		return "Fireball"
 	else
 		return "Heal"
@@ -356,11 +355,11 @@ local function label(ability: string)
 end
 local function ability_named(name: string)
 	if name == "Sword" then
-		return "Sword"
+		return 0
 	elseif name == "Fireball" then
-		return "Fireball"
+		return 1
 	elseif name == "Heal" then
-		return "Heal"
+		return 2
 	else
 		return nil
 	end
@@ -379,7 +378,7 @@ feed.TextColor3 = Color3.fromRGB(255, 255, 255)
 feed.TextStrokeTransparency = 0
 feed.Text = "Pick a tool with 1, 2 or 3, then click to use it"
 local ready_at: {any} = {}
-local function cooled(ability: string, seconds: number)
+local function cooled(ability: number, seconds: number)
 	ready_at[ability] = os.clock() + seconds
 end
 remote_cooled.OnClientEvent:Connect(rivet_thread("remote `cooled`", function(...)
@@ -389,7 +388,7 @@ local function told(text: string)
 	feed.Text = text
 end
 remote_told.OnClientEvent:Connect(rivet_thread("remote `told`", told, true))
-local function waiting(ability: string, now: number)
+local function waiting(ability: number, now: number)
 	local left: number = (ready_at[ability] or 0) - now
 	if left <= 0 then
 		return `{label(ability)} ready`
@@ -432,7 +431,7 @@ do
 			if tool == nil then
 				return
 			end
-			local ability: string = ability_named(tool.Name)
+			local ability: number = ability_named(tool.Name)
 			if ability == nil then
 				return
 			end
@@ -440,7 +439,7 @@ do
 		end, true))
 		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", @native function(dt: number)
 			local now: number = os.clock()
-			bar.Text = `{waiting("Sword", now)}    {waiting("Fireball", now)}    {waiting("Heal", now)}`
+			bar.Text = `{waiting(0, now)}    {waiting(1, now)}    {waiting(2, now)}`
 		end, true))
 	end
 	_3()

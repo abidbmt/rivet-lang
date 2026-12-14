@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 606 34 607 35 608 34 609 38 610 39 611 40 612 39 613 41 614 39 615 42 616 39 617 43 618 39 619 44 620 39 621 45 622 39 623 46 624 39 625 38 626 148 627 149 628 148 629 153 630 154 631 155 632 156 634 158 635 156 636 161 637 162 638 161 639 193 640 194 641 195 642 196 643 197 644 198 645 199 646 200 649 203 650 200 651 214 652 215 653 216 654 217 655 218 658 221 659 218 660 311 661 312 662 314 663 315 665 316 666 317 667 318 668 319 669 320 674 314 675 350 676 351 677 352 678 353 679 361 680 362 681 363 682 362 683 364 684 362 685 365 686 362 687 366 688 362 689 367 690 362 691 368 692 362 693 369 694 362 695 361 696 374 697 375 698 374 699 651 700 652 707 653 708 652 709 656 710 657 714 658 715 657 716 661 717 662 718 663 719 662 720 666 721 667 722 668 726 669 727 670 728 671 729 672 733 673 734 674 735 667 736 666 737 678 738 679 739 680 740 679 741 683 742 684 743 685 744 684 745 688 747 689 748 690 752 691 756 692 758 693 762 694 763 695 764 696 765 697 766 698 767 699 768 700 769 701 770 692 772 703 774 704 778 705 779 706 780 707 781 708 782 709 783 710 784 711 785 703 787 713 789 714 790 715 791 716 792 717 793 718 794 719 795 720 796 721 797 713 799 725 805 726 810 727 812 728 819 729 820 730 821 731 822 732 823 733 824 734 825 727 827 736 829 737 834 725 835 742 840 743 848 744 854 743 855 746 856 747 858 749 859 750 863 751 864 752 865 753 869 754 870 755 871 756 872 757 873 758 879 749 880 760 881 761 884 742 885 765 886 766 890 767 894 768 895 769 896 770 897 771 898 772 899 773 900 774 901 775 907 765 909 691 910 778 914 779 915 780 916 781 918 783 919 784 925 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 607 34 608 35 609 34 610 38 611 39 612 40 613 39 614 41 615 39 616 42 617 39 618 43 619 39 620 44 621 39 622 45 623 39 624 46 625 39 626 38 627 148 628 149 629 148 630 153 631 154 632 155 633 156 635 158 636 156 637 161 638 162 639 161 640 193 641 194 642 195 643 196 644 197 645 198 646 199 647 200 650 203 651 200 652 214 653 215 654 216 655 217 656 218 659 221 660 218 661 311 662 312 663 314 664 315 666 316 667 317 668 318 669 319 670 320 675 314 676 350 677 351 678 352 679 353 680 361 681 362 682 363 683 362 684 364 685 362 686 365 687 362 688 366 689 362 690 367 691 362 692 368 693 362 694 369 695 362 696 361 697 374 698 375 699 374 700 651 701 652 708 653 709 652 710 656 711 657 715 658 716 657 717 661 718 662 719 663 720 662 721 666 722 667 723 668 727 669 728 670 729 671 730 672 734 673 735 674 736 667 737 666 738 678 739 679 740 680 741 679 742 683 743 684 744 685 745 684 746 688 748 689 749 690 753 691 757 692 759 693 763 694 764 695 765 696 766 697 767 698 768 699 769 700 770 701 771 692 773 703 775 704 779 705 780 706 781 707 782 708 783 709 784 710 785 711 786 703 788 713 790 714 791 715 792 716 793 717 794 718 795 719 796 720 797 721 798 713 800 725 806 726 811 727 813 728 820 729 821 730 822 731 823 732 824 733 825 734 826 727 828 736 830 737 835 725 836 742 841 743 849 744 855 743 856 746 857 747 859 749 860 750 864 751 865 752 866 753 870 754 871 755 872 756 873 757 874 758 880 749 881 760 882 761 885 742 886 765 887 766 891 767 895 768 896 769 897 770 898 771 899 772 900 773 901 774 902 775 908 765 910 691 911 778 915 779 916 780 917 781 919 783 920 784 926 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -420,7 +420,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -441,8 +443,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -491,7 +492,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -514,7 +515,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -590,7 +591,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 end
 local rivet_shape_Catch = {}
 rivet_shape_Catch.fields = {
-	{"fish", {cases = {Sardine = true, Mackerel = true, Cod = true, Salmon = true, Tuna = true, Swordfish = true, Moonfish = true}}, nil},
+	{"fish", {cases = {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}}, nil},
 	{"weight", "number", nil},
 }
 local Angler = rivet_mine("Angler", function()
@@ -599,25 +600,25 @@ end, {
 	{"coins", "int", nil},
 	{"rod", "int", nil},
 	{"bucket", {list = rivet_shape_Catch}, nil},
-	{"caught", {key = {cases = {Sardine = true, Mackerel = true, Cod = true, Salmon = true, Tuna = true, Swordfish = true, Moonfish = true}}, map = "int"}, nil},
+	{"caught", {key = {cases = {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}}, map = "int"}, nil},
 	{"landed", "int", nil},
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13], rivet_shows[14])
 local function fishes()
-	return {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}
+	return {0, 1, 2, 3, 4, 5, 6}
 end
-local function fish_name(fish: string)
-	if fish == "Sardine" then
+local function fish_name(fish: number)
+	if fish == 0 then
 		return "Sardine"
-	elseif fish == "Mackerel" then
+	elseif fish == 1 then
 		return "Mackerel"
-	elseif fish == "Cod" then
+	elseif fish == 2 then
 		return "Cod"
-	elseif fish == "Salmon" then
+	elseif fish == 3 then
 		return "Salmon"
-	elseif fish == "Tuna" then
+	elseif fish == 4 then
 		return "Tuna"
-	elseif fish == "Swordfish" then
+	elseif fish == 5 then
 		return "Swordfish"
 	else
 		return "Moonfish"
@@ -676,18 +677,18 @@ local PANEL: Color3 = Color3.fromRGB(22, 30, 42)
 local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
 local GREY: Color3 = Color3.fromRGB(96, 100, 112)
-local function fish_color(fish: string)
-	if fish == "Sardine" then
+local function fish_color(fish: number)
+	if fish == 0 then
 		return Color3.fromRGB(170, 190, 210)
-	elseif fish == "Mackerel" then
+	elseif fish == 1 then
 		return Color3.fromRGB(80, 150, 140)
-	elseif fish == "Cod" then
+	elseif fish == 2 then
 		return Color3.fromRGB(170, 150, 110)
-	elseif fish == "Salmon" then
+	elseif fish == 3 then
 		return Color3.fromRGB(240, 130, 110)
-	elseif fish == "Tuna" then
+	elseif fish == 4 then
 		return Color3.fromRGB(70, 90, 150)
-	elseif fish == "Swordfish" then
+	elseif fish == 5 then
 		return Color3.fromRGB(120, 120, 200)
 	else
 		return Color3.fromRGB(250, 240, 160)
@@ -713,11 +714,11 @@ local function record()
 	end
 	return `{r.weight} kg {fish_name(r.fish)}`
 end
-local function journal_text(fish: string)
+local function journal_text(fish: number)
 	local seen: number = Angler.record.caught[fish] or 0
 	return if seen > 0 then `{fish_name(fish)}   {seen}` else "???"
 end
-local function journal_row(fish: string, i: number)
+local function journal_row(fish: number, i: number)
 	local _2 = Instance.new("TextLabel")
 	local function _3()
 		return journal_text(fish)
@@ -810,7 +811,7 @@ do
 				do
 					local _12 = Instance.new("TextLabel")
 					local function _13()
-						local function _14(f: string)
+						local function _14(f: number)
 							return (Angler.record.caught[f] or 0) > 0
 						end
 						return `Journal: {count(fishes(), _14)} of {#fishes()}`

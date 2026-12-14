@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 337 236 338 237 339 238 340 239 341 240 342 241 343 244 344 245 345 246 346 247 347 248 348 249 349 252 350 253 352 252 353 294 355 295 359 296 363 297 367 298 368 299 369 300 373 301 374 302 375 303 377 305 378 306 380 308 382 310 384 312 386 314 388 316 394 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 336 236 337 237 338 238 339 239 340 240 341 241 342 244 343 245 344 246 345 247 346 248 347 249 348 252 349 253 351 252 352 294 354 295 358 296 362 297 366 298 367 299 368 300 372 301 373 302 374 303 376 305 377 306 379 308 381 310 383 312 385 314 387 316 393 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -327,10 +327,9 @@ do
 		end
 		return nil, at
 	end
-	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
 	function rivet_pack.pick(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Carrot" then 0 elseif a1 == "Pumpkin" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -377,11 +376,11 @@ do
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				remote_tap:FireServer(mouse.Hit.Position)
 			elseif input.KeyCode == Enum.KeyCode.One then
-				remote_pick:FireServer(rivet_pack.pick("Carrot"))
+				remote_pick:FireServer(rivet_pack.pick(0))
 			elseif input.KeyCode == Enum.KeyCode.Two then
-				remote_pick:FireServer(rivet_pack.pick("Pumpkin"))
+				remote_pick:FireServer(rivet_pack.pick(1))
 			elseif input.KeyCode == Enum.KeyCode.Three then
-				remote_pick:FireServer(rivet_pack.pick("Sunflower"))
+				remote_pick:FireServer(rivet_pack.pick(2))
 			elseif input.KeyCode == Enum.KeyCode.B then
 				remote_buy:FireServer()
 			elseif input.KeyCode == Enum.KeyCode.C then

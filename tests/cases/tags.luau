@@ -4,7 +4,7 @@
 -- Written by Rivet from tags.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 229 19 230 20 235 21 236 20 237 24 238 25 239 26 240 27 241 28 242 29 245 34 246 35 247 36 249 38 250 36 251 42 252 43 253 44 255 45 257 47 260 48 262 51 263 52 267 53 268 54 271 57 272 58 274 61 275 62 277 65 278 66 282 67 283 68 284 69 286 72 287 73 289 72 296 0", {"tags.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 231 19 232 20 237 21 238 20 239 24 240 25 241 26 242 27 243 28 244 29 247 34 248 35 249 36 251 38 252 36 253 42 254 43 255 44 257 45 259 47 262 48 264 51 265 52 269 53 270 54 273 57 274 58 276 61 277 62 279 65 280 66 284 67 285 68 286 69 288 72 289 73 291 72 298 0", {"tags.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -195,12 +195,14 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 		end,
 	}
 end
+local rivet_names_Ore = {"Stone", "Gold"}
 local function rivet_Rock_ore(i: Instance): any
 	local v = i:GetAttribute("ore")
-	if v == "Stone" or v == "Gold" then
-		return v
+	local c = if type(v) == "string" then table.find(rivet_names_Ore, v) else nil
+	if c ~= nil then
+		return c - 1
 	end
-	return "Stone"
+	return 0
 end
 local function rivet_Rock_hits(i: Instance): any
 	local v = i:GetAttribute("hits")
@@ -232,7 +234,7 @@ local function make(at: vector)
 	part.Position = at
 	part.Anchored = true
 	part.Parent = workspace
-	return rivet_tag(part, "Rock", "ore", "Gold", "hits", 5)
+	return rivet_tag(part, "Rock", "ore", rivet_names_Ore[1 + 1], "hits", 5)
 end
 local function strike(rock)
 	rock:SetAttribute("hits", rivet_Rock_hits(rock) - 1)
@@ -269,7 +271,7 @@ local function worn()
 	rock_:SetAttribute("hits", rivet_Rock_hits(rock_) + 1)
 end
 rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:57", function(rock)
-	print(`{rock.Name} holds {if rivet_Rock_ore(rock) == "Gold" then "gold" else "stone"}`)
+	print(`{rock.Name} holds {if rivet_Rock_ore(rock) == 1 then "gold" else "stone"}`)
 end, true))
 rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:61", function(rock)
 	print(rivet_Rock_hits(rock))

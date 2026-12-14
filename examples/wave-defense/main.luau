@@ -253,7 +253,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Kind = {"Turret", "Wall"}
 	function rivet_unpack.build(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -262,8 +261,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Kind[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 1 then
 			return false
 		end
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
@@ -305,7 +304,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -326,8 +327,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -376,7 +376,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -399,7 +399,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -772,15 +772,15 @@ end, {
 }, false)
 local PATH: {any} = {Vector3.new(-48, 1, -40), Vector3.new(-48, 1, 24), Vector3.new(0, 1, 24), Vector3.new(0, 1, -24), Vector3.new(48, 1, -24), Vector3.new(48, 1, 40)}
 local WAVES: {any} = {5, 8, 12, 18, 25}
-local function price(kind: string)
-	if kind == "Turret" then
+local function price(kind: number)
+	if kind == 0 then
 		return 20
 	else
 		return 5
 	end
 end
-local function name(kind: string)
-	if kind == "Turret" then
+local function name(kind: number)
+	if kind == 0 then
 		return "turret"
 	else
 		return "wall"
@@ -863,7 +863,7 @@ end
 	if _4 * 0 ~= 0 then rivet_whole("math.floor") end
 	return _4
 end
-local function build(player, kind: string, at: vector)
+local function build(player, kind: number, at: vector)
 	local progress: {any} = Progress.saves[player]
 	if progress == nil then
 		return
@@ -885,12 +885,12 @@ local function build(player, kind: string, at: vector)
 	local _7 = math.floor(at.Z / 4 + 0.5) * 4
 	if _7 * 0 ~= 0 then rivet_whole("math.floor") end
 	local spot: vector = Vector3.new(_6, 0, _7)
-	local height: number = if kind == "Turret" then 5 else 3
+	local height: number = if kind == 0 then 5 else 3
 	local part = Instance.new("Part")
 	part.Name = name(kind)
 	part.Size = Vector3.new(4, height, 4)
 	part.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))
-	part.Color = if kind == "Turret" then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)
+	part.Color = if kind == 0 then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)
 	part.Anchored = true
 	part.Parent = workspace
 	local building: {any} = {kind = kind, owner = player, key = key, center = spot, part = part, health = 40, next_shot = 0}
@@ -956,7 +956,7 @@ end, true))
 end
 @native local function fire(now: number)
 	for _, turret: {any} in buildings do
-		if turret.kind ~= "Turret" or now < turret.next_shot then
+		if turret.kind ~= 0 or now < turret.next_shot then
 			continue
 		end
 		local turret_center: vector = turret.center

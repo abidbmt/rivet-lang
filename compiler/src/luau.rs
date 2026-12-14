@@ -808,6 +808,33 @@ fn write_with(
         .collect();
     attrs.sort();
     attrs.dedup();
+    // An attribute keeps a case by its name, which Studio shows and edits:
+    // the names of each enum a tag field this side reads or writes holds.
+    let mut named: Vec<EnumId> = Vec::new();
+    for &e in &used {
+        let fields: Vec<(StructId, u32)> = match &program.expr(e).kind {
+            TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => vec![(*s, *i)],
+            TExprKind::SetAttr(_, s, i, _) => vec![(*s, *i)],
+            TExprKind::TagAdd(s, _, values) => values.iter().map(|(i, _)| (*s, *i)).collect(),
+            _ => Vec::new(),
+        };
+        for (s, i) in fields {
+            if let Some(en) = w.plain_enum(program.structs[s as usize].fields[i as usize].1)
+                && !named.contains(&en)
+            {
+                named.push(en);
+            }
+        }
+    }
+    named.sort();
+    for en in named {
+        let line = format!(
+            "local rivet_names_{} = {}",
+            program.enums[en as usize].name,
+            w.case_names(en)
+        );
+        w.line(&line);
+    }
     for (s, i, wait) in attrs {
         w.attr_reader(s, i, wait);
     }
@@ -2288,12 +2315,24 @@ impl Writer<'_> {
                 _ => unreachable!("an Instance field holds a class or a tag struct"),
             }
             self.line(&format!("if {test} then"));
+        } else if let Some(en) = self.plain_enum(ty) {
+            // Kept by the case's name.
+            let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+            self.line(&format!(
+                "local c = if type(v) == \"string\" then table.find({names}, v) else nil"
+            ));
+            // A missing one, or one that names no case, takes the default.
+            self.line("if c ~= nil then");
         } else {
             let test = self.check(ty, "v");
             self.line(&format!("if {test} then"));
         }
         self.indent += 1;
-        self.line("return v");
+        self.line(if self.plain_enum(ty).is_some() {
+            "return c - 1"
+        } else {
+            "return v"
+        });
         self.indent -= 1;
         self.line("end");
         if self.p.types.class_of(inner).is_some() {
@@ -2409,6 +2448,40 @@ impl Writer<'_> {
         out
     }
 
+    /// The enum, without values, that a value of this type holds, past `?`.
+    fn plain_enum(&self, ty: crate::types::TypeId) -> Option<EnumId> {
+        match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::OwnEnum(e, _) if !self.p.enums[*e as usize].has_data() => Some(*e),
+            _ => None,
+        }
+    }
+
+    /// A tag field's value as its attribute keeps it: a case by its name.
+    fn attr_value(&mut self, ty: crate::types::TypeId, v: Val) -> String {
+        let Some(en) = self.plain_enum(ty) else {
+            return v.text;
+        };
+        let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+        if self.p.types.is_optional(ty) {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            format!("if {t} == nil then nil else {names}[{t} + 1]")
+        } else {
+            format!("{names}[{} + 1]", v.at(P_ADD))
+        }
+    }
+
+    /// An enum's case names as a Luau list, in order: a case's place from 0
+    /// is its value, so its name is `names[v + 1]`.
+    fn case_names(&self, e: EnumId) -> String {
+        let names: Vec<String> = self.p.enums[e as usize]
+            .cases
+            .iter()
+            .map(|c| format!("\"{}\"", c.name))
+            .collect();
+        format!("{{{}}}", names.join(", "))
+    }
+
     /// How a data store keeps a value of type `ty`.
     fn shape(&self, ty: crate::types::TypeId) -> String {
         let api = crate::roblox::api();
@@ -2418,14 +2491,8 @@ impl Writer<'_> {
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d) => format!("\"{}\"", api.datatypes[*d as usize].name),
-            Ty::OwnEnum(e, _) => {
-                let cases: Vec<String> = self.p.enums[*e as usize]
-                    .cases
-                    .iter()
-                    .map(|c| format!("{} = true", c.name))
-                    .collect();
-                format!("{{cases = {{{}}}}}", cases.join(", "))
-            }
+            // A case is kept by its name, so a save outlives a reordering.
+            Ty::OwnEnum(e, _) => format!("{{cases = {}}}", self.case_names(*e)),
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
             Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
@@ -2473,7 +2540,7 @@ impl Writer<'_> {
                     def.name
                 )
             }
-            Ty::OwnEnum(e, _) => {
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
                 let cases: Vec<String> = self.p.enums[*e as usize]
                     .cases
                     .iter()
@@ -2481,6 +2548,10 @@ impl Writer<'_> {
                     .collect();
                 cases.join(" or ")
             }
+            Ty::OwnEnum(e, _) => format!(
+                "type({v}) == \"number\" and {v} // 1 == {v} and {v} >= 0 and {v} < {}",
+                self.p.enums[*e as usize].cases.len()
+            ),
             Ty::Optional(t) => format!("{v} == nil or {}", self.check(*t, v)),
             _ => "true".into(),
         }
@@ -5020,7 +5091,15 @@ impl Writer<'_> {
     /// `u` is the nothing an `Ok()` holds.
     fn shows_as(&self, ty: crate::types::TypeId) -> String {
         match self.p.types.get(ty) {
-            Ty::OwnEnum(..) => "e".into(),
+            // A case shows by its name: `e` and the names, apart by `,`.
+            Ty::OwnEnum(e, _) => {
+                let names: Vec<&str> = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .map(|c| c.name.as_str())
+                    .collect();
+                format!("e{}", names.join(","))
+            }
             Ty::String => "s".into(),
             Ty::Data(_) => "v".into(),
             Ty::Unit => "u".into(),
@@ -5065,7 +5144,7 @@ impl Writer<'_> {
                 if self.p.enums[*e as usize].has_data() {
                     "{any}".into()
                 } else {
-                    "string".into()
+                    "number".into()
                 }
             }
             Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
@@ -5666,8 +5745,13 @@ impl Writer<'_> {
                     });
                 }
                 Pattern::Case(c, _) => {
-                    let name = &self.p.enums[en.unwrap() as usize].cases[*c as usize].name;
-                    parts.push(format!("{tag} == \"{name}\""));
+                    let def = &self.p.enums[en.unwrap() as usize];
+                    if def.has_data() {
+                        let name = &def.cases[*c as usize].name;
+                        parts.push(format!("{tag} == \"{name}\""));
+                    } else {
+                        parts.push(format!("{tag} == {c}"));
+                    }
                 }
                 Pattern::Value(v) => {
                     let val = self.value(*v);
@@ -6492,7 +6576,8 @@ impl Writer<'_> {
                 let def = &self.p.enums[*en as usize];
                 let name = def.cases[*c as usize].name.clone();
                 if !def.has_data() {
-                    Val::atom(format!("\"{name}\""))
+                    // An enum without values is its case's place, from 0.
+                    Val::atom(c.to_string())
                 } else if values.is_empty() {
                     Val::atom(self.case_consts[&(*en, *c)].clone())
                 } else {
@@ -6769,7 +6854,8 @@ impl Writer<'_> {
             TExprKind::SetAttr(o, s, i, v) => {
                 let (s, i) = (*s, *i);
                 let mut vs = self.values(&[*o, *v]);
-                let value = vs.pop().unwrap().text;
+                let value = vs.pop().unwrap();
+                let value = self.attr_value(self.p.structs[s as usize].fields[i as usize].1, value);
                 let target = vs.pop().unwrap().at(P_ATOM);
                 let name = &self.p.structs[s as usize].fields[i as usize].0;
                 Val::atom(format!("{target}:SetAttribute(\"{name}\", {value})"))
@@ -6786,9 +6872,10 @@ impl Writer<'_> {
                 let vs = self.values(&ids);
                 let (tag, _) = self.tag_names(s);
                 let mut args = vec![vs[0].text.clone(), format!("\"{tag}\"")];
-                for (n, v) in names.iter().zip(&vs[1..]) {
+                for ((n, v), (i, _)) in names.iter().zip(&vs[1..]).zip(values) {
                     args.push(format!("\"{n}\""));
-                    args.push(v.text.clone());
+                    let ty = self.p.structs[s as usize].fields[*i as usize].1;
+                    args.push(self.attr_value(ty, Val { text: v.text.clone(), prec: v.prec }));
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }

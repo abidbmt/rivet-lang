@@ -305,7 +305,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
 	function rivet_unpack.pick(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -314,8 +313,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Seed[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 2 then
 			return false
 		end
 		return true, a1
@@ -353,7 +352,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -374,8 +375,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -424,7 +424,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -447,7 +447,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -814,61 +814,61 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 end
 local rivet_shape_Plant = {}
 rivet_shape_Plant.fields = {
-	{"seed", {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, nil},
+	{"seed", {cases = {"Carrot", "Pumpkin", "Sunflower"}}, nil},
 	{"spot", "Vector3", nil},
 	{"planted", "int", nil},
 }
 local Garden = rivet_saved("Garden", function()
-	return {coins = 10, seeds = {["Carrot"] = 5}, chosen = "Carrot", plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}
+	return {coins = 10, seeds = {[0] = 5}, chosen = 0, plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}
 end, {
 	{"coins", "int", nil},
-	{"seeds", {key = {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, map = "int"}, nil},
-	{"chosen", {cases = {Carrot = true, Pumpkin = true, Sunflower = true}}, nil},
+	{"seeds", {key = {cases = {"Carrot", "Pumpkin", "Sunflower"}}, map = "int"}, nil},
+	{"chosen", {cases = {"Carrot", "Pumpkin", "Sunflower"}}, nil},
 	{"plants", {list = rivet_shape_Plant}, nil},
 	{"harvested", "int", nil},
 	{"color", "Color3", nil},
 }, false)
 local harvest
-local function seed_name(seed: string)
-	if seed == "Carrot" then
+local function seed_name(seed: number)
+	if seed == 0 then
 		return "Carrot"
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return "Pumpkin"
 	else
 		return "Sunflower"
 	end
 end
-local function grow_time(seed: string)
-	if seed == "Carrot" then
+local function grow_time(seed: number)
+	if seed == 0 then
 		return 20
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 60
 	else
 		return 180
 	end
 end
-local function price(seed: string)
-	if seed == "Carrot" then
+local function price(seed: number)
+	if seed == 0 then
 		return 2
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 8
 	else
 		return 20
 	end
 end
-local function worth(seed: string)
-	if seed == "Carrot" then
+local function worth(seed: number)
+	if seed == 0 then
 		return 5
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return 25
 	else
 		return 70
 	end
 end
-local function ripe_color(seed: string)
-	if seed == "Carrot" then
+local function ripe_color(seed: number)
+	if seed == 0 then
 		return Color3.fromRGB(240, 130, 30)
-	elseif seed == "Pumpkin" then
+	elseif seed == 1 then
 		return Color3.fromRGB(230, 100, 20)
 	else
 		return Color3.fromRGB(250, 210, 40)
@@ -924,9 +924,9 @@ local function show_plant(plot: {any}, plant: {any})
 end
 local function tell(player, garden: {any})
 	local garden_seeds: {any} = garden.seeds
-	local carrots: number = garden_seeds["Carrot"] or 0
-	local pumpkins: number = garden_seeds["Pumpkin"] or 0
-	local sunflowers: number = garden_seeds["Sunflower"] or 0
+	local carrots: number = garden_seeds[0] or 0
+	local pumpkins: number = garden_seeds[1] or 0
+	local sunflowers: number = garden_seeds[2] or 0
 	remote_say:FireClient(player, `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}`)
 end
 @native local function tap(player, at: vector)
@@ -962,7 +962,7 @@ end
 			return
 		end
 	end
-	local seed: string = garden.chosen
+	local seed: number = garden.chosen
 	local garden_seeds_: {any} = garden.seeds
 	local have: number = garden_seeds_[seed] or 0
 	if have == 0 then
@@ -986,7 +986,7 @@ remote_tap.OnServerEvent:Connect(rivet_thread("remote `tap`", function(player, a
 	tap(player, at)
 end, true))
 @native function harvest(player, garden: {any}, plot: {any}, plant: {any})
-	local plant_seed: string = plant.seed
+	local plant_seed: number = plant.seed
 	local left: number = grow_time(plant_seed) - (os.time() - plant.planted)
 	if left > 0 then
 		remote_say:FireClient(player, `This {seed_name(plant_seed)} is ripe in {left} s`)
@@ -1033,7 +1033,7 @@ end, true))
 	counter.Value = garden.harvested
 	tell(player, garden)
 end
-local function pick(player, seed: string)
+local function pick(player, seed: number)
 	local garden: {any} = Garden.saves[player]
 	if garden == nil then
 		return
@@ -1054,7 +1054,7 @@ local function buy(player)
 	if garden == nil then
 		return
 	end
-	local garden_chosen: string = garden.chosen
+	local garden_chosen: number = garden.chosen
 	local cost: number = price(garden_chosen)
 	local garden_coins: number = garden.coins
 	if garden_coins < cost then
@@ -1063,7 +1063,7 @@ local function buy(player)
 	end
 	garden.coins -= cost
 	local garden_seeds___: {any} = garden.seeds
-	local garden_chosen_: string = garden.chosen
+	local garden_chosen_: number = garden.chosen
 	garden_seeds___[garden_chosen_] = (garden_seeds___[garden_chosen_] or 0) + 1
 	tell(player, garden)
 end

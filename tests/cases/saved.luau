@@ -4,7 +4,7 @@
 -- Written by Rivet from saved.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 655 20 656 21 657 22 658 23 660 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 656 20 657 21 658 22 659 23 661 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -170,7 +170,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -191,8 +193,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -241,7 +242,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -264,7 +265,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -637,24 +638,24 @@ local function _2()
 	return CFrame.new(0, 0, 0)
 end
 rivet_shape_Plant.fields = {
-	{"seed", {cases = {Carrot = true, Pumpkin = true}}, nil},
+	{"seed", {cases = {"Carrot", "Pumpkin"}}, nil},
 	{"spot", "Vector3", nil},
 	{"planted", "number", _1},
 	{"turned", "CFrame", _2},
 }
 local Garden = rivet_saved("Garden", function()
-	return {gold = 20, seeds = {["Carrot"] = 3}, plants = {}, notes = {}, best = nil, color = Color3.fromRGB(90, 160, 60)}
+	return {gold = 20, seeds = {[0] = 3}, plants = {}, notes = {}, best = nil, color = Color3.fromRGB(90, 160, 60)}
 end, {
 	{"gold", "int", nil, "coins"},
-	{"seeds", {key = {cases = {Carrot = true, Pumpkin = true}}, map = "int"}, nil},
+	{"seeds", {key = {cases = {"Carrot", "Pumpkin"}}, map = "int"}, nil},
 	{"plants", {list = rivet_shape_Plant}, nil},
 	{"notes", {key = "int", map = "string"}, nil},
 	{"best", {maybe = "number"}, nil},
 	{"color", "Color3", nil},
 }, false)
 Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:20", function(player, garden: {any})
-	table.insert(garden.plants, {seed = "Pumpkin", spot = Vector3.new(1, 2, 3), planted = 0, turned = CFrame.new(0, 0, 0)})
-	garden.gold += garden.seeds["Carrot"] or 0
+	table.insert(garden.plants, {seed = 1, spot = Vector3.new(1, 2, 3), planted = 0, turned = CFrame.new(0, 0, 0)})
+	garden.gold += garden.seeds[0] or 0
 	print(player.Name)
 end, true))
 rivet_saved_start({Garden})

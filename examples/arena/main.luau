@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 329 3 330 29 331 30 332 31 333 30 334 32 335 30 336 33 337 30 338 29 339 37 340 38 341 39 342 38 343 40 344 38 345 41 346 38 347 42 348 38 349 37 350 46 351 47 352 48 353 47 354 49 355 47 356 50 357 47 358 46 359 55 361 56 362 57 363 58 364 59 365 60 366 61 367 62 368 63 369 55 370 65 371 66 372 67 374 68 375 69 376 70 377 72 378 73 379 74 380 75 381 67 383 78 385 79 386 80 387 81 388 82 389 78 390 86 391 87 394 88 396 89 397 90 398 91 399 92 400 93 401 94 402 95 403 88 404 97 406 99 407 100 408 101 409 109 410 111 411 112 414 113 418 114 420 117 421 118 423 120 424 121 426 123 427 124 429 143 430 145 431 146 435 147 436 148 437 149 438 150 440 152 441 150 442 155 443 156 444 157 445 158 447 159 450 162 453 163 455 164 459 167 460 164 461 170 462 171 464 172 466 174 467 175 468 176 470 178 474 179 478 180 480 181 482 184 483 185 484 186 485 187 486 188 487 189 488 190 489 191 490 192 491 193 492 194 493 195 494 197 495 198 498 203 499 204 501 205 502 206 503 207 504 208 505 209 506 210 507 211 508 213 509 214 510 215 511 216 512 217 513 218 514 220 520 221 525 222 526 223 527 224 536 227 537 228 539 231 540 232 541 233 542 234 544 235 547 238 550 239 551 240 553 242 555 243 556 244 557 245 558 246 559 247 560 248 561 249 564 252 568 253 569 254 570 255 572 256 573 257 575 259 576 260 581 266 582 267 585 268 586 269 588 271 589 272 590 273 591 274 592 275 596 278 619 290 620 292 621 293 623 294 625 295 626 296 628 298 629 299 630 300 633 303 635 306 636 307 637 308 638 309 639 310 641 312 643 313 644 314 645 315 646 316 647 317 648 318 649 319 650 320 651 321 652 322 653 323 654 325 665 334 666 335 668 336 670 339 671 341 675 342 679 343 680 344 682 345 684 347 685 348 686 349 687 350 689 351 691 352 694 340 705 356 706 357 707 358 710 359 712 360 714 361 716 362 717 363 719 365 720 366 721 367 722 368 723 369 726 372 727 373 731 376 754 379 755 380 756 381 757 382 758 383 760 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 328 3 329 29 330 30 331 31 332 30 333 32 334 30 335 33 336 30 337 29 338 37 339 38 340 39 341 38 342 40 343 38 344 41 345 38 346 42 347 38 348 37 349 46 350 47 351 48 352 47 353 49 354 47 355 50 356 47 357 46 358 55 360 56 361 57 362 58 363 59 364 60 365 61 366 62 367 63 368 55 369 65 370 66 371 67 373 68 374 69 375 70 376 72 377 73 378 74 379 75 380 67 382 78 384 79 385 80 386 81 387 82 388 78 389 86 390 87 393 88 395 89 396 90 397 91 398 92 399 93 400 94 401 95 402 88 403 97 405 99 406 100 407 101 408 109 409 111 410 112 413 113 417 114 419 117 420 118 422 120 423 121 425 123 426 124 428 143 429 145 430 146 434 147 435 148 436 149 437 150 439 152 440 150 441 155 442 156 443 157 444 158 446 159 449 162 452 163 454 164 458 167 459 164 460 170 461 171 463 172 465 174 466 175 467 176 469 178 473 179 477 180 479 181 481 184 482 185 483 186 484 187 485 188 486 189 487 190 488 191 489 192 490 193 491 194 492 195 493 197 494 198 497 203 498 204 500 205 501 206 502 207 503 208 504 209 505 210 506 211 507 213 508 214 509 215 510 216 511 217 512 218 513 220 519 221 524 222 525 223 526 224 535 227 536 228 538 231 539 232 540 233 541 234 543 235 546 238 549 239 550 240 552 242 554 243 555 244 556 245 557 246 558 247 559 248 560 249 563 252 567 253 568 254 569 255 571 256 572 257 574 259 575 260 580 266 581 267 584 268 585 269 587 271 588 272 589 273 590 274 591 275 595 278 618 290 619 292 620 293 622 294 624 295 625 296 627 298 628 299 629 300 632 303 634 306 635 307 636 308 637 309 638 310 640 312 642 313 643 314 644 315 645 316 646 317 647 318 648 319 649 320 650 321 651 322 652 323 653 325 664 334 665 335 667 336 669 339 670 341 674 342 678 343 679 344 681 345 683 347 684 348 685 349 686 350 688 351 690 352 693 340 704 356 705 357 706 358 709 359 711 360 713 361 715 362 716 363 718 365 719 366 720 367 721 368 722 369 725 372 726 373 730 376 753 379 754 380 755 381 756 382 757 383 759 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -300,7 +300,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Ability = {"Sword", "Fireball", "Heal"}
 	function rivet_unpack.cast(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -309,8 +308,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Ability[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 2 then
 			return false
 		end
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
@@ -321,16 +320,16 @@ do
 	end
 	function rivet_pack.cooled(a1, a2)
 		local out, at = buffer.create(9), 0
-		buffer.writeu8(out, at, if a1 == "Sword" then 0 elseif a1 == "Fireball" then 1 else 2)
+		buffer.writeu8(out, at, a1)
 		buffer.writef64(out, at + 1, a2)
 		return out
 	end
 end
 local DUMMY_SPOTS: {any} = {Vector3.new(24, 1, 0), Vector3.new(-24, 1, 0), Vector3.new(0, 1, 24), Vector3.new(0, 1, -24)}
-local function label(ability: string)
-	if ability == "Sword" then
+local function label(ability: number)
+	if ability == 0 then
 		return "Sword"
-	elseif ability == "Fireball" then
+	elseif ability == 1 then
 		return "Fireball"
 	else
 		return "Heal"
@@ -338,19 +337,19 @@ local function label(ability: string)
 end
 local function ability_named(name: string)
 	if name == "Sword" then
-		return "Sword"
+		return 0
 	elseif name == "Fireball" then
-		return "Fireball"
+		return 1
 	elseif name == "Heal" then
-		return "Heal"
+		return 2
 	else
 		return nil
 	end
 end
-local function cooldown(ability: string)
-	if ability == "Sword" then
+local function cooldown(ability: number)
+	if ability == 0 then
 		return 0.5
-	elseif ability == "Fireball" then
+	elseif ability == 1 then
 		return 1.5
 	else
 		return 8
@@ -387,7 +386,7 @@ do
 	_3.Anchored = true
 	_3.Parent = workspace
 end
-local function give(ability: string, handle: Color3)
+local function give(ability: number, handle: Color3)
 	local tool = Instance.new("Tool")
 	tool.Name = label(ability)
 	tool.CanBeDropped = false
@@ -403,9 +402,9 @@ local function give(ability: string, handle: Color3)
 	end
 	tool.Parent = StarterPack
 end
-give("Sword", Color3.fromRGB(220, 220, 240))
-give("Fireball", Color3.fromRGB(255, 120, 30))
-give("Heal", Color3.fromRGB(80, 230, 120))
+give(0, Color3.fromRGB(220, 220, 240))
+give(1, Color3.fromRGB(255, 120, 30))
+give(2, Color3.fromRGB(80, 230, 120))
 local fighters: {any} = {}
 local function join(player)
 	local stats = Instance.new("Folder")
@@ -667,7 +666,7 @@ local function heal(body: {any})
 	body_humanoid__.Health = math.min(body_humanoid__.MaxHealth, body_humanoid__.Health + 35)
 	flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)
 end
-local function cast(player, ability: string, at: vector)
+local function cast(player, ability: number, at: vector)
 	local fighter: {any} = fighters[player]
 	if fighter == nil then
 		return
@@ -683,9 +682,9 @@ local function cast(player, ability: string, at: vector)
 	end
 	fighter_ready[ability] = now + cooldown(ability)
 	remote_cooled:FireClient(player, rivet_pack.cooled(ability, cooldown(ability)))
-	if ability == "Sword" then
+	if ability == 0 then
 		swing(player, body)
-	elseif ability == "Fireball" then
+	elseif ability == 1 then
 		throw(player, body, at)
 	else
 		heal(body)

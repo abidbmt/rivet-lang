@@ -138,19 +138,19 @@ do
 		end
 	end
 end
-local phase: string = "Lobby"
+local phase: number = 0
 local seconds_left: number = 0
 local heard: {any} = {}
 local last_hit: number = -100
 local function start_round(length: number)
-	phase = "Playing"
+	phase = 1
 	seconds_left = length
 	task.spawn(rivet_thread("`spawn` at test-waits.rivet:14", @native function()
 		while seconds_left > 0 do
 			task.wait(1)
 			seconds_left -= 1
 		end
-		phase = "Over"
+		phase = 2
 	end))
 end
 local function ring_later()
@@ -175,9 +175,9 @@ end
 end
 local function round_text()
 	local _1 = phase
-	if _1 == "Lobby" then
+	if _1 == 0 then
 		return "waiting for players"
-	elseif _1 == "Playing" then
+	elseif _1 == 1 then
 		return `{seconds_left} s left`
 	else
 		return "round over"

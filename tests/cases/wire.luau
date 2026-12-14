@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 641 18 642 19 644 18 652 22 653 23 655 22 663 26 664 28 666 27 673 46 674 47 675 46 676 50 677 51 679 50 687 60 688 61 690 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 636 18 637 19 639 18 647 22 648 23 650 22 658 26 659 28 661 27 668 46 669 47 670 46 671 50 672 51 674 50 682 60 683 61 685 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -258,7 +258,6 @@ do
 		end
 		return nil, at
 	end
-	local names_Kind = {"Small", "Big"}
 	function rivet_unpack.every(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -302,8 +301,8 @@ do
 		if at + 2 > len then
 			return false
 		end
-		local a5 = names_Kind[buffer.readu8(b, at + 1) + 1]
-		if a5 == nil then
+		local a5 = buffer.readu8(b, at + 1)
+		if a5 > 1 then
 			return false
 		end
 		if at + 14 > len then
@@ -381,8 +380,8 @@ do
 			if at + 1 > len then
 				return false
 			end
-			local v18 = names_Kind[buffer.readu8(b, at) + 1]
-			if v18 == nil then
+			local v18 = buffer.readu8(b, at)
+			if v18 > 1 then
 				return false
 			end
 			a15 = v18
@@ -403,8 +402,8 @@ do
 			return false
 		end
 		local at = 0
-		local a1 = names_Kind[buffer.readu8(b, at) + 1]
-		if a1 == nil then
+		local a1 = buffer.readu8(b, at)
+		if a1 > 1 then
 			return false
 		end
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
@@ -430,14 +429,13 @@ do
 			if at + 29 > room then
 				grow(at + 29)
 			end
-			local c5 = v3.kind
-			buffer.writeu8(out, at, if c5 == "Small" then 0 else 1)
+			buffer.writeu8(out, at, v3.kind)
 			at += 1
 			at = int(at, v3.score)
-			local p6 = v3.at
-			buffer.writef32(out, at, p6.X)
-			buffer.writef32(out, at + 4, p6.Y)
-			buffer.writef32(out, at + 8, p6.Z)
+			local p5 = v3.at
+			buffer.writef32(out, at, p5.X)
+			buffer.writef32(out, at + 4, p5.Y)
+			buffer.writef32(out, at + 8, p5.Z)
 			at += 12
 			if at + 1 > room then
 				grow(at + 1)
@@ -451,49 +449,48 @@ do
 				at = str(at, v3.note)
 			end
 		end
-		local m7, n8 = a2, 0
-		for _ in m7 do
-			n8 += 1
+		local m6, n7 = a2, 0
+		for _ in m6 do
+			n7 += 1
 		end
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(out, at, n8)
-		for k9, v10 in m7 do
-			at = str(at, k9)
+		at = uint(out, at, n7)
+		for k8, v9 in m6 do
+			at = str(at, k8)
 			if at + 16 > room then
 				grow(at + 16)
 			end
-			at = int(at, v10)
+			at = int(at, v9)
 		end
-		local m11, n12 = a3, 0
-		for _ in m11 do
-			n12 += 1
+		local m10, n11 = a3, 0
+		for _ in m10 do
+			n11 += 1
 		end
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(out, at, n12)
-		for k13, v14 in m11 do
+		at = uint(out, at, n11)
+		for k12, v13 in m10 do
 			if at + 9 > room then
 				grow(at + 9)
 			end
-			buffer.writeu8(out, at, if k13 == "Small" then 0 else 1)
-			buffer.writef64(out, at + 1, v14)
+			buffer.writeu8(out, at, k12)
+			buffer.writef64(out, at + 1, v13)
 			at += 9
 		end
 		at = str(at, a4.name)
 		if at + 29 > room then
 			grow(at + 29)
 		end
-		local c15 = a4.kind
-		buffer.writeu8(out, at, if c15 == "Small" then 0 else 1)
+		buffer.writeu8(out, at, a4.kind)
 		at += 1
 		at = int(at, a4.score)
-		local p16 = a4.at
-		buffer.writef32(out, at, p16.X)
-		buffer.writef32(out, at + 4, p16.Y)
-		buffer.writef32(out, at + 8, p16.Z)
+		local p14 = a4.at
+		buffer.writef32(out, at, p14.X)
+		buffer.writef32(out, at + 4, p14.Y)
+		buffer.writef32(out, at + 8, p14.Z)
 		at += 12
 		if at + 1 > room then
 			grow(at + 1)
@@ -519,14 +516,13 @@ do
 			if at + 29 > room then
 				grow(at + 29)
 			end
-			local c17 = a5.kind
-			buffer.writeu8(out, at, if c17 == "Small" then 0 else 1)
+			buffer.writeu8(out, at, a5.kind)
 			at += 1
 			at = int(at, a5.score)
-			local p18 = a5.at
-			buffer.writef32(out, at, p18.X)
-			buffer.writef32(out, at + 4, p18.Y)
-			buffer.writef32(out, at + 8, p18.Z)
+			local p15 = a5.at
+			buffer.writef32(out, at, p15.X)
+			buffer.writef32(out, at + 4, p15.Y)
+			buffer.writef32(out, at + 8, p15.Z)
 			at += 12
 			if at + 1 > room then
 				grow(at + 1)
@@ -540,35 +536,35 @@ do
 				at = str(at, a5.note)
 			end
 		end
-		local l19 = a6
-		local n22 = #l19
+		local l16 = a6
+		local n19 = #l16
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(out, at, n22)
-		for i20 = 1, n22 do
-			local v21 = l19[i20]
-			local l23 = v21
-			local n26 = #l23
-			if at + 8 + n26 * 16 > room then
-				grow(at + 8 + n26 * 16)
+		at = uint(out, at, n19)
+		for i17 = 1, n19 do
+			local v18 = l16[i17]
+			local l20 = v18
+			local n23 = #l20
+			if at + 8 + n23 * 16 > room then
+				grow(at + 8 + n23 * 16)
 			end
-			at = uint(out, at, n26)
-			for i24 = 1, n26 do
-				local v25 = l23[i24]
-				at = int(at, v25)
+			at = uint(out, at, n23)
+			for i21 = 1, n23 do
+				local v22 = l20[i21]
+				at = int(at, v22)
 			end
 		end
-		local l27 = a7
-		local n30 = #l27
+		local l24 = a7
+		local n27 = #l24
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(out, at, n30)
-		for i28 = 1, n30 do
-			local v29 = l27[i28]
+		at = uint(out, at, n27)
+		for i25 = 1, n27 do
+			local v26 = l24[i25]
 			xn += 1
-			x[xn] = v29
+			x[xn] = v26
 		end
 		return taken(at), x
 	end
@@ -596,8 +592,8 @@ do
 				if (v10.X + v10.Y + v10.Z) * 0 ~= 0 then
 					return false
 				end
-				local v11 = names_Kind[buffer.readu8(b, at + 26) + 1]
-				if v11 == nil then
+				local v11 = buffer.readu8(b, at + 26)
+				if v11 > 1 then
 					return false
 				end
 				v3 = {a = v4, b = v5, c = v6, d = v7, e = v8, f = v9, at = v10, kind = v11}
@@ -631,14 +627,13 @@ do
 			buffer.writef32(out, at + 14, p5.X)
 			buffer.writef32(out, at + 18, p5.Y)
 			buffer.writef32(out, at + 22, p5.Z)
-			local c6 = v3.kind
-			buffer.writeu8(out, at + 26, if c6 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 26, v3.kind)
 			at += 27
 		end
 		return taken(at)
 	end
 end
-local function every(player, i: number, n: number, s: string, b: boolean, k: string, v: vector, v2: Vector2, c: Color3, f: CFrame, m, part, spot, u: UDim2, maybe: number?, none: string?)
+local function every(player, i: number, n: number, s: string, b: boolean, k: number, v: vector, v2: Vector2, c: Color3, f: CFrame, m, part, spot, u: UDim2, maybe: number?, none: number?)
 	print(`every {i}`)
 end
 remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", function(player, ...)
@@ -649,7 +644,7 @@ remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", function(playe
 	rivet_heard(player, "every", "vvsvevvvvviivve", i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none)
 	every(player, i, n, s, b, k, v, v2, c, f, m, part, spot, u, maybe, none)
 end, true))
-local function aim(player, k: string, at: vector, held: boolean)
+local function aim(player, k: number, at: vector, held: boolean)
 	print(`aim {at.X}`)
 end
 remote_aim.OnServerEvent:Connect(rivet_thread("remote `aim`", function(player, ...)
@@ -671,7 +666,7 @@ remote_long.OnServerEvent:Connect(rivet_thread("remote `long`", function(player,
 	long(player, text)
 end, true))
 local function cell(k: number)
-	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = "Big"}
+	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
 end
 local function cells(player, list: {any})
 	print(`cells {#list}`)

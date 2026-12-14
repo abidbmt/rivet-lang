@@ -510,12 +510,14 @@ rivet_watch_tag("Relay", "BasePart", "side", rivet_shows[24])
 rivet_watch_tag("Relay", "BasePart", "hp", rivet_shows[25])
 rivet_watch_tag("Beacon", "BasePart", nil, rivet_shows[26])
 rivet_watch_tag("Relay", "BasePart", nil, rivet_shows[27])
+local rivet_names_Side = {"Red", "Blue"}
 local function rivet_Beacon_side(i: Instance): any
 	local v = i:GetAttribute("side")
-	if v == "Red" or v == "Blue" then
-		return v
+	local c = if type(v) == "string" then table.find(rivet_names_Side, v) else nil
+	if c ~= nil then
+		return c - 1
 	end
-	return "Red"
+	return 0
 end
 local function rivet_Beacon_hp(i: Instance): any
 	local v = i:GetAttribute("hp")
@@ -526,10 +528,11 @@ local function rivet_Beacon_hp(i: Instance): any
 end
 local function rivet_Relay_side(i: Instance): any
 	local v = i:GetAttribute("side")
-	if v == "Red" or v == "Blue" then
-		return v
+	local c = if type(v) == "string" then table.find(rivet_names_Side, v) else nil
+	if c ~= nil then
+		return c - 1
 	end
-	return "Red"
+	return 0
 end
 local function rivet_Relay_hp(i: Instance): any
 	local v = i:GetAttribute("hp")
@@ -651,7 +654,7 @@ local remote_show_pick = rivet_remotes:WaitForChild("show_pick")
 local remote_pick = rivet_remotes:WaitForChild("pick")
 local remote_pick_any = rivet_remotes:WaitForChild("pick_any")
 local remote_set_ready = rivet_remotes:WaitForChild("set_ready")
-local rivet_readuint, rivet_readint, rivet_names_Side, rivet_names_Weapon
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -750,24 +753,20 @@ do
 		end
 		return nil, at
 	end
-	local names_Weapon = {"Blaster", "Scatter", "Lance", "Mortar"}
-	local names_Ability = {"Dash", "Shield", "Mend", "Turret"}
-	local names_Side = {"Red", "Blue"}
-	local names_Stage = {"Waiting", "Starting", "Fighting", "Over"}
-	rivet_readuint, rivet_readint, rivet_names_Side, rivet_names_Weapon = readuint, readint, names_Side, names_Weapon
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_pack.buy_weapon(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Blaster" then 0 elseif a1 == "Scatter" then 1 elseif a1 == "Lance" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 	function rivet_pack.buy_ability(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Dash" then 0 elseif a1 == "Shield" then 1 elseif a1 == "Mend" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 	function rivet_pack.hold(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Blaster" then 0 elseif a1 == "Scatter" then 1 elseif a1 == "Lance" then 2 else 3)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 	function rivet_unpack.fell(b, x)
@@ -786,7 +785,7 @@ do
 			n6, at = readuint(b, at, len)
 			local v5 = buffer.readstring(b, at, n6)
 			at += n6
-			local v7 = names_Side[buffer.readu8(b, at) + 1]
+			local v7 = buffer.readu8(b, at)
 			a1 = {by = v1, who = v3, with = v5, side = v7}
 		end
 		return a1
@@ -801,8 +800,8 @@ do
 			do
 				local v4
 				v4, at = readint(b, at, len)
-				local v5 = names_Weapon[buffer.readu8(b, at) + 1]
-				local v6 = names_Side[buffer.readu8(b, at + 1) + 1]
+				local v5 = buffer.readu8(b, at)
+				local v6 = buffer.readu8(b, at + 1)
 				local v7 = vector.create(buffer.readf32(b, at + 2), buffer.readf32(b, at + 6), buffer.readf32(b, at + 10))
 				local v8 = vector.create(buffer.readf32(b, at + 14), buffer.readf32(b, at + 18), buffer.readf32(b, at + 22))
 				v3 = {id = v4, weapon = v5, side = v6, at = v7, speed = v8}
@@ -824,7 +823,7 @@ do
 				v4, at = readint(b, at, len)
 				local v5 = vector.create(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 				local v6 = buffer.readf64(b, at + 12)
-				local v7 = names_Side[buffer.readu8(b, at + 20) + 1]
+				local v7 = buffer.readu8(b, at + 20)
 				v3 = {id = v4, at = v5, blast = v6, side = v7}
 			end
 			a1[i2] = v3
@@ -836,7 +835,7 @@ do
 		local len, at = buffer.len(b), 0
 		local a1
 		do
-			local v1 = names_Stage[buffer.readu8(b, at) + 1]
+			local v1 = buffer.readu8(b, at)
 			at += 1
 			local v2
 			v2, at = readint(b, at, len)
@@ -858,7 +857,7 @@ do
 	end
 	function rivet_unpack.show_side(b, x)
 		local at = 0
-		local a1 = names_Side[buffer.readu8(b, at) + 1]
+		local a1 = buffer.readu8(b, at)
 		return a1
 	end
 	@native function rivet_unpack.show_board(b, x)
@@ -873,7 +872,7 @@ do
 				n5, at = readuint(b, at, len)
 				local v4 = buffer.readstring(b, at, n5)
 				at += n5
-				local v6 = names_Side[buffer.readu8(b, at) + 1]
+				local v6 = buffer.readu8(b, at)
 				at += 1
 				local v7
 				v7, at = readint(b, at, len)
@@ -897,7 +896,7 @@ do
 			local t2 = buffer.readu8(b, at)
 			at += 1
 			if t2 == 1 then
-				local v3 = names_Side[buffer.readu8(b, at) + 1]
+				local v3 = buffer.readu8(b, at)
 				v1 = v3
 				at += 1
 			end
@@ -915,7 +914,7 @@ do
 					n11, at = readuint(b, at, len)
 					local v10 = buffer.readstring(b, at, n11)
 					at += n11
-					local v12 = names_Side[buffer.readu8(b, at) + 1]
+					local v12 = buffer.readu8(b, at)
 					at += 1
 					local v13
 					v13, at = readint(b, at, len)
@@ -939,7 +938,7 @@ do
 		local t1 = buffer.readu8(b, at)
 		at += 1
 		if t1 == 1 then
-			local v2 = names_Side[buffer.readu8(b, at) + 1]
+			local v2 = buffer.readu8(b, at)
 			a1 = v2
 			at += 1
 		end
@@ -948,7 +947,7 @@ do
 	end
 	function rivet_pack.pick(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, if a1 == "Red" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		return out
 	end
 end
@@ -984,7 +983,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -1005,8 +1006,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -1055,7 +1055,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -1078,7 +1078,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -1153,83 +1153,83 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 	return mine
 end
 local Fighter = rivet_mine("Fighter", function()
-	return {coins = 0, wins = 0, losses = 0, kills = 0, deaths = 0, guns = {["Blaster"] = 1}, powers = {["Dash"] = true}, weapon = "Blaster", ability = "Dash", packs = 0}
+	return {coins = 0, wins = 0, losses = 0, kills = 0, deaths = 0, guns = {[0] = 1}, powers = {[0] = true}, weapon = 0, ability = 0, packs = 0}
 end, {
 	{"coins", "int", nil},
 	{"wins", "int", nil},
 	{"losses", "int", nil},
 	{"kills", "int", nil},
 	{"deaths", "int", nil},
-	{"guns", {key = {cases = {Blaster = true, Scatter = true, Lance = true, Mortar = true}}, map = "int"}, nil},
-	{"powers", {key = {cases = {Dash = true, Shield = true, Mend = true, Turret = true}}, map = "bool"}, nil},
-	{"weapon", {cases = {Blaster = true, Scatter = true, Lance = true, Mortar = true}}, nil},
-	{"ability", {cases = {Dash = true, Shield = true, Mend = true, Turret = true}}, nil},
+	{"guns", {key = {cases = {"Blaster", "Scatter", "Lance", "Mortar"}}, map = "int"}, nil},
+	{"powers", {key = {cases = {"Dash", "Shield", "Mend", "Turret"}}, map = "bool"}, nil},
+	{"weapon", {cases = {"Blaster", "Scatter", "Lance", "Mortar"}}, nil},
+	{"ability", {cases = {"Dash", "Shield", "Mend", "Turret"}}, nil},
 	{"packs", "int", nil},
 }, rivet_shows[15], rivet_shows[16], rivet_shows[17], rivet_shows[18], rivet_shows[19], rivet_shows[20], rivet_shows[21])
 local flash
 local function weapons()
-	return {"Blaster", "Scatter", "Lance", "Mortar"}
+	return {0, 1, 2, 3}
 end
 local function abilities()
-	return {"Dash", "Shield", "Mend", "Turret"}
+	return {0, 1, 2, 3}
 end
-@native local function side_name(side: string)
-	if side == "Red" then
+@native local function side_name(side: number)
+	if side == 0 then
 		return "Red"
 	else
 		return "Blue"
 	end
 end
-@native local function weapon_name(weapon: string)
-	if weapon == "Blaster" then
+@native local function weapon_name(weapon: number)
+	if weapon == 0 then
 		return "Blaster"
-	elseif weapon == "Scatter" then
+	elseif weapon == 1 then
 		return "Scatter"
-	elseif weapon == "Lance" then
+	elseif weapon == 2 then
 		return "Lance"
 	else
 		return "Mortar"
 	end
 end
-local function ability_name(ability: string)
-	if ability == "Dash" then
+local function ability_name(ability: number)
+	if ability == 0 then
 		return "Dash"
-	elseif ability == "Shield" then
+	elseif ability == 1 then
 		return "Shield"
-	elseif ability == "Mend" then
+	elseif ability == 2 then
 		return "Mend"
 	else
 		return "Turret"
 	end
 end
-@native local function gun(weapon: string)
-	if weapon == "Blaster" then
+@native local function gun(weapon: number)
+	if weapon == 0 then
 		return {damage = 14, speed = 110, reach = 180, wait = 0.35, pellets = 1, spread = 0, splash = 0, drops = false, pierces = false, walls = 1}
-	elseif weapon == "Scatter" then
+	elseif weapon == 1 then
 		return {damage = 8, speed = 140, reach = 70, wait = 0.9, pellets = 6, spread = 4, splash = 0, drops = false, pierces = false, walls = 1}
-	elseif weapon == "Lance" then
+	elseif weapon == 2 then
 		return {damage = 40, speed = 420, reach = 320, wait = 1.4, pierces = true, pellets = 1, spread = 0, splash = 0, drops = false, walls = 1}
 	else
 		return {damage = 50, speed = 75, reach = 260, wait = 2.2, splash = 12, drops = true, walls = 1.5, pellets = 1, spread = 0, pierces = false}
 	end
 end
-local function weapon_says(weapon: string)
-	if weapon == "Blaster" then
+local function weapon_says(weapon: number)
+	if weapon == 0 then
 		return "Steady orbs. Good at any range."
-	elseif weapon == "Scatter" then
+	elseif weapon == 1 then
 		return "Six pellets at once. Deadly up close."
-	elseif weapon == "Lance" then
+	elseif weapon == 2 then
 		return "A fast bolt through everyone in its way."
 	else
 		return "A shell that lands where you aim. Breaks beacons."
 	end
 end
-local function ability_says(ability: string)
-	if ability == "Dash" then
+local function ability_says(ability: number)
+	if ability == 0 then
 		return "A quick jump the way you face."
-	elseif ability == "Shield" then
+	elseif ability == 1 then
 		return "A bubble that stops enemy shots for 4 s."
-	elseif ability == "Mend" then
+	elseif ability == 2 then
 		return "Heals you and your side near you."
 	else
 		return "A turret that fires at enemies for 12 s."
@@ -1241,23 +1241,23 @@ end
 @native local function fall(speed: vector, dt: number, drops: boolean)
 	return if drops then speed - Vector3.new(0, 60 * dt, 0) else speed
 end
-local function weapon_price(weapon: string)
-	if weapon == "Blaster" then
+local function weapon_price(weapon: number)
+	if weapon == 0 then
 		return 0
-	elseif weapon == "Scatter" then
+	elseif weapon == 1 then
 		return 60
-	elseif weapon == "Lance" then
+	elseif weapon == 2 then
 		return 120
 	else
 		return 200
 	end
 end
-local function ability_price(ability: string)
-	if ability == "Dash" then
+local function ability_price(ability: number)
+	if ability == 0 then
 		return 0
-	elseif ability == "Shield" then
+	elseif ability == 1 then
 		return 80
-	elseif ability == "Mend" then
+	elseif ability == 2 then
 		return 80
 	else
 		return 150
@@ -1281,39 +1281,39 @@ local GREY: Color3 = Color3.fromRGB(92, 94, 104)
 local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
 local LIGHT: Color3 = Color3.fromRGB(238, 238, 232)
 local ROBUX: Color3 = Color3.fromRGB(0, 176, 111)
-@native local function side_color(side: string)
-	if side == "Red" then
+@native local function side_color(side: number)
+	if side == 0 then
 		return RED
 	else
 		return BLUE
 	end
 end
-local function maybe_color(side: string?)
+local function maybe_color(side: number?)
 	return if side ~= nil then side_color(side) else GREY
 end
-@native local function shot_size(weapon: string)
-	if weapon == "Blaster" then
+@native local function shot_size(weapon: number)
+	if weapon == 0 then
 		return 1.6
-	elseif weapon == "Scatter" then
+	elseif weapon == 1 then
 		return 0.8
-	elseif weapon == "Lance" then
+	elseif weapon == 2 then
 		return 1
 	else
 		return 2.4
 	end
 end
-local function ability_color(ability: string)
-	if ability == "Dash" then
+local function ability_color(ability: number)
+	if ability == 0 then
 		return GOLD
-	elseif ability == "Shield" then
+	elseif ability == 1 then
 		return Color3.fromRGB(120, 200, 255)
-	elseif ability == "Mend" then
+	elseif ability == 2 then
 		return GREEN
 	else
 		return Color3.fromRGB(200, 150, 255)
 	end
 end
-@native local function beacon_of(side: string)
+@native local function beacon_of(side: number)
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == side then
 			return beacon_
@@ -1321,7 +1321,7 @@ end
 	end
 	return nil
 end
-local function beacon_hp(side: string)
+local function beacon_hp(side: number)
 	local _3
 	local it = beacon_of(side)
 	if it ~= nil then
@@ -1335,7 +1335,7 @@ local function beacon_hp(side: string)
 	end
 	return _2
 end
-@native local function relays_up(side: string)
+@native local function relays_up(side: number)
 	local n: number = 0
 	for _, relay_ in rivet_tagged("Relay", "BasePart") do
 		if rivet_Relay_side(relay_) == side and rivet_Relay_hp(relay_) > 0 then
@@ -1402,8 +1402,8 @@ local ids: {any} = {}
 	for _ = 1, rivet_n do
 		local f_id_
 		f_id_, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
-		local f_weapon = rivet_names_Weapon[buffer.readu8(rivet_b, rivet_at) + 1]
-		local f_side = rivet_names_Side[buffer.readu8(rivet_b, rivet_at + 1) + 1]
+		local f_weapon = buffer.readu8(rivet_b, rivet_at)
+		local f_side = buffer.readu8(rivet_b, rivet_at + 1)
 		local f_at = vector.create(buffer.readf32(rivet_b, rivet_at + 2), buffer.readf32(rivet_b, rivet_at + 6), buffer.readf32(rivet_b, rivet_at + 10))
 		local f_speed = vector.create(buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18), buffer.readf32(rivet_b, rivet_at + 22))
 		rivet_at += 26
@@ -1434,7 +1434,7 @@ remote_shots_flew.OnClientEvent:Connect(rivet_thread("remote `shots_flew`", shot
 		l_id, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
 		local l_at = vector.create(buffer.readf32(rivet_b, rivet_at), buffer.readf32(rivet_b, rivet_at + 4), buffer.readf32(rivet_b, rivet_at + 8))
 		local l_blast_ = buffer.readf64(rivet_b, rivet_at + 12)
-		local l_side = rivet_names_Side[buffer.readu8(rivet_b, rivet_at + 20) + 1]
+		local l_side = buffer.readu8(rivet_b, rivet_at + 20)
 		rivet_at += 21
 		local d: {any}? = drawn[l_id]
 		if d ~= nil then
@@ -1529,11 +1529,11 @@ local function ring(at: vector, color: Color3, size: number)
 	end, true))
 end
 remote_ring.OnClientEvent:Connect(rivet_thread("remote `ring`", ring, true))
-local view: {any} = {stage = "Waiting", seconds = 0, red_kills = 0, blue_kills = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
-local mine: string? = nil
+local view: {any} = {stage = 0, seconds = 0, red_kills = 0, blue_kills = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
+local mine: number? = nil
 local board: {any} = {}
 local results: {any} = {winner = nil, best = "", rows = {}}
-local picked: string? = nil
+local picked: number? = nil
 local is_ready: boolean = false
 local function show_round(round: {any})
 	view = round
@@ -1542,7 +1542,7 @@ end
 remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", function(...)
 	show_round(rivet_unpack.show_round(...))
 end, true))
-@native local function show_side(side: string)
+@native local function show_side(side: number)
 	mine = side
 	rivet_show(rivet_shows[6])
 end
@@ -1570,7 +1570,7 @@ end
 remote_show_results.OnClientEvent:Connect(rivet_thread("remote `show_results`", function(...)
 	show_results(rivet_unpack.show_results(...))
 end, true))
-local function show_pick(side: string?, ok: boolean)
+local function show_pick(side: number?, ok: boolean)
 	picked = side
 	is_ready = ok
 	rivet_show(rivet_shows[9], rivet_shows[10])
@@ -1582,21 +1582,21 @@ local shop_open: boolean = false
 local function pay_color(cost: number)
 	return if Fighter.record.coins >= cost then GREEN else GREY
 end
-local function weapon_button(weapon: string)
+local function weapon_button(weapon: number)
 	local level: number = Fighter.record.guns[weapon]
 	if level == nil then
 		return `{weapon_price(weapon)}`
 	end
 	return if level >= 5 then "Best" else `Level {level + 1}: {upgrade_price(level + 1)}`
 end
-local function weapon_cost(weapon: string)
+local function weapon_cost(weapon: number)
 	local level: number = Fighter.record.guns[weapon]
 	if level == nil then
 		return weapon_price(weapon)
 	end
 	return if level >= 5 then 1000000 else upgrade_price(level + 1)
 end
-local function weapon_row(weapon: string, order: number)
+local function weapon_row(weapon: number, order: number)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 58)
 	frame.LayoutOrder = order
@@ -1697,7 +1697,7 @@ local function weapon_row(weapon: string, order: number)
 	end
 	return frame
 end
-local function ability_row(ability: string, order: number)
+local function ability_row(ability: number, order: number)
 	local owned: boolean = Fighter.record.powers[ability] == true
 	local frame_ = Instance.new("Frame")
 	frame_.Size = UDim2.new(1, 0, 0, 58)
@@ -1883,14 +1883,14 @@ local max_health: number = 100
 local board_open: boolean = false
 local function round_text()
 	local _41 = view.stage
-	if _41 == "Waiting" then
+	if _41 == 0 then
 		return "Waiting for players"
-	elseif _41 == "Starting" then
+	elseif _41 == 1 then
 		return `The match starts in {view.seconds}`
-	elseif _41 == "Fighting" then
+	elseif _41 == 2 then
 		return clock(view.seconds)
 	else
-		local side: string? = results.winner
+		local side: number? = results.winner
 		if side ~= nil then
 			return `{side_name(side)} wins!`
 		else
@@ -1899,21 +1899,21 @@ local function round_text()
 	end
 end
 local function side_text()
-	local side: string? = mine
+	local side: number? = mine
 	if side ~= nil then
 		return `You are {side_name(side)}: break the other beacon`
 	else
 		return "In the lobby"
 	end
 end
-local function kills(side: string)
-	return if side == "Red" then view.red_kills else view.blue_kills
+local function kills(side: number)
+	return if side == 0 then view.red_kills else view.blue_kills
 end
-local function relay_marks(side: string)
+local function relay_marks(side: number)
 	local up: number = relays_up(side)
 	return if up == 0 then "relays down" else if up == 1 then "1 relay" else `{up} relays`
 end
-local function beacon_bar(side: string, x: number)
+local function beacon_bar(side: number, x: number)
 	local frame___ = Instance.new("Frame")
 	frame___.Position = UDim2.new(x, 12, 0, 46)
 	frame___.Size = UDim2.new(0.5, -24, 0, 34)
@@ -1961,14 +1961,14 @@ local function beacon_bar(side: string, x: number)
 	return frame___
 end
 local function weapon_text()
-	local weapon: string = Fighter.record.weapon
+	local weapon: number = Fighter.record.weapon
 	local level: number = Fighter.record.guns[weapon] or 1
 	return `{weapon_name(weapon)} {level}: click`
 end
 @native local function owned_text()
 	local text: string = ""
 	local key: number = 1
-	for _, weapon: string in weapons() do
+	for _, weapon: number in weapons() do
 		if Fighter.record.guns[weapon] ~= nil then
 			text = text .. `{key} {weapon_name(weapon)}   `
 		end
@@ -1976,14 +1976,14 @@ end
 	end
 	return text
 end
-local function pick_color(side: string?)
+local function pick_color(side: number?)
 	return if picked == side then maybe_color(side) else DARK
 end
 local function lobby_text()
 	local _47 = view.stage
-	if _47 == "Starting" then
+	if _47 == 1 then
 		return `Starts in {view.seconds}   {view.ready} of {view.waiting} ready`
-	elseif _47 == "Waiting" then
+	elseif _47 == 0 then
 		return "Waiting for players"
 	else
 		return "A match is on: you join the next one"
@@ -2001,7 +2001,7 @@ local function row_label(row: {any}, order: number)
 	_48.TextXAlignment = Enum.TextXAlignment.Left
 	return _48
 end
-@native local function rows_of(list: {any}, side: string)
+@native local function rows_of(list: {any}, side: number)
 	local out: {any} = {}
 	for _, row: {any} in list do
 		if row.side == side then
@@ -2010,7 +2010,7 @@ end
 	end
 	return out
 end
-local function side_title(side: string)
+local function side_title(side: number)
 	local _49 = Instance.new("TextLabel")
 	_49.Text = side_name(side)
 	_49.Size = UDim2.new(1, 0, 0, 28)
@@ -2021,7 +2021,7 @@ local function side_title(side: string)
 	_49.Font = Enum.Font.BuilderSansBold
 	return _49
 end
-local function result_list(side: string, x: number)
+local function result_list(side: number, x: number)
 	local frame______ = Instance.new("Frame")
 	frame______.Position = UDim2.new(x, 8, 0, 44)
 	frame______.Size = UDim2.new(0.5, -16, 1, -52)
@@ -2045,7 +2045,7 @@ local function result_list(side: string, x: number)
 	end
 	return frame______
 end
-local function board_list(side: string, x: number)
+local function board_list(side: number, x: number)
 	local frame_______ = Instance.new("Frame")
 	frame_______.Position = UDim2.new(x, 8, 0, 44)
 	frame_______.Size = UDim2.new(0.5, -16, 1, -52)
@@ -2105,15 +2105,15 @@ do
 					_56.Size = UDim2.new(1, -24, 0, 34)
 					_56.BackgroundTransparency = 1
 					local function _58()
-						return if view.stage == "Over" then maybe_color(results.winner) else LIGHT
+						return if view.stage == 3 then maybe_color(results.winner) else LIGHT
 					end
 					rivet_follow(_56, "TextColor3", _58, rivet_shows[5], rivet_shows[8])
 					_56.TextScaled = true
 					_56.Font = Enum.Font.BuilderSansBold
 					_56.Parent = frame________
 				end
-				beacon_bar("Red", 0).Parent = frame________
-				beacon_bar("Blue", 0.5).Parent = frame________
+				beacon_bar(0, 0).Parent = frame________
+				beacon_bar(1, 0.5).Parent = frame________
 			end
 			frame________.Parent = screengui_
 			local textlabel = Instance.new("TextLabel")
@@ -2320,7 +2320,7 @@ do
 			end
 			local frame_____________ = Instance.new("Frame")
 			local function _87()
-				return mine == nil and view.stage ~= "Over"
+				return mine == nil and view.stage ~= 3
 			end
 			rivet_follow(frame_____________, "Visible", _87, rivet_shows[5], rivet_shows[6])
 			frame_____________.Position = UDim2.new(0.5, -230, 0.5, -90)
@@ -2352,7 +2352,7 @@ do
 				red.Position = UDim2.new(0, 12, 0, 46)
 				red.Size = UDim2.new(0.33, -16, 0, 48)
 				local function _91()
-					return pick_color("Red")
+					return pick_color(0)
 				end
 				rivet_follow(red, "BackgroundColor3", _91, rivet_shows[9])
 				red.TextColor3 = LIGHT
@@ -2373,7 +2373,7 @@ do
 				end
 				red.Parent = frame_____________
 				red.Activated:Connect(rivet_thread("`on` at screen.rivet:302", function()
-					remote_pick:FireServer(rivet_pack.pick("Red"))
+					remote_pick:FireServer(rivet_pack.pick(0))
 				end, true))
 				local any = Instance.new("TextButton")
 				any.Text = "Any"
@@ -2411,7 +2411,7 @@ do
 				blue.Position = UDim2.new(0.67, 4, 0, 46)
 				blue.Size = UDim2.new(0.33, -16, 0, 48)
 				local function _98()
-					return pick_color("Blue")
+					return pick_color(1)
 				end
 				rivet_follow(blue, "BackgroundColor3", _98, rivet_shows[9])
 				blue.TextColor3 = LIGHT
@@ -2432,7 +2432,7 @@ do
 				end
 				blue.Parent = frame_____________
 				blue.Activated:Connect(rivet_thread("`on` at screen.rivet:332", function()
-					remote_pick:FireServer(rivet_pack.pick("Blue"))
+					remote_pick:FireServer(rivet_pack.pick(1))
 				end, true))
 				local ready_button = Instance.new("TextButton")
 				local function _101()
@@ -2476,7 +2476,7 @@ do
 			frame_____________.Parent = screengui_
 			local frame______________ = Instance.new("Frame")
 			local function _106()
-				return view.stage == "Over"
+				return view.stage == 3
 			end
 			rivet_follow(frame______________, "Visible", _106, rivet_shows[5])
 			frame______________.Position = UDim2.new(0.5, -300, 0.5, -170)
@@ -2492,7 +2492,7 @@ do
 				do
 					local _108 = Instance.new("TextLabel")
 					local function _109()
-						local side: string? = results.winner
+						local side: number? = results.winner
 						if side ~= nil then
 							return `{side_name(side)} wins`
 						else
@@ -2529,15 +2529,15 @@ do
 				frame_______________.Size = UDim2.new(1, 0, 1, -40)
 				frame_______________.BackgroundTransparency = 1
 				do
-					result_list("Red", 0).Parent = frame_______________
-					result_list("Blue", 0.5).Parent = frame_______________
+					result_list(0, 0).Parent = frame_______________
+					result_list(1, 0.5).Parent = frame_______________
 				end
 				frame_______________.Parent = frame______________
 			end
 			frame______________.Parent = screengui_
 			local frame________________ = Instance.new("Frame")
 			local function _113()
-				return board_open and view.stage ~= "Over"
+				return board_open and view.stage ~= 3
 			end
 			rivet_follow(frame________________, "Visible", _113, rivet_shows[5], rivet_shows[14])
 			frame________________.Position = UDim2.new(0.5, -300, 0.5, -170)
@@ -2560,8 +2560,8 @@ do
 					_115.TextScaled = true
 					_115.Parent = frame________________
 				end
-				board_list("Red", 0).Parent = frame________________
-				board_list("Blue", 0.5).Parent = frame________________
+				board_list(0, 0).Parent = frame________________
+				board_list(1, 0.5).Parent = frame________________
 			end
 			frame________________.Parent = screengui_
 		end
@@ -2653,13 +2653,13 @@ do
 				board_open = not board_open
 				rivet_show(rivet_shows[14])
 			elseif key == Enum.KeyCode.One then
-				remote_hold:FireServer(rivet_pack.hold("Blaster"))
+				remote_hold:FireServer(rivet_pack.hold(0))
 			elseif key == Enum.KeyCode.Two then
-				remote_hold:FireServer(rivet_pack.hold("Scatter"))
+				remote_hold:FireServer(rivet_pack.hold(1))
 			elseif key == Enum.KeyCode.Three then
-				remote_hold:FireServer(rivet_pack.hold("Lance"))
+				remote_hold:FireServer(rivet_pack.hold(2))
 			elseif key == Enum.KeyCode.Four then
-				remote_hold:FireServer(rivet_pack.hold("Mortar"))
+				remote_hold:FireServer(rivet_pack.hold(3))
 			end
 		end, true))
 	end

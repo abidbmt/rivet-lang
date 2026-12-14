@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 826 16 827 87 828 88 829 90 830 91 833 90 836 94 837 95 838 94 839 99 840 100 843 101 849 100 850 101 851 105 853 106 857 107 861 108 865 109 874 110 881 111 887 110 888 113 889 114 891 115 893 117 899 118 903 119 906 120 911 122 913 123 922 117 924 108 928 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 827 16 828 87 829 88 830 90 831 91 834 90 837 94 838 95 839 94 840 99 841 100 844 101 850 100 851 101 852 105 854 106 858 107 862 108 866 109 875 110 882 111 888 110 889 113 890 114 892 115 894 117 900 118 904 119 907 120 912 122 914 123 923 117 925 108 929 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -649,7 +649,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		return type(raw) == "string" and shape.cases[raw] == true, raw
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -670,8 +672,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
-			local key = if shape.key == "int" then tonumber(k) else k
-			local key_fits = rivet_decode(shape.key, key)
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -720,7 +721,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		return true, out
 	end
 	if shape.cases then
-		return true, v
+		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -743,7 +744,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[tostring(k)] = value
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
 	end
@@ -824,7 +825,7 @@ end, {
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_shows[7])
 local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
-local tab: string = "Shop"
+local tab: number = 0
 local board: {any} = {}
 local function show_board(entries: {any})
 	board = entries
@@ -874,7 +875,7 @@ do
 			local shop = Instance.new("TextButton")
 			shop.Text = "Shop"
 			local function _5()
-				return if tab == "Shop" then GOLD else Color3.new(0, 0, 0)
+				return if tab == 0 then GOLD else Color3.new(0, 0, 0)
 			end
 			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[5])
 			do
@@ -886,13 +887,13 @@ do
 			end
 			shop.Parent = screengui
 			shop.Activated:Connect(rivet_thread("`on` at screens.rivet:113", function()
-				tab = "Shop"
+				tab = 0
 				rivet_show(rivet_shows[5])
 				remote_earn:FireServer()
 			end, true))
 			local frame_ = Instance.new("Frame")
 			local function _7()
-				return tab == "Board"
+				return tab == 1
 			end
 			rivet_follow(frame_, "Visible", _7, rivet_shows[5])
 			do

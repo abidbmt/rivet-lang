@@ -4,7 +4,7 @@
 -- Written by Rivet from wire.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 555 31 556 32 558 31 561 46 562 47 563 46 564 54 570 55 581 56 584 54 585 64 587 65 594 66 598 67 599 68 600 69 601 70 605 0", {"wire.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 553 31 554 32 556 31 559 46 560 47 561 46 562 54 568 55 579 56 582 54 583 64 585 65 592 66 596 67 597 68 598 69 599 70 603 0", {"wire.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -202,7 +202,7 @@ local remote_long = rivet_remotes:WaitForChild("long")
 local remote_show = rivet_remotes:WaitForChild("show")
 local remote_cells = rivet_remotes:WaitForChild("cells")
 local remote_shown_cells = rivet_remotes:WaitForChild("shown_cells")
-local rivet_readuint, rivet_readint, rivet_names_Kind
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -301,8 +301,7 @@ do
 		end
 		return nil, at
 	end
-	local names_Kind = {"Small", "Big"}
-	rivet_readuint, rivet_readint, rivet_names_Kind = readuint, readint, names_Kind
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_pack.every(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
 		local at = 0
 		local x, xn = {}, 0
@@ -314,7 +313,7 @@ do
 			grow(at + 101)
 		end
 		buffer.writeu8(out, at, if a4 then 1 else 0)
-		buffer.writeu8(out, at + 1, if a5 == "Small" then 0 else 1)
+		buffer.writeu8(out, at + 1, a5)
 		buffer.writef32(out, at + 2, a6.X)
 		buffer.writef32(out, at + 6, a6.Y)
 		buffer.writef32(out, at + 10, a6.Z)
@@ -360,14 +359,14 @@ do
 			at += 1
 		else
 			buffer.writeu8(out, at, 1)
-			buffer.writeu8(out, at + 1, if a15 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 1, a15)
 			at += 2
 		end
 		return taken(at), x
 	end
 	function rivet_pack.aim(a1, a2, a3)
 		local out, at = buffer.create(14), 0
-		buffer.writeu8(out, at, if a1 == "Small" then 0 else 1)
+		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
 		buffer.writef32(out, at + 5, a2.Y)
 		buffer.writef32(out, at + 9, a2.Z)
@@ -387,7 +386,7 @@ do
 				n5, at = readuint(b, at, len)
 				local v4 = buffer.readstring(b, at, n5)
 				at += n5
-				local v6 = names_Kind[buffer.readu8(b, at) + 1]
+				local v6 = buffer.readu8(b, at)
 				at += 1
 				local v7
 				v7, at = readint(b, at, len)
@@ -422,7 +421,7 @@ do
 		n17, at = readuint(b, at, len)
 		local a3 = {}
 		for _ = 1, n17 do
-			local k18 = names_Kind[buffer.readu8(b, at) + 1]
+			local k18 = buffer.readu8(b, at)
 			local v19 = buffer.readf64(b, at + 1)
 			a3[k18] = v19
 			at += 9
@@ -433,7 +432,7 @@ do
 			n21, at = readuint(b, at, len)
 			local v20 = buffer.readstring(b, at, n21)
 			at += n21
-			local v22 = names_Kind[buffer.readu8(b, at) + 1]
+			local v22 = buffer.readu8(b, at)
 			at += 1
 			local v23
 			v23, at = readint(b, at, len)
@@ -460,7 +459,7 @@ do
 				n32, at = readuint(b, at, len)
 				local v31 = buffer.readstring(b, at, n32)
 				at += n32
-				local v33 = names_Kind[buffer.readu8(b, at) + 1]
+				local v33 = buffer.readu8(b, at)
 				at += 1
 				local v34
 				v34, at = readint(b, at, len)
@@ -520,8 +519,7 @@ do
 			buffer.writef32(out, at + 14, p5.X)
 			buffer.writef32(out, at + 18, p5.Y)
 			buffer.writef32(out, at + 22, p5.Z)
-			local c6 = v4.kind
-			buffer.writeu8(out, at + 26, if c6 == "Small" then 0 else 1)
+			buffer.writeu8(out, at + 26, v4.kind)
 			at += 27
 		end
 		return out
@@ -543,7 +541,7 @@ do
 				local v8 = buffer.readu32(b, at + 6)
 				local v9 = buffer.readi32(b, at + 10)
 				local v10 = vector.create(buffer.readf32(b, at + 14), buffer.readf32(b, at + 18), buffer.readf32(b, at + 22))
-				local v11 = names_Kind[buffer.readu8(b, at + 26) + 1]
+				local v11 = buffer.readu8(b, at + 26)
 				v3 = {a = v4, b = v5, c = v6, d = v7, e = v8, f = v9, at = v10, kind = v11}
 			end
 			a2[i2] = v3
@@ -559,7 +557,7 @@ remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
 	show(rivet_unpack.show(...))
 end, true))
 local function cell(k: number)
-	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = "Big"}
+	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
 end
 @native local function shown_cells(rivet_b: buffer, rivet_x)
 	local rivet_len, rivet_at = buffer.len(rivet_b), 0
@@ -577,8 +575,8 @@ end
 		local c_at_X = buffer.readf32(rivet_b, rivet_at + 14)
 		local c_at_Y = buffer.readf32(rivet_b, rivet_at + 18)
 		local c_at_Z = buffer.readf32(rivet_b, rivet_at + 22)
-		local c_kind = rivet_names_Kind[buffer.readu8(rivet_b, rivet_at + 26) + 1]
-		print(`cell {round} {c_a} {c_b} {c_c} {c_d} {c_e} {c_f} {c_at_X} {c_at_Z} {c_kind == "Big"}`)
+		local c_kind = buffer.readu8(rivet_b, rivet_at + 26)
+		print(`cell {round} {c_a} {c_b} {c_c} {c_d} {c_e} {c_f} {c_at_X} {c_at_Z} {c_kind == 1}`)
 	end
 end
 remote_shown_cells.OnClientEvent:Connect(rivet_thread("remote `shown_cells`", shown_cells, true))
@@ -595,9 +593,9 @@ do
 		if spot == nil then
 			return
 		end
-		remote_every:FireServer(rivet_pack.every(1, 0.5, "a", true, "Big", Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, "Small"))
+		remote_every:FireServer(rivet_pack.every(1, 0.5, "a", true, 1, Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, 0))
 		remote_long:FireServer("hello")
-		remote_aim:FireServer(rivet_pack.aim("Small", Vector3.new(1, 2, 3), true))
+		remote_aim:FireServer(rivet_pack.aim(0, Vector3.new(1, 2, 3), true))
 		remote_cells:FireServer(rivet_pack.cells({cell(300)}))
 	end
 	_1()
