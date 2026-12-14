@@ -1,0 +1,41 @@
+enum Kind {
+    Small
+    Big
+}
+
+struct Row {
+    name: string
+    kind: Kind
+    score: int
+    at: Vector3
+    note: string?
+}
+
+tag struct Spot: Part {
+    level: int = 1
+}
+
+server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+    print("every {i}")
+}
+
+server remote fn aim(player: Player, k: Kind, at: Vector3, held: bool) {
+    print("aim {at.X}")
+}
+
+@limit(text: 1000)
+server remote fn long(player: Player, text: string) {
+    print("long {string.len(text)}")
+}
+
+client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+    print("show {rows.len()}")
+}
+
+client {
+    let part = workspace.FindFirstChild("Spot") as? Part ?? return
+    let spot = part as? Spot ?? return
+    every(1, 0.5, "a", true, .Big, Vector3(1, 2, 3), Vector2(1, 2), Color3(1, 0, 0), CFrame(1, 2, 3), Enum.Material.Neon, part, spot, UDim2(0, 1, 0, 2), nil, .Small)
+    long("hello")
+    aim(.Small, Vector3(1, 2, 3), true)
+}

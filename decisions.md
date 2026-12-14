@@ -1444,3 +1444,30 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            $ rivet test examples/orchard --roblox   -- 12 passed, 7 on a real server each, in 1 min 24 s
   why:     pain 28: no stand-in acts like Roblox (research/testing.md: the best data store stand-in gets 11 of 16 checks), so a test on Roblox is the one that tells the truth, and Open Cloud runs one without Studio. Each test gets a fresh server (a Luau execution task), so tests can't leak into each other; Roblox allows 5 tasks a minute per key owner, so 5 run at once and a 429 waits. Roblox can't make a Player from a script ("lacking capability WritePlayer"), so a test player is a table the program's Players, remotes and saves accept, with a Folder for its children; values given to Roblox are swapped for it. Which tests run there is inferred from what they reach, the path the old error named, so nothing marks them: attributes can't stand before a `test`, and a mark would only repeat what the compiler knows. `join`, `leave` and `.last` exist only in tests, so the game's forms don't change. A stop anywhere on that server fails the test with its Rivet line. Not built: one task for all tests, each given a fresh copy of the program inside it. It would start one server instead of seven, but the server's Players, workspace and data stores are shared, so one test's handlers and parts would meet the next's.
   undo:    medium: tests.rs run_on_roblox, runtime.rs PLAY, luau.rs write_roblox_tests, check.rs play
+
+2026-12-14  A remote's values go packed into one buffer when that sends fewer bytes
+  before:  client remote fn show_round(round: RoundView) { view = round }   -- Rivet: the same after
+           -- Luau, the server: the table goes as it is, its keys with every call (92 bytes)
+           remote_show_round:FireAllClients(round)
+           -- Luau, the server hearing a client's buy: the case comes as its name
+           remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, power)
+               if not (power == "Bolt" or power == "Nova" or power == "Haste") then return end
+  after:   remote_show_round:FireAllClients(rivet_pack.show_round(round))   -- 17 bytes
+           function rivet_pack.show_round(a1)
+               local at = 0
+               buffer.writeu8(out, at, cases_Stage[a1.stage])
+               at += 1
+               at = int(at, a1.wave)        -- zigzag, 7 bits a byte
+               at = int(at, a1.heart)
+               at = int(at, a1.left)
+               at = int(at, a1.seconds)
+               return taken(at)
+           end
+           remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, ...)
+               local rivet_ok, power = rivet_unpack.buy(...)   -- one byte, its case checked
+               if not rivet_ok then return end
+  why:     pain 13. Roblox sends a table's keys and each value's type with every call, an int as an 8-byte number and an enum's case by its name (RemotePacketSizeCounter's model, and Squash's notes on the format, docs/RemoteEvents/binary.md at 6ce4f1e); a buffer goes as its bytes, and Roblox compresses big ones (UnreliableRemoteEvent.yaml, read 2026-12-14). Read beside all 53 libraries for pain 13 (research/packing.md, PR 57): by hand with varints was the fastest way to few bytes, and the format is that one, laid out in compiler/src/luau/wire.rs: ints zigzag varints, past 2^52 eight 0x80 bytes and the f64; numbers f64; bools and cases a byte; strings a count and bytes; Vector3, Vector2, Color3 and CFrame as f32, which is what Roblox keeps them in (checked on Roblox 2026-12-14: `Vector3.new(0.1).X ~= 0.1`, and 100,000 f32 round trips came back the same); optionals a tag byte; lists and maps a count; structs their fields in order; Instances and Roblox's own enums and values in a table beside the buffer, as Roblox sends them. Values whose size never varies go straight into a buffer of that size, which the server checks once by its length.
+           Only a remote whose values hold an int, an enum of Rivet's, a struct, a list or a map is packed. One of only numbers, strings, bools, vectors, colors, CFrames, Instances or Roblox's enums goes as it is: Roblox sends those as tightly, and a lone Vector3 is 28 bytes in a buffer against 27 as it is.
+           The server's checks stay, in the reading: every read is bounded, every value is checked as Rivet's types say (a number, vector, color or CFrame finite, a string valid UTF-8 within its cap, a case one the enum has, a bool 0 or 1, an Instance of its class and tag), and the buffer must end where the values do. A misfit drops the call and never errors: `tests/roblox/run.py wire` (39 checks on Roblox) sends every kind of value and back, cuts the buffer at every length, changes each kind of byte, and sends 20,000 random buffers and 20,000 changed ones. Every other check on Roblox passes with the checks packing what they send by the program's own code (tests/roblox/servers.luau); a check that cheats sends raw values (`fire_raw`). A test on Roblox (game 14's `rivet test --roblox`) packs what its players send and reads what they hear with the program's own packing too: all 12 of Orchard's pass.
+           Measured on Roblox: game 7's round 92 bytes a call before, 17 after; its board of eight 505, 89; a buy 21, 17 (bench/wire). Step 11's snapshot, 100 entities (bench/targets/snapshot/packed.out, middle of three, the same hour): 7,011 bytes before, 1,737 after (1,207 once Roblox packs them; by hand 1,612 and 1,055), 93.9 µs a snapshot before and 72.6 after (by hand 24.0); a cast 2.26 µs before and 2.98 after (by hand 1.98), 32 bytes before and 29 after. The rest is step 12's: reading takes 32 µs of the snapshot on Roblox, 7 of it making the 100 structs the handler is given, where the target reads the buffer in its loop.
+  undo:    easy: luau/wire.rs (`packs` false sends every remote as it is), runtime.rs WIRE

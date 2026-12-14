@@ -15,6 +15,7 @@
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
+    python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -47,6 +48,7 @@ CHECKS = {
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
+    "wire": ("tests/cases/wire.rivet", "", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -77,6 +79,22 @@ if marker in luau:
     client += f"\nexpose_client({saved})"
 # The server's part, up to the line a ModuleScript ends with.
 luau = luau[: luau.index("\nreturn nil\n")]
+
+
+def wire(part, pack, unpack):
+    """A part's packing of remote values, its block's tables renamed, so a
+    check packs and reads values as the program's two sides do."""
+    first = "local rivet_pack, rivet_unpack = {}, {}\n"
+    if first not in part:
+        return ""
+    block = part[part.index(first) + len(first):]
+    block = block[: block.index("\nend\n") + 5]
+    return block.replace("rivet_pack.", pack + ".").replace("rivet_unpack.", unpack + ".")
+
+
+# The server packs what clients hear and checks what they send; a client packs
+# what it sends and reads what it hears.
+wired = wire(luau, "wire_pack", "wire_checked") + wire(client, "wire_pack", "wire_unpack")
 start = f"rivet_saved_start({{{saved}}}"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
@@ -84,7 +102,7 @@ prelude = open(os.path.join(HERE, "servers.luau")).read()
 failed = False
 for part in parts:
     path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
-    text = harness.replace("{{SERVERS}}", prelude).replace("{{PART}}", part)
+    text = harness.replace("{{SERVERS}}", prelude.replace("{{WIRE}}", wired)).replace("{{PART}}", part)
     text = text.replace("{{CLIENT}}", client)
     with open(path, "w") as f:
         f.write(text.replace("{{PROGRAM}}", luau))

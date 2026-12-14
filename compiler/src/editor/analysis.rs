@@ -594,6 +594,13 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if prev == Some(&Tok::Dot)
+                        && i >= 2
+                        && matches!(&tokens[i - 2].tok, Tok::Name(e) if e == "Enum")
+                        && crate::roblox::api().enum_index.contains_key(name)
+                    {
+                        // A Roblox enum named as a type, `m: Enum.Material`.
+                        Some((Kind::Enum, LIBRARY))
                     } else if !self.parsed {
                         fallback
                             .get(name)

@@ -360,6 +360,98 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
+/// What every remote's packing and reading shares (`luau/wire.rs`), inside
+/// the block that holds them: one buffer each call packs into, grown when a
+/// call needs more and copied out at the length it reached; counts and ints
+/// written 7 bits a byte; and their readers, which give nil past the end.
+pub const WIRE: &str = r#"local out, room = buffer.create(256), 256
+local function grow(need: number)
+	while room < need do
+		room *= 2
+	end
+	local bigger = buffer.create(room)
+	buffer.copy(bigger, 0, out)
+	out = bigger
+end
+local function taken(at: number): buffer
+	local b = buffer.create(at)
+	buffer.copy(b, 0, out, 0, at)
+	return b
+end
+-- A count: 7 bits a byte, low first, the high bit on all but the last.
+local function uint(at: number, n: number): number
+	while n >= 128 do
+		buffer.writeu8(out, at, n % 128 + 128)
+		n //= 128
+		at += 1
+	end
+	buffer.writeu8(out, at, n)
+	return at + 1
+end
+-- An int: zigzag, so a small negative int is small too, then as a count.
+-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+local function int(at: number, n: number): number
+	if n >= 0 then
+		if n < 64 then
+			buffer.writeu8(out, at, n + n)
+			return at + 1
+		elseif n < 4503599627370496 then
+			return uint(at, n + n)
+		end
+	elseif n >= -64 then
+		buffer.writeu8(out, at, -n - n - 1)
+		return at + 1
+	elseif n > -4503599627370496 then
+		return uint(at, -n - n - 1)
+	end
+	buffer.writeu32(out, at, 0x80808080)
+	buffer.writeu32(out, at + 4, 0x80808080)
+	buffer.writef64(out, at + 8, n)
+	return at + 16
+end
+local function str(at: number, s: string): number
+	local n = #s
+	if at + n + 8 > room then
+		grow(at + n + 8)
+	end
+	at = uint(at, n)
+	buffer.writestring(out, at, s, n)
+	return at + n
+end
+-- A count at `at`, and where the next value starts; nil past the end, or
+-- when all eight bytes go on.
+local function readuint(b: buffer, at: number, len: number): (number?, number)
+	local n, scale = 0, 1
+	for i = at, math.min(at + 7, len - 1) do
+		local c = buffer.readu8(b, i)
+		if c < 128 then
+			return n + c * scale, i + 1
+		end
+		n += (c - 128) * scale
+		scale *= 128
+	end
+	return nil, at
+end
+local function readint(b: buffer, at: number, len: number): (number?, number)
+	if at < len then
+		local c = buffer.readu8(b, at)
+		if c < 128 then
+			return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+		end
+	end
+	local z, after = readuint(b, at, len)
+	if z ~= nil then
+		return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+	end
+	if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+		local n = buffer.readf64(b, at + 8)
+		if n // 1 == n and n * 0 == 0 then
+			return n, at + 16
+		end
+	end
+	return nil, at
+end"#;
+
 /// How a saved struct's values are kept: turned to JSON and back by the shape
 /// the compiler writes for each struct. The server saves with it, and sends a
 /// client its `.mine` with it.
@@ -1684,10 +1776,13 @@ function rivet_play.from(p, r)
 		end,
 	}
 end
-function rivet_play.last(r, p)
+function rivet_play.last(r, p, unpack)
 	for i = #r.sent, 1, -1 do
 		local s = r.sent[i]
 		if s[1] == p or s[1] == false then
+			if unpack ~= nil then
+				return (unpack(table.unpack(s[2], 1, s[2].n)))
+			end
 			return s[2][1]
 		end
 	end

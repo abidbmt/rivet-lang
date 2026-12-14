@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 151 1 152 3 153 4 154 3 155 7 156 8 157 9 159 12 160 13 162 16 163 17 165 20 166 21 168 20 175 24 176 25 177 26 178 27 180 29 182 24 189 0", {"threads.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 271 1 272 3 273 4 274 3 275 7 276 8 277 9 279 12 280 13 282 16 283 17 285 20 286 21 288 20 296 24 297 25 298 26 299 27 301 29 303 24 311 0", {"threads.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -148,6 +148,126 @@ local remote_crunch = Instance.new("RemoteEvent")
 remote_crunch.Name = "crunch"
 remote_crunch.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	function rivet_unpack.wave(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		local len, at = buffer.len(b), 0
+		local a1
+		a1, at = readint(b, at, len)
+		if a1 == nil then
+			return false
+		end
+		if at ~= len then
+			return false
+		end
+		return true, a1
+	end
+	function rivet_unpack.crunch(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		local len, at = buffer.len(b), 0
+		local a1
+		a1, at = readint(b, at, len)
+		if a1 == nil then
+			return false
+		end
+		if at ~= len then
+			return false
+		end
+		return true, a1
+	end
+end
 local scores: {any} = {3, 5}
 local function score_of(place: number)
 	return scores[place] or rivet_past_end(scores, place)
@@ -165,8 +285,9 @@ end, true))
 local function wave(player, times: number)
 	print(`{player.Name} waves {10 // (if times == 0 then rivet_nonzero(0, "//") else times)}`)
 end
-remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player, times)
-	if not (type(times) == "number" and times // 1 == times and times * 0 == 0) then
+remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player, ...)
+	local rivet_ok, times = rivet_unpack.wave(...)
+	if not rivet_ok then
 		return
 	end
 	rivet_heard(player, "wave", "v", times)
@@ -179,8 +300,9 @@ end, true))
 	end
 	print(`{player.Name} crunched {sum}`)
 end
-remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", function(player, count)
-	if not (type(count) == "number" and count // 1 == count and count * 0 == 0) then
+remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", function(player, ...)
+	local rivet_ok, count = rivet_unpack.crunch(...)
+	if not rivet_ok then
 		return
 	end
 	rivet_heard(player, "crunch", "v", count)

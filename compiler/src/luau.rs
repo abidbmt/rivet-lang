@@ -21,6 +21,8 @@ use crate::tests::Reach;
 use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
+mod wire;
+
 pub use crate::typed::Side;
 
 pub struct Luau {
@@ -350,6 +352,13 @@ fn write_with(
         "rivet_encode",
         "rivet_decode",
         "rivet_remotes",
+        "rivet_pack",
+        "rivet_unpack",
+        "rivet_ok",
+        "Vector3",
+        "Vector2",
+        "Color3",
+        "CFrame",
         "rivet_until",
         "rivet_owned",
         "rivet_shows",
@@ -780,6 +789,7 @@ fn write_with(
     }
     if !remotes.is_empty() && !testing {
         w.remotes(&remotes);
+        w.wire(&remotes);
     }
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
@@ -1913,9 +1923,10 @@ impl Writer<'_> {
         }
     }
 
-    /// The test a value a client sent must pass: its type's, and for a
-    /// string, valid UTF-8 of at most `cap` characters. A character takes at
-    /// most 4 bytes, so `utf8.len` never walks more than `4 * cap` of them.
+    /// The test a value a client sent must pass, when it comes as it is and
+    /// not packed: its type's, and for a string, valid UTF-8 of at most `cap`
+    /// characters. A character takes at most 4 bytes, so `utf8.len` never
+    /// walks more than `4 * cap` of them.
     fn sent_check(&self, ty: crate::types::TypeId, v: &str, cap: u32) -> String {
         match self.p.types.get(ty) {
             Ty::String => format!(
@@ -3401,12 +3412,17 @@ impl Writer<'_> {
                     .iter()
                     .map(|&l| self.names[l as usize].clone())
                     .collect();
+                let packed = self.packs(f);
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
                 self.named(format!("the remote `{}`", func.name));
-                self.line(&format!(
-                    "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({})",
+                let heard_as = if packed {
+                    format!("{}, ...", params[0])
+                } else {
                     params.join(", ")
+                };
+                self.line(&format!(
+                    "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
                 ));
                 self.indent += 1;
                 if func.limit.is_some() {
@@ -3417,18 +3433,33 @@ impl Writer<'_> {
                     self.indent -= 1;
                     self.line("end");
                 }
-                for (&l, n) in func.params.iter().zip(&params).skip(1) {
-                    let cap = func
-                        .caps
-                        .iter()
-                        .find(|c| c.0 == l)
-                        .map_or(crate::typed::STRING_CAP, |c| c.1);
-                    let test = self.sent_check(self.p.locals[l as usize].ty, n, cap);
-                    self.line(&format!("if not ({test}) then"));
+                if packed {
+                    // The values come packed in a buffer: reading checks each
+                    // one, and a call that doesn't fit is dropped.
+                    self.line(&format!(
+                        "local rivet_ok, {} = rivet_unpack.{}(...)",
+                        params[1..].join(", "),
+                        func.name
+                    ));
+                    self.line("if not rivet_ok then");
                     self.indent += 1;
                     self.line("return");
                     self.indent -= 1;
                     self.line("end");
+                } else {
+                    for (&l, n) in func.params.iter().zip(&params).skip(1) {
+                        let cap = func
+                            .caps
+                            .iter()
+                            .find(|c| c.0 == l)
+                            .map_or(crate::typed::STRING_CAP, |c| c.1);
+                        let test = self.sent_check(self.p.locals[l as usize].ty, n, cap);
+                        self.line(&format!("if not ({test}) then"));
+                        self.indent += 1;
+                        self.line("return");
+                        self.indent -= 1;
+                        self.line("end");
+                    }
                 }
                 // What each player sent is kept, so a stop names the calls
                 // that led to it.
@@ -3460,9 +3491,19 @@ impl Writer<'_> {
                 } else {
                     ", true"
                 };
-                self.line(&format!(
-                    "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
-                ));
+                if !self.packs(f) {
+                    self.line(&format!(
+                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
+                    ));
+                } else {
+                    self.line(&format!(
+                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, function(...)"
+                    ));
+                    self.indent += 1;
+                    self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
+                    self.indent -= 1;
+                    self.line(&format!("end{timed}))"));
+                }
             }
             _ => {}
         }
@@ -4673,13 +4714,25 @@ impl Writer<'_> {
                     && self.p.fns[fid as usize].remote != Remote::No =>
             {
                 let vs = self.values(args);
-                let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[fid as usize].clone().unwrap();
-                let how = if self.p.fns[fid as usize].remote == Remote::Server {
+                let to_server = self.p.fns[fid as usize].remote == Remote::Server;
+                let how = if to_server {
                     "FireServer"
                 } else {
                     "FireClient"
                 };
+                // A client remote called on the server names its player first.
+                let first = usize::from(!to_server);
+                if self.packs(fid) {
+                    let packed = format!(
+                        "rivet_pack.{}({})",
+                        self.p.fns[fid as usize].name,
+                        args[first..].join(", ")
+                    );
+                    args.truncate(first);
+                    args.push(packed);
+                }
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
@@ -4896,7 +4949,15 @@ impl Writer<'_> {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[*f as usize].clone().unwrap();
-                Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
+                if !self.packs(*f) {
+                    Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
+                } else {
+                    let name = &self.p.fns[*f as usize].name;
+                    Val::atom(format!(
+                        "{r}:FireAllClients(rivet_pack.{name}({}))",
+                        args.join(", ")
+                    ))
+                }
             }
             // What a test on Roblox does as its players, through the stand-in
             // server it runs on (`runtime::PLAY`).
@@ -4914,14 +4975,24 @@ impl Writer<'_> {
                     Play::Call(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();
                         let player = args.remove(0);
-                        format!(
-                            "rivet_play.from({player}, {r}):FireServer({})",
+                        let sent = if self.packs(*f) {
+                            format!("rivet_pack.{}({})", self.p.fns[*f as usize].name, args.join(", "))
+                        } else {
                             args.join(", ")
-                        )
+                        };
+                        format!("rivet_play.from({player}, {r}):FireServer({sent})")
                     }
                     Play::Last(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();
-                        format!("rivet_play.last({r}, {})", args[0])
+                        if self.packs(*f) {
+                            // What the player's client reads of the last call.
+                            format!(
+                                "rivet_play.last({r}, {}, rivet_unpack.{})",
+                                args[0], self.p.fns[*f as usize].name
+                            )
+                        } else {
+                            format!("rivet_play.last({r}, {})", args[0])
+                        }
                     }
                 })
             }

@@ -46,7 +46,7 @@ local character_added = {}
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
-			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
+			OnClientEvent = { Connect = function(_, f) heard[name] = function(...) f(wire_in(name, ...)) end end },
 			FireServer = function() end,
 		}
 	end
@@ -453,11 +453,11 @@ local function find(pattern)
 	return nil
 end
 check("it starts in the lobby", find("^Waiting for players$") ~= nil and find("^In the lobby$") ~= nil and find("^Pick a side$") ~= nil)
-heard.show_round({ stage = "Starting", seconds = 12, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
+heard.show_round({ stage = "Starting", seconds = 12, red_kills = 0, blue_kills = 0, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
 check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 12   1 of 3 ready$") ~= nil)
 heard.show_pick("Blue", true)
 check("your pick and ready show", find("^Ready!$") ~= nil)
-heard.show_round({ stage = "Fighting", seconds = 75, red_kills = 2, blue_kills = 1 })
+heard.show_round({ stage = "Fighting", seconds = 75, red_kills = 2, blue_kills = 1, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
 heard.show_side("Red")
 check("the clock follows the match", find("^1:15$") ~= nil)
 check("your side shows", find("^You are Red: break the other beacon$") ~= nil)
@@ -486,7 +486,7 @@ for _, f in character_added do
 end
 task.wait(0.1)
 check("health follows your Humanoid", find("^30$") ~= nil)
-heard.show_round({ stage = "Over", seconds = 0, red_kills = 2, blue_kills = 4 })
+heard.show_round({ stage = "Over", seconds = 0, red_kills = 2, blue_kills = 4, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
 heard.show_results({ winner = "Blue", best = "Bo", rows = { { name = "Bo", side = "Blue", kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
 check("the results show the winner and the best player", find("^Blue wins$") ~= nil and find("^Best player: Bo$") ~= nil)
 check("and everyone's part", find("^Bo    4 / 0    300 hurt    900 broken$") ~= nil)
