@@ -1197,9 +1197,16 @@ impl<'a> Checker<'a> {
             })
             .collect();
         for ((name, ty, default), at) in fields.iter().zip(spans) {
-            if !self.attributable(*ty) {
+            let instance = self.p.types.class_of(*ty).is_some();
+            if instance {
                 let msg = format!(
-                    "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `{name}` is {}",
+                    "`{name}` holds an Instance, which may be gone or not on this side yet, so it may be nil"
+                );
+                let help = format!("`{name}: {}?`", self.name_of(*ty));
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+            } else if !self.attributable(*ty) {
+                let msg = format!(
+                    "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2, an enum whose cases hold nothing, or an Instance that may be nil, and `{name}` is {}",
                     self.name_of(*ty)
                 );
                 self.diags.push(
@@ -1207,7 +1214,7 @@ impl<'a> Checker<'a> {
                         .help("a tag struct's fields are its Instance's attributes"),
                 );
             }
-            if default.is_none() && !self.p.types.is_optional(*ty) {
+            if default.is_none() && !self.p.types.is_optional(*ty) && !instance {
                 let msg = format!(
                     "`{name}` needs a default: an Instance tagged in Studio may not have it"
                 );
@@ -1234,7 +1241,8 @@ impl<'a> Checker<'a> {
                 "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
             ),
             Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
-            Ty::Optional(t) => self.attributable(*t),
+            // An Instance, which may be nil: Roblox keeps an InstanceHandle.
+            Ty::Optional(t) => self.p.types.class_of(*t).is_some() || self.attributable(*t),
             _ => false,
         }
     }
@@ -3177,6 +3185,17 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Await, a) => {
                 let a = self.expr(*a, hint);
                 let ty = self.p.expr(a).ty;
+                // `await rock.target`: an Instance field's read that waits
+                // until the Instance is on this side.
+                if let TExprKind::Attr(o, sid, i) = self.p.expr(a).kind
+                    && self
+                        .p
+                        .types
+                        .class_of(self.p.types.strip_optional(ty))
+                        .is_some()
+                {
+                    self.p.exprs[a as usize].kind = TExprKind::AttrWait(o, sid, i);
+                }
                 self.p.add(TExprKind::Await(a), ty, span)
             }
             ExprKind::AsOpt(value, ty) => {

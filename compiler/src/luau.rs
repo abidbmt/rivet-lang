@@ -462,6 +462,7 @@ fn write_with(
             program.expr(*e).kind,
             TExprKind::AsTag(..)
                 | TExprKind::Attr(..)
+                | TExprKind::AttrWait(..)
                 | TExprKind::SetAttr(..)
                 | TExprKind::TagAdd(..)
                 | TExprKind::TagRemove(..)
@@ -576,17 +577,18 @@ fn write_with(
         }
     }
     // A reader for each tag struct field this side reads.
-    let mut attrs: Vec<(StructId, u32)> = used
+    let mut attrs: Vec<(StructId, u32, bool)> = used
         .iter()
         .filter_map(|&e| match program.expr(e).kind {
-            TExprKind::Attr(_, s, i) => Some((s, i)),
+            TExprKind::Attr(_, s, i) => Some((s, i, false)),
+            TExprKind::AttrWait(_, s, i) => Some((s, i, true)),
             _ => None,
         })
         .collect();
     attrs.sort();
     attrs.dedup();
-    for (s, i) in attrs {
-        w.attr_reader(s, i);
+    for (s, i, wait) in attrs {
+        w.attr_reader(s, i, wait);
     }
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
@@ -996,6 +998,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::Attr(..)
+        | TExprKind::AttrWait(..)
         | TExprKind::SetAttr(..)
         | TExprKind::TagAdd(..)
         | TExprKind::TagRemove(..)
@@ -1362,12 +1365,19 @@ impl Writer<'_> {
 
     /// `rivet_Rock_hits(rock)`: a tag struct's field, read from its
     /// attribute, or under its `@was` name; the default when it is missing or
-    /// not of the field's type, as when it was set by hand in Studio.
-    fn attr_reader(&mut self, s: StructId, i: u32) {
+    /// not of the field's type, as when it was set by hand in Studio. A field
+    /// that holds an Instance holds an InstanceHandle: the Instance while it
+    /// is on this side and in the game (a destroyed one stays in the handle
+    /// on the server), and `rivet_await_Rock_target` waits for it to come.
+    fn attr_reader(&mut self, s: StructId, i: u32, wait: bool) {
         let def = &self.p.structs[s as usize];
         let (name, ty, default) = def.fields[i as usize].clone();
         let was = def.was.get(i as usize).cloned().flatten();
-        let reader = format!("rivet_{}_{name}", def.name);
+        let reader = if wait {
+            format!("rivet_await_{}_{name}", def.name)
+        } else {
+            format!("rivet_{}_{name}", def.name)
+        };
         self.line(&format!("local function {reader}(i: Instance): any"));
         self.indent += 1;
         self.line(&format!("local v = i:GetAttribute(\"{name}\")"));
@@ -1376,12 +1386,37 @@ impl Writer<'_> {
                 "if v == nil then v = i:GetAttribute(\"{old}\") end"
             ));
         }
-        let test = self.check(ty, "v");
-        self.line(&format!("if {test} then"));
+        let inner = self.p.types.strip_optional(ty);
+        if self.p.types.class_of(inner).is_some() {
+            self.line("if typeof(v) == \"InstanceHandle\" then");
+            self.indent += 1;
+            self.line(if wait { "v = v:Wait()" } else { "v = v:Get()" });
+            let mut test = "v ~= nil and v.Parent ~= nil".to_string();
+            match self.p.types.get(inner) {
+                Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Instance" => {}
+                Ty::Class(c) => {
+                    let class = &crate::roblox::api().classes[*c as usize].name;
+                    test += &format!(" and v:IsA(\"{class}\")");
+                }
+                Ty::Tag(t) => {
+                    let (tag, class) = self.tag_names(*t);
+                    test += &format!(" and v:IsA(\"{class}\") and v:HasTag(\"{tag}\")");
+                }
+                _ => unreachable!("an Instance field holds a class or a tag struct"),
+            }
+            self.line(&format!("if {test} then"));
+        } else {
+            let test = self.check(ty, "v");
+            self.line(&format!("if {test} then"));
+        }
         self.indent += 1;
         self.line("return v");
         self.indent -= 1;
         self.line("end");
+        if self.p.types.class_of(inner).is_some() {
+            self.indent -= 1;
+            self.line("end");
+        }
         match default {
             Some(d) => {
                 let v = self.value(d);
@@ -4045,6 +4080,12 @@ impl Writer<'_> {
                 let def = &self.p.structs[*s as usize];
                 let name = &def.fields[*i as usize].0;
                 Val::atom(format!("rivet_{}_{name}({})", def.name, o.text))
+            }
+            TExprKind::AttrWait(o, s, i) => {
+                let o = self.value(*o);
+                let def = &self.p.structs[*s as usize];
+                let name = &def.fields[*i as usize].0;
+                Val::atom(format!("rivet_await_{}_{name}({})", def.name, o.text))
             }
             TExprKind::SetAttr(o, s, i, v) => {
                 let (s, i) = (*s, *i);

@@ -7,7 +7,7 @@ tag-errors.rivet:9:17: error: a tag struct tags a Roblox class, such as `BasePar
 tag-errors.rivet:14:5: error: BasePart has its own `Color`, so a field can't take the name
   14 |     Color: int = 1
      |     ^^^^^
-tag-errors.rivet:15:5: error: an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `kind` is Kind
+tag-errors.rivet:15:5: error: an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2, an enum whose cases hold nothing, or an Instance that may be nil, and `kind` is Kind
   15 |     kind: Kind = Kind(value: 1)
      |     ^^^^
     help: a tag struct's fields are its Instance's attributes
@@ -15,40 +15,43 @@ tag-errors.rivet:16:5: error: `cost` needs a default: an Instance tagged in Stud
   16 |     cost: int
      |     ^^^^
     help: `cost: int = 0`, or `cost: int?`
-tag-errors.rivet:17:5: error: an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `owner` is Player?
-  17 |     owner: Player? = nil
+tag-errors.rivet:17:5: error: `owner` holds an Instance, which may be gone or not on this side yet, so it may be nil
+  17 |     owner: Player
      |     ^^^^^
-    help: a tag struct's fields are its Instance's attributes
-tag-errors.rivet:21:10: error: `Door` has no field `cst`, and BasePart has no `cst`
-  21 |     door.cst = 3
+    help: `owner: Player?`
+tag-errors.rivet:22:10: error: `Door` has no field `cst`, and BasePart has no `cst`
+  22 |     door.cst = 3
      |          ^^^
     help: did you mean `cost`?
-tag-errors.rivet:22:18: error: `Door` has no field `Colr`, and BasePart has no `Colr`
-  22 |     let x = door.Colr
+tag-errors.rivet:23:18: error: `Door` has no field `Colr`, and BasePart has no `Colr`
+  23 |     let x = door.Colr
      |                  ^^^^
     help: did you mean `Color`?
-tag-errors.rivet:23:17: error: expected int, and this is string
-  23 |     door.cost = "free"
+tag-errors.rivet:24:17: error: expected int, and this is string
+  24 |     door.cost = "free"
      |                 ^^^^^^
-tag-errors.rivet:24:20: error: `Door` has no field `cots`
-  24 |     Door.add(door, cots: 2)
+tag-errors.rivet:25:20: error: `Door` has no field `cots`
+  25 |     Door.add(door, cots: 2)
      |                    ^^^^
-tag-errors.rivet:25:5: error: `Door.add` takes the Instance first: `Door.add(part, field: value)`
-  25 |     Door.add(cost: 2)
+tag-errors.rivet:26:5: error: `Door.add` takes the Instance first: `Door.add(part, field: value)`
+  26 |     Door.add(cost: 2)
      |     ^^^^^^^^^^^^^^^^^
-tag-errors.rivet:26:15: error: `Door` is a tag struct: `for x in Door` goes over every one, and `Door.add(part)` tags one
-  26 |     let all = Door
+tag-errors.rivet:27:15: error: `Door` is a tag struct: `for x in Door` goes over every one, and `Door.add(part)` tags one
+  27 |     let all = Door
      |               ^^^^
-tag-errors.rivet:27:18: error: a tag struct has `Door.added`, `Door.removed`, `Door.add(part, ...)` and `Door.remove(x)`, and `for x in Door` goes over every one
-  27 |     let s = Door.everyone
+tag-errors.rivet:28:18: error: a tag struct has `Door.added`, `Door.removed`, `Door.add(part, ...)` and `Door.remove(x)`, and `for x in Door` goes over every one
+  28 |     let s = Door.everyone
      |                  ^^^^^^^^
-tag-errors.rivet:28:10: error: `cost` is a field, not a method
-  28 |     door.cost()
+tag-errors.rivet:29:10: error: `cost` is a field, not a method
+  29 |     door.cost()
      |          ^^^^
-tag-errors.rivet:32:16: error: TextLabel is never Door
-  32 |     let door = label as? Door
+tag-errors.rivet:30:13: error: `cost` is read at once: only a field that holds an Instance can be waited for
+  30 |     let c = await door.cost
+     |             ^^^^^^^^^^^^^^^
+tag-errors.rivet:34:16: error: TextLabel is never Door
+  34 |     let door = label as? Door
      |                ^^^^^^^^^^^^^^
-tag-errors.rivet:33:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
-  33 |     on Door.added |d| {
+tag-errors.rivet:35:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+  35 |     on Door.added |d| {
      |        ^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level

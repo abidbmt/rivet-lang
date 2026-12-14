@@ -440,6 +440,10 @@ pub enum TExprKind {
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
     Attr(TExprId, StructId, u32),
+    /// `await rock.target`: a tag struct's Instance field, waited for until
+    /// the Instance is on this side; `nil` when the field is empty or the
+    /// Instance is gone.
+    AttrWait(TExprId, StructId, u32),
     /// `rock.hits = value`: sets the Instance's attribute.
     SetAttr(TExprId, StructId, u32, TExprId),
     /// `Rock.add(part, hits: 3)`: sets the attributes given, then the tag;
@@ -629,9 +633,10 @@ impl Program {
             TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
-            TExprKind::AsTag(a, _) | TExprKind::Attr(a, _, _) | TExprKind::TagRemove(_, a) => {
-                vec![*a]
-            }
+            TExprKind::AsTag(a, _)
+            | TExprKind::Attr(a, _, _)
+            | TExprKind::AttrWait(a, _, _)
+            | TExprKind::TagRemove(_, a) => vec![*a],
             TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
             TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
                 .chain(values.iter().map(|(_, v)| *v))
@@ -668,6 +673,7 @@ impl Program {
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
             | TExprKind::Attr(..)
+            | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
