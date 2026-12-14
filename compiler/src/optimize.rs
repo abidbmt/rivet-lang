@@ -48,53 +48,161 @@ pub fn optimize(program: Program, level: Level) -> Program {
     }
 }
 
+/// Every block of the program: the top level and each function's body, and
+/// the blocks inside them, outermost first.
+fn blocks(p: &Program) -> Vec<&Block> {
+    fn walk<'a>(p: &'a Program, b: &'a Block, out: &mut Vec<&'a Block>) {
+        out.push(b);
+        for s in &b.stmts {
+            match s {
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. }
+                | TStmt::On { body, .. }
+                | TStmt::After { body, .. } => walk(p, body, out),
+                TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, out),
+                TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
+            }
+        }
+        // Blocks inside expressions: `if`.
+        let mut exprs = Vec::new();
+        for s in &b.stmts {
+            stmt_exprs(s, &mut exprs);
+        }
+        exprs.extend(b.tail);
+        let mut i = 0;
+        while i < exprs.len() {
+            let e = exprs[i];
+            i += 1;
+            if let TExprKind::If { then, els, .. } = &p.expr(e).kind {
+                walk(p, then, out);
+                if let Some(b) = els {
+                    walk(p, b, out);
+                }
+            }
+            exprs.extend(p.children(e));
+        }
+    }
+    let mut out = Vec::new();
+    walk(p, &p.body, &mut out);
+    out
+}
+
+/// The expressions a statement holds directly.
+fn stmt_exprs(s: &TStmt, out: &mut Vec<TExprId>) {
+    match s {
+        TStmt::Let { value, .. } => out.push(*value),
+        TStmt::Expr { expr, .. } => out.push(*expr),
+        TStmt::Assign { place, value, .. } => {
+            match place {
+                Place::Local(_) => {}
+                Place::Field(o, _) => out.push(*o),
+                Place::Index(o, k) => out.extend([*o, *k]),
+            }
+            out.push(*value);
+        }
+        TStmt::While { cond, .. } => out.push(*cond),
+        TStmt::Range { from, to, .. } => out.extend([*from, *to]),
+        TStmt::Each { list, .. } => out.push(*list),
+        TStmt::On { signal, .. } => out.push(*signal),
+        TStmt::After { delay, .. } => out.push(*delay),
+        TStmt::Fn { .. } => {}
+    }
+}
+
+/// Every expression the program runs, each once, children before parents.
+fn reachable(p: &Program) -> Vec<TExprId> {
+    let mut roots = Vec::new();
+    for b in blocks(p) {
+        for s in &b.stmts {
+            stmt_exprs(s, &mut roots);
+        }
+        roots.extend(b.tail);
+    }
+    let mut seen = vec![false; p.exprs.len()];
+    let mut out = Vec::new();
+    fn visit(p: &Program, e: TExprId, seen: &mut [bool], out: &mut Vec<TExprId>) {
+        if std::mem::replace(&mut seen[e as usize], true) {
+            return;
+        }
+        for c in p.children(e) {
+            visit(p, c, seen, out);
+        }
+        out.push(e);
+    }
+    for r in roots {
+        visit(p, r, &mut seen, &mut out);
+    }
+    out
+}
+
 /// Works out arithmetic on constants at compile time, and puts a `let`'s
 /// value in place of its name where that value is a constant.
 ///
 /// A fold that would give NaN or an infinity is left for run time, so the
-/// value's bits, and how it prints, stay exactly what Luau gives.
+/// value's bits, and how it prints, stay exactly what Luau gives. Only `+ - *
+/// /` and minus are folded: Rust and Luau give the same bits for those.
 fn fold_constants(p: &mut Program) {
-    let mut constant: Vec<Option<TExprKind>> = vec![None; p.locals.len()];
-    // Children are always added before their parents, so walking the array in
-    // order folds every child first. Statements come in source order, so a
-    // `let`'s value is folded before any use of its name.
-    let mut next = 0usize;
-    for si in 0..p.stmts.len() {
-        let root = match &p.stmts[si] {
-            TStmt::Let { value, .. } => *value,
-            TStmt::Expr { expr, .. } => *expr,
-        } as usize;
-        for i in next..=root {
-            let folded = match &p.exprs[i].kind {
-                TExprKind::Local(l) => constant[*l as usize].clone(),
-                TExprKind::Neg(a) => match p.exprs[*a as usize].kind {
-                    TExprKind::Number(n) => finite(-n),
-                    _ => None,
-                },
-                TExprKind::Binary(op, a, b) => {
-                    match (&p.exprs[*a as usize].kind, &p.exprs[*b as usize].kind) {
-                        (TExprKind::Number(x), TExprKind::Number(y)) => finite(match op {
-                            BinOp::Add => x + y,
-                            BinOp::Sub => x - y,
-                            BinOp::Mul => x * y,
-                            BinOp::Div => x / y,
-                        }),
-                        _ => None,
-                    }
-                }
-                _ => None,
-            };
-            if let Some(kind) = folded {
-                p.exprs[i].kind = kind;
+    // The value of each `let`, which never changes.
+    let mut let_value: Vec<Option<TExprId>> = vec![None; p.locals.len()];
+    for b in blocks(p) {
+        for s in &b.stmts {
+            if let TStmt::Let { local, value, .. } = s
+                && !p.locals[*local as usize].mutable
+            {
+                let_value[*local as usize] = Some(*value);
             }
         }
-        next = root + 1;
-        if let TStmt::Let { local, value, .. } = &p.stmts[si]
-            && let k @ (TExprKind::Number(_) | TExprKind::String(_)) =
-                &p.exprs[*value as usize].kind
-        {
-            constant[*local as usize] = Some(k.clone());
+    }
+    let mut done = vec![false; p.exprs.len()];
+    for e in reachable(p) {
+        fold(p, e, &let_value, &mut done);
+    }
+}
+
+fn fold(p: &mut Program, e: TExprId, let_value: &[Option<TExprId>], done: &mut [bool]) {
+    if std::mem::replace(&mut done[e as usize], true) {
+        return;
+    }
+    for c in p.children(e) {
+        fold(p, c, let_value, done);
+    }
+    let folded = match &p.exprs[e as usize].kind {
+        TExprKind::Local(l) => match let_value[*l as usize] {
+            Some(v) => {
+                fold(p, v, let_value, done);
+                match &p.exprs[v as usize].kind {
+                    k @ (TExprKind::Number(_) | TExprKind::String(_) | TExprKind::Bool(_)) => {
+                        Some(k.clone())
+                    }
+                    _ => None,
+                }
+            }
+            None => None,
+        },
+        TExprKind::Neg(a) => match p.exprs[*a as usize].kind {
+            TExprKind::Number(n) => finite(-n),
+            _ => None,
+        },
+        TExprKind::Binary(op, a, b) => {
+            match (&p.exprs[*a as usize].kind, &p.exprs[*b as usize].kind) {
+                (TExprKind::Number(x), TExprKind::Number(y)) => match op {
+                    BinOp::Add => finite(x + y),
+                    BinOp::Sub => finite(x - y),
+                    BinOp::Mul => finite(x * y),
+                    BinOp::Div => finite(x / y),
+                    _ => None,
+                },
+                (TExprKind::String(x), TExprKind::String(y)) if *op == BinOp::Join => {
+                    Some(TExprKind::String(format!("{x}{y}")))
+                }
+                _ => None,
+            }
         }
+        _ => None,
+    };
+    if let Some(kind) = folded {
+        p.exprs[e as usize].kind = kind;
     }
 }
 
@@ -103,37 +211,52 @@ fn finite(n: f64) -> Option<TExprKind> {
 }
 
 /// Drops a `let` whose name is never read and whose value does nothing else.
-/// Walks backwards, so a `let` read only by a dropped `let` is dropped too.
+/// Runs until nothing more drops, so a `let` read only by a dropped `let` is
+/// dropped too.
 fn remove_unused_lets(p: &mut Program) {
-    fn mark(p: &Program, e: TExprId, used: &mut [bool]) {
-        match &p.expr(e).kind {
-            TExprKind::Local(l) => used[*l as usize] = true,
-            TExprKind::Binary(_, a, b) => {
-                mark(p, *a, used);
-                mark(p, *b, used);
+    loop {
+        let mut read = vec![false; p.locals.len()];
+        for e in reachable(p) {
+            if let TExprKind::Local(l) = p.exprs[e as usize].kind {
+                read[l as usize] = true;
             }
-            TExprKind::Neg(a) => mark(p, *a, used),
-            TExprKind::Call(_, args) => args.iter().for_each(|&a| mark(p, a, used)),
+        }
+        let mut dropped = false;
+        let keep = |p: &Program, s: &TStmt| match s {
+            TStmt::Let { local, value, .. } => {
+                read[*local as usize] || p.locals[*local as usize].mutable || p.has_effects(*value)
+            }
+            _ => true,
+        };
+        let mut body = std::mem::take(&mut p.body);
+        dropped |= retain_block(p, &mut body, &keep);
+        p.body = body;
+        for f in 0..p.fns.len() {
+            let mut body = std::mem::take(&mut p.fns[f].body);
+            dropped |= retain_block(p, &mut body, &keep);
+            p.fns[f].body = body;
+        }
+        if !dropped {
+            break;
+        }
+    }
+}
+
+/// Keeps the statements `keep` says to, in this block and the statement
+/// blocks inside it. Whether any was dropped.
+fn retain_block(p: &mut Program, b: &mut Block, keep: &dyn Fn(&Program, &TStmt) -> bool) -> bool {
+    let before = b.stmts.len();
+    b.stmts.retain(|s| keep(p, s));
+    let mut dropped = b.stmts.len() != before;
+    for s in &mut b.stmts {
+        match s {
+            TStmt::While { body, .. }
+            | TStmt::Range { body, .. }
+            | TStmt::Each { body, .. }
+            | TStmt::On { body, .. }
+            | TStmt::After { body, .. } => dropped |= retain_block(p, body, keep),
             _ => {}
         }
     }
-    let mut used = vec![false; p.locals.len()];
-    let mut keep = vec![true; p.stmts.len()];
-    for (i, s) in p.stmts.iter().enumerate().rev() {
-        match s {
-            TStmt::Let { local, value, .. } => {
-                if used[*local as usize] || p.has_effects(*value) {
-                    mark(p, *value, &mut used);
-                } else {
-                    keep[i] = false;
-                }
-            }
-            TStmt::Expr { expr, .. } => mark(p, *expr, &mut used),
-        }
-    }
-    let mut i = 0;
-    p.stmts.retain(|_| {
-        i += 1;
-        keep[i - 1]
-    });
+    dropped
 }

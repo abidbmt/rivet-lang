@@ -204,4 +204,95 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            puts the folder Rivet into ServerScriptService and requires main
   why:     an uploaded place replaces every setting the owner made in Studio; Rivet owns only its folder.
   undo:    easy
+
+2026-12-14  Roblox's names and types come from Roblox's own API dump and docs
+  before:  no Roblox names; any field read compiled
+  after:   compiler/roblox/api.txt, written by tools/roblox-api.py from Studio 0.750's API dump and Creator Hub docs
+           Part(Anchord: true)   error: Part has no `Anchord`, help: did you mean `Anchored`?
+  why:     the same source Studio uses, regenerated each release; pains 2 and 3 go away for every Roblox name.
+  undo:    easy
+
+2026-12-14  An Instance read from a property or a method may be nil
+  before:  local character = hit.Parent            -- Luau: an Instance, nil at run time
+  after:   let character = hit.Parent as? Model ?? return
+           let player = Players.GetPlayerFromCharacter(character) ?? return
+  why:     Parent, FindFirstChild and GetPlayerFromCharacter all give nil in real games (pain 1); GetService never does, so it is not optional.
+  undo:    medium: games add or drop their ?? lines
+
+2026-12-14  A number written whole is an int, and an int goes wherever a number does
+  before:  let coins = 40        -- number
+  after:   let coins = 40        -- int; coins // 2 and coins % 2 are ints
+           let speed = 2.5       -- number; coins / 2 and coins ^ 2 are numbers
+           var n = 3
+           n /= 2                error: this holds int, and this change gives number
+  why:     counts, scores and indexes are whole, and the type keeps them whole; at run time both are Luau's one number, at no cost.
+  undo:    medium
+
+2026-12-14  and, or, not and if take a bool
+  before:  if player then ... end                  -- Luau: nil and false both fail
+  after:   if taken { return }
+           let counter = counters[player] ?? return
+           if 0 { }              error: expected bool, and this is int
+  why:     a value that may be nil is handled with ?? or as?, where the compiler sees it; truthiness hid pain 1.
+  undo:    easy
+
+2026-12-14  The top level runs in order, so a line there calls only functions above it
+  before:  print(ten())          -- Luau: ten is nil until its line runs
+           fn ten() -> int { 10 }
+  after:   error: `ten` is declared further down, and the top level runs in order
+  why:     the game starts the way it reads; functions still call each other in any order.
+  undo:    easy
+
+2026-12-14  An Instance is made, then its properties are set in the order written, Parent last
+  before:  local coin = Instance.new("Part")
+           coin.Name = "Coin"
+           coin.Parent = workspace
+  after:   let coin = Part(Name: "Coin", Anchored: true, Parent: workspace)
+  why:     Roblox's docs advise Parent last so a new object replicates once (Instance.yaml, creator-docs f1ece7c, 2026-12-12); written order keeps effects in order.
+  undo:    easy
+
+2026-12-14  as? checks an Instance's class, through IsA
+  before:  if character and character:IsA("Model") then ... end
+  after:   let character = hit.Parent as? Model ?? return
+           base as? Model        error: Part is never Model
+  why:     the commonest check in a Touched handler is one line, and a check that can never pass does not compile.
+  undo:    easy
+
+2026-12-14  A map named with let can still change its entries
+  before:  (planned)
+  after:   let counters: [Player: IntValue] = [:]
+           counters[player] = counter
+           counters.remove(player)
+  why:     let fixes what the name holds, the same map; copying a map on each change would cost every write.
+  undo:    medium
+
+2026-12-14  Roblox methods take their values in order, without names
+  before:  (none built)
+  after:   workspace.FindFirstChild("Coin")
+           workspace.FindFirstChild(name: "Coin")   error: `Workspace.FindFirstChild` takes its values in order, without names
+  why:     Roblox's parameter names are not part of its API, and change without notice; Rivet's own functions keep named values for later.
+  undo:    easy
+
+2026-12-14  on is :Connect, after(n) is task.delay, and a struct is a Luau table
+  before:  (none built)
+  after:   on coin.Touched |hit| { ... }    →  coin.Touched:Connect(function(hit) ... end)
+           after(5) { ... }                 →  task.delay(5, function() ... end)
+           Kind(value: 1, color: c)         →  {value = 1, color = c, size = 2.5}
+  why:     what careful hand-written Luau does; a field's default is filled where the struct is made, so reading it costs nothing.
+  undo:    easy
+
+2026-12-14  The Luau reads like careful hand-written Luau
+  before:  score = score + 1
+           local _1 = ages["Ana"]  if _1 == nil then _1 = 0 end
+  after:   score += 1
+           print(ages["Ana"] or 0)
+           return if x == 0 then 0 else 1
+  why:     x += v and a or b are used only where Luau gives the same result in the same order: or never where the value may be false, a local's += never when v can change it (Luau 0.750, Compiler.cpp compileStatCompoundAssign).
+  undo:    easy
+
+2026-12-14  Case tests compile a Roblox program with luau-compile, and real Roblox runs it
+  before:  every case ran off Roblox
+  after:   tests/cases/roblox-forms.rivet  →  .luau checked, and luau-compile --null passes at -O0 and -O1; no .out
+  why:     off Roblox there is no workspace or Players; runs on real Roblox go through Open Cloud, once per game.
+  undo:    easy
 ```

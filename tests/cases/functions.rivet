@@ -1,0 +1,49 @@
+-- A function can call itself, and functions declared below it.
+fn fib(n: int) -> int {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+fn sign(x: number) -> int {
+    if x < 0 {
+        return -1
+    }
+    if x == 0 { 0 } else { 1 }
+}
+
+fn first_even(from: int, to: int) -> int {
+    for i in from..to {
+        if i % 2 == 0 {
+            return i
+        }
+    }
+    -1
+}
+
+fn describe(n: int) -> string {
+    let size = if n > 100 {
+        "big"
+    } else if n > 10 {
+        "medium"
+    } else {
+        print("small one")
+        "small"
+    }
+    size + "!"
+}
+
+fn ten() -> int {
+    twice(5)
+}
+
+fn twice(x: int) -> int {
+    x * 2
+}
+
+print(fib(10))
+print(sign(-3) + sign(0) + sign(8))
+print(ten())
+print(first_even(3, 9))
+print(first_even(7, 7))
+print(describe(500))
+print(describe(50))
+print(describe(5))

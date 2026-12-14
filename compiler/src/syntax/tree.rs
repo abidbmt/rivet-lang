@@ -167,7 +167,8 @@ pub struct Param {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
-    Number(f64),
+    /// A number, and whether it was written whole: `48`, not `48.0`.
+    Number(f64, bool),
     String(String),
     Interp(Vec<Piece>),
     Bool(bool),
@@ -381,7 +382,7 @@ pub struct Type {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Lit {
-    Number(f64),
+    Number(f64, bool),
     String(String),
     Bool(bool),
     Nil,
@@ -531,8 +532,8 @@ impl Tree {
 
     pub(crate) fn sx_expr(&self, out: &mut String, e: ExprId) {
         match &self.expr(e).kind {
-            ExprKind::Number(n) => {
-                let _ = write!(out, "{n:?}");
+            ExprKind::Number(n, whole) => {
+                let _ = write!(out, "{}", super::print::number(*n, *whole));
             }
             ExprKind::String(s) => {
                 let _ = write!(out, "{s:?}");
@@ -947,8 +948,8 @@ impl Tree {
 
     fn sx_lit(out: &mut String, l: &Lit) {
         match l {
-            Lit::Number(n) => {
-                let _ = write!(out, "{n:?}");
+            Lit::Number(n, whole) => {
+                let _ = write!(out, "{}", super::print::number(*n, *whole));
             }
             Lit::String(s) => {
                 let _ = write!(out, "{s:?}");

@@ -1,0 +1,38 @@
+type-errors.rivet:10:9: error: `Kind` needs `size`
+  10 | let k = Kind(value: 1)
+     |         ^^^^^^^^^^^^^^
+type-errors.rivet:11:33: error: `Kind` has no field `colour`
+  11 | let j = Kind(value: 1, size: 2, colour: 3)
+     |                                 ^^^^^^
+type-errors.rivet:12:9: error: `Kind` has no field `sise`
+  12 | print(k.sise)
+     |         ^^^^
+    help: did you mean `size`?
+type-errors.rivet:13:14: error: expected int, and this is number
+  13 | print(double(2.5))
+     |              ^^^
+type-errors.rivet:15:1: error: `n` is a `let`, which never changes
+  15 | n = 6
+     | ^
+    help: declare it with `var n` to change it
+type-errors.rivet:16:13: error: an `if` that gives a value needs an `else`
+  16 | let label = if n > 3 { "big" }
+     |             ^^^^^^^^^^^^^^^^^^
+type-errors.rivet:17:18: error: expected int, and this is nil
+  17 | let wrong: int = nil
+     |                  ^^^
+type-errors.rivet:18:1: error: `return` is for functions and handlers; this is the top level
+  18 | return
+     | ^^^^^^
+type-errors.rivet:19:1: error: `break` needs a loop around it
+  19 | break
+     | ^^^^^
+type-errors.rivet:21:18: error: expected int, and this is number
+  21 | let whole: int = half
+     |                  ^^^^
+type-errors.rivet:22:14: error: expected int, and this is string
+  22 | print(double("two"))
+     |              ^^^^^
+type-errors.rivet:24:5: error: `give` gives back int, but its last line gives no value
+  24 |     print("no value")
+     |     ^^^^^^^^^^^^^^^^^

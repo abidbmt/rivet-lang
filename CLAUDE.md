@@ -26,9 +26,9 @@ A new rule has to earn its place here.
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
-| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. |
-| `examples/` | Programs that build into places. `examples/hello` is the walking skeleton. |
-| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox), `platform-age.py` (the log's age, at session start). |
+| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. A Roblox program has `x.luau` alone. |
+| `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1. |
+| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the weekly watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 

@@ -1,0 +1,49 @@
+# Roblox's API, for the compiler
+
+`api.txt` is every class, enum, data type, library and global a game script can use, with Rivet types. The compiler reads it (`src/roblox.rs`) to type Roblox code, so a mistyped property or a wrong value is a compile error. `tools/roblox-api.py` writes it; nobody edits it by hand.
+
+## Where it comes from
+
+Both sources are of Studio **0.750.0.7502041** (`version-1c723b482cbb4ba4`), read 2026-12-13.
+
+- **Roblox's API dump** of that build: classes, their members and exact types, enums.
+  `https://setup.rbxcdn.com/version-1c723b482cbb4ba4-API-Dump.json`
+- **Roblox Creator Documentation**, [github.com/Roblox/creator-docs](https://github.com/Roblox/creator-docs) at commit `f1ece7cb80df667ec3578df1f85fd4581a167278` (2026-12-12), whose `content/en-us/reference/engine/STUDIO_VERSION` names the same build. Its reference YAML gives the data types (`Vector3`, `Color3`, ...), the libraries (`math`, `task`, ...) and the globals, which the dump lacks, and the element type of lists the dump calls `Objects`. The documentation is © Roblox Corporation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); `api.txt` keeps only names and types from it.
+
+To write it again for a new build:
+
+```sh
+curl -fsSL -o /tmp/API-Dump.json https://setup.rbxcdn.com/<version>-API-Dump.json
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Roblox/creator-docs /tmp/creator-docs
+git -C /tmp/creator-docs sparse-checkout set content/en-us/reference/engine
+python3 tools/roblox-api.py /tmp/API-Dump.json /tmp/creator-docs   # needs PyYAML
+```
+
+The current build's version is at `https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64` (`clientVersionUpload`). Use the docs commit whose `STUDIO_VERSION` names it.
+
+## What it keeps, and how it types
+
+- Only what a game script may use: no member that needs plugin or Roblox security, nothing deprecated, nothing not scriptable.
+- A property whose type is a class is optional (`Parent: Instance?`), since any of them can be nil. So is what a method gives back when its type is a class (`GetPlayerFromCharacter(...) -> Player?`), except `GetService`.
+- Event parameters and method parameters are as the dump says, not optional, unless the docs mark them `?`.
+- Where the docs' prose says more than their types, the tool lists the signature Rivet uses, with the sentence it comes from (`OVERRIDES` in the tool): `math.random(m: int, n: int) -> int`.
+- A type Rivet cannot say yet, such as a union or a dictionary, is `any`.
+
+The format, one line each, members indented under their owner:
+
+```
+class Part FormFactorPart creatable
+  prop Shape: Enum.PartType
+  fn GetPlayerFromCharacter(character: Model) -> Player?
+  event Touched(otherPart: BasePart)
+enum PartType
+  item Cylinder 2
+datatype Vector3
+  new new(x: number = default, y: number = default, z: number = default) -> Vector3
+  field X: number
+  method Dot(other: Vector3) -> number
+  op Vector3 * number -> Vector3
+library math
+  static random(m: int, n: int) -> int
+global workspace: Workspace
+```

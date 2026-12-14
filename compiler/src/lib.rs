@@ -10,10 +10,12 @@ pub mod linemap;
 pub mod luau;
 pub mod optimize;
 pub mod project;
+pub mod roblox;
 pub mod source;
 pub mod standin;
 pub mod syntax;
 pub mod typed;
+pub mod types;
 
 use diag::Diagnostic;
 use optimize::Level;

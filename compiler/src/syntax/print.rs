@@ -80,11 +80,13 @@ fn level(kind: &ExprKind) -> u8 {
 
 /// A number as text that reads back to the same bits. Only finite numbers
 /// that are not negative reach here: minus is its own node.
-pub fn number(n: f64) -> String {
-    let s = format!("{n:?}");
-    match s.strip_suffix(".0") {
-        Some(whole) => whole.to_string(),
-        None => s,
+pub fn number(n: f64, whole: bool) -> String {
+    if whole {
+        // All its digits: `1e22` would read back as not whole.
+        format!("{n:.0}")
+    } else {
+        // Debug keeps a `.0` or an exponent, so it reads back as not whole.
+        format!("{n:?}")
     }
 }
 
@@ -492,7 +494,7 @@ impl Printer<'_> {
             return;
         }
         match kind {
-            ExprKind::Number(n) => self.out.push_str(&number(*n)),
+            ExprKind::Number(n, whole) => self.out.push_str(&number(*n, *whole)),
             ExprKind::String(s) => {
                 self.out.push('"');
                 escape(&mut self.out, s);
@@ -752,10 +754,10 @@ impl Printer<'_> {
 
     fn lit(&mut self, l: &Lit) {
         match l {
-            Lit::Number(n) if *n < 0.0 || (*n == 0.0 && n.is_sign_negative()) => {
-                let _ = write!(self.out, "-{}", number(-n));
+            Lit::Number(n, whole) if *n < 0.0 || (*n == 0.0 && n.is_sign_negative()) => {
+                let _ = write!(self.out, "-{}", number(-n, *whole));
             }
-            Lit::Number(n) => self.out.push_str(&number(*n)),
+            Lit::Number(n, whole) => self.out.push_str(&number(*n, *whole)),
             Lit::String(s) => {
                 self.out.push('"');
                 escape(&mut self.out, s);

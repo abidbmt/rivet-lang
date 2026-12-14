@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Write compiler/roblox/api.txt: Roblox's API as Rivet's compiler reads it.
+
+    python3 tools/roblox-api.py <API-Dump.json> <creator-docs>
+
+Two sources, of the same Studio build (compiler/roblox/README.md says which and
+how to fetch them):
+
+- Roblox's API dump: classes, their members with exact types, and enums.
+- Roblox's Creator Documentation (github.com/Roblox/creator-docs, CC BY 4.0),
+  its reference YAML under content/en-us/reference/engine: the data types
+  (Vector3, Color3, ...), the libraries (math, task, ...) and the globals, which
+  the dump lacks, and the element types of lists the dump calls `Objects`.
+
+Only what a game script may use is written: no member that needs plugin or
+Roblox security, nothing deprecated, nothing not scriptable. A type Rivet cannot
+say yet is written `any`.
+
+Needs PyYAML.
+"""
+import json
+import os
+import re
+import sys
+
+import yaml
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.txt")
+
+PRIMITIVES = {
+    "bool": "bool",
+    "boolean": "bool",
+    "int": "int",
+    "int64": "int",
+    "float": "number",
+    "double": "number",
+    "number": "number",
+    "string": "string",
+    "null": "()",
+    "()": "()",
+    "void": "()",
+}
+
+# Where the docs' prose says more than their types, the signatures Rivet uses,
+# each from the function's description in the docs. A name listed more than
+# once has a form for each count of arguments.
+OVERRIDES = {
+    ("math", "random"): [
+        # "When called without arguments, returns ... real number in the range
+        # of 0 to 1"; "with an integer number m, returns ... integer in the
+        # range of 1 to m"; "with two integer numbers m and n, returns ...
+        # integer in the range of m to n".
+        "random() -> number",
+        "random(m: int) -> int",
+        "random(m: int, n: int) -> int",
+    ],
+}
+
+# The `Methods` that never give nil, though their type is a class. Everything
+# else of a class type that a function gives back is optional.
+NEVER_NIL = {("ServiceProvider", "GetService")}
+
+
+def load_docs(root):
+    def folder(name):
+        out = {}
+        for f in sorted(os.listdir(os.path.join(root, name))):
+            if f.endswith(".yaml"):
+                d = yaml.safe_load(open(os.path.join(root, name, f), encoding="utf-8"))
+                out[d["name"]] = d
+        return out
+
+    return folder("classes"), folder("datatypes"), folder("libraries"), folder("globals")
+
+
+def main():
+    dump_path, docs_root = sys.argv[1], sys.argv[2]
+    dump = json.load(open(dump_path, encoding="utf-8"))
+    engine = os.path.join(docs_root, "content", "en-us", "reference", "engine")
+    doc_classes, doc_datatypes, doc_libraries, doc_globals = load_docs(engine)
+    studio = open(os.path.join(engine, "STUDIO_VERSION")).read().split()
+
+    classes = {c["Name"]: c for c in dump["Classes"]}
+    enums = {e["Name"] for e in dump["Enums"]}
+    datatypes = set(doc_datatypes) - {"Enum", "EnumItem", "Enums", "Instance"}
+
+    def docs_type(t):
+        """A type as the docs write it, in Rivet's type syntax, or None."""
+        t = t.strip()
+        if t.endswith("?"):
+            inner = docs_type(t[:-1])
+            return None if inner is None else inner + "?"
+        m = re.fullmatch(r"(?:List|Array)<(.+)>", t) or re.fullmatch(r"\{\s*([\w.]+)\s*\}", t)
+        if m:
+            inner = docs_type(m.group(1))
+            return None if inner is None else "[" + inner + "]"
+        if t in PRIMITIVES:
+            return PRIMITIVES[t]
+        if t.startswith("Enum."):
+            return t if t[5:] in enums else None
+        if t.startswith("Datatype."):
+            return t[9:] if t[9:] in datatypes else None
+        if t.startswith("Class."):
+            return t[6:] if t[6:] in classes else None
+        if t in ("Instances", "Objects"):
+            return "[Instance]"
+        if t in classes or t in datatypes:
+            return t
+        if t in enums:
+            return "Enum." + t
+        return None
+
+    def dump_type(vt):
+        if isinstance(vt, list):
+            return "(" + ", ".join(dump_type(v) for v in vt) + ")"
+        cat, name = vt["Category"], vt["Name"]
+        if cat == "Primitive":
+            return PRIMITIVES.get(name, "any")
+        if cat == "Class":
+            return name if name in classes else "Instance"
+        if cat == "Enum":
+            return "Enum." + name if name in enums else "any"
+        if cat == "DataType":
+            if name == "Objects":
+                return "[Instance]"
+            return name if name in datatypes else "any"
+        return "any"
+
+    def doc_member(cls, kind, name):
+        d = doc_classes.get(cls)
+        if not d:
+            return None
+        sep = ":" if kind in ("methods", "callbacks") else "."
+        for m in d.get(kind) or []:
+            if m["name"] == cls + sep + name:
+                return m
+        return None
+
+    def params(ps, docs=None):
+        out = []
+        for i, p in enumerate(ps):
+            t = dump_type(p["Type"])
+            if docs is not None and i < len(docs.get("parameters") or []):
+                dt = docs_type(docs["parameters"][i]["type"] or "")
+                if dt is not None and dt.rstrip("?") == t.rstrip("?") or (dt or "").startswith("["):
+                    t = dt
+            name = p["Name"]
+            if name == "...":
+                out.append("...: " + t)
+            elif "Default" in p:
+                out.append(f"{name}: {t} = default")
+            else:
+                out.append(f"{name}: {t}")
+        return "(" + ", ".join(out) + ")"
+
+    def returns(cls, fname, vt, docs):
+        t = dump_type(vt)
+        if docs is not None:
+            rs = docs.get("returns") or []
+            if len(rs) == 1:
+                dt = docs_type(rs[0]["type"] or "")
+                # The docs name list elements the dump calls `Objects`, and say
+                # where a value of another type may be nil.
+                if dt is not None and (dt.startswith("[") or dt.rstrip("?") == t):
+                    t = dt
+        if (
+            isinstance(vt, dict)
+            and vt["Category"] == "Class"
+            and (cls, fname) not in NEVER_NIL
+            and not t.endswith("?")
+        ):
+            t += "?"
+        return t
+
+    def usable(m):
+        tags = set(m.get("Tags") or [])
+        if tags & {"Deprecated", "NotScriptable"}:
+            return False
+        sec = m.get("Security")
+        if isinstance(sec, dict):
+            return sec.get("Read") == "None"
+        return sec in (None, "None")
+
+    out = []
+    w = out.append
+    w("-- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.")
+    w(f"-- Studio {studio[0]} ({studio[1] if len(studio) > 1 else '?'}): Roblox's API dump of that build,")
+    w("-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.")
+    w("")
+
+    for c in sorted(dump["Classes"], key=lambda c: c["Name"]):
+        tags = set(c.get("Tags") or [])
+        if tags & {"Deprecated", "NotBrowsable"} and c["Name"] not in ("Instance",):
+            # Kept as a superclass where something usable inherits it.
+            pass
+        line = f"class {c['Name']} {c['Superclass'] if c['Superclass'] != '<<<ROOT>>>' else '-'}"
+        if "NotCreatable" not in tags and "Service" not in tags:
+            line += " creatable"
+        if "Service" in tags:
+            line += " service"
+        if "Deprecated" in tags:
+            line += " deprecated"
+        w(line)
+        for m in sorted(c["Members"], key=lambda m: (m["MemberType"], m["Name"])):
+            if not usable(m):
+                continue
+            kind, name = m["MemberType"], m["Name"]
+            if kind == "Property":
+                t = dump_type(m["ValueType"])
+                docs = doc_member(c["Name"], "properties", name)
+                if docs and docs.get("type"):
+                    dt = docs_type(docs["type"])
+                    if dt is not None and dt.rstrip("?") == t:
+                        t = dt
+                if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
+                    t += "?"
+                sec = m.get("Security") or {}
+                readonly = "ReadOnly" in (m.get("Tags") or []) or sec.get("Write") != "None"
+                w(f"  prop {name}: {t}" + (" readonly" if readonly else ""))
+            elif kind == "Function":
+                docs = doc_member(c["Name"], "methods", name)
+                ps = params(m["Parameters"], docs)
+                w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}")
+            elif kind == "Event":
+                w(f"  event {name}{params(m['Parameters'])}")
+            elif kind == "Callback":
+                w(f"  callback {name}{params(m['Parameters'])} -> {dump_type(m['ReturnType'])}")
+    w("")
+
+    for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
+        items = [i for i in e["Items"] if "Deprecated" not in (i.get("Tags") or [])]
+        w(f"enum {e['Name']}")
+        for i in sorted(items, key=lambda i: i["Value"]):
+            w(f"  item {i['Name']} {i['Value']}")
+    w("")
+
+    def doc_params(ps):
+        out = []
+        for p in ps or []:
+            t = docs_type(p.get("type") or "") or "any"
+            name = p["name"]
+            if name == "...":
+                m = re.fullmatch(r"Tuple<(.+)>", p.get("type") or "")
+                t = (docs_type(m.group(1)) if m else None) or "any"
+                out.append("...: " + t)
+            elif p.get("default") is not None:
+                out.append(f"{name}: {t} = default")
+            else:
+                out.append(f"{name}: {t}")
+        return "(" + ", ".join(out) + ")"
+
+    def doc_returns(rs):
+        rs = rs or []
+        if not rs:
+            return "()"
+        if len(rs) > 1:
+            return "(" + ", ".join(docs_type(r["type"] or "") or "any" for r in rs) + ")"
+        return docs_type(rs[0]["type"] or "") or "any"
+
+    def live(m):
+        return not (m.get("deprecation_message") or "").strip() and "Deprecated" not in (m.get("tags") or [])
+
+    for name in sorted(datatypes):
+        d = doc_datatypes[name]
+        w(f"datatype {name}")
+        for m in d.get("constructors") or []:
+            if live(m):
+                w(f"  new {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {name}")
+        for m in d.get("constants") or []:
+            if live(m):
+                w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+        for m in d.get("properties") or []:
+            if live(m):
+                w(f"  field {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+        for m in d.get("methods") or []:
+            if live(m):
+                w(f"  method {m['name'].split(':', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+        for m in d.get("functions") or []:
+            if live(m):
+                w(f"  static {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+        for m in d.get("math_operations") or []:
+            if live(m):
+                a = docs_type(m["type_a"]) or "any"
+                b = docs_type(m["type_b"]) or "any"
+                r = docs_type(m["return_type"]) or "any"
+                w(f"  op {a} {m['operation']} {b} -> {r}")
+    w("")
+
+    for name in sorted(doc_libraries):
+        d = doc_libraries[name]
+        w(f"library {name}")
+        for m in d.get("properties") or []:
+            if live(m):
+                w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+        for m in d.get("functions") or []:
+            short = m["name"].split(".", 1)[1]
+            if (name, short) in OVERRIDES:
+                for sig in OVERRIDES[(name, short)]:
+                    w(f"  static {sig}")
+            elif live(m):
+                w(f"  static {short}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+    w("")
+
+    for name in sorted(doc_globals):
+        d = doc_globals[name]
+        for m in d.get("properties") or []:
+            if live(m):
+                t = docs_type(m.get("type") or "") or "any"
+                w(f"global {m['name']}: {t}")
+        for m in d.get("functions") or []:
+            if live(m):
+                w(f"global fn {m['name']}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"wrote {os.path.normpath(OUT)}: {len(out)} lines")
+
+
+if __name__ == "__main__":
+    main()

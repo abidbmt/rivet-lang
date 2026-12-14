@@ -1,12 +1,12 @@
-planned-form.rivet:1:1: error: `var` is planned, not built yet
-  1 | var coins = 0
-    | ^^^^^^^^^^^^^
+planned-form.rivet:1:1: error: `enum` is planned, not built yet
+  1 | enum Goal { Walking, Stunned }
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: language.md lists what is built and what is planned
-planned-form.rivet:2:13: error: `true` or `false` is planned, not built yet
-  2 | let ready = true
-    |             ^^^^
+planned-form.rivet:2:13: error: a list is planned, not built yet
+  2 | let names = ["Ana", "Bo"]
+    |             ^^^^^^^^^^^^^
    help: language.md lists what is built and what is planned
-planned-form.rivet:3:7: error: `if` is planned, not built yet
-  3 | print(if ready { coins } else { 0 })
-    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+planned-form.rivet:3:7: error: `match` is planned, not built yet
+  3 | print(match 1 { _ => "x" })
+    |       ^^^^^^^^^^^^^^^^^^^^
    help: language.md lists what is built and what is planned

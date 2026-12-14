@@ -1,0 +1,38 @@
+-- Values are worked out in the order written, even when one of them takes
+-- statements of its own in the Luau.
+var log = ""
+
+fn note(s: string) -> int {
+    log = log + s
+    1
+}
+
+fn pair(a: int, b: int) -> int {
+    a * 10 + b
+}
+
+let flag = note("a") == 1
+print(pair(note("b"), if flag {
+    note("c")
+    2
+} else {
+    0
+}))
+print(log)
+
+var count = 0
+fn bump() -> int {
+    count += 1
+    count
+}
+print(pair(count, if bump() > 0 {
+    bump()
+    count
+} else {
+    0
+}))
+
+let m: [string: int] = [:]
+let got = m["x"] ?? note("d") + note("e")
+print(got)
+print(log)
