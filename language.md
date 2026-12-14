@@ -574,6 +574,8 @@ digging.rivet:7: the body is gone
     Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
 ```
 
+On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; all of it is the warning just before. `rivet errors` shows them as one, with the last stop's calls.
+
 A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name:
 
 ```text
