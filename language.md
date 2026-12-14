@@ -360,6 +360,18 @@ A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
+`rivet profile` reads a profile in the same names, with Rivet's lines: an export from Studio's Script Profiler, or, off Roblox, `luau --profile`:
+
+```text
+$ rivet profile examples/wave-defense wave-defense.json
+1.20 s profiled by Studio's Script Profiler
+   all   self
+ 83.3%  16.7%  the `on` at main.rivet:356
+ 66.7%  66.7%  step, main.rivet:182
+  8.3%   8.3%  the remote `build`
+         1.1%  Luau's collector, freeing what the game no longer holds
+```
+
 `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
 
 ```rivet

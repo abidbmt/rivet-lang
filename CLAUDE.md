@@ -42,6 +42,7 @@ cd compiler
 cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
+cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- dev ../examples/beacons  # build and test on every save; Studio's Script Sync shows each change
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself

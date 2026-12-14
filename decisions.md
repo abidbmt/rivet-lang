@@ -1079,6 +1079,18 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 28: a passing run says nothing about what it left untested. Luau's own `luau --coverage` (since 0.507) counts each Luau line; the line map turns them into Rivet lines, and a Rivet line ran when any Luau written for it did. The count is over every function a test could call, not only those tests do call, so a function nobody tests shows as not run rather than vanishing: with coverage on, the tests' module also holds each function that needs nothing from Roblox and takes no Instance. The tests' own lines are left out. Lines in a row are one entry, shown with the first one's text. The count is at the level given: at -O0 the lines the optimizer folds away, such as a constant `let`, count too (beacons: 110 of 171 at -O0, 105 of 166 at -O1), and the lines listed as not run are the same at both for all four games with tests.
   undo:    easy: tests.rs run_counting, testable, coverage_report
 
+2026-12-14  `rivet profile` names a profile's functions and threads in Rivet
+  before:  the Script Profiler's export names the Luau:
+             {"Source":"ServerScriptService.Rivet.main","Line":1019,"TotalDuration":10000}
+             {"Source":"ServerScriptService.Rivet.main","Name":"step","Line":773,"TotalDuration":8000}
+  after:   $ rivet profile examples/wave-defense wave-defense.json
+              all   self
+            83.3%  16.7%  the `on` at main.rivet:356
+            66.7%  66.7%  step, main.rivet:182
+            8.3%   8.3%  the remote `build`
+  why:     pain 39, with 38. Roblox's profilers sample Luau, and a Rivet game's Luau has the handler as an anonymous function at a Luau line. The writer now notes where each function and thread starts (`Luau::functions`), and `rivet profile` reads Studio's Script Profiler export (JSON, read from Roblox's docs, 2026-12-14) or `luau --profile`'s dump and prints each in Rivet's names, with its time in all and by itself, Luau's collector on a line of its own. With no dump, it runs the program off Roblox under `luau --profile`: the 50,000-enemy step shows `step, main.rivet:65` at 94%. The MicroProfiler already shows each thread that can't wait by the same name (2026-12-14, game 11); on Roblox 0.750.0.7502040 a `profilebegin`/`profileend` pair costs 0.045 µs (middle of 9 runs of 200,000, through Open Cloud), a millionth of game 2's 3.4 ms step, so the labels stay in every build. A profile on real Roblox can't be taken here: `ScriptProfilerService:ServerStart` in an Open Cloud task stops with "lacking capability Plugin", so the owner's export from Studio is the check on Roblox; the reader is tested on the export's documented form with game 2's Luau. Not labelled: functions, since one called in a loop of 50,000 would pay 2 ms a frame and the Script Profiler already samples them by name and line; threads that may wait, since a label can't stay open across a wait; memory categories (`debug.setmemorycategory`), left until a game needs LuauHeap to split its memory.
+  undo:    easy: profile.rs; luau.rs named, name_thread; main.rs profile
+
 2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
   before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
            -- nothing happens until BindToClose, which has 30 seconds for every player's save

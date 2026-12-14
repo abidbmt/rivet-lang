@@ -31,6 +31,9 @@ pub struct Luau {
     /// In the tests' module, each test's first and last line, as the line map
     /// counts them, so coverage leaves the tests' own lines out.
     pub tests: Vec<(u32, u32)>,
+    /// The Luau line each Rivet function, handler, timer, `spawn` block and
+    /// remote starts on, with its Rivet name, so a profile names them.
+    pub functions: Vec<(u32, String)>,
 }
 
 /// Luau's reserved words, which no Luau local may be named.
@@ -404,6 +407,7 @@ fn write_with(
         spilled: spill.locals.clone(),
         testing,
         covered: HashSet::new(),
+        functions: Vec::new(),
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -708,6 +712,7 @@ fn write_with(
             map: w.map,
             roblox: false,
             tests,
+            functions: w.functions,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -763,6 +768,7 @@ fn write_with(
         map: w.map,
         roblox: uses_roblox(program) || side == Side::Client,
         tests: Vec::new(),
+        functions: w.functions,
     }
 }
 
@@ -1231,6 +1237,8 @@ struct Writer<'a> {
     spilled: HashSet<LocalId>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// What `Luau::functions` holds, as it is written.
+    functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
@@ -2435,6 +2443,8 @@ impl Writer<'_> {
                     self.fn_names[*f as usize],
                     params.join(", ")
                 );
+                let name = func.name.clone();
+                self.named(name);
                 self.line(&head);
                 self.indent += 1;
                 let tail = if func.ret == crate::types::UNIT {
@@ -2494,6 +2504,7 @@ impl Writer<'_> {
                     params.join(", ")
                 );
                 let close = self.thread_close(body);
+                self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
             }
             TStmt::After {
@@ -2506,6 +2517,7 @@ impl Writer<'_> {
                 let started = self.started("`after`");
                 let head = format!("task.delay({}, rivet_thread({started}, function()", d.text);
                 let close = self.thread_close(body);
+                self.name_thread("`after`");
                 self.handler_body(&head, body, owner, &close);
             }
             TStmt::Spawn { until, body, .. } => {
@@ -2513,6 +2525,7 @@ impl Writer<'_> {
                 match until {
                     None => {
                         let close = self.thread_close(body);
+                        self.name_thread("`spawn`");
                         self.handler_body(
                             &format!("task.spawn(rivet_thread({started}, function()"),
                             body,
@@ -2525,6 +2538,7 @@ impl Writer<'_> {
                     // so a block that destroys the owner at once still ends.
                     Some(u) => {
                         let owner = self.value(*u);
+                        self.name_thread("`spawn`");
                         self.line(&format!(
                             "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, function()"
                         ));
@@ -2564,6 +2578,19 @@ impl Writer<'_> {
         out
     }
 
+    /// The function the next line starts has this Rivet name, for profiles.
+    fn named(&mut self, name: String) {
+        let line = self.map.lines.len() as u32 + 1;
+        self.functions.push((line, name));
+    }
+
+    /// A thread's name in a profile, as its stops name it: "the `spawn` at
+    /// market.rivet:8".
+    fn name_thread(&mut self, what: &str) {
+        let name = format!("the {what} at {}", self.map.place(self.at));
+        self.named(name);
+    }
+
     /// A value that is read twice: as it is when it is stable, else in a
     /// local first.
     fn held(&mut self, e: TExprId, v: Val) -> String {
@@ -2595,6 +2622,7 @@ impl Writer<'_> {
                     .collect();
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
+                self.named(format!("the remote `{}`", func.name));
                 self.line(&format!(
                     "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({})",
                     params.join(", ")
