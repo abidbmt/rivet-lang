@@ -2718,7 +2718,7 @@ impl<'a> Checker<'a> {
                     params: None,
                     block,
                 } = &self.tree.stmt(id).kind
-                && self.instance_class(*callee).is_some()
+                && self.makes_instance(*callee)
             {
                 let span = self.tree.stmt(id).span;
                 if let Some(l) = self.with_children(*callee, block, None, false, span, &mut out) {
@@ -2983,12 +2983,14 @@ impl<'a> Checker<'a> {
                 };
                 let (name, name_span) = (name.clone(), pat.span);
                 if let Some(block) = children {
-                    if self.instance_class(*value).is_none() {
+                    if !self.makes_instance(*value) {
                         let at = self.tree.expr(*value).span;
-                        self.error(
-                            at,
-                            "a block after `let x = ...` holds an Instance's children: `let panel = Frame(...) { ... }`",
-                        );
+                        if !self.not_component(*value, at) {
+                            self.error(
+                                at,
+                                "a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one",
+                            );
+                        }
                         return;
                     }
                     if let Some(t) = ty {
@@ -3810,7 +3812,7 @@ impl<'a> Checker<'a> {
             self.test(args, params, until, block, span, out);
             return;
         }
-        if self.instance_class(callee).is_some() {
+        if self.makes_instance(callee) {
             if params.is_some() {
                 self.error(
                     span,
@@ -3826,7 +3828,10 @@ impl<'a> Checker<'a> {
             self.with_children(callee, block, None, false, span, out);
             return;
         }
-        self.planned(span, "this call followed by a block");
+        let at = self.tree.expr(callee).span;
+        if !self.not_component(callee, at) {
+            self.planned(span, "this call followed by a block");
+        }
     }
 
     /// `defer { ... }`: lines that run when the block it is in ends, however
@@ -3998,16 +4003,73 @@ impl<'a> Checker<'a> {
         api().class(name)
     }
 
+    /// Whether a call makes an Instance that a block after it can hold
+    /// children of: `Frame(...)`, or a call of a Rivet function that gives
+    /// one back, `scroll_area(...)`.
+    fn makes_instance(&self, callee: ExprId) -> bool {
+        if self.instance_class(callee).is_some() {
+            return true;
+        }
+        let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
+            return false;
+        };
+        let ExprKind::Name(name) = &self.tree.expr(*f).kind else {
+            return false;
+        };
+        match self.lookup(name) {
+            Some(Binding::Fn(fid)) => {
+                let func = &self.p.fns[fid as usize];
+                func.generics.is_empty() && matches!(self.p.types.get(func.ret), Ty::Class(_))
+            }
+            _ => false,
+        }
+    }
+
+    /// A block after a call of a Rivet function that gives no Instance, or
+    /// one that may be nil: says so, and whether it did.
+    fn not_component(&mut self, callee: ExprId, at: Span) -> bool {
+        let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
+            return false;
+        };
+        let ExprKind::Name(name) = &self.tree.expr(*f).kind else {
+            return false;
+        };
+        let Some(Binding::Fn(fid)) = self.lookup(name) else {
+            return false;
+        };
+        let ret = self.p.fns[fid as usize].ret;
+        if ret == UNIT {
+            return false;
+        }
+        let name = name.clone();
+        let inner = self.p.types.strip_optional(ret);
+        let d = if ret != inner && matches!(self.p.types.get(inner), Ty::Class(_)) {
+            Diagnostic::new(
+                at,
+                format!("`{name}` may give nil ({}), so a block after it has nothing to hold its children", self.name_of(ret)),
+            )
+            .help(format!("give back the Instance itself: `-> {}`", self.name_of(inner)))
+        } else {
+            Diagnostic::new(
+                at,
+                format!(
+                    "a block after a call holds the children of the Instance it gives, and `{name}` gives {}",
+                    self.name_of(ret)
+                ),
+            )
+        };
+        self.diags.push(d);
+        true
+    }
+
     /// Whether a value is an Instance made where it is written: `Frame(...)`,
-    /// or a Rivet function's call that gives one back.
+    /// or a call of a Rivet function, or of a function value, that gives
+    /// one back.
     fn made_here(&self, v: TExprId) -> bool {
         let x = self.p.expr(v);
         match &x.kind {
             TExprKind::NewInstance(..) => true,
-            TExprKind::Call(f, _) => {
-                matches!(self.p.expr(*f).kind, TExprKind::Fn(_))
-                    && matches!(self.p.types.get(x.ty), Ty::Class(_))
-            }
+            TExprKind::Call(..) => matches!(self.p.types.get(x.ty), Ty::Class(_)),
             _ => false,
         }
     }

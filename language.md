@@ -755,9 +755,9 @@ client {
 
 ### Screens
 
-An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
+An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1
@@ -800,6 +800,23 @@ client {
 }
 on Players.PlayerAdded |player| {
     show_names(player, ["Ana", "Bo"])
+}
+client fn card(title: string) -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 100)) {
+        TextLabel(Text: title)
+    }
+}
+client fn pages(count: int) -> Frame {
+    var page = 1
+    card("Pages") {
+        for i in page..math.min(page + 2, count) {
+            TextLabel(Text: "page {i}")
+        }
+        let next = TextButton(Text: "Next")
+        on next.Activated {
+            page = math.min(page + 1, count)
+        }
+    }
 }
 ```
 
@@ -1136,21 +1153,6 @@ every(60) {
 }
 every_frame |dt| {
     step(dt)
-}
-```
-
-A function that makes an Instance takes a block of children, as the Instance does; they go into what it gives:
-
-```rivet
-client fn card(title: string) -> Frame {
-    Frame(Size: UDim2(0, 200, 0, 100)) {
-        TextLabel(Text: title)
-    }
-}
-ScreenGui(Name: "Shop") {
-    card("Swords") {
-        TextButton(Text: "Buy")
-    }
 }
 ```
 

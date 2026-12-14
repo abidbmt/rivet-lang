@@ -9,7 +9,7 @@ local function rivet_map_len(map: { [any]: any }): number
 	end
 	return n
 end
-local function rivet_set(list: { any }): { [any]: true }
+local function rivet_set_of(list: { any }): { [any]: true }
 	local set = {}
 	for _, v in list do
 		set[v] = true
@@ -34,7 +34,7 @@ for name: string, _ in seen do
 end
 print(total)
 local words: {any} = {"a", "b", "a", "c"}
-local unique: {any} = rivet_set(words)
+local unique: {any} = rivet_set_of(words)
 print(rivet_map_len(unique))
 for w: string, _ in table.clone(unique) do
 	if w == "a" then

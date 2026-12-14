@@ -6,7 +6,7 @@ screens-errors.rivet:9:9: error: an Instance's children are made all at once, so
   9 |         await task.wait(1)
     |         ^^^^^^^^^^^^^^^^^^
    help: wait before making the Instance
-screens-errors.rivet:13:9: error: a block after `let x = ...` holds an Instance's children: `let panel = Frame(...) { ... }`
+screens-errors.rivet:13:9: error: a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one
   13 | let x = print("x") {
      |         ^^^^^^^^^^
 screens-errors.rivet:16:1: error: an Instance's block holds its children, and is given no values

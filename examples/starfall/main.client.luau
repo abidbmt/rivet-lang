@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 485 65 486 66 487 65 488 79 489 80 490 79 491 146 492 147 493 149 494 150 496 151 497 152 498 153 499 154 500 155 505 149 506 161 507 162 526 163 527 164 528 165 529 166 531 161 532 212 533 215 534 216 535 349 536 351 537 352 540 351 541 570 543 571 544 572 551 573 555 574 557 575 561 576 562 577 563 578 564 579 565 580 566 581 567 582 568 583 569 574 571 585 573 586 577 587 578 588 579 589 580 590 581 591 582 592 583 593 584 585 586 595 588 596 589 597 590 598 591 599 592 600 593 601 594 602 595 603 596 595 598 605 600 606 604 607 608 608 609 609 610 610 611 611 612 612 613 613 614 614 615 605 617 616 619 617 620 618 624 619 625 620 626 621 627 622 628 623 629 624 630 625 631 626 632 616 635 573 639 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 500 65 501 66 502 65 503 79 504 80 505 79 506 146 507 147 508 149 509 150 511 151 512 152 513 153 514 154 515 155 520 149 521 161 522 162 541 163 542 164 543 165 544 166 546 161 547 212 548 215 549 216 550 349 551 351 552 352 555 351 556 570 558 571 559 572 566 573 570 574 572 575 576 576 577 577 578 578 579 579 580 580 581 581 582 582 583 583 584 574 586 585 588 586 592 587 593 588 594 589 595 590 596 591 597 592 598 593 599 585 601 595 603 596 604 597 605 598 606 599 607 600 608 601 609 602 610 603 611 595 613 605 615 606 619 607 623 608 624 609 625 610 626 611 627 612 628 613 629 614 630 605 632 616 634 617 635 618 639 619 640 620 641 621 642 622 643 623 644 624 645 625 646 626 647 616 650 573 654 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -170,12 +170,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end

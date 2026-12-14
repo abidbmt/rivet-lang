@@ -27,7 +27,7 @@ pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): 
 end"#;
 
 /// `Set(list)` of a list not written out: each of its values once.
-pub const SET_OF: &str = r#"local function rivet_set(list: { any }): { [any]: true }
+pub const SET_OF: &str = r#"local function rivet_set_of(list: { any }): { [any]: true }
 	local set = {}
 	for _, v in list do
 		set[v] = true
@@ -1342,12 +1342,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -1482,12 +1497,18 @@ local function rivet_field(instance: Instance, property: string, value: (any) ->
 	end
 end
 local function rivet_show_item(item: any, field: string, ...: RivetSet)
-	for i = 1, select("#", ...) do
+	local n = select("#", ...)
+	-- What follows several of the changes runs once.
+	local ran = if n > 1 then {} else nil
+	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
-			if live[show] then
+			if live[show] and (ran == nil or not ran[show]) then
+				if ran ~= nil then
+					ran[show] = true
+				end
 				local patch = rivet_patches[show]
 				if patch == nil or not patch(item, field) then
 					show()
