@@ -3,7 +3,8 @@
 //! program that uses it.
 
 /// A list read or written outside it stops here, naming the caller's line.
-pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: number): never
+/// The `...` keeps Luau from inlining it at level 2, which would lose that line.
+pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 

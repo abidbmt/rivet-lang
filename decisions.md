@@ -441,7 +441,7 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   before:  -- Written by Rivet from main.rivet at -O1. ...
   after:   --!optimize 2
            -- Written by Rivet from main.rivet at -O1. ...
-  why:     live games run at level 2 already, Studio's tests at 1 (platform/luau.md); this makes Studio inline and unroll as live games do.
+  why:     live games run at level 2 already, Studio's tests at 1 (platform/luau.md); this makes Studio inline and unroll as live games do. A helper that stops with an error takes `...`, so it is never inlined and the error still names the caller's line, on Roblox too.
   undo:    easy
 
 2026-12-14  Game 2's speed bar is bench/wave-step/bar.luau

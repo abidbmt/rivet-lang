@@ -13,7 +13,8 @@ false
 25
 2
 0
-no place 5 in a list of 4
+lists.rivet:39: no place 5 in a list of 4
 stacktrace:
 [C] function error
-Rivet's own Luau
+Rivet's own Luau function rivet_past_end
+lists.rivet:39

@@ -2,7 +2,7 @@
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local function rivet_past_end(list: { any }, i: number): never
+local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 local Goal_Walking = table.freeze({"Walking"})
