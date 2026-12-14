@@ -138,7 +138,7 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_cast = rivet_remotes:WaitForChild("cast")
 local remote_cooled = rivet_remotes:WaitForChild("cooled")
 local remote_told = rivet_remotes:WaitForChild("told")
-local function label(ability)
+local function label(ability: string)
 	if ability == "Sword" then
 		return "Sword"
 	elseif ability == "Fireball" then
@@ -147,7 +147,7 @@ local function label(ability)
 		return "Heal"
 	end
 end
-local function ability_named(name)
+local function ability_named(name: string)
 	if name == "Sword" then
 		return "Sword"
 	elseif name == "Fireball" then
@@ -171,17 +171,17 @@ feed.TextScaled = true
 feed.TextColor3 = Color3.fromRGB(255, 255, 255)
 feed.TextStrokeTransparency = 0
 feed.Text = "Pick a tool with 1, 2 or 3, then click to use it"
-local ready_at = {}
-local function cooled(ability, seconds)
+local ready_at: {any} = {}
+local function cooled(ability: string, seconds: number)
 	ready_at[ability] = os.clock() + seconds
 end
 remote_cooled.OnClientEvent:Connect(rivet_thread("remote `cooled`", cooled, true))
-local function told(text)
+local function told(text: string)
 	feed.Text = text
 end
 remote_told.OnClientEvent:Connect(rivet_thread("remote `told`", told, true))
-local function waiting(ability, now)
-	local left = (ready_at[ability] or 0) - now
+local function waiting(ability: string, now: number)
+	local left: number = (ready_at[ability] or 0) - now
 	if left <= 0 then
 		return `{label(ability)} ready`
 	else
@@ -226,14 +226,14 @@ do
 			if tool == nil then
 				return
 			end
-			local ability = ability_named(tool.Name)
+			local ability: string = ability_named(tool.Name)
 			if ability == nil then
 				return
 			end
 			remote_cast:FireServer(ability, mouse.Hit.Position)
 		end, true))
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", function(dt)
-			local now = os.clock()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", @native function(dt: number)
+			local now: number = os.clock()
 			bar.Text = `{waiting("Sword", now)}    {waiting("Fireball", now)}    {waiting("Heal", now)}`
 		end, true))
 	end

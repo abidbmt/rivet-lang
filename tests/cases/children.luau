@@ -190,14 +190,14 @@ local function open(found)
 	end
 	print(chest.Name)
 end
-local function near(player, at)
+local function near(player, at: vector)
 	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
 	if body == nil then
 		return false
 	end
 	return rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) < 10
 end
-workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:33", function(child)
+workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:33", @native function(child)
 	open(child)
 	for _, player in Players:GetPlayers() do
 		if near(player, Vector3.new(0, 0, 0)) then

@@ -757,14 +757,14 @@ end
 local function abilities()
 	return {"Dash", "Shield", "Mend", "Turret"}
 end
-local function side_name(side)
+@native local function side_name(side: string)
 	if side == "Red" then
 		return "Red"
 	else
 		return "Blue"
 	end
 end
-local function weapon_name(weapon)
+@native local function weapon_name(weapon: string)
 	if weapon == "Blaster" then
 		return "Blaster"
 	elseif weapon == "Scatter" then
@@ -775,7 +775,7 @@ local function weapon_name(weapon)
 		return "Mortar"
 	end
 end
-local function ability_name(ability)
+local function ability_name(ability: string)
 	if ability == "Dash" then
 		return "Dash"
 	elseif ability == "Shield" then
@@ -786,7 +786,7 @@ local function ability_name(ability)
 		return "Turret"
 	end
 end
-local function gun(weapon)
+@native local function gun(weapon: string)
 	if weapon == "Blaster" then
 		return {damage = 14, speed = 110, reach = 180, wait = 0.35, pellets = 1, spread = 0, splash = 0, drops = false, pierces = false, walls = 1}
 	elseif weapon == "Scatter" then
@@ -797,7 +797,7 @@ local function gun(weapon)
 		return {damage = 50, speed = 75, reach = 260, wait = 2.2, splash = 12, drops = true, walls = 1.5, pellets = 1, spread = 0, pierces = false}
 	end
 end
-local function weapon_says(weapon)
+local function weapon_says(weapon: string)
 	if weapon == "Blaster" then
 		return "Steady orbs. Good at any range."
 	elseif weapon == "Scatter" then
@@ -808,7 +808,7 @@ local function weapon_says(weapon)
 		return "A shell that lands where you aim. Breaks beacons."
 	end
 end
-local function ability_says(ability)
+local function ability_says(ability: string)
 	if ability == "Dash" then
 		return "A quick jump the way you face."
 	elseif ability == "Shield" then
@@ -819,13 +819,13 @@ local function ability_says(ability)
 		return "A turret that fires at enemies for 12 s."
 	end
 end
-local function fly(at, speed, dt)
+@native local function fly(at: vector, speed: vector, dt: number)
 	return at + speed * dt
 end
-local function fall(speed, dt, drops)
+@native local function fall(speed: vector, dt: number, drops: boolean)
 	return if drops then speed - Vector3.new(0, 60 * dt, 0) else speed
 end
-local function weapon_price(weapon)
+local function weapon_price(weapon: string)
 	if weapon == "Blaster" then
 		return 0
 	elseif weapon == "Scatter" then
@@ -836,7 +836,7 @@ local function weapon_price(weapon)
 		return 200
 	end
 end
-local function ability_price(ability)
+local function ability_price(ability: string)
 	if ability == "Dash" then
 		return 0
 	elseif ability == "Shield" then
@@ -847,35 +847,35 @@ local function ability_price(ability)
 		return 150
 	end
 end
-local function upgrade_price(level)
+local function upgrade_price(level: number)
 	local _1 = math.round(30 * 2 ^ (level - 2))
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return _1
 end
-local function clock(seconds)
-	local s = seconds % 60
+local function clock(seconds: number)
+	local s: number = seconds % 60
 	return `{seconds // 60}:{if s < 10 then "0" else ""}{s}`
 end
-local RED = Color3.fromRGB(220, 64, 64)
-local BLUE = Color3.fromRGB(64, 128, 235)
-local GOLD = Color3.fromRGB(240, 196, 80)
-local PANEL = Color3.fromRGB(26, 28, 36)
-local DARK = Color3.fromRGB(16, 17, 22)
-local GREY = Color3.fromRGB(92, 94, 104)
-local GREEN = Color3.fromRGB(70, 170, 100)
-local LIGHT = Color3.fromRGB(238, 238, 232)
-local ROBUX = Color3.fromRGB(0, 176, 111)
-local function side_color(side)
+local RED: Color3 = Color3.fromRGB(220, 64, 64)
+local BLUE: Color3 = Color3.fromRGB(64, 128, 235)
+local GOLD: Color3 = Color3.fromRGB(240, 196, 80)
+local PANEL: Color3 = Color3.fromRGB(26, 28, 36)
+local DARK: Color3 = Color3.fromRGB(16, 17, 22)
+local GREY: Color3 = Color3.fromRGB(92, 94, 104)
+local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
+local LIGHT: Color3 = Color3.fromRGB(238, 238, 232)
+local ROBUX: Color3 = Color3.fromRGB(0, 176, 111)
+@native local function side_color(side: string)
 	if side == "Red" then
 		return RED
 	else
 		return BLUE
 	end
 end
-local function maybe_color(side)
+local function maybe_color(side: string?)
 	return if side ~= nil then side_color(side) else GREY
 end
-local function shot_size(weapon)
+@native local function shot_size(weapon: string)
 	if weapon == "Blaster" then
 		return 1.6
 	elseif weapon == "Scatter" then
@@ -886,7 +886,7 @@ local function shot_size(weapon)
 		return 2.4
 	end
 end
-local function ability_color(ability)
+local function ability_color(ability: string)
 	if ability == "Dash" then
 		return GOLD
 	elseif ability == "Shield" then
@@ -897,7 +897,7 @@ local function ability_color(ability)
 		return Color3.fromRGB(200, 150, 255)
 	end
 end
-local function beacon_of(side)
+@native local function beacon_of(side: string)
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == side then
 			return beacon_
@@ -905,7 +905,7 @@ local function beacon_of(side)
 	end
 	return nil
 end
-local function beacon_hp(side)
+local function beacon_hp(side: string)
 	local _3
 	local it = beacon_of(side)
 	if it ~= nil then
@@ -919,8 +919,8 @@ local function beacon_hp(side)
 	end
 	return _2
 end
-local function relays_up(side)
-	local n = 0
+@native local function relays_up(side: string)
+	local n: number = 0
 	for _, relay_ in rivet_tagged("Relay", "BasePart") do
 		if rivet_Relay_side(relay_) == side and rivet_Relay_hp(relay_) > 0 then
 			n += 1
@@ -928,13 +928,13 @@ local function relays_up(side)
 	end
 	return n
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at fighter.rivet:26", function()
 		if notes == this_note then
 			note = ""
@@ -943,20 +943,20 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local feed = {}
-local function fell(line)
+local feed: {any} = {}
+@native local function fell(line: {any})
 	table.insert(feed, {fell = line, ends = os.clock() + 8})
 	rivet_show(rivet_shows[2])
-	local feed_len = #feed
+	local feed_len: number = #feed
 	if feed_len > 5 then
-		local last = {}
+		local last: {any} = {}
 		for i = feed_len - 4, feed_len do
 			table.insert(last, feed[i] or rivet_past_end(feed, i))
 		end
 		feed = last
 		rivet_show(rivet_shows[2])
 	end
-	task.delay(8.1, rivet_thread("`after` at combat.rivet:52", function()
+	task.delay(8.1, rivet_thread("`after` at combat.rivet:52", @native function()
 		do
 			local _4 = feed
 			local _5 = 0
@@ -975,10 +975,10 @@ local function fell(line)
 	end, true))
 end
 remote_fell.OnClientEvent:Connect(rivet_thread("remote `fell`", fell, true))
-local drawn = {}
-local ids = {}
-local function shots_flew(list)
-	for _, f in list do
+local drawn: {any} = {}
+local ids: {any} = {}
+@native local function shots_flew(list: {any})
+	for _, f: {any} in list do
 		local part = Instance.new("Part")
 		part.Name = "Shot"
 		part.Shape = Enum.PartType.Ball
@@ -991,20 +991,20 @@ local function shots_flew(list)
 		part.CanQuery = false
 		part.CastShadow = false
 		part.Parent = workspace
-		local f_id = f.id
+		local f_id: number = f.id
 		drawn[f_id] = {part = part, speed = f.speed, drops = gun(f.weapon).drops}
 		table.insert(ids, f_id)
 	end
 end
 remote_shots_flew.OnClientEvent:Connect(rivet_thread("remote `shots_flew`", shots_flew, true))
-local function shots_landed(list)
-	for _, l in list do
-		local d = drawn[l.id]
+@native local function shots_landed(list: {any})
+	for _, l: {any} in list do
+		local d: {any}? = drawn[l.id]
 		if d ~= nil then
 			d.part:Destroy()
 			drawn[l.id] = nil
 		end
-		local l_blast = l.blast
+		local l_blast: number = l.blast
 		if l_blast > 0 then
 			flash(l.at, side_color(l.side), l_blast * 2)
 		else
@@ -1026,7 +1026,7 @@ local function shots_landed(list)
 	end
 end
 remote_shots_landed.OnClientEvent:Connect(rivet_thread("remote `shots_landed`", shots_landed, true))
-function flash(at, color, size)
+@native function flash(at: vector, color: Color3, size: number)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(size, size, size)
@@ -1043,9 +1043,9 @@ function flash(at, color, size)
 	end, true))
 end
 do
-	RunService.RenderStepped:Connect(rivet_thread("`on` at shots.rivet:274", function(dt)
-		for _, id in ids do
-			local d = drawn[id]
+	RunService.RenderStepped:Connect(rivet_thread("`on` at shots.rivet:274", @native function(dt: number)
+		for _, id: number in ids do
+			local d: {any} = drawn[id]
 			if d == nil then
 				continue
 			end
@@ -1055,9 +1055,9 @@ do
 		end
 	end, true))
 end
-local fire_ready = true
-local ability_ready = true
-local function fired(seconds)
+local fire_ready: boolean = true
+local ability_ready: boolean = true
+local function fired(seconds: number)
 	fire_ready = false
 	rivet_show(rivet_shows[3])
 	task.delay(seconds, rivet_thread("`after` at weapons.rivet:40", function()
@@ -1066,7 +1066,7 @@ local function fired(seconds)
 	end, true))
 end
 remote_fired.OnClientEvent:Connect(rivet_thread("remote `fired`", fired, true))
-local function ability_used(seconds)
+local function ability_used(seconds: number)
 	ability_ready = false
 	rivet_show(rivet_shows[4])
 	task.delay(seconds, rivet_thread("`after` at weapons.rivet:47", function()
@@ -1075,7 +1075,7 @@ local function ability_used(seconds)
 	end, true))
 end
 remote_ability_used.OnClientEvent:Connect(rivet_thread("remote `ability_used`", ability_used, true))
-local function ring(at, color, size)
+local function ring(at: vector, color: Color3, size: number)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Cylinder
 	part.Size = Vector3.new(0.4, size, size)
@@ -1092,18 +1092,18 @@ local function ring(at, color, size)
 	end, true))
 end
 remote_ring.OnClientEvent:Connect(rivet_thread("remote `ring`", ring, true))
-local view = {stage = "Waiting", seconds = 0, red_kills = 0, blue_kills = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
-local mine = nil
-local board = {}
-local results = {winner = nil, best = "", rows = {}}
-local picked = nil
-local is_ready = false
-local function show_round(round)
+local view: {any} = {stage = "Waiting", seconds = 0, red_kills = 0, blue_kills = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
+local mine: string? = nil
+local board: {any} = {}
+local results: {any} = {winner = nil, best = "", rows = {}}
+local picked: string? = nil
+local is_ready: boolean = false
+local function show_round(round: {any})
 	view = round
 	rivet_show(rivet_shows[5])
 end
 remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round, true))
-local function show_side(side)
+@native local function show_side(side: string)
 	mine = side
 	rivet_show(rivet_shows[6])
 end
@@ -1117,42 +1117,42 @@ local function show_lobby()
 	rivet_show(rivet_shows[10])
 end
 remote_show_lobby.OnClientEvent:Connect(rivet_thread("remote `show_lobby`", show_lobby, true))
-local function show_board(rows_)
+local function show_board(rows_: {any})
 	board = rows_
 	rivet_show(rivet_shows[7])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
-local function show_results(end_)
+local function show_results(end_: {any})
 	results = end_
 	rivet_show(rivet_shows[8])
 end
 remote_show_results.OnClientEvent:Connect(rivet_thread("remote `show_results`", show_results, true))
-local function show_pick(side, ok)
+local function show_pick(side: string?, ok: boolean)
 	picked = side
 	rivet_show(rivet_shows[9])
 	is_ready = ok
 	rivet_show(rivet_shows[10])
 end
 remote_show_pick.OnClientEvent:Connect(rivet_thread("remote `show_pick`", show_pick, true))
-local shop_open = false
-local function pay_color(cost)
+local shop_open: boolean = false
+local function pay_color(cost: number)
 	return if Fighter.record.coins >= cost then GREEN else GREY
 end
-local function weapon_button(weapon)
-	local level = Fighter.record.guns[weapon]
+local function weapon_button(weapon: string)
+	local level: number = Fighter.record.guns[weapon]
 	if level == nil then
 		return `{weapon_price(weapon)}`
 	end
 	return if level >= 5 then "Best" else `Level {level + 1}: {upgrade_price(level + 1)}`
 end
-local function weapon_cost(weapon)
-	local level = Fighter.record.guns[weapon]
+local function weapon_cost(weapon: string)
+	local level: number = Fighter.record.guns[weapon]
 	if level == nil then
 		return weapon_price(weapon)
 	end
 	return if level >= 5 then 1000000 else upgrade_price(level + 1)
 end
-local function weapon_row(weapon, order)
+local function weapon_row(weapon: string, order: number)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 58)
 	frame.LayoutOrder = order
@@ -1171,7 +1171,7 @@ local function weapon_row(weapon, order)
 			local function _12()
 				local _13 = weapon_name(weapon)
 				local _14
-				local level = Fighter.record.guns[weapon]
+				local level: number? = Fighter.record.guns[weapon]
 				if level ~= nil then
 					_14 = `  level {level}`
 				else
@@ -1253,8 +1253,8 @@ local function weapon_row(weapon, order)
 	end
 	return frame
 end
-local function ability_row(ability, order)
-	local owned = Fighter.record.powers[ability] == true
+local function ability_row(ability: string, order: number)
+	local owned: boolean = Fighter.record.powers[ability] == true
 	local frame_ = Instance.new("Frame")
 	frame_.Size = UDim2.new(1, 0, 0, 58)
 	frame_.LayoutOrder = order
@@ -1437,9 +1437,9 @@ do
 	end
 	_29()
 end
-local health = 100
-local max_health = 100
-local board_open = false
+local health: number = 100
+local max_health: number = 100
+local board_open: boolean = false
 local function round_text()
 	local _41 = view.stage
 	if _41 == "Waiting" then
@@ -1449,7 +1449,7 @@ local function round_text()
 	elseif _41 == "Fighting" then
 		return clock(view.seconds)
 	else
-		local side = results.winner
+		local side: string? = results.winner
 		if side ~= nil then
 			return `{side_name(side)} wins!`
 		else
@@ -1458,21 +1458,21 @@ local function round_text()
 	end
 end
 local function side_text()
-	local side = mine
+	local side: string? = mine
 	if side ~= nil then
 		return `You are {side_name(side)}: break the other beacon`
 	else
 		return "In the lobby"
 	end
 end
-local function kills(side)
+local function kills(side: string)
 	return if side == "Red" then view.red_kills else view.blue_kills
 end
-local function relay_marks(side)
-	local up = relays_up(side)
+local function relay_marks(side: string)
+	local up: number = relays_up(side)
 	return if up == 0 then "relays down" else if up == 1 then "1 relay" else `{up} relays`
 end
-local function beacon_bar(side, x)
+local function beacon_bar(side: string, x: number)
 	local frame___ = Instance.new("Frame")
 	frame___.Position = UDim2.new(x, 12, 0, 46)
 	frame___.Size = UDim2.new(0.5, -24, 0, 34)
@@ -1520,14 +1520,14 @@ local function beacon_bar(side, x)
 	return frame___
 end
 local function weapon_text()
-	local weapon = Fighter.record.weapon
-	local level = Fighter.record.guns[weapon] or 1
+	local weapon: string = Fighter.record.weapon
+	local level: number = Fighter.record.guns[weapon] or 1
 	return `{weapon_name(weapon)} {level}: click`
 end
-local function owned_text()
-	local text = ""
-	local key = 1
-	for _, weapon in weapons() do
+@native local function owned_text()
+	local text: string = ""
+	local key: number = 1
+	for _, weapon: string in weapons() do
 		if Fighter.record.guns[weapon] ~= nil then
 			text = text .. `{key} {weapon_name(weapon)}   `
 		end
@@ -1535,7 +1535,7 @@ local function owned_text()
 	end
 	return text
 end
-local function pick_color(side)
+local function pick_color(side: string?)
 	return if picked == side then maybe_color(side) else DARK
 end
 local function lobby_text()
@@ -1548,7 +1548,7 @@ local function lobby_text()
 		return "A match is on: you join the next one"
 	end
 end
-local function row_label(row, order)
+local function row_label(row: {any}, order: number)
 	local _48 = Instance.new("TextLabel")
 	_48.Text = `{row.name}    {row.kills} / {row.deaths}    {row.hurt} hurt    {row.broke} broken`
 	_48.Size = UDim2.new(1, 0, 0, 26)
@@ -1560,16 +1560,16 @@ local function row_label(row, order)
 	_48.TextXAlignment = Enum.TextXAlignment.Left
 	return _48
 end
-local function rows_of(list, side)
-	local out = {}
-	for _, row in list do
+@native local function rows_of(list: {any}, side: string)
+	local out: {any} = {}
+	for _, row: {any} in list do
 		if row.side == side then
 			table.insert(out, row)
 		end
 	end
 	return out
 end
-local function side_title(side)
+local function side_title(side: string)
 	local _49 = Instance.new("TextLabel")
 	_49.Text = side_name(side)
 	_49.Size = UDim2.new(1, 0, 0, 28)
@@ -1580,7 +1580,7 @@ local function side_title(side)
 	_49.Font = Enum.Font.BuilderSansBold
 	return _49
 end
-local function result_list(side, x)
+local function result_list(side: string, x: number)
 	local frame______ = Instance.new("Frame")
 	frame______.Position = UDim2.new(x, 8, 0, 44)
 	frame______.Size = UDim2.new(0.5, -16, 1, -52)
@@ -1593,8 +1593,8 @@ local function result_list(side, x)
 			_50.Parent = frame______
 		end
 		side_title(side).Parent = frame______
-		local function _51()
-			for _, row in rows_of(results.rows, side) do
+		@native local function _51()
+			for _, row: {any} in rows_of(results.rows, side) do
 				rivet_row(row, function()
 					row_label(row, 1).Parent = frame______
 				end)
@@ -1604,7 +1604,7 @@ local function result_list(side, x)
 	end
 	return frame______
 end
-local function board_list(side, x)
+local function board_list(side: string, x: number)
 	local frame_______ = Instance.new("Frame")
 	frame_______.Position = UDim2.new(x, 8, 0, 44)
 	frame_______.Size = UDim2.new(0.5, -16, 1, -52)
@@ -1617,8 +1617,8 @@ local function board_list(side, x)
 			_52.Parent = frame_______
 		end
 		side_title(side).Parent = frame_______
-		local function _53()
-			for _, row in rows_of(board, side) do
+		@native local function _53()
+			for _, row: {any} in rows_of(board, side) do
 				rivet_row(row, function()
 					row_label(row, 1).Parent = frame_______
 				end)
@@ -1628,8 +1628,8 @@ local function board_list(side, x)
 	end
 	return frame_______
 end
-local function feed_text(line)
-	local line_fell = line.fell
+local function feed_text(line: {any})
+	local line_fell: {any} = line.fell
 	return `{line_fell.by}  [{line_fell.with}]  {line_fell.who}`
 end
 do
@@ -1727,8 +1727,8 @@ do
 					_64.SortOrder = Enum.SortOrder.LayoutOrder
 					_64.Parent = frame_________
 				end
-				local function _65()
-					for _, line in feed do
+				@native local function _65()
+					for _, line: {any} in feed do
 						rivet_row(line, function()
 							do
 								local _66 = Instance.new("TextLabel")
@@ -2054,7 +2054,7 @@ do
 				do
 					local _108 = Instance.new("TextLabel")
 					local function _109()
-						local side = results.winner
+						local side: string? = results.winner
 						if side ~= nil then
 							return `{side_name(side)} wins`
 						else
@@ -2189,7 +2189,7 @@ do
 			rivet_show(rivet_shows[12])
 			max_health = humanoid.MaxHealth
 			rivet_show(rivet_shows[13])
-			humanoid.HealthChanged:Connect(rivet_thread("`on` at screen.rivet:446", function(now)
+			humanoid.HealthChanged:Connect(rivet_thread("`on` at screen.rivet:446", function(now: number)
 				health = now
 				rivet_show(rivet_shows[12])
 			end, true))
@@ -2203,7 +2203,7 @@ do
 				remote_fire:FireServer(mouse.Hit.Position)
 			end
 		end, true))
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:457", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:457", function(input, typing: boolean)
 			if typing then
 				return
 			end

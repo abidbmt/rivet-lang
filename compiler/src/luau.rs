@@ -36,6 +36,20 @@ pub struct Luau {
     pub functions: Vec<(u32, String)>,
 }
 
+/// Vector3's methods written with Luau's vector library, which Roblox runs as
+/// fast calls, about 40% faster: each gives the same result as the method on
+/// Roblox 0.750 for all 78,400 pairs of values tried, NaN and infinities
+/// among them (bench/vector-twins/roblox.out). `Angle`, `Lerp`, `Max` and
+/// `Min` differ on some, so they stay methods.
+const VECTOR_TWINS: &[(&str, &str)] = &[
+    ("Abs", "abs"),
+    ("Ceil", "ceil"),
+    ("Floor", "floor"),
+    ("Sign", "sign"),
+    ("Cross", "cross"),
+    ("Dot", "dot"),
+];
+
 /// Luau's reserved words, which no Luau local may be named.
 const LUAU_KEYWORDS: &[&str] = &[
     "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if",
@@ -167,7 +181,11 @@ fn write_module(
 /// The number of locals a module declares at its top level.
 fn top_locals(text: &str) -> usize {
     text.lines()
-        .filter_map(|l| l.strip_prefix("local "))
+        .filter_map(|l| {
+            l.strip_prefix("@native ")
+                .unwrap_or(l)
+                .strip_prefix("local ")
+        })
         .map(|rest| match rest.strip_prefix("function ") {
             Some(_) => 1,
             None => rest.split('=').next().unwrap_or("").split(',').count(),
@@ -428,6 +446,7 @@ fn write_with(
         unchecked: HashSet::new(),
         taken,
         functions: Vec::new(),
+        native: native_fns(program),
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -999,6 +1018,94 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
     early
 }
 
+/// Whether a block runs a loop, in its own lines: not in a function value,
+/// handler, timer or `spawn` block inside it, which are functions of their
+/// own in the Luau.
+fn has_loop(p: &Program, b: &Block) -> bool {
+    let mut found = false;
+    walk_own(p, b, &mut |s| {
+        found |= matches!(
+            s,
+            TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. }
+        );
+    });
+    if !found {
+        p.each_expr_in_block(b, &mut |e| {
+            found |= matches!(p.expr(e).kind, TExprKind::Retain(..));
+        });
+    }
+    found
+}
+
+/// Calls `f` on every statement of a block that runs as part of it, in the
+/// blocks inside it too, but not in a function value, handler, timer, `spawn`
+/// block or declared function.
+fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
+    fn exprs(p: &Program, e: TExprId, f: &mut dyn FnMut(&TStmt)) {
+        for c in p.children(e) {
+            exprs(p, c, f);
+        }
+        if !matches!(p.expr(e).kind, TExprKind::Closure { .. }) {
+            for inner in p.inner_blocks(e) {
+                walk_own(p, inner, f);
+            }
+        }
+    }
+    for s in &b.stmts {
+        f(s);
+        for e in crate::effects::stmt_roots(s) {
+            exprs(p, e, f);
+        }
+        match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                walk_own(p, body, f)
+            }
+            _ => {}
+        }
+    }
+    if let Some(t) = b.tail {
+        exprs(p, t, f);
+    }
+}
+
+/// The functions written `@native`, so Roblox runs them as native code on
+/// its servers, where it runs only what is marked (platform/luau.md): each
+/// function with a loop of its own, and each function called inside such a
+/// loop, to a fixed point. Code that runs once or rarely stays bytecode,
+/// which keeps a big game's native code small.
+fn native_fns(p: &Program) -> HashSet<FnId> {
+    let mut native: HashSet<FnId> = (0..p.fns.len() as FnId)
+        .filter(|&f| has_loop(p, &p.fns[f as usize].body))
+        .collect();
+    loop {
+        let mut more = Vec::new();
+        for &f in &native {
+            for b in crate::effects::blocks_within(p, &p.fns[f as usize].body) {
+                for s in &b.stmts {
+                    let body = match s {
+                        TStmt::While { body, .. }
+                        | TStmt::Range { body, .. }
+                        | TStmt::Each { body, .. } => body,
+                        _ => continue,
+                    };
+                    p.each_expr_in_block(body, &mut |e| {
+                        if let TExprKind::Call(c, _) = &p.expr(e).kind
+                            && let TExprKind::Fn(g) = p.expr(*c).kind
+                            && !native.contains(&g)
+                        {
+                            more.push(g);
+                        }
+                    });
+                }
+            }
+        }
+        if more.is_empty() {
+            return native;
+        }
+        native.extend(more);
+    }
+}
+
 /// An int's `//` or `%` whose right side may be 0: written through
 /// `rivet_nonzero`, since an int is always a whole number.
 fn checked_division(p: &Program, e: TExprId) -> bool {
@@ -1330,6 +1437,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
+    /// The functions written `@native` (`native_fns`).
+    native: HashSet<FnId>,
     /// What code changes, for loops over entity structs; made when first
     /// needed.
     analysis: Option<crate::effects::Analysis>,
@@ -1845,6 +1954,29 @@ impl Writer<'_> {
 
     /// The slots of a struct field that keeps an enum's case in the
     /// struct's own fields.
+    /// Whether `o.field` is a field of a place in a list kept by field whose
+    /// column holds `false` for `nil` (`Storage::nil_as_false`).
+    fn false_column(&self, o: TExprId, field: &str) -> bool {
+        self.item_of(o).is_some_and(|l| {
+            self.storage
+                .nil_as_false(self.p, self.storage.columns[&l], field)
+        })
+    }
+
+    /// A value going into a column that holds `false` for `nil`.
+    fn or_false(&self, e: TExprId, v: Val) -> Val {
+        if matches!(self.p.expr(e).kind, TExprKind::Nil) {
+            Val::atom("false".into())
+        } else if self.p.types.is_optional(self.p.expr(e).ty) {
+            Val {
+                text: format!("{} or false", v.at(P_OR)),
+                prec: P_OR,
+            }
+        } else {
+            v
+        }
+    }
+
     fn flat(&self, o: TExprId, field: &str) -> Option<Vec<String>> {
         self.storage.slots(self.p, o, field).cloned()
     }
@@ -1956,7 +2088,7 @@ impl Writer<'_> {
         let list = self.names[l as usize].clone();
         let names: Vec<String> = keys
             .iter()
-            .map(|k| self.cols[&(l, k.clone())].clone())
+            .map(|k| format!("{}: {{any}}", self.cols[&(l, k.clone())]))
             .collect();
         let reads: Vec<String> = keys
             .iter()
@@ -2307,6 +2439,13 @@ impl Writer<'_> {
         let order = self.storage.keys(self.p, s);
         for k in order {
             let (_, text) = parts.iter().find(|(key, _)| *key == k).unwrap();
+            let text = if !self.storage.nil_as_false(self.p, s, &k) {
+                text.clone()
+            } else if text == "nil" {
+                "false".to_string()
+            } else {
+                format!("{text} or false")
+            };
             self.line(&format!("{list}{}[{n}] = {text}", field_access(&k)));
         }
         self.indent -= 1;
@@ -2827,8 +2966,11 @@ impl Writer<'_> {
                     }
                     Place::Field(o, f) => {
                         let mut vs = self.values(&[*o, *value]);
-                        let v = vs.pop().unwrap();
+                        let mut v = vs.pop().unwrap();
                         let ov = vs.pop().unwrap().at(P_ATOM);
+                        if self.false_column(*o, f) {
+                            v = self.or_false(*value, v);
+                        }
                         (self.field_at(*o, &ov, f), v)
                     }
                     Place::Index(o, k) => {
@@ -2906,7 +3048,8 @@ impl Writer<'_> {
                 let row = std::mem::take(&mut self.row_each);
                 let l = self.value(*list);
                 let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
-                self.line(&format!("for _, {name} in {} do", l.text));
+                let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
+                self.line(&format!("for _, {typed} in {} do", l.text));
                 self.indent += 1;
                 if row {
                     // A row kept while its item stays the same.
@@ -2924,14 +3067,16 @@ impl Writer<'_> {
             TStmt::Fn { f, .. } => {
                 let slots = self.slot_params(*f);
                 let func = &self.p.fns[*f as usize];
-                let mut params: Vec<&str> = func
-                    .params
-                    .iter()
-                    .map(|&l| self.names[l as usize].as_str())
-                    .collect();
-                params.extend(slots.iter().map(|(_, _, n)| n.as_str()));
+                let mut params: Vec<String> =
+                    func.params.iter().map(|&l| self.typed_name(l)).collect();
+                params.extend(slots.iter().map(|(_, _, n)| n.clone()));
                 let head = format!(
-                    "{}function {}({})",
+                    "{}{}function {}({})",
+                    if self.native.contains(f) {
+                        "@native "
+                    } else {
+                        ""
+                    },
                     if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
                         ""
                     } else {
@@ -2995,13 +3140,14 @@ impl Writer<'_> {
                     self.values(&std::iter::once(*signal).chain(*until).collect::<Vec<_>>());
                 let owner = until.map(|_| vs.pop().unwrap());
                 let s = vs.pop().unwrap();
-                let params: Vec<&str> = params
-                    .iter()
-                    .map(|&l| self.names[l as usize].as_str())
-                    .collect();
+                let params: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
                 let started = self.started("`on`");
+                let frame = matches!(&self.p.expr(*signal).kind,
+                    TExprKind::Field(o, name) if matches!(&self.p.expr(*o).kind, TExprKind::Service(svc) if svc == "RunService")
+                        && matches!(name.as_str(), "Heartbeat" | "Stepped" | "RenderStepped" | "PreSimulation" | "PostSimulation" | "PreAnimation" | "PreRender"));
+                let native = self.native_head(body, frame);
                 let head = format!(
-                    "{}:Connect(rivet_thread({started}, function({})",
+                    "{}:Connect(rivet_thread({started}, {native}function({})",
                     s.at(P_ATOM),
                     params.join(", ")
                 );
@@ -3017,7 +3163,11 @@ impl Writer<'_> {
                 let owner = until.map(|_| vs.pop().unwrap());
                 let d = vs.pop().unwrap();
                 let started = self.started("`after`");
-                let head = format!("task.delay({}, rivet_thread({started}, function()", d.text);
+                let native = self.native_head(body, false);
+                let head = format!(
+                    "task.delay({}, rivet_thread({started}, {native}function()",
+                    d.text
+                );
                 let close = self.thread_close(body);
                 self.name_thread("`after`");
                 self.handler_body(&head, body, owner, &close);
@@ -3029,7 +3179,10 @@ impl Writer<'_> {
                         let close = self.thread_close(body);
                         self.name_thread("`spawn`");
                         self.handler_body(
-                            &format!("task.spawn(rivet_thread({started}, function()"),
+                            &format!(
+                                "task.spawn(rivet_thread({started}, {}function()",
+                                self.native_head(body, false)
+                            ),
                             body,
                             None,
                             &close,
@@ -3042,7 +3195,8 @@ impl Writer<'_> {
                         let owner = self.value(*u);
                         self.name_thread("`spawn`");
                         self.line(&format!(
-                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, function()"
+                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, {}function()",
+                            self.native_head(body, false)
                         ));
                         self.indent += 1;
                         self.block(body, &Tail::Discard);
@@ -3190,6 +3344,12 @@ impl Writer<'_> {
     }
 
     fn let_(&mut self, local: LocalId, value: TExprId) {
+        let typed = self.typed_name(local);
+        self.let_as(local, value, typed);
+    }
+
+    /// `let_`, declaring the local as `typed`: its name with a Luau type.
+    fn let_as(&mut self, local: LocalId, value: TExprId, typed: String) {
         let name = self.names[local as usize].clone();
         if let Some(&s) = self.storage.columns.get(&local) {
             // A list kept by field: a table of columns, one per field.
@@ -3214,14 +3374,14 @@ impl Writer<'_> {
             return;
         }
         if self.spilled.contains(&local) {
-            self.bind(&name, value, false);
+            self.bind(&name, value, None);
         } else if self.mentions(value, &name, local) {
             // The value reads an outer local of the same Luau name, which the
             // new local would hide while its value is worked out.
             let v = self.value(value);
-            self.line(&format!("local {name} = {}", v.text));
+            self.line(&format!("local {typed} = {}", v.text));
         } else {
-            self.bind(&name, value, true);
+            self.bind(&name, value, Some(&typed));
         }
     }
 
@@ -3239,13 +3399,13 @@ impl Writer<'_> {
         found
     }
 
-    /// Puts `value` in the local `name`, declaring it first if `declare`.
-    /// Values that take statements are written straight into the local.
-    fn bind(&mut self, name: &str, value: TExprId, declare: bool) {
-        let lhs = if declare {
-            format!("local {name}")
-        } else {
-            name.to_string()
+    /// Puts `value` in the local `name`, declaring it first as `declare`,
+    /// the name with its Luau type, when given. Values that take statements
+    /// are written straight into the local.
+    fn bind(&mut self, name: &str, value: TExprId, declare: Option<&str>) {
+        let lhs = match declare {
+            Some(typed) => format!("local {typed}"),
+            None => name.to_string(),
         };
         let x = self.p.expr(value);
         match &x.kind {
@@ -3295,7 +3455,7 @@ impl Writer<'_> {
                 then,
                 els,
             } if self.needs_stmts(value) => {
-                if declare {
+                if declare.is_some() {
                     self.line(&lhs);
                 }
                 self.if_stmt(
@@ -3307,7 +3467,7 @@ impl Writer<'_> {
                 );
             }
             TExprKind::Match { scrutinee, arms } => {
-                if declare {
+                if declare.is_some() {
                     self.line(&lhs);
                 }
                 self.match_stmt(*scrutinee, arms, &Tail::Assign(name.to_string()));
@@ -3586,6 +3746,81 @@ impl Writer<'_> {
         matches!(self.p.types.get(self.p.expr(e).ty), Ty::Result(..))
     }
 
+    /// The Luau type written on a local of this Rivet type. Luau's compiler
+    /// keeps it beside the bytecode, and native code reads it: a local it
+    /// knows holds a number, a vector or a table needs no test of its type at
+    /// each use, which makes a loop over columns about four times faster
+    /// native (decisions.md, 2026-12-14). The interpreter ignores it, and a
+    /// wrong one is only slower, never different. None where no Luau type
+    /// helps: functions, Instances, Roblox enums, Results.
+    fn luau_type(&self, ty: crate::types::TypeId) -> Option<String> {
+        Some(match self.p.types.get(ty) {
+            Ty::Int | Ty::Number => "number".into(),
+            Ty::Bool => "boolean".into(),
+            Ty::String => "string".into(),
+            Ty::Data(d) => {
+                let name = &crate::roblox::api().datatypes[*d as usize].name;
+                // Roblox's Vector3 is Luau's vector, the one name both sides know.
+                if name == "Vector3" {
+                    "vector".into()
+                } else {
+                    name.clone()
+                }
+            }
+            Ty::List(_) | Ty::Map(..) => "{any}".into(),
+            Ty::Struct(s) if self.p.structs[*s as usize].tag.is_none() => "{any}".into(),
+            Ty::OwnEnum(e) => {
+                if self.p.enums[*e as usize].has_data() {
+                    "{any}".into()
+                } else {
+                    "string".into()
+                }
+            }
+            Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
+            _ => return None,
+        })
+    }
+
+    /// The function of Luau's vector library that does what a Vector3's
+    /// method does, with the same result for every value tried on Roblox
+    /// (bench/vector-twins), if it has one.
+    fn vector_twin(&self, o: TExprId, method: &str) -> Option<&'static str> {
+        let Ty::Data(d) = self.p.types.get(self.p.expr(o).ty) else {
+            return None;
+        };
+        if crate::roblox::api().datatypes[*d as usize].name != "Vector3" {
+            return None;
+        }
+        VECTOR_TWINS
+            .iter()
+            .find(|(m, _)| *m == method)
+            .map(|(_, f)| *f)
+    }
+
+    /// `@native ` before a handler's, timer's or thread's function that has a
+    /// loop of its own or runs every frame, else nothing (`native_fns`).
+    fn native_head(&self, body: &Block, every_frame: bool) -> &'static str {
+        if every_frame || has_loop(self.p, body) {
+            "@native "
+        } else {
+            ""
+        }
+    }
+
+    /// A local's name as it is declared: with its Luau type, where one
+    /// helps native code. A place in a list kept one list per field is a
+    /// number.
+    fn typed_name(&self, l: LocalId) -> String {
+        let name = &self.names[l as usize];
+        if self.storage.items.contains_key(&l) {
+            return format!("{name}: number");
+        }
+        match self.luau_type(self.p.locals[l as usize].ty) {
+            Some(t) if !name.contains('.') => format!("{name}: {t}"),
+            _ => name.clone(),
+        }
+    }
+
     /// Whether a value of this type can be a Luau table, so that an `Err`
     /// is told from it by its mark and not by its type alone.
     fn table_like(&self, ty: crate::types::TypeId) -> bool {
@@ -3710,9 +3945,24 @@ impl Writer<'_> {
     ) {
         match bind {
             Some(l) => {
-                self.let_(l, cond);
+                // The name holds the value before it is tested for nil.
                 let name = self.names[l as usize].clone();
-                self.line(&format!("if {name} ~= nil then"));
+                let typed = match self.luau_type(self.p.expr(cond).ty) {
+                    Some(t) if !name.contains('.') => format!("{name}: {t}"),
+                    _ => name.clone(),
+                };
+                // A column that holds `false` for `nil` is tested as it is.
+                if let TExprKind::Field(o, f) = &self.p.expr(cond).kind
+                    && self.false_column(*o, f)
+                {
+                    let ov = self.value(*o).at(P_ATOM);
+                    let read = self.field_at(*o, &ov, f);
+                    self.line(&format!("local {typed} = {read}"));
+                    self.line(&format!("if {name} then"));
+                } else {
+                    self.let_as(l, cond, typed);
+                    self.line(&format!("if {name} ~= nil then"));
+                }
             }
             None => {
                 let c = self.value(cond);
@@ -4193,6 +4443,25 @@ impl Writer<'_> {
                     prec: P_CMP,
                 }
             }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if let Some(f) = [*a, *b].into_iter().find(|&x| {
+                    matches!(&self.p.expr(x).kind, TExprKind::Field(o, f) if self.false_column(*o, f))
+                }) && [*a, *b]
+                    .iter()
+                    .any(|&x| matches!(self.p.expr(x).kind, TExprKind::Nil)) =>
+            {
+                // A column that holds `false` for `nil` is compared with `false`.
+                let TExprKind::Field(o, name) = &self.p.expr(f).kind else {
+                    unreachable!()
+                };
+                let ov = self.value(*o).at(P_ATOM);
+                let read = self.field_at(*o, &ov, name);
+                let sym = if *op == BinOp::Eq { "==" } else { "~=" };
+                Val {
+                    text: format!("{read} {sym} false"),
+                    prec: P_CMP,
+                }
+            }
             TExprKind::Binary(op, a, b) => {
                 let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
@@ -4285,9 +4554,28 @@ impl Writer<'_> {
                 all.extend(args);
                 let vs = self.values(&all);
                 let mut it = vs.into_iter();
+                if let Some(twin) = self.vector_twin(*o, name) {
+                    let all: Vec<String> = it.map(|v| v.text).collect();
+                    return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
                 let o = it.next().unwrap().at(P_ATOM);
                 let args: Vec<String> = it.map(|v| v.text).collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
+            }
+            TExprKind::Static(path, args)
+                if path == "math.floor"
+                    && args.len() == 1
+                    && let TExprKind::Binary(BinOp::Div, a, b) = self.p.expr(args[0]).kind =>
+            {
+                // Luau's `//` is `floor(a / b)` bit for bit (lnumutils.h,
+                // luai_numidiv): one instruction instead of a division and a call.
+                let vs = self.values(&[a, b]);
+                let mut vs = vs.into_iter();
+                let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
+                Val {
+                    text: format!("{} // {}", va.at(P_MUL), vb.at(P_MUL + 1)),
+                    prec: P_MUL,
+                }
             }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
@@ -4319,7 +4607,14 @@ impl Writer<'_> {
                 }
                 let o2 = *o;
                 let ov = self.value(o2).at(P_ATOM);
-                Val::atom(self.field_at(o2, &ov, f))
+                let read = self.field_at(o2, &ov, f);
+                if self.false_column(o2, f) {
+                    return Val {
+                        text: format!("{read} or nil"),
+                        prec: P_OR,
+                    };
+                }
+                Val::atom(read)
             }
             TExprKind::Index(o, k) => {
                 let vs = self.values(&[*o, *k]);
@@ -4422,11 +4717,13 @@ impl Writer<'_> {
             }
             TExprKind::Closure { params, body } => {
                 let t = self.temp();
-                let ps: Vec<String> = params
-                    .iter()
-                    .map(|&l| self.names[l as usize].clone())
-                    .collect();
-                self.line(&format!("local function {t}({})", ps.join(", ")));
+                let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
+                let native = if has_loop(self.p, body) {
+                    "@native "
+                } else {
+                    ""
+                };
+                self.line(&format!("{native}local function {t}({})", ps.join(", ")));
                 self.indent += 1;
                 let gives = match self.p.types.get(x.ty) {
                     Ty::Fn(_, r) => *r != crate::types::UNIT,

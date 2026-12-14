@@ -594,21 +594,21 @@ end, {
 	{"kills", "int", nil},
 }, rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11])
 local bolt_damage, nova_radius, bolt_wait
-local GOLD = Color3.fromRGB(240, 196, 80)
-local EMBER = Color3.fromRGB(255, 110, 50)
-local FROST = Color3.fromRGB(120, 200, 255)
-local PANEL = Color3.fromRGB(28, 26, 34)
-local GREEN = Color3.fromRGB(70, 170, 100)
-local GREY = Color3.fromRGB(92, 92, 100)
-local RED = Color3.fromRGB(200, 60, 60)
-local LIGHT = Color3.fromRGB(240, 236, 228)
-local function short(n)
+local GOLD: Color3 = Color3.fromRGB(240, 196, 80)
+local EMBER: Color3 = Color3.fromRGB(255, 110, 50)
+local FROST: Color3 = Color3.fromRGB(120, 200, 255)
+local PANEL: Color3 = Color3.fromRGB(28, 26, 34)
+local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
+local GREY: Color3 = Color3.fromRGB(92, 92, 100)
+local RED: Color3 = Color3.fromRGB(200, 60, 60)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 228)
+local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 local function powers()
 	return {"Bolt", "Nova", "Haste"}
 end
-local function power_name(power)
+local function power_name(power: string)
 	if power == "Bolt" then
 		return "Bolt"
 	elseif power == "Nova" then
@@ -617,7 +617,7 @@ local function power_name(power)
 		return "Haste"
 	end
 end
-local function power_says(power, level_)
+local function power_says(power: string, level_: number)
 	if power == "Bolt" then
 		return `{bolt_damage(level_)} damage a click`
 	elseif power == "Nova" then
@@ -626,17 +626,17 @@ local function power_says(power, level_)
 		return `bolt every {bolt_wait(level_)} s`
 	end
 end
-function bolt_damage(level_)
+function bolt_damage(level_: number)
 	return 6 + level_ * 4
 end
-function nova_radius(level_)
+function nova_radius(level_: number)
 	return 10 + level_ * 2
 end
-function bolt_wait(level_)
+function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
-local function price(power, level_)
-	local p
+@native local function price(power: string, level_: number)
+	local p: number
 	if power == "Bolt" then
 		p = 20
 	elseif power == "Nova" then
@@ -649,16 +649,16 @@ local function price(power, level_)
 	end
 	return p
 end
-local function level(hero, power)
+@native local function level(hero: {any}, power: string)
 	return hero.levels[power] or 1
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+@native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at hero.rivet:78", function()
 		if notes == this_note then
 			note = ""
@@ -667,8 +667,8 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local nova_ready = true
-local function nova_cooled(seconds)
+local nova_ready: boolean = true
+local function nova_cooled(seconds: number)
 	nova_ready = false
 	rivet_show(rivet_shows[3])
 	task.delay(seconds, rivet_thread("`after` at powers.rivet:64", function()
@@ -677,19 +677,19 @@ local function nova_cooled(seconds)
 	end, true))
 end
 remote_nova_cooled.OnClientEvent:Connect(rivet_thread("remote `nova_cooled`", nova_cooled, true))
-local view = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
-local board = {}
-local function show_round(round)
+local view: {any} = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
+local board: {any} = {}
+local function show_round(round: {any})
 	view = round
 	rivet_show(rivet_shows[4])
 end
 remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round, true))
-local function show_board(lines_)
+local function show_board(lines_: {any})
 	board = lines_
 	rivet_show(rivet_shows[5])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
-local shop_open = false
+local shop_open: boolean = false
 local function round_text()
 	local _1 = view.stage
 	if _1 == "Waiting" then
@@ -706,13 +706,13 @@ local function round_text()
 		return `The heart fell on wave {view.wave}`
 	end
 end
-local function pay_color(cost)
+local function pay_color(cost: number)
 	return if Hero.record.coins >= cost then GREEN else GREY
 end
-local function next_price(power)
+local function next_price(power: string)
 	return price(power, level(Hero.record, power) + 1)
 end
-local function shop_row(power)
+local function shop_row(power: string)
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 64)
 	frame.BackgroundColor3 = PANEL
@@ -779,8 +779,8 @@ local function shop_row(power)
 	end
 	return frame
 end
-local function board_row(line)
-	local line_rank = line.rank
+local function board_row(line: {any})
+	local line_rank: number = line.rank
 	local _10 = Instance.new("TextLabel")
 	_10.Text = `{line_rank}.  {line.name}    {line.kills} kills    +{line.coins}`
 	_10.Size = UDim2.new(1, 0, 0, 34)
@@ -973,7 +973,7 @@ do
 					_31.Parent = frame____
 				end
 				do
-					for _, power in powers() do
+					for _, power: string in powers() do
 						shop_row(power).Parent = frame____
 					end
 				end
@@ -1007,8 +1007,8 @@ do
 					_35.SortOrder = Enum.SortOrder.LayoutOrder
 					_35.Parent = frame_____
 				end
-				local function _36()
-					for _, line in board do
+				@native local function _36()
+					for _, line: {any} in board do
 						rivet_row(line, function()
 							board_row(line).Parent = frame_____
 						end)
@@ -1026,7 +1026,7 @@ do
 		mouse.Button1Down:Connect(rivet_thread("`on` at screen.rivet:200", function()
 			remote_bolt:FireServer(mouse.Hit.Position)
 		end, true))
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:203", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:203", function(input, typing: boolean)
 			if typing then
 				return
 			end
