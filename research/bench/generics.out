@@ -1,0 +1,43 @@
+2026-12-14; typeforge at 342f53b, ClassNameTypePairs at 5a75610
+generics | luau-lsp 1.71.0, old solver | instances.luau | caught 0 of 3 | false alarms on 1 lines
+  instances.luau(6,56): TypeError: Unknown type 'index'
+  instances.luau(6,39): TypeError: Unknown type 'keyof'
+generics | luau-lsp 1.71.0, old solver | shapes.luau | caught 0 of 2 | false alarms on 2 lines
+  shapes.luau(6,14): TypeError: Unknown type 'typeforge.Partial'
+  shapes.luau(10,15): TypeError: Unknown type 'typeforge.Omit'
+generics | luau-lsp 1.71.0, old solver | calls.luau | caught 2 of 2 | false alarms on 0 lines
+  calls.luau(8,21): TypeError: Expected this to be 'string', but got 'number'
+  calls.luau(12,1): TypeError: Expected this to be 'number?', but got 'string?'
+generics | luau-lsp 1.71.0, new solver | instances.luau | caught 3 of 3 | false alarms on 1 lines
+  instances.luau(10,14): TypeError: Code is too complex to typecheck! Consider simplifying the code around this area
+  instances.luau(12,1): TypeError: Property Speed of type 'Part' is read-only
+  instances.luau(13,23): TypeError: Code is too complex to typecheck! Consider simplifying the code around this area
+  instances.luau(13,23): TypeError: Expected this to be 'number', but got 'Part'
+  instances.luau(14,6): TypeError: Expected this to be '"Prat" & ("Accessory" | "AccessoryDescription" | "AccountService" | "Accoutrement" | "AchievementService" | "ActivityHistoryEventService" | "Act
+  instances.luau(14,1): TypeError: Property '"Prat"' does not exist on type 'ClassNameTypePairs'
+generics | luau-lsp 1.71.0, new solver | shapes.luau | caught 1 of 2 | false alarms on 0 lines
+  shapes.luau(8,35): TypeError: Expected this to be 'number?', but got '"three"'
+generics | luau-lsp 1.71.0, new solver | calls.luau | caught 2 of 2 | false alarms on 0 lines
+  calls.luau(8,21): TypeError: Expected this to be 'string', but got 'number'
+  calls.luau(12,20): TypeError: Expected this to be 'number?', but got 'string?'; 
+generics | luau-analyze 0.750, old solver | instances.luau | caught 0 of 3 | false alarms on 2 lines
+  instances.luau(6,56): TypeError: Unknown type 'index'
+  instances.luau(6,39): TypeError: Unknown type 'keyof'
+  instances.luau(7,9): TypeError: Unknown global 'Instance'; consider assigning to it first
+generics | luau-analyze 0.750, old solver | shapes.luau | caught 0 of 2 | false alarms on 2 lines
+  shapes.luau(6,14): TypeError: Unknown type 'typeforge.Partial'
+  shapes.luau(10,15): TypeError: Unknown type 'typeforge.Omit'
+generics | luau-analyze 0.750, old solver | calls.luau | caught 2 of 2 | false alarms on 0 lines
+  calls.luau(8,21): TypeError: Expected this to be 'string', but got 'number'
+  calls.luau(12,1): TypeError: Expected this to be 'number?', but got 'string?'
+generics | luau-analyze 0.750, new solver | instances.luau | caught 2 of 3 | false alarms on 2 lines
+  instances.luau(7,9): TypeError: Unknown global 'Instance'; consider assigning to it first
+  instances.luau(10,14): TypeError: Code is too complex to typecheck! Consider simplifying the code around this area
+  instances.luau(13,23): TypeError: Code is too complex to typecheck! Consider simplifying the code around this area
+  instances.luau(14,6): TypeError: Expected this to be '"Prat" & ("Accessory" | "AccessoryDescription" | "AccountService" | "Accoutrement" | "AchievementService" | "ActivityHistoryEventService" | "Act
+  instances.luau(14,1): TypeError: Property '"Prat"' does not exist on type 'ClassNameTypePairs'
+generics | luau-analyze 0.750, new solver | shapes.luau | caught 1 of 2 | false alarms on 0 lines
+  shapes.luau(8,35): TypeError: Expected this to be 'number?', but got '"three"'
+generics | luau-analyze 0.750, new solver | calls.luau | caught 2 of 2 | false alarms on 0 lines
+  calls.luau(8,21): TypeError: Expected this to be 'string', but got 'number'
+  calls.luau(12,20): TypeError: Expected this to be 'number?', but got 'string?'; 
