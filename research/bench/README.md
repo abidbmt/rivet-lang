@@ -20,6 +20,11 @@ sh research/bench/places.sh > research/bench/places.out          # place files r
 python3 research/bench/lsp.py > research/bench/lsp.out            # language servers on one project
 sh research/bench/grammars.sh > research/bench/grammars.out       # tree-sitter grammars on corpus F
 sh research/bench/packages.sh > research/bench/packages.out       # package managers, with the network
+sh research/bench/typed-tree.sh          # types and checks: typed's packages laid out as its aliases want (once)
+ROBLOX=1 sh research/bench/run.sh validators > research/bench/validators.out   # runtime type checkers, on Roblox too
+ROBLOX=1 sh research/bench/run.sh nils > research/bench/nils.out   # helpers for missing values, on Roblox too
+python3 research/bench/solvers.py > research/bench/solvers.out    # Luau's two solvers on corpus F
+sh research/bench/generics.sh > research/bench/generics.out       # type-level libraries and f<<T>>() on both solvers
 ```
 
 | File | What it is |
@@ -41,8 +46,13 @@ sh research/bench/packages.sh > research/bench/packages.out       # package mana
 | `lsp.py` | an LSP client that times the language servers of pain 32 on one project, as an editor would ask them |
 | `grammars.sh` | the tree-sitter grammars for Luau on every file of corpus F that Luau compiles |
 | `packages.sh` | Wally, ember and pesde on four real projects' `wally.toml`, each from an empty home folder |
+| `validators.luau` | the payload of a remote checked by every runtime type checker, with nine wrong copies |
+| `nils.luau` | a count or 0, and a count that must be there, through every helper for missing values |
+| `typed-tree.sh` | lays out typed (metamethods/typed) as ember installs it, its engine where its `@packages` alias looks |
+| `solvers.py` | luau-lsp and luau-analyze, each with the old solver and the new one, on every file of corpus F that Luau compiles |
+| `generics.sh`, `generics/` | three files with planted mistakes, using ClassNameTypePairs, typeforge and `f<<T>>()`, checked by both solvers |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
-| `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, and one Wally package) |
+| `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, and one Wally package). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
 How a run works. `bundle.py` makes each module a function given its own `script` and `require`, so a library's `require(script.Parent.X)`, `require("./x")`, `require("@self/x")`, an alias from its `.luaurc` (`@pkg/x`) and roblox-ts's `TS.import` find their modules inside the one file. `./` from an `init.luau` means the folder's siblings, as in Luau; older libraries meant the folder's own children, so when no sibling has the name, a child is taken. The roblox-ts packages run with roblox-ts's own RuntimeLib (the `roblox-ts` package, 3.0.0), as in a game. `__bench(title, n, rounds, candidates)` runs the candidates in turns, `rounds` times, and prints each one's median time per operation. On Roblox the same file runs as a Luau execution task on the test place (tools/roblox-run.py): nothing is saved, and a frame passes, untimed, between runs, so deferred work and Roblox's re-entrancy limit don't carry from one run to the next.
 
@@ -59,3 +69,5 @@ Screens on Roblox ([screens.md](../screens.md)). Roblox runs a script of at most
 Tooling is timed off Roblox ([tooling.md](../tooling.md)). A build or a formatter is a program on the developer's machine, so `tools.py` times each tool's own binary on the same files, in a network namespace of its own (`unshare -n`): the cloud environment adds the Open Cloud key to requests to apis.roblox.com, and none of these tools needs the network. What it checks besides time: a place is read back with Lune and printed one Instance a line, so two builds compare line by line; a formatted file must compile to the same bytecode as before (`luau-compile --text -g0 --dump-constants`, with the register type lines left out), and if only the order differs, the file counts as "lines moved"; a second run must change nothing.
 
 Runtimes, editors and packages are timed off Roblox too ([editors-packages-runtimes.md](../editors-packages-runtimes.md)). Each runtime and server runs with no network; the package managers are the one exception, since installing is fetching. A runtime is timed less its start, which is timed on its own. A language server is driven through stdio by `lsp.py` and started fresh for each of five runs. r-engine is GPL-3.0: it runs as its own program and nothing of it is copied.
+
+Types and checks ([types-and-checks.md](../types-and-checks.md)). The runtime checkers run like the other libraries, off Roblox and on it. Their bundle is 1.5 MB, past Roblox's limit, so `run.sh` sends Roblox only the 487 modules the run off Roblox loaded, without comments (759 KB); every checker's verdicts came out the same in both places. The stand-in's `typeof` now says `Vector3` for its vectors, as Roblox does, since checkers test for that name. class-validator's decorators are plain functions of a class and a field name, so the bench calls them on two class tables, with Flamework's `Reflect` (`@flamework/core` 1.3.2) holding what they record. The solver and generics checks are not timed per library: they run luau-lsp and luau-analyze on files, and the times printed are for all the files at once.

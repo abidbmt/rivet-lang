@@ -11,6 +11,7 @@
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -37,6 +38,7 @@ CHECKS = {
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
+    "limit": ("tests/cases/limit.rivet", "", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""

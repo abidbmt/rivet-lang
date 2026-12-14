@@ -1278,7 +1278,7 @@ remote_release.OnServerEvent:Connect(rivet_thread("remote `release`", function(p
 	if not remote_release_limit(player) then
 		return
 	end
-	if not (type(text) == "string") then
+	if not (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) then
 		return
 	end
 	rivet_heard(player, "release", "s", text)
