@@ -194,6 +194,42 @@ same.size += 1
 print(rare.size)
 ```
 
+A struct's functions go inside it. One whose first value is `self` is a method, called on a struct: `token.worth(2)`. One with no `self` is called on the struct's name: `Token.gold()`.
+
+```rivet
+struct Token {
+    value: int
+    spent: bool = false
+
+    fn worth(self, bonus: int) -> int {
+        if self.spent { 0 } else { self.value + bonus }
+    }
+
+    fn gold() -> Token {
+        Token(value: 10)
+    }
+}
+let token = Token.gold()
+print(token.worth(2))
+```
+
+A struct or enum takes type parameters, as a function does. Where one is made, its types come from its values, or from the type it should have.
+
+```rivet
+struct Signal[T] {
+    listeners: [fn(T)] = []
+
+    fn fire(self, value: T) {
+        for listener in self.listeners {
+            listener(value)
+        }
+    }
+}
+let clicks: Signal[int] = Signal()
+clicks.listeners.push(|n| print(n))
+clicks.fire(2)
+```
+
 ### Lists
 
 `[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings.
@@ -255,11 +291,17 @@ let size = match score {
     10 | 20 | 30 => "round"
     _ => "other"
 }
+enum Outcome[T] {
+    Done(value: T)
+    Failed(error: string)
+}
+let saved = Outcome.Done(5)
+let lost: Outcome[string] = .Failed("busy")
 ```
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -267,6 +309,10 @@ ages["Ana"] = 9
 print(ages["Ana"] ?? 0)
 ages.remove("Ana")
 print(ages.len())
+ages["Bo"] = 4
+for (name, age) in ages {
+    print("{name}: {age}")
+}
 ages.clear()
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
@@ -933,9 +979,6 @@ let one = first[int]([1, 2])
 while let job = jobs.pop() {
     job.run()
 }
-for (name, age) in ages {
-    print("{name}: {age}")
-}
 let size = match score {
     1..9 => "few"
     n is number => "other"
@@ -949,14 +992,17 @@ let size = match score {
 ### Structs, enums and traits
 
 ```rivet
-struct Coin {
-    kind: Kind
+enum Gear {
+    Sword
+    Bow
 
-    fn worth(self, bonus: int) -> int {
-        self.kind.value + bonus
+    fn reach(self) -> int {
+        match self {
+            Sword => 4
+            Bow => 30
+        }
     }
 }
-
 trait Priced {
     fn price(self) -> int
 }
@@ -969,25 +1015,6 @@ fn cheapest[T: Priced](items: [T]) -> T? {
     nil
 }
 type PlayerId = int
-```
-
-A struct or enum takes type parameters as a function does:
-
-```rivet
-struct Signal[T] {
-    listeners: [fn(T)] = []
-
-    fn fire(self, value: T) {
-        for listener in self.listeners {
-            listener(value)
-        }
-    }
-}
-enum Outcome[T] {
-    Done(value: T)
-    Failed(error: string)
-}
-let clicks: Signal[int] = Signal()
 ```
 
 ### Types

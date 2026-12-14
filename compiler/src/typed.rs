@@ -163,6 +163,13 @@ pub struct StructDef {
     /// For an `entity struct`, the side its things live on: `Ty::Entity`
     /// is a handle, and the fields are columns of one table.
     pub entity: Option<Side>,
+    /// A generic struct's type parameters, `T` in `struct Signal[T]`, each a
+    /// `Ty::Param`: its fields' and methods' types name them, and a use,
+    /// `Signal[int]`, puts a type in each one's place.
+    pub params: Vec<TypeId>,
+    /// Its methods, `fn fire(self, value: T)`, by name: each a function
+    /// whose first value is `self`.
+    pub methods: Vec<(String, FnId)>,
 }
 
 impl StructDef {
@@ -200,6 +207,8 @@ pub struct CaseDef {
 pub struct EnumDef {
     pub name: String,
     pub cases: Vec<CaseDef>,
+    /// A generic enum's type parameters, as a struct's.
+    pub params: Vec<TypeId>,
 }
 
 impl EnumDef {
@@ -326,6 +335,9 @@ pub enum TStmt {
     },
     /// `for x in list`.
     Each {
+        /// Over a map, `for (key, value) in m`: the key's name, and `var`
+        /// is the value's.
+        key: Option<LocalId>,
         var: Option<LocalId>,
         list: TExprId,
         body: Block,
@@ -716,13 +728,13 @@ impl Program {
     /// cases included, but not inside another struct.
     fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
-            Ty::Struct(s) => out.push(*s),
+            Ty::Struct(s, _) => out.push(*s),
             Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
                 self.structs_in(*k, out, seen);
                 self.structs_in(*v, out, seen);
             }
-            Ty::OwnEnum(e) if !seen.contains(e) => {
+            Ty::OwnEnum(e, _) if !seen.contains(e) => {
                 seen.push(*e);
                 for c in &self.enums[*e as usize].cases {
                     for (_, t) in &c.fields {

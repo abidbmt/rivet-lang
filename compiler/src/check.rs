@@ -868,8 +868,73 @@ impl<'a> Checker<'a> {
                 let (t, e) = (self.ty(args[0]), self.ty(args[1]));
                 self.result_type(t, e, span)
             }
+            TypeKind::Path(path, args) if path.len() == 1 => {
+                let name = path[0].text.clone();
+                let (params, made) = match self.top.get(&name) {
+                    Some(&Binding::Struct(s))
+                        if self.p.structs[s as usize].tag.is_none()
+                            && self.p.structs[s as usize].children.is_none()
+                            && self.p.structs[s as usize].entity.is_none() =>
+                    {
+                        self.names.uses.push((path[0].span, Sym::Struct(s)));
+                        (
+                            self.p.structs[s as usize].params.len(),
+                            Ty::Struct(s, Vec::new()),
+                        )
+                    }
+                    Some(&Binding::Enum(e)) => {
+                        self.names.uses.push((path[0].span, Sym::Enum(e)));
+                        (
+                            self.p.enums[e as usize].params.len(),
+                            Ty::OwnEnum(e, Vec::new()),
+                        )
+                    }
+                    _ if name == "Set" => {
+                        self.planned(span, "a set, `Set[T]`");
+                        return ERROR;
+                    }
+                    _ if !self.named_type_exists(&name)
+                        && !self.type_params.contains_key(&name) =>
+                    {
+                        return self.named_type(&[name.as_str()], path[0].span);
+                    }
+                    _ => {
+                        let msg = format!("`{name}` takes no types in `[]`");
+                        self.error(span, msg);
+                        return ERROR;
+                    }
+                };
+                let spans: Vec<Span> = args.iter().map(|a| self.tree.ty(*a).span).collect();
+                let args: Vec<TypeId> = args.iter().map(|a| self.ty(*a)).collect();
+                let declared = match made {
+                    Ty::Struct(s, _) => self.p.structs[s as usize].params.clone(),
+                    Ty::OwnEnum(e, _) => self.p.enums[e as usize].params.clone(),
+                    _ => Vec::new(),
+                };
+                for ((&t, &u), &at) in declared.iter().zip(&args).zip(&spans) {
+                    if !self.param_fits(t, u, at) {
+                        return ERROR;
+                    }
+                }
+                if args.len() != params {
+                    let msg = match params {
+                        0 => format!("`{name}` takes no types in `[]`"),
+                        1 => format!("`{name}` takes one type in `[]`"),
+                        n => format!("`{name}` takes {n} types in `[]`"),
+                    };
+                    self.error(span, msg);
+                    return ERROR;
+                }
+                let ty = match made {
+                    Ty::Struct(s, _) => Ty::Struct(s, args),
+                    Ty::OwnEnum(e, _) => Ty::OwnEnum(e, args),
+                    _ => unreachable!(),
+                };
+                self.p.types.add(ty)
+            }
             TypeKind::Path(..) => {
-                self.planned(span, "a generic type");
+                let msg = "only a struct or enum of the game takes types in `[]`";
+                self.error(span, msg);
                 ERROR
             }
             TypeKind::List(t) => {
@@ -896,6 +961,54 @@ impl<'a> Checker<'a> {
                 self.p.types.add(Ty::Fn(ps, r))
             }
         }
+    }
+
+    /// A type inside a generic struct or enum, as one of its uses sees it:
+    /// a field `value: T` of a `Box[int]` is an int.
+    fn of_args(&mut self, owner: TypeId, ty: TypeId) -> TypeId {
+        let map = self.args_of(owner);
+        self.p.types.subst(ty, &map)
+    }
+
+    /// Each type parameter of a generic struct or enum, and the type a use
+    /// of it gives.
+    fn args_of(&self, owner: TypeId) -> HashMap<TypeId, TypeId> {
+        let (params, args) = match self.p.types.get(owner) {
+            Ty::Struct(s, args) => (&self.p.structs[*s as usize].params, args),
+            Ty::OwnEnum(e, args) => (&self.p.enums[*e as usize].params, args),
+            _ => return HashMap::new(),
+        };
+        params.iter().copied().zip(args.iter().copied()).collect()
+    }
+
+    /// Whether a type parameter may stand for a type: never one that may be
+    /// nil, since a list of them would have holes, and never a Result.
+    fn param_fits(&mut self, t: TypeId, u: TypeId, span: Span) -> bool {
+        if self.p.types.is_optional(u) && u != ERROR && u != crate::types::ANY {
+            let msg = format!(
+                "`{}` would be {}, and a type parameter stands for a value that is never nil",
+                self.name_of(t),
+                self.name_of(u)
+            );
+            self.error(span, msg);
+            return false;
+        }
+        if matches!(self.p.types.get(u), Ty::Result(..)) {
+            let msg = format!(
+                "`{}` would be {}, and a type parameter can't stand for a Result",
+                self.name_of(t),
+                self.name_of(u)
+            );
+            self.error(span, msg);
+            return false;
+        }
+        true
+    }
+
+    /// The message for a generic struct or enum named without its types.
+    fn takes_types(&self, name: &str, n: usize) -> String {
+        let ts = ["int", "string", "bool", "number"][..n.min(4)].join(", ");
+        format!("`{name}` is given its types where it is named: `{name}[{ts}]`")
     }
 
     /// Whether a name already names a type: Rivet's own, a struct or enum of
@@ -947,10 +1060,21 @@ impl<'a> Checker<'a> {
                             (Some(_), _, _) => self.p.types.add(Ty::Tag(*s)),
                             (_, Some(_), _) => self.p.types.add(Ty::Kids(*s)),
                             (_, _, Some(_)) => self.p.types.add(Ty::Entity(*s)),
-                            _ => self.p.types.add(Ty::Struct(*s)),
+                            _ if !def.params.is_empty() => {
+                                let msg = self.takes_types(name, def.params.len());
+                                self.error(span, msg);
+                                ERROR
+                            }
+                            _ => self.p.types.add(Ty::Struct(*s, Vec::new())),
                         };
                     }
-                    Some(Binding::Enum(e)) => return self.p.types.add(Ty::OwnEnum(*e)),
+                    Some(Binding::Enum(e)) if !self.p.enums[*e as usize].params.is_empty() => {
+                        let n = self.p.enums[*e as usize].params.len();
+                        let msg = self.takes_types(name, n);
+                        self.error(span, msg);
+                        return ERROR;
+                    }
+                    Some(Binding::Enum(e)) => return self.p.types.add(Ty::OwnEnum(*e, Vec::new())),
                     _ => {}
                 }
                 if let Some(c) = api.class(name) {
@@ -1048,7 +1172,9 @@ impl<'a> Checker<'a> {
                             ["client", "entity"] => (false, false, Some(Side::Client)),
                             _ => continue,
                         };
-                    if !generics.is_empty() || (!supers.is_empty() && !tagged) {
+                    if (!generics.is_empty() && (saved || tagged || entity.is_some()))
+                        || (!supers.is_empty() && !tagged)
+                    {
                         continue;
                     }
                     let tag = tagged.then(|| self.tag_base(name, supers));
@@ -1059,6 +1185,7 @@ impl<'a> Checker<'a> {
                     if !self.game_name(name, "struct") {
                         continue;
                     }
+                    let params = self.type_params_of(generics);
                     let sid = self.p.structs.len() as StructId;
                     self.p.structs.push(StructDef {
                         name: name.text.clone(),
@@ -1069,6 +1196,8 @@ impl<'a> Checker<'a> {
                         children: None,
                         was: Vec::new(),
                         entity,
+                        params,
+                        methods: Vec::new(),
                     });
                     if let Some(base) = tag {
                         self.p.types.tag_bases.insert(sid, base);
@@ -1082,7 +1211,7 @@ impl<'a> Checker<'a> {
                     name,
                     generics,
                     members,
-                } if mods.is_empty() && generics.is_empty() => {
+                } if mods.is_empty() => {
                     if self.top.contains_key(&name.text) {
                         self.error(name.span, format!("`{}` is already declared", name.text));
                         continue;
@@ -1090,10 +1219,12 @@ impl<'a> Checker<'a> {
                     if !self.game_name(name, "enum") {
                         continue;
                     }
+                    let params = self.type_params_of(generics);
                     let eid = self.p.enums.len() as EnumId;
                     self.p.enums.push(EnumDef {
                         name: name.text.clone(),
                         cases: Vec::new(),
+                        params,
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
@@ -1141,6 +1272,7 @@ impl<'a> Checker<'a> {
         self.imports(Stage::Types);
         for (eid, members, m) in enums {
             self.enter(m);
+            self.type_params = self.named_params(&self.p.enums[eid as usize].params.clone());
             let mut cases: Vec<CaseDef> = Vec::new();
             for m in members {
                 match m {
@@ -1172,11 +1304,15 @@ impl<'a> Checker<'a> {
                 }
             }
             self.p.enums[eid as usize].cases = cases;
+            self.type_params.clear();
         }
         let mut saved = Vec::new();
         let mut renamed = Vec::new();
+        let mut methods = Vec::new();
         for (sid, members, span, m) in structs {
             self.enter(m);
+            let module = m;
+            self.type_params = self.named_params(&self.p.structs[sid as usize].params.clone());
             let mut fields = Vec::new();
             let mut was = Vec::new();
             for m in members {
@@ -1206,9 +1342,10 @@ impl<'a> Checker<'a> {
                         }
                         was.push(old.map(|(n, _)| n));
                     }
-                    tree::Member::Method(m) => self.planned(m.f.name.span, "a method"),
+                    tree::Member::Method(f) => methods.push((sid, f, module)),
                 }
             }
+            self.type_params.clear();
             for (i, old) in was.iter().enumerate() {
                 let Some(old) = old else { continue };
                 if fields.iter().any(|(n, _, _)| n == old)
@@ -1251,6 +1388,10 @@ impl<'a> Checker<'a> {
         for (sid, kids, m) in kid_types {
             self.enter(m);
             self.kid_fields(sid, kids);
+        }
+        for (sid, f, m) in methods {
+            self.enter(m);
+            self.method_signature(sid, f);
         }
         for (sid, spans, span) in saved {
             let fields = self.p.structs[sid as usize].fields.clone();
@@ -1322,6 +1463,8 @@ impl<'a> Checker<'a> {
             children: Some(class),
             was: Vec::new(),
             entity: None,
+            params: Vec::new(),
+            methods: Vec::new(),
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
@@ -1448,7 +1591,7 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        let ty = self.p.types.add(Ty::Struct(sid));
+        let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
         let fresh = self.p.add(TExprKind::NewStruct(sid, given), ty, span);
         self.p.structs[sid as usize].fresh = Some(fresh);
     }
@@ -1572,7 +1715,7 @@ impl<'a> Checker<'a> {
                 api().datatypes[*d as usize].name.as_str(),
                 "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
             ),
-            Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             // An Instance, which may be nil: Roblox keeps an InstanceHandle.
             Ty::Optional(t) => self.p.types.class_of(*t).is_some() || self.attributable(*t),
             _ => false,
@@ -1593,7 +1736,7 @@ impl<'a> Checker<'a> {
                     Some((ty, kept.to_string()))
                 }
             }
-            Ty::OwnEnum(e) => {
+            Ty::OwnEnum(e, _) => {
                 if self.p.enums[*e as usize].has_data() {
                     Some((
                         ty,
@@ -1607,7 +1750,7 @@ impl<'a> Checker<'a> {
             Ty::Map(k, v) => {
                 let key_ok = match self.p.types.get(*k) {
                     Ty::Int | Ty::String | Ty::Error => true,
-                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
                     _ => false,
                 };
                 if !key_ok {
@@ -1618,7 +1761,7 @@ impl<'a> Checker<'a> {
                 }
                 self.unsavable(*v, seen)
             }
-            Ty::Struct(s) => {
+            Ty::Struct(s, _) => {
                 if self.p.structs[*s as usize].saved {
                     return Some((
                         ty,
@@ -1678,22 +1821,16 @@ impl<'a> Checker<'a> {
         found
     }
 
-    /// A function's parameters and result, before its body is checked.
-    fn fn_signature_as(
-        &mut self,
-        f: &tree::FnDecl,
-        side: Side,
-        remote: Remote,
-        product: bool,
-    ) -> Option<FnId> {
-        let mut generics = Vec::new();
-        self.type_params.clear();
-        for g in &f.generics {
+    /// The type parameters a function, struct or enum declares, `[T, U]`:
+    /// each a new `Ty::Param`.
+    fn type_params_of(&mut self, generics: &[tree::Generic]) -> Vec<TypeId> {
+        let mut out: Vec<TypeId> = Vec::new();
+        for g in generics {
             if let Some(b) = g.bounds.first() {
                 let s = self.tree.ty(*b).span;
                 self.planned(s, "a bound on a type parameter, `T: Priced`");
             }
-            if self.type_params.contains_key(&g.name.text) {
+            if out.iter().any(|&t| self.p.types.name(t) == g.name.text) {
                 let msg = format!("`{}` is already a type parameter here", g.name.text);
                 self.error(g.name.span, msg);
                 continue;
@@ -1707,9 +1844,127 @@ impl<'a> Checker<'a> {
             }
             let t = self.p.types.param(&g.name.text);
             self.names.defs.push((g.name.span, Sym::TypeParam(t)));
-            self.type_params.insert(g.name.text.clone(), t);
-            generics.push(t);
+            out.push(t);
         }
+        out
+    }
+
+    /// Type parameters by name, as the code inside their owner reads them.
+    fn named_params(&self, params: &[TypeId]) -> HashMap<String, TypeId> {
+        params.iter().map(|&t| (self.p.types.name(t), t)).collect()
+    }
+
+    /// `fn fire(self, value: T)` inside `struct Signal[T]`: a function whose
+    /// first value is the struct, called `signal.fire(1)`. Its body is
+    /// checked where the struct is declared.
+    fn method_signature(&mut self, sid: StructId, m: &tree::Method) {
+        let f = &m.f;
+        let def = &self.p.structs[sid as usize];
+        let (sname, sparams) = (def.name.clone(), def.params.clone());
+        if let Some(a) = m.attrs.first() {
+            self.planned(a.span, "an attribute on a method");
+            return;
+        }
+        if let Some(w) = m.mods.first() {
+            self.planned(w.span, "a word before a method's `fn`");
+            return;
+        }
+        if def.tag.is_some() || def.entity.is_some() {
+            self.planned(f.name.span, "a method of a tag or entity struct");
+            return;
+        }
+        if !f.generics.is_empty() {
+            self.planned(f.name.span, "a generic method");
+            return;
+        }
+        // With no `self`, it is called on the struct's name: `Coin.gold(5)`.
+        let has_self = f.params.first().is_some_and(|p| p.is_self);
+        if def.methods.iter().any(|(n, _)| *n == f.name.text) {
+            let msg = format!("`{}` is already a method of `{sname}`", f.name.text);
+            self.error(f.name.span, msg);
+            return;
+        }
+        if def.fields.iter().any(|(n, _, _)| *n == f.name.text) {
+            let msg = format!("`{}` is already a field of `{sname}`", f.name.text);
+            self.error(f.name.span, msg);
+            return;
+        }
+        self.type_params = self.named_params(&sparams);
+        let me = self.p.types.add(Ty::Struct(sid, sparams.clone()));
+        let mut params = Vec::new();
+        for (i, p) in f.params.iter().enumerate() {
+            if p.is_self && i > 0 {
+                self.error(p.name.span, "`self` is a method's first value");
+                continue;
+            }
+            if p.default.is_some() {
+                self.planned(p.name.span, "a parameter's default value");
+            }
+            let ty = if i == 0 && has_self {
+                if let Some(t) = p.ty {
+                    let at = self.tree.ty(t).span;
+                    self.error(
+                        at,
+                        format!("`self` is the `{sname}` itself: leave out its type"),
+                    );
+                }
+                me
+            } else {
+                match p.ty {
+                    Some(t) => self.ty(t),
+                    None => {
+                        self.error(
+                            p.name.span,
+                            format!("`{}` needs a type: `{}: int`", p.name.text, p.name.text),
+                        );
+                        ERROR
+                    }
+                }
+            };
+            let id = self.p.locals.len() as LocalId;
+            self.p.locals.push(Local {
+                name: p.name.text.clone(),
+                ty,
+                mutable: false,
+                span: p.name.span,
+                side: Side::Both,
+                made: Made::No,
+            });
+            params.push(id);
+        }
+        let ret = f.ret.map_or(UNIT, |r| self.ty(r));
+        self.type_params.clear();
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: format!("{sname}.{}", f.name.text),
+            generics: sparams,
+            params,
+            ret,
+            body: Block::default(),
+            span: f.name.span,
+            side: Side::Both,
+            remote: Remote::No,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            test: None,
+        });
+        self.names.defs.push((f.name.span, Sym::Fn(fid)));
+        self.p.structs[sid as usize]
+            .methods
+            .push((f.name.text.clone(), fid));
+    }
+
+    /// A function's parameters and result, before its body is checked.
+    fn fn_signature_as(
+        &mut self,
+        f: &tree::FnDecl,
+        side: Side,
+        remote: Remote,
+        product: bool,
+    ) -> Option<FnId> {
+        let generics = self.type_params_of(&f.generics);
+        self.type_params = self.named_params(&generics);
         if !generics.is_empty() && remote != Remote::No {
             self.error(
                 f.name.span,
@@ -1927,7 +2182,7 @@ impl<'a> Checker<'a> {
             .p
             .types
             .add(Ty::Class(api().class("Player").unwrap() as u32));
-        let saved = |c: &Self, l: LocalId| matches!(c.p.types.get(c.p.locals[l as usize].ty), Ty::Struct(s) if c.p.structs[*s as usize].saved);
+        let saved = |c: &Self, l: LocalId| matches!(c.p.types.get(c.p.locals[l as usize].ty), Ty::Struct(s, _) if c.p.structs[*s as usize].saved);
         let fits = params.len() == 2
             && self.p.locals[params[0] as usize].ty == player
             && saved(self, params[1]);
@@ -2035,13 +2290,13 @@ impl<'a> Checker<'a> {
             Ty::Map(k, v) => {
                 let key = match self.p.types.get(*k) {
                     Ty::String => true,
-                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
                     _ => false,
                 };
                 key && self.sendable_to_client(*v, seen)
             }
-            Ty::Struct(_) | Ty::OwnEnum(_) if seen.contains(&ty) => false,
-            Ty::Struct(s) => {
+            Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => false,
+            Ty::Struct(s, _) => {
                 seen.push(ty);
                 let ok = self.p.structs[*s as usize]
                     .fields
@@ -2050,7 +2305,7 @@ impl<'a> Checker<'a> {
                 seen.pop();
                 ok
             }
-            Ty::OwnEnum(e) => {
+            Ty::OwnEnum(e, _) => {
                 seen.push(ty);
                 let ok = self.p.enums[*e as usize]
                     .cases
@@ -2072,7 +2327,7 @@ impl<'a> Checker<'a> {
             Ty::Entity(_) => Some(
                 "an entity's handle means nothing on the other side: send what it holds".into(),
             ),
-            Ty::OwnEnum(e) => {
+            Ty::OwnEnum(e, _) => {
                 if seen.contains(&ty) {
                     return Some(other());
                 }
@@ -2089,7 +2344,7 @@ impl<'a> Checker<'a> {
             Ty::Map(k, v) => {
                 let key = match self.p.types.get(*k) {
                     Ty::String => true,
-                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
                     _ => false,
                 };
                 if !key {
@@ -2097,7 +2352,7 @@ impl<'a> Checker<'a> {
                 }
                 self.unsendable_from_client(*v, seen)
             }
-            Ty::Struct(s) => {
+            Ty::Struct(s, _) => {
                 let def = &self.p.structs[*s as usize];
                 if def.saved {
                     return Some(format!(
@@ -2125,7 +2380,7 @@ impl<'a> Checker<'a> {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
             Ty::Data(_) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
-            Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.sendable(*t),
             _ => false,
         }
@@ -2521,10 +2776,8 @@ impl<'a> Checker<'a> {
                 span,
                 out,
             ),
-            DeclKind::Enum { name, generics, .. } => {
-                if !generics.is_empty() {
-                    self.planned(name.span, "a generic enum");
-                } else if !self.at_top() {
+            DeclKind::Enum { name, .. } => {
+                if !self.at_top() {
                     self.planned(name.span, "an enum inside a block");
                 }
             }
@@ -2548,16 +2801,41 @@ impl<'a> Checker<'a> {
                 name,
                 generics,
                 supers,
-                ..
+                members,
             } => {
-                if !generics.is_empty() {
-                    self.planned(name.span, "a generic struct");
+                let special = mods
+                    .iter()
+                    .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "entity"));
+                if !generics.is_empty() && special {
+                    let word = &mods.last().unwrap().text;
+                    self.planned(name.span, &format!("a generic {word} struct"));
                 } else if !supers.is_empty() && !mods.iter().any(|m| m.text == "tag") {
                     self.planned(name.span, "a struct with a base, `struct X: BasePart`");
                 } else if self.scopes.len() > 1
                     && !matches!(self.top.get(&name.text), Some(Binding::Struct(_)))
                 {
                     self.planned(name.span, "a struct inside a block");
+                } else if let Some(&Binding::Struct(sid)) = self.top.get(&name.text) {
+                    // Each method's body, checked where its struct is declared.
+                    for m in members {
+                        let tree::Member::Method(m) = m else {
+                            continue;
+                        };
+                        let found = self.p.structs[sid as usize]
+                            .methods
+                            .iter()
+                            .find(|(_, f)| self.p.fns[*f as usize].span == m.f.name.span)
+                            .map(|&(_, f)| f);
+                        let Some(fid) = found else {
+                            continue;
+                        };
+                        let Some(body) = &m.f.body else {
+                            self.error(m.f.name.span, format!("`{}` needs a body", m.f.name.text));
+                            continue;
+                        };
+                        self.fn_body(fid, body);
+                        out.stmts.push(TStmt::Fn { f: fid, span });
+                    }
                 }
             }
             DeclKind::TypeAlias {
@@ -2802,10 +3080,13 @@ impl<'a> Checker<'a> {
                             return;
                         }
                     },
-                    Ty::Struct(sid) | Ty::Entity(sid) => {
+                    Ty::Struct(sid, _) | Ty::Entity(sid) => {
                         let def = &self.p.structs[sid as usize];
                         match def.fields.iter().find(|(n, _, _)| *n == field.text) {
-                            Some((_, ty, _)) => (Place::Field(o, field.text.clone()), *ty),
+                            Some(&(_, ty, _)) => {
+                                let ty = self.of_args(oty, ty);
+                                (Place::Field(o, field.text.clone()), ty)
+                            }
                             None => {
                                 let near = Self::nearest(
                                     &field.text,
@@ -3554,6 +3835,61 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `for (name, age) in ages`: each key and its value, in no set order,
+    /// over the map as it was when the loop began.
+    #[allow(clippy::too_many_arguments)]
+    fn for_map(
+        &mut self,
+        pat: tree::PatId,
+        map: TExprId,
+        k: TypeId,
+        v: TypeId,
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let p = self.tree.pat(pat);
+        let names = match &p.kind {
+            PatKind::Tuple(ps) if ps.len() == 2 => {
+                let mut names = Vec::new();
+                for &q in ps {
+                    let q = self.tree.pat(q);
+                    match &q.kind {
+                        PatKind::Name(n) => names.push((n.clone(), q.span)),
+                        _ => {
+                            self.planned(q.span, "this pattern after `for`");
+                            return;
+                        }
+                    }
+                }
+                names
+            }
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(p.span, "`for` over a map names each key and its value")
+                        .help("`for (name, age) in ages`, or `(_, age)` for the values alone"),
+                );
+                return;
+            }
+        };
+        self.scopes.push(HashMap::new());
+        let (kn, ks) = &names[0];
+        let key = (kn != "_").then(|| self.new_local(kn, k, false, *ks));
+        let (vn, vs) = &names[1];
+        let var = (vn != "_").then(|| self.new_local(vn, v, false, *vs));
+        self.fns.last_mut().unwrap().loops += 1;
+        let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+        self.fns.last_mut().unwrap().loops -= 1;
+        self.scopes.pop();
+        out.stmts.push(TStmt::Each {
+            key,
+            var,
+            list: map,
+            body,
+            span,
+        });
+    }
+
     fn for_(
         &mut self,
         pat: tree::PatId,
@@ -3588,8 +3924,8 @@ impl<'a> Checker<'a> {
             let item = match self.p.types.get(lty).clone() {
                 Ty::List(t) => t,
                 Ty::Error => ERROR,
-                Ty::Map(..) => {
-                    self.planned(it.span, "`for` over a map");
+                Ty::Map(k, v) => {
+                    self.for_map(pat, list, k, v, body, span, out);
                     return;
                 }
                 _ => {
@@ -3613,6 +3949,7 @@ impl<'a> Checker<'a> {
             self.fns.last_mut().unwrap().loops -= 1;
             self.scopes.pop();
             out.stmts.push(TStmt::Each {
+                key: None,
                 var,
                 list,
                 body,
@@ -3882,8 +4219,18 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            ExprKind::SelfValue => {
+                if let Some(Binding::Local(_)) = self.lookup("self") {
+                    self.name("self", span)
+                } else {
+                    let msg =
+                        "`self` is the struct a method is called on, so it is only inside a method";
+                    self.error(span, msg);
+                    self.err_expr(span)
+                }
+            }
             ExprKind::Call(callee, args) => self.call(*callee, args, hint, span),
-            ExprKind::Field(obj, field) => self.field(*obj, field, span),
+            ExprKind::Field(obj, field) => self.field(*obj, field, hint, span),
             ExprKind::Index(obj, keys) => {
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
@@ -4046,7 +4393,7 @@ impl<'a> Checker<'a> {
         let want = hint.map(|t| self.p.types.strip_optional(t));
         match want.map(|t| self.p.types.get(t).clone()) {
             Some(Ty::Enum(e)) => self.enum_item(e as usize, name, want.unwrap(), span),
-            Some(Ty::OwnEnum(e)) => self.new_case(e, name, None, span),
+            Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, None, want, span),
             Some(Ty::Error) => self.err_expr(span),
             _ => {
                 self.error(
@@ -4069,6 +4416,7 @@ impl<'a> Checker<'a> {
         e: EnumId,
         name: &tree::Name,
         args: Option<&[Arg]>,
+        hint: Option<TypeId>,
         span: Span,
     ) -> TExprId {
         self.member(name.span, Recv::OwnEnum(e));
@@ -4091,7 +4439,15 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         };
         let case = &def.cases[ci];
-        let ty = self.p.types.add(Ty::OwnEnum(e));
+        // A generic enum's types come from where the case is made, or from
+        // its values: `let o: Outcome[int] = .Waiting`, `Outcome.Done(5)`.
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        if let Some(h) = hint
+            && let Ty::OwnEnum(he, hargs) = self.p.types.get(self.p.types.strip_optional(h)).clone()
+            && he == e
+        {
+            found.extend(def.params.iter().copied().zip(hargs));
+        }
         let shape = || {
             let names: Vec<&str> = case
                 .fields
@@ -4113,6 +4469,12 @@ impl<'a> Checker<'a> {
                 self.error(span, msg);
                 return self.err_expr(span);
             }
+            if hint == Some(ERROR) {
+                return self.err_expr(span);
+            }
+            let Some(ty) = self.enum_of(e, &found, span) else {
+                return self.err_expr(span);
+            };
             return self
                 .p
                 .add(TExprKind::NewCase(e, ci as u32, Vec::new()), ty, span);
@@ -4140,6 +4502,7 @@ impl<'a> Checker<'a> {
             self.error(span, msg);
         }
         let mut values = Vec::new();
+        let (mut told, mut later) = (hint == Some(ERROR), Vec::new());
         for (i, a) in args.iter().enumerate() {
             if let Some(n) = &a.name {
                 self.member(n.span, Recv::CaseValue(e, ci as u32));
@@ -4159,10 +4522,69 @@ impl<'a> Checker<'a> {
                 self.diags
                     .push(Diagnostic::new(n.span, msg).help(format!("`{}`", shape())));
             }
-            values.push(self.expr_to(a.value, want));
+            let known = self.p.types.subst(want, &found);
+            if !self.p.types.has_param(known) {
+                values.push(self.expr_to(a.value, known));
+                continue;
+            }
+            let closure = matches!(self.tree.expr(a.value).kind, ExprKind::Closure { .. });
+            let v = self.expr(a.value, closure.then_some(known));
+            let have = self.p.expr(v).ty;
+            if have == ERROR {
+                told = true;
+            } else if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
+                let msg = format!(
+                    "`{}` is {} from an earlier value, and this is {}",
+                    self.name_of(t),
+                    self.name_of(before),
+                    self.name_of(now)
+                );
+                self.error(self.p.expr(v).span, msg);
+                told = true;
+            }
+            later.push((v, want));
+            values.push(v);
+        }
+        if told {
+            return self.err_expr(span);
+        }
+        let Some(ty) = self.enum_of(e, &found, span) else {
+            return self.err_expr(span);
+        };
+        for (v, want) in later {
+            let want = self.p.types.subst(want, &found);
+            self.expect(v, want);
         }
         self.p
             .add(TExprKind::NewCase(e, ci as u32, values), ty, span)
+    }
+
+    /// The type of a case of enum `e`, once each of its type parameters is
+    /// known; an error names the first that isn't.
+    fn enum_of(
+        &mut self,
+        e: EnumId,
+        found: &HashMap<TypeId, TypeId>,
+        span: Span,
+    ) -> Option<TypeId> {
+        let def = &self.p.enums[e as usize];
+        let (params, name) = (def.params.clone(), def.name.clone());
+        let mut args = Vec::new();
+        for t in params {
+            match found.get(&t).copied() {
+                Some(u) if self.param_fits(t, u, span) => args.push(u),
+                Some(_) => return None,
+                None => {
+                    let msg = format!("`{name}` can't tell what `{}` is here", self.name_of(t));
+                    let ts = vec!["int"; self.p.enums[e as usize].params.len()].join(", ");
+                    self.diags.push(Diagnostic::new(span, msg).help(format!(
+                        "put it where its type is known: `let x: {name}[{ts}] = ...`"
+                    )));
+                    return None;
+                }
+            }
+        }
+        Some(self.p.types.add(Ty::OwnEnum(e, args)))
     }
 
     fn enum_item(&mut self, e: usize, item: &tree::Name, ty: TypeId, span: Span) -> TExprId {
@@ -4435,7 +4857,13 @@ impl<'a> Checker<'a> {
         self.diags.push(d);
     }
 
-    fn field(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> TExprId {
+    fn field(
+        &mut self,
+        obj: ExprId,
+        field: &tree::Name,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
         let api = api();
         self.saw(obj);
         if let ExprKind::Name(n) = &self.tree.expr(obj).kind {
@@ -4443,7 +4871,7 @@ impl<'a> Checker<'a> {
                 self.member(field.span, Recv::Struct(sid));
             }
             match self.lookup(n) {
-                Some(Binding::Enum(e)) => return self.new_case(e, field, None, span),
+                Some(Binding::Enum(e)) => return self.new_case(e, field, None, hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     let added = match field.text.as_str() {
                         "added" => true,
@@ -4466,7 +4894,7 @@ impl<'a> Checker<'a> {
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if field.text == "mine" {
-                        let ty = self.p.types.add(Ty::Struct(sid));
+                        let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
                         return self.p.add(TExprKind::SavedMine(sid), ty, span);
                     }
                     if field.text == "loaded" {
@@ -4474,7 +4902,7 @@ impl<'a> Checker<'a> {
                             .p
                             .types
                             .add(Ty::Class(api.class("Player").unwrap() as u32));
-                        let me = self.p.types.add(Ty::Struct(sid));
+                        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                         let ty = self.p.types.add(Ty::Signal(vec![player, me]));
                         return self.p.add(TExprKind::SavedLoaded(sid), ty, span);
                     }
@@ -4664,11 +5092,11 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Struct(s) | Ty::Entity(s) => {
+            Ty::Struct(s, _) | Ty::Entity(s) => {
                 let def = &self.p.structs[s as usize];
                 match def.fields.iter().find(|(n, _, _)| *n == field.text) {
-                    Some((_, ty, _)) => {
-                        let ty = *ty;
+                    Some(&(_, ty, _)) => {
+                        let ty = self.of_args(oty, ty);
                         self.p
                             .add(TExprKind::Field(o, field.text.clone()), ty, span)
                     }
@@ -4927,7 +5355,7 @@ impl<'a> Checker<'a> {
                                 .help("`==` compares Results that hold numbers, strings, bools, Vector3s or cases that hold no values"),
                         );
                     }
-                } else if let Ty::OwnEnum(e) = t.get(t.strip_optional(aty)).clone()
+                } else if let Ty::OwnEnum(e, _) = t.get(t.strip_optional(aty)).clone()
                     && self.p.enums[e as usize].has_data()
                 {
                     // A case that holds no values is one value, so `==` tests
@@ -5070,7 +5498,7 @@ impl<'a> Checker<'a> {
         if let ExprKind::Case(name) = &c.kind {
             let want = hint.map(|t| self.p.types.strip_optional(t));
             return match want.map(|t| self.p.types.get(t).clone()) {
-                Some(Ty::OwnEnum(e)) => self.new_case(e, name, Some(args), span),
+                Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, Some(args), want, span),
                 Some(Ty::Error) => self.err_expr(span),
                 _ => {
                     self.error(
@@ -5103,7 +5531,7 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
             match self.lookup(n) {
-                Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), span),
+                Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     return self.tag_call(sid, method, args, span);
                 }
@@ -5127,9 +5555,15 @@ impl<'a> Checker<'a> {
                         .types
                         .add(Ty::Class(api.class("Player").unwrap() as u32));
                     let p = self.expr_to(args[0].value, player);
-                    let me = self.p.types.add(Ty::Struct(sid));
+                    let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                     let ty = self.p.types.optional(me);
                     return self.p.add(TExprKind::SavedOf(sid, p), ty, span);
+                }
+                Some(Binding::Struct(sid))
+                    if self.p.structs[sid as usize].tag.is_none()
+                        && self.p.structs[sid as usize].children.is_none() =>
+                {
+                    return self.struct_fn(sid, callee, method, args, hint, span);
                 }
                 Some(Binding::Fn(f))
                     if self.p.fns[f as usize].remote == Remote::Client
@@ -5208,7 +5642,7 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Name(name) => {
                 if let Some(Binding::Struct(s)) = self.lookup(name) {
-                    return self.new_struct(s, args, span);
+                    return self.new_struct(s, args, hint, span);
                 }
             }
             ExprKind::OptField(obj, method) => {
@@ -5240,7 +5674,7 @@ impl<'a> Checker<'a> {
                             {
                                 return self.fields_table(&path, d, args, span);
                             }
-                            return self.field(*obj, method, span);
+                            return self.field(*obj, method, None, span);
                         }
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
@@ -5301,26 +5735,7 @@ impl<'a> Checker<'a> {
         let f = self.expr(callee, None);
         let fty = self.p.expr(f).ty;
         match self.p.types.get(fty).clone() {
-            Ty::Fn(params, ret) => {
-                if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-                    self.planned(a.span, "a named value in a call to a Rivet function");
-                }
-                if args.len() != params.len() {
-                    let msg = format!(
-                        "this takes {} value{}, and is given {}",
-                        params.len(),
-                        if params.len() == 1 { "" } else { "s" },
-                        args.len()
-                    );
-                    self.error(span, msg);
-                }
-                let args = args
-                    .iter()
-                    .zip(params.iter().chain(std::iter::repeat(&ERROR)))
-                    .map(|(a, &t)| self.expr_to(a.value, t))
-                    .collect();
-                self.p.add(TExprKind::Call(f, args), ret, span)
-            }
+            Ty::Fn(params, ret) => self.call_value(f, &params, ret, args, "this", span),
             Ty::Error => self.err_expr(span),
             _ => {
                 let msg = format!("this is {}, which cannot be called", self.name_of(fty));
@@ -5329,6 +5744,190 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
         }
+    }
+
+    /// A call of a function value: a local, or a field that holds one.
+    fn call_value(
+        &mut self,
+        f: TExprId,
+        params: &[TypeId],
+        ret: TypeId,
+        args: &[Arg],
+        what: &str,
+        span: Span,
+    ) -> TExprId {
+        if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
+            self.planned(a.span, "a named value in a call to a Rivet function");
+        }
+        if args.len() != params.len() {
+            let msg = format!(
+                "{what} takes {} value{}, and is given {}",
+                params.len(),
+                if params.len() == 1 { "" } else { "s" },
+                args.len()
+            );
+            self.error(span, msg);
+        }
+        let args = args
+            .iter()
+            .zip(params.iter().chain(std::iter::repeat(&ERROR)))
+            .map(|(a, &t)| self.expr_to(a.value, t))
+            .collect();
+        self.p.add(TExprKind::Call(f, args), ret, span)
+    }
+
+    /// `signal.fire(1)`: a method of a struct, with the struct's types put
+    /// in, or a field that holds a function, called.
+    fn struct_method(
+        &mut self,
+        o: TExprId,
+        sid: StructId,
+        name: &tree::Name,
+        args: &[Arg],
+        span: Span,
+    ) -> TExprId {
+        let oty = self.p.expr(o).ty;
+        let def = &self.p.structs[sid as usize];
+        if let Some(&(_, fid)) = def.methods.iter().find(|(n, _)| *n == name.text) {
+            self.names.uses.push((name.span, Sym::Fn(fid)));
+            let func = &self.p.fns[fid as usize];
+            if !func
+                .params
+                .first()
+                .is_some_and(|&l| self.p.locals[l as usize].name == "self")
+            {
+                let msg = format!(
+                    "`{}` has no `self`, so it is called on the struct's name: `{}.{}(...)`",
+                    name.text, def.name, name.text
+                );
+                self.error(name.span, msg);
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                return self.err_expr(span);
+            }
+            let fret = func.ret;
+            let fparams: Vec<TypeId> = func
+                .params
+                .iter()
+                .map(|&l| self.p.locals[l as usize].ty)
+                .collect();
+            let params: Vec<TypeId> = fparams.iter().map(|&t| self.of_args(oty, t)).collect();
+            let ret = self.of_args(oty, fret);
+            let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
+            let fe = self.p.add(TExprKind::Fn(fid), fty, name.span);
+            let what = format!("`{}`", name.text);
+            let call = self.call_value(fe, &params[1..], ret, args, &what, span);
+            // The struct goes first.
+            if let TExprKind::Call(_, given) = &mut self.p.exprs[call as usize].kind {
+                given.insert(0, o);
+            }
+            return call;
+        }
+        if let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) {
+            let fty = self.of_args(oty, fty);
+            if let Ty::Fn(params, ret) = self.p.types.get(fty).clone() {
+                let fe = self
+                    .p
+                    .add(TExprKind::Field(o, name.text.clone()), fty, name.span);
+                let what = format!("`{}`", name.text);
+                return self.call_value(fe, &params, ret, args, &what, span);
+            }
+            let msg = format!("`{}` is a field, not a method", name.text);
+            self.error(name.span, msg);
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return self.err_expr(span);
+        }
+        let def = &self.p.structs[sid as usize];
+        let near = Self::nearest(
+            &name.text,
+            def.methods
+                .iter()
+                .map(|(n, _)| n.as_str())
+                .chain(def.fields.iter().map(|(n, _, _)| n.as_str())),
+        );
+        let mut d = Diagnostic::new(
+            name.span,
+            format!("`{}` has no method `{}`", def.name, name.text),
+        );
+        if let Some(near) = near {
+            d = d.help(format!("did you mean `{near}`?"));
+        }
+        self.diags.push(d);
+        for a in args {
+            self.expr(a.value, None);
+        }
+        self.err_expr(span)
+    }
+
+    /// `Coin.gold(5)`: a function inside a struct with no `self`, called on
+    /// the struct's name.
+    fn struct_fn(
+        &mut self,
+        sid: StructId,
+        callee: ExprId,
+        name: &tree::Name,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        let def = &self.p.structs[sid as usize];
+        let sname = def.name.clone();
+        let found = def
+            .methods
+            .iter()
+            .find(|(n, _)| *n == name.text)
+            .map(|&(_, f)| f);
+        let Some(fid) = found else {
+            let near = Self::nearest(&name.text, def.methods.iter().map(|(n, _)| n.as_str()));
+            let mut d = Diagnostic::new(
+                name.span,
+                format!("`{sname}` has no function `{}`", name.text),
+            );
+            if let Some(near) = near {
+                d = d.help(format!("did you mean `{near}`?"));
+            }
+            self.diags.push(d);
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return self.err_expr(span);
+        };
+        self.names.uses.push((name.span, Sym::Fn(fid)));
+        let func = &self.p.fns[fid as usize];
+        if func
+            .params
+            .first()
+            .is_some_and(|&l| self.p.locals[l as usize].name == "self")
+        {
+            let lower = sname.to_lowercase();
+            let msg = format!(
+                "`{}` is called on a {sname}: `{lower}.{}(...)`",
+                name.text, name.text
+            );
+            self.error(name.span, msg);
+            for a in args {
+                self.expr(a.value, None);
+            }
+            return self.err_expr(span);
+        }
+        if !func.generics.is_empty() {
+            return self.generic_call(fid, callee, args, hint, span);
+        }
+        let (ret, params): (TypeId, Vec<TypeId>) = (
+            func.ret,
+            func.params
+                .iter()
+                .map(|&l| self.p.locals[l as usize].ty)
+                .collect(),
+        );
+        let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
+        let cspan = self.tree.expr(callee).span;
+        let fe = self.p.add(TExprKind::Fn(fid), fty, cspan);
+        let what = format!("`{sname}.{}`", name.text);
+        self.call_value(fe, &params, ret, args, &what, span)
     }
 
     /// Whether a `math` function gives a whole number here: `math.round`
@@ -5435,25 +6034,7 @@ impl<'a> Checker<'a> {
                         "give a value whose type says, or put the call where its type is known: `let x: [int] = ...`",
                     ));
                 }
-                Some(u) if self.p.types.is_optional(u) && u != ERROR && u != crate::types::ANY => {
-                    ok = false;
-                    let msg = format!(
-                        "`{}` would be {}, and a type parameter stands for a value that is never nil",
-                        self.name_of(t),
-                        self.name_of(u)
-                    );
-                    self.error(span, msg);
-                }
-                Some(u) if matches!(self.p.types.get(u), Ty::Result(..)) => {
-                    ok = false;
-                    let msg = format!(
-                        "`{}` would be {}, and a type parameter can't stand for a Result",
-                        self.name_of(t),
-                        self.name_of(u)
-                    );
-                    self.error(span, msg);
-                }
-                Some(_) => {}
+                Some(u) => ok &= self.param_fits(t, u, span),
             }
         }
         let mut out = Vec::new();
@@ -5716,7 +6297,7 @@ impl<'a> Checker<'a> {
         match self.p.types.get(ty) {
             Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Nil => true,
-            Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.shown(*t),
             Ty::Data(d) => api().datatypes[*d as usize].name == "Vector3",
             _ => false,
@@ -6051,6 +6632,7 @@ impl<'a> Checker<'a> {
                 self.error(name.span, format!("a map has no method `{}`", name.text));
                 self.err_expr(span)
             }
+            Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
             Ty::Optional(_) => {
                 let msg = format!(
                     "this may be nil ({}), so it has no `{}` yet",
@@ -6133,7 +6715,13 @@ impl<'a> Checker<'a> {
     }
 
     /// `Kind(value: 1, size: 2.5)`.
-    fn new_struct(&mut self, s: StructId, args: &[Arg], span: Span) -> TExprId {
+    fn new_struct(
+        &mut self,
+        s: StructId,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
         let def = self.p.structs[s as usize].clone();
         if def.entity.is_some() {
             let n = &def.name;
@@ -6147,7 +6735,20 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let mut given: Vec<(String, TExprId)> = Vec::new();
-        let me = self.p.types.add(Ty::Struct(s));
+        // A generic struct's types come from where it is made, or from its
+        // values: `let e: Event[int] = Event()`, `Box(value: 5)`.
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        if let Some(h) = hint
+            && let Ty::Struct(hs, hargs) = self.p.types.get(h).clone()
+            && hs == s
+        {
+            found.extend(def.params.iter().copied().zip(hargs));
+        }
+        // Nothing more is said when the type it should have, or a value, is
+        // already an error.
+        let mut told = hint == Some(ERROR);
+        let mut later = Vec::new();
+        let me = self.p.types.add(Ty::Struct(s, def.params.clone()));
         for a in args {
             if let Some(name) = &a.name {
                 self.member(name.span, Recv::Ty(me));
@@ -6172,8 +6773,59 @@ impl<'a> Checker<'a> {
             if given.iter().any(|(n, _)| *n == name.text) {
                 self.error(name.span, format!("`{}` is given twice", name.text));
             }
-            let v = self.expr_to(a.value, *ty);
+            let want = *ty;
+            let known = self.p.types.subst(want, &found);
+            let v = if self.p.types.has_param(known) {
+                let closure = matches!(self.tree.expr(a.value).kind, ExprKind::Closure { .. });
+                let v = self.expr(a.value, closure.then_some(known));
+                let have = self.p.expr(v).ty;
+                if have == ERROR {
+                    told = true;
+                } else if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
+                    let msg = format!(
+                        "`{}` is {} from an earlier value, and this is {}",
+                        self.name_of(t),
+                        self.name_of(before),
+                        self.name_of(now)
+                    );
+                    self.error(self.p.expr(v).span, msg);
+                    told = true;
+                }
+                later.push((v, want));
+                v
+            } else {
+                self.expr_to(a.value, known)
+            };
             given.push((name.text.clone(), v));
+        }
+        let mut targs = Vec::new();
+        for &t in &def.params {
+            match found.get(&t).copied() {
+                _ if told => targs.push(ERROR),
+                Some(u) => {
+                    if !self.param_fits(t, u, span) {
+                        told = true;
+                    }
+                    targs.push(u);
+                }
+                None => {
+                    told = true;
+                    let n = &def.name;
+                    let msg = format!("`{n}` can't tell what `{}` is here", self.name_of(t));
+                    let ts = vec!["int"; def.params.len()].join(", ");
+                    self.diags.push(Diagnostic::new(span, msg).help(format!(
+                        "put it where its type is known: `let x: {n}[{ts}] = {n}(...)`"
+                    )));
+                    targs.push(ERROR);
+                }
+            }
+        }
+        if !told {
+            // A value that told a type, against its field's type now known.
+            for (v, want) in later {
+                let want = self.p.types.subst(want, &found);
+                self.expect(v, want);
+            }
         }
         let missing: Vec<&str> = def
             .fields
@@ -6202,7 +6854,11 @@ impl<'a> Checker<'a> {
                 given.push((n.clone(), *d));
             }
         }
-        let ty = self.p.types.add(Ty::Struct(s));
+        let ty = if told {
+            ERROR
+        } else {
+            self.p.types.add(Ty::Struct(s, targs))
+        };
         self.p.add(TExprKind::NewStruct(s, given), ty, span)
     }
     // ---- Lists ----
@@ -6341,7 +6997,7 @@ impl<'a> Checker<'a> {
         let kind = self.p.types.get(sty).clone();
         let ok = matches!(
             kind,
-            Ty::OwnEnum(_)
+            Ty::OwnEnum(..)
                 | Ty::Enum(_)
                 | Ty::Int
                 | Ty::Number
@@ -6399,7 +7055,7 @@ impl<'a> Checker<'a> {
         }
         if !any && ok {
             match kind {
-                Ty::OwnEnum(e) => {
+                Ty::OwnEnum(e, _) => {
                     let def = &self.p.enums[e as usize];
                     let missing: Vec<String> = def
                         .cases
@@ -6504,7 +7160,7 @@ impl<'a> Checker<'a> {
         match &pat.kind {
             PatKind::Name(n) if n == "_" => Pattern::Any,
             PatKind::Name(n) => match kind {
-                Ty::OwnEnum(e) => match self.case_index(e, n, span) {
+                Ty::OwnEnum(e, _) => match self.case_index(e, n, span) {
                     Some(c) => {
                         let count = self.p.enums[e as usize].cases[c as usize].fields.len();
                         Pattern::Case(c, vec![None; count])
@@ -6526,7 +7182,7 @@ impl<'a> Checker<'a> {
                 }
             },
             PatKind::Case { path, args } => {
-                let Ty::OwnEnum(e) = kind else {
+                let Ty::OwnEnum(e, _) = kind else {
                     if kind != Ty::Error {
                         let msg = format!(
                             "this is a case of an enum, and the value is {}",
@@ -6576,6 +7232,7 @@ impl<'a> Checker<'a> {
                 for (i, &a) in args.iter().enumerate() {
                     let ap = self.tree.pat(a);
                     let ty = fields.get(i).map_or(ERROR, |(_, t)| *t);
+                    let ty = self.of_args(sty, ty);
                     match &ap.kind {
                         PatKind::Name(n) if n == "_" => binds.push(None),
                         PatKind::Name(n) => {
@@ -6913,7 +7570,7 @@ impl<'a> Checker<'a> {
         let was = self.pinned.insert(obj, read);
         let then = match args {
             Some(args) => self.method(obj, field, args, span),
-            None => self.field(obj, field, span),
+            None => self.field(obj, field, None, span),
         };
         match was {
             Some(w) => self.pinned.insert(obj, w),
@@ -7090,7 +7747,7 @@ impl<'a> Checker<'a> {
                 | Ty::Bool
                 | Ty::Data(_)
                 | Ty::Enum(_)
-                | Ty::OwnEnum(_)
+                | Ty::OwnEnum(..)
         );
         plain && self.pure(v)
     }

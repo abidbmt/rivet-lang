@@ -290,6 +290,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         };
         let [
             TStmt::Each {
+                key: None,
                 var: Some(v),
                 body: row,
                 ..
@@ -331,7 +332,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         else {
             continue;
         };
-        let Ty::Struct(s) = p.types.get(p.locals[*v as usize].ty) else {
+        let Ty::Struct(s, _) = p.types.get(p.locals[*v as usize].ty) else {
             continue;
         };
         let pure = |x: TExprId| {
@@ -531,7 +532,7 @@ impl Made_<'_> {
                 // thread runs.
                 TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } => {}
                 TStmt::Each { list, .. } => {
-                    let k = ShowKey::List(self.p.expr(*list).ty);
+                    let k = each_key(self.p, *list);
                     if self.mk.contains(&k) && !self.through_item(*list) {
                         t.keys.insert(k);
                     }
@@ -717,7 +718,7 @@ fn merge(a: &mut Touch, b: &Touch) -> bool {
 fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
     fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<StructId>, out: &mut BTreeSet<ShowKey>) {
         match p.types.get(ty) {
-            Ty::Struct(s) => {
+            Ty::Struct(s, _) => {
                 if seen.contains(s) {
                     return;
                 }
@@ -743,7 +744,7 @@ fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
     let mut out = BTreeSet::new();
     let ty = p
         .types
-        .find(&Ty::Struct(s))
+        .find(&Ty::Struct(s, Vec::new()))
         .expect("a mirrored struct's type is made where `.mine` is read");
     ty_keys(p, ty, &mut Vec::new(), &mut out);
     out
@@ -780,7 +781,7 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
             return (local.mutable && local.made == Made::No).then_some(ShowKey::Local(*l));
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
+            Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => return None,
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
@@ -826,6 +827,15 @@ fn reads_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
     }
 }
 
+/// What a `for` reads as it goes: a list's items, or a map's entries.
+fn each_key(p: &Program, list: TExprId) -> ShowKey {
+    let ty = p.expr(list).ty;
+    match p.types.get(ty) {
+        Ty::Map(..) => ShowKey::Map(ty),
+        _ => ShowKey::List(ty),
+    }
+}
+
 fn reads_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
     let mut t = Touch::default();
     for s in &b.stmts {
@@ -833,7 +843,7 @@ fn reads_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
             reads_expr(p, mk, e, &mut t);
         }
         if let TStmt::Each { list, .. } = s {
-            let k = ShowKey::List(p.expr(*list).ty);
+            let k = each_key(p, *list);
             if mk.contains(&k) {
                 t.keys.insert(k);
             }
@@ -906,7 +916,7 @@ fn place_keys(
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
+                Ty::Struct(s, _) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
                 _ => None,
             };
             (with_chain(p, own, *o), Some(*o))
@@ -1177,7 +1187,7 @@ fn each_write(p: &Program, b: &Block, f: &mut dyn FnMut(TExprId, Span)) {
 /// first along `e`'s chain of fields and items whose type is one.
 fn saved_root(p: &Program, mut e: TExprId, pick: impl Fn(StructId) -> bool) -> Option<StructId> {
     loop {
-        if let Ty::Struct(s) = p.types.get(p.expr(e).ty)
+        if let Ty::Struct(s, _) = p.types.get(p.expr(e).ty)
             && pick(*s)
         {
             return Some(*s);
@@ -1299,7 +1309,7 @@ impl Mark<'_> {
                 let root = target.and_then(|t| {
                     let mut e = t;
                     loop {
-                        if let Ty::Struct(r) = p.types.get(p.expr(e).ty)
+                        if let Ty::Struct(r, _) = p.types.get(p.expr(e).ty)
                             && r == s
                         {
                             return Some(e);
