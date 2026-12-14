@@ -545,6 +545,18 @@ fn write_with(
     if used.iter().any(|&e| whole_call(program, e)) {
         w.lines(crate::runtime::WHOLE);
     }
+    if used
+        .iter()
+        .any(|&e| matches!(program.expr(e).kind, TExprKind::ListRemove(..)))
+    {
+        w.lines(crate::runtime::LIST_REMOVE);
+    }
+    if used
+        .iter()
+        .any(|&e| matches!(program.expr(e).kind, TExprKind::MapLen(_)))
+    {
+        w.lines(crate::runtime::MAP_LEN);
+    }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
             || matches!(program.expr(e).kind, TExprKind::TryCall(_))
@@ -2065,6 +2077,7 @@ impl Writer<'_> {
                     | TExprKind::Push(..)
                     | TExprKind::Clear(_)
                     | TExprKind::Retain(..)
+                    | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
                     | TExprKind::FireAll(..)
                     | TExprKind::SetAttr(..)
@@ -4005,6 +4018,7 @@ impl Writer<'_> {
             | TExprKind::TagRemove(..)
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
+            | TExprKind::ListRemove(..)
             | TExprKind::Play(..) => {
                 let v = self.value(e);
                 self.line(&v.text);
@@ -5038,6 +5052,18 @@ impl Writer<'_> {
             | TExprKind::Retain(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::ListRemove(l, i) => {
+                let vs = self.values(&[*l, *i]);
+                Val::atom(format!("rivet_list_remove({}, {})", vs[0].text, vs[1].text))
+            }
+            TExprKind::Join(l, sep) => {
+                let vs = self.values(&[*l, *sep]);
+                Val::atom(format!("table.concat({}, {})", vs[0].text, vs[1].text))
+            }
+            TExprKind::MapLen(m) => {
+                let v = self.value(*m);
+                Val::atom(format!("rivet_map_len({})", v.text))
             }
             TExprKind::NewList(items) => {
                 let vs = self.values(items);

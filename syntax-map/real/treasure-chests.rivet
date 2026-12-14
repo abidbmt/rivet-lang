@@ -77,13 +77,13 @@ client fn register(root: TreasureChest, assets: Assets, scripts: Scripts) {
     let animator = model.AnimationController.Animator
     let locked_animation = Animation(Name: "chestLocked", AnimationId: "rbxassetid://3916391981", Parent: model)
 
-    let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+    let open_track = animator.LoadAnimation(model.chestOpen)
     open_track.Looped = false
     open_track.Priority = .Action
-    let locked_track = animator.LoadAnimation(locked_animation) ?? return
+    let locked_track = animator.LoadAnimation(locked_animation)
     locked_track.Looped = false
     locked_track.Priority = .Action
-    let loop_track = animator.LoadAnimation(model.chestOpenLoop) ?? return
+    let loop_track = animator.LoadAnimation(model.chestOpenLoop)
     loop_track.Looped = true
     loop_track.Priority = .Core
 

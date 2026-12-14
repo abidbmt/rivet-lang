@@ -1,0 +1,15 @@
+Bo
+Ana, Cy, Di
+Ana and Cy
+2
+[]
+2
+3
+2
+0
+8
+lists-more.rivet:24: no place 5 in a list of 2
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_list_remove
+lists-more.rivet:24

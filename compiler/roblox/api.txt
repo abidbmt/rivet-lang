@@ -209,7 +209,7 @@ class Animator Instance creatable
   fn ApplyJointVelocities(motors: any) -> ()
   fn GetPlayingAnimationTracks() -> any
   fn GetTrackByAnimationId(animationId: any) -> AnimationTrack?
-  fn LoadAnimation(animation: Animation) -> AnimationTrack?
+  fn LoadAnimation(animation: Animation) -> AnimationTrack
   fn RegisterEvaluationParallelCallback(callback: any) -> ()
   fn StepAnimations(deltaTime: number) -> ()
   prop EvaluationThrottled: bool readonly
@@ -2726,7 +2726,7 @@ class Instance Object
   event StyledPropertiesChanged()
   fn AddTag(tag: string) -> ()
   fn ClearAllChildren() -> ()
-  fn Clone() -> Instance?
+  fn Clone() -> Self?
   fn Destroy() -> ()
   fn FindFirstAncestor(name: string) -> Instance?
   fn FindFirstAncestorOfClass(className: string) -> Instance?
@@ -3219,7 +3219,7 @@ class NumberValue ValueBase creatable
   prop Value: number
 class Object -
   event Changed(property: string)
-  fn GetPropertyChangedSignal(property: string) -> RBXScriptSignal
+  fn GetPropertyChangedSignal(property: string) -> event()
   fn IsA(className: string) -> bool
   prop ClassName: string readonly
 class ObjectValue ValueBase creatable
@@ -10271,7 +10271,7 @@ datatype RBXScriptSignal
   method Wait() -> any
 datatype Random
   new new(seed: number = default) -> Random
-  method NextInteger(min: number, max: number) -> number
+  method NextInteger(min: number, max: number) -> int
   method NextNumber() -> number
   method NextNumber(min: number, max: number) -> number
   method Shuffle(tb: any) -> ()

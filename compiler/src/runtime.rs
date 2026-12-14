@@ -8,6 +8,24 @@ pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: nu
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 
+/// `list.remove(i)`: the value at `i`, taken out with the rest moved down.
+/// Past either end it stops as a read there does, naming the caller's line.
+pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any }, i: number, ...): any
+	if i < 1 or i > #list then
+		error(`no place {i} in a list of {#list}`, 2)
+	end
+	return table.remove(list, i)
+end"#;
+
+/// `map.len()`: a map's keys, counted one by one, since Luau keeps no count.
+pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end"#;
+
 /// An int's `//` or `%` by a value that may be 0: Luau would give an
 /// infinity or NaN, which no int can be.
 pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number

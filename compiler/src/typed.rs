@@ -408,6 +408,13 @@ pub enum TExprKind {
     Clear(TExprId),
     /// `list.retain(keep)`: keeps the values `keep` says yes to, in order.
     Retain(TExprId, TExprId),
+    /// `list.remove(i)`: takes the value at `i` out, moving the rest down,
+    /// and gives it; stops with an error past either end.
+    ListRemove(TExprId, TExprId),
+    /// `list.join(sep)`: a list of strings as one, `sep` between each two.
+    Join(TExprId, TExprId),
+    /// `map.len()`: how many keys a map holds, counted one by one.
+    MapLen(TExprId),
     /// `"text {value} text"`.
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
@@ -676,10 +683,15 @@ impl Program {
             | TExprKind::Remove(a, b)
             | TExprKind::ListIndex(a, b)
             | TExprKind::Push(a, b)
-            | TExprKind::Retain(a, b) => {
+            | TExprKind::Retain(a, b)
+            | TExprKind::ListRemove(a, b)
+            | TExprKind::Join(a, b) => {
                 vec![*a, *b]
             }
-            TExprKind::ListLen(a) | TExprKind::Clear(a) | TExprKind::SavedOf(_, a) => vec![*a],
+            TExprKind::ListLen(a)
+            | TExprKind::MapLen(a)
+            | TExprKind::Clear(a)
+            | TExprKind::SavedOf(_, a) => vec![*a],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
@@ -755,6 +767,7 @@ impl Program {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
+            | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
             | TExprKind::Match { .. }
