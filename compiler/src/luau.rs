@@ -92,6 +92,11 @@ fn belongs(p: &Program, s: &TStmt, side: Side) -> bool {
     }
 }
 
+/// Luau keeps at most 200 locals live in a function, the top of a module
+/// included. Past this many, the top-level names used least go into one
+/// table, `rivet_top`, so a big game still compiles (pain 9).
+const TOP_LOCALS: usize = 180;
+
 /// The module of one side: the server's, or each player's client's.
 pub fn write_side(
     program: &Program,
@@ -99,6 +104,83 @@ pub fn write_side(
     file: &SourceFile,
     header: &str,
     side: Side,
+) -> Luau {
+    let first = write_with(program, storage, file, header, side, &Spill::default());
+    let count = top_locals(&first.text);
+    if count <= TOP_LOCALS {
+        return first;
+    }
+    let spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1);
+    write_with(program, storage, file, header, side, &spill)
+}
+
+/// The number of locals a module declares at its top level.
+fn top_locals(text: &str) -> usize {
+    text.lines()
+        .filter_map(|l| l.strip_prefix("local "))
+        .map(|rest| match rest.strip_prefix("function ") {
+            Some(_) => 1,
+            None => rest.split('=').next().unwrap_or("").split(',').count(),
+        })
+        .sum()
+}
+
+/// The top-level names kept in `rivet_top` rather than in locals.
+#[derive(Default)]
+struct Spill {
+    locals: HashSet<LocalId>,
+    fns: HashSet<FnId>,
+}
+
+impl Spill {
+    /// `n` of this side's top-level `let`s, `var`s and functions, those read
+    /// least first, so the names hot code uses stay locals.
+    fn choose(p: &Program, storage: &Storage, side: Side, n: usize) -> Spill {
+        let mut uses_local = vec![0usize; p.locals.len()];
+        let mut uses_fn = vec![0usize; p.fns.len()];
+        for e in &p.exprs {
+            match e.kind {
+                TExprKind::Local(l) => uses_local[l as usize] += 1,
+                TExprKind::Fn(f) | TExprKind::FireAll(f, _) => uses_fn[f as usize] += 1,
+                _ => {}
+            }
+        }
+        // (uses, order, which): a later name goes first among equals.
+        let mut all: Vec<(usize, usize, Result<LocalId, FnId>)> = Vec::new();
+        for (i, st) in p.body.stmts.iter().enumerate() {
+            if !belongs(p, st, side) {
+                continue;
+            }
+            match st {
+                // A list kept one list per field names its columns after itself.
+                TStmt::Let { local, .. } if !storage.columns.contains_key(local) => {
+                    all.push((uses_local[*local as usize], usize::MAX - i, Ok(*local)))
+                }
+                TStmt::Fn { f, .. } if p.fns[*f as usize].remote == Remote::No => {
+                    all.push((uses_fn[*f as usize], usize::MAX - i, Err(*f)))
+                }
+                _ => {}
+            }
+        }
+        all.sort();
+        let mut spill = Spill::default();
+        for (_, _, which) in all.into_iter().take(n) {
+            match which {
+                Ok(l) => spill.locals.insert(l),
+                Err(f) => spill.fns.insert(f),
+            };
+        }
+        spill
+    }
+}
+
+fn write_with(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    side: Side,
+    spill: &Spill,
 ) -> Luau {
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
@@ -167,21 +249,50 @@ pub fn write_side(
         "rivet_mine",
         "rivet_dirty",
         "rivet_send",
+        "rivet_same",
+        "rivet_rows",
+        "rivet_row",
+        "rivet_copy",
         "rivet_sending",
         "rivet_changed",
     ] {
         reserved.insert(n.to_string());
     }
+    // Two files may each have a function of the same name: the later is
+    // renamed, since the Luau is one module.
+    let mut fn_taken = reserved.clone();
     let fn_names: Vec<String> = program
         .fns
         .iter()
-        .map(|f| free_name(&f.name, &reserved, &HashSet::new()))
+        .map(|f| {
+            let n = free_name(&f.name, &fn_taken, &HashSet::new());
+            fn_taken.insert(n.clone());
+            n
+        })
         .collect();
     // A local never takes a function's name: the functions are named at the
     // top, and a local of the same name would hide one.
     let mut for_locals = reserved.clone();
     for_locals.extend(fn_names.iter().cloned());
-    let names = local_names(program, &for_locals);
+    let mut names = local_names(program, &for_locals);
+    let mut fn_names = fn_names;
+    if !spill.locals.is_empty() || !spill.fns.is_empty() {
+        reserved.insert("rivet_top".to_string());
+        for (i, l) in program.locals.iter().enumerate() {
+            if let Made::Copy(src) = l.made
+                && spill.locals.contains(&src)
+            {
+                // A loop's copy of a name now in the table keeps the plain name.
+                names[i] = names[src as usize].clone();
+            }
+        }
+        for &l in &spill.locals {
+            names[l as usize] = format!("rivet_top.{}", names[l as usize]);
+        }
+        for &f in &spill.fns {
+            fn_names[f as usize] = format!("rivet_top.{}", fn_names[f as usize]);
+        }
+    }
     // A loop over a list kept one list per field names each column it uses
     // `<list>_<field>`, a name no Rivet name or other column takes.
     let mut taken: HashSet<String> = for_locals.clone();
@@ -218,7 +329,7 @@ pub fn write_side(
         early: HashSet::new(),
         file,
         text: String::new(),
-        map: LineMap::new(&file.name),
+        map: LineMap::for_file(file),
         indent: 0,
         temps: 0,
         at: 0,
@@ -229,11 +340,17 @@ pub fn write_side(
         storage,
         cols,
         followed: HashSet::new(),
+        row_each: false,
+        spilled: spill.locals.clone(),
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
     w.line("--!optimize 2");
     w.line(header);
+    if !spill.locals.is_empty() || !spill.fns.is_empty() {
+        // Luau keeps 200 locals at most: the names used least live here.
+        w.line("local rivet_top = {}");
+    }
     let mut used = Vec::new();
     for s in &body.stmts {
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
@@ -252,8 +369,15 @@ pub fn write_side(
     // client reads as `.mine`.
     let mut followed: HashSet<u32> = HashSet::new();
     let mut mirrored: Vec<StructId> = Vec::new();
+    let mut keyed_rows = false;
     for &e in &used {
         match &program.expr(e).kind {
+            TExprKind::Remake {
+                shows, keyed: true, ..
+            } if !shows.is_empty() => {
+                keyed_rows = true;
+                followed.extend(shows.iter().copied())
+            }
             TExprKind::Follow(shows, _) | TExprKind::Remake { shows, .. } => {
                 followed.extend(shows.iter().copied())
             }
@@ -273,8 +397,17 @@ pub fn write_side(
     if uses_until(program, &body) || !followed.is_empty() {
         w.lines(crate::runtime::UNTIL);
     }
+    let mine_sent = side == Side::Server
+        && !program.mine_shows.is_empty()
+        && program.structs.iter().any(|s| s.saved);
+    if keyed_rows || mine_sent {
+        w.lines(crate::runtime::SAME);
+    }
     if !followed.is_empty() {
         w.lines(crate::runtime::FOLLOW);
+        if keyed_rows {
+            w.lines(crate::runtime::ROWS);
+        }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
         // One set for each thing followed, by its index in the program.
@@ -374,7 +507,9 @@ pub fn write_side(
         .stmts
         .iter()
         .filter_map(|s| match s {
-            TStmt::Fn { f, .. } if w.early.contains(f) => Some(w.fn_names[*f as usize].clone()),
+            TStmt::Fn { f, .. } if w.early.contains(f) && !spill.fns.contains(f) => {
+                Some(w.fn_names[*f as usize].clone())
+            }
             _ => None,
         })
         .collect();
@@ -569,12 +704,29 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
         .map(|l| l.name.as_str())
         .chain(p.fns.iter().map(|f| f.name.as_str()))
         .collect();
+    // Two files may each have a top-level `let` of the same name: the later
+    // is renamed, since the Luau is one module.
+    let top: HashSet<LocalId> = p
+        .body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Let { local, .. } => Some(*local),
+            _ => None,
+        })
+        .collect();
+    let mut top_taken = reserved.clone();
     let mut names: Vec<String> = p
         .locals
         .iter()
-        .map(|l| {
+        .enumerate()
+        .map(|(i, l)| {
             if l.name == "_" || l.made != Made::No {
                 "_".to_string()
+            } else if top.contains(&(i as LocalId)) {
+                let n = free_name(&l.name, &top_taken, &rivet);
+                top_taken.insert(n.clone());
+                n
             } else {
                 free_name(&l.name, reserved, &rivet)
             }
@@ -714,6 +866,10 @@ struct Writer<'a> {
     /// The sets of what follows a change (`crate::follow`) that this side's
     /// code reads: a change to anything else runs nothing here.
     followed: HashSet<u32>,
+    /// The next `for` written is a keyed remake's: each row in `rivet_row`.
+    row_each: bool,
+    /// Top-level locals kept in `rivet_top`, which are set, not declared.
+    spilled: HashSet<LocalId>,
 }
 
 impl Writer<'_> {
@@ -960,7 +1116,7 @@ impl Writer<'_> {
     }
 
     fn rivet_line(&self, e: TExprId) -> u32 {
-        self.file.line(self.p.expr(e).span.start)
+        self.file.text_line(self.p.expr(e).span.start)
     }
 
     fn temp(&mut self) -> String {
@@ -1653,7 +1809,7 @@ impl Writer<'_> {
     }
 
     fn stmt(&mut self, s: &TStmt, last: bool) {
-        self.at = self.file.line(s.span().start);
+        self.at = self.file.text_line(s.span().start);
         match s {
             TStmt::Let { local, value, .. } => self.let_(*local, *value),
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
@@ -1749,11 +1905,21 @@ impl Writer<'_> {
             TStmt::Each {
                 var, list, body, ..
             } => {
+                let row = std::mem::take(&mut self.row_each);
                 let l = self.value(*list);
                 let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
                 self.line(&format!("for _, {name} in {} do", l.text));
                 self.indent += 1;
-                self.block(body, &Tail::Discard);
+                if row {
+                    // A row kept while its item stays the same.
+                    self.line(&format!("rivet_row({name}, function()"));
+                    self.indent += 1;
+                    self.block(body, &Tail::Discard);
+                    self.indent -= 1;
+                    self.line("end)");
+                } else {
+                    self.block(body, &Tail::Discard);
+                }
                 self.indent -= 1;
                 self.line("end");
             }
@@ -1766,7 +1932,11 @@ impl Writer<'_> {
                     .collect();
                 let head = format!(
                     "{}function {}({})",
-                    if self.early.contains(f) { "" } else { "local " },
+                    if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
+                        ""
+                    } else {
+                        "local "
+                    },
                     self.fn_names[*f as usize],
                     params.join(", ")
                 );
@@ -1944,10 +2114,17 @@ impl Writer<'_> {
                     }
                 })
                 .collect();
-            self.line(&format!("local {name} = {{{}}}", cols.join(", ")));
+            let local_ = if self.spilled.contains(&local) {
+                ""
+            } else {
+                "local "
+            };
+            self.line(&format!("{local_}{name} = {{{}}}", cols.join(", ")));
             return;
         }
-        if self.mentions(value, &name, local) {
+        if self.spilled.contains(&local) {
+            self.bind(&name, value, false);
+        } else if self.mentions(value, &name, local) {
             // The value reads an outer local of the same Luau name, which the
             // new local would hide while its value is worked out.
             let v = self.value(value);
@@ -2124,11 +2301,21 @@ impl Writer<'_> {
                     }
                 }
             }
-            TExprKind::Remake { owner, shows, body } => {
+            TExprKind::Remake {
+                owner,
+                shows,
+                body,
+                keyed,
+            } => {
                 let (owner, body) = (*owner, *body);
                 let TExprKind::Closure { body: b, .. } = &self.p.expr(body).kind else {
                     return;
                 };
+                // Rows kept by item, unless the list is kept one list per
+                // field, whose items are not tables.
+                let rows = *keyed
+                    && matches!(b.stmts.as_slice(), [TStmt::Each { list, var: Some(_), .. }]
+                        if self.columnar(*list).is_none());
                 if shows.is_empty() {
                     // Made once: the lines, in a scope of their own.
                     self.line("do");
@@ -2142,9 +2329,12 @@ impl Writer<'_> {
                         .map(|i| format!("rivet_shows[{}]", i + 1))
                         .collect();
                     let o = self.value(owner);
+                    self.row_each = rows;
                     let f = self.value(body);
+                    self.row_each = false;
                     self.line(&format!(
-                        "rivet_remake({}, {}, {})",
+                        "{}({}, {}, {})",
+                        if rows { "rivet_rows" } else { "rivet_remake" },
                         o.text,
                         f.text,
                         sets.join(", ")

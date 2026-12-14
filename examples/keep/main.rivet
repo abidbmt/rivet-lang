@@ -1,0 +1,75 @@
+use look.{STONE, FROST, RED, GOLD, short}
+use monsters.{GATES, HEART_MAX, heart}
+use round.{run_rounds}
+
+fn heart_color(health: int) -> Color3 {
+    FROST.Lerp(RED, 1 - health / HEART_MAX)
+}
+
+-- The yard, the heart in the middle with its health over it, a spawn beside it, and four gates.
+Part(
+    Name: "Yard",
+    Size: Vector3(180, 2, 180),
+    CFrame: CFrame(Vector3(0, -1, 0)),
+    Color: STONE,
+    Material: .Cobblestone,
+    Anchored: true,
+    Parent: workspace,
+)
+Part(
+    Name: "Heart",
+    Shape: .Ball,
+    Size: Vector3(8, 8, 8),
+    CFrame: CFrame(Vector3(0, 6, 0)),
+    Color: heart_color(heart),
+    Material: .Neon,
+    Transparency: if heart > 0 { 0.1 } else { 0.8 },
+    Anchored: true,
+    Parent: workspace,
+) {
+    PointLight(Color: heart_color(heart), Range: 30, Brightness: 2)
+    BillboardGui(Size: UDim2(0, 220, 0, 50), StudsOffset: Vector3(0, 7, 0), AlwaysOnTop: true) {
+        TextLabel(
+            Text: "{short(heart)} / {HEART_MAX}",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+Part(
+    Name: "Plinth",
+    Size: Vector3(12, 2, 12),
+    CFrame: CFrame(Vector3(0, 1, 0)),
+    Color: STONE,
+    Material: .Marble,
+    Anchored: true,
+    Parent: workspace,
+)
+SpawnLocation(
+    Size: Vector3(8, 1, 8),
+    CFrame: CFrame(Vector3(0, 0.5, 24)),
+    Anchored: true,
+    Parent: workspace,
+)
+for gate in GATES {
+    let side = if gate.X == 0 { Vector3(1, 0, 0) } else { Vector3(0, 0, 1) }
+    for pillar in [gate + side * 12, gate - side * 12] {
+        Part(
+            Name: "Gate",
+            Size: Vector3(4, 16, 4),
+            CFrame: CFrame(pillar + Vector3(0, 8, 0)),
+            Color: Color3.fromRGB(50, 46, 56),
+            Material: .Slate,
+            Anchored: true,
+            Parent: workspace,
+        )
+    }
+}
+
+spawn {
+    await run_rounds()
+}

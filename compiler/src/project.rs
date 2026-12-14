@@ -1,8 +1,10 @@
 //! A Rivet project, and the build folder the compiler writes from it.
 //!
-//! For now a project is a folder holding `main.rivet`, whose top level runs
-//! on the server, and whose `client` parts run on each player's client. Its
-//! name is the folder's name. `rivet build` writes:
+//! A project is a folder of `.rivet` files, `main.rivet` among them. Each
+//! file is a module; `load` puts them in the order they run, each after the
+//! files it uses and `main.rivet` last, and the compiler reads them as one
+//! program. Top levels run on the server, `client` parts on each player's
+//! client. Its name is the folder's name. `rivet build` writes:
 //!
 //! ```text
 //! build/
@@ -61,6 +63,111 @@ pub struct Built {
     pub layout: Layout,
 }
 
+/// A project's files as one source, in the order they run: each file after
+/// the files it `use`s, files no other file orders by name, and `main.rivet`
+/// last. Every `.rivet` file in the folder is part of the game. A file is a
+/// module named by its path: `shared/look.rivet` is `use shared.look.{...}`.
+pub fn load(dir: &Path) -> Result<SourceFile, String> {
+    let mut all = Vec::new();
+    rivet_files(dir, dir, &mut all)?;
+    all.sort();
+    if !all.iter().any(|n| n == "main.rivet") {
+        return Err(format!("{}: no main.rivet", dir.display()));
+    }
+    let mut texts: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for name in &all {
+        let path = dir.join(name);
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        texts.insert(name.clone(), text);
+    }
+    // Depth first, main.rivet last: a file goes in once every file it uses
+    // is in, or is already being read (a circle of `use`s, which `check`
+    // then orders by what runs at the start).
+    let mut order: Vec<String> = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    for name in all.iter().filter(|n| *n != "main.rivet") {
+        visit(name, &texts, &mut order, &mut open)?;
+    }
+    visit("main.rivet", &texts, &mut order, &mut open)?;
+    Ok(SourceFile::join(
+        order
+            .into_iter()
+            .map(|n| {
+                let t = texts.remove(&n).unwrap();
+                (n, t)
+            })
+            .collect(),
+    ))
+}
+
+/// Every `.rivet` file under `at`, by its path from `root` with `/`, leaving
+/// out the build folder.
+fn rivet_files(root: &Path, at: &Path, out: &mut Vec<String>) -> Result<(), String> {
+    for entry in std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n != "build") {
+                rivet_files(root, &path, out)?;
+            }
+        } else if path.extension().is_some_and(|x| x == "rivet") {
+            let rel = path.strip_prefix(root).unwrap();
+            let parts: Vec<String> = rel
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            out.push(parts.join("/"));
+        }
+    }
+    Ok(())
+}
+
+fn visit(
+    name: &str,
+    texts: &std::collections::HashMap<String, String>,
+    order: &mut Vec<String>,
+    open: &mut Vec<String>,
+) -> Result<(), String> {
+    if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
+        return Ok(());
+    }
+    open.push(name.to_string());
+    let text = &texts[name];
+    let file = SourceFile::new(name, text.clone());
+    let tree = crate::syntax::parse(text).map_err(|d| d.render(&file))?;
+    for &id in &tree.top {
+        if let crate::syntax::tree::StmtKind::Decl {
+            decl: crate::syntax::tree::DeclKind::Use { path, .. },
+            ..
+        } = &tree.stmt(id).kind
+        {
+            let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+            let used = format!("{}.rivet", used.join("/"));
+            if !texts.contains_key(&used) {
+                let span = path[0].span.to(path[path.len() - 1].span);
+                return Err(crate::diag::Diagnostic::new(
+                    span,
+                    format!("no file `{used}` in this project"),
+                )
+                .render(&file));
+            }
+            if used == "main.rivet" {
+                let span = path[0].span;
+                return Err(crate::diag::Diagnostic::new(
+                    span,
+                    "main.rivet runs last, after every file, so no file can use it",
+                )
+                .help("move what this file needs from main.rivet into a file of its own")
+                .render(&file));
+            }
+            visit(&used, texts, order, open)?;
+        }
+    }
+    open.pop();
+    order.push(name.to_string());
+    Ok(())
+}
+
 /// Compiles a project into its build folder. On a mistake, the errors as the
 /// `rivet` command prints them.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
@@ -72,24 +179,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         .and_then(|n| n.to_str())
         .unwrap_or("rivet")
         .to_string();
-    let main = dir.join("main.rivet");
-    let mut others = Vec::new();
-    for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
-        let path = entry.map_err(|e| e.to_string())?.path();
-        if path.extension().is_some_and(|x| x == "rivet") && path != main {
-            others.push(path.file_name().unwrap().to_string_lossy().into_owned());
-        }
-    }
-    if !others.is_empty() {
-        others.sort();
-        return Err(format!(
-            "{}: a project has one file, main.rivet, until Rivet has modules; found also {}",
-            dir.display(),
-            others.join(", ")
-        ));
-    }
-    let text = std::fs::read_to_string(&main).map_err(|e| format!("{}: {e}", main.display()))?;
-    let file = SourceFile::new("main.rivet", text);
+    let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
     let luau = sides.server;

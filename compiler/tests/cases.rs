@@ -55,6 +55,9 @@ fn cases() -> Vec<PathBuf> {
         let p = entry.unwrap().path();
         if p.extension().is_some_and(|x| x == "rivet") {
             all.push(p);
+        } else if p.join("main.rivet").exists() {
+            // A folder is a project of several files.
+            all.push(p.join("main.rivet"));
         }
     }
     for entry in std::fs::read_dir(repo().join("examples")).unwrap() {
@@ -87,7 +90,12 @@ struct Outcome {
 /// that uses Roblox is not run, but its Luau must compile in Luau's compiler.
 fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
-    let file = SourceFile::new(name, std::fs::read_to_string(path).unwrap());
+    // `main.rivet` is a project: it and the files it uses.
+    let file = if name == "main.rivet" {
+        rivet::project::load(path.parent().unwrap())?
+    } else {
+        SourceFile::new(name, std::fs::read_to_string(path).unwrap())
+    };
     let sides =
         rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
     let luau = sides.server;

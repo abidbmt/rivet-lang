@@ -105,6 +105,23 @@ local function server()
 			end
 		end
 	end
+	-- Every table a client remote named `name` sent to p, merged in order:
+	-- what a client copy holds after hearing them all.
+	function s.merged(name, p)
+		local out = {}
+		for _, r in remotes do
+			if r.Name == name then
+				for _, sent in r.sent do
+					if sent[1] == p and type(sent[2]) == "table" then
+						for k, v in sent[2] do
+							out[k] = v
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
 	-- The last text a client remote named `name` sent to p.
 	function s.last(name, p)
 		for _, r in remotes do

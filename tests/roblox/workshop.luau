@@ -119,8 +119,10 @@ A.fire("strike", p)
 check("a strike now makes two", w.gears >= 77 and w.gears <= 79)
 
 task.wait()
-local sent = A.last("Workshop", p)
-check("its client is sent the workshop", sent ~= nil and sent.hammer == 2 and sent.helpers.Apprentice == 1)
+local sent = A.merged("Workshop", p)
+check("its client is sent the workshop", sent.hammer == 2 and sent.helpers.Apprentice == 1)
+local last = A.last("Workshop", p)
+check("after the first send, only what changed", last ~= nil and last.hammer == nil and last.gears ~= nil)
 check(
 	"the board goes out every third second",
 	wait_for(function()

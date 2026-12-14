@@ -683,3 +683,67 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            error: `Progress` is the server's, sent to this client: a change here would be lost
   why:     a property that changed what it follows would run itself in circles, and one that waited would be set late, out of order with the rest. A block made again runs at any later change, so a `return` or `break` in it has no lines around it to leave. Children made at once mean a screen never shows half-made. Each is found from the code, through the functions called, before the game runs.
   undo:    easy: compiler/src/follow.rs, waits.rs
+
+2026-12-14  A game is a folder of files, and `use file.{names}` brings in what another file marks `pub`
+  before:  error: a project has one file, main.rivet, until Rivet has modules; found also shop.rivet
+  after:   -- hero.rivet
+           pub saved struct Hero {
+               coins: int = 0
+           }
+           pub fn price(power: Power, level: int) -> int { ... }
+           fn helper() -> int { 1 }                 -- only hero.rivet sees it
+           -- screen.rivet
+           use hero.{Hero, Power, price}
+           use shared.look.{GOLD}                   -- shared/look.rivet
+  why:     pains 24 and 15. Game 7 is 900 lines; in one file every name is everyone's, and in Luau a split means `require` paths and a start order written by hand. Each file is a module with names of its own, so two files can each have a private `helper`; `pub` marks what others may use, and `use` names it, so a reader sees where every name comes from. Braces after the path are the planned sample's form, and `use` and `pub` were already reserved by the grammar, so nothing new is spent. A name another file has gets "`price` is in hero.rivet: `use hero.{price}`"; a name it keeps private, "mark it `pub` there". The whole game compiles as one program into one Luau module per side, so the optimizer, `await`, following and the checks see across files, and nothing is `require`d at run time.
+  undo:    medium: compiler/src/project.rs load, check.rs Modules
+
+2026-12-14  A file runs after the files it uses; main.rivet runs last; every file is part of the game
+  before:  -- Luau: require order decides what runs first, by hand; a circle of requires errors at run time (pain 25)
+  after:   -- round.rivet uses monsters.rivet, which uses hero.rivet: hero, then monsters, then round, then main
+           error: `size` is in waves.rivet, which runs after this file, and this line runs as the game starts
+           error: `WAVES` is set when waves.rivet runs, which is after this file
+  why:     pains 24 and 25. The compiler orders the files from their `use`s, depth first, alphabetically where nothing says, `main.rivet` last; nobody writes an order. Functions, structs and enums are known everywhere, so two files can use each other's; only a value, or a top-level line that calls into a file that has not run, is an error, found before the game runs. Every `.rivet` file in the folder is part of the game, so a screen file nothing names still runs: a rule that each must be used would make a game write `use screen.{}` for nothing. `main.rivet` can't be used, since it runs last.
+  undo:    easy
+
+2026-12-14  Structs, enums and remotes have one name in the whole game
+  before:  -- two files each with `struct Entry`: both would be "Entry" to saved data and to RivetRemotes
+  after:   error: `Bag` is already a struct in shop.rivet, and a game names each struct, enum and remote once
+  why:     Roblox and saved data know them by name: a saved struct's data store, a remote's RemoteEvent and the shape of a struct inside a save. Functions and values may repeat between files, renamed in the Luau.
+  undo:    easy, by putting the file's name into those names
+
+2026-12-14  `use shop` alone, with `shop.price` after it, stays planned
+  before:  use shared.coins                         -- planned sample
+  after:   use shared.coins.{coin_value}           -- built; `use shared.coins` says "planned, not built yet"
+  why:     the braces cover game 7, and the qualified form needs a file's name to be a value-like name in every expression and type. It stays a planned sample, so nothing takes its spot.
+  undo:    easy
+
+2026-12-14  Errors and line maps name the file
+  before:  main.rivet:12: no place 3 in a list of 2
+  after:   shop.rivet:39: no place 3 in a list of 2
+  why:     the files are one text inside the compiler, in the order they run; an error and the line map turn a place in it back into the file and its line. A map for several files lists where each starts: {"files":[["look.rivet",0],["main.rivet",12]], ...}.
+  undo:    easy
+
+2026-12-14  A `for x in list` among children keeps each row while its item stays the same
+  before:  -- game 6: every row destroyed and made again on each change to the list
+  after:   for line in board {
+               board_row(line)
+           }
+           -- Luau: rivet_rows(frame, function() for _, line in board do rivet_row(line, function() ... end) end end, rivet_shows[5])
+  why:     left from game 6, and Fusion's and React's keyed lists (research/screens.md) without a key to write: the item itself is the key. The compiler keeps rows only where it can tell they would come out the same: the row reads nothing that changes besides its item, since a property that follows and a handler update themselves. Each row keeps a copy of its item, so a change inside the item makes a new row. Rows read from a list's places (`for i in 1..board.len()`) are still made again. Checked on real Roblox: the board's unchanged row is the same Instance after a send; the changed one is new and the old one is gone.
+  undo:    easy: runtime.rs ROWS; follow.rs Made_
+
+2026-12-14  `.mine` sends only the fields that changed
+  before:  -- every send held every field of the saved struct
+  after:   -- the first send holds every field; after that, only fields whose saved form differs from the last one sent,
+           -- and the names of optional fields now nil under "-nil"; nothing goes when nothing differs
+  why:     left from game 6, and the sheet's "bytes sent". Game 7's hero is sent after every kill; the levels map and the rest stay home. Comparing what would be sent, rather than marking fields where they change, is always right, whatever path a change took. An optional field set to nil now reaches the client, which it never did. Checked on real Roblox: after a kill only coins and kills go.
+  undo:    easy: runtime.rs MIRROR
+
+2026-12-14  Past 180 top-level names, those used least live in one table
+  before:  -- Luau: "Out of local registers" past 200 locals in a function, the top of a module included (pain 9)
+  after:   local rivet_top = {}
+           rivet_top.k98 = 98
+           function rivet_top.f80(x) ... end
+  why:     pain 9. Game 7's server module has 158 top-level locals; a game half as big again would stop compiling, in Studio, far from the Rivet line that tipped it. The writer counts the top-level locals it wrote and, past 180, puts the least-read `let`s, `var`s and functions in `rivet_top`, so names in hot code stay locals. tests/cases/many-names.rivet has 211 at -O0.
+  undo:    easy: luau.rs Spill

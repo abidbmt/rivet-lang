@@ -34,10 +34,10 @@ impl Diagnostic {
     /// ```
     pub fn render(&self, file: &SourceFile) -> String {
         let (line, col) = file.line_col(self.span.start);
-        let text = file.line_text(line);
+        let text = file.line_text_at(self.span.start);
         let width = {
-            let end_line = file.line(self.span.end.max(self.span.start));
-            let chars = if end_line == line {
+            let end_line = file.text_line(self.span.end.max(self.span.start));
+            let chars = if end_line == file.text_line(self.span.start) {
                 let (_, end_col) = file.line_col(self.span.end);
                 end_col.saturating_sub(col)
             } else {
@@ -48,7 +48,7 @@ impl Diagnostic {
         let gutter = line.to_string().len();
         let mut out = format!(
             "{}:{}:{}: error: {}\n{:>g$} | {}\n{:>g$} | {}{}\n",
-            file.name,
+            file.parts[file.part_at(self.span.start)].name,
             line,
             col,
             self.message,

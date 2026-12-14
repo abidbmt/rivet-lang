@@ -45,7 +45,7 @@ pub struct Sides {
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let program = check::check(&tree)?;
+    let program = check::check(&tree, &file.parts)?;
     let program = optimize::optimize(program, level);
     // Where values live: one list per field, enum values in their struct's
     // fields. `-O0` keeps a table each, so the tests compare the two.

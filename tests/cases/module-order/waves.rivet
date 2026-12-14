@@ -1,0 +1,11 @@
+use enemies.{spawn, count}
+
+pub let WAVES = 5
+
+pub fn start() {
+    spawn(WAVES)
+}
+
+pub fn size(wave: int) -> int {
+    wave * 3
+}

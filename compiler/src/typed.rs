@@ -420,6 +420,9 @@ pub enum TExprKind {
         owner: TExprId,
         shows: Vec<u32>,
         body: TExprId,
+        /// A `for x in list` whose rows depend only on `x`: a row whose item
+        /// is the same as before is kept rather than made again.
+        keyed: bool,
     },
     /// `Progress.mine`: on a client, its player's saved struct, as the server
     /// last sent it; the struct's defaults until then.

@@ -26,6 +26,24 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
 local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
 local function rivet_set(): RivetSet
@@ -122,6 +140,94 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 	run()
 	rivet_join(sets, show)
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, owner)
+end
+local function rivet_copy(v: any, depth: number): any
+	if type(v) ~= "table" then
+		return v
+	elseif depth > 32 then
+		return {}
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = rivet_copy(x, depth + 1)
+	end
+	return out
+end
+local rivet_row: (any, () -> ()) -> () = nil :: any
+local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local rows = {}
+	local function clear(r)
+		for _, stop in r.inner do
+			stop()
+		end
+		for _, child in r.made do
+			child:Destroy()
+		end
+	end
+	local function run()
+		local old, new, taken, known = rows, {}, {}, {}
+		for _, child in owner:GetChildren() do
+			known[child] = true
+		end
+		local function row(item: any, make: () -> ())
+			local at = #new + 1
+			local r = old[at]
+			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+				taken[at] = true
+				table.insert(new, r)
+				return
+			end
+			for i, r in old do
+				if not taken[i] and rivet_same(r.item, item) then
+					taken[i] = true
+					table.insert(new, r)
+					return
+				end
+			end
+			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+			local outer = rivet_scope
+			rivet_scope = r.inner
+			local ok, err = pcall(make)
+			rivet_scope = outer
+			if not ok then
+				error(err, 0)
+			end
+			for _, child in owner:GetChildren() do
+				if not known[child] then
+					known[child] = true
+					table.insert(r.made, child)
+				end
+			end
+			table.insert(new, r)
+		end
+		local outer = rivet_row
+		rivet_row = row
+		local ok, err = pcall(body)
+		rivet_row = outer
+		rows = new
+		for i, r in old do
+			if not taken[i] then
+				clear(r)
+			end
+		end
+		if not ok then
+			error(err, 0)
+		end
+	end
+	local function stop()
+		rivet_leave(sets, run)
+		for _, r in rows do
+			clear(r)
+		end
+		table.clear(rows)
+	end
+	run()
+	rivet_join(sets, run)
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -323,9 +429,13 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			return
 		end
 		local record = mine.record
+		local gone = raw["-nil"]
 		for _, field in fields do
 			local v = raw[field[1]]
-			if v ~= nil then
+			if v == nil and type(gone) == "table" and type(field[2]) == "table" and field[2].maybe
+				and table.find(gone, field[1]) then
+				record[field[1]] = nil
+			elseif v ~= nil then
 				local fits, value = rivet_decode(field[2], v)
 				if fits then
 					record[field[1]] = rivet_merge(field[2], record[field[1]], value)
@@ -422,10 +532,12 @@ do
 				end
 				local function _9()
 					for _, entry in board do
-						row(entry).Parent = frame_
+						rivet_row(entry, function()
+							row(entry).Parent = frame_
+						end)
 					end
 				end
-				rivet_remake(frame_, _9, rivet_shows[5])
+				rivet_rows(frame_, _9, rivet_shows[5])
 				local function _10()
 					if #board == 0 then
 						do

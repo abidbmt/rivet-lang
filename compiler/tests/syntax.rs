@@ -548,8 +548,37 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     let bin = recognizer();
     let mut programs = corpus();
     programs.extend(nesting());
+    // The lists one token away grow with the square of a program's length,
+    // so they are read a batch at a time, never all held at once.
+    const BATCH: usize = 2_000_000; // tokens
+    let mut held = 0;
+    let mut wrong = Vec::new();
+    let mut total = 0;
     let mut lists = Vec::new();
     let mut labels = Vec::new();
+    let mut check = |lists: &mut Vec<Vec<Token>>, labels: &mut Vec<(&Program, usize)>| {
+        let bison = recognize(&bin, lists);
+        for ((p, i), (toks, theirs)) in labels.iter().zip(lists.drain(..).zip(bison)) {
+            let names: Vec<&str> = toks.iter().map(|t| t.tok.grammar_name()).collect();
+            let ours = parse_tokens(toks)
+                .err()
+                .map(|d| (d.span.start / 2) as usize);
+            if ours != theirs {
+                let say = |v: Option<usize>| match v {
+                    None => "accepts".to_string(),
+                    Some(n) => format!("stops at token {n}"),
+                };
+                wrong.push(format!(
+                    "{} (change {i}): the parser {} and bison {}:\n  {}",
+                    p.label,
+                    say(ours),
+                    say(theirs),
+                    names.join(" ")
+                ));
+            }
+        }
+        labels.clear();
+    };
     for p in &programs {
         let Ok(toks) = lex(&p.text) else { continue };
         for (i, mut v) in std::iter::once(toks.clone())
@@ -564,36 +593,24 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
                     end: n + 1,
                 };
             }
+            held += v.len();
             labels.push((p, i));
             lists.push(v);
+            total += 1;
+            if held >= BATCH {
+                check(&mut lists, &mut labels);
+                held = 0;
+            }
         }
     }
-    let bison = recognize(&bin, &lists);
-    let mut wrong = Vec::new();
-    for ((p, i), (toks, theirs)) in labels.iter().zip(lists.into_iter().zip(bison)) {
-        let names: Vec<&str> = toks.iter().map(|t| t.tok.grammar_name()).collect();
-        let ours = parse_tokens(toks)
-            .err()
-            .map(|d| (d.span.start / 2) as usize);
-        if ours != theirs {
-            let say = |v: Option<usize>| match v {
-                None => "accepts".to_string(),
-                Some(n) => format!("stops at token {n}"),
-            };
-            wrong.push(format!(
-                "{} (change {i}): the parser {} and bison {}:\n  {}",
-                p.label,
-                say(ours),
-                say(theirs),
-                names.join(" ")
-            ));
-        }
+    if !lists.is_empty() {
+        check(&mut lists, &mut labels);
     }
     assert!(
         wrong.is_empty(),
         "{} of {} token lists read differently:\n{}",
         wrong.len(),
-        labels.len(),
+        total,
         wrong
             .iter()
             .take(20)

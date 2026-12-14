@@ -29,6 +29,24 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
 local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
 local function rivet_set(): RivetSet
@@ -326,6 +344,9 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 end
 local rivet_sending = false
 local rivet_changed = {}
+-- Each marked record goes to its player: only the fields that differ from
+-- what that player was sent last, and the names of optional fields now nil
+-- under "-nil", a key no field can have. Nothing goes when nothing differs.
 local function rivet_send()
 	rivet_sending = false
 	for saved in rivet_changed do
@@ -333,17 +354,35 @@ local function rivet_send()
 		saved.changed_all = false
 		for player, record in saved.saves do
 			if all or saved.changed[record] then
-				local out = {}
+				local last = saved.sent[record]
+				local first = last == nil
+				if first then
+					last = {}
+					saved.sent[record] = last
+				end
+				local out, any = {}, first
 				for _, field in saved.fields do
-					local v = record[field[1]]
-					if v ~= nil then
+					local name = field[1]
+					local v = record[name]
+					if v == nil then
+						if last[name] ~= nil then
+							last[name] = nil
+							out["-nil"] = out["-nil"] or {}
+							table.insert(out["-nil"], name)
+							any = true
+						end
+					else
 						local fits, value = rivet_encode(field[2], v)
-						if fits then
-							out[field[1]] = value
+						if fits and (first or not rivet_same(last[name], value)) then
+							out[name] = value
+							last[name] = value
+							any = true
 						end
 					end
 				end
-				saved.remote:FireClient(player, out)
+				if any then
+					saved.remote:FireClient(player, out)
+				end
 			end
 		end
 		table.clear(saved.changed)
@@ -373,6 +412,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		fields = fields,
 		mirror = mirror,
 		changed = {},
+		sent = setmetatable({}, { __mode = "k" }),
 		changed_all = false,
 		saves = {},
 		sessions = {},

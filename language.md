@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 6 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 7 are written in these forms.
 
 ### Lines
 
@@ -368,7 +368,7 @@ fn pay(player: Player, amount: int) {
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs and maps keyed by strings or enums.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs and maps keyed by strings or enums.
 
 ```rivet
 var round = 1
@@ -412,6 +412,33 @@ client {
 on Players.PlayerAdded |player| {
     show_names(player, ["Ana", "Bo"])
 }
+```
+
+### Files
+
+A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game.
+
+```rivet
+-- gems.rivet
+pub enum Gem {
+    Ruby
+    Opal
+}
+pub fn gem_price(gem: Gem) -> int {
+    match gem {
+        Ruby => 40
+        Opal => rarity() * 10
+    }
+}
+fn rarity() -> int {
+    3
+}
+pub var gems_sold = 0
+```
+
+```rivet
+use gems.{Gem, gem_price, gems_sold}
+gems_sold += gem_price(.Opal)
 ```
 
 ## Planned
@@ -549,13 +576,12 @@ fn load(player: Player) -> Result[Progress, LoadError] {
 
 ### Modules
 
+`use` alone, with the file's name before each name it uses, and a Luau module:
+
 ```rivet
-use shared.shop.{Item, price_of}
 use shared.coins
 use "@game/ReplicatedStorage/Packages/Trove" as Trove
-pub fn spawn_coin() {
-    place_coin()
-}
+let worth = coins.value_of(.Gold)
 ```
 
 ### Game forms

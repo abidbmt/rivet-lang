@@ -74,18 +74,37 @@ fn language_md_code_compiles() {
         .nth(1)
         .and_then(|rest| rest.split("\n## Planned\n").next())
         .expect("language.md has a Built section before its Planned one");
+    // A block that starts `-- gems.rivet` is that file; the rest is one.
     let mut code = String::new();
+    let mut files: Vec<(String, String)> = Vec::new();
     let mut inside = false;
+    let mut own: Option<usize> = None;
     for line in built.lines() {
         if line.starts_with("```") {
             inside = !inside;
+            own = None;
         } else if inside {
-            code.push_str(line);
-            code.push('\n');
+            let named = line
+                .strip_prefix("-- ")
+                .filter(|n| n.ends_with(".rivet") && !n.contains(' '));
+            if let (Some(name), None) = (named, own)
+                && !files.iter().any(|(n, _)| n == name)
+            {
+                files.push((name.to_string(), String::new()));
+                own = Some(files.len() - 1);
+                continue;
+            }
+            let into = match own {
+                Some(i) => &mut files[i].1,
+                None => &mut code,
+            };
+            into.push_str(line);
+            into.push('\n');
         }
     }
     assert!(!code.is_empty());
-    let file = SourceFile::new("language.md", code);
+    files.push(("language.md".to_string(), code));
+    let file = SourceFile::join(files);
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }

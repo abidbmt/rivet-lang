@@ -1,0 +1,12 @@
+use extra.{from_extra}
+use shop.{Bag, price, missing, secret}
+use shop.{counter}
+use shop
+
+let bag = Bag()
+print(price(1) + helper())
+pub fn shown() { }
+fn f() {
+    pub let x = 1
+    use shop.{Bag}
+}

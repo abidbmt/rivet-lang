@@ -96,6 +96,10 @@ def translate(text, line_map):
         n = int(match.group(1))
         for line in reversed(lines[:n]):
             if line:
+                # A project of several files counts lines through all of them.
+                for name, before in reversed(line_map.get("files", [])):
+                    if before < line:
+                        return f"{name}:{line - before}"
                 return f"{line_map['source']}:{line}"
         return match.group(0)
 
