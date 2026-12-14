@@ -25,7 +25,9 @@ only the modules FILE lists (one `bundle-load N` per line, the record's output) 
 above them; `--only=NAMES` sets the global `__only` before the benchmark, which picks the
 libraries it runs; `--small` takes comments, blank lines and indentation out of everything;
 `--keep-mount=Name` keeps every module of that mount too, for a library that reaches past what it
-loaded off Roblox.
+loaded off Roblox. `__bundle.reset()` forgets every loaded module, for a benchmark that starts a
+library afresh many times. `--values` makes a .txt file a StringValue holding its text, as Rojo
+does, for a library that reads one; a bundle's folder also keeps attributes set on it.
 """
 import json
 import os
@@ -56,6 +58,9 @@ def read(path):
     return text
 
 
+VALUES = False  # --values: a .txt file is a StringValue, as Rojo makes it
+
+
 def load(path, name):
     if os.path.isfile(path):
         return Node(name, "module", read(path), path)
@@ -73,6 +78,10 @@ def load(path, name):
                 node.children.append(child)
         elif module_name(entry) is not None:
             node.children.append(Node(module_name(entry), "module", read(full), full))
+        elif VALUES and entry.endswith(".txt"):
+            value = Node(entry[: -len(".txt")], "value", None, full)
+            value.value = open(full, encoding="utf-8").read()
+            node.children.append(value)
     return node
 
 
@@ -304,11 +313,14 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     out.append("  local n = nodes[rawget(self, '__index_of')]")
     out.append("  if key == 'Name' then return n.name end")
     out.append("  if key == 'Parent' then return n.parent ~= 0 and nodes[n.parent].object or nil end")
-    out.append("  if key == 'ClassName' then return n.module and 'ModuleScript' or 'Folder' end")
+    out.append("  if key == 'ClassName' then return n.module and 'ModuleScript' or n.value and 'StringValue' or 'Folder' end")
+    out.append("  if key == 'Value' and n.value then return n.value end")
+    out.append("  if key == 'GetAttribute' then return function(_, a) return n.attrs and n.attrs[a] end end")
+    out.append("  if key == 'SetAttribute' then return function(_, a, v) n.attrs = n.attrs or {}; n.attrs[a] = v end end")
     out.append("  if key == 'FindFirstChild' or key == 'WaitForChild' then return function(_, name) local c = n.children[name]; return c and nodes[c].object end end")
     out.append("  if key == 'GetChildren' then return function() local t = {}; for _, c in n.order do table.insert(t, nodes[c].object) end; return t end end")
     out.append("  if key == 'GetDescendants' then return function() local t = {}; local function walk(m) for _, c in nodes[m].order do table.insert(t, nodes[c].object); walk(c) end end; walk(n.index); return t end end")
-    out.append("  if key == 'IsA' then return function(_, c) return c == (n.module and 'ModuleScript' or 'Folder') or c == 'Instance' or (n.module and (c == 'LuaSourceContainer' or c == 'ModuleScript')) end end")
+    out.append("  if key == 'IsA' then return function(_, c) return c == (n.module and 'ModuleScript' or n.value and 'StringValue' or 'Folder') or c == 'Instance' or (n.module and (c == 'LuaSourceContainer' or c == 'ModuleScript')) or (n.value and c == 'ValueBase') end end")
     out.append("  if key == 'FindFirstAncestor' then return function(_, name) local p = n.parent; while p ~= 0 do if nodes[p].name == name then return nodes[p].object end; p = nodes[p].parent end; return nil end end")
     out.append("  if key == 'GetFullName' then return function() local s = n.name; local p = n.parent; while p ~= 0 do s = nodes[p].name .. '.' .. s; p = nodes[p].parent end; return s end end")
     out.append("  local c = n.children[key]")
@@ -334,6 +346,8 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         children = ", ".join(f"[{c.name!r}] = {c.index}".replace("'", '"') for c in kids)
         order = ", ".join(str(c.index) for c in kids)
         out.append(f"nodes[{n.index}] = {{ index = {n.index}, name = {n.name!r}, parent = {n.parent}, module = {'true' if n.kind == 'module' else 'false'}, init = {'true' if n.kind == 'module' and n.path and os.path.basename(n.path).startswith('init.') else 'false'}, children = {{ {children} }}, order = {{ {order} }} }}".replace("'", '"'))
+        if n.kind == "value":
+            out.append(f"nodes[{n.index}].value = {json.dumps(n.value)}")
         out.append(f"nodes[{n.index}].object = setmetatable({{ __index_of = {n.index} }}, Node)")
     for i, found in alias_of.items():
         if keep is not None:
@@ -349,6 +363,8 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         out.append(shrink(n.source))
         out.append("end")
     out.append("__bundle.Packages = nodes[1].object")
+    out.append("-- Forgets every loaded module, so the next require runs it again, as a new server would.")
+    out.append("__bundle.reset = function() table.clear(values); table.clear(loading) end")
     out.append("__bundle.require = function(t) return req(1, t) end")
     out.append("end")
     if only is not None:
@@ -376,6 +392,9 @@ def main():
             small = True
         elif flag == "--keep-mount":
             keep_mounts.add(value)
+        elif flag == "--values":
+            global VALUES
+            VALUES = True
         else:
             sys.exit(f"bundle.py: no option {flag}")
     out, bench, *specs = args
