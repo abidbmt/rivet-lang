@@ -7,7 +7,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local Goal_Walking = table.freeze({"Walking"})
 local Goal_Waiting = table.freeze({"Waiting"})
-local function describe(goal)
+local function describe(goal: {any})
 	local _1 = goal[1]
 	if _1 == "Walking" then
 		return "walking"
@@ -21,17 +21,17 @@ local function describe(goal)
 		return `stunned until {ends}`
 	end
 end
-local function pick(n)
+local function pick(n: number)
 	return if n > 2 then {"Hitting", "the gate", n} else {"Stunned", n}
 end
-local grub = {name = "Grub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false}
-local slug = {name = "Slug", goal = "Hitting", goal_1 = "the wall", goal_2 = 3, health = 20}
+local grub: {any} = {name = "Grub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false}
+local slug: {any} = {name = "Slug", goal = "Hitting", goal_1 = "the wall", goal_2 = 3, health = 20}
 grub.goal, grub.goal_1, grub.goal_2 = slug.goal, slug.goal_1, slug.goal_2
 print(describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}))
-local mite = {name = "Mite", goal = grub.goal, goal_1 = grub.goal_1, goal_2 = grub.goal_2, health = 20}
+local mite: {any} = {name = "Mite", goal = grub.goal, goal_1 = grub.goal_1, goal_2 = grub.goal_2, health = 20}
 slug.goal, slug.goal_1, slug.goal_2 = "Waiting", false, false
 print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}) .. ", " .. describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}))
-local later = {"Stunned", 7}
+local later: {any} = {"Stunned", 7}
 mite.goal, mite.goal_1, mite.goal_2 = later[1], later[2], later[3]
 print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}))
 local _2 = pick(5)
@@ -41,21 +41,21 @@ slug.goal, slug.goal_1, slug.goal_2 = "Stunned", 1, false
 slug.goal, slug.goal_1, slug.goal_2 = "Walking", false, false
 print(slug.goal == "Walking")
 print(slug.goal ~= "Waiting")
-local goals = {if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}, if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
+local goals: {any} = {if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}, if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
 table.insert(goals, if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2})
-local named = {["slug"] = if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
+local named: {any} = {["slug"] = if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
 mite.goal, mite.goal_1, mite.goal_2 = "Waiting", false, false
-for _, g in goals do
+for _, g: {any} in goals do
 	print(describe(g))
 end
 print(describe(named["slug"] or Goal_Waiting))
 print((goals[2] or rivet_past_end(goals, 2)) == Goal_Walking)
-local function calm(e)
+local function calm(e: {any})
 	e.goal, e.goal_1, e.goal_2 = "Waiting", false, false
 	return false
 end
 grub.goal, grub.goal_1, grub.goal_2 = "Hitting", "the moat", 2
-local said
+local said: string
 local _3 = if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}
 local _4 = _3[1]
 if _4 == "Hitting" and _3[3] > 5 then
@@ -71,7 +71,7 @@ else
 end
 print(said)
 local enemies = {name = {}, health = {}, goal = {}, goal_1 = {}, goal_2 = {}}
-local made = 0
+local made: number = 0
 local function next_name()
 	made += 1
 	print(`naming {made}`)
@@ -89,7 +89,7 @@ for i = 1, 6 do
 		enemies.goal_2[_7] = false
 	end
 end
-local boss = {name = "Boss", health = 50, goal = "Walking", goal_1 = false, goal_2 = false}
+local boss: {any} = {name = "Boss", health = 50, goal = "Walking", goal_1 = false, goal_2 = false}
 boss.goal, boss.goal_1, boss.goal_2 = "Hitting", "the base", 0
 do
 	local _8 = #enemies.name + 1
@@ -101,24 +101,25 @@ do
 end
 print(#enemies.name)
 do
-	local enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies.name do
-		local e_health = enemies_health[e]
+		local e_health: number = enemies_health[e]
 		if e_health % 2 == 0 then
 			continue
 		end
-		enemies_health[e] = e_health + 1
-		local _9 = pick(enemies_health[e] % 4)
+		local e_health_: number = e_health + 1
+		enemies_health[e] = e_health_
+		local _9 = pick(e_health_ % 4)
 		enemies_goal[e], enemies_goal_1[e], enemies_goal_2[e] = _9[1], _9[2], _9[3]
 	end
 end
-local pairs = 0
+local pairs: number = 0
 do
-	local enemies_health = enemies.health
+	local enemies_health: {any} = enemies.health
 	for a = 1, #enemies.name do
-		local a_health = enemies_health[a]
+		local a_health: number = enemies_health[a]
 		do
-			local enemies_health = enemies.health
+			local enemies_health: {any} = enemies.health
 			for b = 1, #enemies.name do
 				if enemies_health[b] > a_health then
 					pairs += 1
@@ -132,7 +133,7 @@ do
 end
 print(pairs)
 do
-	local enemies_name, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies_name do
 		local _10 = enemies_goal[e]
 		if _10 == "Walking" then
@@ -153,7 +154,7 @@ do
 	end
 end
 do
-	local enemies_name, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	local _11 = 0
 	local _12 = #enemies_name
 	for e = 1, _12 do
@@ -174,9 +175,9 @@ do
 		enemies_goal_2[_13] = nil
 	end
 end
-local line = ""
+local line: string = ""
 do
-	local enemies_name, enemies_health, enemies_goal, enemies_goal_1, enemies_goal_2 = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies_name do
 		line = line .. `{enemies_name[e]}:{enemies_health[e]}:{describe(if enemies_goal[e] == "Walking" then Goal_Walking else if enemies_goal[e] == "Waiting" then Goal_Waiting else {enemies_goal[e], enemies_goal_1[e], enemies_goal_2[e]})} `
 	end
@@ -188,19 +189,19 @@ table.clear(enemies.goal)
 table.clear(enemies.goal_1)
 table.clear(enemies.goal_2)
 print(#enemies.name)
-local crowd = {}
-local kept = {}
-local function add(e)
+local crowd: {any} = {}
+local kept: {any} = {}
+local function add(e: {any})
 	table.insert(crowd, e)
 end
 add({name = "Ant", health = 20, goal = "Walking", goal_1 = false, goal_2 = false})
 add({name = "Bee", health = 3, goal = "Walking", goal_1 = false, goal_2 = false})
-for _, e in crowd do
+for _, e: {any} in crowd do
 	if e.health < 10 then
 		table.insert(kept, e)
 	end
 end
-for _, e in crowd do
+for _, e: {any} in crowd do
 	if e.health > 10 then
 		add({name = "Cub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false})
 	end
@@ -210,8 +211,8 @@ for _, e in crowd do
 end
 ;(kept[1] or rivet_past_end(kept, 1)).health = 99
 print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2)).health} {#kept}`)
-local box = {size = 2, count = 0}
-local function grow(b)
+local box: {any} = {size = 2, count = 0}
+@native local function grow(b: {any})
 	b.size *= 2
 end
 print(box.size * box.size)
@@ -219,21 +220,21 @@ box.size += 1
 print(box.size * box.size)
 grow(box)
 print(box.size + box.size)
-local sizes = {1, 2, 3}
-local function total(b)
-	local t = 0
-	local b_size = b.size
-	local sizes_len = #sizes
-	for _, s in sizes do
+local sizes: {any} = {1, 2, 3}
+@native local function total(b: {any})
+	local t: number = 0
+	local b_size: number = b.size
+	local sizes_len: number = #sizes
+	for _, s: number in sizes do
 		t += s * b_size + sizes_len
 		b.count += 1
 	end
 	return t
 end
 print(total(box))
-local function shrink_all(b)
-	local t = 0
-	for _, s in sizes do
+@native local function shrink_all(b: {any})
+	local t: number = 0
+	for _, s: number in sizes do
 		t = t + b.size
 		grow(b)
 	end

@@ -169,7 +169,7 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 end
 local remote_cast_limit = rivet_limit(4)
 local remote_report_limit = rivet_limit(0.5)
-local function cast(player, ability, at)
+local function cast(player, ability: string, at: vector)
 	print(`{player.Name} casts at {at.X}`)
 end
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ability, at)
@@ -185,7 +185,7 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	rivet_heard(player, "cast", "ev", ability, at)
 	cast(player, ability, at)
 end, true))
-local function report(player, text)
+local function report(player, text: string)
 	print(text)
 end
 remote_report.OnServerEvent:Connect(rivet_thread("remote `report`", function(player, text)
@@ -205,7 +205,7 @@ remote_free.OnServerEvent:Connect(rivet_thread("remote `free`", function(player)
 	rivet_heard(player, "free", "")
 	free(player)
 end, true))
-local function rename(player, name, motto, title)
+local function rename(player, name: string, motto: string?, title: string?)
 	print(name)
 end
 remote_rename.OnServerEvent:Connect(rivet_thread("remote `rename`", function(player, name, motto, title)

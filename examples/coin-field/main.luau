@@ -137,15 +137,15 @@ do
 	_1.Anchored = true
 	_1.Parent = workspace
 end
-local COMMON = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
-local RARE = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
-local function kind_for(roll)
+local COMMON: {any} = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
+local RARE: {any} = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
+local function kind_for(roll: number)
 	return if roll <= 20 then RARE else COMMON
 end
 local function random_spot()
 	return Vector3.new(math.random(-48, 48), 3, math.random(-48, 48))
 end
-local counters = {}
+local counters: {any} = {}
 local function add_counter(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -166,8 +166,8 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:44", function(pl
 	counters[player] = nil
 end, true))
 local function place_coin()
-	local kind = kind_for(math.random(1, 100))
-	local kind_size = kind.size
+	local kind: {any} = kind_for(math.random(1, 100))
+	local kind_size: number = kind.size
 	local coin = Instance.new("Part")
 	coin.Name = "Coin"
 	coin.Shape = Enum.PartType.Cylinder
@@ -178,7 +178,7 @@ local function place_coin()
 	coin.CanCollide = false
 	coin.Position = random_spot()
 	coin.Parent = workspace
-	local taken = false
+	local taken: boolean = false
 	coin.Touched:Connect(rivet_thread("`on` at main.rivet:62", function(hit)
 		if taken then
 			return

@@ -1296,6 +1296,85 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     tests.rs took every global a test reaches for Roblox's; Luau's own libraries are there off Roblox too.
   undo:    easy: tests.rs
 
+2026-12-14  The Luau Rivet writes carries each local's type, so native code takes the fast path
+  before:  local function hurt(body, amount, by)
+           for _, g in goals do
+               local e_health = enemies_health[e]
+  after:   local function hurt(body: {any}, amount: number, by)
+           for _, g: {any} in goals do
+               local e_health: number = enemies_health[e]
+  why:     step 12 and hard limit 2. Luau's native code reads a local's annotation and drops the checks it makes redundant (platform/luau.md, 0.703; Roblox 701: property reads "up to 20x faster when locals are properly type-annotated"). Off Roblox, Luau 0.750: the swarm's move loop takes 0.77 ms native untyped and 0.17 to 0.20 typed; the towers went from 4.13 to 2.44 ms native, ahead of the target's 2.84. Interpreted Luau ignores the types. Rivet writes a type only where it knows it: `number`, `boolean`, `string`, `vector`, a Roblox class by name, `{any}` for a list, map or struct, `T?` for an optional; a function or an unknown Roblox value stays bare. A wrong annotation in Luau only costs speed, never changes a result.
+  undo:    easy: luau.rs luau_type, typed_name
+
+2026-12-14  An optional field in a list of structs holds `false` for nothing, so its column has no holes
+  before:  mobs.burning[_5] = burning                -- nil leaves a hole: the column turns into a hash table
+           local ends = mobs_burning[mob]
+           if ends ~= nil then
+               mobs_burning[mob] = nil
+  after:   mobs.burning[_5] = burning or false
+           local ends: number? = mobs_burning[mob]
+           if ends then
+               mobs_burning[mob] = false
+  why:     step 12. A Luau array with a nil in it moves the rest into its hash part, and every read and write after pays for it: the swarm's `burning` column cost most of its step (10.1 ms to 3.5 interpreted, 8.2 to 1.7 native, off Roblox). Only optionals of a value that is never `false` are stored this way (not `bool?`, not `any?`); `if let`, `== nil` and `~= nil` test against `false` directly, and any other read gives back nil (`col[i] or nil`). A struct alone, or a map, still holds nil: no array to keep.
+  undo:    easy: storage.rs nil_as_false, luau.rs false_column
+
+2026-12-14  `math.floor(a / b)` is written as Luau's `a // b`; `x // y` of two constants is folded
+  before:  local _1 = math.floor((x + 500) / 30) + 1
+  after:   local _1 = (x + 500) // 30 + 1
+  why:     step 12. Luau defines `//` as `floor(a / b)` (VM/src/lnumutils.h `luai_numidiv`, 0.750), so the result is the same bit for bit, without a global read and a call. The towers' cell lookup ran in every inner loop.
+  undo:    easy: luau.rs floor division, optimize.rs FloorDiv
+
+2026-12-14  A field set and read again in the same block is read from a local
+  before:  enemies_health[e] = e_health + 1
+           local _9 = pick(enemies_health[e] % 4)
+  after:   local e_health_: number = e_health + 1
+           enemies_health[e] = e_health_
+           local _9 = pick(e_health_ % 4)
+  why:     step 12. The read was a table read the write had just made. The value goes in a local first, the field takes it, and later reads in the block take the local, until anything in between could change the field (a call, a wait, a write through another name), as the existing sharing of reads already decides. Same at -O0 and -O1 by the case tests.
+  undo:    easy: share.rs forward
+
+2026-12-14  `@native` on functions with a loop, the functions they call in it, and every-frame handlers
+  before:  local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", function(dt: number)
+  after:   @native local function step_dummies(now: number, dt: number)
+           RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", @native function(dt: number)
+  why:     step 12. Roblox runs native code only where it is asked for, on servers, Android and Studio (platform/luau.md, "manually placed `--!native` comments are currently required"). Rivet asks for it where the time goes: a function or closure with a loop of its own, the functions called inside those loops, `on` handlers of Heartbeat, Stepped, RenderStepped, PreSimulation, PostSimulation, PreAnimation or PreRender, and `after` and `spawn` bodies with a loop. Not the whole script (`--!native`): code that runs once would spend the native budget for nothing (platform/luau.md, 0.602: past the limits a function runs as bytecode). Luau execution tasks through Open Cloud run no native code (`--!native` changed nothing there, 1.08 against 1.06 ms, 2026-12-14), so native is measured off Roblox.
+  undo:    easy: luau.rs native_fns, native_head
+
+2026-12-14  Vector3 methods that give the same result on Roblox are written as `vector` calls
+  before:  if vector.magnitude(offset) <= 8 and vector.normalize(offset):Dot(front) > 0.3 then
+  after:   if vector.magnitude(offset) <= 8 and vector.dot(vector.normalize(offset), front) > 0.3 then
+  why:     step 12. `vector.dot` and its kin are fast calls; `:Dot` goes through Roblox's method lookup. Checked on Roblox 0.750.0.7502040 (bench/vector-twins, 2026-12-14) over 78,400 pairs of vectors with zeros, negatives, infinities and NaN: Abs, Ceil, Floor, Sign, Cross and Dot give the same bits as `vector.abs`, `ceil`, `floor`, `sign`, `cross` and `dot`, in 18 to 20 ns against 29 to 38. Angle, Lerp, Max and Min differ on some pairs (Angle by rounding, Lerp at 1 with an infinity, Max and Min with NaN), so they stay methods.
+  undo:    easy: luau.rs VECTOR_TWINS
+
+2026-12-14  A child found by its name: a `type` names what an Instance holds
+  before:  let models = assets.FindFirstChild("chests") ?? return
+           let template = models.FindFirstChild(root.model) as? Model ?? models.FindFirstChild("defaultChest") as? Model ?? return
+           let controller = await model.WaitForChild("AnimationController", 10) ?? return
+           let animator = controller.FindFirstChildOfClass("Animator") as? Animator ?? return
+           let open_animation = await model.WaitForChild("chestOpen", 10) as? Animation ?? return
+           if let glow = model.FindFirstChild("Glow") as? BasePart { ... }
+  after:   type ChestModel = Model {
+               AnimationController: AnimationController { Animator: Animator }
+               chestOpen: Animation, chestOpenLoop: Animation
+               Glow: BasePart? { ParticleEmitter: ParticleEmitter? }
+           }
+           type Assets = Folder { chests: Folder { defaultChest: ChestModel } }
+           let template = assets.chests.FindFirstChild(root.model) as? ChestModel ?? assets.chests.defaultChest
+           let animator = model.AnimationController.Animator
+           let open_track = animator.LoadAnimation(model.chestOpen) ?? return
+           if let glow = model.Glow { ... }
+  why:     pains 19 and 26, and Rivet's longest common form (research/forms: a child by name is 34.7 per 1,000 game lines). One check, `as?`, for the whole tree, then reads with no string, no class and no `?? return`; a misspelt child is a compile error with "did you mean". Read beside every library in the collection that types an Instance's children: Validark's validate-tree, promise-tree and promise-character (a tree table checked at run time, the promise ones waiting for it), t's `t.children` (the same, refusing two children of one name), Flamework's guards from `Model & { Glow: BasePart }` and flamework-instance-parser, @rbxts/atomic-binding, the .d.ts files roblox-ts games write for their place (zombie-strike, Blackout, eatventure: `interface ReplicatedStorage { Assets: Folder & {...} }`), and luau-lsp's sourcemaps from Rojo, Argon, Azul and rbxsync, which type children from the place itself. Loom only finds a child by class and Alloy has none; strict-instances types classes, not children. Rivet takes the declared tree that t, Flamework and the .d.ts files share, since it types what a place can't: a parameter, a clone, a character, a model picked by an attribute's string (the chest is one), and it needs no place downloaded to build. The declaration is a `type` with a block of children, the same braces as a struct's fields, so it reads as what it is: a class and what it holds. A child named like a member of its class (`Name`) is an error, since `x.Name` must mean one thing. The first child of a name is taken, as `FindFirstChild` takes it. Tried on the same code: treasure-chests.rivet 4,811 characters to 4,616, 22 child names in strings to 6, one line longer for the 9 lines that declare it; Beacons 596 lines to 592, its `humanoid_of` and `root_of` one `body_of`; Keep and Lobby the same. Checked on real Roblox 2026-12-14: Beacons (tests/roblox/run.py beacons, a match by twenty players) and Keep pass; a model with a child of the wrong class is not a chest, a missing optional child reads nil, and a required child taken away after the check stops with "Full has no Controller" at main.rivet:22.
+           Speed, on real Roblox, 100,000 calls each: finding a player's root through `body_of` costs 0.81 µs against the old helper's 0.44 and hand-written Luau's 0.30-0.34, which checks no class. The rest is `as?` looking at each child's class, which stays, and each read finding the child again. `as?` skips the class it already knows (`player.Character` is a Model), and a required child's read does not look at its class again.
+           Left out: `as?` looks once and does not wait for children to stream in (the original chest code waited up to 10 seconds; `await x.WaitForChild("A", 10) as? T` still does); a type with children over a remote; the children Roblox makes itself, such as a Player's Backpack, which are still found by name; `type X = int` without children.
+  undo:    medium: parser.rs children, check.rs kid_fields, luau.rs kids_table, runtime.rs AS_KIDS, CHILD, CHILD_SURE
+
+2026-12-14  "Did you mean" counts two swapped letters as one slip
+  before:  chest.Glwo   -- error: `Chest` has no child `Glwo`, and Model has no `Glwo`
+  after:   chest.Glwo   -- the same, and: help: did you mean `Glow`?
+  why:     the distance behind every suggestion counted a swap as two changes, too far for a four-letter name. Optimal string alignment counts it once; tag-errors gained a suggestion it lacked.
+  undo:    easy: check.rs edit_distance
+
 2026-12-14  Game 13 is Orchard: players pick fruit, bake pies at the stall, and trade with each other
   before:  -- open pains after game 12, by rank: 28 (12th: testing means opening Studio), 29 (26th: multiplayer bugs are hard to reproduce), 34 (held by the packages thread), 13 (held by the remotes thread)
   after:   examples/orchard: 708 lines in eight files, answering 28 and 29 with tests that run on real Roblox, with players

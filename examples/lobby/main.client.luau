@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 137 233 138 234 139 235 140 236 141 237 142 238 143 240 144 241 145 242 146 243 147 244 148 245 149 246 150 247 151 250 152 251 154 250 155 254 156 255 157 256 158 257 159 258 163 254 164 265 165 266 169 267 173 268 177 269 179 265 180 272 182 273 186 274 193 275 197 276 198 277 202 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 137 235 138 236 139 237 140 238 141 239 142 240 143 242 144 243 145 244 146 245 147 246 148 247 149 248 150 249 151 252 152 253 154 252 155 256 156 257 157 258 158 259 159 260 163 256 164 267 165 268 169 269 173 270 177 271 179 267 180 274 182 275 186 276 193 277 197 278 198 279 202 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -148,20 +148,20 @@ shout_label.TextScaled = true
 shout_label.TextColor3 = Color3.fromRGB(255, 255, 255)
 shout_label.TextStrokeTransparency = 0
 shout_label.Text = ""
-local function status(text)
+local function status(text: string)
 	status_label.Text = text
 end
 remote_status.OnClientEvent:Connect(rivet_thread("remote `status`", status, true))
-local function shout(text)
+local function shout(text: string)
 	shout_label.Text = text
-	task.delay(3, rivet_thread("`after` at main.rivet:256", function()
+	task.delay(3, rivet_thread("`after` at main.rivet:258", function()
 		if shout_label.Text == text then
 			shout_label.Text = ""
 		end
 	end, true))
 end
 remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
-local function knocked(push)
+@native local function knocked(push: vector)
 	local player = Players.LocalPlayer
 	if player == nil then
 		return

@@ -590,8 +590,8 @@ end, {
 local function fruits()
 	return {"Apple", "Pear", "Plum"}
 end
-local function fruit_name(fruit, count)
-	local one
+@native local function fruit_name(fruit: string, count: number)
+	local one: string
 	if fruit == "Apple" then
 		one = "Apple"
 	elseif fruit == "Pear" then
@@ -601,7 +601,7 @@ local function fruit_name(fruit, count)
 	end
 	return if count == 1 then `1 {one}` else `{count} {one}s`
 end
-local function price(fruit)
+@native local function price(fruit: string)
 	if fruit == "Apple" then
 		return 2
 	elseif fruit == "Pear" then
@@ -610,7 +610,7 @@ local function price(fruit)
 		return 5
 	end
 end
-local function needs(fruit)
+@native local function needs(fruit: string)
 	if fruit == "Apple" then
 		return 3
 	elseif fruit == "Pear" then
@@ -619,33 +619,33 @@ local function needs(fruit)
 		return 1
 	end
 end
-local function held(basket, fruit)
+@native local function held(basket: {any}, fruit: string)
 	return basket[fruit] or 0
 end
-local function basket_count(basket)
-	local n = 0
-	for _, fruit in fruits() do
+@native local function basket_count(basket: {any})
+	local n: number = 0
+	for _, fruit: string in fruits() do
 		n = n + held(basket, fruit)
 	end
 	return n
 end
-local function pies_in(basket)
-	local pies = 24
-	for _, fruit in fruits() do
+@native local function pies_in(basket: {any})
+	local pies: number = 24
+	for _, fruit: string in fruits() do
 		pies = math.min(pies, held(basket, fruit) // rivet_nonzero(needs(fruit), "//"))
 	end
 	return pies
 end
-local function title(pies)
+local function title(pies: number)
 	return if pies >= 50 then "Orchard keeper" else if pies >= 20 then "Master baker" else if pies >= 5 then "Baker" else if pies >= 1 then "Picker" else "Newcomer"
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(4, rivet_thread("`after` at grower.rivet:19", function()
 		if notes == this_note then
 			note = ""
@@ -654,12 +654,12 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local PANEL = Color3.fromRGB(34, 30, 26)
-local LIGHT = Color3.fromRGB(240, 232, 214)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(110, 106, 100)
-local OFFER = Color3.fromRGB(120, 200, 140)
-local function fruit_color(fruit)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 26)
+local LIGHT: Color3 = Color3.fromRGB(240, 232, 214)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(110, 106, 100)
+local OFFER: Color3 = Color3.fromRGB(120, 200, 140)
+local function fruit_color(fruit: string)
 	if fruit == "Apple" then
 		return Color3.fromRGB(220, 50, 50)
 	elseif fruit == "Pear" then
@@ -668,31 +668,31 @@ local function fruit_color(fruit)
 		return Color3.fromRGB(120, 60, 160)
 	end
 end
-local offered = ""
-local function show_offer(text)
+local offered: string = ""
+local function show_offer(text: string)
 	offered = text
 	rivet_show(rivet_shows[2])
 end
 remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show_offer, true))
-local function basket_text()
-	local basket = Grower.record.basket
-	local count = basket_count(basket)
+@native local function basket_text()
+	local basket: {any} = Grower.record.basket
+	local count: number = basket_count(basket)
 	if count == 0 then
 		return `Basket empty, room for {24}`
 	end
-	local parts = ""
-	for _, fruit in fruits() do
+	local parts: string = ""
+	for _, fruit: string in fruits() do
 		if held(basket, fruit) > 0 then
 			parts = if parts == "" then fruit_name(fruit, held(basket, fruit)) else `{parts}, {fruit_name(fruit, held(basket, fruit))}`
 		end
 	end
-	local pies = pies_in(basket)
+	local pies: number = pies_in(basket)
 	return if pies > 0 then `Basket {count}/{24}: {parts}, enough for {pies} pies` else `Basket {count}/{24}: {parts}`
 end
-local function asking(fruit)
+local function asking(fruit: string)
 	return held(Grower.record.basket, fruit) * (price(fruit) + 1)
 end
-local function nearest(me)
+@native local function nearest(me)
 	local mine
 	local it_ = me.Character
 	if it_ ~= nil then
@@ -707,7 +707,7 @@ local function nearest(me)
 		return nil
 	end
 	local best = nil
-	local best_distance = 60
+	local best_distance: number = 60
 	for _, other in Players:GetPlayers() do
 		if other == me then
 			continue
@@ -725,7 +725,7 @@ local function nearest(me)
 		if root == nil then
 			continue
 		end
-		local distance = vector.magnitude(root.Position - mine.Position)
+		local distance: number = vector.magnitude(root.Position - mine.Position)
 		if distance < best_distance then
 			best = other
 			best_distance = distance
@@ -733,7 +733,7 @@ local function nearest(me)
 	end
 	return best
 end
-local function offer_button(me, fruit, slot)
+local function offer_button(me, fruit: string, slot: number)
 	local button = Instance.new("TextButton")
 	local function _1()
 		return `Offer {fruit_name(fruit, held(Grower.record.basket, fruit))} for {asking(fruit)}`
@@ -758,7 +758,7 @@ local function offer_button(me, fruit, slot)
 		end
 	end
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:62", function()
-		local count = held(Grower.record.basket, fruit)
+		local count: number = held(Grower.record.basket, fruit)
 		if count == 0 then
 			return
 		end
@@ -975,7 +975,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:170", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:170", function(input, typing: boolean)
 			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end

@@ -478,7 +478,7 @@ end, {
 	{"released", "int", nil},
 	{"lit", "int", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
-local function hue_name(hue)
+local function hue_name(hue: string)
 	if hue == "Gold" then
 		return "Gold"
 	elseif hue == "Rose" then
@@ -489,7 +489,7 @@ local function hue_name(hue)
 		return "Sky"
 	end
 end
-local function hue_price(hue)
+local function hue_price(hue: string)
 	if hue == "Gold" then
 		return 0
 	elseif hue == "Rose" then
@@ -500,7 +500,7 @@ local function hue_price(hue)
 		return 80
 	end
 end
-local function hue_needs(hue)
+local function hue_needs(hue: string)
 	if hue == "Gold" or hue == "Rose" then
 		return 0
 	elseif hue == "Jade" then
@@ -509,16 +509,16 @@ local function hue_needs(hue)
 		return 5
 	end
 end
-local function glow_title(lit)
+local function glow_title(lit: number)
 	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
 end
-local note = ""
-local notes = 0
-local function tell(text)
+local note: string = ""
+local notes: number = 0
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
-	local this_note = notes
+	local this_note: number = notes
 	task.delay(5, rivet_thread("`after` at keeper.rivet:19", function()
 		if notes == this_note then
 			note = ""
@@ -527,11 +527,11 @@ local function tell(text)
 	end, true))
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local PANEL = Color3.fromRGB(24, 26, 44)
-local GOLD = Color3.fromRGB(255, 196, 92)
-local LIGHT = Color3.fromRGB(240, 236, 226)
-local GREY = Color3.fromRGB(86, 88, 104)
-local function hue_color(hue)
+local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
+local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
+local GREY: Color3 = Color3.fromRGB(86, 88, 104)
+local function hue_color(hue: string)
 	if hue == "Gold" then
 		return Color3.fromRGB(255, 176, 64)
 	elseif hue == "Rose" then
@@ -542,8 +542,8 @@ local function hue_color(hue)
 		return Color3.fromRGB(110, 170, 255)
 	end
 end
-local function hue_text(hue)
-	local keeper = Keeper.record
+local function hue_text(hue: string)
+	local keeper: {any} = Keeper.record
 	if keeper.hue == hue then
 		return `{hue_name(hue)} *`
 	else
@@ -560,7 +560,7 @@ local function hue_text(hue)
 		end
 	end
 end
-local function hue_button(hue, x)
+local function hue_button(hue: string, x: number)
 	local button = Instance.new("TextButton")
 	local function _2()
 		return hue_text(hue)

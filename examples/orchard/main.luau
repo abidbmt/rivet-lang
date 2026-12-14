@@ -980,8 +980,8 @@ local tree
 local function fruits()
 	return {"Apple", "Pear", "Plum"}
 end
-local function fruit_name(fruit, count)
-	local one
+@native local function fruit_name(fruit: string, count: number)
+	local one: string
 	if fruit == "Apple" then
 		one = "Apple"
 	elseif fruit == "Pear" then
@@ -991,7 +991,7 @@ local function fruit_name(fruit, count)
 	end
 	return if count == 1 then `1 {one}` else `{count} {one}s`
 end
-local function price(fruit)
+@native local function price(fruit: string)
 	if fruit == "Apple" then
 		return 2
 	elseif fruit == "Pear" then
@@ -1000,7 +1000,7 @@ local function price(fruit)
 		return 5
 	end
 end
-local function crop(fruit)
+local function crop(fruit: string)
 	if fruit == "Apple" then
 		return 4
 	elseif fruit == "Pear" then
@@ -1009,7 +1009,7 @@ local function crop(fruit)
 		return 2
 	end
 end
-local function needs(fruit)
+@native local function needs(fruit: string)
 	if fruit == "Apple" then
 		return 3
 	elseif fruit == "Pear" then
@@ -1018,41 +1018,41 @@ local function needs(fruit)
 		return 1
 	end
 end
-local function held(basket, fruit)
+@native local function held(basket: {any}, fruit: string)
 	return basket[fruit] or 0
 end
-local function basket_count(basket)
-	local n = 0
-	for _, fruit in fruits() do
+@native local function basket_count(basket: {any})
+	local n: number = 0
+	for _, fruit: string in fruits() do
 		n = n + held(basket, fruit)
 	end
 	return n
 end
-local function pies_in(basket)
-	local pies = 24
-	for _, fruit in fruits() do
+@native local function pies_in(basket: {any})
+	local pies: number = 24
+	for _, fruit: string in fruits() do
 		pies = math.min(pies, held(basket, fruit) // rivet_nonzero(needs(fruit), "//"))
 	end
 	return pies
 end
-local function sale(basket)
-	local pies = pies_in(basket)
-	local coins = pies * 40
-	for _, fruit in fruits() do
+@native local function sale(basket: {any})
+	local pies: number = pies_in(basket)
+	local coins: number = pies * 40
+	for _, fruit: string in fruits() do
 		coins = coins + (held(basket, fruit) - pies * needs(fruit)) * price(fruit)
 	end
 	return coins
 end
-local function room_for(basket, count)
+local function room_for(basket: {any}, count: number)
 	return math.max(0, math.min(count, 24 - basket_count(basket)))
 end
-local function fair_price(asked)
+local function fair_price(asked: number)
 	return asked >= 1 and asked <= 999
 end
-local function title(pies)
+local function title(pies: number)
 	return if pies >= 50 then "Orchard keeper" else if pies >= 20 then "Master baker" else if pies >= 5 then "Baker" else if pies >= 1 then "Picker" else "Newcomer"
 end
-Grower.loaded:Connect(rivet_thread("`on` at grower.rivet:26", function(player, grower)
+Grower.loaded:Connect(rivet_thread("`on` at grower.rivet:26", function(player, grower: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do
@@ -1077,18 +1077,18 @@ Grower.loaded:Connect(rivet_thread("`on` at grower.rivet:26", function(player, g
 	end
 	folder.Parent = player
 end, true))
-local PANEL = Color3.fromRGB(34, 30, 26)
-local LIGHT = Color3.fromRGB(240, 232, 214)
-local GOLD = Color3.fromRGB(246, 196, 84)
-local GREY = Color3.fromRGB(110, 106, 100)
-local GRASS = Color3.fromRGB(96, 150, 70)
-local PATH = Color3.fromRGB(176, 150, 110)
-local BARK = Color3.fromRGB(96, 66, 44)
-local LEAF = Color3.fromRGB(70, 120, 60)
-local WOOD = Color3.fromRGB(150, 104, 64)
-local AWNING = Color3.fromRGB(200, 70, 60)
-local OFFER = Color3.fromRGB(120, 200, 140)
-local function fruit_color(fruit)
+local PANEL: Color3 = Color3.fromRGB(34, 30, 26)
+local LIGHT: Color3 = Color3.fromRGB(240, 232, 214)
+local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
+local GREY: Color3 = Color3.fromRGB(110, 106, 100)
+local GRASS: Color3 = Color3.fromRGB(96, 150, 70)
+local PATH: Color3 = Color3.fromRGB(176, 150, 110)
+local BARK: Color3 = Color3.fromRGB(96, 66, 44)
+local LEAF: Color3 = Color3.fromRGB(70, 120, 60)
+local WOOD: Color3 = Color3.fromRGB(150, 104, 64)
+local AWNING: Color3 = Color3.fromRGB(200, 70, 60)
+local OFFER: Color3 = Color3.fromRGB(120, 200, 140)
+local function fruit_color(fruit: string)
 	if fruit == "Apple" then
 		return Color3.fromRGB(220, 50, 50)
 	elseif fruit == "Pear" then
@@ -1112,7 +1112,7 @@ local function regrow(tree_)
 		paint(tree_)
 	end, true)), tree_)
 end
-local function plant_orchard()
+@native local function plant_orchard()
 	Lighting.ClockTime = 16.5
 	local orchard = Instance.new("Folder")
 	orchard.Name = "Orchard"
@@ -1139,11 +1139,11 @@ local function plant_orchard()
 		end
 	end
 	orchard.Parent = workspace
-	local rows = {"Apple", "Pear", "Plum"}
+	local rows: {any} = {"Apple", "Pear", "Plum"}
 	for row = 1, 3 do
-		local fruit = rows[row] or rivet_past_end(rows, row)
+		local fruit: string = rows[row] or rivet_past_end(rows, row)
 		for i = 0, 3 do
-			local z = -40 + row * 24 + 0
+			local z: number = -40 + row * 24 + 0
 			tree(Vector3.new(-18 - i * 12, 0, z), fruit, orchard)
 			tree(Vector3.new(18 + i * 12, 0, z), fruit, orchard)
 		end
@@ -1168,7 +1168,7 @@ local function plant_orchard()
 	end
 	rivet_tag(counter, "Stall")
 end
-function tree(at, fruit, orchard)
+@native function tree(at: vector, fruit: string, orchard)
 	do
 		local _8 = Instance.new("Part")
 		_8.Name = "Trunk"
@@ -1205,7 +1205,7 @@ local function near(player, part)
 	return vector.magnitude(root.Position - part.Position) <= 12 + vector.magnitude(part.Size) / 2
 end
 local function pick(player, tree_)
-	local grower = Grower.saves[player]
+	local grower: {any} = Grower.saves[player]
 	if grower == nil then
 		return
 	end
@@ -1216,7 +1216,7 @@ local function pick(player, tree_)
 		remote_tell:FireClient(player, "Walk up to the tree to pick it")
 		return
 	end
-	local count = room_for(grower.basket, crop(rivet_Tree_fruit(tree_)))
+	local count: number = room_for(grower.basket, crop(rivet_Tree_fruit(tree_)))
 	if count == 0 then
 		remote_tell:FireClient(player, "Your basket is full: sell at the stall")
 		return
@@ -1239,7 +1239,7 @@ remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player,
 	pick(player, tree_)
 end, true))
 local function sell(player, stall)
-	local grower = Grower.saves[player]
+	local grower: {any} = Grower.saves[player]
 	if grower == nil then
 		return
 	end
@@ -1251,9 +1251,9 @@ local function sell(player, stall)
 		remote_tell:FireClient(player, "Your basket is empty: click a ripe tree to pick it")
 		return
 	end
-	local grower_basket = grower.basket
-	local pies = pies_in(grower_basket)
-	local coins = sale(grower_basket)
+	local grower_basket: {any} = grower.basket
+	local pies: number = pies_in(grower_basket)
+	local coins: number = sale(grower_basket)
 	grower.coins += coins
 	rivet_show(rivet_shows[4])
 	rivet_dirty(Grower, grower)
@@ -1274,7 +1274,7 @@ remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player,
 	rivet_heard(player, "sell", "i", stall)
 	sell(player, stall)
 end, true))
-local function ripe_tree(fruit)
+@native local function ripe_tree(fruit: string)
 	for _, tree_ in rivet_tagged("Tree", "BasePart") do
 		if rivet_Tree_fruit(tree_) == fruit and rivet_Tree_ripe(tree_) then
 			return tree_
@@ -1282,15 +1282,15 @@ local function ripe_tree(fruit)
 	end
 	return nil
 end
-local function the_stall()
+@native local function the_stall()
 	for _, stall in rivet_tagged("Stall", "BasePart") do
 		return stall
 	end
 	return nil
 end
-local offers = {}
-local function offer(player, buyer, fruit, count, asked)
-	local seller = Grower.saves[player]
+local offers: {any} = {}
+@native local function offer(player, buyer, fruit: string, count: number, asked: number)
+	local seller: {any} = Grower.saves[player]
 	if seller == nil then
 		return
 	end
@@ -1342,15 +1342,15 @@ remote_offer.OnServerEvent:Connect(rivet_thread("remote `offer`", function(playe
 	rivet_heard(player, "offer", "ievv", buyer, fruit, count, asked)
 	offer(player, buyer, fruit, count, asked)
 end, true))
-local function offer_to(buyer)
-	for _, o in offers do
+@native local function offer_to(buyer)
+	for _, o: {any} in offers do
 		if o.buyer == buyer then
 			return o
 		end
 	end
 	return nil
 end
-local function withdraw(o)
+@native local function withdraw(o: {any})
 	do
 		local _12 = offers
 		local _13 = 0
@@ -1368,42 +1368,42 @@ local function withdraw(o)
 	remote_show_offer:FireClient(o.buyer, "")
 end
 local function accept(player)
-	local buyer = Grower.saves[player]
+	local buyer: {any} = Grower.saves[player]
 	if buyer == nil then
 		return
 	end
-	local o = offer_to(player)
+	local o: {any} = offer_to(player)
 	if o == nil then
 		return
 	end
 	withdraw(o)
 	local o_seller = o.seller
-	local seller = Grower.saves[o_seller]
+	local seller: {any} = Grower.saves[o_seller]
 	if seller == nil then
 		return
 	end
-	local o_fruit = o.fruit
-	local o_count = o.count
+	local o_fruit: string = o.fruit
+	local o_count: number = o.count
 	if held(seller.basket, o_fruit) < o_count then
 		remote_tell:FireClient(player, `{o_seller.Name} no longer has {fruit_name(o_fruit, o_count)}`)
 		return
 	end
-	local o_asked = o.asked
+	local o_asked: number = o.asked
 	if buyer.coins < o_asked then
 		remote_tell:FireClient(player, `You need {o_asked} coins for that`)
 		return
 	end
-	local o_count_ = o.count
+	local o_count_: number = o.count
 	if room_for(buyer.basket, o_count_) < o_count_ then
 		remote_tell:FireClient(player, `Your basket has no room for {fruit_name(o.fruit, o_count_)}`)
 		return
 	end
-	local seller_basket = seller.basket
-	local o_fruit_ = o.fruit
+	local seller_basket: {any} = seller.basket
+	local o_fruit_: string = o.fruit
 	seller_basket[o_fruit_] = held(seller_basket, o_fruit_) - o.count
 	rivet_dirty(Grower, seller)
-	local buyer_basket = buyer.basket
-	local o_fruit__ = o.fruit
+	local buyer_basket: {any} = buyer.basket
+	local o_fruit__: string = o.fruit
 	buyer_basket[o_fruit__] = held(buyer_basket, o_fruit__) + o.count
 	rivet_dirty(Grower, buyer)
 	seller.coins += o.asked
@@ -1427,7 +1427,7 @@ remote_accept.OnServerEvent:Connect(rivet_thread("remote `accept`", function(pla
 	accept(player)
 end, true))
 local function decline(player)
-	local o = offer_to(player)
+	local o: {any} = offer_to(player)
 	if o == nil then
 		return
 	end
@@ -1441,8 +1441,8 @@ remote_decline.OnServerEvent:Connect(rivet_thread("remote `decline`", function(p
 	rivet_heard(player, "decline", "")
 	decline(player)
 end, true))
-Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:95", function(player)
-	for _, o in offers do
+Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:95", @native function(player)
+	for _, o: {any} in offers do
 		if o.seller == player then
 			remote_show_offer:FireClient(o.buyer, "")
 		end

@@ -2,7 +2,7 @@ use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET
 use look.{side_color, ability_color}
 use fighter.{Fighter, tell}
 use arena.{Turret, sides}
-use combat.{humanoid_of, root_of, shields}
+use combat.{body_of, shields}
 use shots.{launch}
 
 -- When each player may fire and use their ability again.
@@ -76,7 +76,7 @@ pub server remote fn fire(player: Player, at: Vector3) {
     }
     let side = sides[player] ?? return
     let fighter = Fighter.of(player) ?? return
-    let root = root_of(player) ?? return
+    let root = body_of(player)?.HumanoidRootPart ?? return
     let weapon = fighter.weapon
     let level = fighter.guns[weapon] ?? return
     let g = gun(weapon)
@@ -109,7 +109,7 @@ pub server remote fn use_ability(player: Player) {
     }
     let side = sides[player] ?? return
     let fighter = Fighter.of(player) ?? return
-    let root = root_of(player) ?? return
+    let root = body_of(player)?.HumanoidRootPart ?? return
     let ability = fighter.ability
     if fighter.powers[ability] != true {
         return
@@ -163,9 +163,9 @@ fn mend(root: BasePart, side: Side) {
         if sides[player] != side {
             continue
         }
-        let humanoid = humanoid_of(player) ?? continue
-        let body = humanoid.RootPart ?? continue
-        if (body.Position - root.Position).Magnitude <= MEND_REACH {
+        let body = body_of(player) ?? continue
+        if (body.HumanoidRootPart.Position - root.Position).Magnitude <= MEND_REACH {
+            let humanoid = body.Humanoid
             humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + MEND)
         }
     }
@@ -218,11 +218,11 @@ fn nearest(from: Vector3, enemy: Side) -> Vector3? {
         if sides[player] != enemy {
             continue
         }
-        let root = root_of(player) ?? continue
-        let d = (root.Position - from).Magnitude
+        let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
+        let d = (at - from).Magnitude
         if d < near {
             near = d
-            best = root.Position
+            best = at
         }
     }
     best

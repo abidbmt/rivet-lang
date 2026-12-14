@@ -133,7 +133,7 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_buy = rivet_remotes:WaitForChild("buy")
 local remote_find = rivet_remotes:WaitForChild("find")
-local function tell(text)
+local function tell(text: string)
 	print(text)
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))

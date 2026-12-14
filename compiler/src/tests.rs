@@ -122,7 +122,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
         let needs_instance = def.params.iter().any(|&l| {
             matches!(
                 p.types.get(p.locals[l as usize].ty),
-                Ty::Class(_) | Ty::Tag(_)
+                Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)
             )
         });
         if def.test.is_some()
@@ -310,6 +310,10 @@ impl Walk<'_> {
                 return self.stop(format!("the tag struct `{name}`"), span);
             }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
+            TExprKind::AsKids(_, st) | TExprKind::Child(_, st, _) => {
+                let name = &self.p.structs[*st as usize].name;
+                return self.stop(format!("the children of a `{name}`"), span);
+            }
             TExprKind::Follow(..) | TExprKind::Remake { .. } => {
                 return self.stop("a screen".into(), span);
             }

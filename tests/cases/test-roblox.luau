@@ -665,18 +665,18 @@ local sign = Instance.new("Part")
 sign.Name = "Sign"
 sign.Anchored = true
 sign.Parent = workspace
-local function paint(red)
+local function paint(red: boolean)
 	sign.Color = if red then Color3.fromRGB(200, 40, 40) else Color3.fromRGB(40, 40, 200)
 end
-local function price(level)
+local function price(level: number)
 	return level * 10
 end
-local function buy(player, level)
-	local wallet = Wallet.saves[player]
+local function buy(player, level: number)
+	local wallet: {any} = Wallet.saves[player]
 	if wallet == nil then
 		return
 	end
-	local wallet_coins = wallet.coins
+	local wallet_coins: number = wallet.coins
 	if wallet_coins < price(level) then
 		remote_tell:FireClient(player, `{price(level)} coins`)
 		return
@@ -695,7 +695,7 @@ remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, l
 	buy(player, level)
 end, true))
 local function find(player)
-	local wallet = Wallet.saves[player]
+	local wallet: {any} = Wallet.saves[player]
 	if wallet == nil then
 		return
 	end
@@ -705,7 +705,7 @@ remote_find.OnServerEvent:Connect(rivet_thread("remote `find`", function(player)
 	rivet_heard(player, "find", "")
 	find(player)
 end, true))
-Wallet.loaded:Connect(rivet_thread("`on` at test-roblox.rivet:28", function(player, wallet)
+Wallet.loaded:Connect(rivet_thread("`on` at test-roblox.rivet:28", function(player, wallet: {any})
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 	do

@@ -33,6 +33,7 @@ tag-errors.rivet:24:17: error: expected int, and this is string
 tag-errors.rivet:25:20: error: `Door` has no field `cots`
   25 |     Door.add(door, cots: 2)
      |                    ^^^^
+    help: did you mean `cost`?
 tag-errors.rivet:26:5: error: `Door.add` takes the Instance first: `Door.add(part, field: value)`
   26 |     Door.add(cost: 2)
      |     ^^^^^^^^^^^^^^^^^
