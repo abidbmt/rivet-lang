@@ -1,0 +1,6 @@
+ok    a Result compares with Ok and Err
+FAIL  a failed comparison shows both Results
+      results.rivet:69: expect(check_wish("rain", 5) == Ok("rain"))
+        left:  Err(.TooPoor)
+        right: Ok("rain")
+2 tests: 1 passed, 1 failed

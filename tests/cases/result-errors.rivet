@@ -1,0 +1,45 @@
+enum Why {
+    Empty
+    Long(limit: int)
+}
+fn check(text: string) -> Result[string, Why] {
+    if text == "" { Err(.Empty) } else { Ok(text) }
+}
+fn count(text: string) -> int {
+    let t = try check(text)
+    1
+}
+let top = try check("x")
+fn wrong() -> Result[int, Why] {
+    let n = try 5
+    Ok(n)
+}
+fn other() -> Result[int, string] {
+    let t = try check("x")
+    Ok(1)
+}
+fn roblox() -> Result[int, Why] {
+    let p = try await Players.GetUserIdFromNameAsync("x")
+    Ok(p)
+}
+fn dropped() {
+    check("x")
+}
+fn misses() -> string {
+    match check("x") {
+        Ok(t) => t
+    }
+}
+fn never(x: int) -> int {
+    x?.foo ?? 1
+}
+fn bang(x: int) -> int {
+    x!
+}
+let same = check("a") == check("b")
+fn empty() -> Result[int, Why] {
+    Ok()
+}
+fn nested() -> Result[Result[int, Why], Why] {
+    Ok(Ok(1))
+}
