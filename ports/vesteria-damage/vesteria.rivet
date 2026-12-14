@@ -168,7 +168,7 @@ pub fn validateAbilityGUID(player: Player, id: int, guid: string?) -> AbilityCas
         hitData.push(HitData(sourceTag: "spin"))
     }
 
-    AbilityCast(timestamp: workspace.DistributedGameTime - cast.ago, previousEntityHits: [EntityHits(hitData: hitData)])
+    AbilityCast(timestamp: time() - cast.ago, previousEntityHits: [EntityHits(hitData: hitData)])
 }
 
 pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {

@@ -368,6 +368,17 @@ impl Analysis {
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
+                Ty::Lifetime => match name {
+                    "end" => Some((
+                        Kind::Method,
+                        "Lifetime.end(), ends what is tied to it, last tied first".to_string(),
+                    )),
+                    "ended" => Some((
+                        Kind::Event,
+                        "Lifetime.ended: an event giving (), once it ends".to_string(),
+                    )),
+                    _ => None,
+                },
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),

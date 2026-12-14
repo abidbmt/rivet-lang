@@ -7875,14 +7875,13 @@ impl<'a> Checker<'a> {
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
     fn life_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
         if field.text != "ended" {
-            let mut d = Diagnostic::new(
-                field.span,
-                format!("a `Lifetime` has no `{}`", field.text),
-            );
+            let mut d =
+                Diagnostic::new(field.span, format!("a `Lifetime` has no `{}`", field.text));
             if field.text == "end" {
                 d = d.help("call it: `life.end()`");
             } else {
-                d = d.help("it has `life.end()`, and `on life.ended { }` runs a block when it ends");
+                d = d
+                    .help("it has `life.end()`, and `on life.ended { }` runs a block when it ends");
             }
             self.diags.push(d);
             return self.err_expr(span);
@@ -7900,18 +7899,21 @@ impl<'a> Checker<'a> {
         }
         if name.text != "end" {
             let msg = format!("a `Lifetime` has no method `{}`", name.text);
-            self.diags.push(
-                Diagnostic::new(name.span, msg)
-                    .help("it has `life.end()`, and `on life.ended { }` runs a block when it ends"),
-            );
+            self.diags
+                .push(Diagnostic::new(name.span, msg).help(
+                    "it has `life.end()`, and `on life.ended { }` runs a block when it ends",
+                ));
             return self.err_expr(span);
         }
         if !args.is_empty() {
             self.error(span, "`end` takes no values: `life.end()`");
             return self.err_expr(span);
         }
-        self.p
-            .add(TExprKind::Static("rivet_life_end".into(), vec![o]), UNIT, span)
+        self.p.add(
+            TExprKind::Static("rivet_life_end".into(), vec![o]),
+            UNIT,
+            span,
+        )
     }
 
     /// A call of one of Roblox's global functions that a game calls: `time()`,
@@ -7930,7 +7932,10 @@ impl<'a> Checker<'a> {
                     return None;
                 };
                 let (args, ret) = self.sig_args("time", &[sig], args, span);
-                Some(self.p.add(TExprKind::Static("time".into(), args), ret, span))
+                Some(
+                    self.p
+                        .add(TExprKind::Static("time".into(), args), ret, span),
+                )
             }
             "tick" => {
                 for a in args {
@@ -7964,7 +7969,10 @@ impl<'a> Checker<'a> {
                 let module = api().class("ModuleScript").unwrap() as u32;
                 let want = self.p.types.add(Ty::Class(module));
                 let m = self.expr_to(args[0].value, want);
-                Some(self.p.add(TExprKind::Static("require".into(), vec![m]), ANY, span))
+                Some(
+                    self.p
+                        .add(TExprKind::Static("require".into(), vec![m]), ANY, span),
+                )
             }
             _ => None,
         }
@@ -10478,11 +10486,7 @@ impl<'a> Checker<'a> {
     /// The value before a `?.`, checked, with its name for the reads after
     /// it pinned in its place, and what was pinned there before; None when
     /// it has an error.
-    fn opt_base(
-        &mut self,
-        obj: ExprId,
-        span: Span,
-    ) -> Option<(TExprId, LocalId, Option<TExprId>)> {
+    fn opt_base(&mut self, obj: ExprId, span: Span) -> Option<(TExprId, LocalId, Option<TExprId>)> {
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
         if oty == ERROR {

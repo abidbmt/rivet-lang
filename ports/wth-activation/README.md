@@ -2,7 +2,7 @@
 
 [Welcome To Hell's proof of concept](https://github.com/welcomestohell/wth-poc) at `58ad4779ea` (zlib, Team Fireworks, 2025, [original/LICENSE.md](original/LICENSE.md)), the engine of a tower game kept open as an archive. [original/](original/) holds `kit/std/activation.luau`, how a tower's parts switch on (by a touch, a prompt, a click or a key), with what it calls: `touch.luau`, `character.luau`, `attributes/`, and the two packages it names, `@rbxts/trove` 1.3.0 (MIT) and `@rbxts/t` 3.2.1 (ISC), all unchanged ([original/SOURCE.md](original/SOURCE.md)). It runs on each player's client. As the zlib license asks: the Rivet files are altered versions, not the original.
 
-**Result, 2026-12-14.** The port prints the original's play at every level, with the same connections held at each point, but for one line: the original's one real bug, which Rivet refuses to compile. The port writes what the line means, so KeyPad switches on when E is pressed, and prints five lines more ([port.out](port.out)). It is 149 lines of code against the original's 174, which also takes its Attribute class (49) and the Trove and t packages; the game's side is 22 against 26.
+**Result, 2026-12-14.** The port prints the original's play at every level, with the same connections held at each point, but for one line and one order. The line is the original's one real bug, which Rivet refuses to compile: the port writes what the line means, so KeyPad switches on when E is pressed, and prints five lines more. The order is what ends first when a part is switched off: the port prints two lines more ([port.out](port.out), below). It is 146 lines of code against the original's 174, which also takes its Attribute class (49) and the Trove and t packages; the game's side is 22 against 26.
 
 | File | What it is |
 |---|---|
@@ -45,9 +45,21 @@ The port writes what the line means, `input.KeyCode == activation_key_code(insta
 
 The old Rivet compiled the line without a word (the old port, 2026-12-13); this one has refused `==` between two types that are never equal since then.
 
+## The order: last tied, first ended
+
+A part's handlers end with a `Lifetime`, which ends what is tied to it last tied first, as Fusion's scopes and Rivet's `defer` do. `@rbxts/trove` 1.3.0 ends in the order added. So when PromptPad is pressed, the original destroys its prompt and then switches it off, which the world doesn't print for a prompt no longer in it; the port switches it off, then destroys it:
+
+```diff
+   Workspace.Tower.PromptPad.Activatable = false
++  Workspace.Tower.PromptPad.ActivationProximityPrompt.Enabled = false
+   - Workspace.Tower.PromptPad.ActivationProximityPrompt
+```
+
+It happens twice, and on Roblox the two orders leave the same place: no prompt.
+
 ## Where Rivet hurt
 
-- **A handler ends only with an Instance.** `on` gives no connection and `until` takes an Instance, so there is no Trove. Each time a part is switched on, its handlers end with a Folder made for that and never parented, destroyed when the part is switched off or destroyed; what a Trove would destroy or undo is `on scope.Destroying`:
+- **Fixed here: a handler ended only with an Instance.** `until` took an Instance, so each time a part was switched on, its handlers ended with a Folder made for that and never parented, destroyed when the part was switched off or destroyed. Now a `Lifetime` ends them when code says so, and with the part (decisions.md, 2026-12-14):
 
   ```luau
   -- original
@@ -59,7 +71,7 @@ The old Rivet compiled the line without a word (the old port, 2026-12-13); this 
   ```
 
   ```rivet
-  -- port
+  -- the port before
   var scope = Folder(Name: "Activation")
   ...
   on instance.GetAttributeChangedSignal("Activatable") until instance {
@@ -71,7 +83,16 @@ The old Rivet compiled the line without a word (the old port, 2026-12-13); this 
   }
   ```
 
-  A brief under "Start now" asks for a lifetime that code ends.
+  ```rivet
+  -- the port now
+  var activation = Lifetime(within: instance)
+  ...
+  on instance.GetAttributeChangedSignal("Activatable") until instance {
+      activation.end()
+      activation = Lifetime(within: instance)
+  ```
+
+  What a Trove would destroy or undo is `on life.ended`.
 - **Attributes are named at each read.** The original declares each once, `Attribute("Activatable", t.boolean, false)`, then reads `Activatable(instance)`. The port writes a function per attribute, `instance.GetAttribute("Activatable") as? bool ?? false`, and names it again in `GetAttributeChangedSignal("Activatable")`. A `tag struct` declares attributes once, but needs a tag, and only the server changes its fields: the kit sets `Activatable` on a client.
 - **Fixed here:** `as? Enum.KeyCode` from an attribute, which `as?` refused, and `on x.GetAttributeChangedSignal(...)`, which wasn't an event Rivet knew (decisions.md, 2026-12-14).
 
@@ -94,9 +115,9 @@ Two places where the port does a little more than the original, since Rivet's ty
       await task.wait(DURATION)
   }
   ```
-- **No growing Trove.** The original's `activationTrove = activationTrove:clean()` leaves each cleaned trove in its parent's list, so a part switched off and on 5,000 times holds 5,000 empty troves. The port's scope is destroyed and let go.
+- **No growing Trove.** The original's `activationTrove = activationTrove:clean()` leaves each cleaned trove in its parent's list, so a part switched off and on 5,000 times holds 5,000 empty troves. The port's lifetime holds one `Destroying` connection of its own, let go when it ends, so nothing is left of it.
 - **The behaviours are one `match`** on the attribute's text, where the original keeps a frozen table of records, each with an optional `predicate` and an `implement` function. An Instance is made with its properties, `ProximityPrompt(Name: ..., Parent: parent)`.
 
-The old port (`carried/ports/wth-activation`, 2026-12-13) listed 12 places in activation where Rivet hurt. Since then Rivet has built a function's type, an Instance made typed with its properties, a text, a bool and now an enum item read from an attribute, `==` refused between types never equal, `if` with a value where it used a late `let`, and `as?` tested once; and with no Trove to write, its pool, its keys and its walk are gone. Attributes named at each read is still there, and the handler that ends only with an Instance is new. The networking read of Blink's Luau stays in `carried/ports/wth-activation/net/`.
+The old port (`carried/ports/wth-activation`, 2026-12-13) listed 12 places in activation where Rivet hurt. Since then Rivet has built a function's type, an Instance made typed with its properties, a text, a bool and now an enum item read from an attribute, `==` refused between types never equal, `if` with a value where it used a late `let`, and `as?` tested once; and with no Trove to write, its pool, its keys and its walk are gone. Attributes named at each read is still there; the handler that ended only with an Instance was new, and is fixed. The networking read of Blink's Luau stays in `carried/ports/wth-activation/net/`.
 
 Not timed in this Rivet, and not run in Roblox Studio.

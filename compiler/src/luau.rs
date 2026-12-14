@@ -4132,10 +4132,7 @@ impl Writer<'_> {
     /// `error("...")`: a call that never comes back, so `a or error("...")`
     /// writes `a ?? error("...")`.
     fn stops(&self, e: TExprId) -> bool {
-        matches!(
-            self.p.expr(e).kind,
-            TExprKind::Builtin(Builtin::Error, _)
-        )
+        matches!(self.p.expr(e).kind, TExprKind::Builtin(Builtin::Error, _))
     }
 
     /// A local that never changes, which `if let` can read in place of its
