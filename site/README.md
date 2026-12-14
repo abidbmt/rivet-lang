@@ -53,7 +53,7 @@ python3 site/mirror.py --changed /mnt/project-files/rivet/language-mirror.md
 python3 site/mirror.py > /tmp/sections.json   # every section as [key, markdown]
 ```
 
-Read the doc's outline, replace each changed section's blocks with its new markdown (a new section goes after the one before it), then copy language.md over `language-mirror.md`. Links to the repository's files point at `main` on GitHub.
+Find each changed section's blocks in the doc (a `search` read for a line of it gives each block's id and hash), replace them with the new markdown, guarded by that hash and the read's rev, (a new section goes after the one before it), then copy language.md over `language-mirror.md`. Links to the repository's files point at `main` on GitHub.
 
 ## Reading the comments
 
