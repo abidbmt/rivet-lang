@@ -411,6 +411,16 @@ impl Types {
                 let ts = ts.iter().map(|t| self.from_api(t)).collect();
                 self.add(Ty::Tuple(ts))
             }
+            ApiType::Map(k, v) => {
+                let k = self.from_api(k);
+                let v = self.from_api(v);
+                self.add(Ty::Map(k, v))
+            }
+            ApiType::Fn(ps, r) => {
+                let ps = ps.iter().map(|t| self.from_api(t)).collect();
+                let r = self.from_api(r);
+                self.add(Ty::Fn(ps, r))
+            }
         }
     }
 }

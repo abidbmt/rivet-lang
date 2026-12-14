@@ -109,7 +109,11 @@ fn language_md_code_compiles() {
     }
     assert!(!code.is_empty());
     files.push(("language.md".to_string(), code));
-    let file = SourceFile::join(files);
+    let mut file = SourceFile::join(files);
+    // `use astar` is game 13's package, as `rivet add` left it there.
+    let hedge = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/hedge");
+    let installed = rivet::packages::installed(&hedge).unwrap();
+    file.packages = rivet::project::luau_packages(&installed).unwrap();
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }

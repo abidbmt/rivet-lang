@@ -20,6 +20,7 @@ pub mod linemap;
 pub mod luau;
 pub mod names;
 pub mod optimize;
+pub mod packages;
 pub mod place;
 pub mod profile;
 pub mod project;
@@ -54,6 +55,10 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
+    roblox::with(file.packages.as_deref(), || compile_sides_now(file, level))
+}
+
+fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     let program = checked(file)?;
     let program = optimize::optimize(program, level);
     // Where values live: one list per field, enum values in their struct's
@@ -110,6 +115,16 @@ pub fn compile_tests_with(
     level: Level,
     coverage: bool,
 ) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
+    roblox::with(file.packages.as_deref(), || {
+        compile_tests_now(file, level, coverage)
+    })
+}
+
+fn compile_tests_now(
+    file: &SourceFile,
+    level: Level,
+    coverage: bool,
+) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
     let program = checked(file)?;
     if !program.fns.iter().any(|f| f.test.is_some()) {
         return Ok(None);
@@ -128,7 +143,9 @@ pub fn compile_tests_with(
         file.name,
         level.name()
     );
-    Ok(Some(luau::write_tests(
-        &program, &storage, file, &header, &reach,
-    )))
+    let mut module = luau::write_tests(&program, &storage, file, &header, &reach);
+    if let Some(p) = &file.packages {
+        module.beside = p.layout.test_files.clone();
+    }
+    Ok(Some(module))
 }

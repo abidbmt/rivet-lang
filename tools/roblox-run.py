@@ -5,6 +5,8 @@
     python3 tools/roblox-run.py examples/hello
     python3 tools/roblox-run.py examples/wave-defense 45   # let it run 45 s
     python3 tools/roblox-run.py bench/wave-step/bar.luau   # a Luau file, as the task
+    RIVET_TASK_INPUT=examples/hedge/build/rivet.rbxm python3 tools/roblox-run.py check.luau
+                                                           # with a file as its binary input
 
 It runs tools/roblox-task.luau as a Luau execution task in the test place as it
 is, with <project>/build/rivet.rbxm sent beside it as the task's binary input
@@ -163,6 +165,11 @@ def main():
     task_body = {"script": script, "timeout": "120s"}
     if not sys.argv[1].endswith(".luau"):
         task_body["binaryInput"] = binary_input(universe, model)
+    elif os.environ.get("RIVET_TASK_INPUT"):
+        # A Luau file's task can have a file beside it too, such as a game's
+        # packages for a check on real Roblox.
+        with open(os.environ["RIVET_TASK_INPUT"], "rb") as f:
+            task_body["binaryInput"] = binary_input(universe, f.read())
 
     out = []
 

@@ -460,6 +460,20 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             TExprKind::Fn(_) => d.roblox = true,
             _ => d.all = true,
         },
+        // A Luau package's code can do anything, calling back into the game's
+        // own functions included.
+        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d) if api.datatypes[*d as usize].package) =>
+        {
+            d.all = true;
+        }
+        TExprKind::Static(path, _)
+            if api
+                .library_index
+                .get(path.split('.').next().unwrap())
+                .is_some_and(|&l| api.libraries[l].package) =>
+        {
+            d.all = true;
+        }
         TExprKind::Method(o, name, _) => {
             if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
