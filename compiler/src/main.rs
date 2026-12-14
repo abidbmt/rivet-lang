@@ -8,13 +8,15 @@ use rivet::source::SourceFile;
 
 const USAGE: &str = "\
 usage:
+  rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
+                                    Studio's Script Sync shows each change in the place
   rivet build <project> [-O0|-O1]   write the project's build folder
   rivet place <project> [-O0|-O1] [--template <place>] [--archive]
-                                    build, then make build/place.rbxl and build/rivet.rbxm
-                                    (Rojo stands in); with a template, a place file or a
-                                    Roblox Archive, the place is it with Rivet's scripts put
-                                    in (Lune stands in); with --archive or an archive as the
-                                    template, the place is build/place.rbx, an archive
+                                    build, then make build/place.rbxl and build/rivet.rbxm;
+                                    with a template, a place file or a Roblox Archive, the
+                                    place is it with Rivet's scripts put in; with --archive
+                                    or an archive as the template, the place is
+                                    build/place.rbx, an archive
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1]
                                     run the program's tests off Roblox, each on its own
@@ -25,7 +27,7 @@ usage:
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
 
-The level is -O1 unless given. `rivet run` and `rivet test` find Luau through $RIVET_LUAU,
+The level is -O1 unless given. `rivet run`, `rivet test` and `rivet dev` find Luau through $RIVET_LUAU,
 which `eval \"$(sh tools/build-luau.sh)\"` sets.";
 
 fn main() -> ExitCode {
@@ -48,6 +50,8 @@ fn main() -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
+        ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["test", path] => return test(Path::new(path), level),

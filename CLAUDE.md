@@ -43,7 +43,8 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests
 cargo run -- test ../examples/beacons # a program's tests, off Roblox
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
-cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, through the Rojo stand-in
+cargo run -- dev ../examples/beacons  # build and test on every save; Studio's Script Sync shows each change
+cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself
 python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives
 cargo run -- place ../examples/hello --template ~/.cache/rivet/template   # the place the owner gets; --archive makes it build/place.rbx
 python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
@@ -53,7 +54,7 @@ python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 - **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff.
 - **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
-- **Stand-ins** (Rojo and Lune, for now) live in `compiler/src/standin/` and say STAND-IN. They never shape Rivet: nobody writes their files by hand.
+- **Stand-ins**, when a community tool does a job Rivet doesn't yet, say STAND-IN and never shape Rivet: nobody writes their files by hand. None is left: Rivet writes its own place files since step 8.
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description.

@@ -961,8 +961,36 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   python3 tools/roblox-template.py ~/.cache/rivet/template        -- template.rbxl, or template.rbx after mid-January
            rivet place examples/wave-defense --template ~/.cache/rivet/template            -- either one
            rivet place examples/wave-defense --template ~/.cache/rivet/template --archive  -- build/place.rbx
-  why:     from mid-January 2027 Roblox saves places to the cloud as archives (platform/roblox.md), so the template download breaks without this. An archive is read and written by Rivet itself (compiler/src/archive.rs: ZIP STORE, CRC-32, SHA-256, BLAKE3 and the manifest, no dependencies), checked as the spec asks, and against the owner's test place saved from Studio. Built from an archive, the place goes back into that archive, every other record and object kept, so the template's scripts kept outside its place file stay. A new archive uses Studio's `blake3-128`. Until Rivet reads place files itself (step 8), an archive whose place keeps script sources outside it is refused: the Lune stand-in would read them as empty and wipe them. Proof on real Roblox, 2026-12-14: wave-defense built into an archive, saved as version 16 of the test place, ran there through Open Cloud (Roblox 0.750.0.7502040; after 10 s the workspace held Base 1, Path 5), and the place was saved back unchanged as version 17.
+  why:     from mid-January 2027 Roblox saves places to the cloud as archives (platform/roblox.md), so the template download breaks without this. An archive is read and written by Rivet itself (compiler/src/archive.rs: ZIP STORE, CRC-32, SHA-256, BLAKE3 and the manifest, no dependencies), checked as the spec asks, and against the owner's test place saved from Studio. Built from an archive, the place goes back into that archive, every other record and object kept, so the template's scripts kept outside its place file stay. A new archive uses Studio's `blake3-128`. Since step 8, Rivet reads the place file itself and puts such a source (type 0x82) back into the place as text, from the object it names (`project::inline_sources`), since a property's values are one column of one type and Rivet's own scripts are text; before that, the Lune stand-in read it as empty, and such an archive was refused. Proof on real Roblox, 2026-12-14: wave-defense built into an archive, saved as version 16 of the test place, ran there through Open Cloud (Roblox 0.750.0.7502040; after 10 s the workspace held Base 1, Path 5), and the place was saved back unchanged as version 17.
   undo:    easy: archive.rs, project.rs place
+
+2026-12-14  Rivet reads and writes place files itself: Rojo and Lune are gone
+  before:  $ cargo install rojo --version 7.7.1 --locked && cargo install lune --version 0.11.2 --locked
+           $ rivet place examples/harbor --template template.rbxl
+           -- build/standin-rojo.*.project.json, `rojo build`, then a Lune script fills the template
+  after:   $ rivet place examples/harbor --template template.rbxl
+           built examples/harbor/build/place.rbxl
+           built examples/harbor/build/rivet.rbxm
+           -- written by compiler/src/place/; nothing else to install
+  why:     step 8 and pains 30 and 35: one command, from source, with no tool to install. The binary format, its LZ4 both ways and Zstandard reading (Studio saves every chunk with it) are written from their specifications, about 2,200 lines with no dependency. Every type the format has is read and written back bit for bit. Checked, 2026-12-14: the owner's test place (84 instances, 1,547 property columns, all Zstandard) read and written back reads the same in Rivet and in rbx-dom (Lune 0.11.2 printing every property of every instance); harbor's place and model read in rbx-dom exactly as Rojo's did, and filled into the test place exactly as Lune filled it, but for a UniqueId Lune makes at random; 574 frames written by zstd 1.5.6, from level -5 to 22, decode exactly; all 11 games built with it ran on real Roblox from rivet.rbxm (Roblox 0.750.0.7502040, SerializationService reading the model). An instance that leaves out a property others of its class set gets Roblox's default, which differs from the plain value only for SourceAssetId (-1), as rbx-dom's database has it.
+  undo:    medium: place/, project.rs place; the stand-ins are in git history
+
+2026-12-14  `rivet dev`: build and test on every save, shown in Studio by Studio's own Script Sync
+  before:  $ rivet place examples/beacons && reopen build/place.rbxl in Studio   -- or Rojo's plugin and `rojo serve`
+           $ rivet test examples/beacons                                         -- by hand, each time
+  after:   $ rivet dev examples/beacons
+           built beacons in 64 ms: 4 scripts changed
+           tests: all 9 passed
+           In Studio, sync each Rivet folder once: right-click it in the Explorer, then
+           Script Sync > Sync with Directory, and pick its folder ("Keep Disk" if asked):
+             ServerScriptService.Rivet                 .../beacons/build/studio/server
+             StarterPlayer.StarterPlayerScripts.Rivet  .../beacons/build/studio/client
+           watching examples/beacons (Ctrl+C stops)
+
+           built beacons in 45 ms: studio/server/main.luau changed
+           tests: all 9 passed
+  why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
+  undo:    easy: dev.rs, project.rs write_folder
 
 2026-12-14  Step 7 grows Beacons in place, in examples/beacons
   before:  examples/beacons: game 8, about 1,000 lines in eight files: one blaster, a dash, one beacon a side
