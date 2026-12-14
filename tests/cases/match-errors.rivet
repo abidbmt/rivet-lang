@@ -1,7 +1,7 @@
 enum Goal {
     Walking
     Hitting(target: string, next_swing: number)
-    Stunned(until: number)
+    Stunned(ends: number)
 }
 fn describe(goal: Goal) -> string {
     match goal {
@@ -18,8 +18,8 @@ fn kind(goal: Goal) -> int {
 }
 let g = Goal.Hitting
 let h = Goal.Walking(1)
-let s = Goal.Stunned(until: 1, 2)
-let same = Goal.Stunned(until: 1) == Goal.Stunned(until: 1)
+let s = Goal.Stunned(ends: 1, 2)
+let same = Goal.Stunned(ends: 1) == Goal.Stunned(ends: 1)
 let named = Goal.Stunned(at: 1)
 fn size(n: int) -> string {
     match n {

@@ -30,6 +30,7 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
         fns: vec![FnCtx {
             ret: None,
             loops: 0,
+            once: true,
         }],
     };
     c.declare_top();
@@ -40,6 +41,17 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
     }
     if c.diags.is_empty() {
         c.sides();
+    }
+    // Waits are checked on what checked well, so one run shows every mistake.
+    let waits = crate::waits::check(&c.p);
+    c.diags.extend(waits);
+    if c.diags.is_empty() {
+        // `await` is only a mark: the passes after see the call alone.
+        for i in 0..c.p.exprs.len() {
+            if let TExprKind::Await(a) = c.p.exprs[i].kind {
+                c.p.exprs[i].kind = c.p.exprs[a as usize].kind.clone();
+            }
+        }
     }
     if c.diags.is_empty() {
         Ok(c.p)
@@ -108,6 +120,9 @@ struct FnCtx {
     ret: Option<TypeId>,
     /// How many loops `break` and `continue` are inside.
     loops: u32,
+    /// The lines run once, when the program starts: the top level and a
+    /// `client` block. Everywhere else they may run again and again.
+    once: bool,
 }
 
 /// Names that are not values but hold values: `math`, `Vector3`, `Enum`,
@@ -352,7 +367,7 @@ impl<'a> Checker<'a> {
                 )
                 .chain(api.datatypes.iter().map(|d| d.name.as_str()))
                 .chain(api.libraries.iter().map(|l| l.name.as_str()))
-                .chain(["workspace", "game", "Enum", "after", "client"]),
+                .chain(["workspace", "game", "Enum", "after", "spawn", "client"]),
         );
         let mut d = Diagnostic::new(span, format!("no name `{name}` here"));
         if let Some(near) = near {
@@ -802,6 +817,7 @@ impl<'a> Checker<'a> {
         self.fns.push(FnCtx {
             ret: Some(ret),
             loops: 0,
+            once: false,
         });
         let want = if ret == UNIT {
             Want::Nothing
@@ -923,14 +939,16 @@ impl<'a> Checker<'a> {
             StmtKind::Assign(op, target, value) => self.assign(*op, *target, *value, span, out),
             StmtKind::Passed {
                 callee,
+                until,
                 params,
                 block,
-            } => self.passed(*callee, params.as_deref(), block, span, out),
+            } => self.passed(*callee, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::On {
                 signal,
+                until,
                 params,
                 block,
-            } => self.on(*signal, params.as_deref(), block, span, out),
+            } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
                     self.planned(span, "`while let`");
@@ -955,6 +973,9 @@ impl<'a> Checker<'a> {
 
     /// An expression on its own line must do something.
     fn unused(&mut self, e: TExprId) {
+        if let TExprKind::Await(a) = self.p.expr(e).kind {
+            return self.unused(a);
+        }
         let x = self.p.expr(e);
         let used = match &x.kind {
             TExprKind::Call(..)
@@ -1302,10 +1323,11 @@ impl<'a> Checker<'a> {
         out.stmts.push(TStmt::Assign { place, value, span });
     }
 
-    /// `after(5) { ... }`.
+    /// `after(5) { ... }`, `spawn { ... }`, `client { ... }`.
     fn passed(
         &mut self,
         callee: ExprId,
+        until: Option<&tree::Until>,
         params: Option<&[tree::Param]>,
         block: &tree::Block,
         span: Span,
@@ -1323,8 +1345,26 @@ impl<'a> Checker<'a> {
             if params.is_some() {
                 self.error(span, "a `client` block is given no values");
             }
-            let body = self.handler(&[], block);
+            if let Some(u) = until {
+                self.error(
+                    u.word.span,
+                    "a `client` block runs once on each client: it takes no `until`",
+                );
+            }
+            let body = self.handler(&[], block, true);
             out.stmts.push(TStmt::Client { body, span });
+            return;
+        }
+        if let ExprKind::Name(name) = &c.kind
+            && name == "spawn"
+            && self.lookup(name).is_none()
+        {
+            if params.is_some() {
+                self.error(span, "`spawn` gives its block no values");
+            }
+            let until = until.map(|u| self.until(u));
+            let body = self.handler(&[], block, false);
+            out.stmts.push(TStmt::Spawn { until, body, span });
             return;
         }
         if let ExprKind::Call(f, args) = &c.kind
@@ -1343,16 +1383,44 @@ impl<'a> Checker<'a> {
                 return;
             }
             let delay = self.expr_to(args[0].value, NUMBER);
-            let body = self.handler(&[], block);
-            out.stmts.push(TStmt::After { delay, body, span });
+            let until = until.map(|u| self.until(u));
+            let body = self.handler(&[], block, false);
+            out.stmts.push(TStmt::After {
+                delay,
+                until,
+                body,
+                span,
+            });
             return;
         }
         self.planned(span, "this call followed by a block");
     }
 
+    /// `until owner`: an Instance, whose destruction ends the handler, timer
+    /// or thread.
+    fn until(&mut self, u: &tree::Until) -> TExprId {
+        let o = self.expr(u.owner, None);
+        let ty = self.p.expr(o).ty;
+        if !matches!(self.p.types.get(ty), Ty::Class(_) | Ty::Error) {
+            let msg = format!(
+                "`until` needs an Instance, which ends it when destroyed, and this is {}",
+                self.name_of(ty)
+            );
+            let at = self.p.expr(o).span;
+            let d = Diagnostic::new(at, msg);
+            let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
+                d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+            } else {
+                d
+            };
+            self.diags.push(d);
+        }
+        o
+    }
+
     /// The body of a handler, which runs later: its own function, where
     /// `return` leaves the handler.
-    fn handler(&mut self, params: &[(LocalId, String)], block: &tree::Block) -> Block {
+    fn handler(&mut self, params: &[(LocalId, String)], block: &tree::Block, once: bool) -> Block {
         self.scopes.push(HashMap::new());
         for (l, name) in params {
             if name != "_" {
@@ -1362,6 +1430,7 @@ impl<'a> Checker<'a> {
         self.fns.push(FnCtx {
             ret: Some(UNIT),
             loops: 0,
+            once,
         });
         let b = self.block_stmts(&block.stmts, Want::Nothing, block.span);
         self.fns.pop();
@@ -1373,6 +1442,7 @@ impl<'a> Checker<'a> {
     fn on(
         &mut self,
         signal: ExprId,
+        until: Option<&tree::Until>,
         params: Option<&[tree::Param]>,
         block: &tree::Block,
         span: Span,
@@ -1427,9 +1497,27 @@ impl<'a> Checker<'a> {
             });
             locals.push((id, p.name.text.clone()));
         }
-        let body = self.handler(&locals, block);
+        let lasting = match &self.p.expr(s).kind {
+            TExprKind::Field(o, _) => matches!(
+                self.p.expr(*o).kind,
+                TExprKind::Service(_) | TExprKind::Global(_)
+            ),
+            TExprKind::SavedLoaded(_) => true,
+            _ => false,
+        };
+        if lasting && until.is_none() && !self.fns.last().unwrap().once {
+            let d = Diagnostic::new(
+                self.p.expr(s).span,
+                "this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed",
+            )
+            .help("say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level");
+            self.diags.push(d);
+        }
+        let until = until.map(|u| self.until(u));
+        let body = self.handler(&locals, block, false);
         out.stmts.push(TStmt::On {
             signal: s,
+            until,
             params: locals.into_iter().map(|(l, _)| l).collect(),
             body,
             span,
@@ -1632,6 +1720,11 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Not, a) => {
                 let a = self.expr_to(*a, BOOL);
                 self.p.add(TExprKind::Not(a), BOOL, span)
+            }
+            ExprKind::Prefix(PrefixOp::Await, a) => {
+                let a = self.expr(*a, hint);
+                let ty = self.p.expr(a).ty;
+                self.p.add(TExprKind::Await(a), ty, span)
             }
             ExprKind::AsOpt(value, ty) => {
                 let v = self.expr(*value, None);
@@ -3474,6 +3567,7 @@ impl<'a> Checker<'a> {
         self.fns.push(FnCtx {
             ret: Some(declared.unwrap_or(ERROR)),
             loops: 0,
+            once: false,
         });
         let want = match declared {
             Some(UNIT) => Want::Nothing,

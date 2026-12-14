@@ -2,7 +2,7 @@ enum Goal {
     Walking
     Waiting
     Hitting(target: string, next_swing: number)
-    Stunned(until: number)
+    Stunned(ends: number)
 }
 
 struct Enemy {
@@ -16,12 +16,12 @@ fn describe(goal: Goal) -> string {
         Walking => "walking"
         Waiting => "waiting"
         Hitting(target, next_swing) => "hitting {target} at {next_swing}"
-        Stunned(until) => "stunned until {until}"
+        Stunned(ends) => "stunned until {ends}"
     }
 }
 
 fn pick(n: int) -> Goal {
-    if n > 2 { .Hitting("the gate", next_swing: n) } else { .Stunned(until: n) }
+    if n > 2 { .Hitting("the gate", next_swing: n) } else { .Stunned(ends: n) }
 }
 
 -- An enum's values in the struct's fields: copied, passed, kept.
@@ -32,12 +32,12 @@ print(describe(grub.goal))
 let mite = Enemy(name: "Mite", goal: grub.goal)
 slug.goal = .Waiting
 print(describe(mite.goal) + ", " + describe(slug.goal))
-let later = Goal.Stunned(until: 7)
+let later = Goal.Stunned(ends: 7)
 mite.goal = later
 print(describe(mite.goal))
 mite.goal = pick(5)
 print(describe(mite.goal))
-slug.goal = .Stunned(until: 1)
+slug.goal = .Stunned(ends: 1)
 slug.goal = .Walking
 print(slug.goal == .Walking)
 print(slug.goal != .Waiting)
@@ -99,7 +99,7 @@ for e in enemies {
         Waiting => {}
         Hitting(target, at) if at < 1 => print("{e.name} hits {target} first")
         Hitting(target, _) => print("{e.name} hits {target}")
-        Stunned(until) => if until > 1 { e.health -= 2 }
+        Stunned(ends) => if ends > 1 { e.health -= 2 }
     }
 }
 enemies.retain(|e| e.health > 8)

@@ -138,6 +138,12 @@ impl Analysis {
                         body,
                         between_steps: true,
                     }),
+                    // After its first wait, a `spawn` block goes on whenever
+                    // what it waits for comes.
+                    TStmt::Spawn { body, .. } => entries.push(Entry {
+                        body,
+                        between_steps: false,
+                    }),
                     _ => {}
                 }
             }
@@ -259,6 +265,7 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
                 | TStmt::Each { body, .. }
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
+                | TStmt::Spawn { body, .. }
                 | TStmt::Client { body, .. } => walk(p, body, out),
                 TStmt::Fn { .. }
                 | TStmt::Let { .. }
@@ -310,8 +317,9 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
         TStmt::While { cond, .. } => vec![*cond],
         TStmt::Range { from, to, .. } => vec![*from, *to],
         TStmt::Each { list, .. } => vec![*list],
-        TStmt::On { signal, .. } => vec![*signal],
-        TStmt::After { delay, .. } => vec![*delay],
+        TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
+        TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
+        TStmt::Spawn { until, .. } => until.iter().copied().collect(),
         TStmt::Fn { .. } | TStmt::Client { .. } => vec![],
     }
 }
@@ -367,6 +375,11 @@ fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
     match s {
         TStmt::Assign { place, .. } => write(p, place, d),
         TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            d.add(&direct_block(p, body));
+        }
+        // A `spawn` block starts now and runs until its first wait.
+        TStmt::Spawn { body, .. } => {
+            d.roblox = true;
             d.add(&direct_block(p, body));
         }
         // A handler or a timer runs later, not here; a function runs when

@@ -9,7 +9,7 @@ main.rivet
 syntax tree
   │  check.rs     names resolved, types found   every mistake is a compile error
   ▼
-typed program     typed.rs
+typed program     typed.rs        waits.rs: every call that can wait says `await`
   │  optimize.rs  typed program → typed program, same behaviour   share.rs, effects.rs
   ▼
 typed program
@@ -69,6 +69,8 @@ Rojo: `cargo install rojo --version 7.7.1 --locked`. Bison, for the grammar test
 
 `tests/cases/*.rivet` and `examples/*/main.rivet` are compiled at every level. Beside each, `.err` holds the compile errors it must give, or `.out` what it must print when run on Luau (with Rivet line numbers) and `.luau` the Luau written at `-O1`. A program that uses Roblox cannot run off Roblox, so it has no `.out`: its Luau must pass `luau-compile` at every level, and it runs on real Roblox through `tools/roblox-run.py`. `RIVET_ACCEPT=1 cargo test` rewrites the expected files from what the compiler does now; read the diff before committing it. Small tests of single parts are in `compiler/tests/units.rs`. How text is read, the grammar and the printer are tested in `compiler/tests/syntax.rs`.
 
+**Waits** (`waits.rs`). After checking: which functions can wait, to a fixed point, and every call that can wait must be under `await`, and every `await` over one. A call can wait when it is a Roblox method or library function marked `yields`, or a Rivet function whose own lines wait; a handler, timer or `spawn` block is a thread of its own. Then `await` is taken off: the passes after see the call alone. `until owner` on a handler, timer or `spawn` block is written `rivet_until(item, owner)` (`runtime.rs`), which ends it on the owner's `Destroying`.
+
 ## What comes next
 
-Game 4, the lobby that runs matches. On game 2's speed check Rivet now writes the bar's code and runs as fast (bench/wave-step/README.md). Left over from it: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.
+Game 5, saving progress. On game 2's speed check Rivet now writes the bar's code and runs as fast (bench/wave-step/README.md). Left over from it: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.

@@ -10633,7 +10633,7 @@ library task
   static delay(duration: number, functionOrThread: any, ...: any) -> any
   static desynchronize() -> ()
   static synchronize() -> ()
-  static wait(duration: number = default) -> number
+  static wait(duration: number = default) -> number yields
   static cancel(thread: any) -> ()
 library utf8
   const charpattern: string

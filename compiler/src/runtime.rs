@@ -8,6 +8,38 @@ pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: nu
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 
+/// `until owner` on a handler, timer or `spawn` block: when the owner is
+/// destroyed, the handler is disconnected and the thread cancelled. Each owner
+/// has one bag and one `Destroying` handler, which Roblox removes with it.
+/// Threads are held weakly, so one that has ended is let go before then.
+/// A thread can't cancel itself: one that destroys its own owner is cancelled
+/// as soon as it next waits.
+pub const UNTIL: &str = r#"local rivet_owned = setmetatable({}, { __mode = "k" })
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+	return item
+end"#;
+
 /// `@limit(per_second: n)` on a server remote: each player has a bucket of n
 /// calls, at least one, that fills at n a second; a call when it is empty is
 /// dropped. A player's bucket goes when they leave.

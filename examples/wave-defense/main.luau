@@ -331,8 +331,8 @@ local function step(now, dt)
 					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Hitting", building, now + 1
 				end
 			else
-				local until_ = enemies_goal_1[enemy]
-				if now >= until_ then
+				local ends = enemies_goal_1[enemy]
+				if now >= ends then
 					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Walking", false, false
 				end
 			end
@@ -518,9 +518,9 @@ local function step_round(now)
 			show(`Wave {wave} of {#WAVES}, base {base_health}`)
 		end
 	elseif _12 == "Resting" then
-		local wave, until_ = _11[2], _11[3]
-		show(`Wave {wave + 1} in {math.ceil(until_ - now)}`)
-		if now >= until_ then
+		local wave, ends = _11[2], _11[3]
+		show(`Wave {wave + 1} in {math.ceil(ends - now)}`)
+		if now >= ends then
 			round = {"Fighting", wave + 1}
 			spawn_wave(wave + 1)
 		end

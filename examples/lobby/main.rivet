@@ -1,0 +1,287 @@
+let MIN_PLAYERS = 1         -- one, so a match runs with you alone
+let BREAK = 15              -- seconds in the lobby between matches
+let ROUND = 90              -- the longest a match lasts
+let LOBBY = Vector3(0, 3, 0)
+let ARENA = Vector3(0, 80, 160)
+let GRID = 9                -- tiles on a side
+let TILE = 8
+let FALL_AFTER = 0.5        -- seconds between a step on a tile and its fall
+let OUT_BELOW = 50          -- a player under this height is out
+let ARM = 36                -- the sweeper's length
+let PUSH = 70               -- how hard the sweeper knocks a player away
+
+-- The lobby, where everyone waits and comes back to.
+Part(
+    Name: "Lobby",
+    Size: Vector3(70, 2, 70),
+    CFrame: CFrame(Vector3(0, -1, 0)),
+    Color: Color3.fromRGB(110, 160, 110),
+    Material: .Grass,
+    Anchored: true,
+    Parent: workspace,
+)
+SpawnLocation(
+    Size: Vector3(10, 1, 10),
+    CFrame: CFrame(Vector3(0, 0.5, 0)),
+    Anchored: true,
+    Parent: workspace,
+)
+
+-- Wins, saved between visits, and shown on the leaderboard.
+saved struct Record {
+    wins: int = 0
+    played: int = 0
+}
+
+let counters: [Player: IntValue] = [:]
+
+on Record.loaded |player, record| {
+    let stats = Folder(Name: "leaderstats", Parent: player)
+    counters[player] = IntValue(Name: "Wins", Value: record.wins, Parent: stats)
+}
+
+on Players.PlayerRemoving |player| {
+    counters.remove(player)
+}
+
+fn add_win(player: Player) {
+    let record = Record.of(player) ?? return
+    record.wins += 1
+    let counter = counters[player] ?? return
+    counter.Value = record.wins
+}
+
+fn add_played(player: Player) {
+    let record = Record.of(player) ?? return
+    record.played += 1
+}
+
+-- A player's body, while they have one.
+fn root_of(player: Player) -> BasePart? {
+    let character = player.Character ?? return nil
+    let humanoid = character.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return nil
+    if humanoid.Health <= 0 {
+        return nil
+    }
+    humanoid.RootPart
+}
+
+fn send(player: Player, to: Vector3) {
+    let character = player.Character ?? return
+    character.PivotTo(CFrame(to))
+}
+
+-- The arena: a floor of tiles high above the ground. A tile someone steps on
+-- turns red and falls half a second later.
+fn build_arena() -> Folder {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+    let middle = (GRID + 1) / 2
+    for x in 1..GRID {
+        for z in 1..GRID {
+            let light = (x + z) % 2 == 0
+            let tile = Part(
+                Name: "Tile",
+                Size: Vector3(TILE - 0.3, 1, TILE - 0.3),
+                CFrame: CFrame(ARENA + Vector3((x - middle) * TILE, 0, (z - middle) * TILE)),
+                Color: if light { Color3.fromRGB(235, 235, 245) } else { Color3.fromRGB(150, 160, 200) },
+                Material: .SmoothPlastic,
+                Anchored: true,
+                Parent: arena,
+            )
+            var stepped = false
+            on tile.Touched |hit| {
+                if stepped {
+                    return
+                }
+                let character = hit.Parent as? Model ?? return
+                if let player = Players.GetPlayerFromCharacter(character) {
+                    stepped = true
+                    tile.Color = Color3.fromRGB(230, 70, 60)
+                    after(FALL_AFTER) until arena {
+                        tile.Anchored = false
+                        tile.CanCollide = false
+                    }
+                }
+            }
+        }
+    }
+    arena
+}
+
+-- A match: everyone in the lobby goes to the arena; the last one standing
+-- wins. Alone, you win by lasting the whole match.
+fn play(players: [Player]) {
+    let arena = build_arena()
+    let alive: [Player] = []
+    for player in players {
+        if let root = root_of(player) {
+            send(player, ARENA + Vector3(math.random(-3, 3) * TILE, 4, math.random(-3, 3) * TILE))
+            alive.push(player)
+            add_played(player)
+        }
+    }
+    if alive.len() < MIN_PLAYERS {
+        arena.Destroy()
+        return
+    }
+    let alone = alive.len() == 1
+
+    on Players.PlayerRemoving until arena |player| {
+        alive.retain(|p| p != player)
+    }
+
+    -- The sweeper turns, a little faster each second, and knocks away
+    -- whoever it touches.
+    let sweeper = Part(
+        Name: "Sweeper",
+        Size: Vector3(ARM, 2, 2),
+        CFrame: CFrame(ARENA + Vector3(0, 2.5, 0)),
+        Color: Color3.fromRGB(250, 170, 40),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: arena,
+    )
+    var angle: number = 0
+    var speed: number = 0.5
+    let hit_at: [Player: number] = [:]
+    on RunService.Heartbeat until arena |dt| {
+        speed += dt * 0.02
+        angle += speed * dt
+        sweeper.CFrame = CFrame(ARENA + Vector3(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
+        let now = os.clock()
+        for player in alive {
+            if now < (hit_at[player] ?? 0) {
+                continue
+            }
+            let root = root_of(player) ?? continue
+            let offset = root.Position - sweeper.Position
+            let along = offset.Dot(sweeper.CFrame.RightVector)
+            let across = offset.Dot(sweeper.CFrame.LookVector)
+            if math.abs(along) < ARM / 2 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 {
+                hit_at[player] = now + 1
+                let side = if across > 0 { 1 } else { -1 }
+                knocked(player, sweeper.CFrame.LookVector * side * PUSH + Vector3(0, 35, 0))
+            }
+        }
+    }
+
+    shout.all("Go! Don't fall")
+    let start = os.clock()
+    let ends = start + ROUND
+    while os.clock() < ends {
+        await task.wait(0.25)
+        alive.retain(|player| standing(player))
+        if alive.len() == 0 or (not alone and alive.len() == 1) {
+            break
+        }
+        status.all("{alive.len()} standing, {math.ceil(ends - os.clock())} s left")
+    }
+
+    if alone {
+        if alive.len() == 1 {
+            shout.all("You lasted the whole match!")
+            add_win(alive[1])
+        } else {
+            shout.all("You lasted {math.floor(os.clock() - start)} s")
+        }
+    } else if alive.len() == 1 {
+        shout.all("{alive[1].Name} wins!")
+        add_win(alive[1])
+    } else if alive.len() > 1 {
+        shout.all("Time! {alive.len()} players share the win")
+        for player in alive {
+            add_win(player)
+        }
+    } else {
+        shout.all("Nobody is left standing")
+    }
+    arena.Destroy()
+    for player in alive {
+        send(player, LOBBY)
+    }
+}
+
+-- Whether a player is still in the match; one who fell goes back to the lobby.
+fn standing(player: Player) -> bool {
+    let root = root_of(player) ?? return false
+    if root.Position.Y >= OUT_BELOW {
+        return true
+    }
+    shout.all("{player.Name} fell")
+    send(player, LOBBY)
+    false
+}
+
+-- The lobby's clock: a break, then a match, again and again. It starts at
+-- the end of the file, once everything it uses is declared.
+fn wait_in_lobby() {
+    var left = BREAK
+    while left > 0 {
+        if Players.GetPlayers().len() < MIN_PLAYERS {
+            status.all("Waiting for players")
+            left = BREAK
+        } else {
+            status.all("Next match in {left}")
+            left -= 1
+        }
+        await task.wait(1)
+    }
+}
+
+
+-- Each player's screen: the lobby's clock, and what just happened.
+client let status_label = TextLabel(
+    Size: UDim2(0, 420, 0, 36),
+    Position: UDim2(0.5, -210, 0, 12),
+    BackgroundTransparency: 0.4,
+    TextScaled: true,
+    Text: "Joining",
+)
+client let shout_label = TextLabel(
+    Size: UDim2(0, 600, 0, 60),
+    Position: UDim2(0.5, -300, 0.3, 0),
+    BackgroundTransparency: 1,
+    TextScaled: true,
+    TextColor3: Color3.fromRGB(255, 255, 255),
+    TextStrokeTransparency: 0,
+    Text: "",
+)
+
+client remote fn status(text: string) {
+    status_label.Text = text
+}
+
+client remote fn shout(text: string) {
+    shout_label.Text = text
+    after(3) {
+        if shout_label.Text == text {
+            shout_label.Text = ""
+        }
+    }
+}
+
+-- The server says when the sweeper hits; the client moves its own body,
+-- which it owns.
+client remote fn knocked(push: Vector3) {
+    let player = Players.LocalPlayer ?? return
+    let character = player.Character ?? return
+    let root = character.PrimaryPart ?? return
+    root.AssemblyLinearVelocity = push
+}
+
+client {
+    let player = Players.LocalPlayer ?? return
+    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let screen = ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui)
+    status_label.Parent = screen
+    shout_label.Parent = screen
+}
+
+spawn {
+    loop {
+        await wait_in_lobby()
+        status.all("Match on")
+        await play(Players.GetPlayers())
+    }
+}

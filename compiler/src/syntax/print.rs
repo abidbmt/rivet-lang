@@ -151,19 +151,23 @@ impl Printer<'_> {
             }
             StmtKind::Passed {
                 callee,
+                until,
                 params,
                 block,
             } => {
                 self.expr(*callee, L_POSTFIX);
+                self.until(until);
                 self.passed(params, block);
             }
             StmtKind::On {
                 signal,
+                until,
                 params,
                 block,
             } => {
                 self.out.push_str("on ");
                 self.expr(*signal, L_POSTFIX);
+                self.until(until);
                 self.passed(params, block);
             }
             StmtKind::While(c, b) => {
@@ -188,6 +192,13 @@ impl Printer<'_> {
                 self.attrs_mods(attrs, mods);
                 self.decl(decl);
             }
+        }
+    }
+
+    fn until(&mut self, until: &Option<Until>) {
+        if let Some(u) = until {
+            let _ = write!(self.out, " {} ", u.word.text);
+            self.expr(u.owner, L_POSTFIX);
         }
     }
 

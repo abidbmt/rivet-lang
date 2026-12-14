@@ -1,0 +1,34 @@
+-- `spawn`, `await` and `until`: a round that waits, and cleans up after itself.
+fn countdown(from: int) {
+    for i in 0..from - 1 {
+        print("{from - i}")
+        await task.wait(1)
+    }
+}
+
+fn round(number: int) {
+    let arena = Folder(Name: "Round {number}", Parent: workspace)
+    var frames = 0
+    on RunService.Heartbeat until arena |dt| {
+        frames += 1
+    }
+    after(30) until arena {
+        print("too late")
+    }
+    spawn until arena {
+        loop {
+            await task.wait(0.5)
+            print("ticking")
+        }
+    }
+    await countdown(3)
+    arena.Destroy()
+    print("round {number} took {frames} frames")
+}
+
+spawn {
+    for n in 1..2 {
+        await round(n)
+    }
+}
+print("started")

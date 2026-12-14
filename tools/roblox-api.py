@@ -54,6 +54,11 @@ OVERRIDES = {
         "random(m: int) -> int",
         "random(m: int, n: int) -> int",
     ],
+    # "Yields the current thread until the given duration (in seconds) has
+    # elapsed": the docs give it no Yields tag, which methods have.
+    ("task", "wait"): [
+        "wait(duration: number = default) -> number yields",
+    ],
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything

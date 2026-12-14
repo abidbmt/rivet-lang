@@ -338,7 +338,7 @@ local function clear_dummies()
 		end
 	end
 end
-local fireballs = {part = {}, position = {}, velocity = {}, owner = {}, ["until"] = {}}
+local fireballs = {part = {}, position = {}, velocity = {}, owner = {}, ends = {}}
 local function swing(player, body)
 	local body_root = body.root
 	local front = body_root.CFrame.LookVector
@@ -381,7 +381,7 @@ local function throw(player, body, at)
 		fireballs.position[_12] = start
 		fireballs.velocity[_12] = _10
 		fireballs.owner[_12] = player
-		fireballs["until"][_12] = _11
+		fireballs.ends[_12] = _11
 	end
 end
 local function heal(body)
@@ -428,7 +428,7 @@ end)
 local function step_fireballs(now, dt)
 	local targets = bodies()
 	do
-		local fireballs_part, fireballs_position, fireballs_velocity, fireballs_owner, fireballs_until = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs["until"]
+		local fireballs_part, fireballs_position, fireballs_velocity, fireballs_owner, fireballs_ends = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
 		for ball = 1, #fireballs_part do
 			fireballs_position[ball] += fireballs_velocity[ball] * dt
 			local ball_part = fireballs_part[ball]
@@ -442,27 +442,27 @@ local function step_fireballs(now, dt)
 				if vector.magnitude(body.root.Position - ball_position) <= 3 then
 					hurt(body, 30, ball_owner)
 					flash(ball_position, Color3.fromRGB(255, 160, 40), 7)
-					fireballs_until[ball] = 0
+					fireballs_ends[ball] = 0
 					break
 				end
 			end
-			if now >= fireballs_until[ball] then
+			if now >= fireballs_ends[ball] then
 				ball_part:Destroy()
 			end
 		end
 	end
 	do
-		local fireballs_part, fireballs_position, fireballs_velocity, fireballs_owner, fireballs_until = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs["until"]
+		local fireballs_part, fireballs_position, fireballs_velocity, fireballs_owner, fireballs_ends = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
 		local _13 = 0
 		local _14 = #fireballs_part
 		for ball = 1, _14 do
-			if now < fireballs_until[ball] then
+			if now < fireballs_ends[ball] then
 				_13 += 1
 				fireballs_part[_13] = fireballs_part[ball]
 				fireballs_position[_13] = fireballs_position[ball]
 				fireballs_velocity[_13] = fireballs_velocity[ball]
 				fireballs_owner[_13] = fireballs_owner[ball]
-				fireballs_until[_13] = fireballs_until[ball]
+				fireballs_ends[_13] = fireballs_ends[ball]
 			end
 		end
 		for _15 = _14, _13 + 1, -1 do
@@ -470,7 +470,7 @@ local function step_fireballs(now, dt)
 			fireballs_position[_15] = nil
 			fireballs_velocity[_15] = nil
 			fireballs_owner[_15] = nil
-			fireballs_until[_15] = nil
+			fireballs_ends[_15] = nil
 		end
 	end
 end

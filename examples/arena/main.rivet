@@ -284,7 +284,7 @@ struct Fireball {
     position: Vector3
     velocity: Vector3
     owner: Player
-    until: number
+    ends: number
 }
 
 let fireballs: [Fireball] = []
@@ -327,7 +327,7 @@ fn throw(player: Player, body: Body, at: Vector3) {
         position: start,
         velocity: aim.Unit * FIREBALL_SPEED,
         owner: player,
-        until: os.clock() + FIREBALL_LIFE,
+        ends: os.clock() + FIREBALL_LIFE,
     ))
 }
 
@@ -365,15 +365,15 @@ fn step_fireballs(now: number, dt: number) {
             if (body.root.Position - ball.position).Magnitude <= FIREBALL_SIZE {
                 hurt(body, FIREBALL_HIT, ball.owner)
                 flash(ball.position, Color3.fromRGB(255, 160, 40), 7)
-                ball.until = 0
+                ball.ends = 0
                 break
             }
         }
-        if now >= ball.until {
+        if now >= ball.ends {
             ball.part.Destroy()
         }
     }
-    fireballs.retain(|ball| now < ball.until)
+    fireballs.retain(|ball| now < ball.ends)
 }
 
 on RunService.Heartbeat |dt| {
@@ -416,7 +416,7 @@ client fn waiting(ability: Ability, now: number) -> string {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
     let screen = ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui)
     bar.Parent = screen
     feed.Parent = screen
