@@ -440,6 +440,8 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::SavedOf(..)
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
+        | TExprKind::AsKids(..)
+        | TExprKind::Child(..)
         | TExprKind::Return(_)
         | TExprKind::Try(_)
         | TExprKind::TryCall(_)

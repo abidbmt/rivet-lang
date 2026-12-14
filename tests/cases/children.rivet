@@ -1,0 +1,40 @@
+-- A type with children: an Instance's class and what it holds by name.
+type Chest = Model {
+    Controller: AnimationController {
+        Animator: Animator
+    }
+    Open: Animation
+    Glow: BasePart?
+    Lock: BasePart? {
+        Sparks: ParticleEmitter?
+    }
+}
+pub type Body = Model {
+    Humanoid: Humanoid
+    HumanoidRootPart: BasePart
+}
+
+fn open(found: Instance) {
+    let chest = found as? Chest ?? return
+    let track = chest.Controller.Animator.LoadAnimation(chest.Open)
+    track?.Play()
+    if let glow = chest.Glow {
+        glow.Transparency = 1
+    }
+    chest.Lock?.Sparks?.Emit(10)
+    print(chest.Name)
+}
+
+fn near(player: Player, at: Vector3) -> bool {
+    let body = player.Character as? Body ?? return false
+    body.Humanoid.Health > 0 and (body.HumanoidRootPart.Position - at).Magnitude < 10
+}
+
+on workspace.ChildAdded |child| {
+    open(child)
+    for player in Players.GetPlayers() {
+        if near(player, Vector3(0, 0, 0)) {
+            print(player.Name)
+        }
+    }
+}

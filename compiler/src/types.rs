@@ -42,6 +42,9 @@ pub enum Ty {
     /// with its fields kept as the Instance's attributes. It fits wherever
     /// its base class does.
     Tag(StructId),
+    /// A `type` with children: an Instance of its class that holds the
+    /// children it names. It fits wherever its class does.
+    Kids(StructId),
     /// An `entity struct`: a handle to one of its things, whose fields live
     /// in one column each. In Luau it is a whole number, never reused.
     Entity(StructId),
@@ -69,7 +72,8 @@ pub struct Types {
     pub enum_names: Vec<String>,
     /// Type parameters' names, for messages.
     pub param_names: Vec<String>,
-    /// Each `tag struct`'s base class, by struct.
+    /// Each `tag struct`'s base class, and each `type` with children's
+    /// class, by struct.
     pub tag_bases: HashMap<StructId, u32>,
 }
 
@@ -142,7 +146,7 @@ impl Types {
     pub fn class_of(&self, id: TypeId) -> Option<u32> {
         match self.get(id) {
             Ty::Class(c) => Some(*c),
-            Ty::Tag(s) => self.tag_bases.get(s).copied(),
+            Ty::Tag(s) | Ty::Kids(s) => self.tag_bases.get(s).copied(),
             _ => None,
         }
     }
@@ -172,7 +176,9 @@ impl Types {
             (Ty::Optional(a), Ty::Optional(b)) => self.fits(*a, *b),
             (_, Ty::Optional(b)) => self.fits(from, *b),
             (Ty::Class(a), Ty::Class(b)) => api().is_a(*a as usize, *b as usize),
-            (Ty::Tag(s), Ty::Class(b)) => api().is_a(self.tag_bases[s] as usize, *b as usize),
+            (Ty::Tag(s) | Ty::Kids(s), Ty::Class(b)) => {
+                api().is_a(self.tag_bases[s] as usize, *b as usize)
+            }
             (Ty::List(a), Ty::List(b)) => a == b,
             // A function fits where one is wanted that it can stand for: it
             // takes at least what is given and gives back what is wanted.
@@ -245,7 +251,7 @@ impl Types {
             Ty::Struct(s) => self.struct_names[*s as usize].clone(),
             Ty::OwnEnum(e) => self.enum_names[*e as usize].clone(),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
-            Ty::Tag(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
+            Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
