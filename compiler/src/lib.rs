@@ -86,7 +86,10 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
 /// The typed program, with its tests checked to run off Roblox.
 fn checked(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let program = check::check(&tree, &file.parts)?;
+    let mut program = check::check(&tree, &file.parts)?;
+    // How entity structs are kept is chosen before any optimization level,
+    // so every level keeps them the same way.
+    program.grouped = entities::grouped(&program);
     let (_, diags) = tests::reach(&program, file);
     if diags.is_empty() {
         Ok(program)

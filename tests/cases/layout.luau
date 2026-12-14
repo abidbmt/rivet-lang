@@ -101,7 +101,7 @@ do
 end
 print(#enemies.name)
 do
-	local enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies.name do
 		local e_health: number = enemies_health[e]
 		if e_health % 2 == 0 then
@@ -115,11 +115,11 @@ do
 end
 local pairs: number = 0
 do
-	local enemies_health: {any} = enemies.health
+	local enemies_health: {number} = enemies.health
 	for a = 1, #enemies.name do
 		local a_health: number = enemies_health[a]
 		do
-			local enemies_health: {any} = enemies.health
+			local enemies_health: {number} = enemies.health
 			for b = 1, #enemies.name do
 				if enemies_health[b] > a_health then
 					pairs += 1
@@ -133,7 +133,7 @@ do
 end
 print(pairs)
 do
-	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {string}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies_name do
 		local _10 = enemies_goal[e]
 		if _10 == "Walking" then
@@ -154,7 +154,7 @@ do
 	end
 end
 do
-	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {string}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	local _11 = 0
 	local _12 = #enemies_name
 	for e = 1, _12 do
@@ -177,7 +177,7 @@ do
 end
 local line: string = ""
 do
-	local enemies_name: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	local enemies_name: {string}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.name, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 	for e = 1, #enemies_name do
 		line = line .. `{enemies_name[e]}:{enemies_health[e]}:{describe(if enemies_goal[e] == "Walking" then Goal_Walking else if enemies_goal[e] == "Waiting" then Goal_Waiting else {enemies_goal[e], enemies_goal_1[e], enemies_goal_2[e]})} `
 	end

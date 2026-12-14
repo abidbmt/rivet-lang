@@ -787,7 +787,7 @@ end, true))
 	local PATH_len: number = #PATH
 	local grid: {any} = grid
 	do
-		local enemies_position: {any}, enemies_next: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+		local enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 		for enemy = 1, #enemies.part do
 			local _8 = enemies_goal[enemy]
 			if _8 == "Walking" then
@@ -837,7 +837,7 @@ end
 		local turret_center: vector = turret.center
 		local turret_owner = turret.owner
 		do
-			local enemies_position: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+			local enemies_position: {vector}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 			for enemy = 1, #enemies.part do
 				local enemy_health: number = enemies_health[enemy]
 				if enemy_health <= 0 or vector.magnitude(enemies_position[enemy] - turret_center) > 20 then
@@ -869,7 +869,7 @@ end
 end
 @native local function clear()
 	do
-		local enemies_part: {any}, enemies_health: {any} = enemies.part, enemies.health
+		local enemies_part: {any}, enemies_health: {number} = enemies.part, enemies.health
 		for enemy = 1, #enemies_part do
 			if enemies_health[enemy] <= 0 then
 				enemies_part[enemy]:Destroy()
@@ -877,7 +877,7 @@ end
 		end
 	end
 	do
-		local enemies_part: {any}, enemies_position: {any}, enemies_next: {any}, enemies_health: {any}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.part, enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+		local enemies_part: {any}, enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.part, enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 		local _9 = 0
 		local _10 = #enemies_part
 		for enemy = 1, _10 do
@@ -925,7 +925,7 @@ end
 end
 @native local function draw()
 	do
-		local enemies_part: {any}, enemies_position: {any} = enemies.part, enemies.position
+		local enemies_part: {any}, enemies_position: {vector} = enemies.part, enemies.position
 		for enemy = 1, #enemies_part do
 			enemies_part[enemy].CFrame = CFrame.new(enemies_position[enemy])
 		end
@@ -972,7 +972,7 @@ end
 	remote_say:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
 	show(if won then "The base held!" else "The base fell")
 	do
-		local enemies_health: {any} = enemies.health
+		local enemies_health: {number} = enemies.health
 		for enemy = 1, #enemies.part do
 			enemies_health[enemy] = 0
 		end

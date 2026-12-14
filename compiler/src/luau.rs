@@ -21,6 +21,8 @@ use crate::tests::Reach;
 use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
+mod entities;
+
 pub use crate::typed::Side;
 
 pub struct Luau {
@@ -345,6 +347,9 @@ fn write_with(
         "rivet_sending",
         "rivet_changed",
         "rivet_entity",
+        "rivet_last",
+        "rivet_to",
+        "rivet_at",
         "rivet_remove",
         "rivet_has",
         "rivet_slot",
@@ -447,6 +452,7 @@ fn write_with(
         taken,
         functions: Vec::new(),
         native: native_fns(program),
+        ent: Vec::new(),
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -518,9 +524,13 @@ fn write_with(
         }
     }
     entities.sort();
-    if !entities.is_empty() {
+    if entities.iter().any(|s| !program.grouped.contains(s)) {
         w.lines(crate::runtime::ENTITIES);
-        for &s in &entities {
+    }
+    for &s in &entities {
+        if program.grouped.contains(&s) {
+            w.group_table(s);
+        } else {
             w.entity_table(s);
         }
     }
@@ -1421,6 +1431,9 @@ struct Writer<'a> {
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
+    /// The loops over entity structs kept in groups being written,
+    /// innermost last (`luau/entities.rs`).
+    ent: Vec<entities::EntLoop>,
 }
 
 impl Writer<'_> {
@@ -1845,6 +1858,9 @@ impl Writer<'_> {
     /// A field of `o`, written `ov`: `ov.key`, or `list_key[ov]` where `o`
     /// is a place in a list kept one list per field.
     fn field_at(&self, o: TExprId, ov: &str, key: &str) -> String {
+        if let Some(read) = self.ent_field(o, ov, key) {
+            return read;
+        }
         if let Ty::Entity(sid) = self.p.types.get(self.p.expr(o).ty) {
             if self.fresh.contains(&o)
                 && let TExprKind::Local(l) = self.p.expr(o).kind
@@ -1875,6 +1891,9 @@ impl Writer<'_> {
     /// Whether `o.field` is a field of a place in a list kept by field whose
     /// column holds `false` for `nil` (`Storage::nil_as_false`).
     fn false_column(&self, o: TExprId, field: &str) -> bool {
+        if let Some(f) = self.ent_false_column(o, field) {
+            return f;
+        }
         self.item_of(o).is_some_and(|l| {
             self.storage
                 .nil_as_false(self.p, self.storage.columns[&l], field)
@@ -2004,9 +2023,10 @@ impl Writer<'_> {
             return;
         }
         let list = self.names[l as usize].clone();
+        let s = self.storage.columns[&l];
         let names: Vec<String> = keys
             .iter()
-            .map(|k| format!("{}: {{any}}", self.cols[&(l, k.clone())]))
+            .map(|k| format!("{}: {}", self.cols[&(l, k.clone())], self.column_type(s, k)))
             .collect();
         let reads: Vec<String> = keys
             .iter()
@@ -2305,7 +2325,9 @@ impl Writer<'_> {
         let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
         self.line(&format!("for {name} = 1, {len} do"));
         self.indent += 1;
+        self.enter_loop(body);
         self.block(body, &Tail::Discard);
+        self.leave_loop();
         self.indent -= 1;
         self.line("end");
         self.indent -= 1;
@@ -2814,13 +2836,35 @@ impl Writer<'_> {
     // ---- Blocks and statements ----
 
     fn block(&mut self, b: &Block, tail: &Tail) {
+        let ends_turn = if self.ent.is_empty() {
+            None
+        } else {
+            self.tail_start(b)
+        };
+        // A block that ends in a jump has ended its thing's turn there.
+        let final_expr = match b.tail {
+            Some(t) => Some(t),
+            None => match b.stmts.last() {
+                Some(TStmt::Expr { expr, .. }) => Some(*expr),
+                _ => None,
+            },
+        };
+        let jumps = final_expr.is_some_and(|e| {
+            matches!(
+                self.p.expr(e).kind,
+                TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+            )
+        });
         let n = b.stmts.len();
         for (i, s) in b.stmts.iter().enumerate() {
-            let last = i + 1 == n && b.tail.is_none();
+            let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
             self.stmt(s, last);
         }
         if let Some(t) = b.tail {
             self.tail(t, tail);
+        }
+        if let Some(dirty) = ends_turn {
+            self.tail_end(dirty, jumps);
         }
     }
 
@@ -2864,6 +2908,11 @@ impl Writer<'_> {
             TStmt::Let { local, value, .. } => self.let_(*local, *value),
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
             TStmt::Assign { place, value, .. } => {
+                if let Place::Field(o, f) = place
+                    && self.ent_key_write(*o, f, *value)
+                {
+                    return;
+                }
                 if let Some((op, rhs)) = self.compound(place, *value) {
                     let target = match place {
                         Place::Field(o, f) => {
@@ -2923,6 +2972,7 @@ impl Writer<'_> {
                 self.line(&format!("{target} = {}", v.text));
             }
             TStmt::While { cond, body, .. } => {
+                self.enter_loop(body);
                 if self.needs_stmts(*cond) {
                     self.line("while true do");
                     self.indent += 1;
@@ -2936,6 +2986,7 @@ impl Writer<'_> {
                 self.block(body, &Tail::Discard);
                 self.indent -= 1;
                 self.line("end");
+                self.leave_loop();
             }
             TStmt::Range {
                 var,
@@ -2948,7 +2999,9 @@ impl Writer<'_> {
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
+                self.enter_loop(body);
                 self.block(body, &Tail::Discard);
+                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
             }
@@ -2958,7 +3011,13 @@ impl Writer<'_> {
             TStmt::Each {
                 var, list, body, ..
             } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
-                self.each_entity(sid, *var, body)
+                self.enter_loop(body);
+                if self.p.grouped.contains(&sid) {
+                    self.each_entities(sid, *var, body);
+                } else {
+                    self.each_entity(sid, *var, body);
+                }
+                self.leave_loop();
             }
             TStmt::Each {
                 var, list, body, ..
@@ -2969,6 +3028,7 @@ impl Writer<'_> {
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
                 self.line(&format!("for _, {typed} in {} do", l.text));
                 self.indent += 1;
+                self.enter_loop(body);
                 if row {
                     // A row kept while its item stays the same.
                     self.line(&format!("rivet_row({name}, function()"));
@@ -2979,6 +3039,7 @@ impl Writer<'_> {
                 } else {
                     self.block(body, &Tail::Discard);
                 }
+                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
             }
@@ -3014,7 +3075,9 @@ impl Writer<'_> {
                 } else {
                     Tail::Return
                 };
+                let outer = std::mem::take(&mut self.ent);
                 self.block(&func.body, &tail);
+                self.ent = outer;
                 for (l, _, _) in slots {
                     self.rows.remove(&l);
                 }
@@ -3136,7 +3199,9 @@ impl Writer<'_> {
             None => self.line(head),
         }
         self.indent += 1;
+        let outer = std::mem::take(&mut self.ent);
         self.block(body, &Tail::Discard);
+        self.ent = outer;
         self.indent -= 1;
         match owner {
             Some(o) => self.line(&format!("{close}, {})", o.text)),
@@ -3604,10 +3669,19 @@ impl Writer<'_> {
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
             | TExprKind::EntityAdd(..)
-            | TExprKind::EntityRemove(..) => {
-                let v = self.value(e);
-                self.line(&v.text);
-            }
+            | TExprKind::EntityRemove(..) => match &x.kind {
+                TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
+                    let values = values.clone();
+                    self.ent_add(*s, &values);
+                }
+                TExprKind::EntityRemove(s, o) if self.p.grouped.contains(s) => {
+                    self.ent_remove(e, *o)
+                }
+                _ => {
+                    let v = self.value(e);
+                    self.line(&v.text);
+                }
+            },
             _ => {
                 // A value nothing reads: only its effects are kept.
                 let mut parts = Vec::new();
@@ -3697,6 +3771,20 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
             _ => return None,
         })
+    }
+
+    /// The Luau type of a column of a struct's field: `{number}`,
+    /// `{vector}`, or `{any}` where a column may hold `false` for `nil`, a
+    /// flat field's slot, or a value Luau has no name for.
+    fn column_type(&self, s: StructId, key: &str) -> String {
+        let def = &self.p.structs[s as usize];
+        match def.fields.iter().find(|(n, _, _)| n == key) {
+            Some((_, ty, _)) => match self.luau_type(*ty) {
+                Some(t) if !t.ends_with('?') && !t.starts_with('{') => format!("{{{t}}}"),
+                _ => "{any}".into(),
+            },
+            None => "{any}".into(),
+        }
     }
 
     /// The function of Luau's vector library that does what a Vector3's
@@ -3832,8 +3920,17 @@ impl Writer<'_> {
     /// `return`, `break` or `continue`. Luau wants each last in its block,
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
-        let text = match &self.p.expr(e).kind {
+        let kind = self.p.expr(e).kind.clone();
+        let before = self.ent_jump_lines(&kind);
+        let text = match &kind {
             TExprKind::Return(None) => "return".to_string(),
+            TExprKind::Return(Some(v)) if !before.is_empty() => {
+                // The value is worked out before the things' turns end.
+                let v = self.value(*v);
+                let t = self.temp();
+                self.line(&format!("local {t} = {}", v.text));
+                format!("return {t}")
+            }
             TExprKind::Return(Some(v)) => {
                 let v = self.value(*v);
                 format!("return {}", v.text)
@@ -3846,7 +3943,16 @@ impl Writer<'_> {
                 return;
             }
         };
-        if last {
+        if !before.is_empty() {
+            self.line("do");
+            self.indent += 1;
+            for l in &before {
+                self.line(l);
+            }
+            self.line(&text);
+            self.indent -= 1;
+            self.line("end");
+        } else if last {
             self.line(&text);
         } else {
             self.line(&format!("do {text} end"));
@@ -3861,6 +3967,9 @@ impl Writer<'_> {
         els: Option<&Block>,
         tail: &Tail,
     ) {
+        if self.known_if(cond, bind, then, els, tail) {
+            return;
+        }
         match bind {
             Some(l) => {
                 // The name holds the value before it is tested for nil.
@@ -3907,6 +4016,7 @@ impl Writer<'_> {
                         els: els2,
                     } = &self.p.expr(t).kind
                     && !self.needs_stmts(*cond)
+                    && self.known(*cond).is_none()
                 {
                     let c = self.value(*cond);
                     self.line(&format!("elseif {} then", c.text));
@@ -4520,6 +4630,9 @@ impl Writer<'_> {
                     let o = self.value(*o).text;
                     return Val::atom(format!("vector.{call}({o})"));
                 }
+                if let Some(v) = self.ent_key_read(*o, f) {
+                    return v;
+                }
                 if let Some(slots) = self.flat(*o, f) {
                     return self.whole_case(*o, f, &slots);
                 }
@@ -4647,7 +4760,9 @@ impl Writer<'_> {
                     Ty::Fn(_, r) => *r != crate::types::UNIT,
                     _ => false,
                 };
+                let outer = std::mem::take(&mut self.ent);
                 self.block(body, if gives { &Tail::Return } else { &Tail::Discard });
+                self.ent = outer;
                 self.indent -= 1;
                 self.line("end");
                 Val::atom(t)
@@ -4807,6 +4922,13 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }
+            TExprKind::EntityAdd(s, _) | TExprKind::EntityRemove(s, _)
+                if self.p.grouped.contains(s) =>
+            {
+                self.expr_stmt(e, false);
+                Val::atom("nil".into())
+            }
+            TExprKind::EntityLen(s) if self.p.grouped.contains(s) => self.ent_len(*s),
             TExprKind::EntityAdd(s, values) => self.entity_add(*s, values),
             TExprKind::EntityRemove(s, o) => {
                 let o = self.value(*o);
@@ -4874,6 +4996,15 @@ impl Writer<'_> {
 fn field_access(name: &str) -> String {
     if is_luau_name(name) {
         format!(".{name}")
+    } else {
+        format!("[\"{name}\"]")
+    }
+}
+
+/// `name` as a key in a table constructor: `name`, or `["name"]`.
+fn field_key(name: &str) -> String {
+    if is_luau_name(name) {
+        name.to_string()
     } else {
         format!("[\"{name}\"]")
     }

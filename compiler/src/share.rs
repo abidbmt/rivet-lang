@@ -79,7 +79,9 @@ impl Key {
         match self {
             Key::Local(l) => e.sets_local(*l),
             Key::Num(_) => false,
-            Key::Field(b, s, f) => s.is_some_and(|s| e.sets_field(s, f)) || b.killed_by(e),
+            Key::Field(b, s, f) => {
+                s.is_some_and(|s| e.sets_field(s, f) || e.removes(s)) || b.killed_by(e)
+            }
             Key::Len(b, t) => e.resizes(*t) || b.killed_by(e),
             Key::Item(b, i, t) => {
                 e.resizes(*t) || e.sets_items(*t) || b.killed_by(e) || i.killed_by(e)
@@ -117,6 +119,11 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
             }
             match p.types.get(p.expr(*o).ty) {
                 Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                // A grouped entity's field, which no read can find removed;
+                // its keys are left to the writer, which knows them per group.
+                Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, f) => {
+                    Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone()))
+                }
                 Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }
@@ -438,9 +445,11 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::TryCall(_)
         | TExprKind::Break
         | TExprKind::Continue => true,
-        TExprKind::Field(o, _) => {
-            !matches!(p.types.get(p.expr(*o).ty), Ty::Struct(_) | Ty::Data(_))
-        }
+        TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
+            Ty::Struct(_) | Ty::Data(_) => false,
+            Ty::Entity(s) => !p.grouped.contains(s),
+            _ => true,
+        },
         TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
             p.types.get(p.expr(e).ty),
             Ty::Int | Ty::Number | Ty::Bool | Ty::String
@@ -525,10 +534,11 @@ impl Sharer {
             return false;
         };
         let (o, f, value, span) = (*o, f.clone(), *value, *span);
-        let Ty::Struct(s) = p.types.get(p.expr(o).ty) else {
-            return false;
+        let s = match p.types.get(p.expr(o).ty) {
+            Ty::Struct(s) => *s,
+            Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, &f) => *s,
+            _ => return false,
         };
-        let s = *s;
         if p.structs[s as usize].tag.is_some() {
             return false;
         }

@@ -18,6 +18,7 @@ use std::collections::HashSet;
 
 use crate::effects::Analysis;
 use crate::typed::*;
+use crate::types::Ty;
 
 /// The nodes naming `var` that may use the slot: the object of a `Field` or
 /// of a field assignment, and a value given to a function, which then gets
@@ -327,4 +328,330 @@ impl Walk<'_> {
             }
         }
     }
+}
+
+/// The entity structs kept in groups by their key fields (`StructDef::keys`)
+/// rather than in slots, written by `luau/entities.rs`: those whose handles
+/// never leave a loop over them, so no code can tell a thing's place. A
+/// handle is used only as a loop's own thing, there and then (`one.field`,
+/// `Mob.remove(one)`), never kept, passed, compared or asked `has`, and
+/// `Mob.add(...)` is a line of its own. A remove ends its turn (it is the
+/// last thing done to the thing, in tail position, with no call after it),
+/// and nothing a loop runs goes over the same struct again. Chosen from the
+/// program alone, so every optimization level keeps things the same way
+/// (hard limit 1).
+pub fn grouped(p: &Program) -> HashSet<StructId> {
+    let mut ok: HashSet<StructId> = (0..p.structs.len() as StructId)
+        .filter(|&s| p.structs[s as usize].entity.is_some())
+        .collect();
+    if ok.is_empty() {
+        return ok;
+    }
+    let a = Analysis::new(p);
+    let mut allowed: HashSet<TExprId> = HashSet::new();
+    for b in crate::effects::all_blocks(p) {
+        for st in &b.stmts {
+            if let TStmt::Expr { expr, .. } = st
+                && matches!(p.expr(*expr).kind, TExprKind::EntityAdd(..))
+            {
+                allowed.insert(*expr);
+            }
+            let TStmt::Each {
+                var, list, body, ..
+            } = st
+            else {
+                continue;
+            };
+            let TExprKind::Entities(s) = p.expr(*list).kind else {
+                continue;
+            };
+            let eff = a.block(p, body);
+            if eff.all || eff.looped.contains(&s) {
+                ok.remove(&s);
+            }
+            let Some(v) = *var else {
+                continue;
+            };
+            uses_in_turn(p, v, body, &mut allowed);
+            if !removes_end_turns(p, s, v, body) {
+                ok.remove(&s);
+            }
+        }
+    }
+    for (i, x) in p.exprs.iter().enumerate() {
+        let e = i as TExprId;
+        match &x.kind {
+            TExprKind::EntityHas(s, _) => {
+                ok.remove(s);
+            }
+            TExprKind::EntityAdd(s, _) if !allowed.contains(&e) => {
+                ok.remove(s);
+            }
+            TExprKind::EntityAdd(..) => {}
+            _ => {
+                if let Ty::Entity(s) = p.types.get(x.ty)
+                    && !allowed.contains(&e)
+                {
+                    ok.remove(s);
+                }
+            }
+        }
+    }
+    ok
+}
+
+/// The names of a loop's thing that its turn uses there and then: as a
+/// field's object, a field set's, or what `Mob.remove` takes. Not inside a
+/// function value, a handler or a loop over the same struct.
+fn uses_in_turn(p: &Program, v: LocalId, b: &Block, out: &mut HashSet<TExprId>) {
+    fn expr(p: &Program, v: LocalId, e: TExprId, out: &mut HashSet<TExprId>) {
+        let is_v = |o: TExprId| p.expr(o).kind == TExprKind::Local(v);
+        match &p.expr(e).kind {
+            TExprKind::Closure { .. } => return,
+            TExprKind::Field(o, _) | TExprKind::EntityRemove(_, o) if is_v(*o) => {
+                out.insert(*o);
+            }
+            _ => {}
+        }
+        for c in p.children(e) {
+            expr(p, v, c, out);
+        }
+        for b in p.inner_blocks(e) {
+            block(p, v, b, out);
+        }
+    }
+    fn block(p: &Program, v: LocalId, b: &Block, out: &mut HashSet<TExprId>) {
+        for st in &b.stmts {
+            match st {
+                TStmt::Fn { .. }
+                | TStmt::On { .. }
+                | TStmt::After { .. }
+                | TStmt::Spawn { .. }
+                | TStmt::Client { .. } => continue,
+                TStmt::Assign {
+                    place: Place::Field(o, _),
+                    ..
+                } if p.expr(*o).kind == TExprKind::Local(v) => {
+                    out.insert(*o);
+                }
+                _ => {}
+            }
+            for e in crate::effects::stmt_roots(st) {
+                expr(p, v, e, out);
+            }
+            match st {
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. } => block(p, v, body, out),
+                _ => {}
+            }
+        }
+        if let Some(t) = b.tail {
+            expr(p, v, t, out);
+        }
+    }
+    block(p, v, b, out);
+}
+
+/// The blocks that end a loop's turn, reached from its body through `if`
+/// and `match`: the branches of its last one, and theirs in turn, and any
+/// branch whose last line is a `continue`, `break` or `return`. Nothing in
+/// the turn runs after them.
+pub fn tail_blocks<'a>(p: &'a Program, b: &'a Block, out: &mut Vec<&'a Block>) {
+    turn_ends(p, b, true, out);
+}
+
+fn last_expr(b: &Block) -> Option<TExprId> {
+    match b.tail {
+        Some(t) => Some(t),
+        None => match b.stmts.last() {
+            Some(TStmt::Expr { expr, .. }) => Some(*expr),
+            _ => None,
+        },
+    }
+}
+
+fn turn_ends<'a>(p: &'a Program, b: &'a Block, ends: bool, out: &mut Vec<&'a Block>) {
+    let last = last_expr(b);
+    let roots = b
+        .stmts
+        .iter()
+        .filter_map(|st| match st {
+            TStmt::Expr { expr, .. } => Some(*expr),
+            _ => None,
+        })
+        .chain(b.tail);
+    for e in roots {
+        let branches: Vec<&Block> = match &p.expr(e).kind {
+            TExprKind::If { then, els, .. } => std::iter::once(then).chain(els).collect(),
+            TExprKind::Match { arms, .. } => arms.iter().map(|a| &a.body).collect(),
+            _ => continue,
+        };
+        for c in branches {
+            let jumps = last_expr(c).is_some_and(|x| {
+                matches!(
+                    p.expr(x).kind,
+                    TExprKind::Continue | TExprKind::Break | TExprKind::Return(_)
+                )
+            });
+            let c_ends = (ends && last == Some(e)) || jumps;
+            if c_ends {
+                out.push(c);
+            }
+            turn_ends(p, c, c_ends, out);
+        }
+    }
+}
+
+/// The removes of `var` on a block's own level, and the writes of its key
+/// fields to `nil`, `true` or `false` there: done where they run.
+pub fn direct_in(p: &Program, s: StructId, var: LocalId, b: &Block, out: &mut HashSet<TExprId>) {
+    let is_var = |o: TExprId| p.expr(o).kind == TExprKind::Local(var);
+    let mut roots: Vec<TExprId> = Vec::new();
+    for st in &b.stmts {
+        match st {
+            TStmt::Expr { expr, .. } => roots.push(*expr),
+            TStmt::Assign {
+                place: Place::Field(o, f),
+                value,
+                ..
+            } if is_var(*o)
+                && p.is_entity_key(s, f)
+                && matches!(p.expr(*value).kind, TExprKind::Nil | TExprKind::Bool(_)) =>
+            {
+                out.insert(*value);
+            }
+            _ => {}
+        }
+    }
+    roots.extend(b.tail);
+    for x in roots {
+        if let TExprKind::EntityRemove(_, o) = &p.expr(x).kind
+            && is_var(*o)
+        {
+            out.insert(x);
+        }
+    }
+}
+
+/// Whether every `Mob.remove(one)` in a loop's body ends its turn: nothing
+/// that may run after it in the turn reads the thing, counts them, or calls
+/// a function. A `continue`, `break` or `return` ends the turn, so
+/// `if dead { Mob.remove(mob); continue }` can come before more of the body.
+/// Only removes reached through `if` and `match` are looked at: one inside
+/// a loop of another kind, or a function value, is never fine.
+fn removes_end_turns(p: &Program, s: StructId, v: LocalId, body: &Block) -> bool {
+    let mut all = Vec::new();
+    p.each_expr_in_block(body, &mut |x| {
+        if let TExprKind::EntityRemove(_, o) = &p.expr(x).kind
+            && p.expr(*o).kind == TExprKind::Local(v)
+        {
+            all.push(x);
+        }
+    });
+    if all.is_empty() {
+        return true;
+    }
+    let mut fine = HashSet::new();
+    turn_after(p, s, v, body, true, &mut fine);
+    all.iter().all(|x| fine.contains(x))
+}
+
+/// Walks a block of a loop's turn from its end, with whether all that runs
+/// after it in the turn is quiet, and puts each remove of `v` followed only
+/// by quiet code into `fine`.
+fn turn_after(
+    p: &Program,
+    s: StructId,
+    v: LocalId,
+    b: &Block,
+    after: bool,
+    fine: &mut HashSet<TExprId>,
+) {
+    let quiet = |e: TExprId| {
+        let mut ok = true;
+        p.each_expr(e, &mut |y| match &p.expr(y).kind {
+            TExprKind::Local(l) if *l == v => ok = false,
+            TExprKind::EntityLen(t) | TExprKind::Entities(t) if *t == s => ok = false,
+            TExprKind::Call(..) => ok = false,
+            _ => {}
+        });
+        ok
+    };
+    let quiet_stmt = |st: &TStmt| {
+        let mut ok = true;
+        p.each_expr_in_stmt(st, &mut |y| match &p.expr(y).kind {
+            TExprKind::Local(l) if *l == v => ok = false,
+            TExprKind::EntityLen(t) | TExprKind::Entities(t) if *t == s => ok = false,
+            TExprKind::Call(..) => ok = false,
+            _ => {}
+        });
+        ok
+    };
+    let jump = |e: TExprId| {
+        matches!(
+            p.expr(e).kind,
+            TExprKind::Continue | TExprKind::Break | TExprKind::Return(_)
+        )
+    };
+    // One expression standing as a statement or the tail, with whether what
+    // runs after it is quiet; whether what runs from its start is.
+    let one = |e: TExprId, q: bool, fine: &mut HashSet<TExprId>| -> bool {
+        match &p.expr(e).kind {
+            TExprKind::EntityRemove(_, o) if p.expr(*o).kind == TExprKind::Local(v) => {
+                if q {
+                    fine.insert(e);
+                }
+                false
+            }
+            TExprKind::If {
+                cond, then, els, ..
+            } => {
+                turn_after(p, s, v, then, q, fine);
+                if let Some(els) = els {
+                    turn_after(p, s, v, els, q, fine);
+                }
+                let mut ok = quiet(*cond) && q;
+                ok &= quiet_block(p, s, v, then);
+                if let Some(els) = els {
+                    ok &= quiet_block(p, s, v, els);
+                }
+                ok
+            }
+            TExprKind::Match { scrutinee, arms } => {
+                for a in arms {
+                    turn_after(p, s, v, &a.body, q, fine);
+                }
+                quiet(*scrutinee)
+                    && q
+                    && arms
+                        .iter()
+                        .all(|a| a.guard.is_none_or(&quiet) && quiet_block(p, s, v, &a.body))
+            }
+            _ if jump(e) => quiet(e),
+            _ => quiet(e) && q,
+        }
+    };
+    let mut q = after;
+    if let Some(t) = b.tail {
+        q = one(t, q, fine);
+    }
+    for st in b.stmts.iter().rev() {
+        q = match st {
+            TStmt::Expr { expr, .. } => one(*expr, q, fine),
+            _ => quiet_stmt(st) && q,
+        };
+    }
+}
+
+/// Whether a block is quiet throughout.
+fn quiet_block(p: &Program, s: StructId, v: LocalId, b: &Block) -> bool {
+    let mut ok = true;
+    p.each_expr_in_block(b, &mut |y| match &p.expr(y).kind {
+        TExprKind::Local(l) if *l == v => ok = false,
+        TExprKind::EntityLen(t) | TExprKind::Entities(t) if *t == s => ok = false,
+        TExprKind::Call(..) => ok = false,
+        _ => {}
+    });
+    ok
 }
