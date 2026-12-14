@@ -67,6 +67,7 @@ pub fn check_names(
         game_names: HashMap::new(),
         in_defaults: false,
         from_tuple: HashMap::new(),
+        const_reads: Vec::new(),
         below: Vec::new(),
         turned_away: Vec::new(),
         in_test: false,
@@ -110,6 +111,11 @@ pub fn check_names(
             if let TExprKind::Await(a) = c.p.exprs[i].kind {
                 c.p.exprs[i].kind = c.p.exprs[a as usize].kind.clone();
             }
+        }
+    }
+    for (read, def) in std::mem::take(&mut c.const_reads) {
+        if let Some(l) = c.p.locals.iter().position(|l| l.span == def) {
+            c.names.uses.push((read, Sym::Local(l as LocalId)));
         }
     }
     c.diags.sort_by_key(|d| d.span.start);
@@ -288,6 +294,9 @@ struct Checker<'a> {
     in_defaults: bool,
     /// Each name a `let (a, b) = ...` made, with that pattern.
     from_tuple: HashMap<LocalId, tree::PatId>,
+    /// Each `let` a default read, by the read's place and the `let`'s name's,
+    /// for the editor once the `let` has its local.
+    const_reads: Vec<(Span, Span)>,
     /// Functions declared further down the blocks being checked, which a
     /// line above can't call yet.
     below: Vec<String>,
@@ -582,7 +591,7 @@ impl<'a> Checker<'a> {
     /// A top-level `let` of this file whose value is written out, or worked
     /// out from values written out and other such `let`s, `let LIMIT = 4 *
     /// 64`: its value and its written type. A default may read it.
-    fn constant_let(&self, name: &str, depth: u32) -> Option<(ExprId, Option<tree::TypeId>)> {
+    fn constant_let(&self, name: &str, depth: u32) -> Option<(ExprId, Option<tree::TypeId>, Span)> {
         if depth > 32 {
             return None;
         }
@@ -607,7 +616,8 @@ impl<'a> Checker<'a> {
             {
                 continue;
             }
-            return self.constant(*value, depth).then_some((*value, *ty));
+            let at = self.tree.pat(*pat).span;
+            return self.constant(*value, depth).then_some((*value, *ty, at));
         }
         None
     }
@@ -724,21 +734,31 @@ impl<'a> Checker<'a> {
         let api = api();
         if !path.starts_with("@game/") {
             self.diags.push(
-                Diagnostic::new(span, "a Luau module of the place is named by its path from `@game/`")
-                    .help("as in `use \"@game/ReplicatedStorage/Modules/Shop\" as shop { fn init() }`"),
+                Diagnostic::new(
+                    span,
+                    "a Luau module of the place is named by its path from `@game/`",
+                )
+                .help("as in `use \"@game/ReplicatedStorage/Modules/Shop\" as shop { fn init() }`"),
             );
             return;
         }
-        match api.library_index.get(&name.text).map(|&l| &api.libraries[l]) {
+        match api
+            .library_index
+            .get(&name.text)
+            .map(|&l| &api.libraries[l])
+        {
             Some(lib) if lib.place.as_deref() == Some(path) => {}
             Some(lib) => {
                 let why = match &lib.place {
                     Some(other) => format!("`{}` is already the module `{other}`", name.text),
-                    None if lib.package => format!("`{}` is already a package of this game", name.text),
+                    None if lib.package => {
+                        format!("`{}` is already a package of this game", name.text)
+                    }
                     None => format!("`{}` is already a library of Luau's or Roblox's", name.text),
                 };
                 self.diags.push(
-                    Diagnostic::new(name.span, why).help("name this module another way, after `as`"),
+                    Diagnostic::new(name.span, why)
+                        .help("name this module another way, after `as`"),
                 );
                 return;
             }
@@ -747,12 +767,18 @@ impl<'a> Checker<'a> {
         if items.is_empty() {
             self.diags.push(
                 Diagnostic::new(span, format!("say what the game uses of `{}`", name.text)).help(
-                    format!("in a block after it: `use \"{path}\" as {} {{ fn init() }}`", name.text),
+                    format!(
+                        "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
+                        name.text
+                    ),
                 ),
             );
             return;
         }
-        let lib = api.library_index.get(&name.text).map(|&l| &api.libraries[l]);
+        let lib = api
+            .library_index
+            .get(&name.text)
+            .map(|&l| &api.libraries[l]);
         let mut seen: Vec<&str> = Vec::new();
         for item in items {
             match item {
@@ -766,7 +792,10 @@ impl<'a> Checker<'a> {
                 }
                 tree::LuauItem::Fn(f) => {
                     if seen.contains(&f.name.text.as_str()) {
-                        self.error(f.name.span, format!("`{}` is already named here", f.name.text));
+                        self.error(
+                            f.name.span,
+                            format!("`{}` is already named here", f.name.text),
+                        );
                     }
                     seen.push(&f.name.text);
                     if let Some(g) = f.generics.first() {
@@ -793,7 +822,10 @@ impl<'a> Checker<'a> {
                         self.luau_type(ty, t);
                         if let Some(d) = p.default {
                             let at = self.tree.expr(d).span;
-                            self.error(at, "a value a Luau module's function takes has no default here");
+                            self.error(
+                                at,
+                                "a value a Luau module's function takes has no default here",
+                            );
                         }
                     }
                     if let Some(t) = f.ret {
@@ -803,12 +835,16 @@ impl<'a> Checker<'a> {
                     // Two files that use one module must say the same of a function.
                     let mine = crate::modules::sig_of(self.tree, f);
                     if let Some(lib) = lib
-                        && let Some((_, theirs)) = lib.functions.iter().find(|(n, _)| *n == f.name.text)
+                        && let Some((_, theirs)) =
+                            lib.functions.iter().find(|(n, _)| *n == f.name.text)
                         && mine.as_ref().is_some_and(|m| m != theirs)
                     {
                         self.error(
                             f.name.span,
-                            format!("`{}.{}` is declared another way in another file", name.text, f.name.text),
+                            format!(
+                                "`{}.{}` is declared another way in another file",
+                                name.text, f.name.text
+                            ),
                         );
                     }
                 }
@@ -2717,7 +2753,9 @@ impl<'a> Checker<'a> {
             self.diags.push(
                 Diagnostic::new(
                     f.name.span,
-                    format!("every struct has `copy()`, a new `{sname}` with the same field values"),
+                    format!(
+                        "every struct has `copy()`, a new `{sname}` with the same field values"
+                    ),
                 )
                 .help("name this method another way"),
             );
@@ -6096,8 +6134,9 @@ impl<'a> Checker<'a> {
         // wherever and whenever the struct is made.
         if self.in_defaults
             && self.lookup(name).is_none()
-            && let Some((value, ty)) = self.constant_let(name, 0)
+            && let Some((value, ty, at)) = self.constant_let(name, 0)
         {
+            self.const_reads.push((span, at));
             return match ty.map(|t| self.ty(t)) {
                 Some(t) => self.expr_to(value, t),
                 None => self.expr(value, None),
@@ -8019,12 +8058,16 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         if args.len() != 1 || args[0].name.is_some() {
-            self.error(span, format!("`parse` takes one value, the text: `{ty}.parse(text)`"));
+            self.error(
+                span,
+                format!("`parse` takes one value, the text: `{ty}.parse(text)`"),
+            );
             for a in args {
                 self.expr(a.value, None);
             }
             return self.err_expr(span);
         }
+        self.member(method.span, Recv::Number(whole));
         let text = self.expr_to(args[0].value, STRING);
         let (b, t) = if whole {
             (Builtin::ParseInt, INT)
@@ -8053,8 +8096,11 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
         }
-        self.p
-            .add(TExprKind::Static("table.clone".to_string(), vec![o]), oty, span)
+        self.p.add(
+            TExprKind::Static("table.clone".to_string(), vec![o]),
+            oty,
+            span,
+        )
     }
 
     /// `Coin.gold(5)`: a function inside a struct with no `self`, called on
@@ -9011,7 +9057,8 @@ impl<'a> Checker<'a> {
                     other => {
                         let near = Self::nearest(
                             other,
-                            ["len", "push", "clear", "retain", "remove", "join", "copy"].into_iter(),
+                            ["len", "push", "clear", "retain", "remove", "join", "copy"]
+                                .into_iter(),
                         );
                         let mut d =
                             Diagnostic::new(name.span, format!("a list has no method `{other}`"));

@@ -354,6 +354,13 @@ impl Analysis {
                             .map(|s| (Kind::Method, format!("{}:{name}{}", dt.name, sig_text(s))))
                     }
                 }
+                Ty::Struct(s, _) if name == "copy" => {
+                    let n = &p.structs[*s as usize].name;
+                    Some((
+                        Kind::Method,
+                        format!("{n}.copy() -> {n}, a new {n} with the same field values"),
+                    ))
+                }
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
@@ -398,6 +405,14 @@ impl Analysis {
                 .enum_index
                 .contains_key(name)
                 .then(|| (Kind::Enum, format!("Enum.{name}"))),
+            Recv::Number(whole) if name == "parse" => Some((
+                Kind::Function,
+                if whole {
+                    "int.parse(text) -> int?, the whole number the text holds".to_string()
+                } else {
+                    "number.parse(text) -> number?, the number the text holds".to_string()
+                },
+            )),
             Recv::RobloxEnum(e) => Some((
                 Kind::EnumMember,
                 format!("Enum.{}.{name}", api.enums[e].name),
@@ -446,7 +461,7 @@ impl Analysis {
                     _ => None,
                 }
             }
-            Recv::OwnEnum(_) => None,
+            Recv::OwnEnum(_) | Recv::Number(_) => None,
         }
     }
 
@@ -937,6 +952,9 @@ impl Analysis {
                 Ty::Struct(s, _) => {
                     struct_fields(*s, &mut out);
                     self.struct_fns(*s, true, &mut out);
+                    if !p.structs[*s as usize].saved {
+                        names = vec!["copy".to_string()];
+                    }
                 }
                 Ty::Entity(s) => struct_fields(*s, &mut out),
                 Ty::Tag(s) | Ty::Kids(s) => {
@@ -961,13 +979,17 @@ impl Analysis {
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
                 Ty::List(_) => {
-                    names = ["len", "push", "clear", "retain", "remove", "join"]
+                    names = ["len", "push", "clear", "retain", "remove", "join", "copy"]
                         .map(String::from)
                         .to_vec()
                 }
-                Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
+                Ty::Map(..) => {
+                    names = ["len", "remove", "clear", "copy"]
+                        .map(String::from)
+                        .to_vec()
+                }
                 Ty::Set(_) => {
-                    names = ["add", "remove", "has", "len", "clear"]
+                    names = ["add", "remove", "has", "len", "clear", "copy"]
                         .map(String::from)
                         .to_vec()
                 }
@@ -1024,6 +1046,7 @@ impl Analysis {
                 }
             }
             Recv::Remote(_) => names = vec!["all".to_string(), "last".to_string()],
+            Recv::Number(_) => names = vec!["parse".to_string()],
             Recv::Struct(s) => {
                 let d = &p.structs[s as usize];
                 names = if d.entity.is_some() {
@@ -1172,6 +1195,7 @@ fn list_method(name: &str) -> Option<&'static str> {
         "retain" => "list.retain(|value| keep)",
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
+        "copy" => "list.copy() -> list, a new list of the same items",
         _ => return None,
     })
 }
@@ -1181,6 +1205,7 @@ fn map_method(name: &str) -> Option<&'static str> {
         "len" => "map.len() -> int",
         "remove" => "map.remove(key)",
         "clear" => "map.clear()",
+        "copy" => "map.copy() -> map, a new map of the same entries",
         _ => return None,
     })
 }
@@ -1192,6 +1217,7 @@ fn set_method(name: &str) -> Option<&'static str> {
         "has" => "set.has(value) -> bool",
         "len" => "set.len() -> int",
         "clear" => "set.clear()",
+        "copy" => "set.copy() -> set, a new set of the same values",
         _ => return None,
     })
 }

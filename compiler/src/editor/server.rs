@@ -199,9 +199,7 @@ impl Server {
             .str()
             .unwrap_or("")
             .to_string();
-        let packages = self
-            .find(&uri)
-            .and_then(|(_, a, _)| a.file.api());
+        let packages = self.find(&uri).and_then(|(_, a, _)| a.file.api());
         let result = crate::roblox::with(packages.as_deref(), || match method.as_str() {
             "initialize" => Ok(capabilities()),
             "shutdown" => Ok(Json::Null),
