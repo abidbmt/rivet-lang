@@ -367,6 +367,12 @@ fn write_with(
         "CFrame",
         "rivet_until",
         "rivet_owned",
+        "rivet_life",
+        "rivet_life_end",
+        "rivet_lives",
+        "rivet_tie",
+        "rivet_tied",
+        "rivet_untie",
         "rivet_shows",
         "rivet_show",
         "rivet_follow",
@@ -757,8 +763,15 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
-    if uses_until(program, &body) || !followed.is_empty() {
+    let until = uses_until(program, &body) || !followed.is_empty();
+    if until {
         w.lines(&crate::runtime::until(defer && threads));
+    }
+    if used
+        .iter()
+        .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
+    {
+        w.lines(&crate::runtime::life(defer && threads, until));
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -1297,8 +1310,8 @@ fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
         })
 }
 
-/// Whether a side's code says `until` anywhere: on a handler, timer or
-/// `spawn` block, in its top level or a function it declares.
+/// Whether a side's code says `until` an Instance anywhere: on a handler,
+/// timer or `spawn` block, in its top level or a function it declares.
 fn uses_until(p: &Program, body: &Block) -> bool {
     let mut blocks = crate::effects::blocks_within(p, body);
     for s in &body.stmts {
@@ -1307,13 +1320,11 @@ fn uses_until(p: &Program, body: &Block) -> bool {
         }
     }
     blocks.iter().any(|b| {
-        b.stmts.iter().any(|s| {
-            matches!(
-                s,
-                TStmt::On { until: Some(_), .. }
-                    | TStmt::After { until: Some(_), .. }
-                    | TStmt::Spawn { until: Some(_), .. }
-            )
+        b.stmts.iter().any(|s| match s {
+            TStmt::On { until: Some(u), .. }
+            | TStmt::After { until: Some(u), .. }
+            | TStmt::Spawn { until: Some(u), .. } => p.expr(*u).ty != crate::types::LIFETIME,
+            _ => false,
         })
     })
 }
@@ -3683,7 +3694,7 @@ impl Writer<'_> {
             TExprKind::Coalesce(a, b) => {
                 !self.stable(*a)
                     || self.needs_stmts(*b)
-                    || self.p.expr(*b).ty == NEVER
+                    || (self.p.expr(*b).ty == NEVER && !self.stops(*b))
                     || self.needs_stmts(*a)
             }
             TExprKind::AsClass(v, _) => !self.stable(*v),
@@ -3769,7 +3780,16 @@ impl Writer<'_> {
         !may_be_false
             && !self.needs_stmts(*a)
             && !self.needs_stmts(*b)
-            && self.p.expr(*b).ty != NEVER
+            && (self.p.expr(*b).ty != NEVER || self.stops(*b))
+    }
+
+    /// `error("...")`: a call that never comes back, so `a or error("...")`
+    /// writes `a ?? error("...")`.
+    fn stops(&self, e: TExprId) -> bool {
+        matches!(
+            self.p.expr(e).kind,
+            TExprKind::Builtin(Builtin::Error, _)
+        )
     }
 
     /// A local that never changes, which `if let` can read in place of its
@@ -4300,7 +4320,7 @@ impl Writer<'_> {
             } => {
                 let mut vs =
                     self.values(&std::iter::once(*signal).chain(*until).collect::<Vec<_>>());
-                let owner = until.map(|_| vs.pop().unwrap());
+                let owner = until.map(|u| (vs.pop().unwrap(), self.tie(u)));
                 let s = vs.pop().unwrap();
                 let params: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
                 let started = self.started("`on`");
@@ -4322,7 +4342,7 @@ impl Writer<'_> {
             } => {
                 let mut vs =
                     self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
-                let owner = until.map(|_| vs.pop().unwrap());
+                let owner = until.map(|u| (vs.pop().unwrap(), self.tie(u)));
                 let d = vs.pop().unwrap();
                 let started = self.started("`after`");
                 let native = self.native_head(body, false);
@@ -4370,9 +4390,10 @@ impl Writer<'_> {
                     // so a block that destroys the owner at once still ends.
                     Some(u) => {
                         let owner = self.value(*u);
+                        let tie = self.tie(*u);
                         self.name_thread("`spawn`");
                         self.line(&format!(
-                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, {}function()",
+                            "task.spawn({tie}(coroutine.create(rivet_thread({started}, {}function()",
                             self.native_head(body, false)
                         ));
                         self.indent += 1;
@@ -4389,17 +4410,33 @@ impl Writer<'_> {
     /// A handler's, timer's or thread's function, `head` then the body then
     /// `close`; with an owner, wrapped in `rivet_until(..., owner)`, which ends
     /// it when the owner is destroyed.
-    fn handler_body(&mut self, head: &str, body: &Block, owner: Option<Val>, close: &str) {
+    fn handler_body(
+        &mut self,
+        head: &str,
+        body: &Block,
+        owner: Option<(Val, &'static str)>,
+        close: &str,
+    ) {
         match &owner {
-            Some(_) => self.line(&format!("rivet_until({head}")),
+            Some((_, tie)) => self.line(&format!("{tie}({head}")),
             None => self.line(head),
         }
         self.indent += 1;
         self.fn_block(body, &Tail::Discard);
         self.indent -= 1;
         match owner {
-            Some(o) => self.line(&format!("{close}, {})", o.text)),
+            Some((o, _)) => self.line(&format!("{close}, {})", o.text)),
             None => self.line(close),
+        }
+    }
+
+    /// What ties a handler, timer or thread to its `until`: `rivet_tie` for
+    /// a `Lifetime`, `rivet_until` for an Instance.
+    fn tie(&self, owner: TExprId) -> &'static str {
+        if self.p.expr(owner).ty == crate::types::LIFETIME {
+            "rivet_tie"
+        } else {
+            "rivet_until"
         }
     }
 

@@ -19,7 +19,9 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{
+    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
+};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -72,6 +74,8 @@ pub fn check_names(
         turned_away: Vec::new(),
         in_test: false,
         pinned: HashMap::new(),
+        through: HashSet::new(),
+        as_is: None,
         type_params: HashMap::new(),
         prelude: Vec::new(),
         names: Names {
@@ -307,6 +311,12 @@ struct Checker<'a> {
     /// Tree expressions already checked, read as this instead: the value
     /// before `?.`, as the local it is held in.
     pinned: HashMap<ExprId, TExprId>,
+    /// The values before a `?.` whose chain is being checked: the `?.`
+    /// after each reads on, as `.` does (`opt_chain`).
+    through: HashSet<ExprId>,
+    /// The `Character` of `player.Character as? Model`, read as the model
+    /// it is rather than as Roblox's rig.
+    as_is: Option<Span>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
     /// The `let`s a pattern's tuple adds at the start of its arm:
@@ -1862,6 +1872,7 @@ impl<'a> Checker<'a> {
             ["bool"] => BOOL,
             ["buffer"] => BUFFER,
             ["any"] => ANY,
+            ["Lifetime"] => LIFETIME,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -4331,15 +4342,18 @@ impl<'a> Checker<'a> {
     /// `x as? T`: the Instance as the class, tag struct or type with
     /// children, or `nil`.
     fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
-        let mut v = self.expr(value, None);
-        // `player.Character as? Model` asks the character as it is, not as
-        // Roblox's rig: a game's own characters may have no `Humanoid`.
-        if let TExprKind::AsKids(raw, sid) = self.p.expr(v).kind
-            && matches!(&self.p.expr(raw).kind, TExprKind::Field(_, f) if f == "Character")
-            && self.roblox_kids.get("Character") == Some(&sid)
-        {
-            v = raw;
-        }
+        // `player.Character as? Model`, or `cy?.Character as? Model`, asks
+        // the character as it is, not as Roblox's rig: a game's own
+        // characters may have no `Humanoid`.
+        let was = self.as_is;
+        self.as_is = match &self.tree.expr(value).kind {
+            ExprKind::Field(_, f) | ExprKind::OptField(_, f) if f.text == "Character" => {
+                Some(f.span)
+            }
+            _ => None,
+        };
+        let v = self.expr(value, None);
+        self.as_is = was;
         let to = self.ty(ty);
         let vty = self.p.expr(v).ty;
         let from = self.p.types.strip_optional(vty);
@@ -5372,10 +5386,10 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(o).ty;
         if !matches!(
             self.p.types.get(ty),
-            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Error
+            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Lifetime | Ty::Error
         ) {
             let msg = format!(
-                "`until` needs an Instance, which ends it when destroyed, and this is {}",
+                "`until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is {}",
                 self.name_of(ty)
             );
             let at = self.p.expr(o).span;
@@ -5797,6 +5811,10 @@ impl<'a> Checker<'a> {
             return self.p.add(x.kind, x.ty, x.span);
         }
         self.saw(id);
+        if let Some(q) = self.opt_below(id) {
+            let span = self.tree.expr(id).span;
+            return self.opt_chain(id, q, hint, span);
+        }
         let e = self.tree.expr(id);
         let span = e.span;
         match &e.kind {
@@ -6928,6 +6946,9 @@ impl<'a> Checker<'a> {
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
         self.member(field.span, Recv::Ty(oty));
+        if oty == LIFETIME {
+            return self.life_field(o, field, span);
+        }
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -6960,7 +6981,7 @@ impl<'a> Checker<'a> {
         {
             // `player.Character` is a `Character`: Roblox's own children are
             // looked at as `as?` does, so it is nil while one is missing.
-            if field.text == "Character" {
+            if field.text == "Character" && self.as_is != Some(field.span) {
                 let model = self
                     .p
                     .types
@@ -7636,6 +7657,9 @@ impl<'a> Checker<'a> {
             ExprKind::Name(name) if self.lookup(name).is_none() && name == "Set" => {
                 return self.new_set(args, hint, span);
             }
+            ExprKind::Name(name) if self.lookup(name).is_none() && name == "Lifetime" => {
+                return self.new_life(args, span);
+            }
             ExprKind::Name(name)
                 if self.lookup(name).is_none()
                     && self.in_test
@@ -7677,6 +7701,9 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(cl) = api.class(name) {
                     return self.new_instance(cl, args, span);
+                }
+                if let Some(made) = self.global_call(name, c.span, args, span) {
+                    return made;
                 }
             }
             ExprKind::Name(name) => {
@@ -7794,6 +7821,152 @@ impl<'a> Checker<'a> {
                 self.error(s, msg);
                 self.err_expr(span)
             }
+        }
+    }
+
+    /// `Lifetime()`, which ends when code says so, or `Lifetime(within: x)`,
+    /// which ends with `x` too: an Instance when it is destroyed, or a
+    /// lifetime when it ends.
+    fn new_life(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let mut within = None;
+        let mut ok = true;
+        for (i, a) in args.iter().enumerate() {
+            let named_ok = a.name.as_ref().is_none_or(|n| n.text == "within");
+            if i > 0 || !named_ok {
+                self.expr(a.value, None);
+                ok = false;
+                continue;
+            }
+            let w = self.expr(a.value, None);
+            let ty = self.p.expr(w).ty;
+            if !matches!(
+                self.p.types.get(ty),
+                Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Lifetime | Ty::Error
+            ) {
+                let msg = format!(
+                    "a lifetime is within an Instance, which ends it when destroyed, or another `Lifetime`, and this is {}",
+                    self.name_of(ty)
+                );
+                let at = self.p.expr(w).span;
+                let d = Diagnostic::new(at, msg);
+                let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
+                    d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                } else {
+                    d
+                };
+                self.diags.push(d);
+            }
+            within = Some(w);
+        }
+        if !ok {
+            self.diags.push(
+                Diagnostic::new(span, "`Lifetime` takes nothing, or what it is within")
+                    .help("`Lifetime()` ends when code says so; `Lifetime(within: arena)` ends with `arena` too"),
+            );
+            return self.err_expr(span);
+        }
+        self.p.add(
+            TExprKind::Static("rivet_life".into(), within.into_iter().collect()),
+            LIFETIME,
+            span,
+        )
+    }
+
+    /// `life.ended`: the event `on` runs a block on once the lifetime ends.
+    fn life_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
+        if field.text != "ended" {
+            let mut d = Diagnostic::new(
+                field.span,
+                format!("a `Lifetime` has no `{}`", field.text),
+            );
+            if field.text == "end" {
+                d = d.help("call it: `life.end()`");
+            } else {
+                d = d.help("it has `life.end()`, and `on life.ended { }` runs a block when it ends");
+            }
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        // The lifetime itself, as an event: `on` connects to it.
+        let x = self.p.expr(o).clone();
+        let ty = self.p.types.add(Ty::Signal(Vec::new(), false));
+        self.p.add(x.kind, ty, span)
+    }
+
+    /// `life.end()`: ends what is tied to the lifetime, last tied first.
+    fn life_method(&mut self, o: TExprId, name: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+        for a in args {
+            self.expr(a.value, None);
+        }
+        if name.text != "end" {
+            let msg = format!("a `Lifetime` has no method `{}`", name.text);
+            self.diags.push(
+                Diagnostic::new(name.span, msg)
+                    .help("it has `life.end()`, and `on life.ended { }` runs a block when it ends"),
+            );
+            return self.err_expr(span);
+        }
+        if !args.is_empty() {
+            self.error(span, "`end` takes no values: `life.end()`");
+            return self.err_expr(span);
+        }
+        self.p
+            .add(TExprKind::Static("rivet_life_end".into(), vec![o]), UNIT, span)
+    }
+
+    /// A call of one of Roblox's global functions that a game calls: `time()`,
+    /// the game's clock, and `require(module)`, what a ModuleScript gives
+    /// back, as `any`. `tick()` is refused with what Roblox's docs say to use.
+    fn global_call(
+        &mut self,
+        name: &str,
+        callee: Span,
+        args: &[Arg],
+        span: Span,
+    ) -> Option<TExprId> {
+        match name {
+            "time" => {
+                let Some(roblox::Global::Function(sig)) = api().globals.get("time") else {
+                    return None;
+                };
+                let (args, ret) = self.sig_args("time", &[sig], args, span);
+                Some(self.p.add(TExprKind::Static("time".into(), args), ret, span))
+            }
+            "tick" => {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                self.diags.push(
+                    Diagnostic::new(
+                        callee,
+                        "`tick()` can be off by up to a second and differs between time zones, Roblox's docs say",
+                    )
+                    .help("`time()` is the game's clock; `os.clock()` times a stretch of code, and `DateTime.now()` gives the date"),
+                );
+                Some(self.err_expr(span))
+            }
+            "require" => {
+                if args.len() != 1 || args[0].name.is_some() {
+                    for a in args {
+                        self.expr(a.value, None);
+                    }
+                    self.error(span, "`require` takes one value, the ModuleScript");
+                    return Some(self.err_expr(span));
+                }
+                if let ExprKind::String(path) = &self.tree.expr(args[0].value).kind {
+                    let at = self.tree.expr(args[0].value).span;
+                    self.diags.push(
+                        Diagnostic::new(at, "a Luau module named by its path is used with `use`")
+                            .help(format!("`use \"{path}\" as name {{ fn ... }}`, with the functions the game calls")),
+                    );
+                    return Some(self.err_expr(span));
+                }
+                let module = api().class("ModuleScript").unwrap() as u32;
+                let want = self.p.types.add(Ty::Class(module));
+                let m = self.expr_to(args[0].value, want);
+                Some(self.p.add(TExprKind::Static("require".into(), vec![m]), ANY, span))
+            }
+            _ => None,
         }
     }
 
@@ -8600,7 +8773,10 @@ impl<'a> Checker<'a> {
                 span,
             );
         }
-        self.p.add(TExprKind::Builtin(b, vec![arg]), UNIT, span)
+        // `error` never comes back, so it gives no value, as `return` does:
+        // `x ?? error("...")` and an `else { error("...") }` fit any type.
+        let ty = if b == Builtin::Error { NEVER } else { UNIT };
+        self.p.add(TExprKind::Builtin(b, vec![arg]), ty, span)
     }
 
     /// Whether a Result holding this compares with `==`: `Ok` and `Err` are
@@ -8948,6 +9124,9 @@ impl<'a> Checker<'a> {
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
         self.member(name.span, Recv::Ty(oty));
+        if oty == LIFETIME {
+            return self.life_method(o, name, args, span);
+        }
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -9008,9 +9187,10 @@ impl<'a> Checker<'a> {
                 }
             },
             Ty::Data(d) => match api.datatypes[d as usize].methods.get(&name.text) {
-                Some(sig) => {
+                Some(forms) => {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
-                    let (args, ret) = self.sig_args(&path, &[sig], args, span);
+                    let forms: Vec<&Sig> = forms.iter().collect();
+                    let (args, ret) = self.sig_args(&path, &forms, args, span);
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
@@ -10225,15 +10405,88 @@ impl<'a> Checker<'a> {
         args: Option<&[Arg]>,
         span: Span,
     ) -> TExprId {
-        let o = self.expr(obj, None);
-        let oty = self.p.expr(o).ty;
-        if oty == ERROR {
+        // A `?.` inside a chain the `?.` already checked reads on.
+        if self.through.contains(&obj) {
+            return match args {
+                Some(args) => self.method(obj, field, args, span),
+                None => self.field(obj, field, None, span),
+            };
+        }
+        let Some((o, l, was)) = self.opt_base(obj, span) else {
             if let Some(args) = args {
                 for a in args {
                     self.expr(a.value, None);
                 }
             }
             return self.err_expr(span);
+        };
+        let then = match args {
+            Some(args) => self.method(obj, field, args, span),
+            None => self.field(obj, field, None, span),
+        };
+        self.unpin(obj, was);
+        self.opt_wrap(o, l, then, span)
+    }
+
+    /// The nearest `?.` below a field, index or method call, in the chain
+    /// of them it reads through: `a?.b` in `a?.b.c[1].d()`.
+    fn opt_below(&self, id: ExprId) -> Option<ExprId> {
+        let chain = |kind: &ExprKind| match kind {
+            ExprKind::Field(o, _) | ExprKind::Index(o, _) => Some(*o),
+            ExprKind::Call(c, _) => match &self.tree.expr(*c).kind {
+                ExprKind::Field(o, _) => Some(*o),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut at = chain(&self.tree.expr(id).kind)?;
+        loop {
+            if self.pinned.contains_key(&at) {
+                return None;
+            }
+            let kind = &self.tree.expr(at).kind;
+            if let ExprKind::OptField(o, _) = kind {
+                return (!self.through.contains(o)).then_some(at);
+            }
+            if let ExprKind::Call(c, _) = kind
+                && let ExprKind::OptField(o, _) = &self.tree.expr(*c).kind
+            {
+                return (!self.through.contains(o)).then_some(*c);
+            }
+            at = chain(kind)?;
+        }
+    }
+
+    /// `a?.b.c`: the whole chain after `?.` is read only when `a` is there,
+    /// and gives `nil` when it is not.
+    fn opt_chain(&mut self, id: ExprId, q: ExprId, hint: Option<TypeId>, span: Span) -> TExprId {
+        let ExprKind::OptField(obj, _) = self.tree.expr(q).kind else {
+            unreachable!("opt_below gives a `?.`")
+        };
+        let qspan = self.tree.expr(q).span;
+        let Some((o, l, was)) = self.opt_base(obj, qspan) else {
+            return self.err_expr(span);
+        };
+        self.through.insert(obj);
+        let hint = hint.map(|t| self.p.types.strip_optional(t));
+        let then = self.expr(id, hint);
+        self.through.remove(&obj);
+        self.unpin(obj, was);
+        self.opt_wrap(o, l, then, span)
+    }
+
+    /// The value before a `?.`, checked, with its name for the reads after
+    /// it pinned in its place, and what was pinned there before; None when
+    /// it has an error.
+    fn opt_base(
+        &mut self,
+        obj: ExprId,
+        span: Span,
+    ) -> Option<(TExprId, LocalId, Option<TExprId>)> {
+        let o = self.expr(obj, None);
+        let oty = self.p.expr(o).ty;
+        if oty == ERROR {
+            return None;
         }
         if !matches!(self.p.types.get(oty), Ty::Optional(_)) {
             let msg = format!(
@@ -10255,14 +10508,18 @@ impl<'a> Checker<'a> {
         });
         let read = self.p.add(TExprKind::Local(l), inner, ospan);
         let was = self.pinned.insert(obj, read);
-        let then = match args {
-            Some(args) => self.method(obj, field, args, span),
-            None => self.field(obj, field, None, span),
-        };
+        Some((o, l, was))
+    }
+
+    fn unpin(&mut self, obj: ExprId, was: Option<TExprId>) {
         match was {
             Some(w) => self.pinned.insert(obj, w),
             None => self.pinned.remove(&obj),
         };
+    }
+
+    /// `then` when `o`, named `l`, is there, else `nil`.
+    fn opt_wrap(&mut self, o: TExprId, l: LocalId, then: TExprId, span: Span) -> TExprId {
         let tty = self.p.expr(then).ty;
         if tty == ERROR {
             return self.err_expr(span);

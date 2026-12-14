@@ -145,7 +145,7 @@ const MODIFIERS: &[&str] = &[
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "join", "leave", "spawn", "after", "defer", "test",
-    "client", "Ok", "Err",
+    "client", "Ok", "Err", "time", "require", "Lifetime",
 ];
 
 impl Analysis {
@@ -349,9 +349,13 @@ impl Analysis {
                     if let Some(t) = dt.fields.get(name) {
                         Some((Kind::Property, format!("{}.{name}: {}", dt.name, api_ty(t))))
                     } else {
-                        dt.methods
-                            .get(name)
-                            .map(|s| (Kind::Method, format!("{}:{name}{}", dt.name, sig_text(s))))
+                        dt.methods.get(name).map(|forms| {
+                            let lines: Vec<String> = forms
+                                .iter()
+                                .map(|s| format!("{}:{name}{}", dt.name, sig_text(s)))
+                                .collect();
+                            (Kind::Method, lines.join("\n"))
+                        })
                     }
                 }
                 Ty::Struct(s, _) if name == "copy" => {

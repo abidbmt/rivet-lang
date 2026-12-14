@@ -1459,7 +1459,7 @@ impl<'a> Reader<'a> {
                     match ok.and_then(|()| self.ret_of(m, ret)) {
                         Ok(r) => {
                             sig.ret = r;
-                            self.types[i].methods.insert(f.clone(), sig);
+                            self.types[i].methods.insert(f.clone(), vec![sig]);
                         }
                         Err(e) => self.left_out.push((ctx, e)),
                     }
@@ -1572,7 +1572,7 @@ mod tests {
         assert_eq!(props, "astar.GridProps");
         let grid = r.types.iter().find(|t| t.name == "astar.Grid").unwrap();
         assert_eq!(grid.fields.get("width"), Some(&ApiType::Number));
-        let get = grid.methods.get("getNode").unwrap();
+        let get = &grid.methods.get("getNode").unwrap()[0];
         assert_eq!(
             get.ret,
             ApiType::Optional(Box::new(ApiType::Named("astar.Node".into())))

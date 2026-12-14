@@ -1,0 +1,19 @@
+-- Two Instances of different classes meet at the nearest class both are.
+fn holder_of(part: BasePart) -> PVInstance {
+    part.Parent as? Model ?? part
+}
+
+fn either(model: Model?, part: Part) -> PVInstance {
+    let found = if let m = model { m } else { part }
+    found
+}
+
+let part = Part(Name: "Hitbox", Parent: workspace)
+let lamp = Model(Name: "Lamp", Parent: workspace)
+let things = [part, lamp]
+print(holder_of(part).Name)
+print(either(nil, part).GetPivot().Position.Y)
+print(things.len())
+
+let near = if things.len() > 1 { workspace } else { lamp }
+print(near.Name)

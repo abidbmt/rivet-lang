@@ -31,6 +31,9 @@ pub enum Ty {
     /// Luau's `buffer`: bytes read and written at offsets, made by
     /// `buffer.create` and `buffer.fromstring`.
     Buffer,
+    /// A lifetime that code ends, `Lifetime()`: what is tied to it with
+    /// `until` ends when it does. In Luau a table of what it holds.
+    Lifetime,
     Optional(TypeId),
     List(TypeId),
     Map(TypeId, TypeId),
@@ -97,6 +100,7 @@ pub const STRING: TypeId = 6;
 pub const NIL: TypeId = 7;
 pub const ANY: TypeId = 8;
 pub const BUFFER: TypeId = 9;
+pub const LIFETIME: TypeId = 10;
 
 impl Default for Types {
     fn default() -> Types {
@@ -119,6 +123,7 @@ impl Default for Types {
             Ty::Nil,
             Ty::Any,
             Ty::Buffer,
+            Ty::Lifetime,
         ] {
             t.add(ty);
         }
@@ -221,6 +226,23 @@ impl Types {
             Some(b)
         } else if self.fits(b, a) {
             Some(a)
+        } else if let (Some(x), Some(y)) = (
+            self.class_of(self.strip_optional(a)),
+            self.class_of(self.strip_optional(b)),
+        ) {
+            // Two Instances meet at the nearest class both are: a Model and
+            // a BasePart are PVInstances.
+            let api = api();
+            let mut c = x as usize;
+            while !api.is_a(y as usize, c) {
+                c = api.classes[c].superclass?;
+            }
+            let met = self.add(Ty::Class(c as u32));
+            Some(if self.is_optional(a) || self.is_optional(b) {
+                self.optional(met)
+            } else {
+                met
+            })
         } else if matches!(self.get(a), Ty::Nil) {
             Some(self.optional(b))
         } else if matches!(self.get(b), Ty::Nil) {
@@ -244,6 +266,7 @@ impl Types {
             Ty::Nil => "nil".into(),
             Ty::Any => "any".into(),
             Ty::Buffer => "buffer".into(),
+            Ty::Lifetime => "Lifetime".into(),
             Ty::Optional(t) => match self.get(*t) {
                 Ty::Fn(..) => format!("({})?", self.name(*t)),
                 _ => format!("{}?", self.name(*t)),

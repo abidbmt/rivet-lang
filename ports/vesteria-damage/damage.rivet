@@ -12,7 +12,7 @@ use vesteria.{
         getPlayerEquipmentDataByEquipmentPosition, getStatusEffectsOnEntityManifestByEntityGUID,
         getUnitVelocityToImpact_predictive, itemLookup, maxBowChargeTime, minBowChargeTime, monsterDamageRequest,
         monsterLookup, network, perkLookup, projection_Box, safeJSONDecode, tradeItemsBetweenPlayerAndNPC,
-        validateAbilityGUID, weaponAnimations,
+        validateAbilityGUID,
 }
 
 -- What Vesteria's network module made, by name.
@@ -477,7 +477,7 @@ fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, s
 }
 
 fn isMagicBallDataUsableForDamageRequest(magicBallData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
-    if workspace.DistributedGameTime - magicBallData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+    if time() - magicBallData.timestamp >= ARROW_DATA_MAX_LIFETIME {
         return false
     }
 
@@ -497,7 +497,7 @@ fn isMagicBallDataUsableForDamageRequest(magicBallData: Arrow, playerPositionAtD
 }
 
 fn isArrowDataUsableForDamageRequest(arrowData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
-    if workspace.DistributedGameTime - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+    if time() - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
         return false
     }
 
@@ -634,7 +634,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                                     posDiff = (adjustServerHitboxPosition - character.Position).Magnitude
                                 }
 
-                                if posDiff > 3 * projectileSpeed * (workspace.DistributedGameTime - abilityDamageGUIDData.timestamp) {
+                                if posDiff > 3 * projectileSpeed * (time() - abilityDamageGUIDData.timestamp) {
                                     warn("{player.Name}, {abilityBaseData.name}, projectile hit way too fast")
                                     return
                                 }
@@ -691,7 +691,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                             }
 
                             -- lived too long; the original takes out the item at `i` again, which may be the next
-                            if workspace.DistributedGameTime - arrowData.timestamp > 5 and i <= arrows.len() {
+                            if time() - arrowData.timestamp > 5 and i <= arrows.len() {
                                 arrows.remove(i)
                             }
 
@@ -839,7 +839,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     -- CRIT!
     let crit = attackerStats.criticalStrikeChance ?? 0
 
-    if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {
+    if crit > 0 and crit >= critChanceRandom.NextNumber() {
         damageData.damage *= CRIT_DAMAGE_MULTIPLIER
         damageData.isCritical = true
     }
@@ -850,7 +850,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     -- BLOCKED!
     if damageData.damageType != "magical" {
         if let blockChance = defenderStats.blockChance {
-            if dodgeChanceRandom.NextNumber(0, 1) <= blockChance {
+            if dodgeChanceRandom.NextNumber() <= blockChance {
                 damageData.damage *= 0.25
                 damageData.supressed = true
                 network.replicatePlayerAnimationSequence.FireAllClients(player, "emoteAnimations", "block")
@@ -912,14 +912,13 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     -- working with this is actually giving me so much anxiety
 
     let attackerData: PlayerData? = if isPlayerAttacker { playerData } else { nil }
-    let noPerks: [string: bool] = [:]
     let sourceManifest: BasePart = if isPlayerAttacker { character } else { serverHitbox }
     let targetManifest: BasePart = if sourceType == "monster" { character } else { serverHitbox }
     let targetPlayer = if sourceType == "monster" { player } else { playerOf(serverHitbox) }
     let targetPlayerData = if let t = targetPlayer { getPlayerData(t) } else { nil }
 
     -- go through attacker perks (if applicable)
-    for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {
+    for (perkName, active) in attackerData?.stats.activePerks ?? [:] {
         if active {
             let perkData = perkLookup[perkName]!
 
@@ -935,12 +934,12 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
         }
     }
 
-    if let multi = attackerData?.stats?.damageGivenMulti {
+    if let multi = attackerData?.stats.damageGivenMulti {
         damageData.damage *= multi
     }
 
     -- go through defender perks (if applicable)
-    for (perkName, active) in targetPlayerData?.stats?.activePerks ?? noPerks {
+    for (perkName, active) in targetPlayerData?.stats.activePerks ?? [:] {
         if active {
             if let onDamageTaken = perkLookup[perkName]!.onDamageTaken {
                 onDamageTaken(sourceManifest, sourceType, sourceId, targetManifest, damageData)
@@ -948,7 +947,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
         }
     }
 
-    if let multi = targetPlayerData?.stats?.damageTakenMulti {
+    if let multi = targetPlayerData?.stats.damageTakenMulti {
         damageData.damage *= multi
     }
 
@@ -1104,7 +1103,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
         }
     }
 
-    playerData.setNonSerializeDataValue("lastTimeInCombat", workspace.DistributedGameTime)
+    playerData.setNonSerializeDataValue("lastTimeInCombat", time())
 }
 
 -- The two doors a hit comes in by: a client's remote, with an ability's number, and the monster
@@ -1143,8 +1142,8 @@ fn isDamageAnimationSequence(animationSequence: string) -> bool {
 
 fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
     let current = playerDamageAnimationState[player] ?? return true
-    let attackSpeed = 1 + (getPlayerData(player)?.stats?.attackSpeed ?? 0)
-    let since = workspace.DistributedGameTime - current.timestamp
+    let attackSpeed = 1 + (getPlayerData(player)?.stats.attackSpeed ?? 0)
+    let since = time() - current.timestamp
     let timing = weaponValidationData[weaponType]
 
     if let strikes = timing {
@@ -1274,7 +1273,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
 
     if weaponType != "bow" {
         if isPlayerDamageAnimationStateTransitionValid(player, weaponType, animationSequence, animationName) {
-            playerDamageAnimationState[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
+            playerDamageAnimationState[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: time())
         }
 
         return
@@ -1286,7 +1285,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
     }
 
     if animationName == "stretching_bow" {
-        playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
+        playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: time())
     } else if animationName == "firing_bow_stance" {
         if tradeItemsBetweenPlayerAndNPC(player, [Stack(id: 87, stacks: 1)]) {
             let shot = shotOf(executionData) ?? return
@@ -1296,7 +1295,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
             arrows.push(Arrow(
                 serverCharacterPosition: character.Position,
                 shot: shot,
-                timestamp: workspace.DistributedGameTime,
+                timestamp: time(),
                 chargeTimeMultiplier: 1,
                 piercesRemaining: 999,
                 canAOE: false,
@@ -1319,7 +1318,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
 
         let attackSpeedScalar = 1 + stats.attackSpeed
 
-        let timeElapsed = (workspace.DistributedGameTime - playerBowAnimationStateData[player]!.timestamp) * attackSpeedScalar
+        let timeElapsed = (time() - playerBowAnimationStateData[player]!.timestamp) * attackSpeedScalar
 
         if timeElapsed < minBowChargeTime {
             return
@@ -1367,7 +1366,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
             arrows.push(Arrow(
                 serverCharacterPosition: playerCurrentPosition,
                 shot: shot,
-                timestamp: workspace.DistributedGameTime,
+                timestamp: time(),
                 chargeTimeMultiplier: getChargeTimeMultiplierFromChargeTime(timeElapsed),
                 piercesRemaining: calculatePierceFromStr(stats.str),
                 canAOE: isMagical,
@@ -1389,12 +1388,12 @@ fn onPlayerRemoving(player: Player) {
 
     -- clear data from arrowsShotByPlayers
     for (_, arrowCollectionData) in arrowsShotByPlayers {
-        arrowCollectionData.retain(|arrow| workspace.DistributedGameTime - arrow.timestamp < ARROW_DATA_MAX_LIFETIME)
+        arrowCollectionData.retain(|arrow| time() - arrow.timestamp < ARROW_DATA_MAX_LIFETIME)
     }
 
     -- clear data from magicBallsByPlayer
     for (_, magicBallCollectionData) in magicBallsByPlayer {
-        magicBallCollectionData.retain(|ball| workspace.DistributedGameTime - ball.timestamp < ARROW_DATA_MAX_LIFETIME)
+        magicBallCollectionData.retain(|ball| time() - ball.timestamp < ARROW_DATA_MAX_LIFETIME)
     }
 }
 
@@ -1436,6 +1435,7 @@ on Players.PlayerRemoving |player| {
 pub fn init() {
     spawn {
         -- process player animations here :smile:
+        let animationsLocation = StarterPlayer.FindFirstChild("StarterPlayerScripts")?.FindFirstChild("assets")?.FindFirstChild("animations") ?? return
         let base = ReplicatedStorage.FindFirstChild("playerBaseCharacter") as? BaseCharacter ?? return
         let playerBaseCharacter = base.Clone() as? BaseCharacter ?? return
         playerBaseCharacter.Parent = workspace
@@ -1448,13 +1448,15 @@ pub fn init() {
         }
 
         -- generic melee weapons
-        for i in 1..WEAPON_TYPES_TO_SCAN.len() {
-            let weaponType = WEAPON_TYPES_TO_SCAN[i]
+        for weaponType in WEAPON_TYPES_TO_SCAN {
+            let weaponAnimationModule = animationsLocation.FindFirstChild(weaponType + "Animations") as? ModuleScript ?? continue
+            let weaponAnimationData = require(weaponAnimationModule) as? [string: any] ?? continue
             let validationTable: [string: Strike] = [:]
 
             -- startDamageSequence stopDamageSequence
-            for (name, animationId) in weaponAnimations(i) {
-                let animation = Animation(AnimationId: animationId)
+            for (name, data) in weaponAnimationData {
+                let animationData = data as? [string: any] ?? continue
+                let animation = Animation(AnimationId: animationData["animationId"] as? string ?? "")
 
                 let animationTrack = playerBaseCharacter.AnimationController.Animator.LoadAnimation(animation)
 
