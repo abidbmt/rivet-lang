@@ -2055,3 +2055,23 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            --           return out
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
+
+2026-12-14  The owner sees Rivet in one page: a playground, and each game beside Luau with its slips
+  before:  -- language.md and the games, read only on GitHub
+  after:   https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#playground   -- type Rivet, see its Luau as you type
+           https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5#keep         -- key lines: Rivet | Luau Rivet writes | Luau by hand; 3 slips, each with the error
+           https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq              -- language.md as a doc, a comment on any line
+           -- site/games/keep.md
+           ## beside: A purchase, in a file of its own
+           rivet: hero.rivet "@limit(per_second: 6)"
+           ## slip: A name another file doesn't have
+           main.rivet: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, HEART_MAX, hearts}`
+  why:     plan.md's "Seeing Rivet and saying what you think". The compiler itself runs in the page, as WebAssembly (site/playground, 1.9 MB, a game of seven files in about 100 ms), so the playground is the real compiler at -O0 or -O1, and a click on a Rivet line lights the Luau it wrote, through the line map. A game's page is cut from the game by its spec, so `cargo test --test site` compiles every game, checks each slip fails, and keeps site/pages.json true: a compiler change that moves a page shows in its pull request. The hand-written Luau is what a careful Roblox programmer writes, with ProfileStore read at 45c9847 for saves. One artifact holds the playground and every game, so a new game adds a spec, not a page. The doc mirrors language.md by section, so a change replaces only its sections and the owner's comments on the rest stay.
+  undo:    easy: site/, compiler/tests/site.rs, project.rs `load_files`
+
+2026-12-14  A saved struct's setup maps to the struct's line
+  before:  saved struct Garden { coins: int = 40 }
+           -- Luau: local Garden = rivet_saved("Garden", ...)   -- mapped to no Rivet line
+  after:   -- the same Rivet and Luau; the map gives the `local Garden` line the struct's line
+  why:     the game pages cut a struct's Luau through the line map, and the playground lights it when the struct's line is picked; a stop there names the struct too. Only the map strings of the games' Luau changed.
+  undo:    easy: luau.rs `saved` and `mine`, two lines each
