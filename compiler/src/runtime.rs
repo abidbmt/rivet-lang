@@ -8,6 +8,24 @@ pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: nu
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 
+/// `list.remove(i)`: the value at `i`, taken out with the rest moved down.
+/// Past either end it stops as a read there does, naming the caller's line.
+pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any }, i: number, ...): any
+	if i < 1 or i > #list then
+		error(`no place {i} in a list of {#list}`, 2)
+	end
+	return table.remove(list, i)
+end"#;
+
+/// `map.len()`: a map's keys, counted one by one, since Luau keeps no count.
+pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end"#;
+
 /// An int's `//` or `%` by a value that may be 0: Luau would give an
 /// infinity or NaN, which no int can be.
 pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number
@@ -191,6 +209,7 @@ do
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
 					text ..= `, sent by {call_text(this)}`
 				end
+				-- RIVET_UNWIND
 				if at > 0 then
 					text ..= "\n  the last calls the server heard, oldest first:"
 					local now = os.clock()
@@ -206,6 +225,81 @@ do
 		end
 	end
 end"#;
+
+/// `defer { ... }`: `rivet_defer` puts the block on the running thread's
+/// list as it is reached, and `rivet_done` runs it where its block ends, with
+/// any left above it (by a call that stopped inside a `try`'s `pcall`), last
+/// first. What a thread leaves on its list when it stops, or when `until`
+/// ends it, `rivet_unwind` runs (THREADS, with `defer`).
+pub const DEFER: &str = r#"local rivet_pending = setmetatable({}, { __mode = "k" })
+local function rivet_defer(f: () -> ()): () -> ()
+	local co = coroutine.running()
+	local list = rivet_pending[co]
+	if list == nil then
+		rivet_pending[co] = { f }
+	else
+		table.insert(list, f)
+	end
+	return f
+end
+local function rivet_done(f: () -> ())
+	local list = rivet_pending[coroutine.running()]
+	while true do
+		local g = table.remove(list)
+		g()
+		if g == f then
+			return
+		end
+	end
+end"#;
+
+/// The part of THREADS a module with `defer` adds: each `defer` a thread
+/// has begun runs when it stops, last first, every one even if one stops
+/// too, before the stop is raised.
+const UNWIND: &str = r#"	-- What a thread left to clean up when it stopped or `until` ended it:
+	-- each `defer` it reached, last first. Their stops, as text, or nil.
+	function rivet_unwind(thread: thread): string?
+		local list = rivet_pending[thread]
+		if list == nil then
+			return nil
+		end
+		rivet_pending[thread] = nil
+		local failed
+		for i = #list, 1, -1 do
+			local ok, message = xpcall(list[i], trace)
+			if not ok then
+				failed = if failed then `{failed}\n{message}` else message
+			end
+		end
+		return failed
+	end
+"#;
+
+const UNWIND_STOP: &str = r#"				local failed = rivet_unwind(coroutine.running())
+				if failed then
+					text ..= `\nthen, cleaning up: {failed}`
+				end
+"#;
+
+/// THREADS, with `defer`'s part when the module writes one.
+pub fn threads(defer: bool) -> String {
+    let marker = "\t\t\t\t-- RIVET_UNWIND\n";
+    if !defer {
+        return THREADS.replace(marker, "");
+    }
+    THREADS
+        .replacen(
+            "local rivet_thread, rivet_heard\n",
+            "local rivet_thread, rivet_heard, rivet_unwind\n",
+            1,
+        )
+        .replacen(
+            "\tlocal slow, begin, finish",
+            &format!("{UNWIND}\tlocal slow, begin, finish"),
+            1,
+        )
+        .replace(marker, UNWIND_STOP)
+}
 
 /// `until owner` on a handler, timer or `spawn` block: when the owner is
 /// destroyed, the handler is disconnected and the thread cancelled. Each owner
@@ -238,6 +332,56 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end"#;
+
+/// What `until` does to its threads when their owner goes, in a module
+/// with `defer`: they end last started, first ended. A thread that waits runs
+/// what it deferred, then ends; one that is running destroyed its own owner,
+/// and ends when it next waits. A `defer` that stops is reported on a thread
+/// of its own, so the others still run.
+const END: &str = r#"local rivet_started = 0
+local function rivet_end(thread: thread)
+	local status = coroutine.status(thread)
+	if status == "suspended" then
+		task.cancel(thread)
+		local failed = rivet_unwind(thread)
+		if failed then
+			task.spawn(error, `{failed}\n  in a \`defer\`, run as \`until\` ended its thread`, 0)
+		end
+	elseif status ~= "dead" then
+		task.defer(rivet_end, thread)
+	end
+end
+"#;
+
+/// UNTIL; in a module with `defer` and threads, threads end through
+/// `rivet_end`, in an order every run keeps.
+pub fn until(defer: bool) -> String {
+    if !defer {
+        return UNTIL.to_string();
+    }
+    let cancel = "\t\t\tfor thread in bag.threads do
+\t\t\t\tif not pcall(task.cancel, thread) then
+\t\t\t\t\ttask.defer(task.cancel, thread)
+\t\t\t\tend
+\t\t\tend";
+    let end = "\t\t\tlocal ending = {}
+\t\t\tfor thread, n in bag.threads do
+\t\t\t\ttable.insert(ending, { n, thread })
+\t\t\tend
+\t\t\ttable.sort(ending, function(a, b)
+\t\t\t\treturn a[1] > b[1]
+\t\t\tend)
+\t\t\tfor _, t in ending do
+\t\t\t\trivet_end(t[2])
+\t\t\tend";
+    let out = format!("{END}{UNTIL}").replacen(cancel, end, 1).replacen(
+        "\t\tbag.threads[item] = true",
+        "\t\trivet_started += 1\n\t\tbag.threads[item] = rivet_started",
+        1,
+    );
+    debug_assert!(out.contains("rivet_end(t[2])") && out.contains("= rivet_started"));
+    out
+}
 
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
@@ -1234,19 +1378,9 @@ local function rivet_result_eq(a: any, b: any): boolean
 	return a == b
 end"#;
 
-/// What the tests' module has besides the tests: a stand-in for `Vector3.new`,
-/// `rivet_expect`, and a clock of the test's own. A test that waits moves the
-/// clock to the next thread due, in frames of 1/60 s, and runs nothing in
-/// between, so a minute of game time takes no time at all. `task` is Roblox's
-/// on that clock, and `os.clock` and `os.time` read it. Threads due at the same
-/// frame run in the order they began to wait. A stop in any thread, as in the
-/// test's own lines, fails the test.
-pub const TESTS: &str = r#"local Vector3 = {
-	new = function(x: number?, y: number?, z: number?): vector
-		return vector.create(x or 0, y or 0, z or 0)
-	end,
-}
-local function rivet_shown(v: any, how: string): string
+/// What a module of tests has besides the tests, off Roblox or on it:
+/// `rivet_expect`, which fails a test and shows both sides of a comparison.
+pub const EXPECT: &str = r#"local function rivet_shown(v: any, how: string): string
 	if string.sub(how, 1, 1) == "R" then
 		local bar = string.find(how, "|", 1, true) :: number
 		if type(v) == "table" then
@@ -1272,7 +1406,20 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 		text ..= `\n  left:  {rivet_shown(l, lhow)}\n  right: {rivet_shown(r, rhow :: string)}`
 	end
 	error({ rivet_expect = text }, 0)
-end
+end"#;
+
+/// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, and
+/// a clock of their own. A test that waits moves the clock to the next thread
+/// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
+/// time takes no time at all. `task` is Roblox's on that clock, and `os.clock`
+/// and `os.time` read it. Threads due at the same frame run in the order they
+/// began to wait. A stop in any thread, as in the test's own lines, fails the
+/// test.
+pub const TESTS: &str = r#"local Vector3 = {
+	new = function(x: number?, y: number?, z: number?): vector
+		return vector.create(x or 0, y or 0, z or 0)
+	end,
+}
 -- The frame the test's clock is at, the threads waiting for a later one as
 -- {frame, order, thread, values}, and the first stop of any thread.
 local rivet_frame, rivet_waiting, rivet_order, rivet_stop = 0, {}, 0, nil
@@ -1432,3 +1579,302 @@ local function rivet_slot(e: any, h: number, ...): number
 	end
 	error(`this {e[6]} was removed`, 2)
 end"#;
+
+/// A test on Roblox runs as a Luau execution task: the game's server module
+/// is the body of `rivet_program(game, Instance, rivet_play)`, and this
+/// follows it. It stands in for `Players`, whose players are tables, and for
+/// RemoteEvents, which the test fires as a player's client and reads what
+/// was sent; everything else is the real server's. It starts the game, runs
+/// the test `RIVET_PICK` names, and prints how it went after `--rivet--`. A
+/// stop in any thread fails the test, and so does a test still running after
+/// RIVET_LIMIT seconds. Each player's saves are removed afterwards, so the
+/// test place's data stores keep nothing.
+pub const PLAY: &str = r#"local rivet_real_game, rivet_real_instance = game, Instance
+local rivet_players_real = game:GetService("Players")
+local function rivet_signal()
+	local s = { list = {} }
+	function s.Connect(_, f)
+		local c = { Connected = true, f = f }
+		function c.Disconnect(self)
+			self.Connected = false
+		end
+		table.insert(s.list, c)
+		return c
+	end
+	function s.Once(self, f)
+		local c
+		c = s.Connect(self, function(...)
+			c:Disconnect()
+			f(...)
+		end)
+		return c
+	end
+	function s.Wait()
+		local me = coroutine.running()
+		s.Once(s, function(...)
+			task.spawn(me, ...)
+		end)
+		return coroutine.yield()
+	end
+	function s.fire(...)
+		for _, c in table.clone(s.list) do
+			if c.Connected then
+				task.spawn(c.f, ...)
+			end
+		end
+	end
+	return s
+end
+local rivet_list = {}
+local rivet_ids = {}
+local rivet_used = {}
+local rivet_stand = {
+	PlayerAdded = rivet_signal(),
+	PlayerRemoving = rivet_signal(),
+	LocalPlayer = nil,
+}
+function rivet_stand.GetPlayers()
+	return table.clone(rivet_list)
+end
+function rivet_stand.GetPlayerByUserId(_, id)
+	for _, p in rivet_list do
+		if p.UserId == id then
+			return p
+		end
+	end
+	return nil
+end
+function rivet_stand.GetPlayerFromCharacter(_, body)
+	for _, p in rivet_list do
+		if body ~= nil and p.Character == body then
+			return p
+		end
+	end
+	return nil
+end
+setmetatable(rivet_stand, {
+	__index = function(_, k)
+		local v = rivet_players_real[k]
+		if type(v) == "function" then
+			return function(_, ...)
+				return v(rivet_players_real, ...)
+			end
+		end
+		return v
+	end,
+})
+local function rivet_remote(class)
+	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
+	r.OnServerEvent = {
+		Connect = function(_, f)
+			table.insert(r.handlers, f)
+			return { Connected = true, Disconnect = function() end }
+		end,
+	}
+	function r.FireClient(_, p, ...)
+		table.insert(r.sent, { p, table.pack(...) })
+	end
+	function r.FireAllClients(_, ...)
+		table.insert(r.sent, { false, table.pack(...) })
+	end
+	function r.IsA(_, c)
+		return c == class or c == "Instance"
+	end
+	return r
+end
+local rivet_stand_instance = {
+	new = function(class, parent)
+		if class == "RemoteEvent" or class == "UnreliableRemoteEvent" then
+			return rivet_remote(class)
+		end
+		return rivet_real_instance.new(class, parent)
+	end,
+	fromExisting = rivet_real_instance.fromExisting,
+}
+local rivet_stand_game = setmetatable({
+	GetService = function(_, name)
+		if name == "Players" then
+			return rivet_stand
+		end
+		return rivet_real_game:GetService(name)
+	end,
+}, {
+	__index = function(_, k)
+		local v = rivet_real_game[k]
+		if type(v) == "function" then
+			return function(_, ...)
+				return v(rivet_real_game, ...)
+			end
+		end
+		return v
+	end,
+})
+local rivet_play = { kinds = {} }
+local function rivet_person(name, id)
+	local root = rivet_real_instance.new("Folder")
+	root.Name = name
+	local p = {
+		Name = name, DisplayName = name, UserId = id, Parent = nil, Character = nil, Team = nil,
+		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
+		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
+		Chatted = rivet_signal(),
+	}
+	for _, m in { "FindFirstChild", "FindFirstChildOfClass", "FindFirstChildWhichIsA", "WaitForChild",
+		"GetChildren", "GetDescendants", "GetAttribute", "SetAttribute", "GetAttributes",
+		"GetAttributeChangedSignal" } do
+		p[m] = function(_, ...)
+			return root[m](root, ...)
+		end
+	end
+	function p.IsA(_, class)
+		return class == "Player" or class == "Instance"
+	end
+	function p.GetFullName()
+		return "Players." .. name
+	end
+	function p.IsDescendantOf(_, x)
+		return x == rivet_stand or x == rivet_stand_game
+	end
+	function p.Kick()
+		task.spawn(rivet_play.leave, p)
+	end
+	return setmetatable(p, { __tostring = function()
+		return name
+	end })
+end
+function rivet_play.is_player(v)
+	return type(v) == "table" and v.rivet_root ~= nil
+end
+function rivet_play.real(v)
+	if type(v) == "table" and v.rivet_root ~= nil then
+		return v.rivet_root
+	end
+	return v
+end
+function rivet_play.join(name, at)
+	local id = rivet_ids[name]
+	if id == nil then
+		id = 4000000000 + math.random(1, 999999999)
+		rivet_ids[name] = id
+	end
+	local p = rivet_person(name, id)
+	table.insert(rivet_used, p)
+	if at ~= nil then
+		local body = rivet_real_instance.new("Model")
+		body.Name = name
+		local root = rivet_real_instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Size = Vector3.new(2, 2, 1)
+		root.Anchored = true
+		root.CanCollide = false
+		root.CFrame = CFrame.new(at)
+		root.Parent = body
+		body.PrimaryPart = root
+		body.Parent = workspace
+		p.Character = body
+	end
+	p.Parent = rivet_stand
+	table.insert(rivet_list, p)
+	rivet_stand.PlayerAdded.fire(p)
+	if p.Character ~= nil then
+		p.CharacterAdded.fire(p.Character)
+	end
+	local started = os.clock()
+	for _, kind in rivet_play.kinds do
+		while kind.sessions[p] == nil do
+			if os.clock() - started > 60 then
+				error(`{name}'s {kind.name} did not load in 60 s`, 0)
+			end
+			task.wait()
+		end
+	end
+	return p
+end
+function rivet_play.leave(p)
+	local i = table.find(rivet_list, p)
+	if i == nil then
+		return
+	end
+	table.remove(rivet_list, i)
+	local sessions = {}
+	for _, kind in rivet_play.kinds do
+		sessions[kind] = kind.sessions[p]
+	end
+	rivet_stand.PlayerRemoving.fire(p)
+	local started = os.clock()
+	for kind, session in sessions do
+		while session.live and not (session.final and not session.busy) do
+			if os.clock() - started > 60 then
+				error(`{p.Name}'s {kind.name} was not saved in 60 s`, 0)
+			end
+			task.wait()
+		end
+	end
+	if p.Character ~= nil then
+		p.CharacterRemoving.fire(p.Character)
+		p.Character:Destroy()
+		p.Character = nil
+	end
+	p.Destroying.fire()
+	p.Parent = nil
+	p.rivet_root:Destroy()
+end
+function rivet_play.from(p, r)
+	return {
+		FireServer = function(_, ...)
+			for _, f in r.handlers do
+				task.spawn(f, p, ...)
+			end
+		end,
+	}
+end
+function rivet_play.last(r, p)
+	for i = #r.sent, 1, -1 do
+		local s = r.sent[i]
+		if s[1] == p or s[1] == false then
+			return s[2][1]
+		end
+	end
+	return nil
+end
+local rivet_failed = nil
+rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
+	if rivet_failed == nil then
+		rivet_failed = message
+	end
+end)
+local rivet_result = nil
+local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_play)
+if not rivet_ok then
+	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
+else
+	local test = rivet_tests[RIVET_PICK]
+	task.spawn(function()
+		local ok, message = pcall(test[2])
+		if ok then
+			rivet_result = "ok"
+		elseif type(message) == "table" and message.rivet_expect then
+			rivet_result = "expect\n" .. message.rivet_expect
+		else
+			rivet_result = "error\n" .. tostring(message)
+		end
+	end)
+	local started = os.clock()
+	while rivet_result == nil and rivet_failed == nil and os.clock() - started < RIVET_LIMIT do
+		task.wait()
+	end
+	if rivet_failed ~= nil and (rivet_result == nil or rivet_result == "ok") then
+		rivet_result = "error\n" .. rivet_failed
+	elseif rivet_result == nil then
+		rivet_result = "error\nthe test still ran after RIVET_LIMIT s"
+	end
+end
+print("--rivet--\n" .. rivet_result)
+for _, p in rivet_used do
+	for _, kind in rivet_play.kinds do
+		pcall(function()
+			rivet_real_game:GetService("DataStoreService"):GetDataStore(kind.name):RemoveAsync("player_" .. p.UserId)
+		end)
+	end
+end
+return nil"#;

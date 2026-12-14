@@ -124,6 +124,8 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
                 Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, f) => {
                     Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone()))
                 }
+                // A Luau package's table can change at any call.
+                Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
                 Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }
@@ -304,6 +306,16 @@ impl Scan<'_> {
                     self.live = false;
                 }
             }
+            // A `defer` runs when its block ends, which is after every line
+            // the walk reaches in that block: its reads are its own, and
+            // what it changes ends the key here already.
+            TStmt::Defer { .. } => {
+                self.acted = true;
+                let eff = self.a.stmt(self.p, s);
+                if self.k.killed_by(&eff) {
+                    self.live = false;
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => {}
         }
     }
@@ -435,6 +447,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Push(..)
         | TExprKind::Clear(_)
         | TExprKind::Retain(..)
+        | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
@@ -674,9 +687,10 @@ impl Sharer {
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(p, body)
             }
-            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Spawn { body, .. } => {
-                self.function(p, body)
-            }
+            TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
+            | TStmt::Defer { body, .. } => self.function(p, body),
             TStmt::Client { body, .. } => self.block(p, body),
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }

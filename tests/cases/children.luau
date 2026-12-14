@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 167 17 168 18 172 19 173 20 177 21 179 22 181 24 191 25 193 28 194 29 198 30 199 29 200 33 201 34 202 35 203 36 204 37 208 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 167 17 168 18 172 19 173 20 174 21 176 22 178 24 188 25 190 28 191 29 195 30 196 29 197 33 198 34 199 35 200 36 201 37 205 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -170,23 +170,20 @@ local function open(found)
 		return
 	end
 	local track = rivet_child_sure(rivet_child_sure(chest, "Controller"), "Animator"):LoadAnimation(rivet_child_sure(chest, "Open"))
-	local it = track
-	if it ~= nil then
-		it:Play()
-	end
+	track:Play()
 	local glow = rivet_child(chest, "Glow", "BasePart")
 	if glow ~= nil then
 		glow.Transparency = 1
 	end
-	local it__
-	local it_ = rivet_child(chest, "Lock", "BasePart")
-	if it_ ~= nil then
-		it__ = rivet_child(it_, "Sparks", "ParticleEmitter")
+	local it_
+	local it = rivet_child(chest, "Lock", "BasePart")
+	if it ~= nil then
+		it_ = rivet_child(it, "Sparks", "ParticleEmitter")
 	else
-		it__ = nil
+		it_ = nil
 	end
-	if it__ ~= nil then
-		it__:Emit(10)
+	if it_ ~= nil then
+		it_:Emit(10)
 	end
 	print(chest.Name)
 end

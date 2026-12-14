@@ -541,13 +541,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _97.at, _97.speed, _97.health
 		for bug = _105, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _97.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-					_97.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _97.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
+				_97.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -556,13 +554,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _98.at, _98.speed, _98.health, _98.burning
 		for bug = _106, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _98.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-					_98.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _98.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
+				_98.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -571,13 +567,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _99.at, _99.speed, _99.health
 		for bug = _107, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _99.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-					_99.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _99.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
+				_99.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -586,13 +580,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _100.at, _100.speed, _100.health, _100.burning
 		for bug = _108, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _100.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-					_100.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _100.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
+				_100.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -601,13 +593,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _101.at, _101.speed, _101.health
 		for bug = _109, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _101.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-					_101.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _101.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
+				_101.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -616,13 +606,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _102.at, _102.speed, _102.health, _102.burning
 		for bug = _110, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _102.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-					_102.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _102.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
+				_102.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -631,13 +619,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _103.at, _103.speed, _103.health
 		for bug = _111, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _103.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-					_103.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _103.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
+				_103.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -646,13 +632,11 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _104.at, _104.speed, _104.health, _104.burning
 		for bug = _112, 1, -1 do
 			if Bug_health[bug] == 1 then
-				do
-					local rivet_last = _104.n
-					Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-					Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-					_104.n = rivet_last - 1
-					continue
-				end
+				local rivet_last = _104.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
+				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
+				_104.n = rivet_last - 1
+				continue
 			end
 			kept += 1
 		end
@@ -740,10 +724,8 @@ do
 			for bug = _150, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -752,10 +734,8 @@ do
 			for bug = _151, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -764,10 +744,8 @@ do
 			for bug = _152, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -776,10 +754,8 @@ do
 			for bug = _153, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -788,10 +764,8 @@ do
 			for bug = _154, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -800,10 +774,8 @@ do
 			for bug = _155, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -812,10 +784,8 @@ do
 			for bug = _156, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end
@@ -824,10 +794,8 @@ do
 			for bug = _157, 1, -1 do
 				walked += 1
 				if walked == 5 then
-					do
-						_141 = true
-						break
-					end
+					_141 = true
+					break
 				end
 			end
 		end

@@ -240,13 +240,32 @@ fn a_missing_property_takes_its_default() {
 }
 
 /// The tree Studio's Script Sync makes of a folder, by its naming rules
-/// (create.roblox.com/docs/scripting/sync, updated 2026-12-11): class, name
-/// and source of each script, sorted.
+/// (create.roblox.com/docs/scripting/sync, updated 2026-12-11): class, path
+/// and source of each script, and each folder, sorted. A folder holding
+/// `init.luau` is a ModuleScript with children.
 fn synced(folder: &Path) -> Vec<(String, String, Vec<u8>)> {
     let mut out = Vec::new();
+    synced_into(folder, "", &mut out);
+    out.sort();
+    out
+}
+
+fn synced_into(folder: &Path, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_dir() {
+            let inside = format!("{at}{file}/");
+            match std::fs::read(path.join("init.luau")) {
+                Ok(source) => out.push(("ModuleScript".into(), format!("{at}{file}"), source)),
+                Err(_) => out.push(("Folder".into(), format!("{at}{file}"), Vec::new())),
+            }
+            synced_into(&path, &inside, out);
+            continue;
+        }
+        if file == "init.luau" && !at.is_empty() {
+            continue;
+        }
         let (name, class) = if let Some(n) = file.strip_suffix(".legacy.luau") {
             (n, "Script")
         } else if let Some(n) = file.strip_suffix(".local.luau") {
@@ -260,26 +279,31 @@ fn synced(folder: &Path) -> Vec<(String, String, Vec<u8>)> {
         } else {
             panic!("{file}: Script Sync leaves it out");
         };
-        out.push((class.into(), name.into(), std::fs::read(&path).unwrap()));
+        out.push((
+            class.into(),
+            format!("{at}{name}"),
+            std::fs::read(&path).unwrap(),
+        ));
     }
+}
+
+fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
+    let mut out = Vec::new();
+    folder_into(dom, i, "", &mut out);
     out.sort();
     out
 }
 
-fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
-    let mut out: Vec<_> = dom.instances[i]
-        .children
-        .iter()
-        .map(|&c| {
-            let inst = &dom.instances[c];
-            let Some(Value::String(source)) = inst.get("Source") else {
-                panic!()
-            };
-            (inst.class.clone(), inst.name(), source.clone())
-        })
-        .collect();
-    out.sort();
-    out
+fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
+    for &c in &dom.instances[i].children {
+        let inst = &dom.instances[c];
+        let source = match inst.get("Source") {
+            Some(Value::String(source)) => source.clone(),
+            _ => Vec::new(),
+        };
+        out.push((inst.class.clone(), format!("{at}{}", inst.name()), source));
+        folder_into(dom, c, &format!("{at}{}/", inst.name()), out);
+    }
 }
 
 /// Every example: the scripts Studio syncs from `build/studio/` are the
@@ -328,8 +352,9 @@ fn studio_folders_hold_what_the_place_holds() {
     }
 }
 
-/// A template keeps everything it holds; Rivet's folders replace any
-/// earlier ones.
+/// A template keeps everything it holds but its authority mode, which Rivet
+/// sets to Server with the five settings it needs; Rivet's folders replace
+/// any earlier ones.
 #[test]
 fn a_template_keeps_its_place() {
     let tmp = std::env::temp_dir().join(format!("rivet-template-{}", std::process::id()));
@@ -338,6 +363,9 @@ fn a_template_keeps_its_place() {
     // A template with a world of its own and an earlier build in it.
     let mut template = Dom::default();
     let ws = template.service("Workspace");
+    template.instances[ws].set("AuthorityMode", Value::Enum(1));
+    template.instances[ws].set("SignalBehavior2", Value::Enum(1));
+    template.instances[ws].set("Gravity", Value::Float32(50.));
     let mut tower = Instance::new("Part", "Tower");
     tower.set("size", Value::Vector3([4., 40., 4.]));
     let tower = template.add(tower, Some(ws));
@@ -355,6 +383,18 @@ fn a_template_keeps_its_place() {
     let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
     let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let ws = place.child_of_class(None, "Workspace").unwrap();
+    let w = &place.instances[ws];
+    assert_eq!(w.get("Gravity"), Some(&Value::Float32(50.)));
+    assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(0)));
+    assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(2)));
+    for rollout in [
+        "NextGenerationReplication",
+        "PlayerScriptsUseInputActionSystem",
+        "UseFixedSimulation",
+    ] {
+        assert_eq!(w.get(rollout), Some(&Value::Enum(2)), "{rollout}");
+    }
+    assert_eq!(w.get("StreamingEnabled"), Some(&Value::Bool(true)));
     let tower = place.child(Some(ws), "Tower").unwrap();
     let points = place.child(Some(ws), "Points").unwrap();
     assert_eq!(
@@ -443,7 +483,12 @@ fn copy(from: &Path, to: &Path) {
             if name != "build" {
                 copy(&path, &to.join(name));
             }
-        } else if path.extension().is_some_and(|x| x == "rivet") {
+        } else if path.extension().is_some_and(|x| x == "rivet")
+            || name == "rivet.toml"
+            || name == "rivet.lock"
+            || to.components().any(|c| c.as_os_str() == "packages")
+        {
+            // The game's files, and its packages as `rivet add` left them.
             std::fs::copy(&path, to.join(name)).unwrap();
         }
     }

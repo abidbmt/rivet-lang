@@ -262,7 +262,7 @@ Small games, each picked by the highest-ranked pain still open, run beside it, a
 
 **9. The editor extension,** for VS Code first. Colours, errors as you type, completing names, jumping to where a name is made, and renaming, on Rivet's own language server. The colours come from how the compiler reads the code, so they always match the language. Answers pain 32. Done when: you open a game in your editor, type a mistake, and see the error under it before you save. **Built 14 December:** `rivet lsp` and the VS Code extension in `editors/vscode`, checked in VS Code itself, run headless; you try it in your editor.
 
-**10. Packages.** `rivet` adds a community Luau package, or a Rivet one, to a game with one command. Answers pain 34. Done when: a game uses a package added that way, and its tests pass.
+**10. Packages.** `rivet` adds a community Luau package, or a Rivet one, to a game with one command. Answers pain 34. Done when: a game uses a package added that way, and its tests pass. **Built 14 December:** `rivet add`, from Wally's registry, a folder or git; game 13, Hedge, uses daemon6109/astar-pathfinding added that way, and its tests pass off Roblox and on it.
 
 Threads can't open Studio or your editor, so they prove steps 8 and 9 with their own tests and land them. You try them when you have time.
 

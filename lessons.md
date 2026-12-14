@@ -29,3 +29,4 @@ Rivet was started in October 2026 (`rivet-old`), restarted on 12 November (`abid
 - A Claude.ai artifact or doc link may not be readable from another project, so anything a thread must read lives in the repository.
 - The repository's git objects are SHA-256, so commit ids are 64 characters and `actions/checkout` cannot fetch it ("couldn't find remote ref"); CI clones the branch by name instead (2026-12-13).
 - A Humanoid whose HumanoidRootPart is anchored never dies on Roblox 0.750: `TakeDamage` takes its `Health` below 0 and `Died` never fires (checked through Open Cloud, 2026-12-14). The arena's dummies are cleared by the game when their health reaches 0.
+- A ModuleScript that errors while it first runs loses every connection it made: a handler connected before a top-level `error` never runs (checked through Open Cloud on Roblox 0.750, 2026-12-14). A game that stops at its start on purpose does nothing else.

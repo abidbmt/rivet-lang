@@ -6,9 +6,30 @@ local Players = game:GetService("Players")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread, rivet_heard
+local rivet_pending = setmetatable({}, { __mode = "k" })
+local function rivet_defer(f: () -> ()): () -> ()
+	local co = coroutine.running()
+	local list = rivet_pending[co]
+	if list == nil then
+		rivet_pending[co] = { f }
+	else
+		table.insert(list, f)
+	end
+	return f
+end
+local function rivet_done(f: () -> ())
+	local list = rivet_pending[coroutine.running()]
+	while true do
+		local g = table.remove(list)
+		g()
+		if g == f then
+			return
+		end
+	end
+end
+local rivet_thread, rivet_heard, rivet_unwind
 do
-	local map, files, shift = "1 0 151 1 152 3 153 4 154 3 155 7 156 8 157 9 159 12 160 13 162 16 163 17 165 20 166 21 168 20 175 24 176 25 177 26 178 27 180 29 182 24 189 0", {"threads.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 237 1 238 3 239 4 240 3 241 7 242 8 246 9 247 10 249 12 250 13 253 16 256 18 257 19 261 20 262 21 263 22 265 24 266 25 267 26 269 28 270 29 273 32 274 33 276 36 277 37 279 40 280 41 282 44 283 45 284 46 286 48 289 44 296 51 297 52 298 53 299 54 301 56 303 51 310 0", {"threads.rivet", 0}, debug.info(1, "l") - 32
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -91,6 +112,23 @@ do
 		end
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+	-- What a thread left to clean up when it stopped or `until` ended it:
+	-- each `defer` it reached, last first. Their stops, as text, or nil.
+	function rivet_unwind(thread: thread): string?
+		local list = rivet_pending[thread]
+		if list == nil then
+			return nil
+		end
+		rivet_pending[thread] = nil
+		local failed
+		for i = #list, 1, -1 do
+			local ok, message = xpcall(list[i], trace)
+			if not ok then
+				failed = if failed then `{failed}\n{message}` else message
+			end
+		end
+		return failed
+	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
@@ -118,6 +156,10 @@ do
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
 					text ..= `, sent by {call_text(this)}`
 				end
+				local failed = rivet_unwind(coroutine.running())
+				if failed then
+					text ..= `\nthen, cleaning up: {failed}`
+				end
 				if at > 0 then
 					text ..= "\n  the last calls the server heard, oldest first:"
 					local now = os.clock()
@@ -139,6 +181,50 @@ local function rivet_nonzero(n: number, op: string, ...): number
 	end
 	return n
 end
+local rivet_started = 0
+local function rivet_end(thread: thread)
+	local status = coroutine.status(thread)
+	if status == "suspended" then
+		task.cancel(thread)
+		local failed = rivet_unwind(thread)
+		if failed then
+			task.spawn(error, `{failed}\n  in a \`defer\`, run as \`until\` ended its thread`, 0)
+		end
+	elseif status ~= "dead" then
+		task.defer(rivet_end, thread)
+	end
+end
+local rivet_owned = setmetatable({}, { __mode = "k" })
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+			local ending = {}
+			for thread, n in bag.threads do
+				table.insert(ending, { n, thread })
+			end
+			table.sort(ending, function(a, b)
+				return a[1] > b[1]
+			end)
+			for _, t in ending do
+				rivet_end(t[2])
+			end
+		end)
+	end
+	if type(item) == "thread" then
+		rivet_started += 1
+		bag.threads[item] = rivet_started
+	else
+		table.insert(bag.connections, item)
+	end
+	return item
+end
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_wave = Instance.new("RemoteEvent")
@@ -153,17 +239,52 @@ local function score_of(place: number)
 	return scores[place] or rivet_past_end(scores, place)
 end
 task.spawn(rivet_thread("`spawn` at threads.rivet:7", function()
+	local flag = Instance.new("Part")
+	flag.Name = "Flag"
+	flag.Anchored = true
+	flag.Parent = workspace
+	local _1 = rivet_defer(function()
+		flag:Destroy()
+	end)
 	task.wait(1)
 	print(score_of(3))
+	rivet_done(_1)
 end))
-task.delay(2, rivet_thread("`after` at threads.rivet:12", function()
+local arena = Instance.new("Folder")
+arena.Name = "Arena"
+arena.Parent = workspace
+task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at threads.rivet:18", function()
+	local bubble = Instance.new("Part")
+	bubble.Name = "Bubble"
+	bubble.Anchored = true
+	bubble.Parent = workspace
+	local _2 = rivet_defer(function()
+		bubble:Destroy()
+		print("the bubble is gone")
+	end)
+	local _3 = rivet_defer(function()
+		print("the cleanup starts")
+		print(score_of(5))
+	end)
+	task.wait(30)
+	print("never: the arena goes first")
+	rivet_done(_2)
+end)), arena))
+task.delay(1.5, rivet_thread("`after` at threads.rivet:32", function()
+	arena:Destroy()
+end, true))
+task.delay(2, rivet_thread("`after` at threads.rivet:36", function()
 	error("the timer stopped")
 end, true))
-Players.PlayerAdded:Connect(rivet_thread("`on` at threads.rivet:16", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at threads.rivet:40", function(player)
 	print(player.Name)
 end, true))
 local function wave(player, times: number)
+	local _4 = rivet_defer(function()
+		print(`{player.Name} put a hand down`)
+	end)
 	print(`{player.Name} waves {10 // (if times == 0 then rivet_nonzero(0, "//") else times)}`)
+	rivet_done(_4)
 end
 remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player, times)
 	if not (type(times) == "number" and times // 1 == times and times * 0 == 0) then

@@ -226,6 +226,16 @@ impl Walk<'_> {
                     st
                 }
             }
+            // Runs where its block ends, or at a jump out of it: as though
+            // now, so nothing after it uses the slot if it may remove.
+            TStmt::Defer { body, .. } => {
+                self.later(body);
+                if self.a.block(self.p, body).removes(self.sid) {
+                    gone(st)
+                } else {
+                    st
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => st,
         }
     }
@@ -367,6 +377,13 @@ pub fn grouped(p: &Program) -> HashSet<StructId> {
             };
             let eff = a.block(p, body);
             if eff.all || eff.looped.contains(&s) {
+                ok.remove(&s);
+            }
+            // What a `defer` runs at a turn's end is kept out of groups.
+            let defers = crate::effects::blocks_within(p, body)
+                .iter()
+                .any(|b| b.stmts.iter().any(|s| matches!(s, TStmt::Defer { .. })));
+            if defers {
                 ok.remove(&s);
             }
             let Some(v) = *var else {

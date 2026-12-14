@@ -28,8 +28,8 @@ use crate::types::{Ty, TypeId};
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
     pub fields: HashSet<(StructId, String)>,
-    /// Lists whose length or order may change (push, clear, retain), by the
-    /// list's type.
+    /// Lists whose length or order may change (push, clear, retain,
+    /// remove), by the list's type.
     pub resized: HashSet<TypeId>,
     /// Lists whose places are set, `list[i] = v`, by the list's type.
     pub items: HashSet<TypeId>,
@@ -281,7 +281,8 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
                 | TStmt::Spawn { body, .. }
-                | TStmt::Client { body, .. } => walk(p, body, out),
+                | TStmt::Client { body, .. }
+                | TStmt::Defer { body, .. } => walk(p, body, out),
                 TStmt::Fn { .. }
                 | TStmt::Let { .. }
                 | TStmt::Expr { .. }
@@ -335,7 +336,7 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
         TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
         TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
         TStmt::Spawn { until, .. } => until.iter().copied().collect(),
-        TStmt::Fn { .. } | TStmt::Client { .. } => vec![],
+        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => vec![],
     }
 }
 
@@ -389,7 +390,11 @@ fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
     }
     match s {
         TStmt::Assign { place, .. } => write(p, place, d),
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+        // A `defer` runs before the function it is in is done.
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => {
             d.add(&direct_block(p, body));
         }
         // A `spawn` block starts now and runs until its first wait.
@@ -475,6 +480,20 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             TExprKind::Fn(_) => d.roblox = true,
             _ => d.all = true,
         },
+        // A Luau package's code can do anything, calling back into the game's
+        // own functions included.
+        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d) if api.datatypes[*d as usize].package) =>
+        {
+            d.all = true;
+        }
+        TExprKind::Static(path, _)
+            if api
+                .library_index
+                .get(path.split('.').next().unwrap())
+                .is_some_and(|&l| api.libraries[l].package) =>
+        {
+            d.all = true;
+        }
         TExprKind::Method(o, name, _) => {
             if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
@@ -522,7 +541,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
             d.maps.insert(p.expr(*m).ty);
         }
-        TExprKind::Push(l, _) | TExprKind::Clear(l) => {
+        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
             d.resized.insert(p.expr(*l).ty);
         }
         TExprKind::Retain(l, keep) => {
@@ -544,6 +563,16 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Entities(s) => {
             d.looped.insert(*s);
         }
+        // A player who joins, leaves or calls a remote runs the game's
+        // handlers, which may change anything; joining and leaving wait.
+        TExprKind::Play(what, _) => match what {
+            Play::Join | Play::Leave => {
+                d.all = true;
+                d.yields = true;
+            }
+            Play::Call(_) => d.all = true,
+            Play::Last(_) => {}
+        },
         _ => {}
     }
 }

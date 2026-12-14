@@ -927,7 +927,7 @@ impl Writer<'_> {
                 tails: tails.clone(),
                 states: vec![Direct::default()],
             });
-            self.block(body, &Tail::Discard);
+            self.loop_block(body, &Tail::Discard);
             let d = self.ent.last_mut().unwrap().states.pop().unwrap();
             let epilogue = self.ent_epilogue(self.ent.len() - 1, &d);
             for l in epilogue {

@@ -209,7 +209,7 @@ for _, e: {any} in crowd do
 		break
 	end
 end
-(kept[1] or rivet_past_end(kept, 1)).health = 99
+;(kept[1] or rivet_past_end(kept, 1)).health = 99
 print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2)).health} {#kept}`)
 local box: {any} = {size = 2, count = 0}
 @native local function grow(b: {any})

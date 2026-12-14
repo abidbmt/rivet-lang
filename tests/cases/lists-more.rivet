@@ -1,0 +1,24 @@
+let names = ["Ana", "Bo", "Cy", "Di"]
+let gone = names.remove(2)
+print(gone)
+print(names.join(", "))
+names.remove(names.len())
+print(names.join(" and "))
+print(names.len())
+let none: [string] = []
+print("[{none.join(", ")}]")
+let ages: [string: int] = ["Ana": 9, "Bo": 12]
+print(ages.len())
+ages["Cy"] = 3
+print(ages.len())
+ages.remove("Ana")
+print(ages.len())
+ages.clear()
+print(ages.len())
+var total = 0
+let queue = [3, 1, 4]
+while queue.len() > 0 {
+    total += queue.remove(1)
+}
+print(total)
+print(names.remove(5))

@@ -1,0 +1,24 @@
+-- Roblox's methods typed as its docs describe them.
+let random = Random(os.clock())
+let spots = [Vector3(0, 1, 0), Vector3(4, 1, 0), Vector3(8, 1, 0)]
+let template = Part(Name: "Crate", Anchored: true, Size: Vector3(2, 2, 2))
+
+fn place_crate() -> Part? {
+    let crate = template.Clone() ?? return nil
+    crate.Position = spots[random.NextInteger(1, spots.len())]
+    crate.Parent = workspace
+    on crate.GetPropertyChangedSignal("Position") until crate {
+        print("{crate.Name} moved to {crate.Position.Y}")
+    }
+    crate
+}
+
+fn play(animator: Animator, animation: Animation) -> AnimationTrack {
+    let track = animator.LoadAnimation(animation)
+    track.Play()
+    track
+}
+
+if let crate = place_crate() {
+    crate.Position = Vector3(0, 5, 0)
+}
