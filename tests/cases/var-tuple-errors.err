@@ -1,0 +1,4 @@
+var-tuple-errors.rivet:3:5: error: `c` is a `let`, which never changes
+  3 |     c = 4
+    |     ^
+   help: declare them with `var` to change them: `var (c, d) = ...`

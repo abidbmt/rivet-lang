@@ -38,7 +38,7 @@ use std::collections::HashSet;
 
 use crate::effects::{Analysis, Effects, stmt_roots};
 use crate::typed::*;
-use crate::types::{Ty, TypeId};
+use crate::types::{Ty, TypeId, UNIT};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum Key {
@@ -125,8 +125,8 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
                     Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone()))
                 }
                 // A Luau package's table can change at any call.
-                Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
-                Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
+                Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package => None,
+                Ty::Data(..) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }
         }
@@ -465,7 +465,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(..) | Ty::Data(_) => false,
+            Ty::Struct(..) | Ty::Data(..) => false,
             Ty::Entity(s) => !p.grouped.contains(s),
             _ => true,
         },
@@ -487,7 +487,16 @@ impl Sharer {
                 break;
             }
             self.forward(p, b, j);
-            while let Some((k, first)) = self.hoist(p, b, j) {
+            // A `while` may run no turn at all, and often runs none: reads
+            // moved out of it go under an `if` of its test, so they run only
+            // when the loop does.
+            // The test is copied before any read in it is moved.
+            let guard = match b.stmts.get(j) {
+                Some(TStmt::While { cond, .. }) if guardable(p, *cond) => Some(copy_test(p, *cond)),
+                _ => None,
+            };
+            let mut inside: Vec<TStmt> = Vec::new();
+            while let Some((k, first, lifted)) = self.hoist(p, b, j) {
                 let span = match b.stmts.get(j) {
                     Some(s) => s.span(),
                     None => p.expr(b.tail.unwrap()).span,
@@ -507,12 +516,21 @@ impl Sharer {
                     made,
                 });
                 let value = copy(p, first);
-                let occs = self.scan(p, b, j, &k);
+                let mut occs = self.scan(p, b, j, &k);
+                let guarded = guard.is_some() && lifted;
+                if guarded {
+                    occs.retain(|o| o.stmt == 0);
+                }
                 for o in occs {
                     p.exprs[o.node as usize].kind = TExprKind::Local(local);
                 }
-                b.stmts.insert(j, TStmt::Let { local, value, span });
-                j += 1;
+                let st = TStmt::Let { local, value, span };
+                if guarded {
+                    inside.push(st);
+                } else {
+                    b.stmts.insert(j, st);
+                    j += 1;
+                }
             }
             match b.stmts.get_mut(j) {
                 Some(s) => {
@@ -531,6 +549,27 @@ impl Sharer {
                         self.nested_in_expr(p, t);
                     }
                 }
+            }
+            if let Some(test) = guard
+                && !inside.is_empty()
+            {
+                let w = b.stmts.remove(j);
+                let span = w.span();
+                inside.push(w);
+                let e = p.add(
+                    TExprKind::If {
+                        cond: test,
+                        bind: None,
+                        then: Block {
+                            stmts: inside,
+                            tail: None,
+                        },
+                        els: None,
+                    },
+                    UNIT,
+                    span,
+                );
+                b.stmts.insert(j, TStmt::Expr { expr: e, span });
             }
             j += 1;
         }
@@ -626,7 +665,7 @@ impl Sharer {
 
     /// A read to move before statement `j` (or the block's last value), with
     /// the read the local's value is copied from.
-    fn hoist(&self, p: &Program, b: &Block, j: usize) -> Option<(Key, TExprId)> {
+    fn hoist(&self, p: &Program, b: &Block, j: usize) -> Option<(Key, TExprId, bool)> {
         let (roots, is_loop, declared) = match b.stmts.get(j) {
             Some(s) => (
                 stmt_nodes(p, s),
@@ -675,7 +714,7 @@ impl Sharer {
                 && weight >= 2
                 && (!k.fails() || !first.after_act);
             if lifted || shared {
-                return Some((k, first.node));
+                return Some((k, first.node, lifted));
             }
         }
         None
@@ -859,6 +898,53 @@ fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
 }
 
 /// A new copy of a read, node for node.
+/// Whether a loop's test can run twice, once more before the loop, with
+/// nothing anyone can see: reads that never fail, compared, and not `true`,
+/// which always runs a turn.
+fn guardable(p: &Program, cond: TExprId) -> bool {
+    fn plain(p: &Program, e: TExprId, size: &mut usize) -> bool {
+        *size += 1;
+        if *size > 8 {
+            return false;
+        }
+        match &p.expr(e).kind {
+            TExprKind::Bool(_) | TExprKind::Number(_) | TExprKind::Nil => true,
+            TExprKind::Not(a) => plain(p, *a, size),
+            TExprKind::Binary(op, a, b) => {
+                matches!(
+                    op,
+                    BinOp::Eq
+                        | BinOp::Ne
+                        | BinOp::Lt
+                        | BinOp::Le
+                        | BinOp::Gt
+                        | BinOp::Ge
+                        | BinOp::And
+                        | BinOp::Or
+                ) && plain(p, *a, size)
+                    && plain(p, *b, size)
+            }
+            _ => key(p, e).is_some_and(|k| !k.fails()),
+        }
+    }
+    !matches!(p.expr(cond).kind, TExprKind::Bool(true)) && plain(p, cond, &mut 0)
+}
+
+/// A copy of a test [`guardable`] takes.
+fn copy_test(p: &mut Program, e: TExprId) -> TExprId {
+    let x = p.expr(e).clone();
+    let kind = match x.kind {
+        TExprKind::Not(a) => TExprKind::Not(copy_test(p, a)),
+        TExprKind::Binary(op, a, b) => {
+            let a = copy_test(p, a);
+            TExprKind::Binary(op, a, copy_test(p, b))
+        }
+        k @ (TExprKind::Bool(_) | TExprKind::Nil) => k,
+        _ => return copy(p, e),
+    };
+    p.add(kind, x.ty, x.span)
+}
+
 fn copy(p: &mut Program, e: TExprId) -> TExprId {
     let x = p.expr(e).clone();
     let kind = match x.kind {

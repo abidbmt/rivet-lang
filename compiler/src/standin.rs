@@ -109,14 +109,16 @@ const ALWAYS: &[&str] = &[
 const ENUMS: &[&str] = &["Material", "PartType", "SurfaceType"];
 
 /// The task file for the `i`th test: its first line brings in the stand-in
-/// and starts the task in it, so every line after keeps its number.
+/// and starts the task in it, so every line after keeps its number. Luau's
+/// own `require` stays as `rivet_require`, for the game's packages: the
+/// stand-in's `require` is a gap, for a script's require of a ModuleScript.
 pub fn task_file(module: &crate::luau::Luau, i: usize) -> String {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
     format!(
-        "local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        crate::tests::task_script(module, i)
+        crate::tests::task_script(module, i, false)
     )
 }
 
@@ -231,7 +233,7 @@ pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
     let task = format!(
-        "local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {text}\nend)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {text}\nend)\n",
         values.join(", ")
     );
     let result = std::fs::write(dir.join("server.luau"), SERVER)
@@ -281,6 +283,12 @@ fn run_in(
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
     write("server.luau", SERVER)?;
     write("data.luau", &data(&module.text))?;
+    // The game's packages, as the tests off Roblox have them.
+    for (rel, text) in &module.beside {
+        let path = dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    }
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
         let file = dir.join(format!("task{}.luau", i + 1));

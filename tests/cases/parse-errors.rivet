@@ -1,0 +1,3 @@
+let a = int.prase("1")
+let b = number.parse(5)
+let c = int.parse("1", 10)

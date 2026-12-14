@@ -1752,7 +1752,7 @@ end
 	local rows: {any} = {0, 1, 2}
 
 	for row = 1, 3 do
-		local fruit: number = rows[row] or rivet_past_end(rows, row)
+		local fruit: number = rows[row]
 
 		for i = 0, 3 do
 			local z: number = -40 + row * 24 + 0

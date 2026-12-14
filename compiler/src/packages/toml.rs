@@ -1,4 +1,5 @@
-//! TOML, as much as `rivet.toml` and `rivet.lock` use: tables, arrays of
+//! TOML, as much as `rivet.toml` and `rivet.lock` use (`parse`), and whole
+//! documents (`document`). `parse` takes: tables, arrays of
 //! tables, and keys holding a string, a true or false, a number, or a list
 //! of strings. Anything else is an error that names its line.
 
@@ -275,6 +276,493 @@ pub fn key(s: &str) -> String {
     }
 }
 
+// ---- Whole TOML documents ---------------------------------------------------
+
+/// A value of a whole TOML document, as `document` reads it: what pesde's
+/// index holds, and a package's `.toml` files.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Doc {
+    Str(String),
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    /// A date or time, as written.
+    Date(String),
+    Arr(Vec<Doc>),
+    /// Keys in the order they are written.
+    Table(Vec<(String, Doc)>),
+}
+
+impl Doc {
+    pub fn get(&self, key: &str) -> Option<&Doc> {
+        match self {
+            Doc::Table(t) => t.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    pub fn str(&self, key: &str) -> Option<&str> {
+        match self.get(key) {
+            Some(Doc::Str(s)) => Some(s),
+            _ => None,
+        }
+    }
+}
+
+/// Reads a whole TOML 1.0 document: tables and arrays of tables with dotted
+/// and quoted names, inline tables, arrays over several lines, the four
+/// kinds of string, numbers with `_`, `0x`, `0o` and `0b`, `inf` and `nan`,
+/// and dates kept as their text.
+pub fn document(text: &str) -> Result<Doc, String> {
+    let mut r = Reader {
+        s: text.as_bytes(),
+        text,
+        i: 0,
+    };
+    let mut root = Doc::Table(Vec::new());
+    // The path of the table keys go into now.
+    let mut current: Vec<String> = Vec::new();
+    // Tables made by a header, which can't be made twice.
+    let mut made: Vec<Vec<String>> = Vec::new();
+    loop {
+        r.blank_lines();
+        if r.i >= r.s.len() {
+            return Ok(root);
+        }
+        let line = r.line();
+        let at = |e: String| format!("line {line}: {e}");
+        if r.peek() == Some(b'[') {
+            r.i += 1;
+            let array = r.peek() == Some(b'[');
+            if array {
+                r.i += 1;
+            }
+            let path = r.key().map_err(at)?;
+            r.spaces();
+            let close: &[u8] = if array { b"]]" } else { b"]" };
+            if !r.s[r.i..].starts_with(close) {
+                return Err(at("a table's name with no `]`".into()));
+            }
+            r.i += close.len();
+            r.end_of_line().map_err(at)?;
+            if array {
+                let (last, parents) = path.split_last().unwrap();
+                let parent = table_at(&mut root, parents).map_err(at)?;
+                match entry(parent, last) {
+                    Some(Doc::Arr(items)) => items.push(Doc::Table(Vec::new())),
+                    Some(_) => {
+                        return Err(at(format!(
+                            "`{}` is not an array of tables",
+                            path.join(".")
+                        )));
+                    }
+                    None => push(parent, last, Doc::Arr(vec![Doc::Table(Vec::new())])),
+                }
+            } else {
+                if made.contains(&path) {
+                    return Err(at(format!("`[{}]` is there twice", path.join("."))));
+                }
+                made.push(path.clone());
+                table_at(&mut root, &path).map_err(at)?;
+            }
+            current = path;
+            continue;
+        }
+        let key = r.key().map_err(at)?;
+        r.spaces();
+        if r.peek() != Some(b'=') {
+            return Err(at("a key with no `=`".into()));
+        }
+        r.i += 1;
+        let value = r.value().map_err(at)?;
+        r.end_of_line().map_err(at)?;
+        let table = table_at(&mut root, &current).map_err(at)?;
+        let (last, parents) = key.split_last().unwrap();
+        let table = table_at_in(table, parents).map_err(at)?;
+        if entry(table, last).is_some() {
+            return Err(at(format!("`{}` is there twice", key.join("."))));
+        }
+        push(table, last, value);
+    }
+}
+
+fn entry<'a>(table: &'a mut Doc, key: &str) -> Option<&'a mut Doc> {
+    match table {
+        Doc::Table(t) => t.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v),
+        _ => None,
+    }
+}
+
+fn push(table: &mut Doc, key: &str, value: Doc) {
+    if let Doc::Table(t) = table {
+        t.push((key.to_string(), value));
+    }
+}
+
+/// The table at `path` from the document's top, made as needed; through an
+/// array of tables, its last table.
+fn table_at<'a>(root: &'a mut Doc, path: &[String]) -> Result<&'a mut Doc, String> {
+    let mut at = root;
+    for k in path {
+        if entry(at, k).is_none() {
+            push(at, k, Doc::Table(Vec::new()));
+        }
+        at = match entry(at, k).unwrap() {
+            Doc::Arr(items) => match items.last_mut() {
+                Some(t @ Doc::Table(_)) => t,
+                _ => return Err(format!("`{k}` is not a table")),
+            },
+            t @ Doc::Table(_) => t,
+            _ => return Err(format!("`{k}` is not a table")),
+        };
+    }
+    Ok(at)
+}
+
+/// The table a dotted key names inside `table`, made as needed.
+fn table_at_in<'a>(table: &'a mut Doc, path: &[String]) -> Result<&'a mut Doc, String> {
+    let mut at = table;
+    for k in path {
+        if entry(at, k).is_none() {
+            push(at, k, Doc::Table(Vec::new()));
+        }
+        at = match entry(at, k).unwrap() {
+            t @ Doc::Table(_) => t,
+            _ => return Err(format!("`{k}` is not a table")),
+        };
+    }
+    Ok(at)
+}
+
+struct Reader<'a> {
+    s: &'a [u8],
+    text: &'a str,
+    i: usize,
+}
+
+impl Reader<'_> {
+    fn peek(&self) -> Option<u8> {
+        self.s.get(self.i).copied()
+    }
+
+    fn line(&self) -> usize {
+        self.s[..self.i].iter().filter(|&&c| c == b'\n').count() + 1
+    }
+
+    fn spaces(&mut self) {
+        while matches!(self.peek(), Some(b' ' | b'\t')) {
+            self.i += 1;
+        }
+    }
+
+    fn comment(&mut self) {
+        if self.peek() == Some(b'#') {
+            while !matches!(self.peek(), None | Some(b'\n')) {
+                self.i += 1;
+            }
+        }
+    }
+
+    /// Spaces, comments and line ends.
+    fn blank_lines(&mut self) {
+        loop {
+            self.spaces();
+            self.comment();
+            match self.peek() {
+                Some(b'\n') | Some(b'\r') => self.i += 1,
+                _ => return,
+            }
+        }
+    }
+
+    fn end_of_line(&mut self) -> Result<(), String> {
+        self.spaces();
+        self.comment();
+        match self.peek() {
+            None | Some(b'\n') => Ok(()),
+            Some(b'\r') if self.s.get(self.i + 1) == Some(&b'\n') => Ok(()),
+            Some(_) => Err(format!("`{}` after a value", self.rest_of_line())),
+        }
+    }
+
+    fn rest_of_line(&self) -> String {
+        self.text[self.i..]
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    }
+
+    /// `a`, `"a b"`, `a.b.'c'`.
+    fn key(&mut self) -> Result<Vec<String>, String> {
+        let mut path = Vec::new();
+        loop {
+            self.spaces();
+            let part = match self.peek() {
+                Some(b'"') => {
+                    self.i += 1;
+                    self.basic(false)?
+                }
+                Some(b'\'') => {
+                    self.i += 1;
+                    self.literal(false)?
+                }
+                _ => {
+                    let start = self.i;
+                    while matches!(self.peek(), Some(c) if c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                    {
+                        self.i += 1;
+                    }
+                    if start == self.i {
+                        return Err(format!("`{}` is not a key", self.rest_of_line()));
+                    }
+                    self.text[start..self.i].to_string()
+                }
+            };
+            path.push(part);
+            self.spaces();
+            if self.peek() == Some(b'.') {
+                self.i += 1;
+            } else {
+                return Ok(path);
+            }
+        }
+    }
+
+    fn value(&mut self) -> Result<Doc, String> {
+        self.spaces();
+        let three = |r: &Self, q: &[u8]| r.s[r.i..].starts_with(q);
+        match self.peek() {
+            Some(b'"') if three(self, b"\"\"\"") => {
+                self.i += 3;
+                Ok(Doc::Str(self.basic(true)?))
+            }
+            Some(b'"') => {
+                self.i += 1;
+                Ok(Doc::Str(self.basic(false)?))
+            }
+            Some(b'\'') if three(self, b"'''") => {
+                self.i += 3;
+                Ok(Doc::Str(self.literal(true)?))
+            }
+            Some(b'\'') => {
+                self.i += 1;
+                Ok(Doc::Str(self.literal(false)?))
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut items = Vec::new();
+                loop {
+                    self.blank_lines();
+                    if self.peek() == Some(b']') {
+                        self.i += 1;
+                        return Ok(Doc::Arr(items));
+                    }
+                    items.push(self.value()?);
+                    self.blank_lines();
+                    match self.peek() {
+                        Some(b',') => self.i += 1,
+                        Some(b']') => {}
+                        _ => return Err("an array with no `]`".into()),
+                    }
+                }
+            }
+            Some(b'{') => {
+                self.i += 1;
+                let mut table = Doc::Table(Vec::new());
+                self.spaces();
+                if self.peek() == Some(b'}') {
+                    self.i += 1;
+                    return Ok(table);
+                }
+                loop {
+                    let key = self.key()?;
+                    self.spaces();
+                    if self.peek() != Some(b'=') {
+                        return Err("a key with no `=` in an inline table".into());
+                    }
+                    self.i += 1;
+                    let v = self.value()?;
+                    let (last, parents) = key.split_last().unwrap();
+                    let t = table_at_in(&mut table, parents)?;
+                    if entry(t, last).is_some() {
+                        return Err(format!("`{}` is there twice", key.join(".")));
+                    }
+                    push(t, last, v);
+                    self.spaces();
+                    match self.peek() {
+                        Some(b',') => self.i += 1,
+                        Some(b'}') => {
+                            self.i += 1;
+                            return Ok(table);
+                        }
+                        _ => return Err("an inline table with no `}`".into()),
+                    }
+                }
+            }
+            _ => {
+                let start = self.i;
+                while matches!(self.peek(), Some(c) if !matches!(c, b',' | b']' | b'}' | b'#' | b'\n' | b'\r'))
+                {
+                    self.i += 1;
+                }
+                // A date and time may have one space inside.
+                let word = self.text[start..self.i].trim_end();
+                self.i = start + word.len();
+                scalar(word)
+            }
+        }
+    }
+
+    /// A `"` string's text after its opening quote or quotes.
+    fn basic(&mut self, multi: bool) -> Result<String, String> {
+        let mut out = String::new();
+        if multi {
+            self.first_newline();
+        }
+        loop {
+            let rest = &self.text[self.i..];
+            let c = rest.chars().next().ok_or("a string with no end")?;
+            if multi && rest.starts_with("\"\"\"") {
+                // Up to two quotes may end the text before the closing three.
+                let mut n = 3;
+                while n < 5 && rest[n..].starts_with('"') {
+                    n += 1;
+                }
+                out.push_str(&rest[3..n]);
+                self.i += n;
+                return Ok(out);
+            }
+            if !multi && c == '"' {
+                self.i += 1;
+                return Ok(out);
+            }
+            if !multi && c == '\n' {
+                return Err("a string with no end".into());
+            }
+            self.i += c.len_utf8();
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            let e = self.text[self.i..]
+                .chars()
+                .next()
+                .ok_or("a string with no end")?;
+            self.i += e.len_utf8();
+            match e {
+                '"' => out.push('"'),
+                '\\' => out.push('\\'),
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                'r' => out.push('\r'),
+                'b' => out.push('\u{8}'),
+                'f' => out.push('\u{c}'),
+                'e' => out.push('\u{1b}'),
+                'u' | 'U' => {
+                    let n = if e == 'u' { 4 } else { 8 };
+                    let hex = self
+                        .text
+                        .get(self.i..self.i + n)
+                        .ok_or("a short `\\u` escape")?;
+                    self.i += n;
+                    let c = u32::from_str_radix(hex, 16)
+                        .ok()
+                        .and_then(char::from_u32)
+                        .ok_or("a `\\u` escape that is not a character")?;
+                    out.push(c);
+                }
+                ' ' | '\t' | '\n' | '\r' if multi => {
+                    // A `\` at a line's end joins it to the next.
+                    while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+                        self.i += 1;
+                    }
+                }
+                _ => return Err(format!("`\\{e}`, an escape TOML doesn't have")),
+            }
+        }
+    }
+
+    /// A `'` string's text after its opening quote or quotes.
+    fn literal(&mut self, multi: bool) -> Result<String, String> {
+        if multi {
+            self.first_newline();
+        }
+        let rest = &self.text[self.i..];
+        let (text, n) = if multi {
+            let end = rest.find("'''").ok_or("a string with no end")?;
+            let mut n = end + 3;
+            let mut text = rest[..end].to_string();
+            while n < end + 5 && rest[n..].starts_with('\'') {
+                text.push('\'');
+                n += 1;
+            }
+            (text, n)
+        } else {
+            let end = rest.find('\'').ok_or("a string with no end")?;
+            if rest[..end].contains('\n') {
+                return Err("a string with no end".into());
+            }
+            (rest[..end].to_string(), end + 1)
+        };
+        self.i += n;
+        Ok(text)
+    }
+
+    /// A line end right after a multi-line string's opening quotes is not
+    /// part of its text.
+    fn first_newline(&mut self) {
+        if self.peek() == Some(b'\n') {
+            self.i += 1;
+        } else if self.s[self.i..].starts_with(b"\r\n") {
+            self.i += 2;
+        }
+    }
+}
+
+/// A number, a true or false, or a date, as written.
+fn scalar(word: &str) -> Result<Doc, String> {
+    match word {
+        "true" => return Ok(Doc::Bool(true)),
+        "false" => return Ok(Doc::Bool(false)),
+        "inf" | "+inf" => return Ok(Doc::Float(f64::INFINITY)),
+        "-inf" => return Ok(Doc::Float(f64::NEG_INFINITY)),
+        "nan" | "+nan" | "-nan" => return Ok(Doc::Float(f64::NAN)),
+        "" => return Err("a value is missing".into()),
+        _ => {}
+    }
+    let plain = word.replace('_', "");
+    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+        if let Some(digits) = plain.strip_prefix(prefix) {
+            return i64::from_str_radix(digits, radix)
+                .map(Doc::Int)
+                .map_err(|_| format!("`{word}` is not a number"));
+        }
+    }
+    if let Ok(n) = plain.parse::<i64>() {
+        return Ok(Doc::Int(n));
+    }
+    let digits = plain.trim_start_matches(['+', '-']);
+    let is_date = word.len() >= 8 && word.as_bytes().get(2) == Some(&b':')
+        || word.as_bytes().get(4) == Some(&b'-');
+    if !is_date
+        && digits.starts_with(|c: char| c.is_ascii_digit())
+        && let Ok(f) = plain.parse::<f64>()
+    {
+        return Ok(Doc::Float(f));
+    }
+    // `1979-05-27`, `07:32:00`, `1979-05-27T07:32:00Z`.
+    if is_date
+        && word.chars().all(|c| {
+            c.is_ascii_digit() || matches!(c, '-' | ':' | 'T' | 't' | 'Z' | 'z' | '.' | '+' | ' ')
+        })
+    {
+        return Ok(Doc::Date(word.to_string()));
+    }
+    Err(format!("`{word}` is a value TOML doesn't have"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,5 +785,34 @@ mod tests {
         assert_eq!(t[2].get("ok"), Some(&Val::Bool(true)));
         assert!(parse("[a]\n[a]\n").is_err());
         assert!(parse("x = {a = 1}\n").is_err());
+    }
+
+    #[test]
+    fn reads_whole_documents() {
+        let d = document(
+            "title = \"x\" # c\n[\"0.1.0 roblox\"]\npublished_at = 1979-05-27T07:32:00Z\n[\"0.1.0 roblox\".target]\nenvironment = \"roblox\"\nlib = 'src/init.luau'\n[\"0.1.0 roblox\".dependencies]\nfmt = [{ name = \"a/b\", version = \"^1.0.0\", target = \"roblox\" }, \"standard\"]\nw = [\n  { wally = \"wally#s/t\" },\n  \"dev\",\n]\n[[list]]\nn = 0x1f\n[[list]]\nn = 1_000.5\nsite.\"x y\" = \"\"\"\nline\\\n   joined\"\"\"\nlit = '''\nraw \\n'''\n",
+        )
+        .unwrap();
+        assert_eq!(d.str("title"), Some("x"));
+        let v = d.get("0.1.0 roblox").unwrap();
+        assert_eq!(
+            v.get("published_at"),
+            Some(&Doc::Date("1979-05-27T07:32:00Z".into()))
+        );
+        assert_eq!(v.get("target").unwrap().str("lib"), Some("src/init.luau"));
+        let fmt = v.get("dependencies").unwrap().get("fmt").unwrap();
+        let Doc::Arr(parts) = fmt else { panic!() };
+        assert_eq!(parts[0].str("version"), Some("^1.0.0"));
+        assert_eq!(parts[1], Doc::Str("standard".into()));
+        let Some(Doc::Arr(list)) = d.get("list") else {
+            panic!()
+        };
+        assert_eq!(list[0].get("n"), Some(&Doc::Int(31)));
+        assert_eq!(list[1].get("n"), Some(&Doc::Float(1000.5)));
+        assert_eq!(list[1].get("site").unwrap().str("x y"), Some("linejoined"));
+        assert_eq!(list[1].str("lit"), Some("raw \\n"));
+        assert!(document("a = 1\na = 2\n").is_err());
+        assert!(document("[a]\n[a]\n").is_err());
+        assert!(document("a = \"open\n").is_err());
     }
 }

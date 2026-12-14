@@ -1,4 +1,4 @@
-# Finds the bug-fix commits in each cloned repository and sorts them by the 40 pains (pains.py).
+# Finds the bug-fix commits in each cloned repository and sorts them by the pains (pains.py).
 #
 # A bug-fix commit is a commit (not a merge, not a bot's) whose first line says it fixes something (pains.FIX), and
 # that changes code or a tool's config; fixes to docs alone are left out. A commit found in several repositories
@@ -179,6 +179,7 @@ def main(root, out_path):
     seen_sha = set()
     samples = defaultdict(list); seen = defaultdict(int)
     result = {}
+    unmatched = []   # the fixes no pain finds: where new pains are looked for (new-pains.md)
     for d in sorted(os.listdir(root)):
         repo = os.path.join(root, d)
         if not os.path.isdir(os.path.join(repo, '.git')): continue
@@ -265,7 +266,11 @@ def main(root, out_path):
                 if lune and d not in PAINS[31]['not_repos']: ev[31].append('changes ' + ', '.join(lune[:3]))
             pains_diff = {n for n, e in ev.items() if e}
             allp = pains_msg | pains_diff
-            if not allp: unclassified += 1
+            if not allp:
+                unclassified += 1
+                unmatched.append(dict(repo=d, sha=f['sha'][:10], date=f['date'], msg=f['msg'][:600],
+                                      files=[p for p in f['files'] if not p.endswith(('.md', '.lock'))][:8],
+                                      added=f['added_code']))
             for n in allp:
                 c = per[n]
                 c['any'] += 1
@@ -287,6 +292,7 @@ def main(root, out_path):
     json.dump(result, open(out_path, 'w'), indent=0)
     json.dump({k: dict(total=seen[k], sample=v) for k, v in sorted(samples.items())},
               open(os.path.join(os.path.dirname(out_path), 'fix-samples.json'), 'w'), indent=1)
+    json.dump(unmatched, open(os.path.join(os.path.dirname(out_path), 'unmatched-fixes.json'), 'w'), indent=0)
 
 
 if __name__ == '__main__':
