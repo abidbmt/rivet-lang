@@ -1039,3 +1039,13 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   client fn result_list(side: Side) -> Frame { Frame { for row in rows_of(results.rows, side) { ... } } }
   why:     found by the whole game's check: a `for` in a function's block follows what it reads, and a parameter is read once, when the function is called. Following a value passed in would mean following every caller's value, which the screen check doesn't do yet. Written down here so a later game decides it with code; the game reads the `client var` inside the function.
   undo:    nothing to undo: no form changed
+
+2026-12-14  Every module starts with --!nocheck and --!nolint
+  before:  --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  after:   --!nocheck
+           --!nolint
+           --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  why:     Studio checks every script with no `--!` line in nonstrict mode with the new solver (live for everyone since 2025-11-20, platform/sweep/luau-language.md), and lints it. On Rivet's output `luau-analyze` 0.750 gave one false type error (tests/cases/results.luau, `string.len(text)` after `if text == "" then return ... end`) and 73 lint warnings, all about Luau the owner never wrote. Rivet's checker has already checked the program; Studio's red lines on its output only mislead. Writing Luau types that pass instead would also feed native code, but is a larger job for later, with a speed number. `--!optimize 2` still applies when third. `tests/cases.rs` runs `luau-analyze` over every Luau written, at every level, and it must print nothing.
+  undo:    easy: luau.rs, two lines
