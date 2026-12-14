@@ -48,10 +48,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
-    if diags.is_empty() {
-        diags = crate::tests::reach(&program, &file).1;
-    }
+    let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
     Analysis {
         file,
         program,

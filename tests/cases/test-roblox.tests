@@ -1,0 +1,6 @@
+ok    prices
+skip  paints the sign
+      runs on Roblox, with `rivet test --roblox`: it reaches a new `Part` at test-roblox.rivet:1, by way of `paint` and `sign`
+skip  a buyer pays once a second, and keeps what is left
+      runs on Roblox, with `rivet test --roblox`: it reaches a test player, `join` at test-roblox.rivet:41
+3 tests: 1 passed, 0 failed, 2 on Roblox not run

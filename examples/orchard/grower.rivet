@@ -1,0 +1,31 @@
+use rules.{Fruit}
+
+-- What a player keeps between visits.
+pub saved struct Grower {
+    coins: int = 0
+    basket: [Fruit: int] = [:]
+    picked: int = 0
+    pies: int = 0
+    trades: int = 0
+}
+
+pub client var note = ""
+client var notes = 0
+
+pub client remote fn tell(text: string) {
+    note = text
+    notes += 1
+    let this_note = notes
+    after(4) {
+        if notes == this_note {
+            note = ""
+        }
+    }
+}
+
+on Grower.loaded |player, grower| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Coins", Value: grower.coins)
+        IntValue(Name: "Pies", Value: grower.pies)
+    }
+}

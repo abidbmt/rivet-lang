@@ -87,6 +87,9 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         }
         // `await rock.target` waits for the Instance to be on this side.
         TExprKind::AttrWait(..) => true,
+        // A test player's join waits for their saves to load, a leave for
+        // them to be written.
+        TExprKind::Play(Play::Join | Play::Leave, _) => true,
         _ => false,
     }
 }
@@ -293,6 +296,8 @@ impl Check<'_> {
             },
             TExprKind::Method(_, name, _) => format!("`{name}`"),
             TExprKind::Static(path, _) => format!("`{path}`"),
+            TExprKind::Play(Play::Join, _) => "`join`".into(),
+            TExprKind::Play(Play::Leave, _) => "`leave`".into(),
             _ => "this call".into(),
         }
     }

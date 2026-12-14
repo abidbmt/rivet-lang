@@ -2115,6 +2115,7 @@ impl<'a> Checker<'a> {
             | TExprKind::SetAttr(..)
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
+            | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_), _)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Error => true,
@@ -4638,6 +4639,13 @@ impl<'a> Checker<'a> {
                     let ty = self.p.types.optional(me);
                     return self.p.add(TExprKind::SavedOf(sid, p), ty, span);
                 }
+                Some(Binding::Fn(f))
+                    if self.p.fns[f as usize].remote == Remote::Client
+                        && method.text == "last"
+                        && self.in_test =>
+                {
+                    return self.last_sent(f, args, span);
+                }
                 Some(Binding::Fn(f)) if self.p.fns[f as usize].remote == Remote::Client => {
                     if method.text != "all" {
                         self.error(
@@ -4662,6 +4670,25 @@ impl<'a> Checker<'a> {
                 if self.lookup(name).is_none() && (name == "Ok" || name == "Err") =>
             {
                 return self.result_case(name == "Ok", args, hint, span);
+            }
+            ExprKind::Name(name)
+                if self.lookup(name).is_none()
+                    && self.in_test
+                    && (name == "join" || name == "leave") =>
+            {
+                return self.play(name == "join", args, span);
+            }
+            ExprKind::Name(name)
+                if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
+            {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                self.diags.push(
+                    Diagnostic::new(span, format!("`{name}` plays a test player, in a `test`"))
+                        .help("a test that plays players runs on real Roblox, with `rivet test --roblox`"),
+                );
+                return self.err_expr(span);
             }
             ExprKind::Name(name) if self.lookup(name).is_none() => {
                 if let Some(b) = Builtin::ALL.into_iter().find(|b| b.name() == name) {
@@ -4977,6 +5004,31 @@ impl<'a> Checker<'a> {
     /// first.
     fn remote_call(&mut self, f: FnId, callee: ExprId, args: &[Arg], span: Span) -> TExprId {
         let func = &self.p.fns[f as usize];
+        // In a test, a server remote is called as a player's client calls
+        // it: the player first, as the server declares it.
+        if self.in_test && func.remote == Remote::Server {
+            if func.product.is_some() {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                self.error(
+                    span,
+                    "a test can't buy a developer product yet: call the function it runs instead",
+                );
+                return self.err_expr(span);
+            }
+            let params: Vec<TypeId> = func
+                .params
+                .iter()
+                .map(|&l| self.p.locals[l as usize].ty)
+                .collect();
+            if params.is_empty() {
+                self.error(span, "a test calls a server remote as a player, and this one takes none");
+                return self.err_expr(span);
+            }
+            let values = self.args_to(&params, args, span);
+            return self.p.add(TExprKind::Play(Play::Call(f), values), UNIT, span);
+        }
         let mut params: Vec<TypeId> = func
             .params
             .iter()
@@ -5002,6 +5054,84 @@ impl<'a> Checker<'a> {
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
         let values = self.args_to(&params, args, span);
         self.p.add(TExprKind::Call(fe, values), UNIT, span)
+    }
+
+    /// `join("Ana")`, `join("Ana", at: spot)` and `leave(ana)` in a test:
+    /// a test player joins the server or leaves it, which the test plays on
+    /// Roblox.
+    fn play(&mut self, join: bool, args: &[Arg], span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let mut values = Vec::new();
+        let mut bad = false;
+        for (i, a) in args.iter().enumerate() {
+            let name = a.name.as_ref().map(|n| n.text.as_str());
+            let want = match (join, i, name) {
+                (true, 0, None) => Some(STRING),
+                (true, 1, Some("at")) => {
+                    let d = api().datatype_index["Vector3"];
+                    Some(self.p.types.add(Ty::Data(d as u32)))
+                }
+                (false, 0, None) => Some(player),
+                _ => None,
+            };
+            match want {
+                Some(t) => values.push(self.expr_to(a.value, t)),
+                None => {
+                    self.expr(a.value, None);
+                    bad = true;
+                }
+            }
+        }
+        if bad || values.is_empty() {
+            let msg = if join {
+                "`join` takes the player's name, and where their body stands if they have one: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`"
+            } else {
+                "`leave` takes the player who leaves: `leave(ana)`"
+            };
+            self.error(span, msg);
+            return self.err_expr(span);
+        }
+        let (what, ty) = if join {
+            (Play::Join, player)
+        } else {
+            (Play::Leave, UNIT)
+        };
+        self.p.add(TExprKind::Play(what, values), ty, span)
+    }
+
+    /// `tell.last(ana)` in a test: the value the client remote last sent
+    /// that player, or every player, or `nil`.
+    fn last_sent(&mut self, f: FnId, args: &[Arg], span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let params: Vec<TypeId> = self.p.fns[f as usize]
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        let name = self.p.fns[f as usize].name.clone();
+        if args.len() != 1 || args[0].name.is_some() {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, format!("`{name}.last` takes one value, the player"));
+            return self.err_expr(span);
+        }
+        let p = self.expr_to(args[0].value, player);
+        if params.len() != 1 {
+            self.error(
+                span,
+                format!("`{name}.last` reads a client remote that sends one value, and `{name}` sends {}", params.len()),
+            );
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.optional(params[0]);
+        self.p.add(TExprKind::Play(Play::Last(f), vec![p]), ty, span)
     }
 
     fn builtin(&mut self, b: Builtin, args: &[Arg], span: Span) -> TExprId {

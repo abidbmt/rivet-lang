@@ -83,20 +83,83 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     Ok(Sides { server, client })
 }
 
-/// The typed program, with its tests checked to run off Roblox.
+/// The typed program.
 fn checked(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let program = check::check(&tree, &file.parts)?;
-    let (_, diags) = tests::reach(&program, file);
-    if diags.is_empty() {
-        Ok(program)
-    } else {
-        Err(diags)
+    check::check(&tree, &file.parts)
+}
+
+/// Every test of a program, and the modules that run them: the tests off
+/// Roblox and what they reach, and the game with its tests on Roblox.
+pub struct TestPlan {
+    pub program: typed::Program,
+    pub reach: tests::Reach,
+    /// The tests that run off Roblox; `None` when none does.
+    pub off: Option<luau::Luau>,
+    /// The game with its tests on Roblox, with their names in order; `None`
+    /// when none runs there.
+    pub roblox: Option<(luau::Luau, Vec<String>)>,
+}
+
+/// The program's tests, ready to run; `None` when it has none.
+pub fn plan_tests(
+    file: &SourceFile,
+    level: Level,
+    coverage: bool,
+) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
+    let program = checked(file)?;
+    if !program.fns.iter().any(|f| f.test.is_some()) {
+        return Ok(None);
     }
+    let program = optimize::optimize(program, level);
+    let storage = match level {
+        Level::O0 => storage::Storage::default(),
+        Level::O1 => storage::storage(&program),
+    };
+    let mut reach = tests::reach(&program, file);
+    if coverage {
+        tests::testable(&program, &mut reach);
+    }
+    let all = program.fns.iter().filter(|f| f.test.is_some()).count();
+    let off = (all > reach.roblox.len()).then(|| {
+        let header = format!(
+            "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
+            file.name,
+            level.name()
+        );
+        luau::write_tests(&program, &storage, file, &header, &reach)
+    });
+    let roblox = (!reach.roblox.is_empty()).then(|| {
+        let header = format!(
+            "-- Written by Rivet from {} and its tests on Roblox at {}. Edit the Rivet file, not this one.",
+            file.name,
+            level.name()
+        );
+        let mut on = reach.clone();
+        on.on_roblox = true;
+        let names = program
+            .fns
+            .iter()
+            .enumerate()
+            .filter(|(f, _)| on.roblox.iter().any(|(g, _)| *g as usize == *f))
+            .filter_map(|(_, d)| d.test.clone())
+            .collect();
+        (
+            luau::write_roblox_tests(&program, &storage, file, &header, &on),
+            names,
+        )
+    });
+    Ok(Some(TestPlan {
+        program,
+        reach,
+        off,
+        roblox,
+    }))
 }
 
 /// The module `rivet test` runs on Luau's own runtime: the program's tests
-/// and what they reach. `None` when the program has no tests.
+/// and what they reach. `None` when the program has no tests that run off
+/// Roblox.
 pub fn compile_tests(
     file: &SourceFile,
     level: Level,
@@ -111,25 +174,5 @@ pub fn compile_tests_with(
     level: Level,
     coverage: bool,
 ) -> Result<Option<luau::Luau>, Vec<Diagnostic>> {
-    let program = checked(file)?;
-    if !program.fns.iter().any(|f| f.test.is_some()) {
-        return Ok(None);
-    }
-    let program = optimize::optimize(program, level);
-    let storage = match level {
-        Level::O0 => storage::Storage::default(),
-        Level::O1 => storage::storage(&program),
-    };
-    let (mut reach, _) = tests::reach(&program, file);
-    if coverage {
-        tests::testable(&program, &mut reach);
-    }
-    let header = format!(
-        "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
-        file.name,
-        level.name()
-    );
-    Ok(Some(luau::write_tests(
-        &program, &storage, file, &header, &reach,
-    )))
+    Ok(plan_tests(file, level, coverage)?.and_then(|p| p.off))
 }

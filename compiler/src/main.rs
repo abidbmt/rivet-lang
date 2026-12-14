@@ -27,9 +27,11 @@ usage:
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1] [--coverage]
+  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
                                     run the program's tests off Roblox, each on its own;
-                                    with --coverage, list the lines no test ran
+                                    with --coverage, list the lines no test ran; with
+                                    --roblox, also the tests that reach Roblox, each on a
+                                    real server of the test place through Open Cloud
   rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
                                     where the time went, by Rivet's names and lines: of a
                                     Script Profiler export (.json) from Studio, or of a
@@ -79,9 +81,12 @@ fn main() -> ExitCode {
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
-        ["test", path] => return test(Path::new(path), level, false),
+        ["test", path] => return test(Path::new(path), level, false, false),
         ["test", path, "--coverage"] | ["test", "--coverage", path] => {
-            return test(Path::new(path), level, true);
+            return test(Path::new(path), level, true, false);
+        }
+        ["test", path, "--roblox"] | ["test", "--roblox", path] => {
+            return test(Path::new(path), level, false, true);
         }
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
@@ -374,16 +379,17 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     }
 }
 
-/// Compiles a program's tests and runs each off Roblox, printing how each
-/// went. Fails when one fails, or when there are none.
-fn test(path: &Path, level: Level, coverage: bool) -> ExitCode {
+/// Compiles a program's tests and runs each off Roblox, and with `roblox`
+/// those that reach Roblox on it, printing how each went. Fails when one
+/// fails, or when there are none.
+fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::load(path)
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let module = rivet::compile_tests_with(&f, level, coverage)
+        let plan = rivet::plan_tests(&f, level, coverage)
             .map_err(|d| rivet::diag::render_all(&d, &f))?
             .ok_or_else(|| {
                 format!(
@@ -391,9 +397,31 @@ fn test(path: &Path, level: Level, coverage: bool) -> ExitCode {
                     path.display()
                 )
             })?;
-        let (outcomes, lines) = rivet::tests::run_counting(&module, &luau_binary(), coverage)?;
+        let (off, lines) = match &plan.off {
+            Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
+            None => (Vec::new(), None),
+        };
+        let on = match (&plan.roblox, roblox) {
+            (Some((module, names)), true) => {
+                let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
+                let place = rivet::tests::test_place(dir)
+                    .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
+                if let Ok(dir) = std::env::var("RIVET_TASK_DUMP") {
+                    for i in 0..names.len() {
+                        let _ = std::fs::write(
+                            Path::new(&dir).join(format!("task{}.luau", i + 1)),
+                            rivet::tests::task_script(module, i),
+                        );
+                    }
+                }
+                Some(rivet::tests::run_on_roblox(module, names, place)?)
+            }
+            (None, true) => Some(Vec::new()),
+            _ => None,
+        };
+        let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
         print!("{}", rivet::tests::report(&outcomes));
-        if let Some(lines) = lines {
+        if let (Some(lines), Some(module)) = (lines, &plan.off) {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
         }
         Ok(outcomes.iter().all(|o| o.passed))
