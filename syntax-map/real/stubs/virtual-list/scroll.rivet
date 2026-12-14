@@ -1,0 +1,12 @@
+use theme.{Theme}
+
+pub fn scroll_area(
+    theme: Theme,
+    size: UDim2,
+    layout_order: int,
+    canvas_size: UDim2,
+    scroll_offset: Vector2?,
+    on_scroll: fn(number) -> (),
+) -> ScrollingFrame {
+    ScrollingFrame(Size: size, LayoutOrder: layout_order, CanvasSize: canvas_size, BackgroundColor3: theme.background)
+}

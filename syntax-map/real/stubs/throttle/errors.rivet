@@ -1,0 +1,7 @@
+pub struct StoreError {
+    message: string
+
+    fn roblox(message: string) -> StoreError {
+        StoreError(message: message)
+    }
+}

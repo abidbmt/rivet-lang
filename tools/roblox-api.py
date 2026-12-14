@@ -77,6 +77,92 @@ OVERRIDES = {
     ("Object", "GetPropertyChangedSignal"): [
         "GetPropertyChangedSignal(property: string) -> event()",
     ],
+    # Data stores. A key's value is whatever was saved, `any`; its info is a
+    # DataStoreKeyInfo, nil for a key that isn't there and always nil in an
+    # OrderedDataStore: "Ordered data stores don't support versioning and
+    # metadata, so DataStoreKeyInfo is always nil for keys in an
+    # OrderedDataStore" (cloud-services/data-stores/index.md, "Metadata").
+    #
+    # "This function returns the latest value of the provided key and a
+    # DataStoreKeyInfo instance. If the key does not exist or if the latest
+    # version has been marked as deleted, both return values will be nil."
+    ("GlobalDataStore", "GetAsync"): [
+        "GetAsync(key: string, options: DataStoreGetOptions = default) -> (any, DataStoreKeyInfo?)",
+    ],
+    # "The callback function accepts two arguments: Current value of the key
+    # prior to the update. DataStoreKeyInfo instance that contains the latest
+    # version information"; "In turn, the callback function returns up to
+    # three values: The new value to set for the key. An array of UserIds to
+    # associate with the key. DataStoreKeyInfo:GetUserIds() should be
+    # returned unless the existing IDs are being changed; otherwise all
+    # existing IDs will be cleared. A Luau table containing metadata ...
+    # DataStoreKeyInfo:GetMetadata() should be returned unless the existing
+    # metadata is being changed; otherwise all existing metadata will be
+    # cleared. If the callback returns nil instead, the current server will
+    # stop attempting to update the key." Rivet asks for all three, as the
+    # guide says: "you must always update metadata definitions with a value,
+    # even when there are no changes to the current value. If you don't, you
+    # lose the current value" (index.md, "Metadata"). It returns "The updated
+    # value of the entry in the data store with the given key and a
+    # DataStoreKeyInfo instance".
+    ("GlobalDataStore", "UpdateAsync"): [
+        "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?)"
+        " -> (any, DataStoreKeyInfo?)",
+    ],
+    # "The value of the data store prior to deletion and a DataStoreKeyInfo
+    # instance"; "If the previous values were already deleted ... the
+    # function will return nil, nil for value and DataStoreKeyInfo
+    # respectively."
+    ("GlobalDataStore", "RemoveAsync"): [
+        "RemoveAsync(key: string) -> (any, DataStoreKeyInfo?)",
+    ],
+    # "Increments the value of a key by the provided amount (both must be
+    # integers)", returning "The updated value of the entry"; "GetAsync(),
+    # IncrementAsync(), and RemoveAsync() return a second value in the
+    # DataStoreKeyInfo object" (index.md, "Metadata"). userIds: "A table of
+    # UserIds" (the same, for SetAsync).
+    ("GlobalDataStore", "IncrementAsync"): [
+        "IncrementAsync(key: string, delta: int = default, userIds: [int] = default,"
+        " options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?)",
+    ],
+    # Returns "The version identifier of the newly created version";
+    # OrderedDataStores "do not support versioning", and give none.
+    ("GlobalDataStore", "SetAsync"): [
+        "SetAsync(key: string, value: any, userIds: [int] = default,"
+        " options: DataStoreSetOptions = default) -> string?",
+    ],
+    # "The value of the key at the specified version and a DataStoreKeyInfo
+    # instance"; "nil if no available version was current at the requested
+    # time".
+    ("DataStore", "GetVersionAsync"): [
+        "GetVersionAsync(key: string, version: string) -> (any, DataStoreKeyInfo?)",
+    ],
+    ("DataStore", "GetVersionAtTimeAsync"): [
+        "GetVersionAtTimeAsync(key: string, timestamp: int) -> (any, DataStoreKeyInfo?)",
+    ],
+    # "An array of UserIds associated with the object"; a UserId is an int
+    # (Player.UserId).
+    ("DataStoreKeyInfo", "GetUserIds"): [
+        "GetUserIds() -> [int]",
+    ],
+    # Metadata is a "Dictionary": "Metadata should be in key-value pair form",
+    # with a "Key name" of at most 50 characters (error-codes-and-limits.md,
+    # "Metadata limits").
+    ("DataStoreKeyInfo", "GetMetadata"): [
+        "GetMetadata() -> [string: any]",
+    ],
+    ("DataStoreSetOptions", "GetMetadata"): [
+        "GetMetadata() -> [string: any]",
+    ],
+    ("DataStoreSetOptions", "SetMetadata"): [
+        "SetMetadata(attributes: [string: any]) -> ()",
+    ],
+    ("DataStoreIncrementOptions", "GetMetadata"): [
+        "GetMetadata() -> [string: any]",
+    ],
+    ("DataStoreIncrementOptions", "SetMetadata"): [
+        "SetMetadata(attributes: [string: any]) -> ()",
+    ],
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything

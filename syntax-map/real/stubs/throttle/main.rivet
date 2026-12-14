@@ -1,0 +1,6 @@
+use throttle.{Throttle}
+
+let throttle: Throttle[int] = Throttle()
+on RunService.PostSimulation {
+    throttle.step()
+}

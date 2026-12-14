@@ -530,6 +530,20 @@ fn matching(text: &str, open: usize) -> Option<usize> {
     None
 }
 
+/// `K: V` split at its first colon not inside brackets.
+fn split_colon(text: &str) -> Option<(&str, &str)> {
+    let mut depth = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth -= 1,
+            ':' if depth == 0 => return Some((&text[..i], &text[i + 1..])),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Splits at the commas not inside brackets.
 fn split_top(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -553,10 +567,28 @@ fn split_top(text: &str) -> Vec<&str> {
 
 fn ty_of(text: &str) -> Result<ApiType, String> {
     let text = text.trim();
+    // `fn(A, B) -> R`: a function Roblox calls, as `UpdateAsync` takes. What
+    // follows `->` is the type it gives back, `?` and all; an optional
+    // function is written `(fn(A) -> R)?`.
+    if let Some(open) = text.strip_prefix("fn").filter(|t| t.starts_with('(')) {
+        let close = matching(open, 0).ok_or("no `)`")?;
+        let ret = open[close + 1..].strip_prefix(" -> ").ok_or("no `->`")?;
+        return Ok(ApiType::Fn(
+            split_top(&open[1..close])
+                .into_iter()
+                .map(ty_of)
+                .collect::<Result<_, _>>()?,
+            Box::new(ty_of(ret)?),
+        ));
+    }
     if let Some(inner) = text.strip_suffix('?') {
         return Ok(ApiType::Optional(Box::new(ty_of(inner)?)));
     }
     if let Some(inner) = text.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+        // `[K: V]`, a map, where the colon is not inside a bracket.
+        if let Some((k, v)) = split_colon(inner) {
+            return Ok(ApiType::Map(Box::new(ty_of(k)?), Box::new(ty_of(v)?)));
+        }
         return Ok(ApiType::List(Box::new(ty_of(inner)?)));
     }
     if text == "()" {
@@ -575,11 +607,13 @@ fn ty_of(text: &str) -> Result<ApiType, String> {
         ));
     }
     if let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
+        let parts = split_top(inner);
+        // `(fn(A) -> R)?`: brackets around one type only group it.
+        if let [one] = parts[..] {
+            return ty_of(one);
+        }
         return Ok(ApiType::Tuple(
-            split_top(inner)
-                .into_iter()
-                .map(ty_of)
-                .collect::<Result<_, _>>()?,
+            parts.into_iter().map(ty_of).collect::<Result<_, _>>()?,
         ));
     }
     Ok(match text {

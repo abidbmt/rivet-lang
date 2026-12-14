@@ -1972,6 +1972,35 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Left out: a wait cancelled by `until` keeps its two connections until `x` is destroyed; a child renamed into place is not seen until something else is added.
   undo:    easy: check.rs (AsOpt over await, Await over Child), runtime.rs WAIT_KIDS
 
+2026-12-14  Data store calls typed as Roblox's docs say: the key's value and its `DataStoreKeyInfo?`, and `UpdateAsync`'s function
+  before:  let call = catch await request.store.UpdateAsync(request.key, |value, info| { ... })
+               -- error: `value` needs a type here: `|value: int| ...`
+           Ok((value, info)) => request.done(.Done(value, info))   -- error: this is any, and `(a, b)` takes a tuple apart
+  after:   let (coins, info) = await store.UpdateAsync(key, |old, info| {   -- old: any, info: DataStoreKeyInfo?
+               let had: int = old ?? 0
+               (had + 10, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])   -- or nil, to leave the key
+           })                                                   -- coins: any, info: DataStoreKeyInfo?
+           -- Luau: local function _1(old, info) ... return had + 10, ..., ... end
+           --       local coins, info = store:UpdateAsync(key, _1)
+           had + 10                                 -- error: expected (any, [int], [string: any])?, and this is int
+           (old, ["x"], [:])                        -- error: expected int, and this is string
+           info.GetUserIds()                        -- error: this may be nil (DataStoreKeyInfo?)
+  why:     the brief "Data store calls typed as their docs say" (pain 1): throttle.rivet, Lapis's queue, stopped here, and now builds beside its stubs, kept by compiler/tests/real.rs. Each type comes from the docs' sentence, written beside it in tools/roblox-api.py (creator-docs f1ece7cb, the build api.txt is of), and was checked on real Roblox 0.750 on 2026-12-14 (tests/cases/roblox-data-stores.rivet, at -O0 and -O1): GetAsync, UpdateAsync, RemoveAsync, IncrementAsync, GetVersionAsync and GetVersionAtTimeAsync give the value and a DataStoreKeyInfo, nothing for a missing key, and no info in an OrderedDataStore; SetAsync gives the version, a string, and nothing in an OrderedDataStore; GetUserIds gives ints, GetMetadata a map of strings to values. UpdateAsync's function is given `(any, DataStoreKeyInfo?)`: a new key's info is nil, so the guide's own sample, `keyInfo:GetUserIds()`, stops there. The docs say it gives back "up to three values"; Rivet asks for all three or `nil`, since one value alone cleared the key's user ids and metadata on Roblox, as the docs warn ("you must always update metadata definitions with a value ... If you don't, you lose the current value", data-stores/index.md) and geode's code says it saw live. Of 17 saving libraries in the collection, ProfileStore, ProfileService, Lapis, geode and spaceship give three, dataforge two, skilift, DocumentService, Scribe, KeepBlox and Mailroom one, and the rest hand Roblox the game's own function; `[], [:]` is what one value meant for those, and an OrderedDataStore took them (checked). Kept `any`: the value, which is whatever was saved, so `let had: int = old ?? 0` reads it unchecked until `as?` works on plain types (planned). A map Roblox takes holds `any`, which Rivet code can't write, so a map literal there checks that no value given may be nil; throttle's `Decision` no longer carries metadata and gives the key's own, as every Lapis caller does. Memory stores' `UpdateAsync` stays `any`.
+  undo:    easy: tools/roblox-api.py OVERRIDES; roblox.rs ty_of (`fn(...) -> R`, `[K: V]`); check.rs map literal of `any` values
+
+2026-12-14  A function that gives an optional tuple gives Luau's several values, or one `nil`
+  before:  fn seat(row: int) -> (int, string)? { ... }   -- Luau: return {row, label}, a table, or nil
+           store.UpdateAsync(key, |old, info| ...)       -- its tuple would be one table, saved as the key's value
+  after:   fn seat(row: int) -> (int, string)? {
+               if row < 1 {
+                   return nil                            -- Luau: return nil
+               }
+               (row, "row {row}")                        -- Luau: return row, `row {row}`
+           }
+           let (at, label) = seat(3) ?? (0, "none")      -- Luau: local _1 = rivet_tuple(2, seat(3)) or {0, "none"}
+  why:     UpdateAsync's function gives Roblox three values or nil, as Lapis writes `return transformed, userIds, metadata` and `return nil`; a table there would be saved as the key's value, with no error. A tuple a function gives was already Luau's several values; now an optional one is too, everywhere, so one rule holds and a function value can go to Roblox or to Rivet alike. A caller that keeps it tells `nil` from a tuple by how many values came (`rivet_tuple`, written only where such a call is held), so `(nil, 1)` stays a tuple; Roblox reads a first value of nil as nil, which is its own rule. A held optional tuple given back is `if t == nil then return nil end return t[1], t[2]`. Nothing used optional tuples before: `if let (a, b) =` and `== nil` on one are still planned, so `??` takes one apart. Checked at both levels: tests/cases/optional-tuples.rivet.
+  undo:    easy: luau.rs gives_many, optional_tuple, returned, returned_held; runtime.rs TUPLE
+
 2026-12-14  Game 17 is Gavel: an auction hall where every screen shows the same lot, bids and board
   before:  -- open pains after game 16, by rank: 40 (4th overall, 1st in games) in part: screens follow what
            -- a client holds since game 6, but what the server holds still goes by a remote written for it

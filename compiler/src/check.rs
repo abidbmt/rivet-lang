@@ -19,7 +19,7 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{ANY, BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -8011,7 +8011,25 @@ impl<'a> Checker<'a> {
             out.push((ke, ve));
         }
         let (k, v) = (kt.unwrap(), vt.unwrap());
-        if self.p.types.is_optional(v) && v != ERROR {
+        // A map Roblox takes, such as a key's metadata, holds `any`: then each
+        // value given must not be nil.
+        let given: Vec<(TypeId, Span)> = if v == ANY {
+            out.iter()
+                .map(|&(_, ve)| (self.p.expr(ve).ty, self.p.expr(ve).span))
+                .filter(|&(t, _)| self.p.types.is_optional(t) && t != ERROR && t != ANY)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for (t, at) in given {
+            let msg = format!(
+                "a map's value cannot be nil, and this is {}",
+                self.name_of(t)
+            );
+            self.diags
+                .push(Diagnostic::new(at, msg).help("leave the key out instead"));
+        }
+        if v != ANY && self.p.types.is_optional(v) && v != ERROR {
             let msg = format!(
                 "a map's value cannot be nil, and this is {}",
                 self.name_of(v)
