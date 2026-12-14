@@ -11,6 +11,9 @@ it), runs a Luau execution task on that version which requires the place's own
 ServerScriptService.Rivet.main, then saves the downloaded place back on top.
 The test place ends as it began, with two more entries in its version history.
 tools/roblox-run.py is the everyday run, which saves nothing.
+Run it alone: for the seconds it runs, the place's latest version is the
+archive, which a template download or a plain run started then would get.
+The owner chose this run on 2026-12-14; ask again before another.
 
 Needs the Open Cloud key with universe-places:write (to save a version),
 legacy-asset:manage (to download the place) and
