@@ -75,15 +75,19 @@ fn language_md_code_compiles() {
         .and_then(|rest| rest.split("\n## Planned\n").next())
         .expect("language.md has a Built section before its Planned one");
     // A block that starts `-- gems.rivet` is that file; the rest is one.
+    // Only ```rivet blocks are Rivet: a ```text block shows a command's output.
     let mut code = String::new();
     let mut files: Vec<(String, String)> = Vec::new();
-    let mut inside = false;
+    let mut fence: Option<bool> = None;
     let mut own: Option<usize> = None;
     for line in built.lines() {
         if line.starts_with("```") {
-            inside = !inside;
+            fence = match fence {
+                Some(_) => None,
+                None => Some(line == "```rivet"),
+            };
             own = None;
-        } else if inside {
+        } else if fence == Some(true) {
             let named = line
                 .strip_prefix("-- ")
                 .filter(|n| n.ends_with(".rivet") && !n.contains(' '));

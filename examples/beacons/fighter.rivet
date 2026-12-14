@@ -1,0 +1,53 @@
+use rules.{MAX_LEVEL, price, orb_damage, fire_wait}
+
+-- What a player keeps between visits.
+pub saved struct Fighter {
+    coins: int = 0
+    level: int = 1
+    wins: int = 0
+    kills: int = 0
+}
+
+pub client var note = ""
+client var notes = 0
+
+pub client remote fn tell(text: string) {
+    note = text
+    notes += 1
+    let this_note = notes
+    after(4) {
+        if notes == this_note {
+            note = ""
+        }
+    }
+}
+
+pub fn blaster_says(level: int) -> string {
+    "{orb_damage(level, 0)} damage, a shot every {fire_wait(level)} s"
+}
+
+-- B opens the shop: one more level for the blaster.
+@limit(per_second: 4)
+pub server remote fn buy(player: Player) {
+    let fighter = Fighter.of(player) ?? return
+    let next = fighter.level + 1
+    if next > MAX_LEVEL {
+        tell(player, "Your blaster is at its best")
+        return
+    }
+    let cost = price(next)
+    if fighter.coins < cost {
+        tell(player, "Blaster {next}: {cost} coins, and you have {fighter.coins}")
+        return
+    }
+    fighter.coins -= cost
+    fighter.level = next
+    tell(player, "Blaster {next}: {blaster_says(next)}")
+}
+
+on Fighter.loaded |player, fighter| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Wins", Value: fighter.wins)
+        IntValue(Name: "Kills", Value: fighter.kills)
+    }
+}

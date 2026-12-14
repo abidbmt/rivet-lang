@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 7 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 8 are written in these forms.
 
 ### Lines
 
@@ -441,6 +441,30 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+### Tests
+
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, a player's saved struct or a wait, is a compile error at the test, naming the path to it.
+
+```rivet
+fn pick_side(red: int, blue: int) -> Tool {
+    if blue < red { .Bow } else { .Sword }
+}
+test("a newcomer joins the smaller side") {
+    expect(pick_side(3, 2) == .Bow)
+    expect(pick_side(2, 2) == .Sword)
+}
+```
+
+```text
+$ rivet test examples/beacons
+ok    a newcomer joins the smaller side
+FAIL  an orb hits hardest up close
+      rules.rivet:101: expect(orb_damage(1, 0) == 14)
+        left:  13
+        right: 14
+2 tests: 1 passed, 1 failed
+```
+
 ## Planned
 
 ### Lines
@@ -628,12 +652,9 @@ tag struct Spinner: BasePart {
 }
 ```
 
-Tests and attributes:
+Attributes:
 
 ```rivet
-test("one coin in five is rare") {
-    expect(kind_for(20) == RARE)
-}
 @native
 fn step(dt: number) {
     move_all(dt)
