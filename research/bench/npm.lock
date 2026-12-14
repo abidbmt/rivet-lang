@@ -1,3 +1,4 @@
+@flamework/components 1.3.2
 @flamework/core 1.3.2
 @rbxts/action-journal 1.0.2
 @rbxts/allocator 1.1.2
@@ -5,6 +6,9 @@
 @rbxts/amulet 0.3.0
 @rbxts/array-utils 1.0.2
 @rbxts/assert_eq 1.0.0
+@rbxts/attribute 1.0.0
+@rbxts/attribute-util 1.0.1
+@rbxts/attributes 1.0.0
 @rbxts/attributes-validate 1.3.0
 @rbxts/beacon 2.1.1
 @rbxts/better-immut 0.3.0
@@ -14,8 +18,12 @@
 @rbxts/better-variant 0.0.9
 @rbxts/bettersignal 0.1.2
 @rbxts/bin 1.4.0
+@rbxts/binder 6.0.0-ts.3
 @rbxts/cascade 0.0.2
 @rbxts/class-validator 1.0.1
+@rbxts/component 1.2.0
+@rbxts/conf 0.0.1
+@rbxts/config 0.0.1
 @rbxts/crate 1.0.3-rc.1
 @rbxts/crochet 1.1.5
 @rbxts/data-structures 1.1.0
@@ -31,9 +39,12 @@
 @rbxts/ebba 0.2.5
 @rbxts/ecr 0.9.0-ts.0
 @rbxts/expect 2.0.1
+@rbxts/experimental-reflect 1.0.0
 @rbxts/ez-log 1.0.3
+@rbxts/fabric 1.1.11
 @rbxts/fenwick-tree 1.0.0
 @rbxts/flamework-binary-serializer 0.7.0
+@rbxts/flamework-instance-parser 0.1.1
 @rbxts/fp-source 0.1.0
 @rbxts/graph-data-structure 4.5.0
 @rbxts/heap 1.0.0
@@ -103,10 +114,12 @@
 @rbxts/result 1.1.0
 @rbxts/reverse-array 1.0.3
 @rbxts/rlog 0.8.0
+@rbxts/roblox-observers 1.0.13
 @rbxts/roblox-schema 1.1.3
 @rbxts/rodux-remastered 1.2.1
 @rbxts/rokux 0.0.5
 @rbxts/rotype 0.0.5
+@rbxts/rquery 1.2.0
 @rbxts/runit 1.4.8
 @rbxts/rust-classes 0.13.0
 @rbxts/serio 1.2.7
@@ -117,6 +130,7 @@
 @rbxts/silo 0.2.0
 @rbxts/stacks-and-queues 1.0.5
 @rbxts/stagemanager 0.1.1
+@rbxts/strict-instances 1.0.0
 @rbxts/strict-map 1.0.2
 @rbxts/string-builder 1.0.6
 @rbxts/string-utils 1.0.3
@@ -131,6 +145,7 @@
 @rbxts/topo-hooks 0.5.1
 @rbxts/topo-runtime 0.8.0
 @rbxts/trash 1.0.10
+@rbxts/trove 1.3.0
 @rbxts/try 0.0.1
 @rbxts/ts-pattern 0.0.1
 @rbxts/ty 1.0.1
@@ -143,4 +158,5 @@
 @rbxts/yaruil 0.1.2-alpha
 @rbxts/z 0.0.1
 @rbxts/zest 0.1.0
+@rbxts/zycore 2.8.1
 roblox-ts 3.0.0

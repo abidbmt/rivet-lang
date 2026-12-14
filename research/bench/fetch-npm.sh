@@ -4,8 +4,8 @@
 # The version is the one in npm.lock; a package not in it is fetched at the version
 # research/out/npm-packages.json names (the newest on 2026-12-13), or else the newest today, and
 # added to npm.lock. `roblox-ts` is the compiler's package, for its RuntimeLib; `flamework-core` is
-# @flamework/core; the rest are @rbxts. A second version of a package that a library requires beside
-# the one in npm.lock is npm/<name>@<version>.
+# @flamework/core and `flamework-components` @flamework/components; the rest are @rbxts. A second
+# version of a package that a library requires beside the one in npm.lock is npm/<name>@<version>.
 #   sh research/bench/fetch-npm.sh
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,6 +18,7 @@ for p in $(grep -o 'npm/[a-z0-9_.@-]*' "$here/mounts.txt" | sort -u | sed 's|npm
   case "${p%@*}" in
     roblox-ts) full=roblox-ts ;;
     flamework-core) full="@flamework/core" ;;
+    flamework-components) full="@flamework/components" ;;
     *) full="@rbxts/${p%@*}" ;;
   esac
   case "$p" in

@@ -1,5 +1,5 @@
--- STAND-IN for Nevermore's loader, for research/bench/frameworks.luau only. A Nevermore package
--- asks `require(script.Parent.loader).load(script)` for a require that takes a package's name;
+-- STAND-IN for Nevermore's loader, for research/bench/frameworks.luau and instances.luau. A Nevermore
+-- package asks `require(script.Parent.loader).load(script)` for a require that takes a package's name;
 -- this one finds the module of that name among the Nevermore packages the bench mounts, under
 -- the folder named Nevermore.
 return {
