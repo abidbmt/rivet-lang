@@ -14,8 +14,11 @@
 //! - string: its length in bytes as a count, then its bytes.
 //! - Vector3, Vector2, Color3: their numbers as f32, which Roblox keeps them
 //!   in. CFrame: its twelve components as f32.
+//! - An enum with values: its case, as above, then that case's values.
 //! - optional: one byte, 0 for nil or 1, then the value.
 //! - list: a count, then the items. map: a count, then each key and value.
+//!   A client sends at most `ITEM_CAP` items in each, unless `@limit` names
+//!   the value.
 //! - Instances, Roblox enums and other Roblox values: nothing in the buffer.
 //!   They go in a table beside it, in order, as Roblox sends them.
 
@@ -33,6 +36,9 @@ enum Shape {
     Str(u32),
     /// An enum without values, kept in Luau as its case's name.
     Case(EnumId),
+    /// An enum whose cases hold values, kept in Luau as a table: the case's
+    /// name, then its values.
+    Cases(EnumId),
     Vector3,
     Vector2,
     Color3,
@@ -40,8 +46,10 @@ enum Shape {
     /// A value Roblox sends itself, in the table beside the buffer.
     Beside(TypeId),
     Opt(Box<Shape>),
-    List(Box<Shape>),
-    Map(Box<Shape>, Box<Shape>),
+    /// A list, with the most items a client may send in it.
+    List(Box<Shape>, u32),
+    /// A map, with the most items a client may send in it.
+    Map(Box<Shape>, Box<Shape>, u32),
     Struct(StructId),
 }
 
@@ -93,13 +101,24 @@ impl Gen<'_, '_> {
             Shape::CFrame => Some(48),
             Shape::Beside(_) => Some(0),
             Shape::Opt(t) => self.most(t).map(|m| m + 1),
-            Shape::Str(_) | Shape::List(_) | Shape::Map(..) => None,
+            Shape::Str(_) | Shape::List(..) | Shape::Map(..) => None,
             Shape::Struct(s) => {
                 let mut sum = 0;
                 for (_, t, _) in &self.w.p.structs[*s as usize].fields {
-                    sum += self.most(&self.w.wire_shape(*t, crate::typed::STRING_CAP))?;
+                    sum += self.most(&self.w.wire_shape(*t, None))?;
                 }
                 Some(sum)
+            }
+            Shape::Cases(e) => {
+                let mut widest = 0;
+                for case in self.w.case_shapes(*e) {
+                    let mut sum = 0;
+                    for (_, t) in &case {
+                        sum += self.most(t)?;
+                    }
+                    widest = widest.max(sum);
+                }
+                Some(self.case_width(*e) + widest)
             }
         }
     }
@@ -107,11 +126,16 @@ impl Gen<'_, '_> {
     /// The bytes a value of this shape always takes, when they never vary.
     fn exact(&self, s: &Shape) -> Option<u32> {
         match s {
-            Shape::Int | Shape::Opt(_) | Shape::Str(_) | Shape::List(_) | Shape::Map(..) => None,
+            Shape::Int
+            | Shape::Opt(_)
+            | Shape::Str(_)
+            | Shape::List(..)
+            | Shape::Map(..)
+            | Shape::Cases(_) => None,
             Shape::Struct(st) => {
                 let mut sum = 0;
                 for (_, t, _) in &self.w.p.structs[*st as usize].fields {
-                    sum += self.exact(&self.w.wire_shape(*t, crate::typed::STRING_CAP))?;
+                    sum += self.exact(&self.w.wire_shape(*t, None))?;
                 }
                 Some(sum)
             }
@@ -178,15 +202,16 @@ impl Gen<'_, '_> {
                 self.line(&format!("buffer.writeu8(out, at, if {v} then 1 else 0)"));
                 self.line("at += 1");
             }
-            Shape::Case(e) => {
-                let name = &self.w.p.enums[*e as usize].name;
-                if self.case_width(*e) == 1 {
-                    self.line(&format!("buffer.writeu8(out, at, cases_{name}[{v}])"));
-                    self.line("at += 1");
-                } else {
-                    self.line(&format!("buffer.writeu16(out, at, cases_{name}[{v}])"));
-                    self.line("at += 2");
-                }
+            Shape::Case(e) => self.write_case(*e, v),
+            Shape::Cases(e) => {
+                let c = self.name("c");
+                self.line(&format!("local {c} = {v}[1]"));
+                self.write_case(*e, &c);
+                self.each_case(*e, v, &c, |g, items| {
+                    for (f, t) in items {
+                        g.pack_known(f, t);
+                    }
+                });
             }
             Shape::Vector3 | Shape::Vector2 | Shape::Color3 => {
                 let parts: &[&str] = match s {
@@ -235,7 +260,52 @@ impl Gen<'_, '_> {
                     self.pack_known(f, t);
                 }
             }
-            Shape::Str(_) | Shape::List(_) | Shape::Map(..) => unreachable!(),
+            Shape::Str(_) | Shape::List(..) | Shape::Map(..) => unreachable!(),
+        }
+    }
+
+    /// An enum's case, by its name in `v`, as its index.
+    fn write_case(&mut self, e: EnumId, v: &str) {
+        let name = &self.w.p.enums[e as usize].name;
+        if self.case_width(e) == 1 {
+            self.line(&format!("buffer.writeu8(out, at, cases_{name}[{v}])"));
+            self.line("at += 1");
+        } else {
+            self.line(&format!("buffer.writeu16(out, at, cases_{name}[{v}])"));
+            self.line("at += 2");
+        }
+    }
+
+    /// An `if` chain over the cases of `e` that hold values, by the case's
+    /// name in `c`: each runs `each` with the values of `v`, in order.
+    fn each_case(
+        &mut self,
+        e: EnumId,
+        v: &str,
+        c: &str,
+        mut each: impl FnMut(&mut Self, &[(String, Shape)]),
+    ) {
+        let cases: Vec<(String, Vec<(String, Shape)>)> = self.w.p.enums[e as usize]
+            .cases
+            .iter()
+            .map(|case| case.name.clone())
+            .zip(self.w.case_shapes(e))
+            .filter(|(_, fields)| !fields.is_empty())
+            .collect();
+        for (i, (name, fields)) in cases.iter().enumerate() {
+            let word = if i == 0 { "if" } else { "elseif" };
+            self.line(&format!("{word} {c} == \"{name}\" then"));
+            self.depth += 1;
+            let items: Vec<(String, Shape)> = fields
+                .iter()
+                .enumerate()
+                .map(|(k, (_, t))| (format!("{v}[{}]", k + 2), t.clone()))
+                .collect();
+            each(self, &items);
+            self.depth -= 1;
+        }
+        if !cases.is_empty() {
+            self.line("end");
         }
     }
 
@@ -258,7 +328,14 @@ impl Gen<'_, '_> {
                 self.depth -= 1;
                 self.line("end");
             }
-            Shape::List(t) => {
+            Shape::Cases(e) => {
+                let c = self.name("c");
+                self.line(&format!("local {c} = {v}[1]"));
+                self.room(self.case_width(*e));
+                self.write_case(*e, &c);
+                self.each_case(*e, v, &c, |g, items| g.pack_all(items));
+            }
+            Shape::List(t, _) => {
                 let (l, i, item) = (self.name("l"), self.name("i"), self.name("v"));
                 self.line(&format!("local {l} = {v}"));
                 self.room(8);
@@ -270,7 +347,7 @@ impl Gen<'_, '_> {
                 self.depth -= 1;
                 self.line("end");
             }
-            Shape::Map(k, t) => {
+            Shape::Map(k, t, _) => {
                 let (m, n, key, val) = (
                     self.name("m"),
                     self.name("n"),
@@ -305,7 +382,7 @@ impl Gen<'_, '_> {
             .map(|(n, t, _)| {
                 (
                     format!("{v}{}", field_access(n)),
-                    self.w.wire_shape(*t, crate::typed::STRING_CAP),
+                    self.w.wire_shape(*t, None),
                 )
             })
             .collect()
@@ -315,6 +392,21 @@ impl Gen<'_, '_> {
     fn bound(&mut self, n: u32) {
         if self.guarded && !self.fixed {
             self.fail(&format!("at + {n} > len"));
+        }
+    }
+
+    /// Reads an enum's case into a new local `v`, as its name.
+    fn read_case(&mut self, e: EnumId, v: &str) {
+        let name = self.w.p.enums[e as usize].name.clone();
+        let width = self.case_width(e);
+        self.bound(width);
+        let read = if width == 1 { "readu8" } else { "readu16" };
+        self.line(&format!(
+            "local {v} = names_{name}[buffer.{read}(b, at) + 1]"
+        ));
+        self.line(&format!("at += {width}"));
+        if self.guarded {
+            self.fail(&format!("{v} == nil"));
         }
     }
 
@@ -348,18 +440,49 @@ impl Gen<'_, '_> {
                 }
                 self.line("at += 1");
             }
-            Shape::Case(e) => {
-                let name = self.w.p.enums[*e as usize].name.clone();
-                let width = self.case_width(*e);
-                self.bound(width);
-                let read = if width == 1 { "readu8" } else { "readu16" };
-                self.line(&format!(
-                    "local {v} = names_{name}[buffer.{read}(b, at) + 1]"
-                ));
-                self.line(&format!("at += {width}"));
-                if self.guarded {
-                    self.fail(&format!("{v} == nil"));
+            Shape::Case(e) => self.read_case(*e, v),
+            Shape::Cases(e) => {
+                let c = self.name("c");
+                self.read_case(*e, &c);
+                self.line(&format!("local {v}"));
+                let cases: Vec<(u32, String, Vec<(String, Shape)>)> = self.w.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .enumerate()
+                    .map(|(i, case)| (i as u32, case.name.clone()))
+                    .zip(self.w.case_shapes(*e))
+                    .map(|((i, n), f)| (i, n, f))
+                    .collect();
+                for (k, (i, name, fields)) in cases.iter().enumerate() {
+                    if cases.len() == 1 {
+                        self.line("do");
+                    } else if k + 1 == cases.len() {
+                        self.line("else");
+                    } else {
+                        let word = if k == 0 { "if" } else { "elseif" };
+                        self.line(&format!("{word} {c} == \"{name}\" then"));
+                    }
+                    self.depth += 1;
+                    if fields.is_empty() {
+                        // A case with no values is the side's one table for
+                        // it, when it has one, so `==` holds.
+                        let made = match self.w.declared_cases.get(&(*e, *i)) {
+                            Some(n) => n.clone(),
+                            None => format!("{{\"{name}\"}}"),
+                        };
+                        self.line(&format!("{v} = {made}"));
+                    } else {
+                        let mut got = vec![format!("\"{name}\"")];
+                        for (_, t) in fields {
+                            let x = self.name("v");
+                            self.unpack(&x, t);
+                            got.push(x);
+                        }
+                        self.line(&format!("{v} = {{{}}}", got.join(", ")));
+                    }
+                    self.depth -= 1;
                 }
+                self.line("end");
             }
             Shape::Vector3 | Shape::Vector2 | Shape::Color3 | Shape::CFrame => {
                 let (make, n, check) = match s {
@@ -445,12 +568,12 @@ impl Gen<'_, '_> {
                 }
                 self.line("end");
             }
-            Shape::List(t) => {
+            Shape::List(t, cap) => {
                 let (n, i, item) = (self.name("n"), self.name("i"), self.name("v"));
                 self.line(&format!("local {n}"));
                 self.line(&format!("{n}, at = readuint(b, at, len)"));
                 if self.guarded {
-                    self.fail(&format!("{n} == nil or {n} > len - at"));
+                    self.fail(&format!("{n} == nil or {n} > {cap} or {n} > len - at"));
                 }
                 self.line(&format!("local {v} = table.create({n})"));
                 self.line(&format!("for {i} = 1, {n} do"));
@@ -460,12 +583,12 @@ impl Gen<'_, '_> {
                 self.depth -= 1;
                 self.line("end");
             }
-            Shape::Map(k, t) => {
+            Shape::Map(k, t, cap) => {
                 let (n, key, val) = (self.name("n"), self.name("k"), self.name("v"));
                 self.line(&format!("local {n}"));
                 self.line(&format!("{n}, at = readuint(b, at, len)"));
                 if self.guarded {
-                    self.fail(&format!("{n} == nil or {n} > len - at"));
+                    self.fail(&format!("{n} == nil or {n} > {cap} or {n} > len - at"));
                 }
                 self.line(&format!("local {v} = {{}}"));
                 self.line(&format!("for _ = 1, {n} do"));
@@ -481,7 +604,7 @@ impl Gen<'_, '_> {
                 let fields: Vec<(String, Shape)> = def
                     .fields
                     .iter()
-                    .map(|(n, t, _)| (n.clone(), self.w.wire_shape(*t, crate::typed::STRING_CAP)))
+                    .map(|(n, t, _)| (n.clone(), self.w.wire_shape(*t, None)))
                     .collect();
                 self.line(&format!("local {v}"));
                 self.line("do");
@@ -505,14 +628,17 @@ impl Gen<'_, '_> {
 }
 
 impl Writer<'_> {
-    /// How a value of this type is packed. `cap` is the most characters of a
-    /// string a client may send in it.
-    fn wire_shape(&self, ty: TypeId, cap: u32) -> Shape {
+    /// How a value of this type is packed. `cap` is `@limit`'s for it: the
+    /// most characters of a string, or items of a list or map, a client may
+    /// send in it. What it holds has the usual caps.
+    fn wire_shape(&self, ty: TypeId, cap: Option<u32>) -> Shape {
+        use crate::typed::{ITEM_CAP, STRING_CAP};
         match self.p.types.get(ty) {
             Ty::Int => Shape::Int,
             Ty::Number => Shape::Number,
             Ty::Bool => Shape::Bool,
-            Ty::String => Shape::Str(cap),
+            Ty::String => Shape::Str(cap.unwrap_or(STRING_CAP)),
+            Ty::OwnEnum(e) if self.p.enums[*e as usize].has_data() => Shape::Cases(*e),
             Ty::OwnEnum(e) => Shape::Case(*e),
             Ty::Data(d) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {
                 "Vector3" => Shape::Vector3,
@@ -522,14 +648,32 @@ impl Writer<'_> {
                 _ => Shape::Beside(ty),
             },
             Ty::Optional(t) => Shape::Opt(Box::new(self.wire_shape(*t, cap))),
-            Ty::List(t) => Shape::List(Box::new(self.wire_shape(*t, cap))),
+            Ty::List(t) => Shape::List(
+                Box::new(self.wire_shape(*t, None)),
+                cap.unwrap_or(ITEM_CAP),
+            ),
             Ty::Map(k, v) => Shape::Map(
-                Box::new(self.wire_shape(*k, cap)),
-                Box::new(self.wire_shape(*v, cap)),
+                Box::new(self.wire_shape(*k, None)),
+                Box::new(self.wire_shape(*v, None)),
+                cap.unwrap_or(ITEM_CAP),
             ),
             Ty::Struct(s) => Shape::Struct(*s),
             _ => Shape::Beside(ty),
         }
+    }
+
+    /// The shapes of each case's values, in order, case by case.
+    fn case_shapes(&self, e: EnumId) -> Vec<Vec<(String, Shape)>> {
+        self.p.enums[e as usize]
+            .cases
+            .iter()
+            .map(|c| {
+                c.fields
+                    .iter()
+                    .map(|(n, t)| (n.clone(), self.wire_shape(*t, None)))
+                    .collect()
+            })
+            .collect()
     }
 
     /// The values a remote carries, past a server remote's player.
@@ -546,12 +690,17 @@ impl Writer<'_> {
     fn beside(&self, s: &Shape) -> bool {
         match s {
             Shape::Beside(_) => true,
-            Shape::Opt(t) | Shape::List(t) => self.beside(t),
-            Shape::Map(k, v) => self.beside(k) || self.beside(v),
+            Shape::Opt(t) | Shape::List(t, _) => self.beside(t),
+            Shape::Map(k, v, _) => self.beside(k) || self.beside(v),
             Shape::Struct(st) => self.p.structs[*st as usize]
                 .fields
                 .iter()
-                .any(|(_, t, _)| self.beside(&self.wire_shape(*t, crate::typed::STRING_CAP))),
+                .any(|(_, t, _)| self.beside(&self.wire_shape(*t, None))),
+            Shape::Cases(e) => self
+                .case_shapes(*e)
+                .iter()
+                .flatten()
+                .any(|(_, t)| self.beside(t)),
             _ => false,
         }
     }
@@ -559,14 +708,20 @@ impl Writer<'_> {
     fn enums_in(&self, s: &Shape, out: &mut Vec<EnumId>) {
         match s {
             Shape::Case(e) if !out.contains(e) => out.push(*e),
-            Shape::Opt(t) | Shape::List(t) => self.enums_in(t, out),
-            Shape::Map(k, v) => {
+            Shape::Cases(e) if !out.contains(e) => {
+                out.push(*e);
+                for (_, t) in self.case_shapes(*e).iter().flatten() {
+                    self.enums_in(t, out);
+                }
+            }
+            Shape::Opt(t) | Shape::List(t, _) => self.enums_in(t, out),
+            Shape::Map(k, v, _) => {
                 self.enums_in(k, out);
                 self.enums_in(v, out);
             }
             Shape::Struct(st) => {
                 for (_, t, _) in &self.p.structs[*st as usize].fields {
-                    self.enums_in(&self.wire_shape(*t, crate::typed::STRING_CAP), out);
+                    self.enums_in(&self.wire_shape(*t, None), out);
                 }
             }
             _ => {}
@@ -579,11 +734,7 @@ impl Writer<'_> {
         self.wire_values(f)
             .iter()
             .map(|&l| {
-                let cap = func
-                    .caps
-                    .iter()
-                    .find(|c| c.0 == l)
-                    .map_or(crate::typed::STRING_CAP, |c| c.1);
+                let cap = func.caps.iter().find(|c| c.0 == l).map(|c| c.1);
                 self.wire_shape(self.p.locals[l as usize].ty, cap)
             })
             .collect()
@@ -597,7 +748,9 @@ impl Writer<'_> {
     pub(super) fn packs(&self, f: FnId) -> bool {
         fn smaller(s: &Shape) -> bool {
             match s {
-                Shape::Int | Shape::Case(_) | Shape::List(_) | Shape::Map(..) => true,
+                Shape::Int | Shape::Case(_) | Shape::Cases(_) | Shape::List(..) | Shape::Map(..) => {
+                    true
+                }
                 Shape::Struct(_) => true,
                 Shape::Opt(t) => smaller(t),
                 _ => false,

@@ -189,6 +189,10 @@ impl EnumDef {
 /// call is dropped before the remote runs.
 pub const STRING_CAP: u32 = 200;
 
+/// The most items a list or map a client sends a server remote may hold,
+/// unless the remote's `@limit` names it, as `STRING_CAP` is for strings.
+pub const ITEM_CAP: u32 = 200;
+
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
@@ -204,8 +208,9 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
-    /// `@limit(text: n)` on a server remote: the most characters each string
-    /// value may hold, by its local, in place of `STRING_CAP`.
+    /// `@limit(text: n)` on a server remote: the most characters a string
+    /// value may hold, or items a list or map value, by its local, in place
+    /// of `STRING_CAP` or `ITEM_CAP`.
     pub caps: Vec<(LocalId, u32)>,
     /// `@product(id)` on a server remote: a developer product. A client's
     /// call opens Roblox's purchase prompt, and once the player has paid the
@@ -600,14 +605,37 @@ impl Program {
     /// Which structs a data store keeps: the saved ones, and every struct
     /// a saved field holds, at any depth.
     pub fn kept(&self) -> Vec<bool> {
-        let mut kept: Vec<bool> = self.structs.iter().map(|s| s.saved).collect();
+        let kept: Vec<bool> = self.structs.iter().map(|s| s.saved).collect();
+        self.closed(kept)
+    }
+
+    /// The structs a remote carries, read and written field by field, and
+    /// those they hold.
+    pub fn sent(&self) -> Vec<bool> {
+        let mut sent = vec![false; self.structs.len()];
+        for f in &self.fns {
+            if f.remote != Remote::No {
+                for &l in &f.params {
+                    let mut found = Vec::new();
+                    self.structs_in(self.locals[l as usize].ty, &mut found, &mut Vec::new());
+                    for s in found {
+                        sent[s as usize] = true;
+                    }
+                }
+            }
+        }
+        self.closed(sent)
+    }
+
+    /// `kept` with every struct a kept one holds.
+    fn closed(&self, mut kept: Vec<bool>) -> Vec<bool> {
         let mut work: Vec<StructId> = (0..self.structs.len() as StructId)
             .filter(|&s| kept[s as usize])
             .collect();
         while let Some(s) = work.pop() {
             for (_, ty, _) in &self.structs[s as usize].fields {
                 let mut found = Vec::new();
-                self.structs_in(*ty, &mut found);
+                self.structs_in(*ty, &mut found, &mut Vec::new());
                 for f in found {
                     if !kept[f as usize] {
                         kept[f as usize] = true;
@@ -619,13 +647,23 @@ impl Program {
         kept
     }
 
-    fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>) {
+    /// The structs a value of this type holds, the values of an enum's
+    /// cases included, but not inside another struct.
+    fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
             Ty::Struct(s) => out.push(*s),
-            Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out),
+            Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
-                self.structs_in(*k, out);
-                self.structs_in(*v, out);
+                self.structs_in(*k, out, seen);
+                self.structs_in(*v, out, seen);
+            }
+            Ty::OwnEnum(e) if !seen.contains(e) => {
+                seen.push(*e);
+                for c in &self.enums[*e as usize].cases {
+                    for (_, t) in &c.fields {
+                        self.structs_in(*t, out, seen);
+                    }
+                }
             }
             _ => {}
         }

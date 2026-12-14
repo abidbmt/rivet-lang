@@ -16,6 +16,7 @@
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
     python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
+    python3 tests/roblox/run.py sends     # structs, lists and cases a client sends, read whole, and cheats dropped
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -49,6 +50,7 @@ CHECKS = {
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
     "wire": ("tests/cases/wire.rivet", "", ["one"]),
+    "sends": ("tests/cases/sends.rivet", "", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""

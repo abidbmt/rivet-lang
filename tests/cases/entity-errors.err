@@ -24,7 +24,7 @@ entity-errors.rivet:19:5: error: a loop over `Mote`s can't wait: other code may 
   19 |     await task.wait(1)
      |     ^^^^^^^^^^^^^^^^^^
     help: keep what to wait for in a list, and wait after the loop, or in a `spawn`
-entity-errors.rivet:28:39: error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `mote` is Mote
+entity-errors.rivet:28:39: error: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `mote` is Mote
   28 | server remote fn grab(player: Player, mote: Mote) {
      |                                       ^^^^
     help: an entity's handle means nothing on the other side: send what it holds

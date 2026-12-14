@@ -1,0 +1,49 @@
+enum Hull {
+    Raft
+    Sloop
+}
+
+enum Fitting {
+    Sail(height: int)
+    Flag(color: Color3, label: string?)
+    Lantern
+}
+
+struct Design {
+    name: string?
+    hull: Hull
+    fittings: [Fitting]
+}
+
+struct Mark {
+    at: Vector3
+    part: Part?
+}
+
+server remote fn launch(player: Player, design: Design) {
+    print("launch {design.fittings.len()}")
+    for f in design.fittings {
+        match f {
+            Sail(height) => print("sail {height}")
+            Flag(color, label) => print("flag {color.R} {label ?? "none"}")
+            Lantern => print("lantern")
+        }
+    }
+}
+
+@limit(per_second: 2, marks: 500)
+server remote fn mark(player: Player, marks: [Mark], tags: [string: int], first: Fitting?) {
+    print("marks {marks.len()}")
+    if first == .Lantern {
+        print("lantern first")
+    }
+}
+
+client remote fn shown(design: Design) {
+    print("shown {design.hull == .Sloop}")
+}
+
+client {
+    launch(Design(name: "Gull", hull: .Sloop, fittings: [.Sail(height: 2), .Flag(color: Color3(1, 0, 0), label: nil), .Lantern]))
+    mark([Mark(at: Vector3(1, 2, 3), part: nil)], ["a": 1], .Lantern)
+}
