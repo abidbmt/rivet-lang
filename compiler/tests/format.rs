@@ -32,6 +32,7 @@ fn the_repository_is_in_the_layout() {
     for dir in [
         "examples",
         "tests/cases",
+        "tests/packages",
         "syntax-map/b-braces",
         "syntax-map/real",
         "bench",

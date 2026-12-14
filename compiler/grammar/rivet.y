@@ -90,6 +90,8 @@ let_decl: LET pattern EQ expr
 var_decl: VAR NAME EQ expr
         | VAR NAME COLON type
         | VAR NAME COLON type EQ expr
+        | VAR LPAREN pattern COMMA pats RPAREN EQ expr
+        | VAR LPAREN pattern COMMA pats RPAREN COLON type EQ expr
         ;
 
 fn_decl: FN NAME generics_opt LPAREN params_opt RPAREN ret_opt
@@ -156,7 +158,12 @@ use_decl: USE path
         | USE path AS NAME
         | USE path DOT LBRACE names RBRACE
         | USE STRING AS NAME
+        | USE STRING AS NAME LBRACE luau_items_opt RBRACE
         ;
+/* What a game uses of a Luau module of the place: functions with no body, and values. */
+luau_items_opt: %empty | luau_items | luau_items NEWLINE ;
+luau_items: luau_item | luau_items NEWLINE luau_item ;
+luau_item: fn_decl | LET NAME COLON type ;
 path: NAME | path DOT NAME ;
 names: name_list | name_list COMMA ;
 name_list: NAME | name_list COMMA NAME ;

@@ -46,6 +46,8 @@ pub enum Recv {
     CaseValue(EnumId, u32),
     /// A client remote's name: `show_round.all`.
     Remote(FnId),
+    /// `int.` or `number.`, whose one function is `parse`; whether it is `int`.
+    Number(bool),
 }
 
 /// What a completion at the cursor wants.
