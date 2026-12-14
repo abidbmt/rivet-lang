@@ -45,6 +45,8 @@ pub struct Effects {
     pub yields: bool,
     /// Entity structs some of whose things are removed.
     pub removed: HashSet<StructId>,
+    /// Entity structs a loop goes over: `for mote in Mote`.
+    pub looped: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
 }
@@ -60,11 +62,13 @@ impl Effects {
             self.locals.len(),
             self.calls.len(),
             self.removed.len(),
+            self.looped.len(),
             self.roblox,
             self.yields,
             self.all,
         );
         self.removed.extend(other.removed.iter().copied());
+        self.looped.extend(other.looped.iter().copied());
         self.fields.extend(other.fields.iter().cloned());
         self.resized.extend(other.resized.iter().copied());
         self.items.extend(other.items.iter().copied());
@@ -83,6 +87,7 @@ impl Effects {
                 self.locals.len(),
                 self.calls.len(),
                 self.removed.len(),
+                self.looped.len(),
                 self.roblox,
                 self.yields,
                 self.all,
@@ -554,6 +559,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         TExprKind::EntityRemove(s, _) => {
             d.removed.insert(*s);
+        }
+        TExprKind::Entities(s) => {
+            d.looped.insert(*s);
         }
         // A player who joins, leaves or calls a remote runs the game's
         // handlers, which may change anything; joining and leaving wait.

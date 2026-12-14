@@ -1,0 +1,14 @@
+-3: abe
+-2: bd
+-1.5: cd
+-0: cdf
+0: cdf
+1.5: cd
+2: bd
+3: abe
+inf: abe
+-inf: abe
+nan: 
+out
+in
+whole

@@ -1,0 +1,10 @@
+220
+n2!
+10
+2
+list-tested.rivet:24: no place 2 in a list of 1
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_past_end
+list-tested.rivet:24 function twice
+list-tested.rivet:35
