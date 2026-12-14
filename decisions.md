@@ -1637,3 +1637,13 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
                best[t] = k
   why:     step 12, the towers: the step-11 note named the tests in the inner loop. A list named by a `let` with a list written out, whose name is only ever indexed, set at an index, counted, pushed onto or walked, never gets shorter: once `towers[t]` passed, it passes again while `t` is the same. `towers`, `best` and `nearest` are pushed onto one after another, once each, with values that call nothing, by the same lines that made them: they always have the same length when other code runs, so one test stands for all three. A test counts from the end of the statement that ran it, never one behind `and`, `or`, `??` or a branch. A list passed anywhere, emptied, taken from by `remove`, kept by `retain` or made again counts as one that may get shorter (`tests/cases/list-tested.rivet`). Towers off Roblox, nine runs in turns, with the two entries above and the compares: 5.754 ms a step interpreted against the target's 6.061, 1.947 native against 2.877 (6.28 and 2.16 before).
   undo:    easy: lists.rs, luau.rs tested_place
+
+2026-12-14  Server Authority is a game's choice, in its rivet.toml, not every place's default
+  before:  $ rivet place examples/harbor --template ~/.cache/rivet/template
+           -- every place: Workspace.AuthorityMode = Server, streaming, deferred signals, fixed simulation
+  after:   # examples/quarry/rivet.toml
+           [place]
+           authority = "server"
+           -- only a game that says so; any other place keeps the template's AuthorityMode
+  why:     the owner, 2026-12-14: Server Authority "forces you to handle it accordingly". Streaming, prediction and rollback, and deferred signals change how a game must be written, so turning it on is the game's choice, not Rivet's. rivet.toml already holds what the game asks of its build (its packages since step 10), so the setting sits beside them, where `rivet place` reads it; a line in the Rivet code would make a place setting look like game code. `authority = "automatic"` or no `[place]` leaves the template as it is; anything else under `[place]` is an error naming what it has. Quarry keeps it on, since its check passed under it on real Roblox; `tests/roblox/run.py --server-authority` now builds the saved version as Quarry's place. The tag struct limits (64 fields, 50-character names and string defaults) stay for every game: the owner's template has Next Generation Replication on whatever the authority mode.
+  undo:    easy: project.rs place_settings; packages/mod.rs read_manifest

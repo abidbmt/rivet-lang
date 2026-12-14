@@ -1,0 +1,4 @@
+# How this game's place is set up. Quarry runs under Roblox's Server
+# Authority: the server runs every character (decisions.md, 2026-12-14).
+[place]
+authority = "server"
