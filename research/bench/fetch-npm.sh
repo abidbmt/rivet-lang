@@ -16,7 +16,7 @@ for p in $(grep -o 'npm/[a-z0-9_-]*' "$here/mounts.txt" | sort -u | sed 's|npm/|
   [ -d "$REPOS/npm/$p" ] && continue
   case "$p" in
     roblox-ts) full=roblox-ts ;;
-    flamework-*) full="@flamework/${p#flamework-}" ;;
+    flamework-core) full="@flamework/core" ;;
     *) full="@rbxts/$p" ;;
   esac
   v=$(awk -v n="$full" '$1 == n { print $2 }' "$lock")

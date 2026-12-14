@@ -1,0 +1,331 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== off Roblox, -O2
+trace | framework | what ran | what it said | the start call
+order | by hand | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Rivet | init charlie, init alpha, init bravo, main | nothing said | ok
+order | Knit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | deknit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | RbxUtil Loader | init Alpha (Charlie not ready), init Bravo, init Charlie, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | Leaf | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | Lumin | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | ModuleLoader | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | Quill | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | print: [🪶] Started 3 singletons in 0ms | ok
+order | Hermes | init Alpha (Charlie not ready), init Bravo, init Charlie, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | Moonlets Bootloader | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | wirebox | init Charlie, init Alpha, init Bravo, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Nuclear | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Bootstrapper | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Modula | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | sapphire | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | print: [sapphire] Loaded 3 singletons. | ok
+order | artwork |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:16571: [artwork.Modding]: no listeners found for onStart
+order | Chief | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | print: Chief (Server) started 3 modules in 0ms | ok
+order | Hydrogen | init Alpha (Charlie not ready), init Bravo, init Charlie | nothing said | ok
+order | Prvd 'M Wrong | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+order | Allure | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Order | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+order | Nevermore ServiceBag | init Charlie, init Alpha, init Bravo, start Bravo, start Alpha, start Charlie | nothing said | ok
+order | Loren | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | print: (LORENঌ) Burning on Server: 3 services, 0 routes, 0 ms | ok
+order | knit-rbxts | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | @rbxts/knit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | Proton | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+order | Crochet |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:62114: No service registered for name CharlieService!
+order | TGFramework | init Bravo (Alpha not ready), init Charlie, init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+order | @rbxts/loader | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+order | ProviderService | init Charlie, start Charlie, init Alpha, start Alpha, init Bravo, start Bravo | nothing said | ok
+order | Flamework | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+fail | by hand | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Rivet | init alpha, init bravo | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:68250: broke | error shown: yes, Bravo named: no
+fail | Knit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: ...Rejected because it was chained to the following Promise, which encountered an error: broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | deknit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: ...Rejected because it was chained to the following Promise, which encountered an error: broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | RbxUtil Loader | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Leaf | init Charlie, init Bravo, start Charlie, start Bravo, start Alpha | warn: [Leaf] An error occurred! Message: onInit failed | ok | error shown: yes, Bravo named: in a traceback only
+fail | Lumin | init Alpha, init Bravo | nothing said | the start call stopped: [Framework] Init errored: broke | error shown: yes, Bravo named: no
+fail | ModuleLoader | init Charlie, init Bravo, init Alpha, init Bravo at 1s, init Bravo at 2s | warn: ModuleLoader  [executeAttempt:11873] BravoService:Setup lifecycle failed. Retrying in 1s... Error: broke / warn: ModuleLoader  [executeAttempt:11873] BravoService:Setup lifecycle failed. Retrying in 1s... Error: broke / warn: ModuleLoader  [:12012] Critical framework boot failure (Setup Phase): Max retry attempts reached for BravoService:Setup. Final Error: broke | ok | error shown: yes, Bravo named: yes
+fail | Quill | init Alpha, init Bravo | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69700: broke | error shown: yes, Bravo named: no
+fail | Hermes | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Moonlets Bootloader | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | wirebox | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Nuclear | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Bootstrapper | init Alpha, init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | thrown: [Bootstrapper] Error in BravoService:init() broke ---- Stack trace ---- | ok | error shown: yes, Bravo named: yes
+fail | Modula | init Alpha, init Bravo, init Charlie | warn: -- Promise.Error(ExecutionError) -- The Promise at: ...Rejected because it was chained to the following Promise, which encountered an error: broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | sapphire | init Charlie, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | artwork |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:16571: [artwork.Modding]: no listeners found for onStart | error shown: no, Bravo named: no
+fail | Chief | init Alpha, init Bravo | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69815: broke | error shown: yes, Bravo named: no
+fail | Hydrogen | init Alpha, init Bravo, init Charlie | thrown: /tmp/rivet-bench/frameworks/all.luau:17376: [FATAL][HYDROGEN FRAMEWORK BOOTSTRAPPER] We failed to load module BravoService, See the following error message: broke - /tmp/rivet-bench/frameworks/all.luau:17033 - Server | ok | error shown: yes, Bravo named: yes
+fail | Prvd 'M Wrong | init Charlie, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Allure | init Alpha, init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | warn: table: 0x0000559fd4d6b5b0 ran into an error during OnInit broke | ok | error shown: yes, Bravo named: no
+fail | Order | init Alpha, init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | warn: [Order] Failed to execute Prep phase for module BravoService - broke | ok | error shown: yes, Bravo named: yes
+fail | Nevermore ServiceBag | init Bravo, init Charlie, init Alpha, start Alpha, start Charlie, start Bravo | thrown: broke | ok | error shown: yes, Bravo named: no
+fail | Loren | init Alpha, init Bravo | thrown: (LORENঌ) Boot failed on Server (1 problem): 1. Service 'BravoService': LorenIgnite failed: broke | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69920: (LORENঌ) Boot failed on Server (1 problem): | error shown: yes, Bravo named: yes
+fail | knit-rbxts | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: ...Rejected because it was chained to the following Promise, which encountered an error: broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | @rbxts/knit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: ...Rejected because it was chained to the following Promise, which encountered an error: broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | Proton | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | Crochet | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | TGFramework | init Bravo, init Alpha, init Charlie, start Charlie, start Bravo, start Alpha | warn: Unhandled Promise rejection: -- Promise.Error(ExecutionError) -- broke Promise created at: | ok | error shown: yes, Bravo named: no
+fail | @rbxts/loader | init Alpha, init Bravo, start Alpha | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+fail | ProviderService | init Charlie, start Charlie, init Bravo, init Alpha, start Alpha | nothing said | ok | error shown: no, Bravo named: no
+fail | Flamework | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | by hand | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Rivet | init alpha, init bravo at 1s, main at 1s | nothing said | ok
+wait | Knit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | deknit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | RbxUtil Loader | init Alpha, init Bravo at 1s, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | Leaf | init Bravo, init Alpha, start Bravo, start Alpha | warn: [Leaf] An error occurred! Message: onInit failed | ok
+wait | Lumin | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | ModuleLoader | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | Quill | init Alpha | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:13286: Attempted to yield in a noyield call
+wait | Hermes | init Alpha, init Bravo at 1s, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | Moonlets Bootloader | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | wirebox | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Nuclear | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Bootstrapper | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Modula | init Alpha, init Bravo, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | sapphire | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | print: [sapphire] Loaded 2 singletons. | ok
+wait | artwork |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:16571: [artwork.Modding]: no listeners found for onStart
+wait | Chief | init Alpha | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69815: NoYield: Attempted to yield inside a synchronous Chief step (eg. Init)
+wait | Hydrogen | init Alpha, init Bravo | nothing said | ok
+wait | Prvd 'M Wrong | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Allure | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Order | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Nevermore ServiceBag | init Alpha | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:25529: Initializing service "AlphaService" yielded
+wait | Loren | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | warn: (LORENঌ) AlphaService:LorenIgnite yielded; the boot waits for it (move yielding work to LorenBurn) / print: (LORENঌ) Burning on Server: 2 services, 0 routes, 1 ms | ok
+wait | knit-rbxts | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | @rbxts/knit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | Proton | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | Crochet | init Alpha, init Bravo at 1s, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+wait | TGFramework | init Alpha, init Bravo, start Bravo, start Alpha | nothing said | ok
+wait | @rbxts/loader | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+wait | ProviderService | init Bravo, start Bravo, init Alpha, start Alpha at 1s | nothing said | ok
+wait | Flamework | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+cycle | by hand | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | Knit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+cycle | deknit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+cycle | RbxUtil Loader | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+cycle | Leaf |  | warn: [Leaf] An error occurred! Message: Failed to require module: AlphaService / warn: [Leaf] An error occurred! Message: Failed to require module: BravoService | ok
+cycle | Lumin |  | nothing said | the start call stopped: [Framework] Added module errored: /tmp/rivet-bench/frameworks/all.luau:69479: bundle: circular require of AlphaService
+cycle | ModuleLoader | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+cycle | Quill |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69479: bundle: circular require of AlphaService
+cycle | Hermes | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+cycle | Moonlets Bootloader | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | wirebox |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:14685: stack overflow
+cycle | Nuclear | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | Bootstrapper | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | Modula | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | sapphire | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | print: [sapphire] Loaded 2 singletons. | ok
+cycle | artwork |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:16571: [artwork.Modding]: no listeners found for onStart
+cycle | Chief |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:11691: CyclicDependency: Cannot order Init (dependency cycle: AlphaService -> BravoService -> AlphaService)
+cycle | Hydrogen | init Alpha (Bravo not ready), init Bravo | nothing said | ok
+cycle | Prvd 'M Wrong |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69479: bundle: circular require of AlphaService
+cycle | Allure |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69479: bundle: circular require of AlphaService
+cycle | Order | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+cycle | Nevermore ServiceBag | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+cycle | Loren | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | print: (LORENঌ) Burning on Server: 2 services, 0 routes, 0 ms | ok
+cycle | knit-rbxts | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+cycle | @rbxts/knit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+cycle | Proton |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69967: roblox-ts: Failed to import! Detected a circular dependency chain: AlphaService  ⇒ BravoService  ⇒ AlphaService
+cycle | Crochet |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69967: roblox-ts: Failed to import! Detected a circular dependency chain: AlphaService  ⇒ BravoService  ⇒ AlphaService
+cycle | TGFramework | init Alpha (Bravo not ready), init Bravo, init Bravo, start Bravo, start Alpha | nothing said | ok
+cycle | @rbxts/loader |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:69967: roblox-ts: Failed to import! Detected a circular dependency chain: AlphaService  ⇒ BravoService  ⇒ AlphaService
+cycle | ProviderService |  | warn: Unhandled Promise rejection: table: 0x0000559fd4c0f050 | ok
+cycle | Flamework |  | nothing said | the start call stopped: /tmp/rivet-bench/frameworks/all.luau:66731: Circular dependency detected BravoService <=> AlphaService <=> BravoService
+many | framework | ms to start 200 modules (middle of 15) | frames waited | all started
+many | by hand | 0.542 ms | 0 | yes
+many | Rivet | 0.153 ms | 0 | yes
+many | Knit | 6.715 ms | 0 | yes
+many | deknit | 6.569 ms | 0 | yes
+many | RbxUtil Loader | 1.585 ms | 0 | yes
+many | Leaf | 2.100 ms | 0 | yes
+many | Lumin | 1.373 ms | 0 | yes
+many | ModuleLoader | 8.969 ms | 0 | yes
+many | Quill | 2.029 ms | 0 | yes
+many | Hermes | 1.028 ms | 0 | yes
+many | Moonlets Bootloader | 0.584 ms | 0 | yes
+many | wirebox | 6.457 ms | 0 | yes
+many | Nuclear | 0.960 ms | 0 | yes
+many | Bootstrapper | 1.612 ms | 0 | yes
+many | Modula | 19.663 ms | 0 | yes
+many | sapphire | 1.811 ms | 0 | yes
+many | artwork | 4.714 ms | 1801 | no
+many | Chief | 2.397 ms | 0 | yes
+many | Hydrogen | 1.272 ms | 0 | yes
+many | Prvd 'M Wrong | 29.688 ms | 0 | yes
+many | Allure | 9.455 ms | 201 | yes
+many | Order | 2.677 ms | 0 | yes
+many | Nevermore ServiceBag | 2.588 ms | 0 | yes
+many | Loren | 4.107 ms | 0 | yes
+many | knit-rbxts | 8.147 ms | 0 | yes
+many | @rbxts/knit | 7.866 ms | 0 | yes
+many | Proton | 1.073 ms | 0 | yes
+many | Crochet | 1.524 ms | 0 | yes
+many | TGFramework | 8.162 ms | 0 | yes
+many | @rbxts/loader | 1.270 ms | 1 | yes
+many | ProviderService | 5.176 ms | 0 | yes
+many | Flamework | 6.494 ms | 0 | yes
+== Rivet's cycle, which does not build, and its fail as `rivet run` tells it
+cycle | Rivet | nothing: the build stops | bravo.rivet:7:4: error: `alpha_ready` is in alpha.rivet, which runs after this file, and this line runs as the game starts / help: a file runs after the files it uses; call it from a function, or move the line to a file that runs later | no game to start
+fail | Rivet, rivet run | init alpha, init bravo | bravo.rivet:2: broke | the game stops
+== on Roblox, a Luau execution task per framework
+order | by hand | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | by hand | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | by hand | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | by hand | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+many | by hand | 1.029 ms | 0 | yes
+order | Rivet | init charlie, init alpha, init bravo, main | nothing said | ok
+fail | Rivet | init alpha, init bravo | nothing said | the start call stopped: TaskScript:1897: broke | error shown: yes, Bravo named: no
+wait | Rivet | init alpha, init bravo at 1s, main at 1s | nothing said | ok
+many | Rivet | 0.119 ms | 0 | yes
+order | Knit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:1260: invalid argument #3 (Instance expected, got table) TaskScript:1260 TaskScript:1389 function runExecutor TaskScript:1393 TaskScript:1793 TaskScript:1389 function runExecutor TaskScript:1452 Promise created at: TaskScript:1246 function Start T... | ok
+fail | Knit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: TaskScript:1213 function Start TaskScript:5487 function start TaskScript:5940 TaskScript:5938 ...Rejected because it was chained to the following Promise, which encountered an error: broke TaskScript:5420 function init TaskScript:5480 functio... | ok | error shown: yes, Bravo named: no
+wait | Knit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | warn: -- Promise.Error(ExecutionError) -- TaskScript:1260: invalid argument #3 (Instance expected, got table) TaskScript:1260 TaskScript:1389 function runExecutor TaskScript:1393 Promise created at: TaskScript:1246 function Start TaskScript:5487 function start TaskScript:5940 TaskScript:5938 | ok
+cycle | Knit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:1260: invalid argument #3 (Instance expected, got table) TaskScript:1260 TaskScript:1389 function runExecutor TaskScript:1393 TaskScript:1793 TaskScript:1389 function runExecutor TaskScript:1452 Promise created at: TaskScript:1246 function Start T... | ok
+many | Knit | 9.162 ms | 0 | yes
+order | deknit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:3246: invalid argument #3 (Instance expected, got table) TaskScript:3246 TaskScript:1184 function runExecutor TaskScript:1188 TaskScript:1588 TaskScript:1184 function runExecutor TaskScript:1247 Promise created at: TaskScript:3231 function Start T... | ok
+fail | deknit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: TaskScript:3189 function Start TaskScript:5473 function start TaskScript:5918 TaskScript:5916 ...Rejected because it was chained to the following Promise, which encountered an error: broke TaskScript:5398 function init TaskScript:5471 functio... | ok | error shown: yes, Bravo named: no
+wait | deknit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | warn: -- Promise.Error(ExecutionError) -- TaskScript:3246: invalid argument #3 (Instance expected, got table) TaskScript:3246 TaskScript:1184 function runExecutor TaskScript:1188 Promise created at: TaskScript:3231 function Start TaskScript:5473 function start TaskScript:5918 TaskScript:5916 | ok
+cycle | deknit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:3246: invalid argument #3 (Instance expected, got table) TaskScript:3246 TaskScript:1184 function runExecutor TaskScript:1188 TaskScript:1588 TaskScript:1184 function runExecutor TaskScript:1247 Promise created at: TaskScript:3231 function Start T... | ok
+many | deknit | 9.759 ms | 0 | yes
+order | RbxUtil Loader | init Alpha (Charlie not ready), init Bravo, init Charlie, start Charlie, start Bravo, start Alpha | nothing said | ok
+fail | RbxUtil Loader | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | RbxUtil Loader | init Alpha, init Bravo at 1s, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+cycle | RbxUtil Loader | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+many | RbxUtil Loader | 1.401 ms | 0 | yes
+order | Leaf | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+fail | Leaf | init Charlie, init Bravo, start Charlie, start Bravo, start Alpha | warn: [Leaf] An error occurred! Message: onInit failed | ok | error shown: yes, Bravo named: in a traceback only
+wait | Leaf | init Bravo, init Alpha, start Bravo, start Alpha | warn: [Leaf] An error occurred! Message: onInit failed | ok
+cycle | Leaf |  | warn: [Leaf] An error occurred! Message: Failed to require module: AlphaService / warn: [Leaf] An error occurred! Message: Failed to require module: BravoService | ok
+many | Leaf | 2.249 ms | 0 | yes
+order | Leaf |  | nothing said | the start call stopped: TaskScript:2721: Expected directory to be an Instance, got table
+fail | Leaf |  | nothing said | the start call stopped: TaskScript:2721: Expected directory to be an Instance, got table | error shown: no, Bravo named: no
+wait | Leaf |  | nothing said | the start call stopped: TaskScript:2721: Expected directory to be an Instance, got table
+cycle | Leaf |  | nothing said | the start call stopped: TaskScript:2721: Expected directory to be an Instance, got table
+order | Lumin | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Lumin | init Alpha, init Bravo | nothing said | the start call stopped: [Framework] Init errored: broke | error shown: yes, Bravo named: no
+wait | Lumin | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Lumin |  | nothing said | the start call stopped: [Framework] Added module errored: TaskScript:3375: bundle: circular require of AlphaService
+many | Lumin | 1.716 ms | 0 | yes
+order | ModuleLoader | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | nothing said | ok
+fail | ModuleLoader | init Charlie, init Bravo, init Alpha, init Bravo at 1s, init Bravo at 2s | warn: ModuleLoader  [executeAttempt:1112] BravoService:Setup lifecycle failed. Retrying in 1s... Error: broke / warn: ModuleLoader  [executeAttempt:1112] BravoService:Setup lifecycle failed. Retrying in 1s... Error: broke / warn: ModuleLoader  [:1202] Critical framework boot failure (Setup Phase): Max retry attempts reached for BravoService:Setup. Final Error: broke | ok | error shown: yes, Bravo named: yes
+wait | ModuleLoader | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+cycle | ModuleLoader | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | nothing said | ok
+many | ModuleLoader | 11.167 ms | 0 | yes
+order | Quill | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | print: [🪶] Started 3 singletons in 0ms | ok
+fail | Quill | init Alpha, init Bravo | nothing said | the start call stopped: TaskScript:3576: broke | error shown: yes, Bravo named: no
+wait | Quill | init Alpha | nothing said | the start call stopped: TaskScript:1170: Attempted to yield in a noyield call
+cycle | Quill |  | nothing said | the start call stopped: TaskScript:3391: bundle: circular require of AlphaService
+many | Quill | 2.604 ms | 0 | yes
+order | Hermes | init Alpha (Charlie not ready), init Bravo, init Charlie, start Charlie, start Bravo, start Alpha | nothing said | ok
+fail | Hermes | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Hermes | init Alpha, init Bravo at 1s, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+cycle | Hermes | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+many | Hermes | 0.888 ms | 0 | yes
+order | Moonlets Bootloader | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Moonlets Bootloader | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Moonlets Bootloader | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Moonlets Bootloader | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+many | Moonlets Bootloader | 1.157 ms | 0 | yes
+order | wirebox | init Charlie, init Alpha, init Bravo, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | wirebox | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | wirebox | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | wirebox |  | nothing said | the start call stopped: TaskScript:1184: stack overflow
+many | wirebox | 9.823 ms | 0 | yes
+order | Nuclear | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Nuclear | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Nuclear | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Nuclear | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+many | Nuclear | 0.690 ms | 0 | yes
+order | Bootstrapper | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Bootstrapper | init Alpha, init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | thrown: [Bootstrapper] Error in BravoService:init() broke ---- Stack trace ---- TaskScript:3613 function init TaskScript:3801 function init TaskScript:1204 function callMethod TaskScript:1232 function execute TaskScript:1274 function dispatch TaskScript:1369 function run TaskScript:3804 function sta... | ok | error shown: yes, Bravo named: yes
+wait | Bootstrapper | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Bootstrapper | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+many | Bootstrapper | 3.062 ms | 0 | yes
+order | Modula | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Modula | init Alpha, init Bravo, init Charlie | warn: -- Promise.Error(ExecutionError) -- The Promise at: TaskScript:1992 function Load TaskScript:4454 function start TaskScript:4776 TaskScript:4774 ...Rejected because it was chained to the following Promise, which encountered an error: broke TaskScript:4256 function init TaskScript:4453 function... | ok | error shown: yes, Bravo named: no
+wait | Modula | init Alpha, init Bravo, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Modula | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | nothing said | ok
+many | Modula | 34.967 ms | 0 | yes
+order | sapphire | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | print: [sapphire] Loaded 3 singletons. | ok
+fail | sapphire | init Charlie, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | sapphire | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | print: [sapphire] Loaded 2 singletons. | ok
+cycle | sapphire | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | print: [sapphire] Loaded 2 singletons. | ok
+many | sapphire | 1.765 ms | 0 | yes
+order | artwork |  | nothing said | the start call stopped: TaskScript:1276: [artwork.Modding]: no listeners found for onStart
+fail | artwork |  | nothing said | the start call stopped: TaskScript:1276: [artwork.Modding]: no listeners found for onStart | error shown: no, Bravo named: no
+wait | artwork |  | nothing said | the start call stopped: TaskScript:1276: [artwork.Modding]: no listeners found for onStart
+cycle | artwork |  | nothing said | the start call stopped: TaskScript:1276: [artwork.Modding]: no listeners found for onStart
+many | artwork | 30015.089 ms | 1622 | no
+order | Chief | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | print: Chief (Server) started 3 modules in 0ms | ok
+fail | Chief | init Alpha, init Bravo | nothing said | the start call stopped: TaskScript:3867: broke | error shown: yes, Bravo named: no
+wait | Chief | init Alpha | nothing said | the start call stopped: TaskScript:3867: NoYield: Attempted to yield inside a synchronous Chief step (eg. Init)
+cycle | Chief |  | nothing said | the start call stopped: TaskScript:1462: CyclicDependency: Cannot order Init (dependency cycle: AlphaService -> BravoService -> AlphaService)
+many | Chief | 4.527 ms | 0 | yes
+order | Hydrogen | init Alpha (Charlie not ready), init Bravo, init Charlie | nothing said | ok
+fail | Hydrogen | init Alpha, init Bravo, init Charlie | thrown: TaskScript:1337: [FATAL][HYDROGEN FRAMEWORK BOOTSTRAPPER] We failed to load module BravoService, See the following error message: broke - TaskScript:1132 - Server | ok | error shown: yes, Bravo named: yes
+wait | Hydrogen | init Alpha, init Bravo | nothing said | ok
+cycle | Hydrogen | init Alpha (Bravo not ready), init Bravo | nothing said | ok
+many | Hydrogen | 1.846 ms | 0 | yes
+order | Prvd 'M Wrong | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+fail | Prvd 'M Wrong | init Alpha, init Charlie, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Prvd 'M Wrong | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | nothing said | ok
+cycle | Prvd 'M Wrong |  | nothing said | the start call stopped: TaskScript:4745: bundle: circular require of AlphaService
+many | Prvd 'M Wrong | 32.665 ms | 0 | yes
+order | Allure | init Alpha (Charlie not ready), init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | nothing said | ok
+fail | Allure | init Alpha, init Bravo, init Charlie, start Alpha, start Bravo, start Charlie | warn: table: 0xb77f0a1d630056d4 ran into an error during OnInit broke | ok | error shown: yes, Bravo named: no
+wait | Allure | init Alpha, init Bravo at 5s, start Alpha at 5s, start Bravo at 5s | warn: table: 0x77da23c681ed95cc ran into an error during OnInit true | ok
+cycle | Allure |  | nothing said | the start call stopped: TaskScript:3875: bundle: circular require of AlphaService
+many | Allure | 3349.844 ms | 201 | yes
+order | Order |  | nothing said | ok
+fail | Order |  | nothing said | ok | error shown: no, Bravo named: no
+wait | Order |  | nothing said | ok
+cycle | Order |  | nothing said | ok
+many | Order | 30015.307 ms | 1799 | no
+order | Nevermore ServiceBag | init Charlie, init Alpha, init Bravo, start Bravo, start Alpha, start Charlie | nothing said | ok
+fail | Nevermore ServiceBag | init Alpha, init Charlie, init Bravo, start Bravo, start Charlie, start Alpha | thrown: broke | ok | error shown: yes, Bravo named: no
+wait | Nevermore ServiceBag | init Bravo, init Alpha | nothing said | the start call stopped: TaskScript:1262: Initializing service "AlphaService" yielded
+cycle | Nevermore ServiceBag | init Alpha (Bravo not ready), init Bravo, start Bravo, start Alpha | nothing said | ok
+many | Nevermore ServiceBag | 6.609 ms | 0 | yes
+order | Loren | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | print: (LORENঌ) Burning on Server: 3 services, 0 routes, 0 ms (offline) | ok
+fail | Loren | init Alpha, init Bravo | thrown: (LORENঌ) Boot failed on Server (1 problem): 1. Service 'BravoService': LorenIgnite failed: broke TaskScript:20594 function init TaskScript:20913 function LorenIgnite TaskScript:6290 | the start call stopped: TaskScript:20919: (LORENঌ) Boot failed on Server (1 problem): | error shown: yes, Bravo named: yes
+wait | Loren | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | warn: (LORENঌ) AlphaService:LorenIgnite yielded; the boot waits for it (move yielding work to LorenBurn) / print: (LORENঌ) Burning on Server: 2 services, 0 routes, 1016 ms (offline) | ok
+cycle | Loren | init Alpha (Bravo not ready), init Bravo, start Alpha, start Bravo | print: (LORENঌ) Burning on Server: 2 services, 0 routes, 0 ms (offline) | ok
+many | Loren | 5.792 ms | 0 | yes
+order | knit-rbxts | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:3473: invalid argument #3 (Instance expected, got table) TaskScript:3473 TaskScript:1214 function runExecutor TaskScript:1218 TaskScript:1684 TaskScript:1214 function runExecutor TaskScript:1277 Promise created at: TaskScript:3459 function Start T... | ok
+fail | knit-rbxts | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: TaskScript:3426 function Start TaskScript:7107 function start TaskScript:7283 TaskScript:7281 ...Rejected because it was chained to the following Promise, which encountered an error: broke TaskScript:6763 function init TaskScript:7100 functio... | ok | error shown: yes, Bravo named: no
+wait | knit-rbxts | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | warn: -- Promise.Error(ExecutionError) -- TaskScript:3473: invalid argument #3 (Instance expected, got table) TaskScript:3473 TaskScript:1214 function runExecutor TaskScript:1218 Promise created at: TaskScript:3459 function Start TaskScript:7107 function start TaskScript:7283 TaskScript:7281 | ok
+cycle | knit-rbxts | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:3473: invalid argument #3 (Instance expected, got table) TaskScript:3473 TaskScript:1214 function runExecutor TaskScript:1218 TaskScript:1684 TaskScript:1214 function runExecutor TaskScript:1277 Promise created at: TaskScript:3459 function Start T... | ok
+many | knit-rbxts | 9.647 ms | 0 | yes
+order | @rbxts/knit | init Charlie, init Bravo (Alpha not ready), init Alpha, start Charlie, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:2560: invalid argument #3 (Instance expected, got table) TaskScript:2560 TaskScript:1211 function runExecutor TaskScript:1215 TaskScript:1681 TaskScript:1211 function runExecutor TaskScript:1274 Promise created at: TaskScript:2549 function Start T... | ok
+fail | @rbxts/knit | init Charlie, init Bravo, init Alpha | warn: -- Promise.Error(ExecutionError) -- The Promise at: TaskScript:2525 function Start TaskScript:6792 function start TaskScript:6968 TaskScript:6966 ...Rejected because it was chained to the following Promise, which encountered an error: broke TaskScript:6448 function init TaskScript:6785 functio... | ok | error shown: yes, Bravo named: no
+wait | @rbxts/knit | init Bravo, init Alpha, start Bravo at 1s, start Alpha at 1s | warn: -- Promise.Error(ExecutionError) -- TaskScript:2560: invalid argument #3 (Instance expected, got table) TaskScript:2560 TaskScript:1211 function runExecutor TaskScript:1215 Promise created at: TaskScript:2549 function Start TaskScript:6792 function start TaskScript:6968 TaskScript:6966 | ok
+cycle | @rbxts/knit | init Bravo (Alpha not ready), init Alpha, start Bravo, start Alpha | warn: -- Promise.Error(ExecutionError) -- TaskScript:2560: invalid argument #3 (Instance expected, got table) TaskScript:2560 TaskScript:1211 function runExecutor TaskScript:1215 TaskScript:1681 TaskScript:1211 function runExecutor TaskScript:1274 Promise created at: TaskScript:2549 function Start T... | ok
+many | @rbxts/knit | 9.635 ms | 0 | yes
+order | Proton |  | nothing said | the start call stopped: TaskScript:2916: invalid argument #3 (Instance expected, got table)
+fail | Proton |  | nothing said | the start call stopped: TaskScript:2916: invalid argument #3 (Instance expected, got table) | error shown: no, Bravo named: no
+wait | Proton |  | nothing said | the start call stopped: TaskScript:2916: invalid argument #3 (Instance expected, got table)
+cycle | Proton |  | nothing said | the start call stopped: TaskScript:2916: invalid argument #3 (Instance expected, got table)
+many | Proton | 30015.304 ms | 1801 | no
+order | Crochet |  | nothing said | the start call stopped: TaskScript:2816: No service registered for name CharlieService!
+fail | Crochet | init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Crochet | init Alpha, init Bravo at 1s | nothing said | the start call stopped: TaskScript:2769: invalid argument #3 (Instance expected, got table)
+cycle | Crochet |  | nothing said | the start call stopped: TaskScript:5560: roblox-ts: Failed to import! Detected a circular dependency chain: AlphaService  ⇒ BravoService  ⇒ AlphaService
+many | Crochet | 30015.334 ms | 1801 | no
+order | TGFramework |  | warn: -- Promise.Error(ExecutionError) -- TaskScript:2659: invalid argument #3 (Instance expected, got table) TaskScript:2659 TaskScript:1204 function runExecutor TaskScript:1267 Promise created at: TaskScript:2656 function Start TaskScript:5893 function start TaskScript:5993 TaskScript:5991 | ok
+fail | TGFramework |  | warn: -- Promise.Error(ExecutionError) -- TaskScript:2659: invalid argument #3 (Instance expected, got table) TaskScript:2659 TaskScript:1204 function runExecutor TaskScript:1267 Promise created at: TaskScript:2656 function Start TaskScript:5893 function start TaskScript:5993 TaskScript:5991 | ok | error shown: no, Bravo named: no
+wait | TGFramework |  | warn: -- Promise.Error(ExecutionError) -- TaskScript:2659: invalid argument #3 (Instance expected, got table) TaskScript:2659 TaskScript:1204 function runExecutor TaskScript:1267 Promise created at: TaskScript:2656 function Start TaskScript:5893 function start TaskScript:5993 TaskScript:5991 | ok
+cycle | TGFramework |  | warn: -- Promise.Error(ExecutionError) -- TaskScript:2659: invalid argument #3 (Instance expected, got table) TaskScript:2659 TaskScript:1204 function runExecutor TaskScript:1267 Promise created at: TaskScript:2656 function Start TaskScript:5893 function start TaskScript:5993 TaskScript:5991 | ok
+many | TGFramework | 30015.295 ms | 1800 | no
+order | @rbxts/loader | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+fail | @rbxts/loader | init Alpha, init Bravo, start Alpha | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | @rbxts/loader | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | @rbxts/loader |  | nothing said | the start call stopped: TaskScript:4759: roblox-ts: Failed to import! Detected a circular dependency chain: AlphaService  ⇒ BravoService  ⇒ AlphaService
+many | @rbxts/loader | 16.605 ms | 1 | yes
+order | ProviderService | init Charlie, start Charlie, init Alpha, start Alpha, init Bravo, start Bravo | nothing said | ok
+fail | ProviderService | init Charlie, start Charlie, init Bravo, init Alpha, start Alpha | nothing said | ok | error shown: no, Bravo named: no
+wait | ProviderService | init Bravo, start Bravo, init Alpha, start Alpha at 1s | nothing said | ok
+cycle | ProviderService |  | warn: Unhandled Promise rejection: table: 0x89684243c9ac92ef TaskScript:2082 TaskScript:5257 function start TaskScript:5320 TaskScript:5318 | ok
+many | ProviderService | 3.800 ms | 0 | yes
+order | Flamework | init Charlie, init Alpha, init Bravo, start Charlie, start Alpha, start Bravo | nothing said | ok
+fail | Flamework | init Charlie, init Alpha, init Bravo | nothing said | the start call stopped: broke | error shown: yes, Bravo named: no
+wait | Flamework | init Alpha, init Bravo at 1s, start Alpha at 1s, start Bravo at 1s | nothing said | ok
+cycle | Flamework |  | nothing said | the start call stopped: TaskScript:2988: Circular dependency detected BravoService <=> AlphaService <=> BravoService
+many | Flamework | 8.710 ms | 0 | yes
+fail | Rivet, on Roblox as a game | init alpha, init bravo | [ERROR] bravo.rivet:2: broke | the game stops

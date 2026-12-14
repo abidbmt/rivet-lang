@@ -33,6 +33,7 @@ sh research/bench/testing-rivet.sh >> research/bench/testing.out   # the same in
 ROBLOX=1 sh research/bench/run.sh mocks > research/bench/mocks.out   # stand-ins for data stores and memory stores, on Roblox too
 python3 tools/roblox-run.py research/bench/testing-probe.luau > research/bench/testing-probe.out   # what Roblox refuses
 ROBLOX=1 sh research/bench/ratelimits.sh > research/bench/ratelimits.out   # rate limits: every limiter on the same calls, timed on Roblox too
+ROBLOX=1 sh research/bench/frameworks.sh > research/bench/frameworks.out   # frameworks: every one on five traces, and Rivet's; one task on Roblox per framework
 ```
 
 | File | What it is |
@@ -67,6 +68,7 @@ ROBLOX=1 sh research/bench/ratelimits.sh > research/bench/ratelimits.out   # rat
 | `mocks.luau` | 16 checks of what Roblox's data stores do, by their documentation, on every stand-in for them, and 5 on the memory store stand-in |
 | `testing-probe.luau` | `loadstring`, `debug.loadmodule` and `HttpService:JSONEncode` asked of Roblox in a Luau execution task |
 | `ratelimits.luau`, `ratelimits.sh` | every rate limiter that runs alone, set to 4 calls a second per player, on five traces in virtual time, then a check timed with the real clock; Rivet's is the function `ratelimits.rivet` compiles to |
+| `frameworks.luau`, `frameworks.sh`, `frameworks-rivet/` | every framework that starts a game's modules, on the same modules and five traces, off Roblox and one task each on Roblox; the same traces as Rivet programs; `nevermore-loader.luau` is a STAND-IN for the loader each Nevermore package finds beside it |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, and one Wally package). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
@@ -91,3 +93,5 @@ Types and checks ([types-and-checks.md](../types-and-checks.md)). The runtime ch
 Testing ([testing.md](../testing.md)). Each framework runs in a Luau process or Roblox task of its own, since some change the environment their tests run in, and a few keep every test they were ever given: `testing.luau` times those first and divides each run by the tests it held. A framework's failure message counts as naming the line when the first line number in it is a line of the benchmark, where the check was written. `stand-in-data.luau` now steps aside on Roblox, so `mocks.luau` can ask it for `HttpService:JSONEncode` off Roblox and get Roblox's own on it.
 
 Rate limits ([remotes.md](../remotes.md)). Off Roblox the traces run in virtual time: `os.clock` reads the stand-in's clock while they run, and a frame is 1/64 s so every time is exact in binary; libraries timed by `task.delay` or Heartbeat move with the same clock. The traces need Players that join and leave, which a Luau execution task cannot make, so they run off Roblox only; on Roblox only the check is timed, with a table standing for each player. rbx-net makes a folder beside its own module when it loads, which a bundle's folders cannot hold, so `ratelimits.sh` mounts an empty one there.
+
+Frameworks ([frameworks.md](../frameworks.md)). Each run is a new server: `__bundle.reset()` forgets every loaded module, and off Roblox `__drop()` drops every waiting thread and the bench disconnects what was left on RunService's events; on Roblox a run's threads live on, so a module's hooks remember their run and a later run does not hear them. Off Roblox a trace steps 12 s of frames with `__frame()`, so Promise libraries timed on Heartbeat report what they would. roblox-ts packages get a new RuntimeLib each run, and what the last one marked in `_G` is cleared. `bundle.py --values` makes a `.txt` file a StringValue, as Rojo does, for @rbxts/knit's version file. On Roblox the bundle's folders are tables, which the bench makes answer `typeof` as Instances, as the stand-in does; a framework that parents a real folder to its script still cannot. The stand-in grew for frameworks: a parent that is a bundle's folder, `RunService:IsRunMode`, `debug.getmemorycategory`, `OnServerEvent` and `OnClientEvent`.
