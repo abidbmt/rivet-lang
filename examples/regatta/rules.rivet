@@ -1,0 +1,194 @@
+-- The regatta's rules, on plain values, so the tests below run them off Roblox.
+
+pub enum Hull {
+    Raft
+    Sloop
+    Clipper
+}
+
+-- What a boat carries. Each takes one of its hull's slots.
+pub enum Fitting {
+    Sail(height: int)   -- 1 to 3: pulls with the wind
+    Oars(pairs: int)    -- 1 to 3: rows the same in any wind
+    Flag(color: Color3)
+    Lantern
+}
+
+-- A boat as a player draws it on their screen and sends it to the dock.
+pub struct Design {
+    name: string?
+    hull: Hull
+    fittings: [Fitting]
+}
+
+pub let LANES = 8
+pub let COURSE = 240       -- studs from the start to the finish
+pub let ENTRIES = 25       -- seconds the dock takes boats before a race
+pub let LONGEST = 60       -- seconds a race may run
+pub let NAME = 20          -- the most letters of a boat's name
+pub let TALLEST = 3        -- the tallest sail, and the most pairs of oars
+
+pub fn hull_name(hull: Hull) -> string {
+    match hull {
+        Raft => "Raft"
+        Sloop => "Sloop"
+        Clipper => "Clipper"
+    }
+}
+
+pub fn slots(hull: Hull) -> int {
+    match hull {
+        Raft => 3
+        Sloop => 5
+        Clipper => 7
+    }
+}
+
+pub fn hull_cost(hull: Hull) -> int {
+    match hull {
+        Raft => 0
+        Sloop => 20
+        Clipper => 60
+    }
+}
+
+-- Studs a second the bare hull makes in still water.
+pub fn hull_speed(hull: Hull) -> number {
+    match hull {
+        Raft => 2
+        Sloop => 3
+        Clipper => 4
+    }
+}
+
+pub fn fitting_name(fitting: Fitting) -> string {
+    match fitting {
+        Sail(height) => "Sail {height}"
+        Oars(pairs) => "Oars {pairs}"
+        Flag(_) => "Flag"
+        Lantern => "Lantern"
+    }
+}
+
+pub fn fitting_cost(fitting: Fitting) -> int {
+    match fitting {
+        Sail(height) => 8 * height
+        Oars(pairs) => 12 * pairs
+        Flag(_) => 3
+        Lantern => 5
+    }
+}
+
+pub fn cost(design: Design) -> int {
+    var sum = hull_cost(design.hull)
+    for fitting in design.fittings {
+        sum += fitting_cost(fitting)
+    }
+    sum
+}
+
+-- What the dock says to a design it turns away, or what the boat costs.
+pub fn check(design: Design, coins: int) -> Result[int, string] {
+    if design.fittings.len() > slots(design.hull) {
+        return Err("A {hull_name(design.hull)} holds {slots(design.hull)} fittings")
+    }
+    for fitting in design.fittings {
+        match fitting {
+            Sail(height) if height < 1 or height > TALLEST => return Err("A sail is 1 to {TALLEST} high")
+            Oars(pairs) if pairs < 1 or pairs > TALLEST => return Err("A boat rows 1 to {TALLEST} pairs of oars")
+            _ => {}
+        }
+    }
+    if let name = design.name {
+        if string.len(name) == 0 or utf8.len(name) > NAME {
+            return Err("A name is 1 to {NAME} letters")
+        }
+    }
+    let price = cost(design)
+    if price > coins {
+        return Err("This boat costs {price} coins and you have {coins}")
+    }
+    Ok(price)
+}
+
+-- Studs a second in a wind of 0 to 3: sails pull with the wind, oars row
+-- whatever it does, and every fitting weighs the hull down a little.
+pub fn speed(design: Design, wind: int) -> number {
+    var push = hull_speed(design.hull)
+    for fitting in design.fittings {
+        match fitting {
+            Sail(height) => push += 1.5 * height * wind
+            Oars(pairs) => push += 2.5 * pairs
+            _ => {}
+        }
+    }
+    push / (1 + 0.1 * design.fittings.len())
+}
+
+-- Coins for each place, the first being 1.
+pub fn prize(place: int) -> int {
+    match place {
+        1 => 60
+        2 => 35
+        3 => 20
+        _ => 8
+    }
+}
+
+pub fn wind_name(wind: int) -> string {
+    match wind {
+        0 => "Calm"
+        1 => "Light wind"
+        2 => "Fresh wind"
+        _ => "Gale"
+    }
+}
+
+-- The list without its last item.
+pub fn without_last[T](list: [T]) -> [T] {
+    var kept: [T] = []
+    for i in 1..list.len() - 1 {
+        kept.push(list[i])
+    }
+    kept
+}
+
+fn boat(hull: Hull, fittings: [Fitting]) -> Design {
+    Design(name: nil, hull: hull, fittings: fittings)
+}
+
+test("a hull holds only so many fittings") {
+    expect(check(boat(.Raft, [.Lantern, .Lantern, .Lantern]), 100) == Ok(15))
+    expect(check(boat(.Raft, [.Lantern, .Lantern, .Lantern, .Lantern]), 100) == Err("A Raft holds 3 fittings"))
+    expect(check(boat(.Clipper, [.Lantern, .Lantern, .Lantern, .Lantern]), 100) == Ok(80))
+}
+
+test("sails are 1 to 3 high, oars 1 to 3 pairs") {
+    expect(check(boat(.Sloop, [.Sail(height: 3), .Oars(pairs: 1)]), 100) == Ok(56))
+    expect(check(boat(.Sloop, [.Sail(height: 9)]), 100) == Err("A sail is 1 to 3 high"))
+    expect(check(boat(.Sloop, [.Oars(pairs: 0)]), 100) == Err("A boat rows 1 to 3 pairs of oars"))
+}
+
+test("a name is 1 to 20 letters, and a boat costs what its parts do") {
+    let named = Design(name: "Gull", hull: .Sloop, fittings: [.Lantern])
+    expect(check(named, 25) == Ok(25))
+    expect(check(named, 24) == Err("This boat costs 25 coins and you have 24"))
+    let long = Design(name: "The Unsinkable Molly Brown", hull: .Raft, fittings: [])
+    expect(check(long, 100) == Err("A name is 1 to 20 letters"))
+    let empty = Design(name: "", hull: .Raft, fittings: [])
+    expect(check(empty, 100) == Err("A name is 1 to 20 letters"))
+}
+
+test("sails win in a gale, oars in a calm") {
+    let sailer = boat(.Sloop, [.Sail(height: 3), .Sail(height: 3)])
+    let rower = boat(.Sloop, [.Oars(pairs: 3), .Oars(pairs: 3)])
+    expect(speed(sailer, 3) > speed(rower, 3))
+    expect(speed(sailer, 0) < speed(rower, 0))
+    expect(speed(boat(.Raft, []), 0) == 2)
+}
+
+test("the last fitting comes off") {
+    let left = without_last([1, 2, 3])
+    expect(left.len() == 2 and left[1] == 1 and left[2] == 2)
+    expect(without_last([1]).len() == 0)
+}

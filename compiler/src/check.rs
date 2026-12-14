@@ -1874,14 +1874,16 @@ impl<'a> Checker<'a> {
                     let f = &self.p.fns[fid as usize];
                     let msg = format!("`{}` has no value named `{}`", f.name, n.text);
                     self.diags.push(Diagnostic::new(n.span, msg).help(
-                        "`@limit` takes `per_second`, and the most characters of a string the remote is sent",
+                        "`@limit` takes `per_second`, and the most characters of a string or items of a list the remote is sent",
                     ));
                     continue;
                 };
                 let ty = self.p.locals[l as usize].ty;
-                if self.p.types.strip_optional(ty) != STRING {
+                let inner = self.p.types.strip_optional(ty);
+                let counted = matches!(self.p.types.get(inner), Ty::List(_) | Ty::Map(..));
+                if inner != STRING && !counted {
                     let msg = format!(
-                        "`@limit({}: n)` is the most characters a string may hold; `{}` is {}",
+                        "`@limit({}: n)` is the most characters a string may hold, or items a list or map; `{}` is {}",
                         n.text,
                         n.text,
                         self.name_of(ty)
@@ -1889,6 +1891,7 @@ impl<'a> Checker<'a> {
                     self.diags.push(Diagnostic::new(n.span, msg));
                     continue;
                 }
+                let what = if counted { "items" } else { "characters" };
                 match e.kind {
                     ExprKind::Number(x, true) if (1.0..=1e6).contains(&x) => {
                         self.p.fns[fid as usize].caps.push((l, x as u32));
@@ -1898,7 +1901,7 @@ impl<'a> Checker<'a> {
                             Diagnostic::new(
                                 e.span,
                                 format!(
-                                    "`{}` takes a whole number of characters, from 1 to 1,000,000, written out",
+                                    "`{}` takes a whole number of {what}, from 1 to 1,000,000, written out",
                                     n.text
                                 ),
                             )
@@ -1990,7 +1993,7 @@ impl<'a> Checker<'a> {
                 if !self.sendable_to_client(ty, &mut Vec::new()) {
                     let local = &self.p.locals[l as usize];
                     let msg = format!(
-                        "a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums whose cases hold no values, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
+                        "a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
                         local.name,
                         self.name_of(ty)
                     );
@@ -2002,19 +2005,14 @@ impl<'a> Checker<'a> {
                 }
                 continue;
             }
-            if !self.sendable(ty) {
+            if let Some(why) = self.unsendable_from_client(ty, &mut Vec::new()) {
                 let local = &self.p.locals[l as usize];
                 let msg = format!(
-                    "a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `{}` is {}",
+                    "a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
                     local.name,
                     self.name_of(ty)
                 );
-                let help = if self.has_entity(ty) {
-                    "an entity's handle means nothing on the other side: send what it holds"
-                } else {
-                    "other values over remotes are planned"
-                };
-                self.diags.push(Diagnostic::new(local.span, msg).help(help));
+                self.diags.push(Diagnostic::new(local.span, msg).help(why));
             }
         }
     }
@@ -2031,7 +2029,7 @@ impl<'a> Checker<'a> {
 
     /// Whether the server can send a value of this type to a client, which
     /// takes it as the server's: Roblox copies lists and string-keyed tables.
-    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<StructId>) -> bool {
+    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
         match self.p.types.get(ty) {
             Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(*t, seen),
             Ty::Map(k, v) => {
@@ -2042,21 +2040,83 @@ impl<'a> Checker<'a> {
                 };
                 key && self.sendable_to_client(*v, seen)
             }
+            Ty::Struct(_) | Ty::OwnEnum(_) if seen.contains(&ty) => false,
             Ty::Struct(s) => {
-                if seen.contains(s) {
-                    return false;
-                }
-                seen.push(*s);
-                let fields: Vec<TypeId> = self.p.structs[*s as usize]
+                seen.push(ty);
+                let ok = self.p.structs[*s as usize]
                     .fields
                     .iter()
-                    .map(|(_, t, _)| *t)
-                    .collect();
-                let ok = fields.iter().all(|&t| self.sendable_to_client(t, seen));
+                    .all(|(_, t, _)| self.sendable_to_client(*t, seen));
+                seen.pop();
+                ok
+            }
+            Ty::OwnEnum(e) => {
+                seen.push(ty);
+                let ok = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .flat_map(|c| c.fields.iter())
+                    .all(|(_, t)| self.sendable_to_client(*t, seen));
                 seen.pop();
                 ok
             }
             _ => self.sendable(ty),
+        }
+    }
+
+    /// Why a client can't send a value of this type to the server, which
+    /// checks all of it by its type before the remote runs; `None` if it can.
+    fn unsendable_from_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        let other = || "a client sends values the server can check by their type".to_string();
+        match self.p.types.get(ty) {
+            Ty::Entity(_) => Some(
+                "an entity's handle means nothing on the other side: send what it holds".into(),
+            ),
+            Ty::OwnEnum(e) => {
+                if seen.contains(&ty) {
+                    return Some(other());
+                }
+                seen.push(ty);
+                let why = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .flat_map(|c| c.fields.iter())
+                    .find_map(|(_, t)| self.unsendable_from_client(*t, seen));
+                seen.pop();
+                why
+            }
+            Ty::List(t) | Ty::Optional(t) => self.unsendable_from_client(*t, seen),
+            Ty::Map(k, v) => {
+                let key = match self.p.types.get(*k) {
+                    Ty::String => true,
+                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    _ => false,
+                };
+                if !key {
+                    return Some("a map a client sends is keyed by strings, or by an enum whose cases hold nothing".into());
+                }
+                self.unsendable_from_client(*v, seen)
+            }
+            Ty::Struct(s) => {
+                let def = &self.p.structs[*s as usize];
+                if def.saved {
+                    return Some(format!(
+                        "`{}` is saved, so only the server makes one: send the values it should change",
+                        def.name
+                    ));
+                }
+                if seen.contains(&ty) {
+                    return Some(other());
+                }
+                seen.push(ty);
+                let why = def
+                    .fields
+                    .iter()
+                    .find_map(|(_, t, _)| self.unsendable_from_client(*t, seen));
+                seen.pop();
+                why
+            }
+            _ => (!self.sendable(ty)).then(other),
         }
     }
 
