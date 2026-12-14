@@ -11,16 +11,16 @@ Read 2026-12-14, for plan.md's "Keeping up": every Luau release and every Roblox
 
 ## What came of it
 
-- **Five briefs under "Start now"** in the state file, written out below: Faster Luau on Roblox, Thread cleanup, Parallel step, Profile labels, Tests off Roblox. Buffers were already there from the networking sweep; this file adds a line to that brief.
+- **Four briefs under "Start now"** in the state file, written out below: Faster Luau on Roblox, Parallel step, Profile labels, Tests off Roblox. Two more items of this area are other sweeps' briefs: buffers (networking) and thread cleanup (language); this file adds a line to the first.
 - **Breaks: none.** Nothing Rivet writes (`--!optimize 2`, `local function`, `table.insert`, `table.clear`, `table.freeze`, `vector.magnitude`/`normalize`, `task.cancel`, `pcall`, `debug.info`, generalized `for`) was removed or changed in meaning. The integer work Luau removed in 0.747 (2026-11-13) was never used.
-- **Pains.** 9 eased: a local stops counting toward the 200 after its last use, and a literal constant takes no slot (Luau 0.743, Roblox 743, Live); the top-level spill into `rivet_top` stays. 37 narrows: native code reached Android clients (Creator Roadmap, 2025 and 2026) but is still opted into by hand. 38 and 39: LuauHeap, memory categories, the Script Profiler with its export, the MicroProfiler and LibMP exist, all naming Luau, not Rivet (brief "Profile labels"). 13 and 20 open: buffers and `coroutine.finally` (briefs "Remote values packed into buffers", "Thread cleanup"). 31: Lute reached 1.0.0 (2026-04-16).
+- **Pains.** 9 eased: a local stops counting toward the 200 after its last use, and a literal constant takes no slot (Luau 0.743, Roblox 743, Live); the top-level spill into `rivet_top` stays. 37 narrows: native code reached Android clients (Creator Roadmap, 2025 and 2026) but is still opted into by hand. 38 and 39: LuauHeap, memory categories, the Script Profiler with its export, the MicroProfiler and LibMP exist, all naming Luau, not Rivet (brief "Profile labels"). 13 and 20 open: buffers and `coroutine.finally` (the networking and language sweeps' briefs "Remote values packed into buffers" and "Thread cleanup"). 31: Lute reached 1.0.0 (2026-04-16).
 - **Rival: none** moved in this area.
 
 ## Counts
 
 | Source | Its own list | In this area | Elsewhere |
 |---|---|---|---|
-| Luau releases, [luau-lang/luau](https://github.com/luau-lang/luau) | 247 release numbers, 0.501 to 0.750: 245 release pages, 0.502 and 0.508 synced but never tagged, 0.585 to 0.587 never released. 2,039 notes in the "Sync to upstream/release" commits, and 220 lines only the release pages have | 754 notes and 164 release-page lines | 1,241 notes and 173 release-page items in luau-language.md; 44 lines of prose |
+| Luau releases, [luau-lang/luau](https://github.com/luau-lang/luau) | 247 release numbers, 0.501 to 0.750: 245 release pages, 0.502 and 0.508 synced but never tagged, 0.585 to 0.587 never released. 2,039 notes in the "Sync to upstream/release" commits, and 337 more items only the release pages have | 757 notes and 166 release-page lines | 1,238 notes and 171 release-page items in luau-language.md; 44 lines of prose |
 | Roblox release notes, [Creator Hub](https://create.roblox.com/docs/release-notes) | 508 (2022-01-06) to 750 (2026-12-09): 243 numbers, 240 pages with notes (585 has no page, 586 and 587 list none), 3,423 notes | 201 | 3,222 |
 | DevForum announcements since 2022-01-01 | 1,458 topics: Announcements and the Luau category's 3 | 40 | 1,418 |
 | [luau.org news](https://luau.org/news/) | 36 posts | 219 runtime items | the posts themselves, in luau-language.md |
@@ -41,10 +41,7 @@ Each is under "Start now" in `rivet/state.md`, in three lines: what is missing, 
 
 **Buffers** (pain 13) are the networking sweep's brief "Remote values packed into buffers", already under "Start now" ([networking-data-services.md](networking-data-services.md)). This area adds one line to it: buffers run as native code ([DevForum](https://devforum.roblox.com/t/2961746), 2024-05-08), `buffer.readbits`/`writebits` pack bits (Roblox 656, 2025-01-15, Live), and reading or writing a whole vector at once is Pending (Roblox 747; out of Luau's debug flag in 0.750).
 
-**Thread cleanup** (Opens; pains 18, 20).
-- *Missing:* a thread Rivet cancels (`until owner`, through `task.cancel`) runs no cleanup of its own, and a thread's error is caught by a wrapper at each start. `coroutine.finally(co, fn)` calls `fn` with `"finished"`, `"error"` or `"cancelled"` when a thread ends: ungated in Luau 0.742 (2026-10-09), Live in Roblox 742 (2026-10-08), on the [Creator Hub](https://create.roblox.com/docs/reference/engine/libraries/coroutine) page.
-- *Done:* a `spawn` block, timer or handler can say what to clean up however it ends, and a failed thread is reported in Rivet lines through `coroutine.finally` where that is smaller or faster than the wrapper.
-- *Prove:* case tests off Roblox (Luau 0.750 has it) for each of the three endings; `tests/roblox/run.py threads` on real Roblox.
+**Thread cleanup** (pains 18, 20) is the language sweep's brief, under "Start now" from [luau-language.md](luau-language.md), which also checked on real Roblox that the callback runs on `task.cancel` and on an error. What this area found for it: `coroutine.finally(co, fn)` calls `fn` with `"finished"`, `"error"` or `"cancelled"`; ungated in Luau 0.742 (2026-10-09), Live in Roblox 742 (2026-10-08), on the [Creator Hub](https://create.roblox.com/docs/reference/engine/libraries/coroutine) page.
 
 **Parallel step** (Faster).
 - *Missing:* a Rivet game steps every system on one core. Parallel Luau is live since 2022-06-16 (Actors, `task.desynchronize`, `ConnectParallel`; [DevForum](https://devforum.roblox.com/t/1836187)), with Actor messages and `SharedTable` since 2023-05-31 ([DevForum](https://devforum.roblox.com/t/2399970)); `RunService:BindToSimulationParallel` is Pending (Roblox 743, 2026-10-15).
@@ -454,10 +451,11 @@ Every release, newest first. A line for each note in this area, read in the sync
 ### 0.711 · 2026-03-06 · [release](https://github.com/luau-lang/luau/releases/tag/0.711)
 
 - Nothing · Adds a collection of new math constants to Luau's `math` library per [luau-lang/rfcs#169](https://github.com/luau-lang/rfcs/pull/169). · New `math` constants. Rivet's optimizer folds numbers itself; nothing to write.
+- Nothing, C API · In #2256, adds a state parameter to the `useratom` callback for consistency with other callbacks.
 - Nothing, both faster · Improves the compiler's type inference for vector component access, numerical for loops, function return types and singleton type annotations, fixing #2244 #2235 and #2255. · Luau's compiler now reads more types (vector components, numeric loops, return types, singleton annotations) for native code. Bears on brief "Faster Luau on Roblox".
 - Nothing, native · Fixes a bug where some operations on x86_64 would produce integers that would take up more than 32-bits when a 32-bit integer is expected. We resolve these issues by properly truncating to 32-bits in these situations.
 - Nothing, native · Improves dead store elimination for conditional jumps and fastcalls arguments, improving overall native codegen performance by about 2% on average in benchmarks, with some benchmarks as high as 25%. ---------
-- Other: 6 in the language file, 1 lines of prose, not items.
+- Other: 5 in the language file, 1 lines of prose, not items.
 
 ### 0.710 · 2026-02-27 · [release](https://github.com/luau-lang/luau/releases/tag/0.710)
 
@@ -623,13 +621,14 @@ Every release, newest first. A line for each note in this area, read in the sync
 
 ### 0.691 · 2025-09-12 · [release](https://github.com/luau-lang/luau/releases/tag/0.691)
 
+- Nothing, build · Fix gcc compile error
 - Nothing, native · Unwind info has support on Android
 - Nothing, native · Introduced a separate ctypeof function which does not constant-fold for vector arguments.
 - Nothing, both faster · We now perform string concatenation at compile time if possible (there is a known issue with the optimization that we will address next week) · Luau folds constant string joins now; Rivet's optimizer already folds them before Luau sees them.
 - Nothing, native · Make vector.lerp and math.lerp more efficient with FMA
 - Nothing, native · Record STORE_SPLIT_TVALUE as a potential restore operation to reduce number of spills to stack
 - Nothing, native · When native execution is disabled, we now mark the call frame as not executing natively, making resumption safer --- ---------
-- Other: 9 in the language file.
+- Other: 8 in the language file.
 
 ### 0.690 · 2025-09-05 · [release](https://github.com/luau-lang/luau/releases/tag/0.690)
 
@@ -1182,10 +1181,11 @@ Every release, newest first. A line for each note in this area, read in the sync
 - Nothing, native · Fixed a narrow edge case that could result in an infinite loop without an interruption
 - Nothing, native · Fixed a negative array out-of-bounds access issue
 - Nothing, native · Temporarily reverted linear block predecessor value propagation
+- Nothing, native · Removed "none ptr" from lea instruction disassembly logging
 - Nothing, build · CMake configuration now validates dependencies to maintain separation between components
 - Nothing, build · Improvements to the fuzzer coverage
 - Nothing, build · Deduplicator for fuzzed callstacks ---------
-- Other: 6 in the language file.
+- Other: 5 in the language file.
 
 ### 0.600 · 2023-10-20 · [release](https://github.com/luau-lang/luau/releases/tag/0.600)
 
@@ -1743,9 +1743,10 @@ Every release, newest first. A line for each note in this area, read in the sync
 ### 0.532 · 2022-06-16 · [release](https://github.com/luau-lang/luau/releases/tag/0.532)
 
 - On the release page only:
+  - Nothing, build · C++20 builds, and `require` as an identifier (under Analysis)
   - Nothing, fix · Fix closing argument upvalues in inlined functions (-O2)
   - Nothing, both faster · Functions used where many values are taken can be inlined when they return one value (-O2)
-- Other: 2 in the language file.
+- Other: 1 in the language file.
 
 ### 0.531 · 2022-06-16 · [release](https://github.com/luau-lang/luau/releases/tag/0.531)
 
@@ -1809,11 +1810,12 @@ Every release, newest first. A line for each note in this area, read in the sync
 ### 0.524 · 2022-04-21 · [release](https://github.com/luau-lang/luau/releases/tag/0.524)
 
 - On the release page only:
+  - Nothing, build · GCC 9 warnings fixed (under Analysis)
   - Nothing, build · Bytecode compiler about 5% faster
   - Nothing, both faster · At -O2 the compiler unrolls short `for` loops · Rivet's modules start with `--!optimize 2`, so its short loops (`for _ in 1..3`) get it.
   - Nothing, both faster · Incremental GC pacing more even
   - Nothing, both faster · Slower sweeping pace, less frame time per GC step
-- Other: 4 in the language file.
+- Other: 3 in the language file.
 
 ### 0.523 · 2022-04-14 · [release](https://github.com/luau-lang/luau/releases/tag/0.523)
 
