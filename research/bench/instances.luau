@@ -14,6 +14,7 @@ local function import(module)
 end
 
 local RUNS = 9
+local REPS = 10 -- passes in each timed run of jobs 1 and 3
 local N = 1000
 
 ---------------------------------------------------------------- every library, loaded first
@@ -103,18 +104,6 @@ local ServerStorage = game:GetService("ServerStorage")
 local function median(xs)
 	table.sort(xs)
 	return xs[(#xs + 1) // 2]
-end
-
--- The middle of RUNS runs, in µs a call, with a frame between runs.
-local function timed(fn)
-	local times = {}
-	for r = 1, RUNS do
-		local t = os.clock()
-		fn()
-		times[r] = (os.clock() - t) * 1e6
-		task.wait()
-	end
-	return median(times)
 end
 
 local function say(v)
@@ -610,10 +599,11 @@ local function jobAttributes()
 		})
 	end
 	if L.flamework then
+		-- getComponent makes one at once when it can; the tag's own signal comes a moment later
 		local function component(p)
 			local f = flameworkUp()
 			p:AddTag("TurretF")
-			waitUntil(function() return f.components:getComponent(p, f.turret) ~= nil end, 1)
+			settle(3)
 			return f.components:getComponent(p, f.turret)
 		end
 		form("Flamework components 1.3.2: this.attributes", {
@@ -649,9 +639,10 @@ local function jobAttributes()
 			extra = function()
 				local p = attrPart(7)
 				local c = component(p)
+				local before = c.attributes.range
 				p:SetAttribute("range", "far")
 				settle(2)
-				return `another script sets range "far" on a part whose component read 7: this.attributes.range gives {say(c.attributes.range)}`
+				return `another script sets range "far" on a part whose component read {say(before)}: this.attributes.range gives {say(c.attributes.range)}, the part holds {say(p:GetAttribute("range"))}`
 			end,
 		})
 	end
@@ -781,25 +772,56 @@ local function jobAttributes()
 		})
 	end
 
+	-- Each form makes what it needs, then the forms take turns: REPS passes of each form a run,
+	-- RUNS runs, each form's middle run printed, so a slower moment of the server falls on all.
+	local made = {}
 	for _, f in A do
 		local ok, err = pcall(function()
 			local ws, note = if f.kind == "cfg" then configs else parts, ""
 			if f.make then
 				local start = os.clock()
-				local made, how = f.make(ws)
-				ws = made
+				local m, how = f.make(ws)
+				ws = m
 				note = how or string.format("making one for each part: %.1f ms", (os.clock() - start) * 1000)
 			end
-			local sum
-			local us = timed(function()
-				sum = f.pass(ws)
-			end)
-			local answer = if sum == expected then "right" else `wrong: {say(sum)} for {expected}`
-			print(`attributes | {f.name} | {string.format("%.0f", us)} µs per 1,000 parts | {answer} | {note}`)
+			made[f] = { ws = ws, note = note, times = {} }
 		end)
 		if not ok then
-			print(`attributes | {f.name} | stops: {clean(err)}`)
+			made[f] = { stopped = clean(err) }
 		end
+	end
+	for _ = 1, RUNS do
+		for _, f in A do
+			local m = made[f]
+			if not m.stopped then
+				local t0 = os.clock()
+				local ok, sum = pcall(function()
+					local sum
+					for _ = 1, REPS do
+						sum = f.pass(m.ws)
+					end
+					return sum
+				end)
+				if ok then
+					table.insert(m.times, (os.clock() - t0) * 1e6 / REPS)
+					m.sum = sum
+				else
+					m.stopped = clean(sum)
+				end
+			end
+		end
+		task.wait()
+	end
+	for _, f in A do
+		local m = made[f]
+		if m.stopped then
+			print(`attributes | {f.name} | stops: {m.stopped}`)
+		else
+			local answer = if m.sum == expected then "right" else `wrong: {say(m.sum)} for {expected}`
+			print(`attributes | {f.name} | {string.format("%.0f", median(m.times))} µs per 1,000 parts | {answer} | {m.note}`)
+		end
+	end
+	for _, f in A do
 		if f.read then
 			local mk = if f.kind == "cfg" then cfgPart else attrPart
 			local function look(fn, range)
@@ -986,6 +1008,7 @@ local function jobBinding()
 					trove:Add(function()
 						unbind(inst)
 					end)
+					return trove
 				end, { Tags = { tag }, AutoStart = true })
 			end,
 		})
@@ -1515,18 +1538,42 @@ local function jobChildren()
 		print(`children-extra | QueryBuilder 0.2.7 | Model, :Child(Humanoid#Humanoid), :Child(BasePart#HumanoidRootPart) gives {say(chained:ToQuery())}`)
 	end
 
+	-- the passes take turns, as in job 1
+	local runs = {}
 	for _, f in C do
-		local ok, err = pcall(function()
-			local w, hd, hp
-			local us = timed(function()
-				w, hd, hp = f.pass(models)
-			end)
-			local got = `{w} whole, {hd} with a head, health {hp}`
-			print(`children | {f.name} | {string.format("%.0f", us)} µs per 1,000 models | {if got == expected then "right" else `wrong: {got}; right: {expected}`}`)
-		end)
-		if not ok then
-			print(`children | {f.name} | stops: {clean(err)}`)
+		runs[f] = { times = {} }
+	end
+	for _ = 1, RUNS do
+		for _, f in C do
+			local m = runs[f]
+			if not m.stopped then
+				local t0 = os.clock()
+				local ok, w, hd, hp = pcall(function()
+					local w, hd, hp
+					for _ = 1, REPS do
+						w, hd, hp = f.pass(models)
+					end
+					return w, hd, hp
+				end)
+				if ok then
+					table.insert(m.times, (os.clock() - t0) * 1e6 / REPS)
+					m.got = `{w} whole, {hd} with a head, health {hp}`
+				else
+					m.stopped = clean(w)
+				end
+			end
 		end
+		task.wait()
+	end
+	for _, f in C do
+		local m = runs[f]
+		if m.stopped then
+			print(`children | {f.name} | stops: {m.stopped}`)
+		else
+			print(`children | {f.name} | {string.format("%.0f", median(m.times))} µs per 1,000 models | {if m.got == expected then "right" else `wrong: {m.got}; right: {expected}`}`)
+		end
+	end
+	for _, f in C do
 		local function verdict(opts, name)
 			local m = probeBody(opts)
 			local pok, r = pcall(f.accepts, m, name)

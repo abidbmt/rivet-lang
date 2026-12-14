@@ -1,10 +1,10 @@
 #!/bin/sh
 # Pain 26, attributes, names and tags as untyped strings: builds research/bench/instances.luau with
-# every library, loads them off Roblox, and with ROBLOX=1 runs the three jobs on Roblox, in two
-# Luau execution tasks (attributes and children; binding), since a task stops at 120 seconds.
+# every library, loads them off Roblox, and with ROBLOX=1 runs the three jobs on Roblox, in Luau
+# execution tasks of their own (attributes and children; binding), since a task stops at 120 seconds.
 # Rivet's rows are what instances.rivet compiles to at -O1; what Rivet's build says of a misspelt
 # name or a wrong value is printed first. The Roblox build keeps only the modules a run off Roblox
-# loads, and every module of Nevermore and the Rivet file (`--keep-mount`).
+# loads, and the modules named below (`--keep-mount`).
 #   ROBLOX=1 sh research/bench/instances.sh > research/bench/instances.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -29,6 +29,9 @@ for p in baseobject binder brio cancellabledelay canceltoken deferred ducktype i
   done
 done
 specs=$(echo "$specs" | sed 's|/\./loader=|/loader=|g; s|/\.=|=|g')
+# What the libraries reach past what a run off Roblox loads: every module of Nevermore's packages,
+# Fabric's (whose two shims are given values off Roblox), and the Rivet file.
+keep=$(for s in $specs; do case "$s" in Nevermore/*|node_modules/@rbxts/fabric=*|RivetInstances=*) echo "--keep-mount=${s%%=*}" ;; esac; done)
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"
 echo "== what Rivet's build says, each line added to instances.rivet"
 for snip in 'fn w(t: Turret) { set_range(t, "far") }' 'fn w(t: Turret) { t.range = "far" }' 'fn w(t: Turret) -> number { t.rnge }' 'fn w(m: Model) -> number { let b = m as? Body ?? return 0
@@ -44,8 +47,14 @@ $L -O2 "$T/all.luau"
 [ -n "$ROBLOX" ] || exit 0
 python3 "$here/bundle.py" --record "$T/record.luau" "$here/instances.luau" $specs
 $L -O2 "$T/record.luau" | grep '^bundle-load' > "$T/loads"
+# Times on Roblox move with the server a task gets, so the timed jobs of the first task run three
+# times, each on a server of its own; the probes say the same each time.
 for job in attributes,children binding; do
-  echo "== on Roblox, a Luau execution task: $job"
-  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" --keep-mount=Nevermore --keep-mount=RivetInstances --only=$job "$T/roblox-$job.luau" "$here/instances.luau" $specs
-  python3 "$root/tools/roblox-run.py" "$T/roblox-$job.luau" | grep ' | '
+  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" $keep --only=$job "$T/roblox-$job.luau" "$here/instances.luau" $specs
 done
+for run in 1 2 3; do
+  echo "== on Roblox, a Luau execution task: attributes and children, run $run"
+  python3 "$root/tools/roblox-run.py" "$T/roblox-attributes,children.luau" | grep ' | '
+done
+echo "== on Roblox, a Luau execution task: binding"
+python3 "$root/tools/roblox-run.py" "$T/roblox-binding.luau" | grep ' | '
