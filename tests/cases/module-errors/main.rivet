@@ -5,7 +5,7 @@ use shop
 
 let bag = Bag()
 print(price(1) + helper())
-pub fn shown() { }
+pub fn shown() {}
 fn f() {
     pub let x = 1
     use shop.{Bag}

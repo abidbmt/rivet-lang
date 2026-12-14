@@ -3,5 +3,5 @@ use shop.{price}
 struct Bag {
     weight: number = 1
 }
-server remote fn sell(player: Player) { }
+server remote fn sell(player: Player) {}
 pub let from_extra = price(2)

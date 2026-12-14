@@ -229,7 +229,6 @@ fn wait_in_lobby() {
     }
 }
 
-
 -- Each player's screen: the lobby's clock, and what just happened.
 client let status_label = TextLabel(
     Size: UDim2(0, 420, 0, 36),
