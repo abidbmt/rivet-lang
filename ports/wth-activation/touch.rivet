@@ -1,0 +1,9 @@
+use character.{is_from_maybe_character}
+
+client fn supports_character(target: Instance) -> bool {
+    target.GetAttribute("SupportsCharacter") as? bool ?? false
+}
+
+pub client fn is_toucher_valid(target: Instance, toucher: BasePart) -> bool {
+    supports_character(target) and is_from_maybe_character(toucher)
+}
