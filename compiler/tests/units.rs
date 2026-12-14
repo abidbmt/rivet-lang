@@ -134,3 +134,28 @@ fn roblox_api_reads() {
     );
     assert!(api.source.starts_with("Studio 0.750"), "{}", api.source);
 }
+
+/// The place's baseplate has its top at y = 0. A place file puts a part where
+/// its CFrame says; a Position there does not load, which left the baseplate
+/// at y = 0 with game 1's coins inside it.
+#[test]
+fn baseplate_top_is_at_zero() {
+    use rivet::project::Layout;
+    use rivet::standin::rojo::{PLACE_CONFIG, write_configs};
+    let dir = std::env::temp_dir().join(format!("rivet-baseplate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let layout = Layout {
+        name: "place".into(),
+        scripts: vec![],
+        baseplate: true,
+    };
+    write_configs(&dir, &layout).unwrap();
+    let config = std::fs::read_to_string(dir.join(PLACE_CONFIG)).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        config.contains("\"Size\": [2048, 16, 2048]")
+            && config.contains("\"CFrame\": [0, -8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]"),
+        "{config}"
+    );
+    assert!(!config.contains("\"Position\""), "{config}");
+}
