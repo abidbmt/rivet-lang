@@ -135,19 +135,61 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     }
 }
 
-/// Whether the `@` options before a declaration are built: none, or
-/// `@limit` or `@product` before a `server remote fn`.
+/// Whether the `@` options before a declaration are built: none, `@limit`
+/// or `@product` before a `server remote fn`, or `@latest` before a
+/// `client remote fn`.
 fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
     attrs.is_empty()
         || (matches!(decl, DeclKind::Fn(_))
-            && fn_mods(mods) == Some((Side::Server, Remote::Server))
-            && attrs.iter().all(remote_attr))
+            && match fn_mods(mods) {
+                Some((Side::Server, Remote::Server)) => attrs.iter().all(remote_attr),
+                Some((Side::Client, Remote::Client)) => attrs.iter().all(client_attr),
+                _ => false,
+            })
 }
 
 /// An `@` option a server remote takes.
 fn remote_attr(a: &tree::Attr) -> bool {
     a.name.text == "limit" || a.name.text == "product"
 }
+
+/// An `@` option a client remote takes.
+fn client_attr(a: &tree::Attr) -> bool {
+    a.name.text == "latest"
+}
+
+/// The fewest bytes a value of this type packs into (luau/wire.rs): what a
+/// remote sends at least, whatever its values hold.
+fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
+    match p.types.get(ty) {
+        Ty::Int | Ty::Bool | Ty::String | Ty::Optional(_) | Ty::List(_) | Ty::Map(..) => 1,
+        Ty::Number => 8,
+        Ty::OwnEnum(e) => {
+            if p.enums[*e as usize].cases.len() <= 256 {
+                1
+            } else {
+                2
+            }
+        }
+        Ty::Data(d) => match api().datatypes[*d as usize].name.as_str() {
+            "Vector3" | "Color3" => 12,
+            "Vector2" => 8,
+            "CFrame" => 48,
+            _ => 0,
+        },
+        Ty::Struct(s) => p.structs[*s as usize]
+            .fields
+            .iter()
+            .map(|(_, t, _)| fewest_bytes(p, *t))
+            .sum(),
+        _ => 0,
+    }
+}
+
+/// The most bytes a buffer an `@latest` remote sends may hold: Roblox drops
+/// an unreliable message past 1,000 bytes, "997 characters for a single
+/// string" (release 656), and a buffer goes as a string does.
+pub const LATEST_MOST: u32 = 997;
 
 /// The side and remote kind the words before a `fn` give it, or `None` for
 /// words that are not built.
@@ -1301,6 +1343,7 @@ impl<'a> Checker<'a> {
                 let is_product = attrs.iter().any(|a| a.name.text == "product");
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
                     self.limit(attrs, fid);
+                    self.latest(attrs, fid);
                     self.p.fns[fid as usize].product = product;
                     self.top.insert(f.name.text.clone(), Binding::Fn(fid));
                 }
@@ -1766,9 +1809,54 @@ impl<'a> Checker<'a> {
             limit: None,
             caps: Vec::new(),
             product: None,
+            latest: false,
             test: None,
         });
         Some(fid)
+    }
+
+    /// `@latest` on a client remote, which takes nothing, and whose values
+    /// must fit an unreliable message.
+    fn latest(&mut self, attrs: &[tree::Attr], fid: FnId) {
+        let mut seen = false;
+        for a in attrs.iter().filter(|a| a.name.text == "latest") {
+            if seen {
+                self.error(a.span, "a remote takes one `@latest`".to_string());
+                continue;
+            }
+            seen = true;
+            if a.args.is_some() {
+                self.diags.push(
+                    Diagnostic::new(a.span, "`@latest` takes nothing".to_string())
+                        .help("write `@latest` alone before the `client remote fn`"),
+                );
+            }
+            // Two bytes number each call, so the client keeps the newest.
+            let f = &self.p.fns[fid as usize];
+            let fewest = 2 + f
+                .params
+                .iter()
+                .map(|&l| fewest_bytes(&self.p, self.p.locals[l as usize].ty))
+                .sum::<u32>();
+            if fewest > LATEST_MOST {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        format!(
+                            "`{}` packs into at least {} bytes a call, past the {LATEST_MOST} an unreliable message holds",
+                            f.name,
+                            if fewest >= 1000 {
+                                format!("{},{:03}", fewest / 1000, fewest % 1000)
+                            } else {
+                                fewest.to_string()
+                            }
+                        ),
+                    )
+                    .help("send fewer values, or leave out `@latest` to send it reliably"),
+                );
+            }
+        }
+        self.p.fns[fid as usize].latest = seen;
     }
 
     /// `@product(3412341234)`: the developer product's id, from the Creator
@@ -2237,20 +2325,42 @@ impl<'a> Checker<'a> {
             {
                 self.decl(decl, split_pub(mods).0, span, out)
             }
-            // `@limit` or `@product` on anything but a server remote.
+            // `@limit` or `@product` on anything but a server remote, or
+            // `@latest` on anything but a client remote.
             StmtKind::Decl { attrs, mods, decl }
-                if mods_built(split_pub(mods).0, decl) && attrs.iter().all(remote_attr) =>
+                if mods_built(split_pub(mods).0, decl)
+                    && attrs.iter().all(|a| remote_attr(a) || client_attr(a)) =>
             {
-                let a = &attrs[0];
-                let help = if a.name.text == "limit" {
-                    "it limits what each player sends it: how often, and how long its strings are"
-                } else {
-                    "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays"
+                let kind = match decl {
+                    DeclKind::Fn(_) => fn_mods(split_pub(mods).0),
+                    _ => None,
+                };
+                let a = attrs
+                    .iter()
+                    .find(|a| match kind {
+                        Some((_, Remote::Server)) => !remote_attr(a),
+                        Some((_, Remote::Client)) => !client_attr(a),
+                        _ => true,
+                    })
+                    .unwrap_or(&attrs[0]);
+                let (before, help) = match a.name.text.as_str() {
+                    "limit" => (
+                        "server",
+                        "it limits what each player sends it: how often, and how long its strings are",
+                    ),
+                    "product" => (
+                        "server",
+                        "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays",
+                    ),
+                    _ => (
+                        "client",
+                        "the server sends it unreliably, for state where only the newest value matters",
+                    ),
                 };
                 self.diags.push(
                     Diagnostic::new(
                         a.span,
-                        format!("`@{}` goes before a `server remote fn`", a.name.text),
+                        format!("`@{}` goes before a `{before} remote fn`", a.name.text),
                     )
                     .help(help),
                 );
@@ -3106,6 +3216,7 @@ impl<'a> Checker<'a> {
             limit: None,
             caps: Vec::new(),
             product: None,
+            latest: false,
             test: Some(name),
         });
         self.in_test = true;

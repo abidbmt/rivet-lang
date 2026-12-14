@@ -16,6 +16,7 @@
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
     python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
+    python3 tests/roblox/run.py latest    # @latest remotes: lost and late calls, the newest still arrives
     python3 tests/roblox/run.py quarry --server-authority
 
 With --server-authority the check runs under Roblox's Server Authority, as
@@ -58,6 +59,7 @@ CHECKS = {
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
     "wire": ("tests/cases/wire.rivet", "", ["one"]),
+    "latest": ("tests/cases/latest.rivet", "", ["one"]),
 }
 
 args = sys.argv[1:]
@@ -107,6 +109,9 @@ def wire(part, pack, unpack):
 # The server packs what clients hear and checks what they send; a client packs
 # what it sends and reads what it hears.
 wired = wire(luau, "wire_pack", "wire_checked") + wire(client, "wire_pack", "wire_unpack")
+# The `@latest` remotes, whose calls the check numbers as the server does.
+for n in re.findall(r'^local \w+ = Instance\.new\("UnreliableRemoteEvent"\)\n\w+\.Name = "(\w+)"', luau, re.M):
+    wired += f"wire_latest.{n} = 0\n"
 start = f"rivet_saved_start({{{saved}}}"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()

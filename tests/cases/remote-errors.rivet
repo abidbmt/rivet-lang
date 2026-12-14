@@ -56,3 +56,25 @@ server remote fn half(player: Player, name: string) {
 server remote fn empty(player: Player) {
     print(4)
 }
+@latest
+server remote fn aim(player: Player, at: Vector3) {
+    print(at.X)
+}
+@latest(2)
+client remote fn bounce(height: number) {
+    print(height)
+}
+@latest
+@latest
+client remote fn twice_latest(height: number) {
+    print(height)
+}
+@latest
+client remote fn too_big(a: CFrame, b: CFrame, c: CFrame, d: CFrame, e: CFrame, f: CFrame, g: CFrame, h: CFrame, i: CFrame, j: CFrame, k: CFrame, l: CFrame, m: CFrame, n: CFrame, o: CFrame, p: CFrame, q: CFrame, r: CFrame, s: CFrame, t: CFrame, u: CFrame) {
+    print(a.X)
+}
+@latest
+@limit(per_second: 2)
+client remote fn limited(height: number) {
+    print(height)
+}

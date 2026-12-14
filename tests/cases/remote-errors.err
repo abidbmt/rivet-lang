@@ -61,3 +61,22 @@ remote-errors.rivet:55:1: error: `@limit` takes how many calls a second, or a st
   55 | @limit()
      | ^^^^^^^^
     help: `@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`
+remote-errors.rivet:59:1: error: `@latest` goes before a `client remote fn`
+  59 | @latest
+     | ^^^^^^^
+    help: the server sends it unreliably, for state where only the newest value matters
+remote-errors.rivet:63:1: error: `@latest` takes nothing
+  63 | @latest(2)
+     | ^^^^^^^^^^
+    help: write `@latest` alone before the `client remote fn`
+remote-errors.rivet:68:1: error: a remote takes one `@latest`
+  68 | @latest
+     | ^^^^^^^
+remote-errors.rivet:72:1: error: `too_big` packs into at least 1,010 bytes a call, past the 997 an unreliable message holds
+  72 | @latest
+     | ^^^^^^^
+    help: send fewer values, or leave out `@latest` to send it reliably
+remote-errors.rivet:77:1: error: `@limit` goes before a `server remote fn`
+  77 | @limit(per_second: 2)
+     | ^^^^^^^^^^^^^^^^^^^^^
+    help: it limits what each player sends it: how often, and how long its strings are

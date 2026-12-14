@@ -21,9 +21,14 @@ server remote fn buy(player: Player, level: int) {
     wallet.coins -= price(level)
     tell(player, "bought level {level}")
 }
+@latest
+client remote fn show_coins(coins: int) {
+    print("{coins} coins")
+}
 server remote fn find(player: Player) {
     let wallet = Wallet.of(player) ?? return
     wallet.coins += 25
+    show_coins(player, wallet.coins)
 }
 on Wallet.loaded |player, wallet| {
     Folder(Name: "leaderstats", Parent: player) {
@@ -48,4 +53,12 @@ test("a buyer pays once a second, and keeps what is left") {
     let back = await join("Ana")
     expect(Wallet.of(back)!.coins == 5)
     expect(back.FindFirstChild("leaderstats") != nil)
+}
+test("a player sees the newest count") {
+    let bo = await join("Bo")
+    find(bo)
+    expect(show_coins.last(bo) == 25)
+    find(bo)
+    find(bo)
+    expect(show_coins.last(bo) == 75)
 }

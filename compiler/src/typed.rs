@@ -212,6 +212,12 @@ pub struct Function {
     /// server runs it, exactly once for each purchase, with the player's
     /// saved struct, which is written before Roblox hears it was given.
     pub product: Option<f64>,
+    /// `@latest` on a client remote: sent through an UnreliableRemoteEvent,
+    /// for state where only the newest value matters. The client runs only
+    /// a call newer than the last it ran, and the newest call still arrives:
+    /// it goes again reliably when no newer one follows soon, and a player
+    /// who joins gets the last call to every player.
+    pub latest: bool,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,

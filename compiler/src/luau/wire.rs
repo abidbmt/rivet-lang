@@ -57,6 +57,9 @@ struct Gen<'w, 'a> {
     first: bool,
     /// The values take the same bytes every call, in a buffer of their own.
     fixed: bool,
+    /// Where the values start: 2 for an `@latest` remote, whose first two
+    /// bytes number the call.
+    start: u32,
 }
 
 /// The bytes the buffer a remote packs into starts with (runtime.rs, WIRE).
@@ -129,7 +132,7 @@ impl Gen<'_, '_> {
 
     fn room(&mut self, n: u32) {
         let first = std::mem::replace(&mut self.first, false);
-        if n > 0 && !self.fixed && !(first && n <= FIRST_ROOM) {
+        if n > 0 && !self.fixed && !(first && self.start + n <= FIRST_ROOM) {
             self.line(&format!("if at + {n} > room then"));
             self.depth += 1;
             self.line(&format!("grow(at + {n})"));
@@ -603,7 +606,7 @@ impl Writer<'_> {
                 _ => false,
             }
         }
-        self.remote_shapes(f).iter().any(smaller)
+        self.p.fns[f as usize].latest || self.remote_shapes(f).iter().any(smaller)
     }
 
     /// The packing and reading of every remote that this side sends or hears
@@ -670,6 +673,7 @@ impl Writer<'_> {
                     guarded: func.remote == Remote::Server,
                     first: true,
                     fixed: false,
+                    start: if func.latest { 2 } else { 0 },
                 };
                 if sends {
                     let vs: Vec<String> = (1..=shapes.len()).map(|i| format!("a{i}")).collect();
@@ -681,8 +685,12 @@ impl Writer<'_> {
                     let fixed: Option<u32> = shapes.iter().map(|s| g.exact(s)).sum();
                     g.fixed = fixed.is_some();
                     match fixed {
-                        Some(n) => g.line(&format!("local out, at = buffer.create({n}), 0")),
-                        None => g.line("local at = 0"),
+                        Some(n) => g.line(&format!(
+                            "local out, at = buffer.create({}), {}",
+                            n + g.start,
+                            g.start
+                        )),
+                        None => g.line(&format!("local at = {}", g.start)),
                     }
                     if has_beside {
                         g.line("local x, xn = {}, 0");
@@ -713,11 +721,11 @@ impl Writer<'_> {
                     match fixed {
                         Some(n) => {
                             if g.guarded {
-                                g.fail(&format!("buffer.len(b) ~= {n}"));
+                                g.fail(&format!("buffer.len(b) ~= {}", n + g.start));
                             }
-                            g.line("local at = 0");
+                            g.line(&format!("local at = {}", g.start));
                         }
-                        None => g.line("local len, at = buffer.len(b), 0"),
+                        None => g.line(&format!("local len, at = buffer.len(b), {}", g.start)),
                     }
                     if has_beside {
                         g.line("local xn = 0");
