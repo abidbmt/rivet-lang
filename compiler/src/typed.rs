@@ -267,9 +267,11 @@ pub enum TStmt {
         f: FnId,
         span: Span,
     },
-    /// `on signal |a, b| { ... }`.
+    /// `on signal |a, b| { ... }`; with `until`, the handler goes when that
+    /// Instance is destroyed.
     On {
         signal: TExprId,
+        until: Option<TExprId>,
         params: Vec<LocalId>,
         body: Block,
         span: Span,
@@ -277,6 +279,14 @@ pub enum TStmt {
     /// `after(seconds) { ... }`.
     After {
         delay: TExprId,
+        until: Option<TExprId>,
+        body: Block,
+        span: Span,
+    },
+    /// `spawn { ... }`: the block runs now, on its own thread, so a wait in it
+    /// does not hold up the lines after.
+    Spawn {
+        until: Option<TExprId>,
         body: Block,
         span: Span,
     },
@@ -299,6 +309,7 @@ impl TStmt {
             | TStmt::Fn { span, .. }
             | TStmt::On { span, .. }
             | TStmt::After { span, .. }
+            | TStmt::Spawn { span, .. }
             | TStmt::Client { span, .. } => *span,
         }
     }
@@ -387,6 +398,9 @@ pub enum TExprKind {
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil.
     AsClass(TExprId, String),
+    /// `await call`: the call may wait, and other code run meanwhile. Only a
+    /// mark; the call is the value.
+    Await(TExprId),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
 }
@@ -464,7 +478,7 @@ impl Program {
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) => vec![*a, *b],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
-            TExprKind::AsClass(a, _) => vec![*a],
+            TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
             TExprKind::Return(a) => a.iter().copied().collect(),
             TExprKind::Call(f, args) => std::iter::once(*f).chain(args.iter().copied()).collect(),
             TExprKind::Method(o, _, args) => {
@@ -588,8 +602,16 @@ impl Program {
             TStmt::While { cond, body, .. } => (vec![*cond], vec![body]),
             TStmt::Range { from, to, body, .. } => (vec![*from, *to], vec![body]),
             TStmt::Each { list, body, .. } => (vec![*list], vec![body]),
-            TStmt::On { signal, body, .. } => (vec![*signal], vec![body]),
-            TStmt::After { delay, body, .. } => (vec![*delay], vec![body]),
+            TStmt::On {
+                signal,
+                until,
+                body,
+                ..
+            } => (std::iter::once(*signal).chain(*until).collect(), vec![body]),
+            TStmt::After {
+                delay, until, body, ..
+            } => (std::iter::once(*delay).chain(*until).collect(), vec![body]),
+            TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
             TStmt::Client { body, .. } => (vec![], vec![body]),
             TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
         };

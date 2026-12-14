@@ -273,8 +273,30 @@ impl Scan<'_> {
                 let eff = self.a.block(self.p, body);
                 self.looped(&eff, |s| s.block(body));
             }
-            TStmt::On { signal, .. } => self.expr(*signal),
-            TStmt::After { delay, .. } => self.expr(*delay),
+            TStmt::On { signal, until, .. } => {
+                self.expr(*signal);
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+            }
+            TStmt::After { delay, until, .. } => {
+                self.expr(*delay);
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+            }
+            // A `spawn` block runs now, up to its first wait, as a function
+            // of its own: what it changes ends the key.
+            TStmt::Spawn { until, .. } => {
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+                self.acted = true;
+                let eff = self.a.stmt(self.p, s);
+                if self.k.killed_by(&eff) {
+                    self.live = false;
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => {}
         }
     }
@@ -566,7 +588,9 @@ impl Sharer {
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(p, body)
             }
-            TStmt::On { body, .. } | TStmt::After { body, .. } => self.function(p, body),
+            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Spawn { body, .. } => {
+                self.function(p, body)
+            }
             TStmt::Client { body, .. } => self.block(p, body),
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }

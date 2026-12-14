@@ -144,6 +144,8 @@ pub fn write_side(
         "rivet_saved",
         "rivet_saved_start",
         "rivet_remotes",
+        "rivet_until",
+        "rivet_owned",
     ] {
         reserved.insert(n.to_string());
     }
@@ -221,6 +223,9 @@ pub fn write_side(
         || has_list_write(program, &body);
     if past_end {
         w.lines(crate::runtime::PAST_END);
+    }
+    if uses_until(program, &body) {
+        w.lines(crate::runtime::UNTIL);
     }
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
@@ -313,6 +318,27 @@ pub fn write_side(
     }
 }
 
+/// Whether a side's code says `until` anywhere: on a handler, timer or
+/// `spawn` block, in its top level or a function it declares.
+fn uses_until(p: &Program, body: &Block) -> bool {
+    let mut blocks = crate::effects::blocks_within(p, body);
+    for s in &body.stmts {
+        if let TStmt::Fn { f, .. } = s {
+            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
+        }
+    }
+    blocks.iter().any(|b| {
+        b.stmts.iter().any(|s| {
+            matches!(
+                s,
+                TStmt::On { until: Some(_), .. }
+                    | TStmt::After { until: Some(_), .. }
+                    | TStmt::Spawn { until: Some(_), .. }
+            )
+        })
+    })
+}
+
 /// Whether a block writes a list's place, `list[i] = v`.
 fn has_list_write(p: &Program, b: &Block) -> bool {
     let mut found = false;
@@ -328,6 +354,7 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
                 | TStmt::Each { body, .. }
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
+                | TStmt::Spawn { body, .. }
                 | TStmt::Client { body, .. } => walk(p, body, found),
                 TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, found),
                 _ => {}
@@ -406,7 +433,7 @@ fn uses_roblox(p: &Program) -> bool {
 
 fn has_roblox_stmt(b: &Block) -> bool {
     b.stmts.iter().any(|s| match s {
-        TStmt::On { .. } | TStmt::After { .. } | TStmt::Client { .. } => true,
+        TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } | TStmt::Client { .. } => true,
         TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
             has_roblox_stmt(body)
         }
@@ -1588,30 +1615,63 @@ impl Writer<'_> {
             }
             TStmt::On {
                 signal,
+                until,
                 params,
                 body,
                 ..
             } => {
-                let s = self.value(*signal);
+                let mut vs =
+                    self.values(&std::iter::once(*signal).chain(*until).collect::<Vec<_>>());
+                let owner = until.map(|_| vs.pop().unwrap());
+                let s = vs.pop().unwrap();
                 let params: Vec<&str> = params
                     .iter()
                     .map(|&l| self.names[l as usize].as_str())
                     .collect();
                 let head = format!("{}:Connect(function({})", s.at(P_ATOM), params.join(", "));
-                self.line(&head);
-                self.indent += 1;
-                self.block(body, &Tail::Discard);
-                self.indent -= 1;
-                self.line("end)");
+                self.handler_body(&head, body, owner, "end)");
             }
-            TStmt::After { delay, body, .. } => {
-                let d = self.value(*delay);
-                self.line(&format!("task.delay({}, function()", d.text));
-                self.indent += 1;
-                self.block(body, &Tail::Discard);
-                self.indent -= 1;
-                self.line("end)");
+            TStmt::After {
+                delay, until, body, ..
+            } => {
+                let mut vs =
+                    self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
+                let owner = until.map(|_| vs.pop().unwrap());
+                let d = vs.pop().unwrap();
+                let head = format!("task.delay({}, function()", d.text);
+                self.handler_body(&head, body, owner, "end)");
             }
+            TStmt::Spawn { until, body, .. } => match until {
+                None => self.handler_body("task.spawn(function()", body, None, "end)"),
+
+                // The thread is made and handed to its owner before it starts,
+                // so a block that destroys the owner at once still ends.
+                Some(u) => {
+                    let owner = self.value(*u);
+                    self.line("task.spawn(rivet_until(coroutine.create(function()");
+                    self.indent += 1;
+                    self.block(body, &Tail::Discard);
+                    self.indent -= 1;
+                    self.line(&format!("end), {}))", owner.text));
+                }
+            },
+        }
+    }
+
+    /// A handler's, timer's or thread's function, `head` then the body then
+    /// `close`; with an owner, wrapped in `rivet_until(..., owner)`, which ends
+    /// it when the owner is destroyed.
+    fn handler_body(&mut self, head: &str, body: &Block, owner: Option<Val>, close: &str) {
+        match &owner {
+            Some(_) => self.line(&format!("rivet_until({head}")),
+            None => self.line(head),
+        }
+        self.indent += 1;
+        self.block(body, &Tail::Discard);
+        self.indent -= 1;
+        match owner {
+            Some(o) => self.line(&format!("{close}, {})", o.text)),
+            None => self.line(close),
         }
     }
 
@@ -2266,6 +2326,8 @@ impl Writer<'_> {
     fn value(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
         match &x.kind {
+            // Only a mark, taken off after checking.
+            TExprKind::Await(a) => self.value(*a),
             TExprKind::Number(n) => {
                 let s = number(*n);
                 if s.starts_with('-') {

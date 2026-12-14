@@ -6,6 +6,7 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 |---|---|---|
 | [alloy.md](alloy.md) | Alloy, a language for Roblox that compiles to Luau | 0.2.1, 2026-12-13 |
 | [flamework.md](flamework.md) | Flamework, a roblox-ts framework, and Alloy beside it | 1.3.2, 2026-12-13 |
+| [cleanup-and-waits.md](cleanup-and-waits.md) | Every library in the collection that answers pains 17 and 18: cleanup bags and Promises | each at the commit scanned, 2026-12-14 |
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
 

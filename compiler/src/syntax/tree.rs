@@ -21,6 +21,13 @@ pub struct Name {
     pub span: Span,
 }
 
+/// `until owner` before a passed block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Until {
+    pub word: Name,
+    pub owner: ExprId,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinOp {
     Coalesce,
@@ -338,11 +345,15 @@ pub enum StmtKind {
     /// `after(5) { ... }`: a call followed by a block it is passed.
     Passed {
         callee: ExprId,
+        /// `after(5) until arena { ... }`: what it lasts until.
+        until: Option<Until>,
         params: Option<Vec<Param>>,
         block: Block,
     },
+    /// `on signal until owner |a| { ... }`.
     On {
         signal: ExprId,
+        until: Option<Until>,
         params: Option<Vec<Param>>,
         block: Block,
     },
@@ -738,12 +749,18 @@ impl Tree {
             }
             StmtKind::Passed {
                 callee,
+                until,
                 params,
                 block,
             } => {
                 out.push_str("(passed ");
                 self.sx_expr(out, *callee);
                 out.push(' ');
+                if let Some(u) = until {
+                    let _ = write!(out, "({} ", u.word.text);
+                    self.sx_expr(out, u.owner);
+                    out.push_str(") ");
+                }
                 self.sx_opt(out, params, |t, o, p| t.sx_params(o, p));
                 out.push(' ');
                 self.sx_block(out, block);
@@ -751,12 +768,18 @@ impl Tree {
             }
             StmtKind::On {
                 signal,
+                until,
                 params,
                 block,
             } => {
                 out.push_str("(on ");
                 self.sx_expr(out, *signal);
                 out.push(' ');
+                if let Some(u) = until {
+                    let _ = write!(out, "({} ", u.word.text);
+                    self.sx_expr(out, u.owner);
+                    out.push_str(") ");
+                }
                 self.sx_opt(out, params, |t, o, p| t.sx_params(o, p));
                 out.push(' ');
                 self.sx_block(out, block);

@@ -15,8 +15,8 @@ local function describe(goal)
 		local target, next_swing = goal[2], goal[3]
 		return `hitting {target} at {next_swing}`
 	else
-		local until_ = goal[2]
-		return `stunned until {until_}`
+		local ends = goal[2]
+		return `stunned until {ends}`
 	end
 end
 local function pick(n)
@@ -143,8 +143,8 @@ do
 			local target = enemies_goal_1[e]
 			print(`{enemies_name[e]} hits {target}`)
 		else
-			local until_ = enemies_goal_1[e]
-			if until_ > 1 then
+			local ends = enemies_goal_1[e]
+			if ends > 1 then
 				enemies_health[e] -= 2
 			end
 		end

@@ -63,6 +63,7 @@ fn blocks(p: &Program) -> Vec<&Block> {
                 | TStmt::Each { body, .. }
                 | TStmt::On { body, .. }
                 | TStmt::After { body, .. }
+                | TStmt::Spawn { body, .. }
                 | TStmt::Client { body, .. } => walk(p, body, out),
                 TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, out),
                 TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
@@ -115,8 +116,9 @@ fn stmt_exprs(s: &TStmt, out: &mut Vec<TExprId>) {
         TStmt::While { cond, .. } => out.push(*cond),
         TStmt::Range { from, to, .. } => out.extend([*from, *to]),
         TStmt::Each { list, .. } => out.push(*list),
-        TStmt::On { signal, .. } => out.push(*signal),
-        TStmt::After { delay, .. } => out.push(*delay),
+        TStmt::On { signal, until, .. } => out.extend(std::iter::once(*signal).chain(*until)),
+        TStmt::After { delay, until, .. } => out.extend(std::iter::once(*delay).chain(*until)),
+        TStmt::Spawn { until, .. } => out.extend(*until),
         TStmt::Fn { .. } | TStmt::Client { .. } => {}
     }
 }
@@ -266,6 +268,7 @@ fn retain_block(p: &mut Program, b: &mut Block, keep: &dyn Fn(&Program, &TStmt) 
             | TStmt::Each { body, .. }
             | TStmt::On { body, .. }
             | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
             | TStmt::Client { body, .. } => dropped |= retain_block(p, body, keep),
             _ => {}
         }

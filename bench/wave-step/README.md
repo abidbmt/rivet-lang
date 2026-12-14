@@ -15,6 +15,15 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 4
+
+Game 4's check, after `await`, `spawn` and `until` went in (the step uses none of them; its `until`
+fields are now `ends`). Off Roblox ([bench-game4.out](bench-game4.out), middle of nine runs, taking turns):
+Rivet 3.18 ms against the bar's 3.17 interpreted, 1.04 against 1.04 native; the bar with a table per
+enemy 3.69 and 1.91. On Roblox 0.750, through `tools/roblox-run.py`: Rivet 4.80, 4.79 and 5.13 ms,
+the bar 4.51 and 4.81 (a third task was refused with 429). Rivet stays level with the bar, and hard
+limit 3 holds.
+
 ## Results, 2026-12-14, after the storage and shared reads work
 
 Off Roblox, Luau 0.750 ([bench.out](bench.out), middle of nine runs, taking turns, `sh bench.sh`):

@@ -33,7 +33,7 @@ fn count(t: Tower) {
 
 fn wait_for(t: Tower) {
     let before = t.hits
-    let found = workspace.WaitForChild("Base", 5)
+    let found = await workspace.WaitForChild("Base", 5)
     print(before + t.hits)
 }
 
@@ -45,7 +45,7 @@ fn place() {
 
 fn place_slowly() {
     for t in towers {
-        let found = workspace.WaitForChild("Base", 5)
+        let found = await workspace.WaitForChild("Base", 5)
         print((spots[1] + spots[2] * t.size).X)
     }
 }

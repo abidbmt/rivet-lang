@@ -519,3 +519,51 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the rate limit every game writes by hand (pain 16). Each player gets a bucket of n calls, at least one, that refills at n a second; a call when it is empty is dropped silently, before the values are checked, and the bucket goes when the player leaves. `per_second` is a number written out, so `0.5` is one call every two seconds.
   undo:    easy
 ```
+
+2026-12-14  `await` before every call that can wait
+  before:  let gui = player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+           play(Players.GetPlayers())
+  after:   let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+           await play(Players.GetPlayers())
+           -- Luau: the call alone; `await` is only a mark
+  why:     pain 17: while a call waits, other code runs, and the player may have left when it returns. Every call that can wait says so where it is made: a Roblox method or library function that yields, or a Rivet function whose own lines wait (worked out, not declared). Missing it is an error, and so is `await` before a call that never waits, so the mark always means something. The rivals (research/cleanup-and-waits.md) make a wait visible by turning the code into a Promise chain, with tables and closures each step; no library marks a plain yielding call. A function value cannot wait, since it may run where Luau cannot yield. The planned sample `await sleep(10)` is `await task.wait(10)`: Roblox's own name, as `math.random` is.
+  undo:    easy: compiler/src/waits.rs
+
+2026-12-14  `spawn { }` runs a block on its own thread
+  before:  (planned)
+  after:   spawn {
+               loop {
+                   await wait_in_lobby()
+                   await play(Players.GetPlayers())
+               }
+           }
+           -- Luau: task.spawn(function() ... end)
+  why:     a lobby's clock is lines that wait, one after the other; `spawn` lets them wait without holding up the rest of the file. It starts at once, so at the top level it may use only what is declared above it, like any line there.
+  undo:    easy
+
+2026-12-14  `until owner` ends a handler, timer or thread when an Instance is destroyed
+  before:  local trove = Trove.new()
+           trove:AttachToInstance(arena)
+           trove:Connect(RunService.Heartbeat, function(dt) ... end)
+           trove:Add(task.delay(0.5, function() ... end))
+  after:   on RunService.Heartbeat until arena |dt| { ... }
+           after(0.5) until arena { ... }
+           spawn until arena { ... }
+           -- Luau: rivet_until(RunService.Heartbeat:Connect(function(dt) ... end), arena)
+  why:     pain 18. Every cleanup library in the collection is a bag that things are added to by hand; Janitor, better-maid and Trove can end the bag when an Instance is destroyed, which is what game code wants most (research/cleanup-and-waits.md). Roblox already ends an Instance's children and the handlers on its own events, so only what outlives them needs a lifetime: handlers on services, timers, threads. `until` names it where the thing is made, with no bag to carry. One bag and one `Destroying` handler per owner; threads are held weakly, so ended ones go at once. Checked on real Roblox: after `arena.Destroy()`, 0 more Heartbeat steps, the timer never ran and the thread stopped.
+  undo:    easy: compiler/src/runtime.rs UNTIL
+
+2026-12-14  A handler on a service's event inside a function needs `until`
+  before:  fn play() {
+               on RunService.Heartbeat |dt| { ... }     -- a new handler every match, never removed
+           }
+  after:   error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+           help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
+  why:     the leak every cleanup library exists for, caught at compile time. Only events of services, `workspace` and saved structs, which never end; a part's or player's events end with it. The top level and a `client` block run once, so they need none.
+  undo:    easy
+
+2026-12-14  `until` is a reserved word
+  before:  Stunned(until: number)      ball.until
+  after:   Stunned(ends: number)       ball.ends
+  why:     a soft word clashes with the words before a declaration (`server remote fn`): bison finds a conflict after `NAME NAME`. Luau reserves `until` too, so Roblox programmers never name anything that. Games 2 and 3, the tests and the speed check are renamed.
+  undo:    easy

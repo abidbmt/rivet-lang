@@ -19,8 +19,8 @@ local function describe(goal)
 		local target = goal[2]
 		return `hitting {target}`
 	else
-		local until_ = goal[2]
-		return `stunned until {until_}`
+		local ends = goal[2]
+		return `stunned until {ends}`
 	end
 end
 print(price("Turret") + price("Wall"))

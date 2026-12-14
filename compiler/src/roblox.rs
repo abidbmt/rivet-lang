@@ -336,7 +336,15 @@ fn parse(text: &str) -> Result<Api, String> {
             In::Library => {
                 let l = api.libraries.last_mut().unwrap();
                 match word {
-                    "static" => l.functions.push(name_and_sig(rest).map_err(fail)?),
+                    "static" => {
+                        let (text, yields) = match rest.strip_suffix(" yields") {
+                            Some(t) => (t, true),
+                            None => (rest, false),
+                        };
+                        let (name, mut sig) = name_and_sig(text).map_err(fail)?;
+                        sig.yields = yields;
+                        l.functions.push((name, sig));
+                    }
                     "const" => {
                         let (name, ty) = rest
                             .split_once(": ")

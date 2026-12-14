@@ -1,0 +1,27 @@
+waits.rivet:3:5: error: `task.wait` can wait, and other code runs meanwhile: write `await` before the call
+  3 |     task.wait(1)
+    |     ^^^^^^^^^^^^
+waits.rivet:6:5: error: `rest` can wait, and other code runs meanwhile: write `await` before the call
+  6 |     rest()
+    |     ^^^^^^
+waits.rivet:7:16: error: `WaitForChild` can wait, and other code runs meanwhile: write `await` before the call
+  7 |     let base = workspace.WaitForChild("Base", 5)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+waits.rivet:8:5: error: `await` goes before a call that can wait, and this one never does
+  8 |     await print("hi")
+    |     ^^^^^^^^^^^^^^^^^
+waits.rivet:11:22: error: a function value can't wait: it may run where nothing can
+  11 |     items.retain(|p| await workspace.WaitForChild(p.Name, 1) != nil)
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write a named `fn`, or wait outside the `|...|`
+waits.rivet:16:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+  16 |     on RunService.Heartbeat |dt| {
+     |        ^^^^^^^^^^^^^^^^^^^^
+    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
+waits.rivet:22:20: error: `until` needs an Instance, which ends it when destroyed, and this is int
+  22 |     after(1) until 5 {
+     |                    ^
+waits.rivet:25:17: error: `until` needs an Instance, which ends it when destroyed, and this is Instance?
+  25 |     spawn until arena.Parent {
+     |                 ^^^^^^^^^^^^
+    help: it may be nil: name it first, as in `let arena = x ?? return`

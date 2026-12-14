@@ -1,0 +1,28 @@
+-- Every call that can wait is written with `await`, and nothing else is.
+fn rest() {
+    task.wait(1)
+}
+fn go() {
+    rest()
+    let base = workspace.WaitForChild("Base", 5)
+    await print("hi")
+}
+fn keep(items: [Part]) {
+    items.retain(|p| await workspace.WaitForChild(p.Name, 1) != nil)
+}
+
+-- A handler on an event that never ends needs `until`, inside a function.
+fn start(arena: Folder) {
+    on RunService.Heartbeat |dt| {
+        print(dt)
+    }
+    on Players.PlayerAdded until arena |player| {
+        print(player.Name)
+    }
+    after(1) until 5 {
+        print("late")
+    }
+    spawn until arena.Parent {
+        print("never")
+    }
+}

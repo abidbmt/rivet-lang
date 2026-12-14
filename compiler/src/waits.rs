@@ -1,0 +1,223 @@
+//! `await` marks every call that can wait.
+//!
+//! While a call waits, other code runs: handlers, timers, other threads. The
+//! player may have left and the part may be gone when it returns (pain 17).
+//! So a call that can wait is written `await call(...)`, and `await` before a
+//! call that never waits is a mistake too: the mark always means something.
+//!
+//! A call can wait when it is a Roblox method or library function that
+//! yields (`yields` in api.txt), or a Rivet function whose own lines wait.
+//! A handler, a timer or a `spawn` block runs on its own thread, so a wait in
+//! one does not make the function around it wait. A function value cannot
+//! wait, since it may run where Luau cannot yield.
+
+use crate::diag::Diagnostic;
+use crate::roblox::{Member, api};
+use crate::typed::*;
+use crate::types::Ty;
+
+pub fn check(p: &Program) -> Vec<Diagnostic> {
+    let waits = waiting_fns(p);
+    let mut c = Check {
+        p,
+        waits: &waits,
+        diags: Vec::new(),
+    };
+    c.block(&p.body, false);
+    for f in &p.fns {
+        c.block(&f.body, false);
+    }
+    c.diags
+}
+
+/// Which functions can wait, to a fixed point: a function waits when its own
+/// lines call one that does.
+pub fn waiting_fns(p: &Program) -> Vec<bool> {
+    let mut waits = vec![false; p.fns.len()];
+    loop {
+        let mut changed = false;
+        for (i, f) in p.fns.iter().enumerate() {
+            if !waits[i] && block_waits(p, &waits, &f.body) {
+                waits[i] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            return waits;
+        }
+    }
+}
+
+/// Whether running the call itself can wait, its values aside.
+pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
+    let api = api();
+    match &p.expr(e).kind {
+        TExprKind::Call(f, _) => match p.expr(*f).kind {
+            // A remote sends a message and goes on.
+            TExprKind::Fn(g) => p.fns[g as usize].remote == Remote::No && waits[g as usize],
+            _ => false,
+        },
+        TExprKind::Method(o, name, _) => match p.types.get(p.expr(*o).ty) {
+            Ty::Class(c) => matches!(
+                api.member(*c as usize, name),
+                Some((_, Member::Method(sig))) if sig.yields
+            ),
+            _ => false,
+        },
+        TExprKind::Static(path, _) => {
+            let (lib, name) = path.split_once('.').unwrap_or((path, ""));
+            api.libraries
+                .iter()
+                .find(|l| l.name == lib)
+                .is_some_and(|l| l.functions.iter().any(|(n, s)| n == name && s.yields))
+        }
+        _ => false,
+    }
+}
+
+/// Whether a block's own lines can wait: not those of the handlers, timers,
+/// `spawn` blocks, functions and function values inside it.
+fn block_waits(p: &Program, waits: &[bool], b: &Block) -> bool {
+    b.stmts.iter().any(|s| stmt_waits(p, waits, s))
+        || b.tail.is_some_and(|t| expr_waits(p, waits, t))
+}
+
+fn stmt_waits(p: &Program, waits: &[bool], s: &TStmt) -> bool {
+    let roots = crate::effects::stmt_roots(s);
+    if roots.iter().any(|&e| expr_waits(p, waits, e)) {
+        return true;
+    }
+    match s {
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            block_waits(p, waits, body)
+        }
+        _ => false,
+    }
+}
+
+fn expr_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
+    if call_waits(p, waits, e) {
+        return true;
+    }
+    if p.children(e).into_iter().any(|c| expr_waits(p, waits, c)) {
+        return true;
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind
+        && arms
+            .iter()
+            .any(|a| a.guard.is_some_and(|g| expr_waits(p, waits, g)))
+    {
+        return true;
+    }
+    match &p.expr(e).kind {
+        TExprKind::Closure { .. } => false,
+        _ => p
+            .inner_blocks(e)
+            .into_iter()
+            .any(|b| block_waits(p, waits, b)),
+    }
+}
+
+struct Check<'a> {
+    p: &'a Program,
+    waits: &'a [bool],
+    diags: Vec<Diagnostic>,
+}
+
+impl Check<'_> {
+    fn block(&mut self, b: &Block, in_closure: bool) {
+        for s in &b.stmts {
+            self.stmt(s, in_closure);
+        }
+        if let Some(t) = b.tail {
+            self.expr(t, false, in_closure);
+        }
+    }
+
+    fn stmt(&mut self, s: &TStmt, in_closure: bool) {
+        for e in crate::effects::stmt_roots(s) {
+            self.expr(e, false, in_closure);
+        }
+        match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                self.block(body, in_closure)
+            }
+            // These run on threads of their own, where waiting is fine.
+            TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
+            | TStmt::Client { body, .. } => self.block(body, false),
+            // Checked once, from the program's list of functions.
+            TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
+        }
+    }
+
+    fn expr(&mut self, e: TExprId, awaited: bool, in_closure: bool) {
+        let p = self.p;
+        let x = p.expr(e);
+        let waits = call_waits(p, self.waits, e);
+        if let TExprKind::Await(inner) = &x.kind {
+            if in_closure {
+                self.diags.push(
+                    Diagnostic::new(
+                        x.span,
+                        "a function value can't wait: it may run where nothing can",
+                    )
+                    .help("write a named `fn`, or wait outside the `|...|`"),
+                );
+            } else if !call_waits(p, self.waits, *inner)
+                && !matches!(p.expr(*inner).kind, TExprKind::Error)
+            {
+                let d = Diagnostic::new(
+                    x.span,
+                    "`await` goes before a call that can wait, and this one never does",
+                );
+                self.diags.push(d);
+            }
+            self.expr(*inner, true, in_closure);
+            return;
+        }
+        if waits && !awaited {
+            let name = self.called(e);
+            let msg = format!(
+                "{name} can wait, and other code runs meanwhile: write `await` before the call"
+            );
+            let d = Diagnostic::new(x.span, msg);
+            let d = if in_closure {
+                d.help(
+                    "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
+                )
+            } else {
+                d
+            };
+            self.diags.push(d);
+        }
+        for c in p.children(e) {
+            self.expr(c, false, in_closure);
+        }
+        if let TExprKind::Match { arms, .. } = &x.kind {
+            for a in arms {
+                if let Some(g) = a.guard {
+                    self.expr(g, false, in_closure);
+                }
+            }
+        }
+        let closure = matches!(x.kind, TExprKind::Closure { .. });
+        for b in p.inner_blocks(e) {
+            self.block(b, in_closure || closure);
+        }
+    }
+
+    /// The name of what a call calls, for messages.
+    fn called(&self, e: TExprId) -> String {
+        match &self.p.expr(e).kind {
+            TExprKind::Call(f, _) => match self.p.expr(*f).kind {
+                TExprKind::Fn(g) => format!("`{}`", self.p.fns[g as usize].name),
+                _ => "this call".into(),
+            },
+            TExprKind::Method(_, name, _) => format!("`{name}`"),
+            TExprKind::Static(path, _) => format!("`{path}`"),
+            _ => "this call".into(),
+        }
+    }
+}

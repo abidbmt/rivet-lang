@@ -34,7 +34,7 @@ struct Building {
 enum Goal {
     Walking
     Hitting(building: Building, next_swing: number)
-    Stunned(until: number)
+    Stunned(ends: number)
 }
 
 struct Enemy {
@@ -92,8 +92,8 @@ fn step(now: number, dt: number) {
                     enemy.goal = .Hitting(building, next_swing: now + SWING)
                 }
             }
-            Stunned(until) => {
-                if now >= until {
+            Stunned(ends) => {
+                if now >= ends {
                     enemy.goal = .Walking
                 }
             }
@@ -112,7 +112,7 @@ fn fire(now: number) {
             }
             turret.next_shot = now + RELOAD
             enemy.health -= SHOT
-            enemy.goal = .Stunned(until: now + STUN)
+            enemy.goal = .Stunned(ends: now + STUN)
             break
         }
     }
@@ -144,7 +144,7 @@ fn world() {
         if k == 5 {
             enemy.goal = .Hitting(wall, next_swing: 0)
         } else if k == 6 {
-            enemy.goal = .Stunned(until: 1000000000)
+            enemy.goal = .Stunned(ends: 1000000000)
         } else if k == 7 {
             enemy.health = 0
         }

@@ -21,6 +21,7 @@ pub mod storage;
 pub mod syntax;
 pub mod typed;
 pub mod types;
+pub mod waits;
 
 use diag::Diagnostic;
 use optimize::Level;

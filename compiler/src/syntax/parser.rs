@@ -654,9 +654,11 @@ impl Parser {
             Tok::On => {
                 self.bump();
                 let signal = self.postfix()?;
+                let until = self.until()?;
                 let (params, block) = self.passed()?;
                 StmtKind::On {
                     signal,
+                    until,
                     params,
                     block,
                 }
@@ -683,10 +685,12 @@ impl Parser {
                     self.bump();
                     let value = self.expr()?;
                     StmtKind::Assign(op, left, value)
-                } else if matches!(self.peek(), Tok::LBrace | Tok::Pipe) {
+                } else if matches!(self.peek(), Tok::LBrace | Tok::Pipe | Tok::Until) {
+                    let until = self.until()?;
                     let (params, block) = self.passed()?;
                     StmtKind::Passed {
                         callee: left,
+                        until,
                         params,
                         block,
                     }
@@ -700,6 +704,21 @@ impl Parser {
         };
         let span = self.from(start);
         Ok(self.tree.add_stmt(kind, span))
+    }
+
+    /// `until owner`, before a passed block.
+    fn until(&mut self) -> R<Option<Until>> {
+        if self.at(&Tok::Until) {
+            let word = Name {
+                text: "until".into(),
+                span: self.span(),
+            };
+            self.bump();
+            let owner = self.postfix()?;
+            Ok(Some(Until { word, owner }))
+        } else {
+            Ok(None)
+        }
     }
 
     fn passed(&mut self) -> R<(Option<Vec<Param>>, Block)> {

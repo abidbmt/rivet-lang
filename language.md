@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 and 2 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 4 are written in these forms.
 
 ### Lines
 
@@ -175,7 +175,7 @@ let prices = ["wall": 5, "turret": 20]
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(until: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. `match` gives a value.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. `match` gives a value.
 
 ```rivet
 enum Tool {
@@ -188,19 +188,19 @@ struct Wall {
 enum Goal {
     Walking
     Hitting(wall: Wall, next_swing: number)
-    Stunned(until: number)
+    Stunned(ends: number)
 }
 let wall = Wall()
 var goal = Goal.Hitting(wall, next_swing: 3)
 goal = .Walking
 if goal == .Walking {
-    goal = Goal.Stunned(until: 2)
+    goal = Goal.Stunned(ends: 2)
 }
 match goal {
     Walking => print("walking")
     Hitting(target, next_swing) if next_swing > 2 => print(target.health)
     Hitting(_, _) => print("waiting")
-    Stunned(until) => print(until)
+    Stunned(ends) => print(ends)
 }
 let reach = match Tool.Bow {
     Sword => 4
@@ -275,6 +275,35 @@ on coin.Touched |hit| {
 }
 on Players.PlayerAdded |player| {
     print(player.Name)
+}
+```
+
+### Waiting and lifetimes
+
+A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
+
+`spawn` runs its block at once, on its own thread, so the lines after it go on while it waits.
+
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
+
+```rivet
+fn match_of(seconds: int) {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+    on RunService.Heartbeat until arena |dt| {
+        print(dt)
+    }
+    after(30) until arena {
+        print("never, if the match ends first")
+    }
+    spawn until arena {
+        await task.wait(1)
+        print("a second in")
+    }
+    await task.wait(seconds)
+    arena.Destroy()
+}
+spawn {
+    await match_of(60)
 }
 ```
 
@@ -472,7 +501,7 @@ pub fn spawn_coin() {
 
 ### Game forms
 
-Timers, passed blocks and waiting:
+Timers and passed blocks:
 
 ```rivet
 every(60) {
@@ -481,14 +510,9 @@ every(60) {
 every_frame |dt| {
     step(dt)
 }
-spawn {
-    load(player)
-}
 defer {
     bubble.Destroy()
 }
-let data = await store.GetAsync(key)
-await sleep(10)
 ```
 
 Remotes that answer, and state a screen follows:

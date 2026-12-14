@@ -8,7 +8,7 @@ let DAMAGE = 6
 enum Goal {
     Walking
     Hitting(building: Building, next_swing: number)
-    Stunned(until: number)
+    Stunned(ends: number)
 }
 
 entity struct Enemy {
@@ -61,7 +61,7 @@ fn step(now: number, dt: number) {
                     Goal.Walking
                 }
             }
-            Stunned(until) if now >= until => enemy.goal = .Walking
+            Stunned(ends) if now >= ends => enemy.goal = .Walking
             _ => {}
         }
     }
