@@ -1555,6 +1555,89 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Measured on Roblox: game 7's round 92 bytes a call before, 17 after; its board of eight 505, 89; a buy 21, 17 (bench/wire). Step 11's snapshot, 100 entities (bench/targets/snapshot/packed.out, middle of three, the same hour): 7,011 bytes before, 1,737 after (1,207 once Roblox packs them; by hand 1,612 and 1,055), 93.9 µs a snapshot before and 72.6 after (by hand 24.0); a cast 2.26 µs before and 2.98 after (by hand 1.98), 32 bytes before and 29 after. The rest is step 12's: reading takes 32 µs of the snapshot on Roblox, 7 of it making the 100 structs the handler is given, where the target reads the buffer in its loop.
   undo:    easy: luau/wire.rs (`packs` false sends every remote as it is), runtime.rs WIRE
 
+2026-12-14  An entity struct whose things never leave their loop is kept in groups by its flags
+  before:  for _2 = 1, Mob[1] do
+               local mob = _1[_2]
+               if mob then
+                   if not Mob_frozen_[_2] then
+                       Mob_position_[_2] += Mob_velocity_[_2] * dt
+                   ...
+                   local ends: number? = Mob_burning_[_2]
+                   if ends ~= nil then
+                       Mob_health_[_2] -= 1
+                       if Mob_health_[_2] <= 0 then
+                           rivet_remove(Mob, mob)
+  after:   local Mob = {rest = {n = 0, position = {}, ...}, burning = {...}, frozen = {...}, burning_frozen = {...}}
+           -- the burning group: no test of `frozen` or `burning`, which it knows
+           for mob = _12, 1, -1 do
+               local mob_velocity: vector = Mob_velocity[mob]
+               local mob_position_: vector = Mob_position[mob] + mob_velocity * dt
+               ...
+               local mob_health: number = Mob_health[mob] - 1
+               Mob_health[mob] = mob_health
+               if mob_health <= 0 then
+                   dead += 1
+                   local rivet_last = _8.n
+                   Mob_position[mob], ... = Mob_position[rivet_last], ...
+           -- the frozen group: nothing in the body touches it, so no loop
+  why:     step 12, the swarm. The step-11 target keeps mobs in four groups by what they are, as jecs keeps an archetype, so moving walks only what moves and burning only what burns; Rivet's slots walked every slot, tested each one's handle, and tested `frozen` and `burning` per mob. When no handle leaves the loop that found it (no `let` of one, no argument, no `has`, an `add` only as a statement, every `remove` of the loop's own thing the last that touches it in its turn, `continue` included), nothing can see where a thing sits, so the compiler keeps the struct as groups by its first three `bool` and optional fields and writes the loop's body once per group, with those known. A remove swaps with the group's last; setting a key moves the thing to its group; both at the end of the turn, where nothing reads it again. The loop walks each group backward with its count taken at the start, so a thing added meanwhile is not visited, which "may be visited" allows. A grouped thing's fields are shared and set from locals like a struct's. Starfall's motes are passed to `drift(mote, dt)`, so they keep slots; so does a struct walked by a loop with a `defer` in it. The swarm's Rivet is now `entity struct Mob` and `for mob in Mob` in place of a list and `retain`. Off Roblox, nine runs in turns: 1.157 ms a step interpreted against the target's 1.198, 0.230 native against 0.284 (it was 10.1 and 8.2 before step 12). `tests/cases/entity-groups.rivet` prints the same grouped and with slots, at both levels.
+  undo:    medium: entities.rs grouped, luau/entities.rs, the hooks in luau.rs (`self.p.grouped`)
+
+2026-12-14  A list kept by field has its columns typed
+  before:  local enemies_position: {any}, enemies_next: {any}, enemies_health: {any} = enemies.position, enemies.next, enemies.health
+  after:   local enemies_position: {vector}, enemies_next: {number}, enemies_health: {number} = enemies.position, enemies.next, enemies.health
+  why:     step 12. Native code reads a value's type from where it came from; a read from a `{any}` column is any, and every use of it is guarded. Typing the grouped swarm's columns took it from 0.54 to 0.25 ms a step native, off Roblox. A column whose field holds an enum's case, a struct or an Instance stays `{any}`. Interpreted Luau ignores the annotations.
+  undo:    easy: luau.rs column_type
+
+2026-12-14  `math.abs(x) > 500` in an `if` is two compares
+  before:  if math.abs(mob_position_.X) > 500 then
+  after:   local _3: number = mob_position_.X
+           if -500 > _3 or _3 > 500 then
+  why:     step 12. Interpreted, a builtin call through FASTCALL costs more than two compares: the swarm's step went from 1.265 to 1.140 ms off Roblox (middle of nine, in turns). Native, `math.abs` is one instruction and the compares cost a little: 0.240 to 0.256, still ahead of the target's 0.283; the low side first is the faster order native (0.268 the other way). Luau execution tasks on Roblox and most clients run interpreted. The same for NaN, which every compare calls false, and for `-0`. Only a compare with a number written out, and only as an `if`'s whole test, where a line can go before it; `>=`, `<`, `<=` and the number on the left too. `tests/cases/abs-compare.rivet`.
+  undo:    easy: luau.rs abs_test
+
+2026-12-14  A function giving back a sum of floors leaves its test to the caller's sum
+  before:  local function cell(x: number)
+               local _1 = (x + 500) // 30 + 1
+               if _1 * 0 ~= 0 then rivet_whole("math.floor") end
+               return _1
+           end
+           local _2 = cell(p_X) * 36 + cell(p_Z) + 1
+  after:   local function cell(x: number)
+               return (x + 500) // 30 + 1
+           end
+           local _2 = cell(p_X) * 36 + cell(p_Z) + 1
+           if _2 * 0 ~= 0 then rivet_whole("math.floor") end   -- named at cell's line
+  why:     step 12, the towers. A sum of floors is tested once (2026-12-14, "An int is always whole"), but a function's own sum was tested inside it, once per call. When every int a function gives back is such a sum on one line, and it is called by name inside a larger sum or as a list's index, its sum goes back untested and is one more part of the caller's: one test for both cells. The stop still names the line in the function (`tests/cases/whole-calls.rivet`, and whole-inf.rivet unchanged). A function called elsewhere keeps its test, since moving it would only copy it into each caller. Called for nothing, its sum is still tested.
+  undo:    easy: luau.rs whole_fns
+
+2026-12-14  A sum used as a list's index has no infinity test of its own
+  before:  local _7 = cell(p_X) * 36 + cell(p_Z) + 1
+           if _7 * 0 ~= 0 then rivet_whole("math.floor") end
+           for _, t: number in reach[_7] or rivet_past_end(reach, _7) do
+  after:   local _7 = cell(p_X) * 36 + cell(p_Z) + 1
+           for _, t: number in reach[_7] or rivet_past_end(reach, _7) do
+  why:     step 12. An infinity or NaN is no place in any list, so the index test stops on it anyway, at the same line, with the value: `no place nan in a list of 3` in place of `math.floor of an infinity or NaN` (`tests/cases/whole-index.rivet`). Only a read; a set works its value out between the two.
+  undo:    easy: luau.rs ListIndex, the `covered` chain
+
+2026-12-14  A place of a list that never gets shorter is tested once; lists pushed together share the test
+  before:  local towers_item: vector = towers[t] or rivet_past_end(towers, t)
+           ...
+           local nearest_item: number = nearest[t] or rivet_past_end(nearest, t)
+           if d < nearest_item or d == nearest_item and (best[t] or rivet_past_end(best, t)) == 0 then
+               if nearest[t] == nil then rivet_past_end(nearest, t) end
+               nearest[t] = d
+               if best[t] == nil then rivet_past_end(best, t) end
+               best[t] = k
+  after:   local towers_item: vector = towers[t] or rivet_past_end(towers, t)
+           ...
+           local nearest_item: number = nearest[t]
+           if d < nearest_item or d == nearest_item and best[t] == 0 then
+               nearest[t] = d
+               best[t] = k
+  why:     step 12, the towers: the step-11 note named the tests in the inner loop. A list named by a `let` with a list written out, whose name is only ever indexed, set at an index, counted, pushed onto or walked, never gets shorter: once `towers[t]` passed, it passes again while `t` is the same. `towers`, `best` and `nearest` are pushed onto one after another, once each, with values that call nothing, by the same lines that made them: they always have the same length when other code runs, so one test stands for all three. A test counts from the end of the statement that ran it, never one behind `and`, `or`, `??` or a branch. A list passed anywhere, emptied, taken from by `remove`, kept by `retain` or made again counts as one that may get shorter (`tests/cases/list-tested.rivet`). Towers off Roblox, nine runs in turns, with the two entries above and the compares: 5.754 ms a step interpreted against the target's 6.061, 1.947 native against 2.877 (6.28 and 2.16 before).
+  undo:    easy: lists.rs, luau.rs tested_place
+
 2026-12-14  A client sends structs, lists, maps and enums with values, and the server checks all of it by its type
   before:  server remote fn launch(player: Player, design: Design) { ... }
            -- error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose

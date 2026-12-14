@@ -21,6 +21,7 @@ use crate::tests::Reach;
 use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
+mod entities;
 mod wire;
 
 pub use crate::typed::Side;
@@ -381,6 +382,9 @@ fn write_with(
         "rivet_sending",
         "rivet_changed",
         "rivet_entity",
+        "rivet_last",
+        "rivet_to",
+        "rivet_at",
         "rivet_remove",
         "rivet_has",
         "rivet_slot",
@@ -486,6 +490,10 @@ fn write_with(
         frames: Vec::new(),
         functions: Vec::new(),
         native: native_fns(program),
+        ent: Vec::new(),
+        whole_fns: whole_fns(program, file),
+        steady: crate::lists::steady(program),
+        tested: vec![HashSet::new()],
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -587,9 +595,13 @@ fn write_with(
         }
     }
     entities.sort();
-    if !entities.is_empty() {
+    if entities.iter().any(|s| !program.grouped.contains(s)) {
         w.lines(crate::runtime::ENTITIES);
-        for &s in &entities {
+    }
+    for &s in &entities {
+        if program.grouped.contains(&s) {
+            w.group_table(s);
+        } else {
             w.entity_table(s);
         }
     }
@@ -1252,7 +1264,7 @@ fn whole_call(p: &Program, e: TExprId) -> bool {
 /// calls it reaches through `+ - * // %` and `-`, and the sums between. An
 /// infinity or NaN in any of them leaves the result one too, so the whole sum
 /// is tested once instead of each call: a test per call costs the hot loops.
-fn whole_chain(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+fn whole_chain(p: &Program, fns: &HashMap<FnId, WholeFn>, e: TExprId, out: &mut Vec<TExprId>) {
     let x = p.expr(e);
     if x.ty != crate::types::INT {
         return;
@@ -1264,22 +1276,303 @@ fn whole_chain(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
             b,
         ) => {
             let before = out.len();
-            whole_chain(p, *a, out);
-            whole_chain(p, *b, out);
+            whole_chain(p, fns, *a, out);
+            whole_chain(p, fns, *b, out);
             if out.len() > before {
                 out.push(e);
             }
         }
         TExprKind::Neg(a) => {
             let before = out.len();
-            whole_chain(p, *a, out);
+            whole_chain(p, fns, *a, out);
             if out.len() > before {
                 out.push(e);
             }
         }
         TExprKind::Static(..) if whole_call(p, e) => out.push(e),
+        TExprKind::Call(..) if whole_fn_call(p, fns, e).is_some() => out.push(e),
         _ => {}
     }
+}
+
+/// A function whose every int it gives back is a sum over `math.floor`,
+/// `ceil` or `round` calls on one line, and that is only ever called by
+/// name. It gives the sum back untested, and each call is one more part of
+/// the caller's sum, tested there once: `cell(p.X) * SIDE + cell(p.Z)` is one
+/// test, not one in each call. The stop names the line of the calls in the
+/// function, as when the test was there.
+#[derive(Clone)]
+struct WholeFn {
+    line: u32,
+    paths: Vec<String>,
+    /// The sums it gives back, with their parts: written untested.
+    sums: Vec<TExprId>,
+}
+
+/// The function a call names, when it is a [`WholeFn`].
+fn whole_fn_call(p: &Program, fns: &HashMap<FnId, WholeFn>, e: TExprId) -> Option<FnId> {
+    if let TExprKind::Call(c, _) = &p.expr(e).kind
+        && let TExprKind::Fn(g) = p.expr(*c).kind
+        && fns.contains_key(&g)
+    {
+        Some(g)
+    } else {
+        None
+    }
+}
+
+/// The values a function's body gives back: its last value, through the
+/// branches of an `if` or `match` there, and every `return`'s, not counting
+/// those of functions inside it.
+fn returned(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
+    fn last(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+        match &p.expr(e).kind {
+            TExprKind::If { then, els, .. } => {
+                for b in std::iter::once(then).chain(els) {
+                    if let Some(t) = b.tail {
+                        last(p, t, out);
+                    }
+                }
+            }
+            TExprKind::Match { arms, .. } => {
+                for a in arms {
+                    if let Some(t) = a.body.tail {
+                        last(p, t, out);
+                    }
+                }
+            }
+            _ => out.push(e),
+        }
+    }
+    fn expr(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+        match &p.expr(e).kind {
+            TExprKind::Closure { .. } => return,
+            TExprKind::Return(Some(v)) => out.push(*v),
+            _ => {}
+        }
+        for c in p.children(e) {
+            expr(p, c, out);
+        }
+        for b in p.inner_blocks(e) {
+            block(p, b, out);
+        }
+    }
+    fn block(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
+        for st in &b.stmts {
+            match st {
+                TStmt::Fn { .. }
+                | TStmt::On { .. }
+                | TStmt::After { .. }
+                | TStmt::Spawn { .. }
+                | TStmt::Client { .. } => continue,
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. } => block(p, body, out),
+                _ => {}
+            }
+            for e in crate::effects::stmt_roots(st) {
+                expr(p, e, out);
+            }
+        }
+        if let Some(t) = b.tail {
+            expr(p, t, out);
+        }
+    }
+    block(p, b, out);
+    if let Some(t) = b.tail {
+        last(p, t, out);
+    }
+}
+
+/// Of the candidates, those whose parts all sit on one line, through the
+/// calls of each other; with that line. One with parts on two lines, or
+/// none, leaves, and the rest are looked at again without it.
+fn settle(
+    p: &Program,
+    file: &SourceFile,
+    rets: &HashMap<FnId, Vec<TExprId>>,
+    candidates: &HashSet<FnId>,
+) -> HashMap<FnId, WholeFn> {
+    let blank = WholeFn {
+        line: 0,
+        paths: Vec::new(),
+        sums: Vec::new(),
+    };
+    let mut fns: HashMap<FnId, WholeFn> = candidates.iter().map(|&g| (g, blank.clone())).collect();
+    loop {
+        let mut lines: HashMap<FnId, Option<u32>> = fns.keys().map(|&g| (g, None)).collect();
+        let mut out: HashSet<FnId> = HashSet::new();
+        loop {
+            let mut changed = false;
+            for &g in fns.keys() {
+                if out.contains(&g) {
+                    continue;
+                }
+                let mut seen: HashSet<u32> = HashSet::new();
+                for &v in &rets[&g] {
+                    let mut chain = Vec::new();
+                    whole_chain(p, &fns, v, &mut chain);
+                    for &c in &chain {
+                        match &p.expr(c).kind {
+                            TExprKind::Static(..) => {
+                                seen.insert(file.text_line(p.expr(c).span.start));
+                            }
+                            TExprKind::Call(..) => {
+                                let h = whole_fn_call(p, &fns, c).unwrap();
+                                if let Some(l) = lines[&h] {
+                                    seen.insert(l);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if seen.len() > 1 {
+                    out.insert(g);
+                    changed = true;
+                } else if let Some(&l) = seen.iter().next()
+                    && lines[&g] != Some(l)
+                {
+                    lines.insert(g, Some(l));
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let before = fns.len();
+        fns.retain(|g, _| !out.contains(g) && lines[g].is_some());
+        for (g, w) in fns.iter_mut() {
+            w.line = lines[g].unwrap();
+        }
+        if fns.len() == before {
+            return fns;
+        }
+    }
+}
+
+/// The program's [`WholeFn`]s.
+fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
+    let mut callee = HashSet::new();
+    for x in &p.exprs {
+        if let TExprKind::Call(c, _) = &x.kind {
+            callee.insert(*c);
+        }
+    }
+    let mut as_value = HashSet::new();
+    for (i, x) in p.exprs.iter().enumerate() {
+        if let TExprKind::Fn(g) = x.kind
+            && !callee.contains(&(i as TExprId))
+        {
+            as_value.insert(g);
+        }
+    }
+    let mut rets: HashMap<FnId, Vec<TExprId>> = HashMap::new();
+    for (g, f) in p.fns.iter().enumerate() {
+        let g = g as FnId;
+        if f.ret != crate::types::INT
+            || as_value.contains(&g)
+            || f.remote != Remote::No
+            || f.product.is_some()
+            || f.test.is_some()
+            || !f.generics.is_empty()
+        {
+            continue;
+        }
+        let mut out = Vec::new();
+        returned(p, &f.body, &mut out);
+        rets.insert(g, out);
+    }
+    // Where a call pays: inside a larger sum or as a list's index.
+    let mut part = HashSet::new();
+    for x in &p.exprs {
+        match &x.kind {
+            TExprKind::Binary(
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::FloorDiv | BinOp::Mod,
+                a,
+                b,
+            ) if x.ty == crate::types::INT => {
+                part.insert(*a);
+                part.insert(*b);
+            }
+            TExprKind::Neg(a) if x.ty == crate::types::INT => {
+                part.insert(*a);
+            }
+            TExprKind::ListIndex(_, i) => {
+                part.insert(*i);
+            }
+            _ => {}
+        }
+    }
+    let mut candidates: HashSet<FnId> = rets.keys().copied().collect();
+    loop {
+        let fns = settle(p, file, &rets, &candidates);
+        // A function stays only where it pays: called inside a larger sum
+        // or as an index, or given back by one that pays. Elsewhere the test
+        // would only move to each caller.
+        let mut pays: HashSet<FnId> = HashSet::new();
+        loop {
+            let before = pays.len();
+            for i in 0..p.exprs.len() {
+                let e = i as TExprId;
+                let Some(g) = whole_fn_call(p, &fns, e) else {
+                    continue;
+                };
+                if part.contains(&e)
+                    || rets
+                        .iter()
+                        .any(|(h, vs)| pays.contains(h) && vs.contains(&e))
+                {
+                    pays.insert(g);
+                }
+            }
+            if pays.len() == before {
+                break;
+            }
+        }
+        if pays.len() == fns.len() {
+            break;
+        }
+        candidates = pays;
+    }
+    let mut fns = settle(p, file, &rets, &candidates);
+    // The sums, and what the stop names.
+    let snapshot = fns.clone();
+    for (g, w) in fns.iter_mut() {
+        for &v in &rets[g] {
+            let mut chain = Vec::new();
+            whole_chain(p, &snapshot, v, &mut chain);
+            w.sums.extend(chain);
+        }
+    }
+    let mut paths: HashMap<FnId, Vec<String>> = HashMap::new();
+    for &g in fns.keys() {
+        let mut found: Vec<String> = Vec::new();
+        let mut todo = vec![g];
+        let mut done = HashSet::new();
+        while let Some(h) = todo.pop() {
+            if !done.insert(h) {
+                continue;
+            }
+            for &c in &fns[&h].sums {
+                match &p.expr(c).kind {
+                    TExprKind::Static(path, _) if !found.contains(path) => found.push(path.clone()),
+                    TExprKind::Call(..) => {
+                        if let Some(k) = whole_fn_call(p, &fns, c) {
+                            todo.push(k);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        paths.insert(g, found);
+    }
+    for (g, w) in fns.iter_mut() {
+        w.paths = paths.remove(g).unwrap();
+    }
+    fns
 }
 
 fn uses_roblox(p: &Program) -> bool {
@@ -1599,10 +1892,19 @@ struct Writer<'a> {
     slot_params: HashMap<FnId, Vec<(LocalId, StructId, String)>>,
     /// The reads at a function's slot that check it first.
     unchecked: HashSet<TExprId>,
+    /// Functions that give their sums back untested: [`WholeFn`].
+    whole_fns: HashMap<FnId, WholeFn>,
+    /// Lists that never get shorter, by group ([`crate::lists`]).
+    steady: HashMap<LocalId, u32>,
+    /// Places of them tested already, by the blocks written so far.
+    tested: Vec<HashSet<(u32, LocalId)>>,
     /// Each entity struct's columns, by field: the module's locals.
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
+    /// The loops over entity structs kept in groups being written,
+    /// innermost last (`luau/entities.rs`).
+    ent: Vec<entities::EntLoop>,
     /// The blocks being written, innermost last, with the `defer`s each has
     /// reached so far, and where a function or a loop begins.
     frames: Vec<Frame>,
@@ -2112,6 +2414,9 @@ impl Writer<'_> {
     /// A field of `o`, written `ov`: `ov.key`, or `list_key[ov]` where `o`
     /// is a place in a list kept one list per field.
     fn field_at(&self, o: TExprId, ov: &str, key: &str) -> String {
+        if let Some(read) = self.ent_field(o, ov, key) {
+            return read;
+        }
         if let Ty::Entity(sid) = self.p.types.get(self.p.expr(o).ty) {
             if self.fresh.contains(&o)
                 && let TExprKind::Local(l) = self.p.expr(o).kind
@@ -2142,6 +2447,9 @@ impl Writer<'_> {
     /// Whether `o.field` is a field of a place in a list kept by field whose
     /// column holds `false` for `nil` (`Storage::nil_as_false`).
     fn false_column(&self, o: TExprId, field: &str) -> bool {
+        if let Some(f) = self.ent_false_column(o, field) {
+            return f;
+        }
         self.item_of(o).is_some_and(|l| {
             self.storage
                 .nil_as_false(self.p, self.storage.columns[&l], field)
@@ -2271,9 +2579,10 @@ impl Writer<'_> {
             return;
         }
         let list = self.names[l as usize].clone();
+        let s = self.storage.columns[&l];
         let names: Vec<String> = keys
             .iter()
-            .map(|k| format!("{}: {{any}}", self.cols[&(l, k.clone())]))
+            .map(|k| format!("{}: {}", self.cols[&(l, k.clone())], self.column_type(s, k)))
             .collect();
         let reads: Vec<String> = keys
             .iter()
@@ -2572,7 +2881,9 @@ impl Writer<'_> {
         let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
         self.line(&format!("for {name} = 1, {len} do"));
         self.indent += 1;
+        self.enter_loop(body);
         self.loop_block(body, &Tail::Discard);
+        self.leave_loop();
         self.indent -= 1;
         self.line("end");
         self.indent -= 1;
@@ -2847,19 +3158,40 @@ impl Writer<'_> {
     /// An int sum over `math.floor` calls not inside another such sum.
     fn whole_root(&self, e: TExprId) -> bool {
         let mut chain = Vec::new();
-        whole_chain(self.p, e, &mut chain);
+        whole_chain(self.p, &self.whole_fns, e, &mut chain);
         !chain.is_empty()
     }
 
     /// The sum `e` over the calls in `chain`, held and tested once: an
     /// infinity or NaN from any call stops, naming the calls.
     fn whole_sum(&mut self, e: TExprId, chain: Vec<TExprId>) -> Val {
-        let mut paths: Vec<&str> = Vec::new();
+        let mut paths: Vec<String> = Vec::new();
+        // The line the parts are on, when they are all on one and one of
+        // them is a call: the stop names the line in the function.
+        let mut lines: HashSet<u32> = HashSet::new();
+        let mut calls = false;
         for &c in &chain {
-            if let TExprKind::Static(path, _) = &self.p.expr(c).kind
-                && !paths.contains(&path.as_str())
-            {
-                paths.push(path);
+            let mut add = |path: &str| {
+                if !paths.iter().any(|p| p == path) {
+                    paths.push(path.to_string());
+                }
+            };
+            match &self.p.expr(c).kind {
+                TExprKind::Static(path, _) => {
+                    add(path);
+                    lines.insert(self.rivet_line(c));
+                }
+                TExprKind::Call(..) => {
+                    if let Some(g) = whole_fn_call(self.p, &self.whole_fns, c) {
+                        let w = &self.whole_fns[&g];
+                        for path in &w.paths {
+                            add(path);
+                        }
+                        lines.insert(w.line);
+                        calls = true;
+                    }
+                }
+                _ => {}
             }
         }
         let paths = paths.join(" or ");
@@ -2872,9 +3204,14 @@ impl Writer<'_> {
         }
         let t = self.temp();
         self.line(&format!("local {t} = {}", v.text));
+        let saved = self.at;
+        if calls && lines.len() == 1 {
+            self.at = *lines.iter().next().unwrap();
+        }
         self.line(&format!(
             "if {t} * 0 ~= 0 then rivet_whole(\"{paths}\") end"
         ));
+        self.at = saved;
         Val::atom(t)
     }
 
@@ -2911,6 +3248,12 @@ impl Writer<'_> {
             }
             TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
             TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
+            TExprKind::Call(..)
+                if !self.covered.contains(&e)
+                    && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+            {
+                true
+            }
             TExprKind::Binary(..) | TExprKind::Neg(_)
                 if !self.covered.contains(&e) && self.whole_root(e) =>
             {
@@ -3081,11 +3424,34 @@ impl Writer<'_> {
     // ---- Blocks and statements ----
 
     fn block(&mut self, b: &Block, tail: &Tail) {
+        let ends_turn = if self.ent.is_empty() {
+            None
+        } else {
+            self.tail_start(b)
+        };
+        // A block that ends in a jump has ended its thing's turn there.
+        let final_expr = match b.tail {
+            Some(t) => Some(t),
+            None => match b.stmts.last() {
+                Some(TStmt::Expr { expr, .. }) => Some(*expr),
+                _ => None,
+            },
+        };
+        let jumps = final_expr.is_some_and(|e| {
+            matches!(
+                self.p.expr(e).kind,
+                TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+            )
+        });
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
+        self.tested.push(HashSet::new());
         for (i, s) in b.stmts.iter().enumerate() {
-            let last = i + 1 == n && b.tail.is_none();
+            let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
             self.stmt(s, last);
+            // A place it tested stays there for the rest of the block.
+            let places = crate::lists::tested_by(self.p, &self.steady, s);
+            self.tested.last_mut().unwrap().extend(places);
         }
         let first = match self.frames.last() {
             Some(Frame::Block(ds)) => ds.first().cloned(),
@@ -3138,14 +3504,21 @@ impl Writer<'_> {
                 }
             }
         }
+        self.tested.pop();
+        if let Some(dirty) = ends_turn {
+            self.tail_end(dirty, jumps);
+        }
         self.frames.pop();
     }
 
     /// A function's body: a `return` in it leaves its blocks, and no others.
     fn fn_block(&mut self, b: &Block, tail: &Tail) {
+        // The things in groups being written are out of its reach.
+        let outer = std::mem::take(&mut self.ent);
         self.frames.push(Frame::Function);
         self.block(b, tail);
         self.frames.pop();
+        self.ent = outer;
     }
 
     /// A loop's body: a `break` or `continue` in it leaves its blocks.
@@ -3215,6 +3588,11 @@ impl Writer<'_> {
             TStmt::Let { local, value, .. } => self.let_(*local, *value),
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
             TStmt::Assign { place, value, .. } => {
+                if let Place::Field(o, f) = place
+                    && self.ent_key_write(*o, f, *value)
+                {
+                    return;
+                }
                 if let Some((op, rhs)) = self.compound(place, *value) {
                     let target = match place {
                         Place::Field(o, f) => {
@@ -3258,6 +3636,7 @@ impl Writer<'_> {
                     Place::ListIndex(o, k) => {
                         // The place must hold a value already: a list has no
                         // holes. The value is worked out before the test.
+                        let (o_e, k_e) = (o, k);
                         let vs = self.values(&[*o, *k, *value]);
                         let mut it = vs.into_iter();
                         let (ov, kv, vv) =
@@ -3271,15 +3650,18 @@ impl Writer<'_> {
                         } else {
                             vv
                         };
-                        self.line(&format!(
-                            "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
-                        ));
+                        if !self.tested_place(*o_e, *k_e) {
+                            self.line(&format!(
+                                "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
+                            ));
+                        }
                         (format!("{o}[{k}]"), v)
                     }
                 };
                 self.line(&format!("{target} = {}", v.text));
             }
             TStmt::While { cond, body, .. } => {
+                self.enter_loop(body);
                 if self.needs_stmts(*cond) {
                     self.line("while true do");
                     self.indent += 1;
@@ -3293,6 +3675,7 @@ impl Writer<'_> {
                 self.loop_block(body, &Tail::Discard);
                 self.indent -= 1;
                 self.line("end");
+                self.leave_loop();
             }
             TStmt::Range {
                 var,
@@ -3305,7 +3688,9 @@ impl Writer<'_> {
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
+                self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
+                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
             }
@@ -3315,7 +3700,13 @@ impl Writer<'_> {
             TStmt::Each {
                 var, list, body, ..
             } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
-                self.each_entity(sid, *var, body)
+                self.enter_loop(body);
+                if self.p.grouped.contains(&sid) {
+                    self.each_entities(sid, *var, body);
+                } else {
+                    self.each_entity(sid, *var, body);
+                }
+                self.leave_loop();
             }
             TStmt::Each {
                 var, list, body, ..
@@ -3326,6 +3717,7 @@ impl Writer<'_> {
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
                 self.line(&format!("for _, {typed} in {} do", l.text));
                 self.indent += 1;
+                self.enter_loop(body);
                 if row {
                     // A row kept while its item stays the same.
                     self.line(&format!("rivet_row({name}, function()"));
@@ -3336,6 +3728,7 @@ impl Writer<'_> {
                 } else {
                     self.loop_block(body, &Tail::Discard);
                 }
+                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
             }
@@ -3371,7 +3764,16 @@ impl Writer<'_> {
                 } else {
                     Tail::Return
                 };
+                let sums = self
+                    .whole_fns
+                    .get(f)
+                    .map(|w| w.sums.clone())
+                    .unwrap_or_default();
+                self.covered.extend(sums.iter().copied());
                 self.fn_block(&func.body, &tail);
+                for c in &sums {
+                    self.covered.remove(c);
+                }
                 for (l, _, _) in slots {
                     self.rows.remove(&l);
                 }
@@ -4025,10 +4427,26 @@ impl Writer<'_> {
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
             | TExprKind::ListRemove(..)
-            | TExprKind::Play(..) => {
-                let v = self.value(e);
-                self.line(&v.text);
-            }
+            | TExprKind::Play(..) => match &x.kind {
+                TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
+                    let values = values.clone();
+                    self.ent_add(*s, &values);
+                }
+                TExprKind::EntityRemove(s, o) if self.p.grouped.contains(s) => {
+                    self.ent_remove(e, *o)
+                }
+                // Its sum is tested even when nothing reads it.
+                TExprKind::Call(..)
+                    if !self.covered.contains(&e)
+                        && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+                {
+                    self.value(e);
+                }
+                _ => {
+                    let v = self.value(e);
+                    self.line(&v.text);
+                }
+            },
             _ => {
                 // A value nothing reads: only its effects are kept.
                 let mut parts = Vec::new();
@@ -4122,6 +4540,20 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{}?", self.luau_type(*t)?),
             _ => return None,
         })
+    }
+
+    /// The Luau type of a column of a struct's field: `{number}`,
+    /// `{vector}`, or `{any}` where a column may hold `false` for `nil`, a
+    /// flat field's slot, or a value Luau has no name for.
+    fn column_type(&self, s: StructId, key: &str) -> String {
+        let def = &self.p.structs[s as usize];
+        match def.fields.iter().find(|(n, _, _)| n == key) {
+            Some((_, ty, _)) => match self.luau_type(*ty) {
+                Some(t) if !t.ends_with('?') && !t.starts_with('{') => format!("{{{t}}}"),
+                _ => "{any}".into(),
+            },
+            None => "{any}".into(),
+        }
     }
 
     /// The function of Luau's vector library that does what a Vector3's
@@ -4258,13 +4690,19 @@ impl Writer<'_> {
     /// `return`, `break` or `continue`. Luau wants each last in its block,
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
-        let to_loop = matches!(self.p.expr(e).kind, TExprKind::Break | TExprKind::Continue);
+        let kind = self.p.expr(e).kind.clone();
+        let to_loop = matches!(kind, TExprKind::Break | TExprKind::Continue);
         let done = self.leaving(to_loop);
+        // The turns of the things in groups it leaves end first.
+        let ends = self.ent_jump_lines(&kind);
         let mut before = Vec::new();
-        let text = match &self.p.expr(e).kind {
+        let text = match &kind {
             TExprKind::Return(None) => "return".to_string(),
-            // A value given back is worked out before what is deferred runs.
-            TExprKind::Return(Some(v)) if done.is_some() && !self.constant(*v) => {
+            // A value given back is worked out before what is deferred runs
+            // and before the things' turns end.
+            TExprKind::Return(Some(v))
+                if (done.is_some() || !ends.is_empty()) && !self.constant(*v) =>
+            {
                 let v = self.value(*v);
                 let r = self.temp();
                 before.push(format!("local {r} = {}", v.text));
@@ -4285,6 +4723,7 @@ impl Writer<'_> {
         if let Some(d) = done {
             before.push(format!("rivet_done({d})"));
         }
+        before.extend(ends);
         if before.is_empty() {
             if last {
                 self.line(&text);
@@ -4352,6 +4791,9 @@ impl Writer<'_> {
         els: Option<&Block>,
         tail: &Tail,
     ) {
+        if self.known_if(cond, bind, then, els, tail) {
+            return;
+        }
         match bind {
             Some(l) => {
                 // The name holds the value before it is tested for nil.
@@ -4374,11 +4816,80 @@ impl Writer<'_> {
                 }
             }
             None => {
-                let c = self.value(cond);
-                self.line(&format!("if {} then", c.text));
+                let c = match self.abs_test(cond) {
+                    Some(c) => c,
+                    None => self.value(cond).text,
+                };
+                self.line(&format!("if {c} then"));
             }
         }
         self.if_rest(then, els, tail);
+    }
+
+    /// Whether a list's place was tested already where this runs: a list
+    /// that never gets shorter, or one of a group that grows together, at
+    /// an index that never changes ([`crate::lists`]).
+    fn tested_place(&self, l: TExprId, i: TExprId) -> bool {
+        crate::lists::place(self.p, &self.steady, l, i)
+            .is_some_and(|k| self.tested.iter().any(|f| f.contains(&k)))
+    }
+
+    /// `math.abs(x) > 500` as `-500 > x or x > 500`, with `x` held in a
+    /// local first: two compares cost less than the call, interpreted (the
+    /// swarm's step 1.27 to 1.14 ms), and a little more native (0.24 to
+    /// 0.26). Only a compare with a number written
+    /// out, and only as an `if`'s whole test, where a line may go before it.
+    /// The same for NaN, which every compare calls false.
+    fn abs_test(&mut self, cond: TExprId) -> Option<String> {
+        let TExprKind::Binary(op, a, b) = &self.p.expr(cond).kind else {
+            return None;
+        };
+        let abs_of = |e: TExprId| match &self.p.expr(e).kind {
+            TExprKind::Static(path, args) if path == "math.abs" && args.len() == 1 => Some(args[0]),
+            _ => None,
+        };
+        let limit = |e: TExprId| match self.p.expr(e).kind {
+            TExprKind::Number(n) if n.is_finite() => Some(n),
+            _ => None,
+        };
+        // As `abs(x) op c`.
+        let (x, op, c) = match (abs_of(*a), limit(*b), abs_of(*b), limit(*a)) {
+            (Some(x), Some(c), _, _) => (x, *op, c),
+            (_, _, Some(x), Some(c)) => (
+                x,
+                match op {
+                    BinOp::Lt => BinOp::Gt,
+                    BinOp::Le => BinOp::Ge,
+                    BinOp::Gt => BinOp::Lt,
+                    BinOp::Ge => BinOp::Le,
+                    other => *other,
+                },
+                c,
+            ),
+            _ => return None,
+        };
+        // The low side first: native code runs it faster that way (the
+        // swarm's step 0.268 to 0.256 ms), interpreted the same.
+        let (cmp, join) = match op {
+            BinOp::Gt => (">", "or"),
+            BinOp::Ge => (">=", "or"),
+            BinOp::Lt => ("<", "and"),
+            BinOp::Le => ("<=", "and"),
+            _ => return None,
+        };
+        let v = self.value(x);
+        let t = if is_plain_text(&v.text) {
+            v.text
+        } else {
+            let t = self.temp();
+            self.line(&format!("local {t}: number = {}", v.text));
+            t
+        };
+        Some(format!(
+            "{} {cmp} {t} {join} {t} {cmp} {}",
+            number(-c),
+            number(c)
+        ))
     }
 
     fn if_rest(&mut self, then: &Block, els: Option<&Block>, tail: &Tail) {
@@ -4398,6 +4909,7 @@ impl Writer<'_> {
                         els: els2,
                     } = &self.p.expr(t).kind
                     && !self.needs_stmts(*cond)
+                    && self.known(*cond).is_none()
                 {
                     let c = self.value(*cond);
                     self.line(&format!("elseif {} then", c.text));
@@ -4741,11 +5253,11 @@ impl Writer<'_> {
         let x = self.p.expr(e);
         if matches!(
             x.kind,
-            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Static(..)
+            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Static(..) | TExprKind::Call(..)
         ) && !self.covered.contains(&e)
         {
             let mut chain = Vec::new();
-            whole_chain(self.p, e, &mut chain);
+            whole_chain(self.p, &self.whole_fns, e, &mut chain);
             if !chain.is_empty() {
                 return self.whole_sum(e, chain);
             }
@@ -5034,6 +5546,9 @@ impl Writer<'_> {
                     let o = self.value(*o).text;
                     return Val::atom(format!("vector.{call}({o})"));
                 }
+                if let Some(v) = self.ent_key_read(*o, f) {
+                    return v;
+                }
                 if let Some(slots) = self.flat(*o, f) {
                     return self.whole_case(*o, f, &slots);
                 }
@@ -5078,10 +5593,24 @@ impl Writer<'_> {
             }
             TExprKind::ListIndex(l, i) => {
                 let elem = x.ty;
+                // An infinity or NaN in a sum used as the index is no place
+                // in the list: the index test stops on it, so the sum needs
+                // no test of its own.
+                let mut chain = Vec::new();
+                if !self.covered.contains(i) {
+                    whole_chain(self.p, &self.whole_fns, *i, &mut chain);
+                }
+                self.covered.extend(chain.iter().copied());
                 let vs = self.values(&[*l, *i]);
+                for c in &chain {
+                    self.covered.remove(c);
+                }
                 let mut it = vs.into_iter();
                 let (lv, iv) = (it.next().unwrap(), it.next().unwrap());
                 let (l, i) = (*l, *i);
+                if self.tested_place(l, i) {
+                    return Val::atom(format!("{}[{}]", lv.at(P_ATOM), iv.text));
+                }
                 if self.rereadable(l) && self.rereadable(i) && !self.may_be_false(elem) {
                     let (lt, it) = (lv.at(P_ATOM), iv.text);
                     Val {
@@ -5413,6 +5942,13 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }
+            TExprKind::EntityAdd(s, _) | TExprKind::EntityRemove(s, _)
+                if self.p.grouped.contains(s) =>
+            {
+                self.expr_stmt(e, false);
+                Val::atom("nil".into())
+            }
+            TExprKind::EntityLen(s) if self.p.grouped.contains(s) => self.ent_len(*s),
             TExprKind::EntityAdd(s, values) => self.entity_add(*s, values),
             TExprKind::EntityRemove(s, o) => {
                 let o = self.value(*o);
@@ -5480,6 +6016,15 @@ impl Writer<'_> {
 fn field_access(name: &str) -> String {
     if is_luau_name(name) {
         format!(".{name}")
+    } else {
+        format!("[\"{name}\"]")
+    }
+}
+
+/// `name` as a key in a table constructor: `name`, or `["name"]`.
+fn field_key(name: &str) -> String {
+    if is_luau_name(name) {
+        name.to_string()
     } else {
         format!("[\"{name}\"]")
     }

@@ -6,6 +6,8 @@
 //! functions are numbered; names matter only for messages and for the Luau
 //! writer's choice of names.
 
+use std::collections::HashSet;
+
 use crate::source::Span;
 use crate::types::{Ty, TypeId, Types};
 
@@ -161,6 +163,30 @@ pub struct StructDef {
     /// For an `entity struct`, the side its things live on: `Ty::Entity`
     /// is a handle, and the fields are columns of one table.
     pub entity: Option<Side>,
+}
+
+impl StructDef {
+    /// An entity struct's fields that sort its things into groups, when it
+    /// is kept in groups (`Program::grouped`): its `bool` fields, and its
+    /// optional fields, by whether they hold a value, the first three in the
+    /// order written.
+    pub fn keys(&self, types: &Types) -> Vec<u32> {
+        self.fields
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, t, _))| matches!(types.get(*t), Ty::Bool | Ty::Optional(_)))
+            .map(|(i, _)| i as u32)
+            .take(3)
+            .collect()
+    }
+
+    /// The index of a field.
+    pub fn field_index(&self, name: &str) -> Option<u32> {
+        self.fields
+            .iter()
+            .position(|(n, _, _)| n == name)
+            .map(|i| i as u32)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -596,6 +622,9 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The entity structs kept in groups by their key fields, whose handles
+    /// never leave a loop over them (`crate::entities::grouped`).
+    pub grouped: HashSet<StructId>,
     pub types: Types,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.
@@ -617,6 +646,17 @@ pub struct Program {
 }
 
 impl Program {
+    /// Whether a field of an entity struct kept in groups sorts its things
+    /// into them (`StructDef::keys`): a loop's group knows it, and setting
+    /// it moves the thing to another group.
+    pub fn is_entity_key(&self, s: StructId, field: &str) -> bool {
+        let def = &self.structs[s as usize];
+        self.grouped.contains(&s)
+            && def
+                .field_index(field)
+                .is_some_and(|i| def.keys(&self.types).contains(&i))
+    }
+
     /// Which structs a data store keeps: the saved ones, and every struct
     /// a saved field holds, at any depth.
     pub fn kept(&self) -> Vec<bool> {
