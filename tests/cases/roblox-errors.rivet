@@ -1,0 +1,12 @@
+let part = Part(Name: "Box", Anchord: true, Parent: workspace)
+part.Material = .Neonn
+part.Size = 5
+part.ClassName = "Ball"
+let p = Players()
+on part.Touched |hit| {
+    print(hit.Parent.Name)
+    let player = Players.GetPlayerFromCharacter(hit.Parent) ?? return
+}
+part.Destroy
+print(Enum.Materials.Neon)
+let v = Vector3(1, 2, 3) + 4

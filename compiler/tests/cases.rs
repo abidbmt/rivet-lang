@@ -5,6 +5,8 @@
 //! - `x.err`: the compile errors it must give, at every level; or
 //! - `x.out`: what it must print when run on Luau, at every level, with Luau's
 //!   line numbers turned into Rivet's; and `x.luau`, the Luau written at -O1.
+//!   A program that uses Roblox cannot run on Luau's command line: it has only
+//!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
@@ -63,8 +65,22 @@ fn cases() -> Vec<PathBuf> {
     all
 }
 
-/// Compiles and runs one file at one level: what it printed, or its errors.
-fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<(String, String), String> {
+/// `luau-compile`, beside `luau`.
+fn luau_compile() -> PathBuf {
+    luau_binary().with_file_name("luau-compile")
+}
+
+/// What one file did at one level.
+struct Outcome {
+    /// What it printed, or `None` for a program that runs only on Roblox,
+    /// which is only compiled.
+    printed: Option<String>,
+    luau: String,
+}
+
+/// Compiles and runs one file at one level, or gives its errors. A program
+/// that uses Roblox is not run, but its Luau must compile in Luau's compiler.
+fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
     let file = SourceFile::new(name, std::fs::read_to_string(path).unwrap());
     let luau = rivet::compile(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
@@ -77,6 +93,25 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<(String, String)
         .to_string_lossy();
     let script = scratch.join(format!("{parent}-{stem}{}.luau", level.name()));
     std::fs::write(&script, &luau.text).unwrap();
+    if luau.roblox {
+        let check = Command::new(luau_compile())
+            .arg("--null")
+            .arg(&script)
+            .output()
+            .unwrap();
+        if !check.status.success() {
+            return Err(format!(
+                "Luau's compiler rejects the Luau written at {}:\n{}{}",
+                level.name(),
+                String::from_utf8_lossy(&check.stdout),
+                luau.text
+            ));
+        }
+        return Ok(Outcome {
+            printed: None,
+            luau: luau.text,
+        });
+    }
     let run = Command::new(luau_binary()).arg(&script).output().unwrap();
     let chunk = script.to_string_lossy();
     let mut printed = luau
@@ -87,7 +122,10 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<(String, String)
             .map
             .translate(&String::from_utf8_lossy(&run.stderr), &chunk),
     );
-    Ok((printed, luau.text))
+    Ok(Outcome {
+        printed: Some(printed),
+        luau: luau.text,
+    })
 }
 
 fn expect(path: &Path, actual: &str, failures: &mut Vec<String>, what: &str) {
@@ -143,13 +181,7 @@ fn cases_print_what_they_should_at_every_level() {
                     path.display(),
                     level.name()
                 )),
-                Ok((printed, luau)) => {
-                    expect(
-                        &path.with_extension("out"),
-                        printed,
-                        &mut failures,
-                        &format!("output at {}", level.name()),
-                    );
+                Ok(Outcome { printed, luau }) => {
                     if *level == Level::O1 {
                         expect(
                             &path.with_extension("luau"),
@@ -158,6 +190,21 @@ fn cases_print_what_they_should_at_every_level() {
                             "Luau at -O1",
                         );
                     }
+                    let Some(printed) = printed else {
+                        if path.with_extension("out").exists() {
+                            failures.push(format!(
+                                "{}: uses Roblox, so it is only compiled; remove its .out",
+                                path.display()
+                            ));
+                        }
+                        continue;
+                    };
+                    expect(
+                        &path.with_extension("out"),
+                        printed,
+                        &mut failures,
+                        &format!("output at {}", level.name()),
+                    );
                     match &first {
                         None => first = Some(printed.clone()),
                         Some(f) if f != printed => failures.push(format!(

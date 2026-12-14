@@ -18,7 +18,8 @@ use crate::source::Span;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tok {
     Name(String),
-    Number(f64),
+    /// A number, and whether it was written whole: no `.` and no exponent.
+    Number(f64, bool),
     /// A string with no `{ }` in it.
     String(String),
     /// The text before a string's first `{`.
@@ -151,7 +152,7 @@ impl Tok {
     pub fn grammar_name(&self) -> &'static str {
         match self {
             Tok::Name(_) => "NAME",
-            Tok::Number(_) => "NUMBER",
+            Tok::Number(..) => "NUMBER",
             Tok::String(_) => "STRING",
             Tok::StrStart(_) => "STR_START",
             Tok::StrMid(_) => "STR_MID",
@@ -236,7 +237,7 @@ impl Tok {
     pub fn describe(&self) -> String {
         match self {
             Tok::Name(n) => format!("the name `{n}`"),
-            Tok::Number(_) => "a number".into(),
+            Tok::Number(..) => "a number".into(),
             Tok::String(_) | Tok::StrStart(_) => "a string".into(),
             Tok::StrMid(_) | Tok::StrEnd(_) => "the rest of a string".into(),
             Tok::Newline => "the end of the line".into(),
@@ -300,7 +301,7 @@ impl Tok {
         matches!(
             self,
             Tok::Name(_)
-                | Tok::Number(_)
+                | Tok::Number(..)
                 | Tok::String(_)
                 | Tok::StrEnd(_)
                 | Tok::RParen
@@ -594,6 +595,7 @@ impl Lexer<'_> {
                 l.i += 1;
             }
         };
+        let mut whole = true;
         let value = if self.peek(0) == b'0' && matches!(self.peek(1), b'x' | b'X' | b'b' | b'B') {
             let radix = if matches!(self.peek(1), b'x' | b'X') {
                 16
@@ -617,6 +619,7 @@ impl Lexer<'_> {
         } else {
             digits_while(self, |b| b.is_ascii_digit());
             if self.peek(0) == b'.' && self.peek(1).is_ascii_digit() {
+                whole = false;
                 self.i += 1;
                 digits_while(self, |b| b.is_ascii_digit());
             }
@@ -624,6 +627,7 @@ impl Lexer<'_> {
                 && (self.peek(1).is_ascii_digit()
                     || (matches!(self.peek(1), b'+' | b'-') && self.peek(2).is_ascii_digit()))
             {
+                whole = false;
                 self.i += 2;
                 digits_while(self, |b| b.is_ascii_digit());
             }
@@ -639,7 +643,13 @@ impl Lexer<'_> {
             }
             return Err(bad(self.i));
         }
-        self.push(Tok::Number(value), start);
+        if !value.is_finite() {
+            return Err(Diagnostic::new(
+                Span::new(start, self.i),
+                "this number is too large for a Luau number",
+            ));
+        }
+        self.push(Tok::Number(value, whole), start);
         Ok(())
     }
 

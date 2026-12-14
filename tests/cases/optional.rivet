@@ -1,0 +1,24 @@
+let ages: [string: int] = [:]
+ages["Ana"] = 9
+ages["Bo"] = 12
+print(ages["Ana"] ?? 0)
+print(ages["Cy"] ?? 0)
+
+fn age_next_year(name: string) -> int {
+    let age = ages["" + name] ?? return -1
+    age + 1
+}
+print(age_next_year("Bo"))
+print(age_next_year("Dee"))
+ages.remove("Bo")
+print(age_next_year("Bo"))
+
+let flags: [string: bool] = [:]
+flags["off"] = false
+print(flags["off"] ?? true)
+print(flags["missing"] ?? true)
+
+var last: int? = nil
+print(last ?? 7)
+last = 3
+print(last ?? 7)

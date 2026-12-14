@@ -1,0 +1,19 @@
+struct Kind {
+    name: string
+    value: int
+    size: number = 2.5
+}
+
+let common = Kind(name: "common", value: 1)
+let rare = Kind(value: 5, name: "rare", size: 4)
+
+fn worth(k: Kind, count: int) -> int {
+    k.value * count
+}
+
+print(common.name)
+print(common.size)
+print(rare.size)
+print(worth(rare, 3) + worth(common, 2))
+print(common == common)
+print(common == rare)

@@ -1,0 +1,80 @@
+let FIELD = 48          -- coins land at most this far from the middle, in studs
+let COINS = 30
+let COME_BACK = 5       -- seconds
+
+SpawnLocation(
+    Size: Vector3(6, 1, 6),
+    Position: Vector3(0, 0.5, 0),
+    Anchored: true,
+    Parent: workspace,
+)
+
+struct Kind {
+    value: int
+    size: number
+    color: Color3
+}
+
+let COMMON = Kind(value: 1, size: 2.5, color: Color3.fromRGB(255, 200, 40))
+let RARE = Kind(value: 5, size: 4, color: Color3.fromRGB(230, 40, 40))
+
+-- One coin in five is rare.
+fn kind_for(roll: int) -> Kind {
+    if roll <= 20 { RARE } else { COMMON }
+}
+
+fn random_spot() -> Vector3 {
+    Vector3(math.random(-FIELD, FIELD), 3, math.random(-FIELD, FIELD))
+}
+
+let counters: [Player: IntValue] = [:]
+
+fn add_counter(player: Player) {
+    let stats = Folder(Name: "leaderstats", Parent: player)
+    counters[player] = IntValue(Name: "Coins", Value: 0, Parent: stats)
+}
+
+on Players.PlayerAdded |player| {
+    add_counter(player)
+}
+for player in Players.GetPlayers() {
+    add_counter(player)
+}
+
+on Players.PlayerRemoving |player| {
+    counters.remove(player)
+}
+
+fn place_coin() {
+    let kind = kind_for(math.random(1, 100))
+    let coin = Part(
+        Name: "Coin",
+        Shape: .Cylinder,
+        Size: Vector3(0.4, kind.size, kind.size),
+        Color: kind.color,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Position: random_spot(),
+        Parent: workspace,
+    )
+    var taken = false
+    on coin.Touched |hit| {
+        if taken { return }
+        let character = hit.Parent as? Model ?? return
+        let player = Players.GetPlayerFromCharacter(character) ?? return
+        let counter = counters[player] ?? return
+        taken = true
+        counter.Value += kind.value
+        coin.Parent = nil
+        after(COME_BACK) {
+            coin.Position = random_spot()
+            coin.Parent = workspace
+            taken = false
+        }
+    }
+}
+
+for _ in 1..COINS {
+    place_coin()
+}

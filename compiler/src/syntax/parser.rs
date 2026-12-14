@@ -74,7 +74,7 @@ fn starts_postfix(t: &Tok) -> bool {
     matches!(
         t,
         Tok::Name(_)
-            | Tok::Number(_)
+            | Tok::Number(..)
             | Tok::String(_)
             | Tok::StrStart(_)
             | Tok::True
@@ -816,7 +816,7 @@ impl Parser {
     fn pattern_after(&mut self, word: &str) -> R<PatId> {
         match self.peek() {
             Tok::Name(_)
-            | Tok::Number(_)
+            | Tok::Number(..)
             | Tok::Minus
             | Tok::String(_)
             | Tok::True
@@ -890,11 +890,11 @@ impl Parser {
 
     fn lit_pat(&mut self) -> R<Lit> {
         let lit = match self.peek().clone() {
-            Tok::Number(n) => Lit::Number(n),
+            Tok::Number(n, whole) => Lit::Number(n, whole),
             Tok::Minus => {
                 self.bump();
                 match self.peek().clone() {
-                    Tok::Number(n) => Lit::Number(-n),
+                    Tok::Number(n, whole) => Lit::Number(-n, whole),
                     _ => return Err(self.expected("a number after `-`")),
                 }
             }
@@ -1127,9 +1127,9 @@ impl Parser {
     fn primary(&mut self) -> R<ExprId> {
         let start = self.span();
         let kind = match self.peek().clone() {
-            Tok::Number(n) => {
+            Tok::Number(n, whole) => {
                 self.bump();
-                ExprKind::Number(n)
+                ExprKind::Number(n, whole)
             }
             Tok::String(s) => {
                 self.bump();

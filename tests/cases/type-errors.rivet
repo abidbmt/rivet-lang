@@ -1,0 +1,25 @@
+struct Kind {
+    value: int
+    size: number
+}
+
+fn double(x: int) -> int {
+    x * 2
+}
+
+let k = Kind(value: 1)
+let j = Kind(value: 1, size: 2, colour: 3)
+print(k.sise)
+print(double(2.5))
+let n = 5
+n = 6
+let label = if n > 3 { "big" }
+let wrong: int = nil
+return
+break
+let half = 7 / 2
+let whole: int = half
+print(double("two"))
+fn give() -> int {
+    print("no value")
+}

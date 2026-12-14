@@ -90,3 +90,47 @@ fn language_md_code_compiles() {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }
 }
+
+/// Roblox's API file reads, and holds what game 1 uses.
+#[test]
+fn roblox_api_reads() {
+    use rivet::roblox::{ApiType, Member, api};
+    let api = api();
+    let part = api.class("Part").unwrap();
+    let base = api.class("BasePart").unwrap();
+    assert!(api.classes[part].creatable);
+    assert!(api.is_a(part, base));
+    assert!(api.classes[api.class("Players").unwrap()].service);
+    assert!(matches!(
+        api.member(part, "Touched"),
+        Some((_, Member::Event(p))) if p[0].ty == ApiType::Named("BasePart".into())
+    ));
+    assert!(matches!(
+        api.member(part, "Parent"),
+        Some((
+            _,
+            Member::Prop {
+                ty: ApiType::Optional(_),
+                readonly: false
+            }
+        ))
+    ));
+    assert!(
+        api.enums[api.enum_index["PartType"]]
+            .items
+            .iter()
+            .any(|(n, _)| n == "Cylinder")
+    );
+    let v3 = &api.datatypes[api.datatype_index["Vector3"]];
+    assert!(
+        v3.constructors
+            .iter()
+            .any(|(n, s)| n == "new" && s.params.len() == 3)
+    );
+    let math = &api.libraries[api.library_index["math"]];
+    assert_eq!(
+        math.functions.iter().filter(|(n, _)| n == "random").count(),
+        3
+    );
+    assert!(api.source.starts_with("Studio 0.750"), "{}", api.source);
+}
