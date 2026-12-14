@@ -42,11 +42,15 @@ CHUNK = "ServerScriptService.Rivet.main"
 DONE = {"COMPLETE", "FAILED", "CANCELLED"}
 
 
-def request(method, url, body=None, content_type=None):
-    headers = {"Accept": "application/json"}
+def key_header():
+    """The Open Cloud key's header, when $ROBLOX_API_KEY holds it; where the
+    environment adds the key to requests itself, nothing."""
     key = os.environ.get("ROBLOX_API_KEY", "").strip()
-    if key:
-        headers["x-api-key"] = key
+    return {"x-api-key": key} if key else {}
+
+
+def request(method, url, body=None, content_type=None):
+    headers = {"Accept": "application/json", **key_header()}
     if content_type:
         headers["Content-Type"] = content_type
     for attempt in range(5):

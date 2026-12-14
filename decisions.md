@@ -954,3 +954,12 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- and debug.profilebegin("the remote `crunch`") around it
   why:     pain 39. Most handlers can't wait (the compiler knows: waits.rs), so they run in one go, and one that runs long holds the frame. Those are timed with os.clock, two calls per run, and labelled for the MicroProfiler with the same name the stops use. 4 ms is a quarter of a frame at 60 fps: past it, one handler is a visible share of the frame. Once in 30 seconds per thread, so a slow handler on Heartbeat doesn't flood the output. A thread that may wait is not timed, since its time includes the wait; it is still labelled where it starts. The 50,000-enemy step's Luau is byte-for-byte the same as before: it runs its loop in a handler that was already counted.
   undo:    easy: runtime.rs THREADS slow; luau.rs can_wait
+
+2026-12-14  rivet place reads and writes Roblox Archives
+  before:  python3 tools/roblox-template.py ~/.cache/rivet/template.rbxl   -- fails once Roblox sends an archive
+           rivet place examples/wave-defense --template ~/.cache/rivet/template.rbxl
+  after:   python3 tools/roblox-template.py ~/.cache/rivet/template        -- template.rbxl, or template.rbx after mid-January
+           rivet place examples/wave-defense --template ~/.cache/rivet/template            -- either one
+           rivet place examples/wave-defense --template ~/.cache/rivet/template --archive  -- build/place.rbx
+  why:     from mid-January 2027 Roblox saves places to the cloud as archives (platform/roblox.md), so the template download breaks without this. An archive is read and written by Rivet itself (compiler/src/archive.rs: ZIP STORE, CRC-32, SHA-256, BLAKE3 and the manifest, no dependencies), checked as the spec asks, and against the owner's test place saved from Studio. Built from an archive, the place goes back into that archive, every other record and object kept, so the template's scripts kept outside its place file stay. A new archive uses Studio's `blake3-128`. Until Rivet reads place files itself (step 8), an archive whose place keeps script sources outside it is refused: the Lune stand-in would read them as empty and wipe them. Proof on real Roblox, 2026-12-14: wave-defense built into an archive, saved as version 16 of the test place, ran there through Open Cloud (Roblox 0.750.0.7502040; after 10 s the workspace held Base 1, Path 5), and the place was saved back unchanged as version 17.
+  undo:    easy: archive.rs, project.rs place
