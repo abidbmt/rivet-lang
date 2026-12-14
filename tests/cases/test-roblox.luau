@@ -4,7 +4,7 @@
 -- Written by Rivet from test-roblox.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 854 1 858 2 859 3 861 5 862 6 863 5 864 14 865 16 869 17 871 18 872 19 874 21 875 22 877 15 888 28 889 29 893 30 895 31 897 28 901 33 902 34 905 35 912 34 914 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 849 8 854 1 858 2 859 3 861 5 862 6 863 5 864 14 865 16 869 17 871 18 872 19 874 21 875 22 877 15 888 28 889 29 893 30 895 31 897 28 901 33 902 34 905 35 912 34 914 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

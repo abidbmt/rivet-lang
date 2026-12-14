@@ -52,7 +52,7 @@ let greeting = "{label} has {coins * 2} coins, \{literally}"
 
 From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
-An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one.
+An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
 
 ```rivet
 let share = -(coins + 2) * 3 / 4
@@ -87,6 +87,16 @@ let c: string = "c"
 let d: bool = true
 let e: Part? = nil
 let g: [Player: int] = [:]
+let h: buffer = buffer.create(16)
+```
+
+`string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
+
+```rivet
+let line = " gold=40 "
+let (key, value) = string.match(line, "(%w+)=(%w*)") ?? ("none", "")
+let trimmed: string = string.match(line, "^%s*(.-)%s*$")
+let (first, last) = string.find(line, "%d+") ?? (0, 0)
 ```
 
 ### Functions
@@ -159,7 +169,7 @@ fn none[T]() -> [T] {
 let nothing: [string] = none()
 ```
 
-A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. `if let (a, b) = ...` takes one apart when it is there. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
 
 ```rivet
 fn low_high(items: [int]) -> (int, int) {
@@ -184,6 +194,9 @@ fn seat(row: int) -> (int, string)? {
     (row, "row {row}")
 }
 let (at, label) = seat(3) ?? (0, "none")
+if let (row, name) = seat(2) {
+    print("{name}: {row}")
+}
 ```
 
 A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
@@ -199,7 +212,7 @@ let stars = spread(8, label: "star")
 
 ### Control flow
 
-`if` gives a value. `1..10` counts from 1 to 10, both ends included.
+`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time.
 
 ```rivet
 if coins > 10 {
@@ -212,6 +225,16 @@ if coins > 10 {
 let coin_name = if coins > 30 { "RareCoin" } else { "Coin" }
 while score < 100 {
     score += 1
+}
+fn next_turn() -> (string, int)? {
+    if score > 120 {
+        return nil
+    }
+    score += 10
+    ("Ana", score)
+}
+while let (who, points) = next_turn() {
+    print("{who}: {points}")
 }
 loop {
     score -= 7
@@ -1173,9 +1196,6 @@ let one = first[int]([1, 2])
 `match` gives a value. A block alone runs its lines in a scope of their own and gives no value.
 
 ```rivet
-while let job = jobs.pop() {
-    job.run()
-}
 let size = match score {
     1..9 => "few"
     n is number => "other"
