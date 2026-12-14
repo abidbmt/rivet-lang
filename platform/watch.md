@@ -1,10 +1,10 @@
 # The platform watch
 
-Roblox and Luau ship every week, the community's tools every few weeks, and Rust every six weeks. Claude cannot tell how much time has passed since its training, so it cannot know what is current. Three things keep Rivet current without relying on memory:
+Roblox and Luau ship every week, the community's tools every few weeks, and Rust every six weeks; announcements and docs change any day. Claude cannot tell how much time has passed since its training, so it cannot know what is current. Three things keep Rivet current without relying on memory:
 
 1. **The log**, [log.md](log.md): what was last read from each source, with bookmarks in its top lines.
-2. **The weekly watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, and sorts each item by what it changes for Rivet.
-3. **The start-of-session line**: `tools/platform-age.py` prints today's date and the log's age when a session starts, and says so loudly when the log is more than seven days old, when the tests run on an older Luau than the log knows, or when the compiler is built with an older Rust.
+2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Rivet, and turns what breaks, opens or speeds up something into work (plan.md, "Keeping up").
+3. **The start-of-session line**: `tools/platform-age.py` prints today's date and the log's age when a session starts, and says so loudly when the log is more than two days old, when the tests run on an older Luau than the log knows, or when the compiler is built with an older Rust.
 
 A Luau or Roblox fact used in a decision comes from the log, these notes or the live source, with its version and date (CLAUDE.md, rule 10).
 
@@ -39,7 +39,7 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Alloy | A rival language | its repository, as `carried/research/alloy.md` names it |
 | roblox-ts, Flamework | A rival language and its main framework (pain 24) | npm: `roblox-ts`, `@flamework/core` |
 
-Also new or changed libraries that answer a pain: new versions of the libraries in the collected projects (`carried/research/real-code/`) that the pain notes compare. A rival that moved is read again before it is next used.
+Also new or changed libraries that answer a pain: new versions of the libraries in the collected projects (`carried/research/real-code/`) that the pain notes compare. Read how: every GitHub repository that `research/saving.md`, `research/screens.md`, `research/cleanup-and-waits.md` (and any later pain note) links, `git ls-remote <repo> HEAD` against its `head` in `research/out/census.json`; for each that moved, its commits since the bookmark and its changelog. A rival that moved is read again before it is next used.
 
 **Rust.** `https://static.rust-lang.org/dist/channel-rust-stable.toml`: the `date` line, and `version` under `[pkg.rustc]`. Bookmark `rust`.
 
@@ -50,18 +50,18 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 1. **Read each source from its bookmark** in the log's top lines, not from a fixed number of days back.
 2. **Earlier posts updated in place.** Roblox sometimes announces a release by editing an earlier post (on 2026-12-02 the `if local` beta post became "[Full Release]"). In the announcements and the Luau posts, also read every topic whose `bumped_at` or `last_posted_at` is after the bookmark, and for each the first post's `updated_at` (`https://devforum.roblox.com/t/<id>.json`). A title change such as "[Beta]" to "[Full Release]" is the usual sign.
 3. **A source that cannot be read is written as unreadable**, by name. It is never reported as a quiet week, and `checked` does not move unless every source was read.
-4. **One line per new item**: its date, title and link, what changed, its kind, and what it bears on. The kinds:
-   - **Now possible**: something Rivet or its tools could not do before, such as an Open Cloud API the `rivet` command could use.
+4. **One line per new item, read from its own page**, never a row of several and never from its title alone: its date, title and link, what changed, its kind, and the reason. Each line answers one question: what can Rivet do with this? The kinds:
+   - **Breaks**: something deprecated or changed that Rivet, its tools or a game relies on. It names its deadline.
+   - **Opens**: something Rivet or its tools could not do before, such as an Open Cloud API the `rivet` command could use (plan.md's "Now possible").
    - **Faster**: a Luau or native-code change that lets the compiler write faster Luau, or moves the speed bar.
-   - **Pain eased or added**: an entry on the pain list (plan.md) that Roblox eases, by number, or a new pain.
-   - **Breaks**: something deprecated or changed that Rivet, its tools or a game relies on.
-   - **A rival moved**: a new version of a tool or library Rivet compares against.
-   - **Nothing yet**: none of the above.
+   - **Eases or adds a pain**: an entry on the pain list (plan.md), by number, that Roblox eases, or a new pain.
+   - **A rival moved**: a new version of a tool or library Rivet compares against, read again before it is next used.
+   - **Nothing for Rivet**: none of the above, with the reason.
 
-   "Bears on" names a form in language.md, an entry in decisions.md, a compiler stage, a tool, a game, a pain, or nothing.
+   The reason names a form in language.md, an entry in decisions.md, a compiler stage, a tool, a game, a pain, or why nothing. Items from before the bookmarks are the one-time sweep's (plan.md, "Keeping up"), not the watch's.
 5. **Write the entry at the top of the log** and move the bookmarks.
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
-7. **For the daily note.** An item that changes a choice already made in decisions.md, or opens something worth building, goes under "For the next daily note" in `/mnt/project-files/rivet/state.md`, with the code it touches. Those items lead the owner's next daily note. The watch never changes a decision itself, and never messages the owner.
+7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
 8. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `rivet place` every example, and keep it when every place builds.
 9. **Open a pull request and merge it when the tests pass**, then update the state file.
 
@@ -71,7 +71,7 @@ The tests run on the newest Luau release, named in one place, `tools/luau-versio
 
 1. `eval "$(sh tools/build-luau.sh <new>)"` builds the new release; then `cd compiler && cargo test`.
 2. **Every case passes**: write the new release in `tools/luau-version`, and the test line in the entry.
-3. **A case differs, or the release does not build**: leave `tools/luau-version`, write in the entry which cases differ and how, and put it under "For the next daily note". Moving is then a small thread of its own, which reads each difference against the release notes and changes expected files only where Luau, not the compiler, is right. The watch never runs `RIVET_ACCEPT`.
+3. **A case differs, or the release does not build**: leave `tools/luau-version`, write in the entry which cases differ and how, and put it under "Start now" as a brief. Moving is then a small thread of its own, which reads each difference against the release notes and changes expected files only where Luau, not the compiler, is right. The watch never runs `RIVET_ACCEPT`.
 4. The watch does not measure speed. A release whose notes touch the compiler, native code or the inliner is written in the entry as one that "may move measured numbers".
 
 A new release never blocks other work: a thread that finds the tests behind goes on with its own work and says so.
@@ -83,15 +83,11 @@ The compiler is built with the newest stable Rust, named in one place, `rust-too
 1. Write the new release as `channel` in `rust-toolchain.toml`, then in `compiler/`: `cargo build`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. The case tests check the Luau written at `-O1` against each `x.luau`, so a change in the Luau fails a case.
 2. **All pass with no warning**: commit, and write the three results in the entry.
 3. **Only Clippy or rustfmt fails**, from a new lint or layout: apply its own fix (`cargo clippy --fix` for that lint, or `cargo fmt`), run the tests again, and go on as in step 2, naming the lint.
-4. **Anything else fails**: put `rust-toolchain.toml` back, write what failed, and put it under "For the next daily note". The Luau must not depend on the Rust that built the compiler, so a difference is a fault to find.
+4. **Anything else fails**: put `rust-toolchain.toml` back, write what failed, and put it under "Start now" as a brief. The Luau must not depend on the Rust that built the compiler, so a difference is a fault to find.
 
 ## The scheduled task
 
-"Rivet platform watch", created on 2026-12-13 in this project. It runs every Saturday at 14:39 Berlin time, after the week's Roblox release and Luau sync, and each run starts a fresh session. Its prompt:
-
-> Run Rivet's weekly platform watch in the repository abidbmt/rivet-lang, as platform/watch.md describes: read each source from the bookmarks in platform/log.md, write the new entry, move the bookmarks, correct the reference files, move the tests to a new Luau and the compiler to a new Rust when they moved, and merge the pull request when the tests pass. Report a source you could not read as unreadable. Put items that change a decision or open something worth building under "For the next daily note" in /mnt/project-files/rivet/state.md. Do not message the owner.
-
-The prompt points at this file, so a change to the steps here reaches the next run without changing the task.
+"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
 
 ## Outside the watch
 
