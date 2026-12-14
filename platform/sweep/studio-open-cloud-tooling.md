@@ -21,7 +21,7 @@ Lines by kind: Nothing for Rivet 2,964, A rival moved 490, Opens 52, Eases pain 
 
 ## What it finds
 
-**Breaks, one.** Roblox Archives (`.rbx`): from mid-January 2027 Studio saves places to the cloud as `.rbx` (ZIP and JSON Lines) by default, models from January and February ([post](https://devforum.roblox.com/t/introducing-roblox-archives-rbx/5027517), 2026-12-11). `tools/roblox-template.py` downloads the owner's place and the Lune stand-in reads it as `.rbxl`. Deadline: mid-January 2027. The thread "Support Roblox Archives in rivet place" is already on it, so it is not a new brief.
+**Breaks, one.** Roblox Archives (`.rbx`): from mid-January 2027 Studio saves places to the cloud as `.rbx` (ZIP and JSON Lines) by default, models from January and February ([post](https://devforum.roblox.com/t/introducing-roblox-archives-rbx/5027517), 2026-12-11). `tools/roblox-template.py` downloads the owner's place, which Rivet read only as `.rbxl`. Deadline: mid-January 2027. Already handled: `rivet place` and the template download read and write archives since PR 31 (merged 2026-12-14), so it is not a new brief.
 
 **Opens, five pieces of work.** Each is a brief under "Start now" in the state file, written 2026-12-14.
 
@@ -316,7 +316,7 @@ Read from `https://create.roblox.com/docs/cloud/llms.txt` and its 37 feature pag
 
 ### Assets: 28 endpoints, 119 legacy · [page](https://create.roblox.com/docs/cloud/reference/features/assets) · 2026-12-11
 
-- `GET /asset-delivery-api/v1/assetId/{assetId}` · Experimental · Retrieves an asset by its ID with OpenCloud auth. **Opens**: In use: `tools/roblox-template.py` downloads the owner's test place through this. Must handle `.rbx` archives from mid-January 2027 (the archives thread).
+- `GET /asset-delivery-api/v1/assetId/{assetId}` · Experimental · Retrieves an asset by its ID with OpenCloud auth. **Opens**: In use: `tools/roblox-template.py` downloads the owner's test place through this. It reads `.rbx` archives since PR 31 (2026-12-14), ahead of Roblox's switch in mid-January 2027.
 - `GET /asset-delivery-api/v1/assetId/{assetId}/version/{versionNumber}` · Experimental · Retrieves an asset by its ID and version number with OpenCloud auth. **Opens**: Downloads one saved version of a place or model. The template download could pin the version a build was made on.
 - `GET /asset-metadata-retrieval-service/v1/audio/metadata` · Experimental · No summary. Nothing for Rivet: Audio metadata. No Rivet use.
 - `PATCH /asset-permissions-api/v1/assets/permissions` · Beta · Grant a subject permission to multiple assets. Nothing for Rivet: Grants other creators use of assets. No Rivet use.
@@ -3571,7 +3571,7 @@ Category 36, ordered by creation: 1,455 topics from 2022-01-05 to 2026-12-11, re
 - 2026-12-07 · [Observability: A New Set of Tools to Debug with Session Browser, Client Logs and Server Management](https://devforum.roblox.com/t/observability-a-new-set-of-tools-to-debug-with-session-browser-client-logs-and-server-management/5022158) · **Opens**: Observability: client and server logs of real play sessions, readable through Open Cloud. With the line map, `rivet` could turn a live game's client errors into Rivet lines too (pains 20, 39).
 - 2026-12-08 · [[Studio Beta] Draft Status: Keep Building With Fewer Interruptions](https://devforum.roblox.com/t/studio-beta-draft-status-keep-building-with-fewer-interruptions/5023769) · Nothing for Rivet: Asset privacy and sharing. Rivet uploads no assets yet.
 - 2026-12-09 · [Open Cloud Memory Stores: Hash Map Is Now Available](https://devforum.roblox.com/t/open-cloud-memory-stores-hash-map-is-now-available/5025268) · Nothing for Rivet: Open Cloud data, memory stores or messaging. Saving is game code; tests check saves from inside.
-- 2026-12-11 · [Introducing Roblox Archives (.rbx)](https://devforum.roblox.com/t/introducing-roblox-archives-rbx/5027517) · **Breaks**: Studio saves places to the cloud as Roblox Archives (`.rbx`, ZIP and JSON Lines) by default from mid-January 2027, models from January and February. `tools/roblox-template.py` downloads the owner's place and the Lune stand-in reads it as `.rbxl`. Deadline: mid-January 2027.
+- 2026-12-11 · [Introducing Roblox Archives (.rbx)](https://devforum.roblox.com/t/introducing-roblox-archives-rbx/5027517) · **Breaks**: Studio saves places to the cloud as Roblox Archives (`.rbx`, ZIP and JSON Lines) by default from mid-January 2027, models from January and February. `tools/roblox-template.py` downloads the owner's place, which Rivet read only as `.rbxl`. Deadline: mid-January 2027. Handled: `rivet place` and the template download read and write archives since PR 31 (2026-12-14).
 - 2026-12-11 · [New Visual Audio Debugging Tools in Studio](https://devforum.roblox.com/t/new-visual-audio-debugging-tools-in-studio/5027755) · Nothing for Rivet: Studio's art, animation, avatar, audio or UI design tools. No Rivet use.
 
 ### News & Alerts and Community
