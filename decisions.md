@@ -2174,3 +2174,34 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            python3 ports/run.py chickynoid   -- both on real Roblox
   why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
   undo:    easy: delete ports/ and compiler/tests/ports.rs
+
+2026-12-14  `as?` asks an `any` what it holds
+  before:  let (saved, _) = await coin_store.GetAsync(key)
+           let coins: int = saved ?? 0                   -- unchecked: a table saved by a newer game reads as a number
+  after:   if let old = saved as? int {
+               coins.Value = old
+           } else if let new = saved as? [string: any] {
+               coins.Value = new["coins"] as? int ?? 0
+           }
+           -- Luau: local old: number? = saved
+           --       if not (type(old) == "number" and old % 1 == 0) then old = nil end
+  why:     simple-game's server reads a save that is a number in old games and a table in new ones, as many games do after a change; a value of Roblox's or a data store's had no way to be asked. `as?` already asks an Instance its class; from `any` it asks Luau's type: `int` (a whole number), `number`, `string`, `bool`, `[any]` or `[string: any]` (a table), and a table's values are `any` again. `any` is a type that can be written, for those two. Anything else from `any` is an error that lists what it gives.
+  undo:    easy: check.rs `as_opt`; luau.rs `class_test`, `class_test_fails`
+
+2026-12-14  Of a Roblox function's several forms, the one its written values fit
+  before:  Coin(color: BrickColor.new("Really red"))      -- error: expected number, and this is string (the first form)
+  after:   Coin(color: BrickColor.new("Really red"))      -- the form that takes a name
+           Size: NumberSequence.new([NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0)])
+  why:     the checker took the first form that takes as many values, so half of Roblox's constructors could not be called the common way. Among the forms that fit by count, the first whose types the values fit, as far as their text shows (a written string, number, bool or list, or a local of a known type); anything else fits any form. No value is checked twice. With it, `OrderedDataStore.GetSortedAsync`'s `minValue` and `maxValue` may be left out, as its docs say ("Optional parameter"), and an ordered store's bounds are ints.
+  undo:    easy: check.rs `sig_args`, `written_fits`; tools/roblox-api.py OVERRIDES
+
+2026-12-14  A port's harness includes its files, so the original runs unchanged beside a stand-in world
+  before:  python3 carried/ports/simple-game/assemble.py > /tmp/original.luau   -- a script per port glued the files together
+  after:   -- ports/simple-game/drive.luau
+           --#include roblox.luau
+           module(Modules, "CoinManager", function(script)
+           --#include original/CoinManager.lua
+           end)
+           -- ports/simple-game/stand-in.luau: the world, then --#program where the port runs, then the play
+  why:     an original that needs Roblox's instances, signals and data stores runs off Roblox only inside a stand-in world, and its files must stay as their authors wrote them. `compiler/tests/ports.rs` reads `--#include path` in a drive or a stand-in as that file, and `--#program` as where the port runs. The stand-in's Instances are userdata, as Roblox's are, since a `Result` tells an `Err` from an Instance by `type`.
+  undo:    easy: compiler/tests/ports.rs `expand`

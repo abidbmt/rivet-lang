@@ -174,7 +174,10 @@ local InstMeta = {
 	__tostring = function(self) return instances[self].Name end,
 }
 local function make(class, name)
-	local self = setmetatable({}, InstMeta)
+	-- A userdata, as Roblox's Instances are.
+	local self = newproxy(true)
+	local meta = getmetatable(self)
+	meta.__index, meta.__newindex, meta.__tostring = InstMeta.__index, InstMeta.__newindex, InstMeta.__tostring
 	instances[self] = { ClassName = class, Name = name or class, children = {}, attributes = {},
 		Touched = newSignal(), Destroying = newSignal() }
 	if self:IsA("BasePart") then
