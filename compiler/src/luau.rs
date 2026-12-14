@@ -1950,11 +1950,35 @@ impl Writer<'_> {
             for &f in remotes {
                 let n = self.remote_names[f as usize].clone().unwrap();
                 let name = &self.p.fns[f as usize].name;
-                self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
-                self.line(&format!("{n}.Name = \"{name}\""));
-                self.line(&format!("{n}.Parent = rivet_remotes"));
+                if self.p.fns[f as usize].latest {
+                    // Each call goes unreliably; the newest goes again, and
+                    // to a player who joins, through a RemoteEvent.
+                    self.line(&format!(
+                        "local {n} = Instance.new(\"UnreliableRemoteEvent\")"
+                    ));
+                    self.line(&format!("{n}.Name = \"{name}\""));
+                    self.line(&format!("{n}.Parent = rivet_remotes"));
+                    self.line(&format!("local {n}_sure = Instance.new(\"RemoteEvent\")"));
+                    self.line(&format!("{n}_sure.Name = \"{name}!\""));
+                    self.line(&format!("{n}_sure.Parent = rivet_remotes"));
+                } else {
+                    self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
+                    self.line(&format!("{n}.Name = \"{name}\""));
+                    self.line(&format!("{n}.Parent = rivet_remotes"));
+                }
             }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
+            let latest: Vec<String> = remotes
+                .iter()
+                .filter(|&&f| self.p.fns[f as usize].latest)
+                .map(|&f| self.remote_names[f as usize].clone().unwrap())
+                .collect();
+            if !latest.is_empty() {
+                self.lines(crate::runtime::LATEST);
+            }
+            for n in latest {
+                self.line(&format!("local {n}_latest = rivet_latest({n}, {n}_sure)"));
+            }
             let limited: Vec<(String, f64)> = remotes
                 .iter()
                 .filter_map(|&f| {
@@ -1981,6 +2005,14 @@ impl Writer<'_> {
                 self.line(&format!(
                     "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
                 ));
+                if self.p.fns[f as usize].latest {
+                    self.line(&format!(
+                        "local {n}_sure = rivet_remotes:WaitForChild(\"{name}!\")"
+                    ));
+                }
+            }
+            if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
+                self.lines(crate::runtime::NEWEST);
             }
         }
     }
@@ -4081,7 +4113,21 @@ impl Writer<'_> {
                 } else {
                     ", true"
                 };
-                if !self.packs(f) {
+                if func.latest {
+                    // A call older than the last that ran is dropped, from
+                    // either remote.
+                    self.line(&format!(
+                        "local {remote}_heard = rivet_thread({started}, rivet_newest(function(...)"
+                    ));
+                    self.indent += 1;
+                    self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
+                    self.indent -= 1;
+                    self.line(&format!("end){timed})"));
+                    self.line(&format!("{remote}.OnClientEvent:Connect({remote}_heard)"));
+                    self.line(&format!(
+                        "{remote}_sure.OnClientEvent:Connect({remote}_heard)"
+                    ));
+                } else if !self.packs(f) {
                     self.line(&format!(
                         "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
                     ));
@@ -5578,6 +5624,9 @@ impl Writer<'_> {
                     args.truncate(first);
                     args.push(packed);
                 }
+                if self.p.fns[fid as usize].latest {
+                    return Val::atom(format!("{r}_latest({})", args.join(", ")));
+                }
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
@@ -5827,10 +5876,17 @@ impl Writer<'_> {
                     Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
                 } else {
                     let name = &self.p.fns[*f as usize].name;
-                    Val::atom(format!(
-                        "{r}:FireAllClients(rivet_pack.{name}({}))",
-                        args.join(", ")
-                    ))
+                    if self.p.fns[*f as usize].latest {
+                        Val::atom(format!(
+                            "{r}_latest(false, rivet_pack.{name}({}))",
+                            args.join(", ")
+                        ))
+                    } else {
+                        Val::atom(format!(
+                            "{r}:FireAllClients(rivet_pack.{name}({}))",
+                            args.join(", ")
+                        ))
+                    }
                 }
             }
             // What a test on Roblox does as its players, through the stand-in
@@ -5858,7 +5914,13 @@ impl Writer<'_> {
                     }
                     Play::Last(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();
-                        if self.packs(*f) {
+                        if self.p.fns[*f as usize].latest {
+                            // The newer of the last call each way.
+                            format!(
+                                "rivet_play.last({r}, {}, rivet_unpack.{}, {r}_sure)",
+                                args[0], self.p.fns[*f as usize].name
+                            )
+                        } else if self.packs(*f) {
                             // What the player's client reads of the last call.
                             format!(
                                 "rivet_play.last({r}, {}, rivet_unpack.{})",
