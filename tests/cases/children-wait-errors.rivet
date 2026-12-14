@@ -1,0 +1,10 @@
+type Chest = Model {
+    Lid: BasePart
+}
+fn open(found: Model, part: Part, player: Player) {
+    let chest = found as? Chest ?? return
+    let lid = await chest.Lid
+    let same = await part as? BasePart
+    let head = player.Character?.Head.Position
+    let gui = player.PlayerGui.Name
+}

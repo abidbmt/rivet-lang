@@ -1,0 +1,15 @@
+fn count() -> int {
+    3
+}
+fn maybe_frame() -> Frame? {
+    nil
+}
+let a = count() {
+    Frame()
+}
+let b = maybe_frame() {
+    Frame()
+}
+count() {
+    Frame()
+}

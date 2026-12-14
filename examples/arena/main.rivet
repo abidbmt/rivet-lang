@@ -144,8 +144,8 @@ let dummies: [Dummy] = []
 
 fn body_of(player: Player) -> Body? {
     let character = player.Character ?? return nil
-    let humanoid = character.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return nil
-    let root = humanoid.RootPart ?? return nil
+    let humanoid = character.Humanoid
+    let root = character.HumanoidRootPart
     if humanoid.Health <= 0 {
         return nil
     }
@@ -416,7 +416,7 @@ client fn waiting(ability: Ability, now: number) -> string {
 
 client {
     let player = Players.LocalPlayer ?? return
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     let screen = ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui)
     bar.Parent = screen
     feed.Parent = screen

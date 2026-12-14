@@ -1,0 +1,61 @@
+use rules.{Find, BEST, find_name, worth, price, title}
+
+-- What a player keeps between visits.
+pub saved struct Comber {
+    coins: int = 0
+    found: int = 0
+    level: int = 1
+    finds: [Find: int] = [:]
+}
+
+pub client var note = ""
+client var notes = 0
+
+pub client remote fn tell(text: string) {
+    note = text
+    notes += 1
+    let this_note = notes
+    after(4) {
+        if notes == this_note {
+            note = ""
+        }
+    }
+}
+
+on Comber.loaded |player, comber| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Coins", Value: comber.coins)
+        IntValue(Name: "Found", Value: comber.found)
+    }
+}
+
+-- A find dug up: paid for, counted, and the title said again when it grows.
+pub fn keep(player: Player, find: Find) {
+    let comber = Comber.of(player) ?? return
+    let was = title(comber.found)
+    comber.coins += worth(find)
+    comber.found += 1
+    comber.finds[find] = (comber.finds[find] ?? 0) + 1
+    tell(player, "{find_name(find)}! +{worth(find)} coins")
+    if title(comber.found) != was {
+        tell(player, "You are now a {title(comber.found)}")
+    }
+}
+
+-- The shop's one button: the next detector, if the coins are there.
+@limit(per_second: 2)
+pub server remote fn upgrade(player: Player) {
+    let comber = Comber.of(player) ?? return
+    if comber.level >= BEST {
+        tell(player, "That is the best detector on the coast")
+        return
+    }
+    let cost = price(comber.level + 1)
+    if comber.coins < cost {
+        tell(player, "The next detector costs {cost} coins")
+        return
+    }
+    comber.coins -= cost
+    comber.level += 1
+    tell(player, "Detector {comber.level}: it hears treasure further off")
+}

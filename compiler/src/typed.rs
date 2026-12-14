@@ -66,6 +66,8 @@ impl BinOp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
     Print,
+    /// `warn(text)`: printed as a warning, in yellow in Studio's output.
+    Warn,
     Error,
     /// `expect(ok)` in a `test`: the test fails here when `ok` is false.
     Expect,
@@ -75,11 +77,17 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 3] = [Builtin::Print, Builtin::Error, Builtin::Expect];
+    pub const ALL: [Builtin; 4] = [
+        Builtin::Print,
+        Builtin::Warn,
+        Builtin::Error,
+        Builtin::Expect,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Print => "print",
+            Builtin::Warn => "warn",
             Builtin::Error => "error",
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
         }
@@ -139,6 +147,9 @@ pub enum Made {
     /// Holds a top-level name's value, which never changes, for a loop to
     /// read without going outside its function: it takes that name.
     Copy(LocalId),
+    /// Holds a tuple the `let`s after it take apart, `let (a, b) = f()`;
+    /// written `local a, b = f()` when nothing else reads it.
+    Parts,
 }
 
 #[derive(Debug, Clone)]
@@ -235,6 +246,9 @@ pub struct Function {
     /// `Ty::Param`. Luau has one function for every type put in their place.
     pub generics: Vec<TypeId>,
     pub params: Vec<LocalId>,
+    /// Each parameter's default, `radius: number = 10`, worked out where it
+    /// is called; empty when none has one.
+    pub defaults: Vec<Option<TExprId>>,
     pub ret: TypeId,
     pub body: Block,
     pub span: Span,
@@ -462,8 +476,14 @@ pub enum TExprKind {
     ListRemove(TExprId, TExprId),
     /// `list.join(sep)`: a list of strings as one, `sep` between each two.
     Join(TExprId, TExprId),
-    /// `map.len()`: how many keys a map holds, counted one by one.
+    /// `map.len()`: how many keys a map holds, counted one by one; and
+    /// `set.len()`, how many values a set holds.
     MapLen(TExprId),
+    /// `Set(list)`: a set of a list's values.
+    NewSet(TExprId),
+    /// `set.add(value)`. A set's `remove`, `clear` and `len` are a map's,
+    /// and `has(value)` reads it as a map's key.
+    SetAdd(TExprId, TExprId),
     /// `"text {value} text"`.
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
@@ -505,6 +525,9 @@ pub enum TExprKind {
     /// `try` before a Roblox call: the call's value, or, when Roblox stops
     /// it with an error, the function gives back `Err(message)`.
     TryCall(TExprId),
+    /// `catch` before a Roblox call: `Ok` with the call's value, or `Err`
+    /// with what Roblox stopped it with.
+    Catch(TExprId),
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
@@ -523,6 +546,12 @@ pub enum TExprKind {
     /// marked `?` stops, naming the line, when it is gone; one marked `?` is
     /// nil when it is missing or of another type.
     Child(TExprId, StructId, u32),
+    /// `await body as? Character`: waits until the Instance holds each child
+    /// not marked `?`, of its type; `nil` when it is destroyed first.
+    AsKidsWait(TExprId, StructId),
+    /// `await player.Backpack`: a child marked `?`, waited for until one of
+    /// that name and type is there; `nil` when the parent is destroyed first.
+    ChildWait(TExprId, StructId, u32),
     /// `rock.hits`: a tag struct's field, read from the Instance's
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
@@ -560,6 +589,12 @@ pub enum TExprKind {
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
+    /// `(a, b)`: a tuple. A call that gives one gives its values as Luau's
+    /// several values; any other tuple is a table, `{a, b}`.
+    Tuple(Vec<TExprId>),
+    /// The value at this place of a tuple, counted from 0, as `let (a, b)`
+    /// takes it apart.
+    TupleGet(TExprId, u32),
     /// A property that follows what its value reads, among an Instance's
     /// properties: the value, a function value with no parameters, is worked
     /// out now and again after each change to what it reads, which the
@@ -735,7 +770,7 @@ impl Program {
     fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
             Ty::Struct(s, _) => out.push(*s),
-            Ty::Optional(t) | Ty::List(t) => self.structs_in(*t, out, seen),
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
                 self.structs_in(*k, out, seen);
                 self.structs_in(*v, out, seen);
@@ -787,6 +822,7 @@ impl Program {
             TExprKind::Binary(_, a, b)
             | TExprKind::Index(a, b)
             | TExprKind::Remove(a, b)
+            | TExprKind::SetAdd(a, b)
             | TExprKind::ListIndex(a, b)
             | TExprKind::Push(a, b)
             | TExprKind::Retain(a, b)
@@ -796,6 +832,7 @@ impl Program {
             }
             TExprKind::ListLen(a)
             | TExprKind::MapLen(a)
+            | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a) => vec![*a],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
@@ -813,12 +850,20 @@ impl Program {
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
             TExprKind::MakeOk(a) => a.iter().copied().collect(),
-            TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
+            TExprKind::MakeErr(a)
+            | TExprKind::Try(a)
+            | TExprKind::TryCall(a)
+            | TExprKind::Catch(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
-            TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
+            TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
+                vec![*a]
+            }
+            TExprKind::Tuple(items) => items.clone(),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::Child(a, _, _)
+            | TExprKind::AsKidsWait(a, _)
+            | TExprKind::ChildWait(a, _, _)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
@@ -854,6 +899,7 @@ impl Program {
             | TExprKind::Static(..)
             | TExprKind::Builtin(..)
             | TExprKind::Remove(..)
+            | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
             | TExprKind::Break
@@ -862,6 +908,8 @@ impl Program {
             | TExprKind::AsTag(..)
             | TExprKind::AsKids(..)
             | TExprKind::Child(..)
+            | TExprKind::AsKidsWait(..)
+            | TExprKind::ChildWait(..)
             | TExprKind::Attr(..)
             | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)
@@ -887,6 +935,7 @@ impl Program {
             | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
             | TExprKind::Error => true,
             TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's

@@ -4,7 +4,7 @@
 -- Written by Rivet from wire.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 546 31 547 32 549 31 552 46 553 47 554 46 555 54 561 55 572 56 575 54 576 64 578 65 585 66 589 67 590 68 591 69 592 70 596 0", {"wire.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 555 31 556 32 558 31 561 46 562 47 563 46 564 54 570 55 581 56 584 54 585 64 587 65 594 66 598 67 599 68 600 69 601 70 605 0", {"wire.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -88,7 +88,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -109,6 +114,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

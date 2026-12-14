@@ -449,15 +449,19 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Retain(..)
         | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
+        | TExprKind::SetAdd(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
         | TExprKind::AsKids(..)
         | TExprKind::Child(..)
+        | TExprKind::AsKidsWait(..)
+        | TExprKind::ChildWait(..)
         | TExprKind::Return(_)
         | TExprKind::Try(_)
         | TExprKind::TryCall(_)
+        | TExprKind::Catch(_)
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {

@@ -29,7 +29,7 @@ local function rivet_done(f: () -> ())
 end
 local rivet_thread, rivet_heard, rivet_unwind
 do
-	local map, files, shift = "1 0 366 1 367 3 368 4 369 3 370 7 371 8 375 9 376 10 378 12 379 13 382 16 385 18 386 19 390 20 391 21 392 22 394 24 395 25 396 26 398 28 399 29 402 32 403 33 405 36 406 37 408 40 409 41 411 44 412 45 413 46 415 48 418 44 426 51 427 52 428 53 429 54 431 56 433 51 441 0", {"threads.rivet", 0}, debug.info(1, "l") - 32
+	local map, files, shift = "1 0 375 1 376 3 377 4 378 3 379 7 380 8 384 9 385 10 387 12 388 13 391 16 394 18 395 19 399 20 400 21 401 22 403 24 404 25 405 26 407 28 408 29 411 32 412 33 414 36 415 37 417 40 418 41 420 44 421 45 422 46 424 48 427 44 435 51 436 52 437 53 438 54 440 56 442 51 450 0", {"threads.rivet", 0}, debug.info(1, "l") - 32
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -130,7 +130,12 @@ do
 		return failed
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -151,6 +156,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

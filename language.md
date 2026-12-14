@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 14 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 16 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -120,6 +120,23 @@ let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
 ```
 
+A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
+
+```rivet
+fn tally(items: [int]) -> int {
+    var total = 0
+    fn keep(n: int) {
+        if n > 0 {
+            total += n
+        }
+    }
+    for item in items {
+        keep(item)
+    }
+    total
+}
+```
+
 A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, nothing more.
 
 ```rivet
@@ -140,6 +157,44 @@ fn none[T]() -> [T] {
     []
 }
 let nothing: [string] = none()
+```
+
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+
+```rivet
+fn low_high(items: [int]) -> (int, int) {
+    var low = items[1]
+    var high = items[1]
+    for n in items {
+        low = math.min(low, n)
+        high = math.max(high, n)
+    }
+    (low, high)
+}
+let (low, high) = low_high([4, 9, 2])
+let pair: (int, string) = (1, "one")
+let (_, word) = pair
+for (who, points) in [("Ana", 3), ("Bo", 5)] {
+    print("{who}: {points}")
+}
+fn seat(row: int) -> (int, string)? {
+    if row < 1 {
+        return nil
+    }
+    (row, "row {row}")
+}
+let (at, label) = seat(3) ?? (0, "none")
+```
+
+A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
+
+```rivet
+fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+    "{label}: {count} at {radius}"
+}
+let ring = spread(8)
+let wide = spread(8, radius: 20)
+let stars = spread(8, label: "star")
 ```
 
 ### Control flow
@@ -326,9 +381,28 @@ if let age = ages["Ana"] {
 }
 ```
 
+### Sets
+
+`Set[T]` holds each value once, in no set order. `Set(list)` makes one of a list's values; `Set([])` makes an empty one, whose type comes from where it goes. `add` puts a value in, `remove` takes one out, `has` asks whether it holds one, `len` counts them one by one, and `clear` empties it. `for x in set` goes over each value, over the set as it was when the loop began. A set cannot hold `nil`. In the Luau it is the table people write, `{[value] = true}`.
+
+```rivet
+let visited: Set[string] = Set(["spawn"])
+visited.add("cave")
+visited.add("cave")
+visited.remove("spawn")
+print(visited.has("cave"))
+print(visited.len())
+for room in visited {
+    print(room)
+}
+let colours = Set(["red", "blue", "red"])
+print(colours.len())
+visited.clear()
+```
+
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 ```rivet
 let coin = Part(
@@ -348,6 +422,7 @@ for player in Players.GetPlayers() {
 }
 let found = workspace.FindFirstChild("Coin")
 let model = found as? Model
+let is_part = found is BasePart
 best = coin
 let head = model?.FindFirstChild("Head") as? BasePart
 let at = head?.Position ?? coin.Position
@@ -359,6 +434,18 @@ if let copy = coin.Clone() {
 ```
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
+
+Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character.
+
+```rivet
+fn root_of(player: Player) -> Vector3? {
+    let character = player.Character ?? return nil
+    if character.Humanoid.Health <= 0 {
+        return nil
+    }
+    character.Head?.Position ?? character.HumanoidRootPart.Position
+}
+```
 
 A `type` with children names what an Instance holds: its class, then each child by name with its type, a class or a block of its own children. `x as? Chest` checks the class and every child not marked `?`, the first of that name as `FindFirstChild` finds it, and their children; it looks once and does not wait. Then `chest.Open` reads the child. A child marked `?` reads `nil` when it is missing or of another class; one not marked `?` stops, naming the line, if it is gone by then. A misspelt child is an error, as are a child named like a member of the class and setting a child. Such a type fits wherever its class does. Sending one through a remote is planned.
 
@@ -408,6 +495,30 @@ on coin.GetPropertyChangedSignal("Position") {
 ### Waiting and lifetimes
 
 A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
+
+Something that may not be there yet is waited for with `await` too. `await x as? Chest` waits until `x` holds every child `Chest` names, down the tree, and `await chest.Glow` until a child marked `?` is there: a character whose parts are still on their way to a client, a model a client sees before its parts stream in, a player's new `Backpack`. Each gives `nil` if `x` is destroyed first, so a wait never outlives what it waits on. One still waiting after 5 seconds warns once, as Roblox's `WaitForChild` does, with its Rivet line and what is missing: `cove.rivet:12: still waiting after 5 s: Workspace.Chest has no Lid`. `await` before a child not marked `?` is an error, since `as?` found it already.
+
+```rivet
+type Lamp = Model {
+    Bulb: BasePart {
+        Light: PointLight
+    }
+    Shade: BasePart?
+}
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded |body| {
+        let character = await body as? Character ?? return
+        let pack = await player.Backpack ?? return
+        print("{pack.Name} for {character.Name}, at {character.Humanoid.WalkSpeed} studs a second")
+    }
+}
+on workspace.ChildAdded |child| {
+    let lamp = await child as? Lamp ?? return
+    lamp.Bulb.Light.Enabled = true
+    let shade = await lamp.Shade ?? return
+    shade.Transparency = 0.5
+}
+```
 
 `spawn` runs its block at once, on its own thread, so the lines after it go on while it waits.
 
@@ -550,6 +661,25 @@ client {
 }
 ```
 
+A server remote can give back a value. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
+
+```rivet
+enum Opening {
+    Rewarded
+    Wait(seconds: int)
+}
+@limit(per_second: 4)
+server remote fn open_chest(player: Player, name: string) -> Opening {
+    if name == "gold" { Opening.Rewarded } else { Opening.Wait(5) }
+}
+client fn open(name: string) {
+    match await open_chest(name) {
+        Rewarded => print("opened")
+        Wait(seconds) => print("wait {seconds} s")
+    }
+}
+```
+
 ### Saved data
 
 A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
@@ -590,6 +720,18 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 client {
     seed_pack()
 }
+```
+
+Roblox's data stores can be called by hand too, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`, which is `nil` for a key that isn't there and always in an `OrderedDataStore`. The value is `any`, so a `let` names its type. `UpdateAsync`'s function is given the same two and gives back the new value, the key's user ids and its metadata, or `nil` to leave the key as it was: a value given back alone would clear the other two.
+
+```rivet
+let store = DataStoreService.GetDataStore("Coins")!
+let (coins, info) = await store.UpdateAsync("player-1", |old, info| {
+    let had: int = old ?? 0
+    (had + 10, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
+})
+let (saved, _) = await store.GetAsync("player-1")
+let now: int = saved ?? 0
 ```
 
 ### Tags and attributes
@@ -668,9 +810,9 @@ client {
 
 ### Screens
 
-An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
+An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1
@@ -691,7 +833,7 @@ client fn name_row(name: string) -> Frame {
 }
 client {
     let me = Players.LocalPlayer ?? return
-    let gui = await me.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await me.PlayerGui ?? return
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: "{Garden.mine.coins} coins")
         let bow = TextButton(Text: "Bow", Visible: picked != .Bow) {
@@ -713,6 +855,23 @@ client {
 }
 on Players.PlayerAdded |player| {
     show_names(player, ["Ana", "Bo"])
+}
+client fn card(title: string) -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 100)) {
+        TextLabel(Text: title)
+    }
+}
+client fn pages(count: int) -> Frame {
+    var page = 1
+    card("Pages") {
+        for i in page..math.min(page + 2, count) {
+            TextLabel(Text: "page {i}")
+        }
+        let next = TextButton(Text: "Next")
+        on next.Activated {
+            page = math.min(page + 1, count)
+        }
+    }
 }
 ```
 
@@ -825,6 +984,20 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+
+```rivet
+fn save_coins(store: DataStore, key: string, coins: int) {
+    match catch await store.SetAsync(key, coins) {
+        Ok(_) => print("saved")
+        Err(message) => warn("not saved: {message}")
+    }
+}
+fn shown_name(id: User) -> string {
+    catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+}
+```
+
 ### Tests
 
 `test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
@@ -933,15 +1106,7 @@ let poem = """
     first line
     second line, {coins}
     """
-let pair = (1, "one")
 let steps = 1..10
-```
-
-### Names
-
-```rivet
-let (x, y) = pair
-let (_, label) = pair
 ```
 
 ### Operators
@@ -950,7 +1115,6 @@ let (_, label) = pair
 
 ```rivet
 let whole = 3.0 as int
-let is_part = hit is BasePart
 ```
 
 ### Optional values
@@ -961,13 +1125,7 @@ let next = queue.pop() ?? break
 
 ### Functions
 
-A function value's parameters have no defaults; a named `fn`'s can.
-
 ```rivet
-fn spread(count: int, radius: number = 10) -> [Vector3] {
-    (1..count).map(|i| Vector3(i * radius, 0, 0))
-}
-let ring = spread(8, radius: 20)
 let double = |x: int| x * 2
 let shout = |text: string| -> string { text.upper() + "!" }
 fn first[T](items: [T]) -> T? {
@@ -1025,23 +1183,9 @@ type PlayerId = int
 ### Types
 
 ```rivet
-let h: Set[string] = Set(["x"])
-let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
-```
-
-### Errors
-
-`catch` before a Roblox call gives its error as a value, a `Result[T, string]`, where `try` would pass it up:
-
-```rivet
-match catch await store.SetAsync(key, coins) {
-    Ok(_) => print("saved")
-    Err(message) => warn("not saved: {message}")
-}
-let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 ```
 
 ### Modules
@@ -1064,30 +1208,6 @@ every(60) {
 }
 every_frame |dt| {
     step(dt)
-}
-```
-
-A function that makes an Instance takes a block of children, as the Instance does; they go into what it gives:
-
-```rivet
-client fn card(title: string) -> Frame {
-    Frame(Size: UDim2(0, 200, 0, 100)) {
-        TextLabel(Text: title)
-    }
-}
-ScreenGui(Name: "Shop") {
-    card("Swords") {
-        TextButton(Text: "Buy")
-    }
-}
-```
-
-A remote can give back a value:
-
-```rivet
-@limit(per_second: 4)
-server remote fn buy(player: Player, item: Item, count: int) -> bool {
-    true
 }
 ```
 

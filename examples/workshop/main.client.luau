@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 614 13 615 14 616 13 617 17 618 18 619 19 620 18 621 20 622 18 623 21 624 18 625 22 626 18 627 17 628 27 629 28 630 29 631 28 632 30 633 28 634 31 635 28 636 32 637 28 638 27 639 36 640 37 641 38 642 37 643 39 644 37 645 40 646 37 647 41 648 37 649 36 650 46 651 47 652 48 653 49 655 51 656 49 657 55 658 56 659 57 660 58 662 60 663 58 664 71 665 72 666 73 668 74 670 76 671 74 672 79 673 80 674 79 675 94 676 95 677 96 678 97 679 98 680 99 681 101 682 102 683 103 684 104 685 106 686 107 689 106 692 110 693 111 695 112 696 113 697 114 698 115 699 116 704 110 705 269 706 270 707 269 708 273 709 274 710 273 711 277 712 278 713 277 714 281 715 282 716 281 717 286 718 287 723 288 728 289 730 290 734 291 735 292 736 293 737 294 738 295 739 296 740 297 741 289 743 299 745 300 746 301 747 302 748 303 749 304 750 305 751 306 752 299 754 308 755 309 759 310 760 311 761 312 765 313 766 314 767 315 768 316 769 317 775 308 776 319 777 320 780 287 781 320 782 325 784 326 788 327 795 328 799 330 800 331 801 332 802 333 803 334 804 335 805 336 810 337 812 338 816 339 817 340 818 341 819 342 820 343 821 344 822 337 824 346 826 347 830 348 831 349 832 350 833 351 834 352 835 346 837 354 842 355 847 356 848 357 852 358 853 359 854 360 860 356 862 354 864 330 865 365 866 366 870 367 871 368 872 369 873 370 874 371 875 372 876 373 877 374 883 365 884 376 885 377 887 380 889 381 893 382 897 383 898 384 899 385 900 386 901 387 902 388 903 380 905 392 910 393 911 394 912 395 913 396 917 397 918 398 919 399 920 400 921 401 927 393 928 403 929 404 932 406 933 407 934 408 935 409 936 410 940 411 941 412 942 413 943 414 944 415 950 406 951 417 952 418 955 421 956 422 960 423 961 424 962 425 963 426 964 427 970 428 972 429 975 431 976 432 980 433 981 434 982 435 986 436 987 437 988 438 989 439 990 440 996 431 997 442 998 443 1001 421 1002 447 1003 448 1007 449 1008 450 1009 451 1010 452 1011 453 1012 454 1017 455 1023 456 1025 457 1026 458 1028 459 1029 460 1030 461 1031 462 1032 463 1033 464 1034 458 1039 467 1041 468 1043 469 1044 470 1045 471 1046 472 1047 473 1048 468 1054 447 1056 392 1058 328 1059 481 1060 482 1061 483 1067 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 721 13 722 14 723 13 724 17 725 18 726 19 727 18 728 20 729 18 730 21 731 18 732 22 733 18 734 17 735 27 736 28 737 29 738 28 739 30 740 28 741 31 742 28 743 32 744 28 745 27 746 36 747 37 748 38 749 37 750 39 751 37 752 40 753 37 754 41 755 37 756 36 757 46 758 47 759 48 760 49 762 51 763 49 764 55 765 56 766 57 767 58 769 60 770 58 771 71 772 72 773 73 775 74 777 76 778 74 779 79 780 80 781 79 782 94 783 95 784 96 785 97 786 98 787 99 788 101 789 102 790 103 791 104 792 106 793 107 796 106 799 110 800 111 802 112 803 113 804 114 805 115 806 116 811 110 812 269 813 270 814 269 815 273 816 274 817 273 818 277 819 278 820 277 821 281 822 282 823 281 824 286 825 287 830 288 835 289 837 290 841 291 842 292 843 293 844 294 845 295 846 296 847 297 848 289 850 299 852 300 853 301 854 302 855 303 856 304 857 305 858 306 859 299 861 308 862 309 866 310 867 311 868 312 872 313 873 314 874 315 875 316 876 317 882 308 883 319 884 320 887 287 888 320 889 325 891 326 895 327 899 328 903 330 904 331 905 332 906 333 907 334 908 335 909 336 914 337 916 338 920 339 921 340 922 341 923 342 924 343 925 344 926 337 928 346 930 347 934 348 935 349 936 350 937 351 938 352 939 346 941 354 946 355 951 356 952 357 956 358 957 359 958 360 964 356 966 354 968 330 969 365 970 366 974 367 975 368 976 369 977 370 978 371 979 372 980 373 981 374 987 365 988 376 989 377 991 380 993 381 997 382 1001 383 1002 384 1003 385 1004 386 1005 387 1006 388 1007 380 1009 392 1014 393 1015 394 1016 395 1017 396 1021 397 1022 398 1023 399 1024 400 1025 401 1031 393 1032 403 1033 404 1036 406 1037 407 1038 408 1039 409 1040 410 1044 411 1045 412 1046 413 1047 414 1048 415 1054 406 1055 417 1056 418 1059 421 1060 422 1064 423 1065 424 1066 425 1067 426 1068 427 1074 428 1076 429 1079 431 1080 432 1084 433 1085 434 1086 435 1090 436 1091 437 1092 438 1093 439 1094 440 1100 431 1101 442 1102 443 1105 421 1106 447 1107 448 1111 449 1112 450 1113 451 1114 452 1115 453 1116 454 1121 455 1127 456 1129 457 1130 458 1132 459 1133 460 1134 461 1135 462 1136 463 1137 464 1138 458 1143 467 1145 468 1147 469 1148 470 1149 471 1150 472 1151 473 1152 468 1158 447 1160 392 1162 328 1163 481 1164 482 1165 483 1171 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -93,7 +93,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -114,6 +119,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -165,12 +174,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -271,6 +295,89 @@ local rivet_shows = {
 	rivet_set(), -- Workshop.made
 	rivet_set(), -- the entries of every [Helper: int]
 }
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_show_board = rivet_remotes:WaitForChild("show_board")
 local remote_tell = rivet_remotes:WaitForChild("tell")
@@ -785,10 +892,7 @@ do
 		if player == nil then
 			return
 		end
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:327")
 		if gui == nil then
 			return
 		end

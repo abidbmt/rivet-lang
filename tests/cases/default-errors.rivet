@@ -1,0 +1,26 @@
+fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+    return "{label} {count} {radius}"
+}
+
+let size = 4
+fn grow(by: int = size) -> int {
+    return by
+}
+
+fn wrong(times: int = "twice") -> int {
+    return 1
+}
+
+print(spread(radius: 2, 8))
+print(spread(8, radus: 2))
+print(spread(8, 2, radius: 3))
+print(spread(8, label: "x", radius: 2))
+print(spread(8, 1, "a", "b"))
+print(spread(radius: 2))
+fn twice(step: fn(int) -> int) -> int {
+    return step(by: 2)
+}
+
+server remote fn buy(player: Player, count: int = 1) {
+    print(count)
+}

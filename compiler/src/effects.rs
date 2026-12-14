@@ -518,7 +518,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
         // Printing fires LogService.MessageOut.
-        TExprKind::Builtin(Builtin::Print, _) => d.roblox = true,
+        TExprKind::Builtin(Builtin::Print | Builtin::Warn, _) => d.roblox = true,
         TExprKind::NewInstance(..) | TExprKind::FireAll(..) => d.roblox = true,
         // Attributes and tags are the engine's: setting one fires its signals.
         TExprKind::Attr(..)
@@ -530,7 +530,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Children are the engine's: a handler can move them.
         TExprKind::AsKids(..) | TExprKind::Child(..) => d.roblox = true,
         // Waits for an Instance, so any handler may run meanwhile.
-        TExprKind::AttrWait(..) => {
+        TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {
             d.roblox = true;
             d.yields = true;
         }
@@ -541,7 +541,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Runs what follows a change: properties, and blocks that may do
         // anything.
         TExprKind::Show(_) | TExprKind::ShowItem(..) => d.all = true,
-        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
             d.maps.insert(p.expr(*m).ty);
         }
         TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
@@ -557,7 +557,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 _ => d.all = true,
             }
         }
-        TExprKind::Remove(m, _) => {
+        TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
             d.maps.insert(p.expr(*m).ty);
         }
         TExprKind::EntityRemove(s, _) => {

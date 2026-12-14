@@ -1,3 +1,2 @@
 type PlayerId = int
-let pair = (1, "one")
 let whole = 3.0 as int

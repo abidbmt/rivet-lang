@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 255 29 256 30 257 31 258 30 259 32 260 30 261 33 262 30 263 29 264 37 265 38 266 39 267 38 268 40 269 38 270 41 271 38 272 42 273 38 274 37 275 387 276 388 277 389 278 390 279 391 280 393 281 394 282 395 283 396 284 397 285 398 286 399 287 400 288 402 289 404 290 405 292 404 295 408 296 409 298 408 299 412 300 413 301 414 309 413 310 417 312 418 316 419 323 420 327 421 328 422 329 423 333 424 334 425 338 426 345 427 349 428 351 430 352 431 353 432 358 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 348 29 349 30 350 31 351 30 352 32 353 30 354 33 355 30 356 29 357 37 358 38 359 39 360 38 361 40 362 38 363 41 364 38 365 42 366 38 367 37 368 387 369 388 370 389 371 390 372 391 373 393 374 394 375 395 376 396 377 397 378 398 379 399 380 400 381 402 382 404 383 405 385 404 388 408 389 409 391 408 392 412 393 413 394 414 402 413 403 417 405 418 409 419 413 420 417 421 418 422 419 423 423 424 424 425 428 426 435 427 439 428 441 430 442 431 443 432 448 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -90,7 +90,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -111,6 +116,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -134,6 +143,90 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_cast = rivet_remotes:WaitForChild("cast")
 local remote_cooled = rivet_remotes:WaitForChild("cooled")
@@ -313,10 +406,7 @@ do
 		if player == nil then
 			return
 		end
-		local gui = player:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:419")
 		if gui == nil then
 			return
 		end
@@ -331,7 +421,7 @@ do
 			return
 		end
 		mouse.Button1Down:Connect(rivet_thread("`on` at main.rivet:424", function()
-			local character = player.Character
+			local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
 			if character == nil then
 				return
 			end

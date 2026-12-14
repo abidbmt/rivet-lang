@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 805 12 806 13 807 14 808 13 809 15 810 13 811 16 812 13 813 12 814 21 815 22 816 23 817 22 818 24 819 22 820 25 821 22 822 21 823 29 824 30 825 31 826 30 827 32 828 30 829 33 830 30 831 29 832 37 833 38 834 39 835 38 836 40 837 38 838 41 839 38 840 37 841 45 842 46 843 47 844 46 845 48 846 46 847 49 848 46 849 45 850 71 852 72 853 73 854 74 855 75 856 76 857 77 858 78 859 71 860 80 862 81 863 82 864 83 865 84 866 80 867 87 868 88 869 89 870 88 871 99 872 100 873 102 874 103 875 102 876 108 877 109 881 110 882 111 883 112 884 113 885 114 887 117 888 118 889 119 890 120 891 121 892 122 893 123 894 124 895 126 896 127 898 131 899 132 901 133 902 134 903 135 905 139 906 141 910 142 914 143 915 144 917 145 918 146 920 148 926 149 928 150 929 151 930 152 931 153 933 155 934 156 935 157 938 160 939 161 941 162 942 163 943 164 945 166 946 167 947 168 948 169 949 170 951 140 961 173 962 174 964 175 965 176 966 177 968 179 982 180 987 181 988 182 989 183 990 184 991 186 992 187 995 189 999 190 1006 191 1007 192 1009 195 1010 196 1014 197 1015 198 1017 195 1025 201 1026 203 1030 204 1032 205 1034 206 1035 207 1037 209 1038 210 1041 211 1043 202 1050 214 1051 216 1055 217 1059 218 1061 219 1063 215 1070 223 1071 224 1072 225 1073 226 1074 227 1078 228 1082 229 1083 230 1088 257 1089 258 1090 259 1091 260 1093 262 1094 263 1107 264 1108 265 1109 266 1110 267 1111 268 1112 269 1113 270 1114 271 1115 272 1116 274 1117 275 1118 276 1119 277 1121 279 1124 280 1130 281 1132 282 1134 284 1136 287 1137 288 1141 289 1142 290 1143 291 1145 0", {"main.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 832 12 833 13 834 14 835 13 836 15 837 13 838 16 839 13 840 12 841 21 842 22 843 23 844 22 845 24 846 22 847 25 848 22 849 21 850 29 851 30 852 31 853 30 854 32 855 30 856 33 857 30 858 29 859 37 860 38 861 39 862 38 863 40 864 38 865 41 866 38 867 37 868 45 869 46 870 47 871 46 872 48 873 46 874 49 875 46 876 45 877 71 879 72 880 73 881 74 882 75 883 76 884 77 885 78 886 71 887 80 889 81 890 82 891 83 892 84 893 80 894 87 895 88 896 89 897 88 898 99 899 100 900 102 901 103 902 102 903 108 904 109 908 110 909 111 910 112 911 113 912 114 914 117 915 118 916 119 917 120 918 121 919 122 920 123 921 124 922 126 923 127 925 131 926 132 928 133 929 134 930 135 932 139 933 141 937 142 941 143 942 144 944 145 945 146 947 148 953 149 955 150 956 151 957 152 958 153 960 155 961 156 962 157 965 160 966 161 968 162 969 163 970 164 972 166 973 167 974 168 975 169 976 170 978 140 988 173 989 174 991 175 992 176 993 177 995 179 1009 180 1014 181 1015 182 1016 183 1017 184 1018 186 1019 187 1022 189 1026 190 1033 191 1034 192 1036 195 1037 196 1041 197 1042 198 1044 195 1052 201 1053 203 1057 204 1059 205 1061 206 1062 207 1064 209 1065 210 1068 211 1070 202 1077 214 1078 216 1082 217 1086 218 1088 219 1090 215 1097 223 1098 224 1099 225 1100 226 1101 227 1105 228 1109 229 1110 230 1115 257 1116 258 1117 259 1118 260 1120 262 1121 263 1134 264 1135 265 1136 266 1137 267 1138 268 1139 269 1140 270 1141 271 1142 272 1143 274 1144 275 1145 276 1146 277 1148 279 1151 280 1157 281 1159 282 1161 284 1163 287 1164 288 1168 289 1169 290 1170 291 1172 0", {"main.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -92,7 +92,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -113,6 +118,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -136,6 +145,24 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tap = Instance.new("RemoteEvent")
@@ -1127,7 +1154,7 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:257", @native function(pl
 		_11.Value = garden.harvested
 		_11.Parent = stats
 	end
-	local character = player.Character
+	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
 	if character ~= nil then
 		character:PivotTo(CFrame.new(center + Vector3.new(0, 4, 21)))
 	end

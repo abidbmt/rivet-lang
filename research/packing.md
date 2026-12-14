@@ -86,47 +86,47 @@ So: every library that packs well knows the shape before the call, from an IDL f
 
 ## Speed
 
-Game 7's round and board, µs to pack and unpack once, sorted by the time on Roblox; bytes are the buffer's length. From [bench/packing.out](bench/packing.out): Luau 0.750 off Roblox, native and interpreted; on Roblox one Luau execution task per library, 2026-12-14.
+Game 7's round and board, µs to pack and unpack once, sorted by the time on Roblox; bytes are the buffer's length. From [bench/packing.out](bench/packing.out): Luau 0.750 off Roblox, native and interpreted; on Roblox one Luau execution task per library, the run of 2026-12-14 after the bench stopped slowing every `type` and `typeof` call there ([bench/README.md](bench/README.md#type-and-typeof-on-roblox)). Every row came out slower than the run before, 1.1 to 1.6 times, as Roblox's servers ran that afternoon; msgpack-luau, which calls `type` on every value it packs, the least.
 
 **The round**
 
 | | bytes | on Roblox | native | interpreted |
 |---|---|---|---|---|
-| by hand, widths picked | 6 | 0.26 | 0.19 | 0.19 |
-| by hand, every int kept | 6 | 0.63 | 0.71 | 0.67 |
-| Sera | 33 | 0.89 | 1.11 | 0.94 |
-| VoidSentryUltimate | 6 | 0.92 | 1.05 | 1.27 |
-| flamework-binary-serializer | 33 | 1.22 | 1.17 | 1.22 |
-| Scrivener | 6 | 1.23 | 1.30 | 1.33 |
-| BufferUtil | 33 | 1.60 | 2.01 | 2.17 |
-| ByteWorks | 6 | 1.67 | 1.63 | 1.62 |
-| VoidSentry | 33 | 1.83 | 2.09 | 2.13 |
-| VoidSentry2 | 33 | 2.11 | 1.49 | 1.98 |
-| zucchini | 6 | 2.69 | 2.88 | 2.85 |
-| Squash | 6 | 2.78 | 2.82 | 2.75 |
-| Pack | 33 | 3.04 | 3.44 | 3.40 |
-| Pancakes | 11 | 4.18 | 5.46 | 5.20 |
-| msgpack-luau | 46 | 4.73 | 6.02 | 6.04 |
+| by hand, widths picked | 6 | 0.34 | 0.19 | 0.19 |
+| by hand, every int kept | 6 | 0.84 | 0.71 | 0.67 |
+| Sera | 33 | 1.20 | 1.11 | 0.94 |
+| VoidSentryUltimate | 6 | 1.36 | 1.05 | 1.27 |
+| flamework-binary-serializer | 33 | 1.64 | 1.17 | 1.22 |
+| Scrivener | 6 | 1.85 | 1.30 | 1.33 |
+| BufferUtil | 33 | 2.24 | 2.01 | 2.17 |
+| ByteWorks | 6 | 2.27 | 1.63 | 1.62 |
+| VoidSentry | 33 | 2.40 | 2.09 | 2.13 |
+| VoidSentry2 | 33 | 2.42 | 1.49 | 1.98 |
+| zucchini | 6 | 3.58 | 2.88 | 2.85 |
+| Squash | 6 | 3.70 | 2.82 | 2.75 |
+| Pack | 33 | 3.94 | 3.44 | 3.40 |
+| msgpack-luau | 46 | 5.15 | 6.02 | 6.04 |
+| Pancakes | 11 | 5.17 | 5.46 | 5.20 |
 
 **The board of 8**
 
 | | bytes | on Roblox | native | interpreted |
 |---|---|---|---|---|
-| by hand, widths picked | 79 | 2.18 | 2.15 | 2.04 |
-| VoidSentryUltimate | 87 | 4.83 | 3.42 | 4.65 |
-| by hand, every int kept | 78 | 5.00 | 4.89 | 5.08 |
-| Sera | 247 | 5.32 | 5.16 | 5.08 |
-| flamework-binary-serializer | 266 | 6.70 | 7.47 | 7.49 |
-| Scrivener | 78 | 7.26 | 8.94 | 8.97 |
-| VoidSentry | 248 | 8.90 | 8.70 | 8.72 |
-| BufferUtil | 263 | 8.90 | 10.08 | 10.48 |
-| Pack | 248 | 10.54 | 11.67 | 12.03 |
-| VoidSentry2 | 248 | 10.85 | 8.76 | 11.75 |
-| ByteWorks | 78 | 11.43 | 11.92 | 12.02 |
-| Pancakes | 78 | 13.56 | 14.54 | 15.21 |
-| zucchini | 78 | 17.06 | 18.74 | 19.57 |
-| Squash | 78 | 18.53 | 20.05 | 19.20 |
-| msgpack-luau | 257 | 29.07 | 35.65 | 38.82 |
+| by hand, widths picked | 79 | 2.88 | 2.15 | 2.04 |
+| VoidSentryUltimate | 87 | 6.50 | 3.42 | 4.65 |
+| by hand, every int kept | 78 | 6.79 | 4.89 | 5.08 |
+| Sera | 247 | 7.14 | 5.16 | 5.08 |
+| flamework-binary-serializer | 266 | 9.07 | 7.47 | 7.49 |
+| Scrivener | 78 | 11.31 | 8.94 | 8.97 |
+| VoidSentry | 248 | 12.28 | 8.70 | 8.72 |
+| VoidSentry2 | 248 | 12.85 | 8.76 | 11.75 |
+| BufferUtil | 263 | 12.94 | 10.08 | 10.48 |
+| Pack | 248 | 13.60 | 11.67 | 12.03 |
+| ByteWorks | 78 | 16.00 | 11.92 | 12.02 |
+| Pancakes | 78 | 19.97 | 14.54 | 15.21 |
+| Squash | 78 | 23.87 | 20.05 | 19.20 |
+| zucchini | 78 | 24.11 | 18.74 | 19.57 |
+| msgpack-luau | 257 | 33.71 | 35.65 | 38.82 |
 
 "by hand, widths picked" knows the values' ranges (a u8 wave, a u16 heart): the floor. "by hand, every int kept" writes a zigzag varint a byte at a time, as a compiler that knows only `int` can. Libraries without a varint hold an int as an f64, so their round is 33 bytes. VoidSentryUltimate's word-at-a-time varint beats the byte loop by hand on the board; a compiler can write the same. Step 11's snapshot ranks the networking libraries and IDL compilers: Satset, Blink, VoidSentryUltimate and NetRay first, all two to four times slower than code by hand on Roblox (21.4 µs a snapshot by hand, 43.5 for Satset).
 

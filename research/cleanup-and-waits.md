@@ -2,7 +2,7 @@
 
 Read on 2026-12-14 for game 4, the lobby, and widened the same day to every project the census ([census.md](census.md)) puts under these pains, with speed and reliability. Pain 17: "Any call may wait without saying so"; pain 18: "Connections, threads and parts leak unless you clean them up by hand"; pain 19: "`WaitForChild` can wait forever, and `FindFirstChild` chains need a `nil` check at every step". Every library is here at the commit or version the census read. Libraries that only wrap one of these (typed wrappers, re-exports, ports) are named with what they add. The choices it led to are in decisions.md, 2026-12-14, "`until owner`" and "`await`".
 
-How speed was measured: each benchmark is one Luau file built by [bench/run.sh](bench/README.md) from the libraries' own code, run on real Roblox (a Luau execution task on the test place, through Open Cloud) and off Roblox with Luau 0.750, native and interpreted. Off Roblox, Roblox's API is a stand-in written for the benchmarks ([bench/stand-in.luau](bench/stand-in.luau)), so only the Roblox column says what a game pays; the other two show what the library's own code costs. Runs on Roblox differ by up to a tenth from one to the next. The roblox-ts packages run with roblox-ts's own RuntimeLib, as they do in a game.
+How speed was measured: each benchmark is one Luau file built by [bench/run.sh](bench/README.md) from the libraries' own code, run on real Roblox (a Luau execution task on the test place, through Open Cloud) and off Roblox with Luau 0.750, native and interpreted. Off Roblox, Roblox's API is a stand-in written for the benchmarks ([bench/stand-in.luau](bench/stand-in.luau)), so only the Roblox column says what a game pays; the other two show what the library's own code costs. Runs on Roblox differ by up to a tenth from one to the next, and by more from one afternoon to the next: the Roblox column is the run of 2026-12-14 after the bench stopped slowing every `type` and `typeof` call there ([bench/README.md](bench/README.md#type-and-typeof-on-roblox)), which came out 1.1 to 2 times slower in every row than the run before it. The roblox-ts packages run with roblox-ts's own RuntimeLib, as they do in a game.
 
 ## Pain 18: cleanup
 
@@ -71,46 +71,46 @@ Two jobs, the same for every bag: a character's bag (5 connections, 3 parts, a f
 
 | | on Roblox | native | interpreted |
 |---|---|---|---|
-| by hand | 15.42 | 10.40 | 14.51 |
-| Maid (Nevermore) | 18.65 | 15.86 | 18.55 |
-| Janitor | 20.80 | 18.47 | 18.04 |
-| Trove | 21.71 | 22.60 | 16.12 |
-| Fusion scope | 17.23 | 13.51 | 20.82 |
-| Scythe | 18.46 | 14.44 | 16.77 |
-| ItemGroup | 20.61 | 14.91 | 20.34 |
-| Bin (berry-blossom) | 28.13 | 22.10 | 22.54 |
-| Bin (red-blox) | 17.09 | 15.84 | 16.57 |
-| create-scope | 16.08 | 13.15 | 17.96 |
-| Dumpster (@rbxts) | 16.97 | 17.41 | 17.13 |
-| better-janitor (@rbxts) | 18.27 | 14.64 | 20.20 |
-| better-maid (@rbxts) | 20.55 | 16.83 | 19.86 |
-| trash (@rbxts) | 22.67 | 20.86 | 21.94 |
-| Cleanser (@rbxts) | 21.13 | 22.49 | 22.12 |
-| Vide root | 21.27 | 21.48 | 24.53 |
+| by hand | 22.84 | 10.40 | 14.51 |
+| Maid (Nevermore) | 25.49 | 15.86 | 18.55 |
+| Janitor | 27.70 | 18.47 | 18.04 |
+| Trove | 31.31 | 22.60 | 16.12 |
+| Fusion scope | 23.68 | 13.51 | 20.82 |
+| Scythe | 24.90 | 14.44 | 16.77 |
+| ItemGroup | 28.02 | 14.91 | 20.34 |
+| Bin (berry-blossom) | 39.14 | 22.10 | 22.54 |
+| Bin (red-blox) | 22.27 | 15.84 | 16.57 |
+| create-scope | 22.21 | 13.15 | 17.96 |
+| Dumpster (@rbxts) | 24.02 | 17.41 | 17.13 |
+| better-janitor (@rbxts) | 25.56 | 14.64 | 20.20 |
+| better-maid (@rbxts) | 27.52 | 16.83 | 19.86 |
+| trash (@rbxts) | 28.61 | 20.86 | 21.94 |
+| Cleanser (@rbxts) | 27.08 | 22.49 | 22.12 |
+| Vide root | 28.51 | 21.48 | 24.53 |
 
 **cleanup, a bag of 1,000 connections**, µs each
 
 | | on Roblox | native | interpreted |
 |---|---|---|---|
-| by hand | 718.26 | 765.88 | 713.22 |
-| Maid (Nevermore) | 1,002.62 | 1,114.41 | 980.99 |
-| Janitor | 1,044.39 | 1,183.23 | 1,080.71 |
-| Trove | 984.16 | 983.62 | 918.00 |
-| Fusion scope | 900.30 | 990.94 | 845.17 |
-| Scythe | 1,010.95 | 860.88 | 926.38 |
-| ItemGroup | 871.54 | 783.69 | 725.73 |
-| Bin (berry-blossom) | 1,733.59 | 1,282.57 | 1,394.33 |
-| Bin (red-blox) | 938.83 | 1,109.22 | 958.45 |
-| create-scope | 906.60 | 876.58 | 890.76 |
-| Dumpster (@rbxts) | 1,246.99 | 1,362.01 | 1,190.64 |
-| better-janitor (@rbxts) | 994.78 | 974.31 | 875.32 |
-| better-maid (@rbxts) | 1,323.68 | 1,160.42 | 1,014.46 |
-| trash (@rbxts) | 1,111.28 | 1,281.87 | 1,200.47 |
-| Cleanser (@rbxts) | 915.16 | 1,101.06 | 1,058.72 |
-| Vide root | 964.34 | 1,050.10 | 1,053.88 |
+| by hand | 947.55 | 765.88 | 713.22 |
+| Maid (Nevermore) | 1,226.23 | 1,114.41 | 980.99 |
+| Janitor | 1,353.47 | 1,183.23 | 1,080.71 |
+| Trove | 1,292.95 | 983.62 | 918.00 |
+| Fusion scope | 1,203.97 | 990.94 | 845.17 |
+| Scythe | 1,372.79 | 860.88 | 926.38 |
+| ItemGroup | 1,284.07 | 783.69 | 725.73 |
+| Bin (berry-blossom) | 2,161.95 | 1,282.57 | 1,394.33 |
+| Bin (red-blox) | 1,159.65 | 1,109.22 | 958.45 |
+| create-scope | 1,105.40 | 876.58 | 890.76 |
+| Dumpster (@rbxts) | 1,702.15 | 1,362.01 | 1,190.64 |
+| better-janitor (@rbxts) | 1,336.91 | 974.31 | 875.32 |
+| better-maid (@rbxts) | 1,764.81 | 1,160.42 | 1,014.46 |
+| trash (@rbxts) | 1,277.11 | 1,281.87 | 1,200.47 |
+| Cleanser (@rbxts) | 1,075.24 | 1,101.06 | 1,058.72 |
+| Vide root | 1,276.99 | 1,050.10 | 1,053.88 |
 
 
-On Roblox a character's bag costs 15 µs by hand and 16 to 28 µs in a bag. create-scope, Dumpster, red-blox's Bin and Fusion's scope are within a tenth or so of the bar; berry-blossom's Bin costs most, 28 µs, for a `pcall` around each end. For 1,000 connections the bar is 718 µs, most of it Roblox's own connect and disconnect. Most bags add a fifth to a half (871 to 1,111 µs); three add more: Dumpster (1,247 µs) and better-maid (1,324 µs), which find each item by `next()` over a hash, and berry-blossom's Bin (1,734 µs). So a bag costs little next to what Roblox charges for the connections themselves; what it ends, in what order and what happens on an error, matters more than its speed. Off Roblox the order is much the same, with the stand-in's connections cheaper than Roblox's.
+On Roblox a character's bag costs 23 µs by hand and 22 to 39 µs in a bag. create-scope and red-blox's Bin cost what the bar does, and Fusion's scope, Dumpster and Scythe are within a tenth of it; berry-blossom's Bin costs most, 39 µs, for a `pcall` around each end. For 1,000 connections the bar is 948 µs, most of it Roblox's own connect and disconnect. Most bags add an eighth to a half (1,075 to 1,373 µs); three add more: Dumpster (1,702 µs) and better-maid (1,765 µs), which find each item by `next()` over a hash, and berry-blossom's Bin (2,162 µs). So a bag costs little next to what Roblox charges for the connections themselves; what it ends, in what order and what happens on an error, matters more than its speed. Off Roblox the order is much the same, with the stand-in's connections cheaper than Roblox's.
 
 ### Reliability
 
@@ -196,31 +196,31 @@ Two jobs: a pending value with one step hung on it, later resolved by hand (the 
 
 | | on Roblox | native | interpreted |
 |---|---|---|---|
-| callback | 0.05 | 0.03 | 0.04 |
-| thread | 1.90 | 0.82 | 0.99 |
-| Promise (evaera) | 11.53 | 12.92 | 12.70 |
-| LeanPromise | 9.44 | 9.51 | 11.32 |
-| light-promise | 14.12 | 12.56 | 11.82 |
-| Promise (red-blox) | 7.90 | 6.88 | 8.04 |
-| Promise (Nevermore) | 1.30 | 1.53 | 1.48 |
-| Vow | 2.82 | 2.95 | 3.38 |
-| Future (red-blox) | 2.88 | 2.69 | 2.38 |
-| Future (util.luau) | 0.71 | 0.65 | 0.65 |
+| callback | 0.07 | 0.03 | 0.04 |
+| thread | 2.67 | 0.82 | 0.99 |
+| Promise (evaera) | 20.45 | 12.92 | 12.70 |
+| LeanPromise | 16.80 | 9.51 | 11.32 |
+| light-promise | 26.00 | 12.56 | 11.82 |
+| Promise (red-blox) | 15.62 | 6.88 | 8.04 |
+| Promise (Nevermore) | 1.80 | 1.53 | 1.48 |
+| Vow | 3.94 | 2.95 | 3.38 |
+| Future (red-blox) | 4.15 | 2.69 | 2.38 |
+| Future (util.luau) | 1.32 | 0.65 | 0.65 |
 
 **promises, three steps on a resolved value**, µs each
 
 | | on Roblox | native | interpreted |
 |---|---|---|---|
-| by hand | 0.05 | 0.04 | 0.04 |
-| Promise (evaera) | 29.48 | 26.95 | 24.35 |
-| LeanPromise | 18.35 | 16.77 | 16.26 |
-| light-promise | 26.33 | 24.20 | 20.67 |
-| Promise (red-blox) | 13.27 | 13.73 | 12.52 |
-| Promise (Nevermore) | 3.13 | 2.96 | 3.04 |
-| Vow | 4.34 | 5.22 | 4.92 |
+| by hand | 0.06 | 0.04 | 0.04 |
+| Promise (evaera) | 43.88 | 26.95 | 24.35 |
+| LeanPromise | 25.96 | 16.77 | 16.26 |
+| light-promise | 38.13 | 24.20 | 20.67 |
+| Promise (red-blox) | 19.03 | 13.73 | 12.52 |
+| Promise (Nevermore) | 4.69 | 2.96 | 3.04 |
+| Vow | 5.15 | 5.22 | 4.92 |
 
 
-A thread is the bar for a wait: 1.9 µs on Roblox. Nevermore's Promise (1.3 µs) and util.luau's future (0.7 µs) cost less than a thread, since they run the step on the thread that resolves; Vow (2.8 µs) and red-blox's Future (2.9 µs) cost a little more. The A+ Promises, evaera's, LeanPromise, light-promise and red-blox's, cost 8 to 14 µs a wait and 13 to 29 µs for three steps, five to ten times the cheap ones, for a new thread and a closure per step. The steps on a value already there cost nothing by hand (0.05 µs).
+A thread is the bar for a wait: 2.7 µs on Roblox. Nevermore's Promise (1.8 µs) and util.luau's future (1.3 µs) cost less than a thread, since they run the step on the thread that resolves; Vow (3.9 µs) and red-blox's Future (4.2 µs) cost a little more. The A+ Promises, evaera's, LeanPromise, light-promise and red-blox's, cost 16 to 26 µs a wait and 19 to 44 µs for three steps, six to ten times a thread, for a new thread and a closure per step. The steps on a value already there cost nothing by hand (0.06 µs).
 
 ### Reliability
 

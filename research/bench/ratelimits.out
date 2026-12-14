@@ -58,20 +58,20 @@ check | tether rateLimit | 0.242 us
 check | wispr WisprRateLimiter | 1.287 us
 == on Roblox, a Luau execution task
 check | Remotes (Distracted Games) | needs a real Player, and a Luau execution task has none
-check | Rivet @limit | 0.125 us
-check | Replica RateLimit | 0.159 us
-check | Replica RateLimit, full wait | 0.137 us
-check | ReplicaService RateLimiter | 0.151 us
-check | networking (charliekendle) | 3.496 us
-check | remo throttleMiddleware | 0.328 us
-check | Praxis RateLimiter | 0.147 us
-check | create-throttle | 0.125 us
-check | red-blox Ratelimit | 0.052 us
-check | Red Ratelimit (synpixel) | 0.049 us
-check | ReplicatedRegistry2 rate_limit | 0.112 us
-check | omeganet rateLimit | 0.583 us
-check | omeganet throttle | 0.410 us
-check | rbx-net RateLimit | 1.439 us
-check | netweave Budget | 0.211 us
-check | tether rateLimit | 0.206 us
-check | wispr WisprRateLimiter | 0.679 us
+check | Rivet @limit | 0.129 us
+check | Replica RateLimit | 0.158 us
+check | Replica RateLimit, full wait | 0.141 us
+check | ReplicaService RateLimiter | 0.154 us
+check | networking (charliekendle) | 2.661 us
+check | remo throttleMiddleware | 0.361 us
+check | Praxis RateLimiter | 0.151 us
+check | create-throttle | 0.135 us
+check | red-blox Ratelimit | 0.068 us
+check | Red Ratelimit (synpixel) | 0.056 us
+check | ReplicatedRegistry2 rate_limit | 0.113 us
+check | omeganet rateLimit | 0.721 us
+check | omeganet throttle | 0.489 us
+check | rbx-net RateLimit | 1.775 us
+check | netweave Budget | 0.253 us
+check | tether rateLimit | 0.218 us
+check | wispr WisprRateLimiter | 0.751 us

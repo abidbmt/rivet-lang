@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 701 16 702 17 703 16 704 20 705 21 707 22 708 21 709 23 710 21 711 24 712 21 713 26 714 21 715 30 716 31 717 32 718 31 719 33 720 31 721 34 722 31 723 30 724 48 725 49 726 50 727 49 728 51 729 49 730 52 731 49 732 48 733 56 734 57 735 56 736 60 737 61 738 62 739 63 741 65 742 63 743 69 744 70 745 71 746 72 748 74 749 72 750 97 751 98 752 97 753 152 754 153 755 155 756 156 758 157 759 158 760 159 761 160 762 161 767 155 768 174 769 175 770 176 771 177 772 184 773 186 774 187 775 188 776 187 777 189 778 187 779 190 780 187 781 186 782 376 783 378 784 379 787 378 788 532 789 533 790 534 791 535 792 536 794 538 795 539 796 540 797 541 800 544 801 545 802 544 803 549 804 550 805 549 806 554 807 555 820 556 821 557 822 558 823 559 824 560 826 562 839 563 840 564 841 565 842 566 845 569 846 566 847 572 848 573 849 574 853 575 857 576 858 577 859 578 860 579 861 580 862 581 863 582 864 583 865 584 871 586 872 587 873 588 874 589 876 591 878 592 880 594 884 597 885 594 886 600 888 601 889 602 896 603 900 604 902 605 906 606 907 607 908 608 909 609 910 610 911 611 912 612 913 613 914 604 916 615 918 616 922 617 923 618 924 619 925 620 926 621 927 622 928 623 929 615 931 625 933 626 934 627 935 628 936 629 937 630 938 631 939 632 940 633 941 625 943 635 944 636 945 637 946 638 947 639 951 640 952 641 953 642 954 643 955 644 956 645 961 646 963 647 967 648 968 649 969 650 970 651 971 652 972 646 974 654 983 655 989 654 990 657 991 658 993 660 1002 661 1008 660 1009 663 1010 664 1013 638 1014 667 1015 668 1019 669 1023 670 1024 671 1025 672 1026 673 1027 674 1028 675 1029 676 1030 677 1036 667 1038 603 1039 682 1040 683 1045 684 1063 683 1065 687 1066 688 1071 689 1083 688 1085 693 1089 694 1090 695 1091 696 1093 698 1097 699 1099 700 1101 701 1103 702 1105 700 1110 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 816 16 817 17 818 16 819 20 820 21 822 22 823 21 824 23 825 21 826 24 827 21 828 26 829 21 830 30 831 31 832 32 833 31 834 33 835 31 836 34 837 31 838 30 839 48 840 49 841 50 842 49 843 51 844 49 845 52 846 49 847 48 848 56 849 57 850 56 851 60 852 61 853 62 854 63 856 65 857 63 858 69 859 70 860 71 861 72 863 74 864 72 865 97 866 98 867 97 868 152 869 153 870 155 871 156 873 157 874 158 875 159 876 160 877 161 882 155 883 174 884 175 885 176 886 177 887 184 888 186 889 187 890 188 891 187 892 189 893 187 894 190 895 187 896 186 897 376 898 378 899 379 902 378 903 532 904 533 905 534 906 535 907 536 909 538 910 539 911 540 912 541 915 544 916 545 917 544 918 549 919 550 920 549 921 554 922 555 932 556 933 557 934 558 935 559 936 560 938 562 948 563 949 564 950 565 951 566 954 569 955 566 956 572 957 573 958 574 962 575 966 576 967 577 968 578 969 579 970 580 971 581 972 582 973 583 974 584 980 586 981 587 982 588 983 589 985 591 987 592 989 594 993 597 994 594 995 600 997 601 998 602 1002 603 1006 604 1008 605 1012 606 1013 607 1014 608 1015 609 1016 610 1017 611 1018 612 1019 613 1020 604 1022 615 1024 616 1028 617 1029 618 1030 619 1031 620 1032 621 1033 622 1034 623 1035 615 1037 625 1039 626 1040 627 1041 628 1042 629 1043 630 1044 631 1045 632 1046 633 1047 625 1049 635 1050 636 1051 637 1052 638 1053 639 1057 640 1058 641 1059 642 1060 643 1061 644 1062 645 1067 646 1069 647 1073 648 1074 649 1075 650 1076 651 1077 652 1078 646 1080 654 1089 655 1095 654 1096 657 1097 658 1099 660 1108 661 1114 660 1115 663 1116 664 1119 638 1120 667 1121 668 1125 669 1129 670 1130 671 1131 672 1132 673 1133 674 1134 675 1135 676 1136 677 1142 667 1144 603 1145 682 1146 683 1151 684 1169 683 1171 687 1172 688 1177 689 1189 688 1191 693 1195 694 1196 695 1197 696 1199 698 1203 699 1205 700 1207 701 1209 702 1211 700 1216 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -90,7 +90,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -111,6 +116,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -168,12 +177,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -370,6 +394,97 @@ local function rivet_Tree_ripe(i: Instance): any
 	end
 	return true
 end
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+	return c
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_pick = rivet_remotes:WaitForChild("pick")
@@ -805,13 +920,10 @@ local function asking(fruit: string)
 end
 @native local function nearest(me)
 	local mine
-	local it_ = me.Character
+	local it_ = rivet_as_kids(me.Character, rivet_kids_Character, false)
 	if it_ ~= nil then
-		mine = it_:FindFirstChild("HumanoidRootPart")
+		mine = rivet_child_sure(it_, "HumanoidRootPart")
 	else
-		mine = nil
-	end
-	if mine ~= nil and not mine:IsA("BasePart") then
 		mine = nil
 	end
 	if mine == nil then
@@ -824,13 +936,10 @@ end
 			continue
 		end
 		local root
-		local it__ = other.Character
+		local it__ = rivet_as_kids(other.Character, rivet_kids_Character, false)
 		if it__ ~= nil then
-			root = it__:FindFirstChild("HumanoidRootPart")
+			root = rivet_child_sure(it__, "HumanoidRootPart")
 		else
-			root = nil
-		end
-		if root ~= nil and not root:IsA("BasePart") then
 			root = nil
 		end
 		if root == nil then
@@ -886,10 +995,7 @@ end
 do
 	local function _4()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = me:WaitForChild("PlayerGui", 10)
-		if gui ~= nil and not gui:IsA("PlayerGui") then
-			gui = nil
-		end
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:78")
 		if gui == nil then
 			return
 		end

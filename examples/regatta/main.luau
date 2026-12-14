@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1127 22 1128 23 1131 24 1140 25 1150 23 1152 28 1153 29 1154 30 1155 31 1156 32 1157 33 1158 34 1159 35 1160 36 1161 37 1162 40 1163 41 1164 40 1165 79 1166 80 1167 81 1168 80 1169 82 1170 80 1171 83 1172 80 1173 79 1174 87 1175 88 1176 89 1177 88 1178 90 1179 88 1180 91 1181 88 1182 87 1183 95 1184 96 1185 97 1186 96 1187 98 1188 96 1189 99 1190 96 1191 95 1192 104 1193 105 1194 106 1195 105 1196 107 1197 105 1198 108 1199 105 1200 104 1201 112 1202 113 1205 114 1206 113 1208 115 1209 113 1210 116 1211 113 1212 117 1213 113 1214 112 1215 121 1216 122 1219 123 1220 122 1222 124 1223 122 1224 125 1225 122 1226 126 1227 122 1228 121 1229 130 1230 131 1231 132 1232 133 1234 135 1235 133 1236 139 1237 140 1240 141 1242 143 1243 144 1245 145 1247 146 1251 150 1253 151 1254 152 1257 155 1258 156 1259 157 1261 159 1262 157 1263 164 1264 165 1265 166 1267 167 1270 168 1273 169 1277 173 1278 169 1279 177 1280 178 1281 179 1282 178 1283 180 1284 178 1285 181 1286 178 1287 182 1288 178 1289 177 1290 186 1291 187 1292 188 1293 187 1294 189 1295 187 1296 190 1297 187 1298 191 1299 187 1300 186 1301 196 1302 197 1303 198 1304 199 1306 201 1307 199 1308 204 1309 205 1310 204 1311 250 1312 251 1313 250 1314 255 1315 256 1316 255 1317 259 1318 260 1319 261 1322 262 1333 263 1343 264 1353 265 1364 261 1365 267 1366 268 1367 269 1368 270 1370 272 1382 275 1383 276 1394 279 1395 280 1396 281 1397 280 1398 282 1399 280 1400 283 1401 280 1402 279 1403 288 1404 289 1405 290 1407 291 1416 292 1421 293 1433 292 1435 291 1436 296 1437 298 1439 299 1440 300 1441 301 1442 302 1444 303 1445 304 1447 306 1448 307 1449 306 1450 310 1451 311 1452 312 1461 311 1463 314 1466 316 1467 317 1468 318 1469 319 1472 322 1473 323 1474 324 1475 325 1479 329 1480 330 1482 333 1483 334 1484 335 1493 367 1494 368 1495 369 1496 370 1497 374 1498 376 1502 377 1503 378 1504 379 1506 381 1507 382 1508 383 1509 384 1512 387 1513 388 1514 389 1516 391 1520 393 1523 394 1524 395 1525 396 1526 397 1527 398 1530 400 1533 375 1544 404 1545 405 1546 406 1550 407 1553 408 1555 409 1556 410 1560 412 1562 415 1563 416 1564 417 1565 416 1566 418 1567 416 1568 419 1569 416 1570 420 1571 416 1572 415 1573 425 1574 426 1575 427 1577 429 1578 430 1579 431 1581 433 1583 434 1584 435 1585 436 1586 437 1587 438 1591 443 1592 444 1593 445 1594 446 1597 449 1598 446 1599 453 1600 454 1601 455 1602 456 1603 457 1604 458 1605 459 1606 460 1608 462 1609 463 1611 465 1612 466 1613 467 1614 468 1615 469 1616 470 1618 472 1619 473 1620 474 1622 476 1623 477 1624 478 1625 479 1628 482 1629 483 1630 484 1631 485 1633 487 1637 494 1638 495 1639 494 1640 718 1641 719 1642 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1151 22 1152 23 1155 24 1164 25 1174 23 1176 28 1177 29 1178 30 1179 31 1180 32 1181 33 1182 34 1183 35 1184 36 1185 37 1186 40 1187 41 1188 40 1189 79 1190 80 1191 81 1192 80 1193 82 1194 80 1195 83 1196 80 1197 79 1198 87 1199 88 1200 89 1201 88 1202 90 1203 88 1204 91 1205 88 1206 87 1207 95 1208 96 1209 97 1210 96 1211 98 1212 96 1213 99 1214 96 1215 95 1216 104 1217 105 1218 106 1219 105 1220 107 1221 105 1222 108 1223 105 1224 104 1225 112 1226 113 1229 114 1230 113 1232 115 1233 113 1234 116 1235 113 1236 117 1237 113 1238 112 1239 121 1240 122 1243 123 1244 122 1246 124 1247 122 1248 125 1249 122 1250 126 1251 122 1252 121 1253 130 1254 131 1255 132 1256 133 1258 135 1259 133 1260 139 1261 140 1264 141 1266 143 1267 144 1269 145 1271 146 1275 150 1277 151 1278 152 1281 155 1282 156 1283 157 1285 159 1286 157 1287 164 1288 165 1289 166 1291 167 1294 168 1297 169 1301 173 1302 169 1303 177 1304 178 1305 179 1306 178 1307 180 1308 178 1309 181 1310 178 1311 182 1312 178 1313 177 1314 186 1315 187 1316 188 1317 187 1318 189 1319 187 1320 190 1321 187 1322 191 1323 187 1324 186 1325 196 1326 197 1327 198 1328 199 1330 201 1331 199 1332 204 1333 205 1334 204 1335 250 1336 251 1337 250 1338 255 1339 256 1340 255 1341 259 1342 260 1343 261 1346 262 1357 263 1367 264 1377 265 1388 261 1389 267 1390 268 1391 269 1392 270 1394 272 1406 275 1407 276 1418 279 1419 280 1420 281 1421 280 1422 282 1423 280 1424 283 1425 280 1426 279 1427 288 1428 289 1429 290 1431 291 1440 292 1445 293 1457 292 1459 291 1460 296 1461 298 1463 299 1464 300 1465 301 1466 302 1468 303 1469 304 1471 306 1472 307 1473 306 1474 310 1475 311 1476 312 1485 311 1486 314 1489 316 1490 317 1491 318 1492 319 1495 322 1496 323 1497 324 1498 325 1502 329 1503 330 1505 333 1506 334 1507 335 1516 367 1517 368 1518 369 1519 370 1520 374 1521 376 1525 377 1526 378 1527 379 1529 381 1530 382 1531 383 1532 384 1535 387 1536 388 1537 389 1539 391 1543 393 1546 394 1547 395 1548 396 1549 397 1550 398 1553 400 1556 375 1567 404 1568 405 1569 406 1573 407 1576 408 1578 409 1579 410 1583 412 1585 415 1586 416 1587 417 1588 416 1589 418 1590 416 1591 419 1592 416 1593 420 1594 416 1595 415 1596 425 1597 426 1598 427 1600 429 1601 430 1602 431 1604 433 1606 434 1607 435 1608 436 1609 437 1610 438 1614 443 1615 444 1616 445 1617 446 1620 449 1621 446 1622 453 1623 454 1624 455 1625 456 1626 457 1627 458 1628 459 1629 460 1631 462 1632 463 1634 465 1635 466 1636 467 1637 468 1638 469 1639 470 1641 472 1642 473 1643 474 1645 476 1646 477 1647 478 1648 479 1651 482 1652 483 1653 484 1654 485 1656 487 1660 494 1661 495 1662 494 1663 718 1664 719 1665 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -93,7 +93,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -114,6 +119,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -194,12 +203,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -1448,33 +1472,32 @@ end
 	return boat_
 end
 @native function fit(boat_, fitting: {any}, at: CFrame)
-	local function _16(name: string, size: vector, offset: CFrame, color: Color3)
-		local _17 = Instance.new("Part")
-		_17.Name = name
-		_17.Size = size
-		_17.CFrame = at * offset
-		_17.Color = color
-		_17.Anchored = true
-		_17.CanCollide = false
-		_17.Parent = boat_
-		return _17
+	local function part(name: string, size: vector, offset: CFrame, color: Color3)
+		local _16 = Instance.new("Part")
+		_16.Name = name
+		_16.Size = size
+		_16.CFrame = at * offset
+		_16.Color = color
+		_16.Anchored = true
+		_16.CanCollide = false
+		_16.Parent = boat_
+		return _16
 	end
-	local part = _16
-	local _18 = fitting[1]
-	if _18 == "Sail" then
+	local _17 = fitting[1]
+	if _17 == "Sail" then
 		local height = fitting[2]
 		local tall: number = 3 + 2.5 * height
 		part("Mast", Vector3.new(0.3, tall, 0.3), CFrame.new(0, tall / 2, 0), PLANK)
 		local sail = part("Sail", Vector3.new(4, tall - 1.5, 0.15), CFrame.new(0, tall / 2 + 0.5, -0.3), CANVAS)
 		sail.Material = Enum.Material.Fabric
-	elseif _18 == "Oars" then
+	elseif _17 == "Oars" then
 		local pairs = fitting[2]
 		for i = 1, pairs do
 			local z: number = (i - (pairs + 1) / 2) * 0.9
 			part("Oar", Vector3.new(7, 0.2, 0.3), CFrame.new(0, 0.2, z) * CFrame.Angles(0, 0, 0.25), PLANK)
 			part("Oar", Vector3.new(7, 0.2, 0.3), CFrame.new(0, 0.2, z) * CFrame.Angles(0, 0, -0.25), PLANK)
 		end
-	elseif _18 == "Flag" then
+	elseif _17 == "Flag" then
 		local color = fitting[2]
 		part("Pole", Vector3.new(0.2, 4, 0.2), CFrame.new(0, 2, 0), PLANK)
 		part("Flag", Vector3.new(0.1, 1.2, 1.8), CFrame.new(0, 3.4, -0.9), color)
@@ -1482,11 +1505,11 @@ end
 		local lamp = part("Lantern", Vector3.new(0.8, 1, 0.8), CFrame.new(0, 0.5, 0), GOLD)
 		lamp.Material = Enum.Material.Neon
 		do
-			local _19 = Instance.new("PointLight")
-			_19.Color = GOLD
-			_19.Range = 14
-			_19.Brightness = 2
-			_19.Parent = lamp
+			local _18 = Instance.new("PointLight")
+			_18.Color = GOLD
+			_18.Range = 14
+			_18.Brightness = 2
+			_18.Parent = lamp
 		end
 	end
 end
@@ -1514,9 +1537,9 @@ local finished: number = 0
 		return
 	end
 	local captain_coins: number = captain.coins
-	local _20 = check(design, captain_coins)
-	if type(_20) ~= "table" then
-		local price = _20
+	local _19 = check(design, captain_coins)
+	if type(_19) ~= "table" then
+		local price = _19
 		captain.coins = captain_coins - price
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
@@ -1526,7 +1549,7 @@ local finished: number = 0
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
 	else
-		local why = _20[2]
+		local why = _19[2]
 		remote_tell:FireClient(player, why)
 	end
 end

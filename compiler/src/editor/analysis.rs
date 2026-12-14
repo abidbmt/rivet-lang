@@ -144,8 +144,8 @@ const MODIFIERS: &[&str] = &[
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "error", "expect", "join", "leave", "spawn", "after", "defer", "test", "client", "Ok",
-    "Err",
+    "print", "warn", "error", "expect", "join", "leave", "spawn", "after", "defer", "test",
+    "client", "Ok", "Err",
 ];
 
 impl Analysis {
@@ -331,6 +331,17 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
+                Ty::Class(c)
+                    if matches!(name, "PlayerGui" | "Backpack")
+                        && api.is_a(*c as usize, api.class("Player")?) =>
+                {
+                    Some((
+                        Kind::Property,
+                        format!(
+                            "Player.{name}: {name}?, a child Roblox makes; `await` waits for it"
+                        ),
+                    ))
+                }
                 Ty::Class(c) => class_member(*c as usize),
                 Ty::Tag(s) | Ty::Kids(s) => class_member(*p.types.tag_bases.get(s)? as usize),
                 Ty::Data(d) => {
@@ -345,6 +356,7 @@ impl Analysis {
                 }
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
+                Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),
@@ -520,7 +532,10 @@ impl Analysis {
         if BUILTINS.contains(&name) {
             return Some((Kind::Function, LIBRARY));
         }
-        if matches!(name, "int" | "number" | "string" | "bool" | "Result") {
+        if matches!(
+            name,
+            "int" | "number" | "string" | "bool" | "Result" | "Set" | "Character"
+        ) {
             return Some((Kind::Type, LIBRARY));
         }
         if name == "Enum" || api.library_index.contains_key(name) {
@@ -943,6 +958,11 @@ impl Analysis {
                         .to_vec()
                 }
                 Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
+                Ty::Set(_) => {
+                    names = ["add", "remove", "has", "len", "clear"]
+                        .map(String::from)
+                        .to_vec()
+                }
                 Ty::OwnEnum(e, _) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
@@ -1047,9 +1067,15 @@ impl Analysis {
         };
         match want {
             Want::Type => {
-                for n in ["int", "number", "string", "bool", "Result"] {
+                for n in ["int", "number", "string", "bool", "Result", "Set"] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }
+                add(
+                    "Character",
+                    Kind::Type,
+                    "Character, a player's character: a Model with Humanoid, HumanoidRootPart and Head?".to_string(),
+                    &mut out,
+                );
                 for c in &api.classes {
                     add(
                         &c.name,
@@ -1149,6 +1175,17 @@ fn map_method(name: &str) -> Option<&'static str> {
     })
 }
 
+fn set_method(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "add" => "set.add(value)",
+        "remove" => "set.remove(value)",
+        "has" => "set.has(value) -> bool",
+        "len" => "set.len() -> int",
+        "clear" => "set.clear()",
+        _ => return None,
+    })
+}
+
 /// A Roblox type as Rivet writes it.
 pub fn api_ty(t: &ApiType) -> String {
     match t {
@@ -1160,6 +1197,7 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Any => "any".into(),
         ApiType::Named(n) => n.clone(),
         ApiType::Enum(e) => format!("Enum.{e}"),
+        ApiType::Optional(t) if matches!(**t, ApiType::Fn(..)) => format!("({})?", api_ty(t)),
         ApiType::Optional(t) => format!("{}?", api_ty(t)),
         ApiType::List(t) => format!("[{}]", api_ty(t)),
         ApiType::Tuple(ts) => format!("({})", ts.iter().map(api_ty).collect::<Vec<_>>().join(", ")),

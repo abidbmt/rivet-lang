@@ -43,7 +43,7 @@ client fn rod_ready() -> bool {
 
 client {
     let player = Players.LocalPlayer!
-    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    let gui = await player.PlayerGui ?? return
     ScreenGui(Name: "Harbor", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{short(Angler.mine.coins)} coins    {title(Angler.mine.landed)}    rod {Angler.mine.rod}",

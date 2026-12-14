@@ -27,15 +27,9 @@ fn ready_of(player: Player) -> Ready {
     r
 }
 
--- A character, with the two children every Roblox avatar has.
-type Body = Model {
-    Humanoid: Humanoid
-    HumanoidRootPart: BasePart
-}
-
 -- Where a player's body is, while it lives.
 fn root_of(player: Player) -> BasePart? {
-    let body = player.Character as? Body ?? return nil
+    let body = player.Character ?? return nil
     if body.Humanoid.Health > 0 { body.HumanoidRootPart } else { nil }
 }
 

@@ -44,6 +44,9 @@ local function client_part(expose_client)
 		WaitForChild = function()
 			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
 		end,
+		FindFirstChild = function()
+			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
+		end,
 		GetMouse = function() return nil end,
 	}
 	local game = {
@@ -121,6 +124,7 @@ local function miner(id, name, at)
 	root.CanCollide = false
 	root.CFrame = CFrame.new(at)
 	root.Parent = body
+	RealInstance.new("Humanoid").Parent = body
 	body.PrimaryPart = root
 	body.Parent = workspace
 	p.Character = body

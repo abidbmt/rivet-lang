@@ -1453,15 +1453,15 @@ class DataModelMesh Instance
   prop VertexColor: Vector3
 class DataModelSession Instance
 class DataStore GlobalDataStore
-  fn GetVersionAsync(key: string, version: string) -> any yields
-  fn GetVersionAtTimeAsync(key: string, timestamp: int) -> any yields
+  fn GetVersionAsync(key: string, version: string) -> (any, DataStoreKeyInfo?) yields
+  fn GetVersionAtTimeAsync(key: string, timestamp: int) -> (any, DataStoreKeyInfo?) yields
   fn ListKeysAsync(prefix: string = default, pageSize: int = default, cursor: string = default, excludeDeleted: bool = default) -> DataStoreKeyPages? yields
   fn ListVersionsAsync(key: string, sortDirection: Enum.SortDirection = default, minDate: int = default, maxDate: int = default, pageSize: int = default) -> DataStoreVersionPages? yields
 class DataStoreGetOptions Instance creatable
   prop UseCache: bool
 class DataStoreIncrementOptions Instance creatable
-  fn GetMetadata() -> any
-  fn SetMetadata(attributes: any) -> ()
+  fn GetMetadata() -> [string: any]
+  fn SetMetadata(attributes: [string: any]) -> ()
 class DataStoreInfo Instance
   prop CreatedTime: int readonly
   prop DataStoreName: string readonly
@@ -1469,8 +1469,8 @@ class DataStoreInfo Instance
 class DataStoreKey Instance
   prop KeyName: string readonly
 class DataStoreKeyInfo Instance
-  fn GetMetadata() -> any
-  fn GetUserIds() -> any
+  fn GetMetadata() -> [string: any]
+  fn GetUserIds() -> [int]
   prop CreatedTime: int readonly
   prop UpdatedTime: int readonly
   prop Version: string readonly
@@ -1494,8 +1494,8 @@ class DataStoreService Instance service
   fn ListDataStoresAsync(prefix: string = default, pageSize: int = default, cursor: string = default) -> DataStoreListingPages? yields
   fn SetRateLimitForRequestType(requestType: Enum.DataStoreRequestType, baseLimit: int, perPlayerLimit: int) -> ()
 class DataStoreSetOptions Instance creatable
-  fn GetMetadata() -> any
-  fn SetMetadata(attributes: any) -> ()
+  fn GetMetadata() -> [string: any]
+  fn SetMetadata(attributes: [string: any]) -> ()
 class DataStoreVersionPages Pages
 class Debris Instance service
   fn AddItem(item: Instance, lifetime: number = default) -> ()
@@ -2100,11 +2100,11 @@ class GetTextBoundsParams Instance creatable
   prop Width: number
 class GlobalDataStore Instance
   fn BatchGetAsync(keys: any, options: any = default) -> any yields
-  fn GetAsync(key: string, options: DataStoreGetOptions = default) -> any yields
-  fn IncrementAsync(key: string, delta: int = default, userIds: any = default, options: DataStoreIncrementOptions = default) -> any yields
-  fn RemoveAsync(key: string) -> any yields
-  fn SetAsync(key: string, value: any, userIds: any = default, options: DataStoreSetOptions = default) -> any yields
-  fn UpdateAsync(key: string, transformFunction: any) -> any yields
+  fn GetAsync(key: string, options: DataStoreGetOptions = default) -> (any, DataStoreKeyInfo?) yields
+  fn IncrementAsync(key: string, delta: int = default, userIds: [int] = default, options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?) yields
+  fn RemoveAsync(key: string) -> (any, DataStoreKeyInfo?) yields
+  fn SetAsync(key: string, value: any, userIds: [int] = default, options: DataStoreSetOptions = default) -> string? yields
+  fn UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?) -> (any, DataStoreKeyInfo?) yields
 class GlobalSettings GenericSettings
   fn GetFFlag(name: string) -> bool
   fn GetFVariable(name: string) -> string

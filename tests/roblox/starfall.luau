@@ -59,6 +59,7 @@ local function walker(id, name, at)
 	root.CanCollide = false
 	root.CFrame = CFrame.new(at)
 	root.Parent = body
+	RealInstance.new("Humanoid").Parent = body
 	body.PrimaryPart = root
 	body.Parent = workspace
 	p.Character = body

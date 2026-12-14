@@ -57,6 +57,9 @@ local function client_part(expose_client)
 		WaitForChild = function()
 			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
 		end,
+		FindFirstChild = function()
+			return { root = gui, IsA = function(_, class) return class == "PlayerGui" end }
+		end,
 	}
 	local game = {
 		GetService = function(_, name)
@@ -129,6 +132,12 @@ local function keeper(id, name, at)
 	head.Anchored = true
 	head.CFrame = CFrame.new(at)
 	head.Parent = body
+	local root = RealInstance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Anchored = true
+	root.CanCollide = false
+	root.CFrame = CFrame.new(at - Vector3.new(0, 1.5, 0))
+	root.Parent = body
 	RealInstance.new("Humanoid").Parent = body
 	body.PrimaryPart = head
 	body.Parent = workspace

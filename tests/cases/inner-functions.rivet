@@ -1,0 +1,52 @@
+fn outer(n: int) -> int {
+    var total = 0
+    fn add(k: int) {
+        total += k
+    }
+    let before = total
+    add(n)
+    add(2)
+    print(before)
+    total
+}
+print(outer(5))
+
+fn count_down(from: int) -> [int] {
+    var seen: [int] = []
+    fn step(n: int) {
+        if n <= 0 {
+            return
+        }
+        seen.push(n)
+        step(n - 1)
+    }
+    step(from)
+    seen
+}
+print(count_down(3).len())
+
+fn window(size: int) -> string {
+    var first = 1
+    var last = 0
+    fn update(top: int) -> bool {
+        if top == first {
+            return false
+        }
+        first = top
+        last = top + size
+        true
+    }
+    let a = first
+    let changed = update(4)
+    let b = first
+    "{a} {b} {last} {changed}"
+}
+print(window(3))
+
+fn once() -> int {
+    fn seven() -> int {
+        7
+    }
+    seven()
+}
+print(once())

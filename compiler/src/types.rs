@@ -31,6 +31,8 @@ pub enum Ty {
     Optional(TypeId),
     List(TypeId),
     Map(TypeId, TypeId),
+    /// `Set[T]`: each value at most once, kept as Luau's `{[T]: true}`.
+    Set(TypeId),
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, TypeId),
     /// A struct, with the types in its type parameters' places: none for a
@@ -183,7 +185,7 @@ impl Types {
             (Ty::Tag(s) | Ty::Kids(s), Ty::Class(b)) => {
                 api().is_a(self.tag_bases[s] as usize, *b as usize)
             }
-            (Ty::List(a), Ty::List(b)) => a == b,
+            (Ty::List(a), Ty::List(b)) | (Ty::Set(a), Ty::Set(b)) => a == b,
             // A function fits where one is wanted that it can stand for: it
             // takes at least what is given and gives back what is wanted.
             (Ty::Fn(ap, ar), Ty::Fn(bp, br)) => {
@@ -192,6 +194,10 @@ impl Types {
                     && ap.iter().zip(bp).all(|(a, b)| self.fits(*b, *a))
             }
             (Ty::Result(a, e), Ty::Result(b, f)) => self.fits(*a, *b) && self.fits(*e, *f),
+            // A tuple can't change, so each part fits as a value does.
+            (Ty::Tuple(a), Ty::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(x, y)| self.fits(*x, *y))
+            }
             _ => false,
         }
     }
@@ -236,6 +242,7 @@ impl Types {
                 _ => format!("{}?", self.name(*t)),
             },
             Ty::List(t) => format!("[{}]", self.name(*t)),
+            Ty::Set(t) => format!("Set[{}]", self.name(*t)),
             Ty::Map(k, v) => format!("[{}: {}]", self.name(*k), self.name(*v)),
             Ty::Tuple(ts) => format!(
                 "({})",
@@ -290,7 +297,7 @@ impl Types {
     pub fn has_param(&self, id: TypeId) -> bool {
         match self.get(id) {
             Ty::Param(_) => true,
-            Ty::Optional(t) | Ty::List(t) => self.has_param(*t),
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_param(*t),
             Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
             Ty::Tuple(ts) | Ty::Signal(ts) | Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) => {
                 ts.iter().any(|t| self.has_param(*t))
@@ -315,6 +322,10 @@ impl Types {
             Ty::List(t) => {
                 let t = self.subst(t, found);
                 self.add(Ty::List(t))
+            }
+            Ty::Set(t) => {
+                let t = self.subst(t, found);
+                self.add(Ty::Set(t))
             }
             Ty::Map(k, v) => {
                 let (k, v) = (self.subst(k, found), self.subst(v, found));
@@ -387,7 +398,7 @@ impl Types {
                 Ok(())
             }
             (Ty::Optional(w), _) => self.learn(w, have, found),
-            (Ty::List(w), Ty::List(h)) => self.learn(w, h, found),
+            (Ty::List(w), Ty::List(h)) | (Ty::Set(w), Ty::Set(h)) => self.learn(w, h, found),
             (Ty::Map(wk, wv), Ty::Map(hk, hv)) | (Ty::Result(wk, wv), Ty::Result(hk, hv)) => {
                 self.learn(wk, hk, found)?;
                 self.learn(wv, hv, found)

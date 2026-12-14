@@ -1,0 +1,98 @@
+use look.{SAND, WET, SEA, BARK, LEAF, WOOD, LIGHT}
+
+pub let SPAWN = Vector3(0, 0, -40)
+
+-- The cove: a long beach between the dunes and the sea, palms, driftwood and the detector stand.
+pub fn build_beach() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    Lighting.ClockTime = 15.5
+    Lighting.Brightness = 2.4
+    Lighting.OutdoorAmbient = Color3.fromRGB(150, 140, 130)
+    let cove = Folder(Name: "Cove", Parent: workspace) {
+        Part(Name: "Sand", Size: Vector3(440, 4, 150), CFrame: CFrame(0, -2, -10), Color: SAND, Material: .Sand, Anchored: true)
+        Part(Name: "Shore", Size: Vector3(440, 4, 24), CFrame: CFrame(0, -2.05, 72), Color: WET, Material: .Sand, Anchored: true)
+        Part(Name: "Seabed", Size: Vector3(440, 4, 220), CFrame: CFrame(0, -8, 190), Color: WET, Material: .Sand, Anchored: true)
+        Part(
+            Name: "Sea",
+            Size: Vector3(440, 6, 240),
+            CFrame: CFrame(0, -3.4, 190),
+            Color: SEA,
+            Material: .Glass,
+            Transparency: 0.35,
+            Anchored: true,
+            CanCollide: false,
+        )
+        SpawnLocation(Size: Vector3(8, 1, 8), CFrame: CFrame(SPAWN + Vector3(0, 0.5, 0)), Color: WOOD, Material: .WoodPlanks, Anchored: true, Neutral: true)
+    }
+    for i in 0..8 {
+        let x = -200 + i * 50 + math.random(-10, 10)
+        Part(
+            Name: "Dune",
+            Shape: .Ball,
+            Size: Vector3(60, 60, 60),
+            CFrame: CFrame(x, -18, -100 + math.random(-6, 6)),
+            Color: SAND,
+            Material: .Sand,
+            Anchored: true,
+            Parent: cove,
+        )
+    }
+    for i in 0..9 {
+        palm(Vector3(-190 + i * 47 + math.random(-8, 8), 0, -78 + math.random(-4, 6)), cove)
+    }
+    for _ in 1..7 {
+        Part(
+            Name: "Driftwood",
+            Shape: .Cylinder,
+            Size: Vector3(math.random(6, 12), 1, 1),
+            CFrame: CFrame(math.random(-180, 180), 0.4, math.random(30, 55)) * CFrame.Angles(0, math.rad(math.random(0, 180)), 0),
+            Color: BARK,
+            Material: .Wood,
+            Anchored: true,
+            Parent: cove,
+        )
+    }
+    stand(cove)
+}
+
+fn palm(at: Vector3, cove: Folder) {
+    let lean = math.rad(math.random(-12, 12))
+    let top = at + Vector3(math.sin(lean) * -14, 18, 0)
+    Part(
+        Name: "Trunk",
+        Shape: .Cylinder,
+        Size: Vector3(19, 1.6, 1.6),
+        CFrame: CFrame(at + Vector3(math.sin(lean) * -7, 9, 0)) * CFrame.Angles(0, 0, math.rad(90) + lean),
+        Color: BARK,
+        Material: .Wood,
+        Anchored: true,
+        Parent: cove,
+    )
+    for k in 0..4 {
+        Part(
+            Name: "Frond",
+            Size: Vector3(1, 0.3, 9),
+            CFrame: CFrame(top) * CFrame.Angles(0, math.rad(k * 72), 0) * CFrame(0, -1, 4) * CFrame.Angles(math.rad(-20), 0, 0),
+            Color: LEAF,
+            Material: .Grass,
+            Anchored: true,
+            CanCollide: false,
+            Parent: cove,
+        )
+    }
+}
+
+-- The stand where detectors are sold: the shop is on the screen, the stand shows where.
+fn stand(cove: Folder) {
+    let at = Vector3(14, 0, -48)
+    Part(Name: "Counter", Size: Vector3(10, 3.5, 3), CFrame: CFrame(at + Vector3(0, 1.75, 0)), Color: WOOD, Material: .WoodPlanks, Anchored: true, Parent: cove)
+    Part(Name: "Awning", Size: Vector3(12, 0.4, 6), CFrame: CFrame(at + Vector3(0, 7.5, -1)), Color: Color3.fromRGB(220, 80, 70), Material: .Fabric, Anchored: true, Parent: cove)
+    for x in [-5.5, 5.5] {
+        Part(Name: "Post", Size: Vector3(0.6, 7.5, 0.6), CFrame: CFrame(at + Vector3(x, 3.75, -3.5)), Color: WOOD, Anchored: true, Parent: cove)
+    }
+    Part(Name: "Sign", Size: Vector3(8, 2, 0.4), CFrame: CFrame(at + Vector3(0, 5.6, 1.6)), Color: WOOD, Anchored: true, Parent: cove) {
+        SurfaceGui(Face: .Back) {
+            TextLabel(Text: "DETECTORS", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true, Font: .BuilderSansBold)
+        }
+    }
+}

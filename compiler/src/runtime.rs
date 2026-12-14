@@ -26,6 +26,25 @@ pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): 
 	return n
 end"#;
 
+/// `Set(list)` of a list not written out: each of its values once.
+pub const SET_OF: &str = r#"local function rivet_set_of(list: { any }): { [any]: true }
+	local set = {}
+	for _, v in list do
+		set[v] = true
+	end
+	return set
+end"#;
+
+/// A call of a function that gives an optional tuple, `(A, B)?`, held as
+/// one value: the function gives its values, or one `nil`, so fewer values
+/// than the tuple has is `nil`, and a tuple is a table of its values.
+pub const TUPLE: &str = r##"local function rivet_tuple(n: number, ...): { any }?
+	if select("#", ...) < n then
+		return nil
+	end
+	return { ... }
+end"##;
+
 /// An int's `//` or `%` by a value that may be 0: Luau would give an
 /// infinity or NaN, which no int can be.
 pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number
@@ -64,6 +83,79 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 		end
 	end
 	return x
+end"#;
+
+/// `await body as? Character` (`name` nil) and `await player.Backpack` (the
+/// child's name): waits until `x`, or its child of that name, is what `kind`
+/// says, a class's name or a type with children's table, and gives it; `nil`
+/// once `x` is destroyed. Nothing is looked at again until something is added
+/// under `x`. Past 5 seconds it warns once, as Roblox's `WaitForChild` does,
+/// naming the Rivet line and what is missing.
+pub const WAIT_KIDS: &str = r#"local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+		local m = rivet_lacks(c, kind[i + 1])
+		if m ~= nil then
+			return m
+		end
+	end
+	return nil
+end
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+		return rivet_as_kids(c, kind)
+	end
+	local found = look()
+	if found ~= nil then
+		return found
+	end
+	local me, done = coroutine.running(), false
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
 end"#;
 
 /// `chest.Glow`, a child marked `?`: the child of that name when it is of
@@ -183,7 +275,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -204,6 +301,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -250,6 +351,51 @@ local function rivet_done(f: () -> ())
 		if g == f then
 			return
 		end
+	end
+end"#;
+
+/// A server remote that gives back a value, on the server: every call comes
+/// with the number its client gave it, and is answered on `rivet_reply` with
+/// that number: `true` and the value, `false` when the remote stopped, or
+/// nothing when the call was dropped. A call without a number is dropped
+/// unanswered.
+pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?)
+	if player.Parent ~= nil then
+		rivet_reply:FireClient(player, n, ok, value)
+	end
+end
+local function rivet_unanswered(player: Player, n: any)
+	if type(n) == "number" then
+		rivet_answer(player, n, false)
+	end
+end"#;
+
+/// The same remote's call on a client: the thread waits for the server's
+/// answer with its number, and stops, naming the line, if there is no value.
+/// RemoteEvents arrive in the order they are fired, across remotes, so what
+/// the server sent before its answer is heard first.
+pub const ASK: &str = r#"local rivet_ask
+do
+	local waiting, count = {}, 0
+	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
+		local thread = waiting[n]
+		waiting[n] = nil
+		if thread ~= nil and coroutine.status(thread) == "suspended" then
+			task.spawn(thread, ok, value)
+		end
+	end)
+	function rivet_ask(remote: RemoteEvent, name: string, ...: any): any
+		count += 1
+		local n = count
+		waiting[n] = coroutine.running()
+		remote:FireServer(n, ...)
+		local ok, value = coroutine.yield()
+		if ok == true then
+			return value
+		elseif ok == false then
+			error(`the server stopped in the remote \`{name}\``, 2)
+		end
+		error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
 	end
 end"#;
 
@@ -1288,12 +1434,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -1428,12 +1589,18 @@ local function rivet_field(instance: Instance, property: string, value: (any) ->
 	end
 end
 local function rivet_show_item(item: any, field: string, ...: RivetSet)
-	for i = 1, select("#", ...) do
+	local n = select("#", ...)
+	-- What follows several of the changes runs once.
+	local ran = if n > 1 then {} else nil
+	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
-			if live[show] then
+			if live[show] and (ran == nil or not ran[show]) then
+				if ran ~= nil then
+					ran[show] = true
+				end
 				local patch = rivet_patches[show]
 				if patch == nil or not patch(item, field) then
 					show()
@@ -1694,8 +1861,8 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 	error({ rivet_expect = text }, 0)
 end"#;
 
-/// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, and
-/// a clock of their own. A test that waits moves the clock to the next thread
+/// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
+/// `warn` that prints, and a clock of their own. A test that waits moves the clock to the next thread
 /// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
 /// time takes no time at all. `task` is Roblox's on that clock, and `os.clock`
 /// and `os.time` read it. Threads due at the same frame run in the order they
@@ -1706,6 +1873,9 @@ pub const TESTS: &str = r#"local Vector3 = {
 		return vector.create(x or 0, y or 0, z or 0)
 	end,
 }
+local function warn(...: any)
+	print("warning:", ...)
+end
 -- The frame the test's clock is at, the threads waiting for a later one as
 -- {frame, order, thread, values}, and the first stop of any thread.
 local rivet_frame, rivet_waiting, rivet_order, rivet_stop = 0, {}, 0, nil
@@ -1768,10 +1938,18 @@ function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
-local function rivet_thread(started: string, f: (...any) -> ...any, _timed: boolean?): (...any) -> ()
+local function rivet_thread(
+	started: string,
+	f: (...any) -> ...any,
+	_timed: boolean?,
+	stopped: ((...any) -> ())?
+): (...any) -> ()
 	return function(...)
 		local ok, message = pcall(f, ...)
 		if not ok then
+			if stopped then
+				pcall(stopped, ...)
+			end
 			if type(message) == "table" and message.rivet_expect then
 				message.rivet_expect ..= `\n  in the {started}`
 			else
@@ -2003,8 +2181,10 @@ local function rivet_person(name, id)
 		Name = name, DisplayName = name, UserId = id, Parent = nil, Character = nil, Team = nil,
 		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
-		Chatted = rivet_signal(),
+		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
 	}
+	local pack = rivet_real_instance.new("Backpack")
+	pack.Parent = root
 	for _, m in { "FindFirstChild", "FindFirstChildOfClass", "FindFirstChildWhichIsA", "WaitForChild",
 		"GetChildren", "GetDescendants", "GetAttribute", "SetAttribute", "GetAttributes",
 		"GetAttributeChangedSignal" } do
@@ -2055,6 +2235,17 @@ function rivet_play.join(name, at)
 		root.CanCollide = false
 		root.CFrame = CFrame.new(at)
 		root.Parent = body
+		local head = rivet_real_instance.new("Part")
+		head.Name = "Head"
+		head.Size = Vector3.new(2, 1, 1)
+		head.Anchored = true
+		head.CanCollide = false
+		head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+		head.Parent = body
+		local humanoid = rivet_real_instance.new("Humanoid")
+		humanoid.RequiresNeck = false
+		humanoid.BreakJointsOnDeath = false
+		humanoid.Parent = body
 		body.PrimaryPart = root
 		body.Parent = workspace
 		p.Character = body
@@ -2113,6 +2304,33 @@ function rivet_play.from(p, r)
 			end
 		end,
 	}
+end
+local rivet_asks = 0
+function rivet_play.ask(p, r, reply, name, ...)
+	rivet_asks += 1
+	local n = rivet_asks
+	local from = #reply.sent
+	for _, f in r.handlers do
+		task.spawn(f, p, n, ...)
+	end
+	local started = os.clock()
+	while true do
+		for i = from + 1, #reply.sent do
+			local s = reply.sent[i]
+			if s[1] == p and s[2][1] == n then
+				if s[2][2] == true then
+					return s[2][3]
+				elseif s[2][2] == false then
+					error(`the server stopped in the remote \`{name}\``, 2)
+				end
+				error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
+			end
+		end
+		if os.clock() - started > 60 then
+			error(`the server did not answer \`{name}\` in 60 s`, 2)
+		end
+		task.wait()
+	end
 end
 local function rivet_play_sent(r, p)
 	for i = #r.sent, 1, -1 do

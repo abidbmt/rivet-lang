@@ -12,7 +12,7 @@ coverage: 105 of 166 lines ran
   look.rivet:27-31      match weapon {
   arena.rivet:45        if side == .Red { -BASE_X } else { BASE_X }
   arena.rivet:49        Vector3(base_x(side) * 0.88, 4, 0)
-  combat.rivet:151-155  tallies.clear()
+  combat.rivet:145-149  tallies.clear()
   shots.rivet:60        if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
   shots.rivet:64        if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
   shots.rivet:195       shots.len()

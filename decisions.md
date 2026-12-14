@@ -1777,6 +1777,230 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Not built: an `@latest` server remote. A client's calls are what the server checks and limits, and none of the games sends a client's state many times a second.
   undo:    easy: check.rs `latest`, runtime.rs LATEST and NEWEST, luau.rs (the two remotes), wire.rs `start`
 
+2026-12-14  Tuples: `(int, string)`, `let (a, b) = f()`, given back as Luau's several values
+  before:  fn low_high(items: [int]) -> (int, int) { }       -- error: a tuple type is planned
+           let (_, size) = model.GetBoundingBox()           -- error: a Roblox function that gives back more than one value is planned
+  after:   fn low_high(items: [int]) -> (int, int) {
+               (low, high)                                  -- Luau: return low, high
+           }
+           let (low, high) = low_high([4, 9, 2])            -- Luau: local low: number, high: number = low_high({4, 9, 2})
+           let (_, size) = model.GetBoundingBox()           -- Luau: local _, size: vector = model:GetBoundingBox()
+           let pair: (int, string) = (1, "one")             -- any other tuple is a table, {1, "one"}
+           match parse(text) {
+               Ok((name, n)) => print("{name} {n}")
+           }
+           for (who, points) in [("Ana", 3), ("Bo", 5)] { }
+  why:     several values given back are 5.0 per 1,000 lines of Luau, and as many taken from one call (research/forms/README.md); throttle meets them in a Result, and 21 Roblox functions give two or three (`GetBoundingBox`, `ToOrientation`, `string.find`). A call that gives a tuple gives Luau's several values, so `let (a, b) = f()` makes no table, as Luau by hand; a tuple held whole, put in a list or a Result, or read from a call in any other place is a table `{a, b}`, which `{f()}` makes from a call. The checker writes `let (a, b) = e` as the tuple in a name and a `let` for each part, so every pass sees plain `let`s, and the writer puts them back on one line when nothing else reads the tuple. Because the convention is the call's, a type parameter can't stand for a tuple (a generic body can't know to take several values), and research/forms' "`Signal[T]` with a tuple `T`" is not taken: a struct names what it holds. Tuples are told apart by their values, so `==` on them is an error, and a tuple can't be saved or sent in a remote yet. Not built: `t.0`, a tuple pattern of literals in `match`, an `if` on an arm that takes a tuple apart.
+  undo:    medium: check.rs let_parts, take_apart, tuple_in_pattern; luau.rs is_many, spread, parts_let
+
+2026-12-14  A parameter's default, and values named in a call: `spread(8, radius: 20)`
+  before:  fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool?) {
+               let quiet = quiet ?? false                    -- Luau by hand: quiet = quiet or false
+           }
+           teleport(ore, code, tycoon, nil)
+           teleport(ore, code, tycoon, true)                -- which value is `true`?
+  after:   fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool = false) { }
+           teleport(ore, code, tycoon)                      -- Luau: teleport(ore, code, tycoon, false)
+           teleport(ore, code, tycoon, quiet: true)         -- Luau: teleport(ore, code, tycoon, true)
+           coin.paid(times: 4)                              -- a method's too: Coin_paid(coin, 0, 4)
+  why:     `x = x or v` at the top of a function is 0.9 per 1,000 lines of Luau, in 47% of projects (research/forms/counts.md), and wrong when `false` is given; physics.rivet met both forms. The caller writes the default in, so the function takes every value and Luau sees a plain call with nothing to test, and a default is worked out at each call, so `[]` is a new list every time (Python's shared default list can't happen). Because it is written where the call is, a default can't read a `let`, the rule a field's default already keeps. Values without names come first; named values follow in the order the function names them, as Swift does, so they run as written and a reader finds each where the function has it. A remote's parameters have no defaults yet (the client and server would both have to write it), and a function value's values have no names, since its type has none. Generic calls now learn `T` from every other value before an empty `[]` or `{}`, so `first([], fallback: "none")` knows the list.
+  undo:    easy: check.rs param_default, arrange, fn_call; typed.rs Function.defaults
+
+2026-12-14  A function inside a function: `fn` in a block is Luau's `local function`
+  before:  pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
+               var first = 1
+               let update_window = || { ... }                -- error: a function inside a block is planned
+           }
+  after:   fn window(size: int) -> string {
+               var first = 1
+               fn update(top: int) -> bool {                 -- Luau: local function update(top: number)
+                   first = top                               -- sets the name above it
+                   true
+               }
+               let changed = update(4)
+           }
+           fn count_down(from: int) {
+               fn step(n: int) { if n > 0 { step(n - 1) } }  -- its own body calls it
+           }
+           let add = |k: int| { total += k }                 -- Luau now: local function add(k: number), not local _1 = ...; local add = _1
+  why:     `local function f()` is 21.6 per 1,000 lines of Luau, in 98% of projects (research/forms/counts.md), and virtual-list.rivet keeps two inside its screen function to share its state. It is a function value in a name, made where it is written, so it reads and sets the names above it as a closure does and every pass already knows what such a call may change; its types come from its line, so its own body can call it. A line above it can't call it, as in Luau, and the error says it is made further down: letting it be called earlier would let it read names not made yet. Top-level functions still call each other in any order. A `let` of a function value is now written `local function name` too, which reads as a person writes it. Generic ones and defaults inside a block stay planned and say so.
+  undo:    easy: check.rs inner_fn, below; luau.rs local_function
+
+2026-12-14  `x is T`: whether `x as? T` would give one, as a bool
+  before:  let old_style = (root.PrimaryPart as? Interact) != nil   -- `is` was planned
+           if found.IsA("Part") { }                             -- found: Instance?, an error until checked for nil
+  after:   let old_style = root.PrimaryPart is Interact          -- a tag struct: rivet_as_tag(...) ~= nil
+           if found is Part { }                                 -- Luau: if found ~= nil and found:IsA("Part") then
+           print(thing is Lamp)                                 -- a type with children: its class and children, looked at once
+  why:     `:IsA` is 2.6 per 1,000 lines of Luau and 1.7 of roblox-ts (research/forms/counts.md), and treasure-chests met `is` first. It takes every type `as?` takes, with the same checks and the same errors ("Part is never Model"), since it is `(x as? T) != nil`; a class is tested in place, with the `nil` test only when `x` may be `nil`, which is what a person writes. `is` on values other than Instances stays planned and says so.
+  undo:    easy: check.rs as_opt, ExprKind::Is; luau.rs the `AsClass ~= nil` arm
+
+2026-12-14  A server remote can give back a value, which its client waits for
+  before:  server remote fn open_chest(player: Player, root: Instance) -> Opening { }   -- error: planned
+           -- by hand: a second remote back to the client, and a table of waiting threads keyed by a number
+  after:   server remote fn open_chest(player: Player, root: Instance) -> Opening {
+               Opening.Rewarded
+           }
+           let opening = await open_chest(root)              -- on a client; stops, naming the line, if the server dropped the call or stopped in it
+           -- Luau, the client: rivet_ask(remote_open_chest, "open_chest", root)
+           -- Luau, the server: rivet_answer(player, rivet_n, true, open_chest(player, root))
+  why:     treasure-chests met it first: its Luau asks the server with `network:invokeServer("playerRequest_openTreasureChest", treasureChest)` and waits. Roblox's RemoteFunction is not used: its docs say "Roblox doesn't guarantee the relative order of RemoteFunction invocations and RemoteEvent messages", while RemoteEvents "arrive in the order you fire them, including across different RemoteEvent instances" (creator-docs, scripting/events/remote.md, read 2026-12-14). So the call is the remote's own RemoteEvent with a number first, and the server answers on one more, `rivet reply`, with that number: what it sent the player before the answer is heard first, and a call keeps its place among the player's other calls. Every check a server remote makes still runs first; a call that fails one, or is past its `@limit`, is answered with nothing, and a stop in the remote with `false`, so the client's call stops instead of waiting forever. The server's error text stays on the server. A call without a number is dropped unanswered, and a player who left is not answered. The answer goes as Roblox sends it, not packed: what a server sends a client, which now includes an enum whose cases hold values (a list, its case first) while none is optional, since a `nil` would cut the list short. A `client remote fn` can't give back a value: Roblox's docs on InvokeClient say "If the client doesn't return a value, the server yields forever". In a test, `await open_chest(ana, root)` plays Ana's call and gives the answer. Checked on Roblox: `tests/roblox/run.py answers`, 16 checks.
+  undo:    medium: luau.rs asks, connect_remote, the call; runtime.rs ASK, ANSWER, rivet_play.ask, rivet_thread's `stopped`
+
+2026-12-14  `catch` built, and `warn`
+  before:  let found = catch workspace.FindFirstChild("Box")   -- error: `catch` is planned
+           warn("not saved")                                   -- error: no name `warn` here
+  after:   let found = catch workspace.FindFirstChild("Box")   -- Result[Instance?, string]
+           -- Luau: local ok, found = pcall(workspace.FindFirstChild, workspace, "Box")
+           --       if not ok then found = {rivet_err, tostring(found)} end
+           let size = catch model.GetBoundingBox()              -- several values: Result[(CFrame, Vector3), string]
+           -- Luau: local ok, a, b = pcall(model.GetBoundingBox, model)
+           --       local size = if ok then {a, b} else {rivet_err, tostring(a)}
+           warn("not saved: {message}")                         -- Luau's warn; off Roblox it prints "warning:"
+  why:     the form was chosen above (`catch` ... (planned)); this builds it on `try`'s pcall, so the two write the same call. It goes before a Roblox method or library call only: before a Result it is an error that says the Result already holds its error. A `catch` nobody looks at is an error, as any Result is. `warn` takes what `print` takes; throttle.rivet's retries use it. Checked on Roblox: tests/cases/roblox-catch.rivet (a JSON error, a failed user lookup, GetBoundingBox's two values, a DataStore read).
+  undo:    easy: check.rs catch_; luau.rs catch_call, pcall_of; typed.rs Builtin::Warn
+
+2026-12-14  `Set[T]`: each value once, `{[value] = true}` in the Luau
+  before:  dependencies: Set[Node] = Set([])           -- error: a set, `Set[T]` is planned
+           dependencies: [Node: bool] = [:]            -- so a map of bools, whose value says nothing
+           for (dependency, _) in child.dependencies { }
+           if child.dependencies[node] ?? false { }
+  after:   dependencies: Set[Node] = Set([])
+           for dependency in child.dependencies { }      -- Luau: for dependency: {any}, _ in child.dependencies do
+           if child.dependencies.has(node) { }           -- Luau: if child.dependencies[node] ~= nil then
+           child.dependencies.add(node)                  -- Luau: child.dependencies[node] = true
+           let colours = Set(["red", "blue", "red"])     -- Luau: {["red"] = true, ["blue"] = true, ["red"] = true}
+           let unique = Set(words)                       -- Luau: rivet_set(words)
+  why:     scheduler-group, the last of the six real files to stop at a planned form, keeps a node's dependencies and dependents as sets: luau_scheduler goes over `child._dependencies` by key alone (syntax-map/real/original/group.luau:41). roblox-ts writes `.add` 4.1, `.has` 2.9 and `.delete` 2.6 per 1,000 lines (research/forms/counts.md), Sets and Maps together. A map of bools reads worse: its `true` is noise, `false` is a value it can hold that means nothing, and its loop names a value nobody reads. `add` and `has` are the words JavaScript and roblox-ts use; `remove`, `len` and `clear` are a map's, so a set has no second word for any of them. No literal: `{a, b}` would take braces, which are blocks, and `Set([a, b])` is one call on the list form there is. The Luau is the table people write, so it costs nothing; `len` counts, as a map's does. A set is gone over as it was when its loop began (a copy when the loop adds or removes), as a map is. A saved or sent set is left for when a game needs one.
+  undo:    easy: types.rs Ty::Set; check.rs new_set, set_method, for_set; luau.rs NewSet, SetAdd; runtime.rs SET_OF
+
+2026-12-14  A function that gives an Instance takes a block of children (built)
+  before:  let list = scroll_area(theme: theme, size: props.size) {   -- error: a block after `let x = ...` holds an Instance's children
+               Frame(Name: "VirtualHost") { ... }
+           }
+  after:   let list = scroll_area(theme: theme, size: props.size) {
+               Frame(Name: "VirtualHost") { ... }
+           }
+           -- Luau: local list = scroll_area(theme, props.size)
+           --       do local frame = Instance.new("Frame") ... frame.Parent = list end
+           count() { Frame() }      -- error: a block after a call holds the children of the Instance it gives, and `count` gives int
+           maybe() { Frame() }      -- error: `maybe` may give nil (Frame?), so a block after it has nothing to hold its children
+  why:     the form chosen above ("A function that makes an Instance takes a block of children (planned)"), built as it says: virtual-list.rivet, Pantheon's VirtualList, gives its rows to its ScrollArea this way, and now builds. A Rivet function counts when it gives an Instance, never nil; a generic one does not, since its type is known only per call. A block after a function that gives nothing stays planned, for passing a block.
+  undo:    easy: check.rs makes_instance, not_component
+
+2026-12-14  An Instance a function value gives goes among the children too
+  before:  let row = props.render_item(index)    -- among children: made, and never put in the frame
+           row.Parent = host                     -- so a line by hand
+  after:   let row = props.render_item(index)    -- Luau: local row = props.render_item(index)
+                                                 --       row.Parent = frame
+  why:     language.md already said "given by a function", and `render_item: fn(int) -> GuiObject` is one: Pantheon's VirtualList parents what renderItem gives. A named function's Instance went in and a function value's did not, which read the same and acted apart.
+  undo:    easy: check.rs made_here
+
+2026-12-14  A `var` in a function is followed per call, and ends with what that call made
+  before:  local rivet_shows = { rivet_set(), -- first  rivet_set(), -- last }   -- one set for every call
+           ...
+           first = top
+           rivet_show(rivet_shows[1])        -- remakes the rows of every list virtual_list made
+  after:   local function virtual_list(props)
+               local first = 1
+               local first_shows = rivet_set()   -- this call's own
+               ...
+               first = top
+               last = bottom
+               rivet_show(first_shows, last_shows)
+  why:     the brief "A screen function's own state" (pain 40). Each library in research/screens.md keeps a component's state per use and drops it with it: react-lua's useState per component, Fusion 0.3's `scope:Value` in the scope the component makes, Vide's `source` made by the call. A function's `var` already was a Luau local per call; what follows it was shared by every call, so scrolling one list remade every list's rows. Now the set is a local beside the `var`: a call's screen follows its own `var`, and when its Instances go, what follows them leaves and the set goes with the closures. The top level keeps `rivet_shows`, made once. Checked on real Roblox: two lists, the second scrolled, the first's rows untouched.
+  undo:    easy: luau.rs own_shows, show_set
+
+2026-12-14  `for i in a..b` among children keeps each row whose `i` stays in the range
+  before:  rivet_remake(frame, function() for index = first, last do ... end end, ...)   -- every row made again
+  after:   rivet_rows(frame, function()
+               for index = first, last do
+                   rivet_row(index, function() ... end)    -- kept while `index` is still in the range
+               end
+           end, first_shows, last_shows)
+  why:     the brief's proof: "scrolling makes only the rows that come into view". A `for x in list` already kept each row whose item stayed (rivet_rows); a range is the same with the number as the item, as Vide's `indexes` keeps one source per index. Same rule as a list: only when the row reads nothing else that changes. On real Roblox, virtual-list.rivet with 1,000 items of 20 px: 18 rows made; scrolled to 400, rows 15 to 38 shown and 20 made; back to 0, 14 made; another list scrolled, the first's rows untouched.
+  undo:    easy: follow.rs keyed, luau.rs TStmt::Range with row_each
+
+2026-12-14  Changes one after another run what follows them once
+  before:  first = top
+           rivet_show(first_shows)     -- rows made for top..old last
+           last = bottom
+           rivet_show(last_shows)      -- and again for top..bottom
+  after:   first = top
+           last = bottom
+           rivet_show(first_shows, last_shows)   -- and a follower in both sets runs once
+  why:     made with one new value and one old, a list jumping from rows 1,000 to 1 would make a thousand rows and drop them. The two shows are one when the second change sets a name to a value that can't see the screen (no call, no Roblox read), so what follows sees both or neither, as by hand; react-lua's setter schedules one render for both, and fluid waits for its step, but Rivet keeps a change shown at once. `rivet_show` with several sets ran a follower in two of them twice; now once.
+  undo:    easy: follow.rs Mark::block; runtime.rs rivet_show
+
+2026-12-14  Game 16 is Cove: a beach where players find buried treasure with a metal detector
+  before:  -- open pains after game 15, by rank: 19 (16th overall, 4th in games: WaitForChild waits forever,
+           -- FindFirstChild chains) in part, since `as?` looks once and never waits, and the children Roblox
+           -- makes itself (a character's parts, PlayerGui, Backpack) were still found by name in every game;
+           -- every pain ranked above it is answered (5 and 10 by PR 68's methods and generic structs, 8 by
+           -- PR 75's `catch`) or held by a running thread (40 by step 12, 24 by step 13)
+  after:   examples/cove: about 640 lines in eight files; a detector Tool given to each new character's new
+           Backpack, a chest a client sees before its parts arrive, and the character read in every dig
+  why:     Track 1 picks the highest-ranked open pain no running thread holds. A metal detector is the plainest game made of what pain 19 is about: the Tool lives in a Backpack that Roblox makes again for every life (create.roblox.com Backpack: "When the character dies, the client destroys the Backpack and replaces it with a new one"), every dig reads the character's root, and a chest raised on the server reaches a client as a model whose parts come after it.
+  undo:    easy: examples/cove
+
+2026-12-14  Roblox's own children are typed: `player.Character` is a `Character`, a player has `PlayerGui` and `Backpack`
+  before:  let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return
+           type Body = Model {
+               Humanoid: Humanoid
+               HumanoidRootPart: BasePart
+           }
+           let body = player.Character as? Body ?? return nil
+           let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+  after:   let root = player.Character?.HumanoidRootPart ?? return
+           let body = player.Character ?? return nil      -- a Character: body.Humanoid, body.HumanoidRootPart, body.Head?
+           let gui = await player.PlayerGui ?? return
+  why:     pain 19, and the lines every game wrote: the PlayerGui line in 14 of 15 games, the root by name 10 times, and three games declaring the same `type Body`. Roblox says what a character holds (Humanoid docs: the root "is expected to be named HumanoidRootPart", and a `Head`; Player.Character: "a Model containing a Humanoid, body parts..."), so Rivet declares it once as Roblox's own `type Character = Model { Humanoid: Humanoid, HumanoidRootPart: BasePart, Head: BasePart? }`; `Head` is `?` because a custom rig may leave it out. `player.Character` is read through it, so it is `nil` while the character is missing or not whole (a fallen root, a client still waiting for parts), the same as the `as? Body` the games wrote; setting it is unchanged. `PlayerGui` and `Backpack` are children marked `?` of every `Player`: PlayerGui is inserted when the player joins, and a Backpack is replaced with each character (create.roblox.com, PlayerGui and Backpack, read 2026-12-14), so a read may find none. A game's own `type Character` still wins over Roblox's. A read of `player.Character` costs the `as?` look (PR 62: 0.81 µs against 0.30 by hand on Roblox); no step reads it in a hot loop. Rewritten: 39 lines in 15 games and 3 cases; test players in `rivet test --roblox` and the Roblox checks now get whole characters, with a Humanoid and a Head.
+  undo:    easy: check.rs roblox_kids, the Player arm in `field`
+
+2026-12-14  `await x as? T` and `await x.Child` wait for what an Instance holds, and end when it is destroyed
+  before:  on player.CharacterAdded |body| {
+               let humanoid = await body.WaitForChild("Humanoid", 10) as? Humanoid ?? return
+           }
+           let chest = model as? Chest ?? return        -- looks once: on a client the parts may not be there yet
+  after:   on player.CharacterAdded |body| {
+               let character = await body as? Character ?? return
+           }
+           let chest = await model as? Chest ?? return  -- waits until every child `Chest` names is there
+           let glow = await chest.Glow ?? return        -- a child marked `?`, waited for
+           -- Luau: rivet_wait_kids(model, nil, rivet_kids_Chest, "treasure.rivet:122")
+  why:     pain 19, and 17. research/cleanup-and-waits.md read every library that waits for children: WaitFor (a 60 s timeout and a watch that rejects once the parent is unparented), promise-child, find-up, validate-tree and promise-tree (a whole tree at once), Streamable and the Observers (run while the thing exists). Rivet takes the whole declared tree from validate-tree, which PR 62 already has as `type` with children, and the guard against waiting forever from WaitFor's parent watch, as a destroy: the wait gives `nil` once `x` is destroyed, so it never outlives what it waits on. Not a parent of `nil`: a character is not parented yet when CharacterAdded fires (Player docs), and a part streamed out is parented to nil and comes back (streaming docs: "it is parented to nil so that any existing Luau state will reconnect"). No timeout to pick: a slow phone waits as long as it must, the wait ends with its owner, and one past 5 seconds warns with its Rivet line and the first thing missing, as Roblox's own WaitForChild warns at 5 s (Instance docs, read 2026-12-14). The form is `await` before what may not be there yet, as `await spinner.hub` already is for a tag field: `await x as? T` when `x` is not a call (`await x.WaitForChild("A", 10) as? T` still waits for the call, then looks once), and `await` before a child marked `?`; before a child not marked `?`, or `as?` a class or a tag, it is an error, so the mark always waits. The runtime looks again only when something is added under `x` (DescendantAdded), not each frame. Checked on real Roblox, 2026-12-14 (tests/cases/children-wait.rivet run through Open Cloud on 0.750): a model filled 0.2 and 0.4 s later is found whole, a child marked `?` added later is found, a model destroyed while waited on gives nil, one filled after 6 s warns "main.rivet:55: still waiting after 5 s: Workspace.Slow has no Base" and is then found, and a body becomes a Character once its Humanoid and root are added.
+           Left out: a wait cancelled by `until` keeps its two connections until `x` is destroyed; a child renamed into place is not seen until something else is added.
+  undo:    easy: check.rs (AsOpt over await, Await over Child), runtime.rs WAIT_KIDS
+
+2026-12-14  Data store calls typed as Roblox's docs say: the key's value and its `DataStoreKeyInfo?`, and `UpdateAsync`'s function
+  before:  let call = catch await request.store.UpdateAsync(request.key, |value, info| { ... })
+               -- error: `value` needs a type here: `|value: int| ...`
+           Ok((value, info)) => request.done(.Done(value, info))   -- error: this is any, and `(a, b)` takes a tuple apart
+  after:   let (coins, info) = await store.UpdateAsync(key, |old, info| {   -- old: any, info: DataStoreKeyInfo?
+               let had: int = old ?? 0
+               (had + 10, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])   -- or nil, to leave the key
+           })                                                   -- coins: any, info: DataStoreKeyInfo?
+           -- Luau: local function _1(old, info) ... return had + 10, ..., ... end
+           --       local coins, info = store:UpdateAsync(key, _1)
+           had + 10                                 -- error: expected (any, [int], [string: any])?, and this is int
+           (old, ["x"], [:])                        -- error: expected int, and this is string
+           info.GetUserIds()                        -- error: this may be nil (DataStoreKeyInfo?)
+  why:     the brief "Data store calls typed as their docs say" (pain 1): throttle.rivet, Lapis's queue, stopped here, and now builds beside its stubs, kept by compiler/tests/real.rs. Each type comes from the docs' sentence, written beside it in tools/roblox-api.py (creator-docs f1ece7cb, the build api.txt is of), and was checked on real Roblox 0.750 on 2026-12-14 (tests/cases/roblox-data-stores.rivet, at -O0 and -O1): GetAsync, UpdateAsync, RemoveAsync, IncrementAsync, GetVersionAsync and GetVersionAtTimeAsync give the value and a DataStoreKeyInfo, nothing for a missing key, and no info in an OrderedDataStore; SetAsync gives the version, a string, and nothing in an OrderedDataStore; GetUserIds gives ints, GetMetadata a map of strings to values. UpdateAsync's function is given `(any, DataStoreKeyInfo?)`: a new key's info is nil, so the guide's own sample, `keyInfo:GetUserIds()`, stops there. The docs say it gives back "up to three values"; Rivet asks for all three or `nil`, since one value alone cleared the key's user ids and metadata on Roblox, as the docs warn ("you must always update metadata definitions with a value ... If you don't, you lose the current value", data-stores/index.md) and geode's code says it saw live. Of 17 saving libraries in the collection, ProfileStore, ProfileService, Lapis, geode and spaceship give three, dataforge two, skilift, DocumentService, Scribe, KeepBlox and Mailroom one, and the rest hand Roblox the game's own function; `[], [:]` is what one value meant for those, and an OrderedDataStore took them (checked). Kept `any`: the value, which is whatever was saved, so `let had: int = old ?? 0` reads it unchecked until `as?` works on plain types (planned). A map Roblox takes holds `any`, which Rivet code can't write, so a map literal there checks that no value given may be nil; throttle's `Decision` no longer carries metadata and gives the key's own, as every Lapis caller does. Memory stores' `UpdateAsync` stays `any`.
+  undo:    easy: tools/roblox-api.py OVERRIDES; roblox.rs ty_of (`fn(...) -> R`, `[K: V]`); check.rs map literal of `any` values
+
+2026-12-14  A function that gives an optional tuple gives Luau's several values, or one `nil`
+  before:  fn seat(row: int) -> (int, string)? { ... }   -- Luau: return {row, label}, a table, or nil
+           store.UpdateAsync(key, |old, info| ...)       -- its tuple would be one table, saved as the key's value
+  after:   fn seat(row: int) -> (int, string)? {
+               if row < 1 {
+                   return nil                            -- Luau: return nil
+               }
+               (row, "row {row}")                        -- Luau: return row, `row {row}`
+           }
+           let (at, label) = seat(3) ?? (0, "none")      -- Luau: local _1 = rivet_tuple(2, seat(3)) or {0, "none"}
+  why:     UpdateAsync's function gives Roblox three values or nil, as Lapis writes `return transformed, userIds, metadata` and `return nil`; a table there would be saved as the key's value, with no error. A tuple a function gives was already Luau's several values; now an optional one is too, everywhere, so one rule holds and a function value can go to Roblox or to Rivet alike. A caller that keeps it tells `nil` from a tuple by how many values came (`rivet_tuple`, written only where such a call is held), so `(nil, 1)` stays a tuple; Roblox reads a first value of nil as nil, which is its own rule. A held optional tuple given back is `if t == nil then return nil end return t[1], t[2]`. Nothing used optional tuples before: `if let (a, b) =` and `== nil` on one are still planned, so `??` takes one apart. Checked at both levels: tests/cases/optional-tuples.rivet.
+  undo:    easy: luau.rs gives_many, optional_tuple, returned, returned_held; runtime.rs TUPLE
+
 2026-12-14  An int field whose every value the program bounds goes over the wire in 1, 2 or 4 bytes
   before:  struct Snap { id: int, position: Vector3, health: int, state: State }
            Snap(id: k * 613 % 65536, ...)                    -- and `e.health = (k * 7 + s) % 101`

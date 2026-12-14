@@ -1,0 +1,24 @@
+use rules.{Find}
+
+pub let SAND = Color3.fromRGB(232, 210, 160)
+pub let WET = Color3.fromRGB(196, 170, 120)
+pub let SEA = Color3.fromRGB(60, 150, 190)
+pub let BARK = Color3.fromRGB(110, 78, 50)
+pub let LEAF = Color3.fromRGB(60, 140, 70)
+pub let WOOD = Color3.fromRGB(150, 104, 62)
+pub let BRASS = Color3.fromRGB(214, 170, 70)
+pub let PANEL = Color3.fromRGB(30, 34, 40)
+pub let LIGHT = Color3.fromRGB(240, 236, 224)
+pub let GOLD = Color3.fromRGB(250, 210, 100)
+pub let FAR = Color3.fromRGB(120, 200, 255)
+pub let NEAR = Color3.fromRGB(255, 90, 60)
+
+pub fn find_color(find: Find) -> Color3 {
+    match find {
+        BottleCap => Color3.fromRGB(200, 60, 60)
+        OldCoin => Color3.fromRGB(170, 120, 70)
+        SilverRing => Color3.fromRGB(210, 220, 230)
+        Doubloon => GOLD
+        Crown => Color3.fromRGB(255, 120, 230)
+    }
+}

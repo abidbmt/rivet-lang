@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1175 16 1176 19 1177 20 1178 21 1179 22 1181 24 1182 22 1183 28 1184 29 1185 30 1186 31 1189 32 1199 33 1208 34 1210 35 1219 36 1222 37 1236 31 1237 41 1239 51 1240 52 1243 53 1246 54 1258 55 1260 56 1275 52 1276 61 1277 62 1280 61 1288 65 1289 66 1292 65 1300 69 1301 70 1304 69 1308 73 1309 74 1312 73 1319 77 1320 78 1323 77 1327 81 1328 82 1332 83 1334 84 1338 81 1342 129 1343 130 1345 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1205 16 1206 19 1207 20 1208 21 1209 22 1211 24 1212 22 1213 28 1214 29 1215 30 1216 31 1219 32 1229 33 1238 34 1240 35 1249 36 1252 37 1266 31 1267 41 1269 51 1270 52 1273 53 1276 54 1288 55 1290 56 1305 52 1306 61 1307 62 1310 61 1318 65 1319 66 1322 65 1330 69 1331 70 1334 69 1338 73 1339 74 1342 73 1349 77 1350 78 1353 77 1357 81 1358 82 1362 83 1364 84 1368 81 1372 129 1373 130 1375 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -92,7 +92,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -113,6 +118,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -182,12 +191,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -310,12 +334,18 @@ local function rivet_field(instance: Instance, property: string, value: (any) ->
 	end
 end
 local function rivet_show_item(item: any, field: string, ...: RivetSet)
-	for i = 1, select("#", ...) do
+	local n = select("#", ...)
+	-- What follows several of the changes runs once.
+	local ran = if n > 1 then {} else nil
+	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
-			if live[show] then
+			if live[show] and (ran == nil or not ran[show]) then
+				if ran ~= nil then
+					ran[show] = true
+				end
 				local patch = rivet_patches[show]
 				if patch == nil or not patch(item, field) then
 					show()

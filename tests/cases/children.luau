@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 167 17 168 18 172 19 173 20 174 21 176 22 178 24 188 25 190 28 191 29 195 30 196 29 197 33 198 34 199 35 200 36 201 37 205 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 177 17 178 18 182 19 183 20 184 21 186 22 188 24 198 25 200 28 201 29 205 30 206 29 207 33 208 34 209 35 210 36 211 37 215 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -89,7 +89,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -110,6 +115,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -164,6 +173,7 @@ end
 local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
 local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
 local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local function open(found)
 	local chest = rivet_as_kids(found, rivet_kids_Chest)
 	if chest == nil then
@@ -188,7 +198,7 @@ local function open(found)
 	print(chest.Name)
 end
 local function near(player, at: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
+	local body = rivet_as_kids(rivet_as_kids(player.Character, rivet_kids_Character, false), rivet_kids_Body, false)
 	if body == nil then
 		return false
 	end

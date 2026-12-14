@@ -12,7 +12,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1016 37 1017 38 1018 39 1019 40 1021 42 1022 43 1024 45 1025 46 1027 48 1028 49 1030 51 1031 49 1032 54 1033 55 1034 56 1035 55 1036 57 1037 55 1038 58 1039 55 1040 59 1041 55 1042 54 1043 63 1044 64 1045 65 1046 64 1047 66 1048 64 1049 67 1050 64 1051 68 1052 64 1053 63 1054 72 1055 73 1056 74 1057 73 1058 75 1059 73 1060 76 1061 73 1062 77 1063 73 1064 72 1065 82 1066 83 1067 84 1068 83 1069 85 1070 83 1071 86 1072 83 1073 82 1074 91 1075 92 1076 93 1078 95 1079 96 1081 98 1082 99 1083 98 1084 102 1085 103 1086 104 1087 103 1088 105 1089 103 1090 102 1091 109 1092 110 1093 111 1095 113 1096 111 1097 116 1098 117 1099 118 1100 117 1101 119 1102 117 1103 116 1104 123 1105 124 1106 123 1107 137 1108 138 1109 139 1110 140 1111 139 1112 148 1113 149 1114 150 1115 151 1116 150 1117 241 1118 243 1122 244 1130 246 1132 247 1134 248 1136 249 1139 251 1142 242 1153 255 1154 256 1157 257 1166 258 1176 256 1178 263 1179 264 1180 265 1181 266 1182 267 1183 268 1184 269 1185 270 1186 272 1187 273 1188 274 1189 273 1190 275 1191 273 1192 276 1193 273 1194 277 1195 273 1196 272 1197 285 1198 287 1199 288 1200 289 1201 290 1204 291 1214 292 1225 293 1236 290 1237 295 1238 296 1240 298 1241 299 1244 303 1245 304 1246 305 1255 306 1256 307 1257 308 1258 309 1259 310 1260 311 1261 312 1262 313 1263 314 1264 316 1265 317 1273 306 1275 322 1276 323 1277 324 1278 325 1279 326 1280 327 1281 328 1282 329 1283 330 1284 331 1285 333 1286 334 1294 323 1295 336 1296 337 1306 338 1310 339 1312 340 1313 341 1314 342 1315 343 1316 344 1320 366 1321 367 1322 368 1323 371 1324 372 1329 373 1332 372 1333 376 1334 377 1337 376 1338 380 1339 381 1342 382 1345 383 1348 387 1349 388 1350 389 1352 392 1353 394 1357 395 1358 396 1362 397 1363 396 1365 399 1366 400 1367 399 1369 403 1370 404 1372 405 1375 407 1376 408 1378 410 1388 411 1389 412 1392 413 1395 416 1396 417 1397 418 1399 419 1402 393 1412 424 1413 425 1414 426 1415 427 1416 428 1417 429 1418 430 1419 431 1420 432 1421 433 1422 434 1423 435 1424 437 1425 438 1430 439 1440 440 1451 438 1453 427 1454 443 1459 444 1460 445 1463 446 1464 447 1466 449 1467 450 1468 451 1469 452 1485 458 1486 459 1495 461 1496 462 1498 463 1500 464 1502 465 1505 467 1506 468 1508 469 1511 470 1515 473 1518 478 1519 479 1520 480 1521 481 1522 482 1523 483 1524 484 1526 486 1527 487 1530 490 1545 610 1546 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1065 37 1066 38 1067 39 1068 40 1070 42 1071 43 1073 45 1074 46 1076 48 1077 49 1079 51 1080 49 1081 54 1082 55 1083 56 1084 55 1085 57 1086 55 1087 58 1088 55 1089 59 1090 55 1091 54 1092 63 1093 64 1094 65 1095 64 1096 66 1097 64 1098 67 1099 64 1100 68 1101 64 1102 63 1103 72 1104 73 1105 74 1106 73 1107 75 1108 73 1109 76 1110 73 1111 77 1112 73 1113 72 1114 82 1115 83 1116 84 1117 83 1118 85 1119 83 1120 86 1121 83 1122 82 1123 91 1124 92 1125 93 1127 95 1128 96 1130 98 1131 99 1132 98 1133 102 1134 103 1135 104 1136 103 1137 105 1138 103 1139 102 1140 109 1141 110 1142 111 1144 113 1145 111 1146 116 1147 117 1148 118 1149 117 1150 119 1151 117 1152 116 1153 123 1154 124 1155 123 1156 137 1157 138 1158 139 1159 140 1160 139 1161 148 1162 149 1163 150 1164 151 1165 150 1166 241 1167 243 1171 244 1179 246 1181 247 1183 248 1185 249 1188 251 1191 242 1202 255 1203 256 1206 257 1215 258 1225 256 1227 263 1228 264 1229 265 1230 266 1231 267 1232 268 1233 269 1234 270 1235 272 1236 273 1237 274 1238 273 1239 275 1240 273 1241 276 1242 273 1243 277 1244 273 1245 272 1246 285 1247 287 1248 288 1249 289 1250 290 1253 291 1263 292 1274 293 1285 290 1286 295 1287 296 1289 298 1290 299 1293 303 1294 304 1295 305 1304 306 1305 307 1306 308 1307 309 1308 310 1309 311 1310 312 1311 313 1312 314 1313 316 1314 317 1322 306 1324 322 1325 323 1326 324 1327 325 1328 326 1329 327 1330 328 1331 329 1332 330 1333 331 1334 333 1335 334 1343 323 1344 336 1345 337 1355 338 1359 339 1361 340 1362 341 1363 342 1364 343 1365 344 1369 366 1370 367 1371 368 1372 371 1373 372 1378 373 1381 372 1382 376 1383 377 1386 376 1387 380 1388 381 1391 382 1394 383 1397 387 1398 388 1399 389 1401 392 1402 394 1406 395 1407 396 1411 397 1412 396 1414 399 1415 400 1416 399 1418 403 1419 404 1421 405 1424 407 1425 408 1427 410 1434 411 1435 412 1438 413 1441 416 1442 417 1443 418 1445 419 1448 393 1458 424 1459 425 1460 426 1461 427 1462 428 1463 429 1464 430 1465 431 1466 432 1467 433 1468 434 1469 435 1470 437 1471 438 1476 439 1486 440 1497 438 1499 427 1500 443 1505 444 1506 445 1509 446 1510 447 1512 449 1513 450 1514 451 1515 452 1531 458 1532 459 1541 461 1542 462 1544 463 1546 464 1548 465 1551 467 1552 468 1554 469 1557 470 1561 473 1564 478 1565 479 1566 480 1567 481 1568 482 1569 483 1570 484 1572 486 1573 487 1576 490 1591 610 1592 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -96,7 +96,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -117,6 +122,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
@@ -197,12 +206,27 @@ local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
 local function rivet_show(...: RivetSet)
-	for i = 1, select("#", ...) do
-		local set = select(i, ...)
+	local n = select("#", ...)
+	if n == 1 then
+		local set = ...
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] then
+				show()
+			end
+		end
+		return
+	end
+	-- What follows several of the changes runs once.
+	local ran = {}
+	for i = 1, n do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] and not ran[show] then
+				ran[show] = true
 				show()
 			end
 		end
@@ -299,6 +323,31 @@ local rivet_shows = {
 	rivet_set(), -- Keeper.lit
 	rivet_set(), -- Keeper.released
 }
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end
+local function rivet_child(x: Instance, name: string, class: string): Instance?
+	local c = x:FindFirstChild(name)
+	if c ~= nil and c:IsA(class) then
+		return c
+	end
+	return nil
+end
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
@@ -1376,13 +1425,10 @@ local function release(player, text: string)
 			return
 		end
 		local head
-		local it = player.Character
+		local it = rivet_as_kids(player.Character, rivet_kids_Character, false)
 		if it ~= nil then
-			head = it:FindFirstChild("Head")
+			head = rivet_child(it, "Head", "BasePart")
 		else
-			head = nil
-		end
-		if head ~= nil and not head:IsA("BasePart") then
 			head = nil
 		end
 		launch(player, shown, keeper.hue, (if head ~= nil then head.Position else nil) or DOCK)
