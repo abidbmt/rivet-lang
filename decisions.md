@@ -1758,8 +1758,8 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   before:  -- open pains after game 15, by rank: 19 (16th overall, 4th in games: WaitForChild waits forever,
            -- FindFirstChild chains) in part, since `as?` looks once and never waits, and the children Roblox
            -- makes itself (a character's parts, PlayerGui, Backpack) were still found by name in every game;
-           -- every pain ranked above it is answered or held by a running thread (8's `catch` and 5, 10's
-           -- methods and generic structs by the forms thread, 40 by step 12, 24 by step 13)
+           -- every pain ranked above it is answered (5 and 10 by PR 68's methods and generic structs) or held
+           -- by a running thread (8's `catch` by the forms thread, 40 by step 12, 24 by step 13)
   after:   examples/cove: about 640 lines in eight files; a detector Tool given to each new character's new
            Backpack, a chest a client sees before its parts arrive, and the character read in every dig
   why:     Track 1 picks the highest-ranked open pain no running thread holds. A metal detector is the plainest game made of what pain 19 is about: the Tool lives in a Backpack that Roblox makes again for every life (create.roblox.com Backpack: "When the character dies, the client destroys the Backpack and replaces it with a new one"), every dig reads the character's root, and a chest raised on the server reaches a client as a model whose parts come after it.

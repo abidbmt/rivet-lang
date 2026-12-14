@@ -4,6 +4,7 @@ pub let SPAWN = Vector3(0, 0, -40)
 
 -- The cove: a long beach between the dunes and the sea, palms, driftwood and the detector stand.
 pub fn build_beach() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
     Lighting.ClockTime = 15.5
     Lighting.Brightness = 2.4
     Lighting.OutdoorAmbient = Color3.fromRGB(150, 140, 130)
