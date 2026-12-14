@@ -1,0 +1,49 @@
+fn waits() {
+    defer {
+        await task.wait(1)
+    }
+}
+
+fn leaves(items: [int]) -> int {
+    for i in items {
+        defer {
+            if i > 2 {
+                break
+            }
+            continue
+        }
+    }
+    defer {
+        return 3
+    }
+    0
+}
+
+fn tries() -> Result[int, string] {
+    defer {
+        let n = try Ok(3)
+    }
+    Ok(1)
+}
+
+defer {
+    print("top")
+}
+
+client {
+    defer {
+        print("client")
+    }
+}
+
+let gui = ScreenGui(Name: "Shop") {
+    defer {
+        print("children")
+    }
+}
+
+fn values() {
+    defer |x| {
+        print("x")
+    }
+}

@@ -52,6 +52,8 @@ pub fn check_names(
             ret: None,
             loops: 0,
             once: true,
+            defer: false,
+            scopes_at: 1,
         }],
         owner: None,
         parts,
@@ -171,6 +173,11 @@ struct FnCtx {
     /// The lines run once, when the program starts: the top level and a
     /// `client` block. Everywhere else they may run again and again.
     once: bool,
+    /// A `defer`'s block, which runs to its end: nothing in it leaves it.
+    defer: bool,
+    /// How many scopes are open in its own block, so a line can tell it is
+    /// in that block itself, not a block inside it.
+    scopes_at: usize,
 }
 
 /// Names that are not values but hold values: `math`, `Vector3`, `Enum`,
@@ -799,6 +806,7 @@ impl<'a> Checker<'a> {
                     "Enum",
                     "after",
                     "spawn",
+                    "defer",
                     "client",
                     "test",
                 ]),
@@ -2053,6 +2061,8 @@ impl<'a> Checker<'a> {
             ret: Some(ret),
             loops: 0,
             once: false,
+            defer: false,
+            scopes_at: self.scopes.len(),
         });
         let want = if ret == UNIT {
             Want::Nothing
@@ -2859,6 +2869,13 @@ impl<'a> Checker<'a> {
             return;
         }
         if let ExprKind::Name(name) = &c.kind
+            && name == "defer"
+            && self.lookup(name).is_none()
+        {
+            self.defer(params, until, block, span, out);
+            return;
+        }
+        if let ExprKind::Name(name) = &c.kind
             && name == "spawn"
             && self.lookup(name).is_none()
         {
@@ -2921,6 +2938,83 @@ impl<'a> Checker<'a> {
             return;
         }
         self.planned(span, "this call followed by a block");
+    }
+
+    /// `defer { ... }`: lines that run when the block it is in ends, however
+    /// it ends: at its last line, at a `return`, `break` or `continue` that
+    /// leaves it, at a stop, or when `until` ends its thread.
+    fn defer(
+        &mut self,
+        params: Option<&[tree::Param]>,
+        until: Option<&tree::Until>,
+        block: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        if params.is_some() {
+            self.error(span, "`defer` gives its block no values");
+        }
+        if let Some(u) = until {
+            self.error(
+                u.word.span,
+                "a `defer` runs when the block it is in ends: it takes no `until`",
+            );
+        }
+        if self.owner.is_some() {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    "a `defer` goes among lines that run, not an Instance's children",
+                )
+                .help("put it in the function or handler that makes the Instance"),
+            );
+            return;
+        }
+        let ctx = self.fns.last().unwrap();
+        if ctx.once && self.scopes.len() == ctx.scopes_at {
+            let place = if self.fns.len() == 1 {
+                "the file's top level"
+            } else {
+                "a `client` block"
+            };
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("a `defer` here runs as soon as {place} has run, while the game goes on"),
+                )
+                .help("put it in the block whose end it cleans up after: a function, a handler, a timer or a `spawn` block"),
+            );
+            return;
+        }
+        let (once, at) = (ctx.once, self.scopes.len() + 1);
+        self.scopes.push(HashMap::new());
+        self.fns.push(FnCtx {
+            ret: None,
+            loops: 0,
+            once,
+            defer: true,
+            scopes_at: at,
+        });
+        let body = self.block_stmts(&block.stmts, Want::Nothing, block.span);
+        self.fns.pop();
+        self.scopes.pop();
+        out.stmts.push(TStmt::Defer { body, span });
+    }
+
+    /// A `return`, `break`, `continue` or `try` in a `defer`'s block.
+    fn leaves_defer(&mut self, span: Span, word: &str) {
+        let help = if word == "`try`" {
+            "`match` the Result here, or work it out before the `defer`"
+        } else {
+            "put the lines to skip inside an `if`"
+        };
+        self.diags.push(
+            Diagnostic::new(
+                span,
+                format!("{word} can't leave a `defer`: it runs every line, so all of it cleans up"),
+            )
+            .help(help),
+        );
     }
 
     /// `test("name") { ... }`: a function `rivet test` runs off Roblox, and
@@ -3275,6 +3369,8 @@ impl<'a> Checker<'a> {
             ret: Some(UNIT),
             loops: 0,
             once,
+            defer: false,
+            scopes_at: self.scopes.len(),
         });
         let owner = self.owner.take();
         let b = self.block_stmts(&block.stmts, Want::Nothing, block.span);
@@ -3528,6 +3624,19 @@ impl<'a> Checker<'a> {
             ExprKind::Closure { params, ret, body } => self.closure(params, *ret, body, hint, span),
             ExprKind::If { cond, then, els } => {
                 self.if_(cond, then, els.as_ref(), hint, true, span)
+            }
+            ExprKind::Return(_) if self.fns.last().unwrap().defer => {
+                self.leaves_defer(span, "`return`");
+                self.err_expr(span)
+            }
+            ExprKind::Break | ExprKind::Continue if self.fns.last().unwrap().defer => {
+                let word = if matches!(e.kind, ExprKind::Break) {
+                    "`break`"
+                } else {
+                    "`continue`"
+                };
+                self.leaves_defer(span, word);
+                self.err_expr(span)
             }
             ExprKind::Return(value) => {
                 let Some(ret) = self.fns.last().unwrap().ret else {
@@ -6585,6 +6694,11 @@ impl<'a> Checker<'a> {
     /// before a Roblox call, the call's value, or the function gives back
     /// what Roblox stopped it with.
     fn try_(&mut self, a: ExprId, span: Span) -> TExprId {
+        if self.fns.last().unwrap().defer {
+            self.expr(a, None);
+            self.leaves_defer(span, "`try`");
+            return self.err_expr(span);
+        }
         let v = self.expr(a, None);
         let vty = self.p.expr(v).ty;
         let ret = self.fns.last().unwrap().ret;
@@ -6809,6 +6923,8 @@ impl<'a> Checker<'a> {
             ret: Some(declared.unwrap_or(ERROR)),
             loops: 0,
             once: false,
+            defer: false,
+            scopes_at: self.scopes.len(),
         });
         let want = match declared {
             Some(UNIT) => Want::Nothing,

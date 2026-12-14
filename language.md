@@ -428,6 +428,22 @@ spawn {
 }
 ```
 
+`defer` runs its block when the block it is in ends, however it ends: at its last line, at a `return`, `break`, `continue`, `?? return` or `try` that leaves it, at a stop, or when `until` ends its thread. Several run last first, after the value the block gives back is worked out, and each reads its names as they are when it runs. A `defer` can't wait, and nothing in it leaves it. It goes in a function, a handler, a timer, a `spawn` block or a block inside one, never straight in the top level, which ends while the game goes on.
+
+```rivet
+fn shield(character: Model, arena: Folder) {
+    spawn until arena {
+        let bubble = ForceField(Parent: character)
+        defer {
+            bubble.Destroy()
+        }
+        await task.wait(10)
+    }
+}
+```
+
+When the thread stops, what it deferred runs before the stop is shown; a `defer` that stops too is shown after it, as `then, cleaning up: ...`. One that stops as `until` ends its thread is shown on its own, and the rest still run.
+
 ### Server and client
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
@@ -995,9 +1011,6 @@ every(60) {
 }
 every_frame |dt| {
     step(dt)
-}
-defer {
-    bubble.Destroy()
 }
 ```
 
