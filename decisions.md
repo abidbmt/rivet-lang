@@ -2055,3 +2055,42 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            --           return out
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
+
+2026-12-14  `string.match` and `string.find` are typed by their pattern
+  before:  let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`, though Luau gives nil when nothing matches
+           let parts = string.match(text, "^(%d+)%.(%d*)$")       -- a `string`: the second capture lost
+  after:   let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`: every piece may be left out, so it always matches
+           let (whole, fraction) = string.match(text, "^(%d+)%.(%d*)$") ?? return fail("invalid")
+           let (first, last) = string.find(text, "%d+") ?? (0, 0)
+  why:     decimal's parse reads four captures; Roblox's API dump types `match` as one `string`, which is wrong both ways. A written pattern says how many captures it has, each a `string` (`()` an `int`), so the result is a tuple of them, or the whole match where there are none, optional. A pattern every piece of which may be left out (`*`, `-`, `?`, with a `.*` or `.-` where it is held at both ends) always matches when no start is given, so it is not optional, and game 9's `string.match(text, "^%s*(.-)%s*$")` reads as before. A pattern that isn't written gives `string?`.
+  undo:    easy: check.rs `pattern_result`; tools/roblox-api.py OVERRIDES
+
+2026-12-14  `buffer` is a type, and `bit32` calls and `buffer`'s integer reads give an int
+  before:  -- no way to name a buffer; bit32.band(a, b, c) refused: "takes 1 value"; buffer.readu8 gives a number
+  after:   fn compress(words: buffer, state: buffer) { ... }
+           let w = bit32.bxor(bit32.rrotate(x, 7), bit32.rrotate(x, 18), bit32.rshift(x, 3))   -- an int
+           buffer.fill(b, 0, 0)                                       -- the count may be left out, as Luau's docs say
+  why:     SHA-256 keeps its state in buffers and is all `bit32`. Luau's `bit32` takes any count of values (the dump wrote one), and every call but `btest` gives a whole number from 0 to 2^32, as do `buffer.len`, `readbits` and `readi8` to `readu32`. A parameter the dump types `T?` may be left out. Regenerating api.txt from the same dump with no change to the tool gives the same file.
+  undo:    easy: types.rs `Ty::Buffer`; tools/roblox-api.py WHOLE_RESULTS and OVERRIDES
+
+2026-12-14  `if let (a, b) = ...` and `while let` are built
+  before:  loop {                                                     -- `while let` planned, and `if let` took one name
+               let (e, p, v) = moving.next() ?? break
+               set(world, e, position, p + v * DT)
+           }
+  after:   while let (e, p, v) = moving.next() {
+               set(world, e, position, p + v * DT)
+           }
+           if let (step_up, pos, vel) = self.do_step_up(state.pos, state.vel, dt) { ... }
+           -- Luau: local e: number?, p: vector?, v: vector? = Query2_next(moving)
+           --       if e ~= nil then ... else break end
+  why:     jecs's query is walked once per step, and Chickynoid's step-up gives three values or nil. An optional tuple is Luau's several values or one nil, so the parts are taken straight into locals and the first tested, with no table, when the tuple is read only by them and its first part is never nil. `while let` is a `while true` whose `if let` breaks on nil. With it the jecs port's step is level with jecs interpreted.
+  undo:    easy: check.rs `if_` (PatKind::Tuple) and the While arm; luau.rs `parts_if`
+
+2026-12-14  The carried ports run beside their originals in `cargo test`
+  before:  carried/ports/: decimal, jecs, rbx-cryptography, Chickynoid in the old Rivet, which this compiler doesn't read
+  after:   ports/decimal, ports/sha256, ports/chickynoid, ports/jecs: the original unchanged, `expected.out`, the port in this Rivet
+           cargo test                        -- compiler/tests/ports.rs: each original's drive.luau and each port, at every level
+           python3 ports/run.py chickynoid   -- both on real Roblox
+  why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
+  undo:    easy: delete ports/ and compiler/tests/ports.rs

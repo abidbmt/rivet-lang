@@ -5887,7 +5887,15 @@ impl Writer<'_> {
             .iter()
             .enumerate()
             .map(|(i, l)| match l {
-                Some(l) => self.typed_name(*l),
+                // Each part is `nil` when the tuple isn't there, so each is typed optional.
+                Some(l) => match self.typed_name(*l).split_once(": ") {
+                    Some((name, ty)) if ty.ends_with('?') => format!("{name}: {ty}"),
+                    Some((name, ty)) if ty.chars().all(|c| c.is_alphanumeric() || c == '_') => {
+                        format!("{name}: {ty}?")
+                    }
+                    Some((name, ty)) => format!("{name}: ({ty})?"),
+                    None => self.names[*l as usize].clone(),
+                },
                 None if i == 0 => first.clone(),
                 None => "_".to_string(),
             })

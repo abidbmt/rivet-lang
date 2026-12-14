@@ -98,7 +98,7 @@ pub fn parse_percent(text: string) -> Result[int, string] {
 
 pub fn format_rate(value: int) -> Result[string, string] {
     let (whole, fraction) = split_scaled(try check_safe(value, "rate"), RATE_DECIMALS)
-    let trimmed = string.match(fraction, "^(.-)0*$") ?? fraction
+    let trimmed = string.match(fraction, "^(.-)0*$")
     Ok("{whole}.{trimmed}{string.rep("0", AMOUNT_DECIMALS - string.len(trimmed))}")
 }
 

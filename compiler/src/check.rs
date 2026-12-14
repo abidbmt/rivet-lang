@@ -6033,7 +6033,12 @@ impl<'a> Checker<'a> {
     }
 
     /// The `else` of an `if`: a block, or an `if` of its own.
-    fn else_block(&mut self, els: Option<&Else>, hint: Option<TypeId>, as_value: bool) -> Option<Block> {
+    fn else_block(
+        &mut self,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+    ) -> Option<Block> {
         let want = if as_value {
             Want::Value(hint)
         } else {
@@ -7316,17 +7321,43 @@ impl<'a> Checker<'a> {
     fn pattern_result(&mut self, path: &str, pattern: Option<&str>, given: usize) -> TypeId {
         let find = path == "string.find";
         // `find` with `plain` given looks for the text itself.
-        let pattern = if find && given >= 4 { Some("") } else { pattern };
+        let pattern = if find && given >= 4 {
+            Some("")
+        } else {
+            pattern
+        };
         let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
         let mut caps: Vec<TypeId> = Vec::new();
+        // A pattern every item of which may be left out matches every text, so it never gives `nil`:
+        // `^%s*(.-)%s*$` does; held at both ends, only when a `.*` or `.-` can take the rest (`^%s*$` can't).
+        let mut all_optional = pattern.is_some() && given == 2;
+        let mut takes_any = false;
         if let Some(p) = pattern {
             let b = p.as_bytes();
-            let mut i = 0;
-            while i < b.len() {
+            let anchored = b.first() == Some(&b'^');
+            let mut i = usize::from(anchored);
+            let end = if b.len() > i && b.ends_with(b"$") && !b.ends_with(b"%$") {
+                b.len() - 1
+            } else {
+                b.len()
+            };
+            while i < end {
+                let start = i;
                 match b[i] {
                     b'%' => {
-                        // `%b()` takes the two characters after it.
-                        i += if b.get(i + 1) == Some(&b'b') { 4 } else { 2 };
+                        let c = b.get(i + 1).copied();
+                        // `%b()` and `%f[set]` take what follows them, and either can fail.
+                        if c == Some(b'b') {
+                            i += 4;
+                            all_optional = false;
+                            continue;
+                        }
+                        i += 2;
+                        // A frontier or a capture read again: the frontier's set follows as an item.
+                        if c == Some(b'f') || c.is_some_and(|c| c.is_ascii_digit()) {
+                            all_optional = false;
+                            continue;
+                        }
                     }
                     b'[' => {
                         i += 1;
@@ -7343,11 +7374,31 @@ impl<'a> Checker<'a> {
                         i += 1;
                     }
                     b'(' => {
-                        caps.push(if b.get(i + 1) == Some(&b')') { INT } else { STRING });
+                        caps.push(if b.get(i + 1) == Some(&b')') {
+                            INT
+                        } else {
+                            STRING
+                        });
                         i += 1;
+                        continue;
+                    }
+                    b')' => {
+                        i += 1;
+                        continue;
                     }
                     _ => i += 1,
                 }
+                match b.get(i) {
+                    Some(b'*' | b'-') if i < end => {
+                        takes_any |= b[start] == b'.';
+                        i += 1;
+                    }
+                    Some(b'?') if i < end => i += 1,
+                    _ => all_optional = false,
+                }
+            }
+            if anchored && end < b.len() && !takes_any {
+                all_optional = false;
             }
         }
         if caps.is_empty() && !find {
@@ -7359,7 +7410,11 @@ impl<'a> Checker<'a> {
         } else {
             self.p.types.add(Ty::Tuple(parts))
         };
-        self.p.types.optional(inner)
+        if all_optional {
+            inner
+        } else {
+            self.p.types.optional(inner)
+        }
     }
 
     fn sig_args(

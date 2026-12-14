@@ -132,7 +132,11 @@ fn every_port_prints_what_its_original_prints() {
                 let printed = luau.map.translate(&printed, &script.to_string_lossy());
                 check(
                     &mut failures,
-                    format!("the port, at {} and Luau's {}", level.name(), flags.join(" ")),
+                    format!(
+                        "the port, at {} and Luau's {}",
+                        level.name(),
+                        flags.join(" ")
+                    ),
                     printed,
                 );
             }
