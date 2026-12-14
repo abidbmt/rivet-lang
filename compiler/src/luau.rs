@@ -477,6 +477,7 @@ fn write_with(
         followed: HashSet::new(),
         waiting: crate::waits::waiting_fns(program),
         row_each: false,
+        patch_rows: false,
         spilled: spill.locals.clone(),
         testing,
         play: tests.is_some_and(|r| r.on_roblox),
@@ -626,12 +627,17 @@ fn write_with(
     let mut followed: HashSet<u32> = HashSet::new();
     let mut mirrored: Vec<StructId> = Vec::new();
     let mut keyed_rows = false;
+    let mut patch_rows = false;
     for &e in &used {
         match &program.expr(e).kind {
             TExprKind::Remake {
-                shows, keyed: true, ..
+                shows,
+                keyed: true,
+                fields,
+                ..
             } if !shows.is_empty() => {
                 keyed_rows = true;
+                patch_rows |= !fields.is_empty();
                 followed.extend(shows.iter().copied())
             }
             TExprKind::Follow(shows, _) | TExprKind::Remake { shows, .. } => {
@@ -650,6 +656,7 @@ fn write_with(
         }
     }
     w.followed = followed.clone();
+    w.patch_rows = patch_rows;
     if uses_until(program, &body) || !followed.is_empty() {
         w.lines(&crate::runtime::until(defer && threads));
     }
@@ -666,7 +673,7 @@ fn write_with(
     if !followed.is_empty() {
         w.lines(crate::runtime::FOLLOW);
         if keyed_rows {
-            w.lines(crate::runtime::ROWS);
+            w.lines(&crate::runtime::rows(patch_rows));
         }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
@@ -1870,6 +1877,9 @@ struct Writer<'a> {
     waiting: Vec<bool>,
     /// The next `for` written is a keyed remake's: each row in `rivet_row`.
     row_each: bool,
+    /// Some kept rows on this side set a field's properties again by
+    /// themselves (`rivet_show_item`).
+    patch_rows: bool,
     /// Top-level locals kept in `rivet_top`, which are set, not declared.
     spilled: HashSet<LocalId>,
     /// Writing the tests' module, which runs off Roblox.
@@ -4362,6 +4372,18 @@ impl Writer<'_> {
                 self.line(&format!("rivet_follow({})", args.join(", ")));
                 continue;
             }
+            if let TExprKind::RowField(fields, f) = &self.p.expr(*v).kind {
+                let TExprKind::Closure { params, .. } = &self.p.expr(*f).kind else {
+                    unreachable!("a row's field property is a function value")
+                };
+                let item = self.names[params[0] as usize].clone();
+                let fields = fields.clone();
+                let f = self.value(*f);
+                let mut args = vec![name.to_string(), format!("\"{prop}\""), f.text, item];
+                args.extend(fields.iter().map(|f| format!("\"{f}\"")));
+                self.line(&format!("rivet_field({})", args.join(", ")));
+                continue;
+            }
             let val = self.value(*v);
             let val = self.to_roblox(*v, val);
             self.line(&format!("{name}{} = {}", field_access(prop), val.text));
@@ -4373,6 +4395,17 @@ impl Writer<'_> {
             self.line(&format!("{name}.Parent = {}", val.text));
         }
         self.at = saved;
+    }
+
+    /// Whether a field of a list's items is kept in several slots.
+    fn flat_item_field(&self, list: TExprId, field: &str) -> bool {
+        let Ty::List(item) = self.p.types.get(self.p.expr(list).ty) else {
+            return true;
+        };
+        match self.p.types.get(*item) {
+            Ty::Struct(s, _) => self.storage.flat.contains_key(&(*s, field.to_string())),
+            _ => true,
+        }
     }
 
     /// A value given to Roblox: in a test on Roblox, a test player is a
@@ -4436,6 +4469,31 @@ impl Writer<'_> {
                     self.line(&format!("rivet_show({})", here.join(", ")));
                 }
             }
+            // The item was just set through, so it is there.
+            TExprKind::ShowItem(shows, list, index, field) => {
+                let here: Vec<String> = shows
+                    .iter()
+                    .filter(|i| self.followed.contains(i))
+                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .collect();
+                if here.is_empty() {
+                } else if self.patch_rows
+                    && self.columnar(*list).is_none()
+                    && !self.flat_item_field(*list, field)
+                {
+                    let (field, list, index) = (field.clone(), *list, *index);
+                    let l = self.value(list);
+                    let i = self.value(index);
+                    self.line(&format!(
+                        "rivet_show_item({}[{}], \"{field}\", {})",
+                        l.at(P_ATOM),
+                        i.text,
+                        here.join(", ")
+                    ));
+                } else {
+                    self.line(&format!("rivet_show({})", here.join(", ")));
+                }
+            }
             TExprKind::Dirty(s, record) => {
                 // Only the server sends; a client's copy is the server's.
                 // Off Roblox, in tests, there is no player to send to.
@@ -4455,6 +4513,7 @@ impl Writer<'_> {
                 shows,
                 body,
                 keyed,
+                fields,
             } => {
                 let (owner, body) = (*owner, *body);
                 let TExprKind::Closure { body: b, .. } = &self.p.expr(body).kind else {
@@ -4481,13 +4540,42 @@ impl Writer<'_> {
                     self.row_each = rows;
                     let f = self.value(body);
                     self.row_each = false;
-                    self.line(&format!(
-                        "{}({}, {}, {})",
-                        if rows { "rivet_rows" } else { "rivet_remake" },
-                        o.text,
-                        f.text,
-                        sets.join(", ")
-                    ));
+                    if rows {
+                        // The fields a row sets again by itself; a field kept
+                        // in several slots is not one key of the item.
+                        let fields: Vec<String> = match b.stmts.as_slice() {
+                            [TStmt::Each { list, .. }] => fields
+                                .iter()
+                                .filter(|f| !self.flat_item_field(*list, f))
+                                .cloned()
+                                .collect(),
+                            _ => Vec::new(),
+                        };
+                        let fields = if !self.patch_rows {
+                            String::new()
+                        } else if fields.is_empty() {
+                            "nil, ".to_string()
+                        } else {
+                            let named: Vec<String> = fields
+                                .iter()
+                                .map(|f| format!("{} = true", field_key(f)))
+                                .collect();
+                            format!("{{ {} }}, ", named.join(", "))
+                        };
+                        self.line(&format!(
+                            "rivet_rows({}, {}, {fields}{})",
+                            o.text,
+                            f.text,
+                            sets.join(", ")
+                        ));
+                    } else {
+                        self.line(&format!(
+                            "rivet_remake({}, {}, {})",
+                            o.text,
+                            f.text,
+                            sets.join(", ")
+                        ));
+                    }
                 }
             }
             TExprKind::NewInstance(class, props) => {
@@ -6138,7 +6226,18 @@ impl Writer<'_> {
                 let f = self.value(*f);
                 Val::atom(format!("{}()", f.text))
             }
-            TExprKind::Show(_) | TExprKind::Remake { .. } | TExprKind::Dirty(..) => {
+            TExprKind::RowField(_, f) => {
+                let TExprKind::Closure { params, .. } = &self.p.expr(*f).kind else {
+                    unreachable!("a row's field property is a function value")
+                };
+                let item = self.names[params[0] as usize].clone();
+                let f = self.value(*f);
+                Val::atom(format!("{}({item})", f.text))
+            }
+            TExprKind::Show(_)
+            | TExprKind::ShowItem(..)
+            | TExprKind::Remake { .. }
+            | TExprKind::Dirty(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
