@@ -52,7 +52,7 @@ let greeting = "{label} has {coins * 2} coins, \{literally}"
 
 From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
-An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one.
+An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
 
 ```rivet
 let share = -(coins + 2) * 3 / 4
@@ -87,6 +87,16 @@ let c: string = "c"
 let d: bool = true
 let e: Part? = nil
 let g: [Player: int] = [:]
+let h: buffer = buffer.create(16)
+```
+
+`string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
+
+```rivet
+let line = " gold=40 "
+let (key, value) = string.match(line, "(%w+)=(%w*)") ?? ("none", "")
+let trimmed: string = string.match(line, "^%s*(.-)%s*$")
+let (first, last) = string.find(line, "%d+") ?? (0, 0)
 ```
 
 ### Functions
@@ -159,7 +169,7 @@ fn none[T]() -> [T] {
 let nothing: [string] = none()
 ```
 
-A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. `if let (a, b) = ...` takes one apart when it is there. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
 
 ```rivet
 fn low_high(items: [int]) -> (int, int) {
@@ -184,6 +194,9 @@ fn seat(row: int) -> (int, string)? {
     (row, "row {row}")
 }
 let (at, label) = seat(3) ?? (0, "none")
+if let (row, name) = seat(2) {
+    print("{name}: {row}")
+}
 ```
 
 A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
@@ -199,7 +212,7 @@ let stars = spread(8, label: "star")
 
 ### Control flow
 
-`if` gives a value. `1..10` counts from 1 to 10, both ends included.
+`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time.
 
 ```rivet
 if coins > 10 {
@@ -212,6 +225,16 @@ if coins > 10 {
 let coin_name = if coins > 30 { "RareCoin" } else { "Coin" }
 while score < 100 {
     score += 1
+}
+fn next_turn() -> (string, int)? {
+    if score > 120 {
+        return nil
+    }
+    score += 10
+    ("Ana", score)
+}
+while let (who, points) = next_turn() {
+    print("{who}: {points}")
 }
 loop {
     score -= 7
@@ -1035,7 +1058,7 @@ fn shown_name(id: User) -> string {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on a Roblox server instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -1069,7 +1092,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a real Roblox server with `rivet test --roblox`, each on a fresh server of the test place, through Open Cloud; without `--roblox` it is listed as `skip`, with the path to what it reaches. There the whole program runs first, as the game does, and its clock is Roblox's. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -1098,12 +1121,10 @@ FAIL  an orb hits hardest up close
 $ rivet test examples/orchard
 ok    a pie takes three apples, two pears and a plum
 ...
-skip  a full basket takes no more
-      runs on Roblox, with --roblox: it reaches the tag struct `Tree` at picking.rivet:56, by way of `ripe_tree`
-skip  a trade moves the fruit and the coins once, however often it is accepted
-      runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+ok    a full basket takes no more
+ok    a trade moves the fruit and the coins once, however often it is accepted
 ...
-12 tests: 5 passed, 0 failed, 7 on Roblox not run
+12 tests: 12 passed, 0 failed
 
 $ rivet test examples/orchard --roblox
 ok    a pie takes three apples, two pears and a plum
@@ -1112,6 +1133,11 @@ ok    a full basket takes no more, on Roblox
 ok    a trade moves the fruit and the coins once, however often it is accepted, on Roblox
 ...
 12 tests: 12 passed, 0 failed
+
+$ rivet test examples/pads
+skip  a pad counts each touch
+      runs on Roblox, with --roblox: the stand-in server never fires `Part.Touched`: Roblox fires it on its own, at pads.rivet:3
+1 test: 0 passed, 0 failed, 1 on Roblox not run
 ```
 
 `--coverage` adds the lines no test ran, among every function a test could call:
@@ -1174,9 +1200,6 @@ let one = first[int]([1, 2])
 `match` gives a value. A block alone runs its lines in a scope of their own and gives no value.
 
 ```rivet
-while let job = jobs.pop() {
-    job.run()
-}
 let size = match score {
     1..9 => "few"
     n is number => "other"

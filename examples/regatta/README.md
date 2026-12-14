@@ -21,8 +21,8 @@ saved. About 720 lines of Rivet, in seven files:
 
 ```sh
 cd compiler
-cargo run -- test ../examples/regatta            # the five off Roblox; the three others say why they need it
-cargo run -- test ../examples/regatta --roblox   # all eight, a whole race among them
+cargo run -- test ../examples/regatta            # all eight off Roblox, the three that reach it on the stand-in server
+cargo run -- test ../examples/regatta --roblox   # and those three on real Roblox too, a whole race among them
 cargo run -- place ../examples/regatta           # build/place.rbxl: open it in Studio and press Play
 python3 ../tests/roblox/run.py regatta           # the screen on Roblox: draw a boat, press Launch, see it built
 ```

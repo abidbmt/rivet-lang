@@ -42,3 +42,7 @@ nil-help.rivet:47:12: error: `grower` may be nil (Grower?), so it has no `coins`
   47 |     expect(grower.coins == 0)
      |            ^^^^^^
     help: handle the nil where `grower` is made: `let grower = Grower.of(ana)!`
+nil-help.rivet:48:12: error: `Grower.of(ana)` may be nil (Grower?), so it has no `coins`
+  48 |     expect(Grower.of(ana).coins == 0)
+     |            ^^^^^^^^^^^^^^
+    help: a test stops on a nil with `!`: `Grower.of(ana)!.coins`

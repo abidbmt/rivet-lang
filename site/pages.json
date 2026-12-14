@@ -861,6 +861,62 @@
           "error": "auction.rivet:38:24: error: an empty list needs its type: `var sales: [string] = []`\n  38 | pub synced var sales = []\n     |                        ^^\n"
         }
       ]
+    },
+    {
+      "game": "cinder",
+      "title": "Game 18: Cinder",
+      "about": "A hot cinder in a courtyard ring. Whoever holds it passes it to the nearest player within 12 studs, never straight back. When its hidden fuse burns out, the holder is singed and out, and the last one standing wins. Its tests play two and three players off Roblox, on Rivet's stand-in server, so `rivet test` and CI run them all in a fraction of a second.",
+      "beside": [
+        {
+          "title": "A test with three players, off Roblox",
+          "file": "round.rivet",
+          "line": 341,
+          "note": "`rivet test ../examples/cinder` runs it on the stand-in server, a Roblox server Rivet writes in Luau: the players join, the clock jumps by frames, and the saves stay in memory. `--roblox` runs it on a real server too, and fails if the two disagree. The game's Luau leaves tests out, so Rivet writes none here. By hand, a test that needs players runs only in Studio or on a live server, so the round's timing is checked by playing it with three clients and a stopwatch, or the code under test takes stand-in tables.",
+          "rivet": "test(\"when the fuse burns out the holder is singed, and the rest play on\") {\n    let ana = await join(\"Ana\", at: Vector3(0, 3, 0))\n    let bo = await join(\"Bo\", at: Vector3(5, 3, 0))\n    let cy = await join(\"Cy\", at: Vector3(0, 3, 5))\n    begin([ana, bo, cy])\n    light(ana, 5)\n    await task.wait(3)\n    expect(round.flaring)\n    expect(round.holder == \"Ana\")\n    await task.wait(2.5)\n    expect(headline() == \"Ana is singed!\")\n    expect(round.out.len() == 1 and round.out[1] == \"Ana\")\n    expect(round.playing.len() == 2)\n    expect(tell.last(ana) == \"The cinder flared in your hands!\")\n    expect(Keeper.of(ana)!.singed == 1)\n    expect(Keeper.of(bo)!.coins == SURVIVED)\n    expect(Keeper.of(cy)!.flares == 1)\n    await task.wait(BREATHER + 0.5)\n    expect(round.stage == .Burning)\n    expect(round.holder == \"Bo\" or round.holder == \"Cy\")\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- Round.spec.luau, with TestEZ. Players, characters and saves are stand-ins, and the clock is faked.\nit(\"when the fuse burns out the holder is singed, and the rest play on\", function()\n\tlocal ana = Fake.player(\"Ana\", Vector3.new(0, 3, 0))\n\tlocal bo = Fake.player(\"Bo\", Vector3.new(5, 3, 0))\n\tlocal cy = Fake.player(\"Cy\", Vector3.new(0, 3, 5))\n\tClock.fake() -- task.wait and os.clock replaced for the round module\n\tRound.begin({ ana, bo, cy })\n\tRound.light(ana, 5)\n\tClock.advance(3)\n\texpect(Round.state.flaring).to.equal(true)\n\texpect(Round.state.holder).to.equal(\"Ana\")\n\tClock.advance(2.5)\n\texpect(Round.headline()).to.equal(\"Ana is singed!\")\n\texpect(#Round.state.out).to.equal(1)\n\texpect(Round.state.out[1]).to.equal(\"Ana\")\n\texpect(#Round.state.playing).to.equal(2)\n\texpect(Sent.last(ana, \"Tell\")).to.equal(\"The cinder flared in your hands!\")\n\texpect(Profiles.dataOf(ana).singed).to.equal(1)\n\texpect(Profiles.dataOf(bo).coins).to.equal(SURVIVED)\n\texpect(Profiles.dataOf(cy).flares).to.equal(1)\n\tClock.advance(BREATHER + 0.5)\n\texpect(Round.state.stage).to.equal(\"Burning\")\nend)\n"
+        },
+        {
+          "title": "Where a pass goes",
+          "file": "rules.rivet",
+          "line": 28,
+          "note": "Plain values in, an enum out, so its tests run with no server at all. Each answer carries what the holder is told.",
+          "rivet": "pub fn pass_to(near: [Near], gave: string?) -> Pass {\n    var best: Near? = nil\n    var back: Near? = nil\n    for n in near {\n        if n.name == gave {\n            back = n\n            continue\n        }\n        if best == nil or n.studs < best!.studs {\n            best = n\n        }\n    }\n    if let b = best {\n        if b.studs <= REACH {\n            return .To(name: b.name)\n        }\n    }\n    if let g = back {\n        if g.studs <= REACH {\n            return .OnlyBack(name: g.name)\n        }\n    }\n    let nearest = best ?? back ?? return Pass.Nobody\n    Pass.TooFar(name: nearest.name, studs: math.round(nearest.studs))\n}\n",
+          "server": "@native local function pass_to(near: {any}, gave: string?)\n\tlocal best: {any}? = nil\n\tlocal back: {any}? = nil\n\tfor _, n: {any} in near do\n\t\tif n.name == gave then\n\t\t\tback = n\n\t\t\tcontinue\n\t\tend\n\t\tif best == nil or n.studs < (best or error(\"`best` is nil\")).studs then\n\t\t\tbest = n\n\t\tend\n\tend\n\tlocal b: {any}? = best\n\tif b ~= nil then\n\t\tif b.studs <= 12 then\n\t\t\treturn {\"To\", b.name}\n\t\tend\n\tend\n\tlocal g: {any}? = back\n\tif g ~= nil then\n\t\tif g.studs <= 12 then\n\t\t\treturn {\"OnlyBack\", g.name}\n\t\tend\n\tend\n\tlocal nearest: {any} = best\n\tif nearest == nil then\n\t\tlocal _13 = back\n\t\tif _13 == nil then\n\t\t\treturn Pass_Nobody\n\t\tend\n\t\tnearest = _13\n\tend\n\tlocal _14 = nearest.name\n\tlocal _15 = math.round(nearest.studs)\n\tif _15 * 0 ~= 0 then rivet_whole(\"math.round\") end\n\treturn {\"TooFar\", _14, _15}\nend\n",
+          "client": null,
+          "by_hand": "local function passTo(near: { { name: string, studs: number } }, gave: string?)\n\tlocal best, back\n\tfor _, n in near do\n\t\tif n.name == gave then\n\t\t\tback = n\n\t\t\tcontinue\n\t\tend\n\t\tif best == nil or n.studs < best.studs then\n\t\t\tbest = n\n\t\tend\n\tend\n\tif best and best.studs <= REACH then\n\t\treturn { kind = \"To\", name = best.name }\n\tend\n\tif back and back.studs <= REACH then\n\t\treturn { kind = \"OnlyBack\", name = back.name }\n\tend\n\tlocal nearest = best or back\n\tif nearest == nil then\n\t\treturn { kind = \"Nobody\" }\n\tend\n\treturn { kind = \"TooFar\", name = nearest.name, studs = math.round(nearest.studs) }\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A save that may not be loaded",
+          "file": "round.rivet",
+          "line": 355,
+          "before": "expect(Keeper.of(ana)!.singed == 1)",
+          "after": "expect(Keeper.of(ana).singed == 1)",
+          "note": "In Luau, a test that reads a save not yet loaded stops with \"attempt to index nil\", and on a live server the same line stops a round.",
+          "error": "round.rivet:355:12: error: `Keeper.of(ana)` may be nil (Keeper?), so it has no `singed`\n  355 |     expect(Keeper.of(ana).singed == 1)\n      |            ^^^^^^^^^^^^^^\n     help: a test stops on a nil with `!`: `Keeper.of(ana)!.singed`\n"
+        },
+        {
+          "title": "A pass the message forgets",
+          "file": "rules.rivet",
+          "line": 57,
+          "before": "Nobody => \"Nobody else is in the ring\"",
+          "after": "",
+          "note": "In Luau an `if` chain over `kind` falls through, and the holder is told nothing when they are alone.",
+          "error": "rules.rivet:55:5: error: this `match` misses `Nobody`\n  55 |     match pass {\n     |     ^^^^^^^^^^^^\n    help: add `Nobody => ...`, or `_ => ...` for the rest\n"
+        },
+        {
+          "title": "A join that doesn't wait",
+          "file": "round.rivet",
+          "line": 318,
+          "before": "let cy = await join(\"Cy\", at: Vector3(30, 3, 0))",
+          "after": "let cy = join(\"Cy\", at: Vector3(30, 3, 0))",
+          "note": "In Luau, the test goes on before the player is in, and fails some runs and passes others.",
+          "error": "round.rivet:318:14: error: `join` can wait, and other code runs meanwhile: write `await` before the call\n  318 |     let cy = join(\"Cy\", at: Vector3(30, 3, 0))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+        }
+      ]
     }
   ]
 }

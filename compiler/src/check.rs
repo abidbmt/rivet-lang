@@ -19,7 +19,7 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -916,6 +916,14 @@ impl<'a> Checker<'a> {
     fn name_for(&self, e: ExprId) -> String {
         let word = match &self.tree.expr(e).kind {
             ExprKind::Field(_, f) | ExprKind::OptField(_, f) => f.text.clone(),
+            // `Keeper.of(ana)` gives a keeper.
+            ExprKind::Call(callee, _) => match &self.tree.expr(*callee).kind {
+                ExprKind::Field(of, f) if f.text == "of" => {
+                    return self.name_for(*of);
+                }
+                _ => String::new(),
+            },
+            ExprKind::Name(n) => n.clone(),
             ExprKind::AsOpt(_, t) | ExprKind::As(_, t) => match &self.tree.ty(*t).kind {
                 TypeKind::Path(path, _) => path.last().map_or(String::new(), |n| n.text.clone()),
                 _ => String::new(),
@@ -938,14 +946,16 @@ impl<'a> Checker<'a> {
 
     /// What a value that may be nil is called in a message, `root` or
     /// `player.Character`, and how to handle its nil: where the `let` that
-    /// made it is, or before this line. `through` is the member read here
-    /// when `?.` fits, since what it gives may be nil too. `None` once the
-    /// name was told: the fix is in one place, so one message says it.
+    /// made it is, or before this line. `member` is the field or method read
+    /// through it here; `through` says `?.` fits, since what it gives may be
+    /// nil too. `None` once the name was told: the fix is in one place, so
+    /// one message says it.
     fn nil_note(
         &mut self,
         o: TExprId,
         tree_o: Option<ExprId>,
-        through: Option<&str>,
+        member: Option<&str>,
+        through: bool,
     ) -> Option<(String, String)> {
         let leave = self.leave_here();
         if let TExprKind::Local(l) = self.p.expr(o).kind {
@@ -983,13 +993,17 @@ impl<'a> Checker<'a> {
         } else {
             "this".to_string()
         };
-        if let Some(member) = through
+        if let Some(member) = member
             && self.postfix(t)
         {
-            return Some((
-                subject,
-                format!("read through the nil with `?.`: `{text}?.{member}`"),
-            ));
+            if matches!(leave, Leave::Stop) {
+                let help = format!("a test stops on a nil with `!`: `{text}!.{member}`");
+                return Some((subject, help));
+            }
+            if through {
+                let help = format!("read through the nil with `?.`: `{text}?.{member}`");
+                return Some((subject, help));
+            }
         }
         let fix = Self::handled(&self.name_for(t), &text, self.postfix(t), leave);
         Some((subject, format!("handle the nil first: `{fix}`")))
@@ -1020,7 +1034,7 @@ impl<'a> Checker<'a> {
             );
             let inner = self.p.types.strip_optional(ty);
             if self.p.types.fits(inner, want) {
-                match self.nil_note(e, from, None) {
+                match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
                     None => return,
                 }
@@ -1618,6 +1632,7 @@ impl<'a> Checker<'a> {
             ["number"] => NUMBER,
             ["string"] => STRING,
             ["bool"] => BOOL,
+            ["buffer"] => BUFFER,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -3399,7 +3414,27 @@ impl<'a> Checker<'a> {
             } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
-                    self.planned(span, "`while let`");
+                    // `while let x = v { ... }` is `loop { if let x = v
+                    // { ... } else { break } }`.
+                    self.fns.last_mut().unwrap().loops += 1;
+                    let test = self.if_(cond, body, None, None, false, span);
+                    self.fns.last_mut().unwrap().loops -= 1;
+                    let stop = self.p.add(TExprKind::Break, NEVER, span);
+                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
+                        *els = Some(Block {
+                            stmts: vec![TStmt::Expr { expr: stop, span }],
+                            tail: None,
+                        });
+                    }
+                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
+                    out.stmts.push(TStmt::While {
+                        cond: always,
+                        body: Block {
+                            stmts: vec![TStmt::Expr { expr: test, span }],
+                            tail: None,
+                        },
+                        span,
+                    });
                     return;
                 };
                 let cond = self.expr_to(*c, BOOL);
@@ -4319,7 +4354,9 @@ impl<'a> Checker<'a> {
                         (Place::Field(o, field.text.clone()), ty)
                     }
                     Ty::Optional(_) => {
-                        if let Some((what, help)) = self.nil_note(o, Some(*obj), None) {
+                        if let Some((what, help)) =
+                            self.nil_note(o, Some(*obj), Some(&field.text), false)
+                        {
                             let msg = format!(
                                 "{what} may be nil ({}), so it has no `{}` to set",
                                 self.name_of(oty),
@@ -5420,7 +5457,8 @@ impl<'a> Checker<'a> {
                                         Ty::Int | Ty::Number | Ty::String | Ty::Bool
                                     )
                                 {
-                                    if let Some((_, help)) = self.nil_note(v, Some(*e), None) {
+                                    if let Some((_, help)) = self.nil_note(v, Some(*e), None, false)
+                                    {
                                         self.diags.push(Diagnostic::new(at, msg).help(help));
                                     }
                                 } else {
@@ -6633,8 +6671,9 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
             Ty::Optional(_) => {
-                let through = (self.may_be_nil == Some(span)).then_some(field.text.as_str());
-                if let Some((what, help)) = self.nil_note(o, Some(obj), through) {
+                let through = self.may_be_nil == Some(span);
+                let read = Some(field.text.as_str());
+                if let Some((what, help)) = self.nil_note(o, Some(obj), read, through) {
                     let msg = format!(
                         "{what} may be nil ({}), so it has no `{}`",
                         self.name_of(oty),
@@ -6688,9 +6727,28 @@ impl<'a> Checker<'a> {
                         .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
                 }
                 let inner = self.p.types.strip_optional(vty);
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
                 let name = match &pat.kind {
                     PatKind::Name(n) if n != "_" => n.clone(),
+                    // `if let (a, b) = f()`: the tuple in a name of its own,
+                    // taken apart at the start of the block.
+                    PatKind::Tuple(_) => {
+                        self.scopes.push(HashMap::new());
+                        let whole = self.parts_local(pat_id, inner);
+                        let mut parts = Block {
+                            stmts: Vec::new(),
+                            tail: None,
+                        };
+                        let pspan = pat.span;
+                        self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
+                        let mut b = self.block(then, want);
+                        self.scopes.pop();
+                        parts.stmts.append(&mut b.stmts);
+                        b.stmts = parts.stmts;
+                        let els_b = self.else_block(els, hint, as_value);
+                        return self.finish_if(v, Some(whole), b, els_b, as_value, span);
+                    }
                     _ => {
                         self.planned(pat.span, "this pattern after `if let`");
                         return self.err_expr(span);
@@ -6703,7 +6761,23 @@ impl<'a> Checker<'a> {
                 (v, Some(l), b)
             }
         };
-        let els_b = match els {
+        let els_b = self.else_block(els, hint, as_value);
+        self.finish_if(c, bind, then_b, els_b, as_value, span)
+    }
+
+    /// The `else` of an `if`: a block, or an `if` of its own.
+    fn else_block(
+        &mut self,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+    ) -> Option<Block> {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        match els {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
@@ -6719,7 +6793,19 @@ impl<'a> Checker<'a> {
                     tail: Some(inner),
                 })
             }
-        };
+        }
+    }
+
+    /// An `if` made of its parts, given the type of a value when it is one.
+    fn finish_if(
+        &mut self,
+        c: TExprId,
+        bind: Option<LocalId>,
+        then_b: Block,
+        els_b: Option<Block>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
         let ty = if as_value {
             let tt = self.block_type(&then_b);
             let et = match &els_b {
@@ -7196,10 +7282,23 @@ impl<'a> Checker<'a> {
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
                         }
-                        let (args, mut ret) = self.sig_args(&path, &forms, args, span);
-                        if ret == NUMBER && self.whole_math(&path, &args) {
+                        let pattern = match (path.as_str(), args.get(1)) {
+                            ("string.match" | "string.find", Some(a)) => {
+                                match &self.tree.expr(a.value).kind {
+                                    ExprKind::String(p) => Some(p.clone()),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        let (targs, mut ret) = self.sig_args(&path, &forms, args, span);
+                        if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
                         }
+                        if path == "string.match" || path == "string.find" {
+                            ret = self.pattern_result(&path, pattern.as_deref(), args.len());
+                        }
+                        let args = targs;
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
                     Some(Space::DataType(d)) => {
@@ -8019,6 +8118,111 @@ impl<'a> Checker<'a> {
 
     /// Checks positional values against the forms a Roblox function has, by
     /// count; gives the checked values and what the call gives back.
+    /// What `string.match` and `string.find` give, from the pattern when it is
+    /// written: each capture a `string`, or an `int` for a position capture
+    /// `()`, all `nil` when nothing matches. `match` gives the whole match
+    /// when the pattern has no capture; `find` gives where the match starts
+    /// and ends first. A pattern not written gives what any pattern gives
+    /// first: `string?`, or `(int, int)?` from `find`.
+    fn pattern_result(&mut self, path: &str, pattern: Option<&str>, given: usize) -> TypeId {
+        let find = path == "string.find";
+        // `find` with `plain` given looks for the text itself.
+        let pattern = if find && given >= 4 {
+            Some("")
+        } else {
+            pattern
+        };
+        let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
+        let mut caps: Vec<TypeId> = Vec::new();
+        // A pattern every item of which may be left out matches every text, so it never gives `nil`:
+        // `^%s*(.-)%s*$` does; held at both ends, only when a `.*` or `.-` can take the rest (`^%s*$` can't).
+        let mut all_optional = pattern.is_some() && given == 2;
+        let mut takes_any = false;
+        if let Some(p) = pattern {
+            let b = p.as_bytes();
+            let anchored = b.first() == Some(&b'^');
+            let mut i = usize::from(anchored);
+            let end = if b.len() > i && b.ends_with(b"$") && !b.ends_with(b"%$") {
+                b.len() - 1
+            } else {
+                b.len()
+            };
+            while i < end {
+                let start = i;
+                match b[i] {
+                    b'%' => {
+                        let c = b.get(i + 1).copied();
+                        // `%b()` and `%f[set]` take what follows them, and either can fail.
+                        if c == Some(b'b') {
+                            i += 4;
+                            all_optional = false;
+                            continue;
+                        }
+                        i += 2;
+                        // A frontier or a capture read again: the frontier's set follows as an item.
+                        if c == Some(b'f') || c.is_some_and(|c| c.is_ascii_digit()) {
+                            all_optional = false;
+                            continue;
+                        }
+                    }
+                    b'[' => {
+                        i += 1;
+                        if b.get(i) == Some(&b'^') {
+                            i += 1;
+                        }
+                        // A `]` first in a set is the character itself.
+                        if b.get(i) == Some(&b']') {
+                            i += 1;
+                        }
+                        while i < b.len() && b[i] != b']' {
+                            i += if b[i] == b'%' { 2 } else { 1 };
+                        }
+                        i += 1;
+                    }
+                    b'(' => {
+                        caps.push(if b.get(i + 1) == Some(&b')') {
+                            INT
+                        } else {
+                            STRING
+                        });
+                        i += 1;
+                        continue;
+                    }
+                    b')' => {
+                        i += 1;
+                        continue;
+                    }
+                    _ => i += 1,
+                }
+                match b.get(i) {
+                    Some(b'*' | b'-') if i < end => {
+                        takes_any |= b[start] == b'.';
+                        i += 1;
+                    }
+                    Some(b'?') if i < end => i += 1,
+                    _ => all_optional = false,
+                }
+            }
+            if anchored && end < b.len() && !takes_any {
+                all_optional = false;
+            }
+        }
+        if caps.is_empty() && !find {
+            caps.push(STRING);
+        }
+        parts.extend(caps);
+        let inner = if parts.len() == 1 {
+            parts[0]
+        } else {
+            self.p.types.add(Ty::Tuple(parts))
+        };
+        if all_optional {
+            inner
+        } else {
+            self.p.types.optional(inner)
+        }
+    }
+
     fn sig_args(
         &mut self,
         path: &str,
@@ -8345,8 +8549,8 @@ impl<'a> Checker<'a> {
             Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
             Ty::Optional(_) => {
                 let call = format!("{}(...)", name.text);
-                let through = (self.may_be_nil == Some(span)).then_some(call.as_str());
-                if let Some((what, help)) = self.nil_note(o, Some(obj), through) {
+                let through = self.may_be_nil == Some(span);
+                if let Some((what, help)) = self.nil_note(o, Some(obj), Some(&call), through) {
                     let msg = format!(
                         "{what} may be nil ({}), so it has no `{}`",
                         self.name_of(oty),

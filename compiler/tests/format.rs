@@ -36,6 +36,7 @@ fn the_repository_is_in_the_layout() {
         "syntax-map/real",
         "bench",
         "research/bench",
+        "ports",
     ] {
         rivet_files(&root().join(dir), &mut files);
     }

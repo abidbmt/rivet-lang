@@ -2136,6 +2136,58 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the game pages cut a struct's Luau through the line map, and the playground lights it when the struct's line is picked; a stop there names the struct too. Only the map strings of the games' Luau changed.
   undo:    easy: luau.rs `saved` and `mine`, two lines each
 
+2026-12-14  `string.match` and `string.find` are typed by their pattern
+  before:  let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`, though Luau gives nil when nothing matches
+           let parts = string.match(text, "^(%d+)%.(%d*)$")       -- a `string`: the second capture lost
+  after:   let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`: every piece may be left out, so it always matches
+           let (whole, fraction) = string.match(text, "^(%d+)%.(%d*)$") ?? return fail("invalid")
+           let (first, last) = string.find(text, "%d+") ?? (0, 0)
+  why:     decimal's parse reads four captures; Roblox's API dump types `match` as one `string`, which is wrong both ways. A written pattern says how many captures it has, each a `string` (`()` an `int`), so the result is a tuple of them, or the whole match where there are none, optional. A pattern every piece of which may be left out (`*`, `-`, `?`, with a `.*` or `.-` where it is held at both ends) always matches when no start is given, so it is not optional, and game 9's `string.match(text, "^%s*(.-)%s*$")` reads as before. A pattern that isn't written gives `string?`.
+  undo:    easy: check.rs `pattern_result`; tools/roblox-api.py OVERRIDES
+
+2026-12-14  `buffer` is a type, and `bit32` calls and `buffer`'s integer reads give an int
+  before:  -- no way to name a buffer; bit32.band(a, b, c) refused: "takes 1 value"; buffer.readu8 gives a number
+  after:   fn compress(words: buffer, state: buffer) { ... }
+           let w = bit32.bxor(bit32.rrotate(x, 7), bit32.rrotate(x, 18), bit32.rshift(x, 3))   -- an int
+           buffer.fill(b, 0, 0)                                       -- the count may be left out, as Luau's docs say
+  why:     SHA-256 keeps its state in buffers and is all `bit32`. Luau's `bit32` takes any count of values (the dump wrote one), and every call but `btest` gives a whole number from 0 to 2^32, as do `buffer.len`, `readbits` and `readi8` to `readu32`. A parameter the dump types `T?` may be left out. Regenerating api.txt from the same dump with no change to the tool gives the same file.
+  undo:    easy: types.rs `Ty::Buffer`; tools/roblox-api.py WHOLE_RESULTS and OVERRIDES
+
+2026-12-14  `if let (a, b) = ...` and `while let` are built
+  before:  loop {                                                     -- `while let` planned, and `if let` took one name
+               let (e, p, v) = moving.next() ?? break
+               set(world, e, position, p + v * DT)
+           }
+  after:   while let (e, p, v) = moving.next() {
+               set(world, e, position, p + v * DT)
+           }
+           if let (step_up, pos, vel) = self.do_step_up(state.pos, state.vel, dt) { ... }
+           -- Luau: local e: number?, p: vector?, v: vector? = Query2_next(moving)
+           --       if e ~= nil then ... else break end
+  why:     jecs's query is walked once per step, and Chickynoid's step-up gives three values or nil. An optional tuple is Luau's several values or one nil, so the parts are taken straight into locals and the first tested, with no table, when the tuple is read only by them and its first part is never nil. `while let` is a `while true` whose `if let` breaks on nil. With it the jecs port's step is level with jecs interpreted.
+  undo:    easy: check.rs `if_` (PatKind::Tuple) and the While arm; luau.rs `parts_if`
+
+2026-12-14  The carried ports run beside their originals in `cargo test`
+  before:  carried/ports/: decimal, jecs, rbx-cryptography, Chickynoid in the old Rivet, which this compiler doesn't read
+  after:   ports/decimal, ports/sha256, ports/chickynoid, ports/jecs: the original unchanged, `expected.out`, the port in this Rivet
+           cargo test                        -- compiler/tests/ports.rs: each original's drive.luau and each port, at every level
+           python3 ports/run.py chickynoid   -- both on real Roblox
+  why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
+  undo:    easy: delete ports/ and compiler/tests/ports.rs
+
+2026-12-14  Tests that reach Roblox run off Roblox, on a stand-in server Rivet writes
+  before:  $ rivet test examples/orchard
+           skip  a trade moves the fruit and the coins once, however often it is accepted
+                 runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+           12 tests: 5 passed, 0 failed, 7 on Roblox not run      -- and CI ran only those five
+  after:   $ rivet test examples/orchard
+           ok    a trade moves the fruit and the coins once, however often it is accepted
+           12 tests: 12 passed, 0 failed                           -- 0.15 s; cargo test and CI run all twelve
+           $ rivet test examples/orchard --roblox                  -- the seven on real servers too; both must agree
+  why:     pains 31 and 35 (the part still open: CI ran no test with players), with 29. The test's task, the same Luau a Luau execution task runs on Roblox with `runtime::PLAY`, runs on `compiler/src/standin/server.luau`: Instances as Roblox's API names their members (read from api.txt for the classes the program names), deferred events as the test place has them, tags, attributes, data stores, CFrames and Color3s in 32-bit floats, and a clock of 16,667 µs frames that a wait jumps. Its rule: Roblox's answer or none. What it can't give as Roblox would (a property read before it is set with no default known, a method not written, an event Roblox fires on its own such as Touched or Died, where an unanchored part is) stops the test as a gap, set aside for `--roblox` with its line, never a different answer. Its facts were read on Roblox 0.750 through Open Cloud: `tests/standin/probe.luau` asks both 116 questions and all 116 answers agree; `cargo test` holds the stand-in to Roblox's saved answers, and `check.py` asks Roblox again. With `--roblox` a test runs on both and fails if they disagree: Orchard, Gavel, Cove, Regatta, Cinder and test-roblox.rivet's 26 tests agreed. r-engine 0.28.0 (research/editors-packages-runtimes.md) runs whole places off Roblox too, but is GPL, so it could only run beside Rivet as a separate program, and a test needs PLAY's players and remotes inside the server; the stand-in is Rivet's own, about 2,000 lines of Luau. Random numbers start from one seed, so a run repeats. No change to how Rivet looks.
+           Left out: the test place's own contents (the stand-in's place starts empty), physics, touches, deaths, raycasts, tweens, text filtering, packages' `require`; each is a gap today.
+  undo:    easy: main.rs `test`, tests/cases.rs; standin.rs and standin/server.luau go
+
 2026-12-14  An error says the fix that fits where the slip is, and says it once
   before:  lobby.rivet:204: this may be nil (BasePart?), so it has no `Position` yet
              help: handle the nil first: `let x = value ?? return`
@@ -2151,6 +2203,7 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            sky.rivet:176: ... help: handle the nil where `part` is made: `let part = mote.part ?? continue`
            picking.rivet:100 (a test): ... help: handle the nil where `grower` is made: `let grower = Grower.of(cy)!`
            lanterns.rivet:63: ... help: read through the nil with `?.`: `player.Character?.Head`
+           round.rivet:355 (a test): ... help: a test stops on a nil with `!`: `Keeper.of(ana)!.singed`
            arena.rivet:336: `feed` lives on the client, and this runs on the server
            workshop.rivet:300: no name `helpr` here  help: did you mean `helper`?
            fighter.rivet:99: `coin_pack` is a product, which can't wait: ...    -- at `await task.wait(1)`
@@ -2158,5 +2211,5 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
              help: make the change whole: `garden.coins += math.round(worth(plant.seed) * 1.5)`
            arena.rivet:348: `cooled` runs on one player's client: name the player first
              help: `cooled(player, ability, cooldown(ability))`, or `cooled.all(ability, cooldown(ability))` for every player
-  why:     the brief from the game pages (PR 86): five slips got a help that didn't fit. A nil is handled best where the `let` made it, so the help names that line's own code with the leave that fits there: `?? continue` in a loop, `?? return` with the value the function gives back (`false`, `nil`, `0`, `""`), `!` in a test, `if let` where nothing can leave, `?.` when the read is a `let`'s whole value or a line's call, and a name for a chain that is set. Each name is told once, where it is first read, since the fix is in one place (orchard's slip went from 4 errors to 1, starfall's and quarry's from 2). A top-level name a function reads from further down says so, or says it lives on the other side when the function runs there, since moving it up wouldn't mend that. `did you mean` weighs case only between names equally close, and a lowercase name that is a type's says the type needs a value. Slips found on the same pages got the same treatment: `/` where an int goes offers `//`, a fraction `math.round`, a CFrame where a Vector3 goes `.Position`, a string that names an enum case `.Iron`, `"47"` compared with an int `47`, a client remote called without its player or a server remote with one names the call written right, and a misspelt field, a mistaken `use` or a product's missing saved struct no longer adds an error for each read after it. `??` with `continue` and `break` was built and is now in language.md. No change to how Rivet looks.
+  why:     the brief from the game pages (PR 86): five slips got a help that didn't fit. A nil is handled best where the `let` made it, so the help names that line's own code with the leave that fits there: `?? continue` in a loop, `?? return` with the value the function gives back (`false`, `nil`, `0`, `""`), `!` in a test, inline for a chain, `if let` where nothing can leave, `?.` when the read is a `let`'s whole value or a line's call, and a name for a chain that is set. Each name is told once, where it is first read, since the fix is in one place (orchard's slip went from 4 errors to 1, starfall's and quarry's from 2). A top-level name a function reads from further down says so, or says it lives on the other side when the function runs there, since moving it up wouldn't mend that. `did you mean` weighs case only between names equally close, and a lowercase name that is a type's says the type needs a value. Slips found on the same pages got the same treatment: `/` where an int goes offers `//`, a fraction `math.round`, a CFrame where a Vector3 goes `.Position`, a string that names an enum case `.Iron`, `"47"` compared with an int `47`, a client remote called without its player or a server remote with one names the call written right, and a misspelt field, a mistaken `use` or a product's missing saved struct no longer adds an error for each read after it. `??` with `continue` and `break` was built and is now in language.md. No change to how Rivet looks.
   undo:    easy: check.rs `nil_note`, `fit_help`, `below_sides`, `remote_call`; waits.rs `first_wait`
