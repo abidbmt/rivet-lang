@@ -3598,6 +3598,7 @@ impl<'a> Checker<'a> {
                 shows: Vec::new(),
                 body,
                 keyed: false,
+                fields: Vec::new(),
             },
             UNIT,
             span,

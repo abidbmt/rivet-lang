@@ -1300,7 +1300,11 @@ end"##;
 /// follows in them; the rest go, and new items get new rows. An item is
 /// copied when its row is made, so a change inside it is seen; a copy stops
 /// 32 tables deep, and an item deeper than that always gets a new row.
-pub const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
+///
+/// `fields` names the item's fields a row reads only in properties made with
+/// `rivet_field`: a change to one of them in one item (`rivet_show_item`)
+/// sets those properties of that item's row again and keeps the row.
+const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
 	elseif depth > 32 then
@@ -1313,9 +1317,48 @@ pub const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	return out
 end
 local rivet_row: (any, () -> ()) -> () = nil :: any
-local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+@fields-begin
+local rivet_making: any = nil
+local rivet_patches: { [() -> ()]: (any, string) -> boolean } = {}
+local function rivet_field(instance: Instance, property: string, value: (any) -> any, item: any, ...: string)
+	(instance :: any)[property] = value(item)
+	local r = rivet_making
+	if r ~= nil then
+		for i = 1, select("#", ...) do
+			local field = select(i, ...)
+			local list = r.fields[field]
+			if list == nil then
+				list = {}
+				r.fields[field] = list
+			end
+			table.insert(list, instance)
+			table.insert(list, property)
+			table.insert(list, value)
+		end
+	end
+end
+local function rivet_show_item(item: any, field: string, ...: RivetSet)
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] then
+				local patch = rivet_patches[show]
+				if patch == nil or not patch(item, field) then
+					show()
+				end
+			end
+		end
+	end
+end
+@fields-end
+@fields local function rivet_rows(owner: Instance, body: () -> (), fields: { [string]: boolean }?, ...: RivetSet)
+@plain local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
 	local rows = {}
+@fields 	-- Each item's row, or false when the item has two.
+@fields 	local by_item = {}
 	local function clear(r)
 		for _, stop in r.inner do
 			stop()
@@ -1329,26 +1372,40 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		for _, child in owner:GetChildren() do
 			known[child] = true
 		end
+@fields-begin
+		table.clear(by_item)
+		local function keep(r, item)
+			r.live = item
+			by_item[item] = if by_item[item] == nil then r else false
+			table.insert(new, r)
+		end
+@fields-end
 		local function row(item: any, make: () -> ())
 			local at = #new + 1
 			local r = old[at]
 			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
 				taken[at] = true
-				table.insert(new, r)
+@fields 				keep(r, item)
+@plain 				table.insert(new, r)
 				return
 			end
 			for i, r in old do
 				if not taken[i] and rivet_same(r.item, item) then
 					taken[i] = true
-					table.insert(new, r)
+@fields 					keep(r, item)
+@plain 					table.insert(new, r)
 					return
 				end
 			end
-			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
-			local outer = rivet_scope
-			rivet_scope = r.inner
+@fields 			r = { item = rivet_copy(item, 0), made = {}, inner = {}, fields = {} }
+@fields 			local outer, making = rivet_scope, rivet_making
+@fields 			rivet_scope, rivet_making = r.inner, r
+@plain 			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+@plain 			local outer = rivet_scope
+@plain 			rivet_scope = r.inner
 			local ok, err = pcall(make)
-			rivet_scope = outer
+@fields 			rivet_scope, rivet_making = outer, making
+@plain 			rivet_scope = outer
 			if not ok then
 				error(err, 0)
 			end
@@ -1358,7 +1415,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 					table.insert(r.made, child)
 				end
 			end
-			table.insert(new, r)
+@fields 			keep(r, item)
+@plain 			table.insert(new, r)
 		end
 		local outer = rivet_row
 		rivet_row = row
@@ -1374,20 +1432,66 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 			error(err, 0)
 		end
 	end
+@fields-begin
+	-- One item's field changed: its row's properties that read it are set
+	-- again. Anything else runs the whole list.
+	local function patch(item: any, field: string): boolean
+		local r = by_item[item]
+		if not r or not (fields :: any)[field] then
+			return false
+		end
+		r.item[field] = rivet_copy(item[field], 1)
+		local list = r.fields[field]
+		if list ~= nil then
+			for i = 1, #list, 3 do
+				list[i][list[i + 1]] = list[i + 2](item)
+			end
+		end
+		return true
+	end
+@fields-end
 	local function stop()
 		rivet_leave(sets, run)
+@fields 		rivet_patches[run] = nil
 		for _, r in rows do
 			clear(r)
 		end
 		table.clear(rows)
+@fields 		table.clear(by_item)
 	end
 	run()
 	rivet_join(sets, run)
+@fields-begin
+	if fields ~= nil then
+		rivet_patches[run] = patch
+	end
+@fields-end
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
+
+/// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
+/// `rivet_show_item`) when some kept row on this side has them.
+pub fn rows(fields: bool) -> String {
+    let mut out = Vec::new();
+    let mut keep = true;
+    for line in ROWS.lines() {
+        match line {
+            "@fields-begin" => keep = fields,
+            "@fields-end" => keep = true,
+            _ if !keep => {}
+            _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
+                (Some(l), _) if fields => out.push(l),
+                (_, Some(l)) if !fields => out.push(l),
+                (None, None) => out.push(line),
+                _ => {}
+            },
+        }
+    }
+    out.join("\n")
+}
 
 /// `Progress.mine` on a client: the record the server sends, copied into the
 /// same tables each time, so every name held for it or for what it holds
