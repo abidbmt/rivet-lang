@@ -6884,6 +6884,11 @@ fn is_luau_name(name: &str) -> bool {
     !LUAU_KEYWORDS.contains(&name)
 }
 
+/// Whether `name` is one of Luau's reserved words.
+pub fn is_keyword(name: &str) -> bool {
+    LUAU_KEYWORDS.contains(&name)
+}
+
 /// A number as Luau source that reads back to the same bits. Only finite
 /// numbers reach here: the parser reads none other, and the optimizer folds
 /// to none other.

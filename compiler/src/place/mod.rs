@@ -7,6 +7,7 @@
 
 pub mod binary;
 pub mod lz4;
+pub mod xml;
 pub mod zstd;
 
 /// The instances of one file, as a tree.

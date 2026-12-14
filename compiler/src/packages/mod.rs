@@ -1,10 +1,12 @@
 //! Packages: `rivet add` puts a community Luau package, from Wally's
-//! registry, or a Rivet one, from a folder or a git repository, into a game.
+//! registry or pesde's (`pesde.rs`), or a Rivet one, from a folder or a git
+//! repository, into a game.
 //!
 //! ```text
 //! rivet.toml        what the game asks for, by the name its code uses:
 //!                     [packages]
 //!                     astar = "daemon6109/astar-pathfinding@1.1.8"
+//!                     fmt = "pesde:outerfaith/format_number@0.1.0"
 //!                     shapes = "../shapes"
 //!                   and how its place is set up (`project::place_settings`):
 //!                     [place]
@@ -13,6 +15,7 @@
 //!                   BLAKE3, and what each one's dependencies resolved to
 //! packages/
 //!   _Index/daemon6109_astar-pathfinding@1.1.8/   a Luau package as Wally sends it
+//!   _Index/outerfaith+format_number@0.1.0/       one as pesde sends it
 //!   shapes/                                      a Rivet package's files
 //! ```
 //!
@@ -26,6 +29,7 @@
 
 pub mod inflate;
 pub mod luau;
+pub mod pesde;
 pub mod semver;
 pub mod toml;
 pub mod tree;
@@ -64,8 +68,9 @@ const WALLY_VERSION: &str = "0.3.2";
 /// Where a package comes from, as `rivet.toml` writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    /// `scope/name@1.2`: a Luau package in Wally's registry.
-    Wally { name: String, req: Req },
+    /// `scope/name@1.2`: a Luau package in Wally's registry; with its name
+    /// `pesde:scope/name`, in pesde's.
+    Registry { name: String, req: Req },
     /// `../shapes`: a Rivet package in a folder.
     Path(String),
     /// `https://github.com/owner/shapes#v1.0`: a Rivet package in a git
@@ -96,23 +101,30 @@ impl Source {
             None => (text, Req::parse("*")?),
         };
         let name = name.to_lowercase();
+        let (prefix, bare) = match name.strip_prefix(pesde::PREFIX) {
+            Some(b) => (pesde::PREFIX, b),
+            None => ("", name.strip_prefix("wally:").unwrap_or(&name)),
+        };
         let ok = |s: &str| {
             !s.is_empty()
                 && s.chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
         };
-        match name.split_once('/') {
-            Some((scope, n)) if ok(scope) && ok(n) => Ok(Source::Wally { name, req }),
+        match bare.split_once('/') {
+            Some((scope, n)) if ok(scope) && ok(n) => Ok(Source::Registry {
+                name: format!("{prefix}{bare}"),
+                req,
+            }),
             _ => Err(format!(
-                "`{text}` is not a package: give Wally's `scope/name`, a folder such as `../shapes`, or a git address"
+                "`{text}` is not a package: give Wally's `scope/name`, pesde's `pesde:scope/name`, a folder such as `../shapes`, or a git address"
             )),
         }
     }
 
     pub fn write(&self) -> String {
         match self {
-            Source::Wally { name, req } if req.to_string() == "*" => name.clone(),
-            Source::Wally { name, req } => format!("{name}@{req}"),
+            Source::Registry { name, req } if req.to_string() == "*" => name.clone(),
+            Source::Registry { name, req } => format!("{name}@{req}"),
             Source::Path(p) => p.clone(),
             Source::Git { url, rev: Some(r) } => format!("{url}#{r}"),
             Source::Git { url, rev: None } => url.clone(),
@@ -283,15 +295,24 @@ impl LockedLuau {
     }
 
     /// Its folder in `packages/_Index`, as Wally names it:
-    /// `scope_name@1.2.3`.
+    /// `scope_name@1.2.3`; a pesde package's as pesde escapes its name,
+    /// `scope+name@1.2.3`, so the two registries never share a folder.
     pub fn folder(&self) -> String {
-        format!("{}@{}", self.name.replacen('/', "_", 1), self.version)
+        match self.name.strip_prefix(pesde::PREFIX) {
+            Some(bare) => format!("{}@{}", bare.replacen('/', "+", 1), self.version),
+            None => format!("{}@{}", self.name.replacen('/', "_", 1), self.version),
+        }
     }
 
     /// The package's own name, without its scope: the name of its top
-    /// instance, as Wally gives it.
+    /// instance, as Wally and pesde give it.
     pub fn short(&self) -> &str {
         self.name.split_once('/').map_or(&self.name, |(_, n)| n)
+    }
+
+    /// Whether it comes from pesde's registry.
+    pub fn is_pesde(&self) -> bool {
+        self.name.starts_with(pesde::PREFIX)
     }
 }
 
@@ -434,7 +455,7 @@ impl Lock {
                 .find(|(a, _)| *a == w.alias)
                 .map(|(_, t)| t);
             match (&w.source, target) {
-                (Source::Wally { name, req }, Some(id)) => {
+                (Source::Registry { name, req }, Some(id)) => {
                     let Some(l) = self.luau_by_id(id) else {
                         return false;
                     };
@@ -471,8 +492,12 @@ pub struct Release {
     pub deps: Vec<(String, String, Req, bool)>,
 }
 
-/// Every version of `scope/name` in Wally's index.
+/// Every version of `scope/name` in Wally's index, or of
+/// `pesde:scope/name` in pesde's.
 fn fetch_index(name: &str) -> Result<Vec<Release>, String> {
+    if name.starts_with(pesde::PREFIX) {
+        return pesde::fetch_index(name);
+    }
     let url = format!("{}/{name}", wally_index());
     let answer = crate::cloud::send_with("GET", &url, &[], &crate::cloud::Body::None, None)?;
     match answer.status {
@@ -778,7 +803,7 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
                     });
                 }
             }
-            Source::Wally { .. } => {}
+            Source::Registry { .. } => {}
         }
     }
     // Luau packages: downloaded when missing, and checked against the lock.
@@ -788,19 +813,30 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
             continue;
         }
         log(&format!("fetching {}", l.id()));
-        let zip = download(&l.name, &l.version)?;
+        let zip = if l.is_pesde() {
+            pesde::download(&l.name, &l.version, "shared")
+                .or_else(|_| pesde::download(&l.name, &l.version, "server"))?
+        } else {
+            download(&l.name, &l.version)?
+        };
         let digest = crate::archive::hex(&crate::archive::blake3(&zip));
         if l.blake3.is_empty() {
             l.blake3 = digest;
         } else if l.blake3 != digest {
             return Err(format!(
-                "{} from Wally is not what rivet.lock says it was (BLAKE3 {digest}, not {}); \
+                "{} from {} is not what rivet.lock says it was (BLAKE3 {digest}, not {}); \
                  if the package really changed, take it out of rivet.lock and build again",
                 l.id(),
+                if l.is_pesde() { "pesde" } else { "Wally" },
                 l.blake3
             ));
         }
-        unpack(&zip, &folder).map_err(|e| format!("{}: {e}", l.id()))?;
+        let unpacked = if l.is_pesde() {
+            pesde::tar_entries(&zip, MAX_UNPACKED).and_then(|e| write_files(&e, &folder))
+        } else {
+            unpack(&zip, &folder)
+        };
+        unpacked.map_err(|e| format!("{}: {e}", l.id()))?;
     }
     lock.rivet
         .retain(|r| wants.iter().any(|w| w.alias == r.alias));
@@ -849,7 +885,7 @@ fn relock(
     let roots: Vec<(String, String, Req)> = wants
         .iter()
         .filter_map(|w| match &w.source {
-            Source::Wally { name, req } => Some((w.alias.clone(), name.clone(), req.clone())),
+            Source::Registry { name, req } => Some((w.alias.clone(), name.clone(), req.clone())),
             _ => None,
         })
         .collect();
@@ -875,7 +911,7 @@ fn relock(
     };
     for w in wants {
         match &w.source {
-            Source::Wally { .. } => {
+            Source::Registry { .. } => {
                 let id = game.iter().find(|(a, _)| *a == w.alias).unwrap().1.clone();
                 lock.game.push((w.alias.clone(), id));
             }
@@ -941,14 +977,19 @@ const MAX_UNPACKED: usize = 256 << 20;
 /// Writes a package's ZIP file out into `folder`, which it replaces.
 pub fn unpack(zip: &[u8], folder: &Path) -> Result<(), String> {
     let entries = crate::archive::zip_entries(zip, true)?;
+    write_files(&entries, folder)
+}
+
+/// Writes a package's files out into `folder`, which they replace. Each
+/// path has been checked: no `..`, nothing absolute.
+fn write_files(entries: &[(String, Vec<u8>)], folder: &Path) -> Result<(), String> {
     let total: usize = entries.iter().map(|(_, b)| b.len()).sum();
     if total > MAX_UNPACKED {
         return Err(format!("it holds more than {} MB", MAX_UNPACKED >> 20));
     }
     let tmp = folder.with_extension("partial");
     let _ = std::fs::remove_dir_all(&tmp);
-    for (name, bytes) in &entries {
-        // zip_entries has checked each path: no `..`, nothing absolute.
+    for (name, bytes) in entries {
         let path = tmp.join(name);
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1072,7 +1113,7 @@ fn fetch_git(
 /// none: its own name, in Rivet's style.
 pub fn default_alias(source: &Source) -> String {
     let base = match source {
-        Source::Wally { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
+        Source::Registry { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
         Source::Path(p) => p
             .trim_end_matches(['/', '\\'])
             .rsplit(['/', '\\'])
@@ -1122,7 +1163,7 @@ pub fn add(
     check_alias(&alias)?;
     // A Wally package named without a version takes its newest release,
     // and any later one in the same line.
-    if let Source::Wally { name, req } = &source
+    if let Source::Registry { name, req } = &source
         && req.to_string() == "*"
     {
         let list = fetch_index(name)?;
@@ -1133,7 +1174,7 @@ pub fn add(
             .max()
             .or_else(|| list.iter().map(|r| &r.version).max())
             .ok_or_else(|| format!("Wally's registry lists no version of {name}"))?;
-        source = Source::Wally {
+        source = Source::Registry {
             name: name.clone(),
             req: Req::caret(newest),
         };
@@ -1375,6 +1416,11 @@ mod tests {
 ///     daemon6109_astar-pathfinding@1.1.8/
 ///       astar-pathfinding/     the package's own instances
 ///       Signal                 a dependency, by the package's name for it
+///     outerfaith+format_number@0.1.0/
+///       format_number/         a pesde package's instances, its code in `src`
+///         src/
+///         roblox_packages/
+///           Signal             its dependency, where pesde puts it
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Layout {
@@ -1388,40 +1434,91 @@ pub struct Layout {
     pub test_files: Vec<(String, String)>,
 }
 
+/// A package's code as an Instance path, `["name"]["src"]`, and as a file
+/// path, `name/src`, from its folder in `_Index`.
+fn lib_paths(l: &LockedLuau, lib: &[String]) -> (String, String) {
+    let mut inst = format!("[\"{}\"]", l.short());
+    let mut file = l.short().to_string();
+    for n in lib {
+        inst.push_str(&format!("[\"{n}\"]"));
+        file.push('/');
+        file.push_str(n);
+    }
+    (inst, file)
+}
+
 /// The `Packages` folders of an installed game.
 pub fn layout(inst: &Installed) -> Result<Layout, String> {
     let lock = &inst.lock;
     if lock.luau.is_empty() {
         return Ok(Layout::default());
     }
+    let mut tops = Vec::new();
+    for l in &lock.luau {
+        let p = tree::package(&inst.luau_dir(l), l.short()).map_err(|e| format!("{}: {e}", l.id()))?;
+        tops.push(p);
+    }
+    let lib_of = |id: &str| -> Result<(&LockedLuau, &[String]), String> {
+        let i = lock
+            .luau
+            .iter()
+            .position(|l| l.id() == id)
+            .ok_or_else(|| format!("rivet.lock names {id}, which it doesn't hold"))?;
+        Ok((&lock.luau[i], tops[i].lib.as_slice()))
+    };
     let mut index_server = Vec::new();
     let mut index_client = Vec::new();
     let mut tests = Vec::new();
-    for l in &lock.luau {
-        let (top, _) =
-            tree::package(&inst.luau_dir(l), l.short()).map_err(|e| format!("{}: {e}", l.id()))?;
+    for (i, l) in lock.luau.iter().enumerate() {
+        let mut top = tops[i].top.clone();
         let at = format!("Packages/{INDEX}/{}", l.folder());
-        top.sync_files(&at, &mut tests);
-        let mut folder = tree::Item::folder(&l.folder(), vec![top]);
+        let mut links = Vec::new();
         for (alias, dep) in &l.deps {
-            let d = lock.luau_by_id(dep).ok_or_else(|| {
-                format!("rivet.lock: {} needs {dep}, which it doesn't hold", l.id())
-            })?;
-            folder.children.push(tree::Item::module(
-                alias,
-                format!(
-                    "-- Written by Rivet: {} as {} names it.\nreturn require(script.Parent.Parent[\"{}\"][\"{}\"])\n",
-                    d.id(),
-                    l.name,
-                    d.folder(),
-                    d.short()
-                ),
-            ));
-            tests.push((
-                format!("{at}/{alias}.luau"),
-                format!("return require(\"../{}/{}\")\n", d.folder(), d.short()),
-            ));
+            let (d, dlib) = lib_of(dep)
+                .map_err(|_| format!("rivet.lock: {} needs {dep}, which it doesn't hold", l.id()))?;
+            let (dinst, dfile) = lib_paths(d, dlib);
+            let note = format!("-- Written by Rivet: {} as {} names it.\n", d.id(), l.name);
+            if l.is_pesde() {
+                // In the package's own `roblox_packages`, as pesde puts it.
+                links.push(tree::Item::module(
+                    alias,
+                    format!(
+                        "{note}return require(script.Parent.Parent.Parent.Parent[\"{}\"]{dinst})\n",
+                        d.folder()
+                    ),
+                ));
+                tests.push((
+                    format!("{at}/{}/{}/{alias}.luau", l.short(), pesde::DEPS_FOLDER),
+                    format!("return require(\"../../../{}/{dfile}\")\n", d.folder()),
+                ));
+            } else {
+                links.push(tree::Item::module(
+                    alias,
+                    format!(
+                        "{note}return require(script.Parent.Parent[\"{}\"]{dinst})\n",
+                        d.folder()
+                    ),
+                ));
+                tests.push((
+                    format!("{at}/{alias}.luau"),
+                    format!("return require(\"../{}/{dfile}\")\n", d.folder()),
+                ));
+            }
         }
+        // The tests' links were written above, as files that require by
+        // path; these require by Instance.
+        top.sync_files(&at, &mut tests);
+        let folder = if l.is_pesde() {
+            if !links.is_empty() {
+                top.children
+                    .push(tree::Item::folder(pesde::DEPS_FOLDER, links));
+            }
+            tree::Item::folder(&l.folder(), vec![top])
+        } else {
+            let mut f = tree::Item::folder(&l.folder(), vec![top]);
+            f.children.extend(links);
+            f
+        };
         if l.realm != "server" {
             index_client.push(folder.clone());
         }
@@ -1430,22 +1527,19 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
     let mut roots_server = Vec::new();
     let mut roots_client = Vec::new();
     for (alias, l) in inst.luau_roots() {
+        let (_, lib) = lib_of(&l.id())?;
+        let (linst, lfile) = lib_paths(l, lib);
         let link = tree::Item::module(
             &alias,
             format!(
-                "-- Written by Rivet: {}, which the game calls `{alias}`.\nreturn require(script.Parent._Index[\"{}\"][\"{}\"])\n",
+                "-- Written by Rivet: {}, which the game calls `{alias}`.\nreturn require(script.Parent._Index[\"{}\"]{linst})\n",
                 l.id(),
                 l.folder(),
-                l.short()
             ),
         );
         tests.push((
             format!("Packages/{alias}.luau"),
-            format!(
-                "return require(\"./{INDEX}/{}/{}\")\n",
-                l.folder(),
-                l.short()
-            ),
+            format!("return require(\"./{INDEX}/{}/{lfile}\")\n", l.folder()),
         ));
         if l.realm != "server" {
             roots_client.push(link.clone());

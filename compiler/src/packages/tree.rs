@@ -2,16 +2,23 @@
 //! are written for Rojo): its `default.project.json`, or with none, the
 //! package's folder itself.
 //!
+//! The files Rojo 7.7.1 makes instances of (its default sync rules,
+//! `src/snapshot_middleware/mod.rs` at `1b7c43d`, read 2026-12-14):
+//!
 //! ```text
 //! name.luau, name.lua           ModuleScript
 //! name.server.luau              Script
 //! name.client.luau              LocalScript
 //! name/ with init.luau          ModuleScript, with the folder's files as children
 //! name/                         Folder
+//! name.json, name.toml          ModuleScript that gives back the file's table
+//! name.txt                      StringValue holding the file's text
+//! name.rbxm, name.rbxmx         the model's one instance, named `name`
 //! ```
 //!
-//! Anything else (models, JSON, text) is left out and named, so `rivet add`
-//! can say so.
+//! What Rojo makes and Rivet doesn't yet (`.csv`, `.yaml`, `.model.json`,
+//! `.plugin.luau`, a project inside the package) is left out and named, so
+//! `rivet add` can say so. Any other file Rojo leaves out too.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +31,10 @@ pub enum Kind {
     /// A Script with the Legacy run context, as Rojo makes `.server.luau`.
     Script,
     Local,
+    /// A StringValue, whose `Value` is the item's `source`.
+    Text,
+    /// The one instance of a model file, in `Item::model`.
+    Model,
 }
 
 impl Kind {
@@ -33,6 +44,8 @@ impl Kind {
             Kind::Module => "ModuleScript",
             Kind::Script => "Script",
             Kind::Local => "LocalScript",
+            Kind::Text => "StringValue",
+            Kind::Model => "Model",
         }
     }
 }
@@ -47,6 +60,19 @@ pub struct Item {
     /// The file it was read from, for reading a package's types.
     pub file: Option<PathBuf>,
     pub children: Vec<Item>,
+    /// A model file's instances, for `Kind::Model`: its one top instance
+    /// goes into the place under the item's name.
+    pub model: Option<Model>,
+}
+
+/// A model file a package ships, as read.
+#[derive(Clone)]
+pub struct Model(pub std::sync::Arc<crate::place::Dom>);
+
+impl std::fmt::Debug for Model {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Model({} instances)", self.0.instances.len())
+    }
 }
 
 impl Item {
@@ -57,6 +83,7 @@ impl Item {
             source: String::new(),
             file: None,
             children,
+            model: None,
         }
     }
 
@@ -67,6 +94,7 @@ impl Item {
             source,
             file: None,
             children: Vec::new(),
+            model: None,
         }
     }
 
@@ -75,7 +103,9 @@ impl Item {
     }
 
     /// The files Studio's Script Sync makes this instance from, under
-    /// `at`: `name.luau`, or `name/init.luau` beside its children.
+    /// `at`: `name.luau`, or `name/init.luau` beside its children. Script
+    /// Sync makes scripts alone, so a StringValue or a model has no file:
+    /// those reach Studio in the place `rivet place` builds.
     pub fn sync_files(&self, at: &str, out: &mut Vec<(String, String)>) {
         let here = if at.is_empty() {
             self.name.clone()
@@ -87,6 +117,7 @@ impl Item {
             Kind::Module => ".luau",
             Kind::Script => ".legacy.luau",
             Kind::Local => ".local.luau",
+            Kind::Text | Kind::Model => return,
         };
         match self.kind {
             Kind::Folder => {
@@ -124,11 +155,51 @@ fn script_file(file: &str) -> Option<(Kind, &str)> {
     None
 }
 
-/// A package's instances, its top one named `name`, and the files left out.
-pub fn package(dir: &Path, name: &str) -> Result<(Item, Vec<String>), String> {
+/// A package as instances.
+pub struct Package {
+    /// Its top instance, named for the package.
+    pub top: Item,
+    /// The files the place leaves out, and why.
+    pub left: Vec<String>,
+    /// The instance its code starts in, by names from the top: none for
+    /// the top itself, as Wally has it; pesde names it in `pesde.toml`.
+    pub lib: Vec<String>,
+}
+
+/// A package's instances, its top one named `name`.
+pub fn package(dir: &Path, name: &str) -> Result<Package, String> {
     let mut left = Vec::new();
     let project = dir.join("default.project.json");
-    let item = if project.is_file() {
+    let pesde = super::pesde::manifest(dir)?;
+    let mut lib = Vec::new();
+    let top = if let Some((start, build)) = pesde {
+        // Only the build files go to Roblox, laid out as Rojo lays them.
+        let only = (!build.is_empty()).then_some(build.as_slice());
+        let top = path(dir, dir, name, &mut left, Some(only.unwrap_or(&[])))?;
+        let parts: Vec<&str> = start
+            .trim_start_matches("./")
+            .split('/')
+            .filter(|p| !p.is_empty() && *p != ".")
+            .collect();
+        for (k, p) in parts.iter().enumerate() {
+            let last = k + 1 == parts.len();
+            match script_file(p) {
+                Some((_, "init")) if last => {}
+                Some((_, n)) if last => lib.push(n.to_string()),
+                _ => lib.push(p.to_string()),
+            }
+        }
+        let mut at = &top;
+        for n in &lib {
+            at = at.child(n).ok_or_else(|| {
+                format!("pesde.toml's `lib` is {start}, which its build files don't hold")
+            })?;
+        }
+        if at.kind != Kind::Module {
+            return Err(format!("pesde.toml's `lib` is {start}, which is not a module"));
+        }
+        top
+    } else if project.is_file() {
         let text = std::fs::read_to_string(&project).map_err(|e| e.to_string())?;
         let json = Json::parse(&text).map_err(|e| format!("default.project.json: {e}"))?;
         let tree = json
@@ -136,15 +207,15 @@ pub fn package(dir: &Path, name: &str) -> Result<(Item, Vec<String>), String> {
             .ok_or("default.project.json has no `tree`")?;
         node(dir, name, tree, &mut left)?
     } else {
-        path(dir, dir, name, &mut left, true)?
+        path(dir, dir, name, &mut left, Some(&[]))?
     };
-    Ok((item, left))
+    Ok(Package { top, left, lib })
 }
 
 /// One node of a Rojo project's tree.
 fn node(dir: &Path, name: &str, j: &Json, left: &mut Vec<String>) -> Result<Item, String> {
     let mut item = match j.get_str("$path") {
-        Some(p) => path(dir, &dir.join(p), name, left, false)?,
+        Some(p) => path(dir, &dir.join(p), name, left, None)?,
         None => {
             let class = j.get_str("$className").unwrap_or("Folder");
             if class != "Folder" {
@@ -163,14 +234,15 @@ fn node(dir: &Path, name: &str, j: &Json, left: &mut Vec<String>) -> Result<Item
     Ok(item)
 }
 
-/// The instance a file or folder makes. `top` leaves out the package's own
-/// files: `wally.toml`, its lockfile and the like.
+/// The instance a file or folder makes. At the package's `top`, its own
+/// files are left out (`wally.toml`, its lockfile and the like), and with a
+/// list of build files, everything but them.
 fn path(
     root: &Path,
     at: &Path,
     name: &str,
     left: &mut Vec<String>,
-    top: bool,
+    top: Option<&[String]>,
 ) -> Result<Item, String> {
     let rel = |p: &Path| {
         p.strip_prefix(root)
@@ -180,17 +252,16 @@ fn path(
     };
     if at.is_file() {
         let file = at.file_name().unwrap().to_string_lossy().into_owned();
-        let Some((kind, _)) = script_file(&file) else {
-            left.push(format!("{}: not a script", rel(at)));
-            return Ok(Item::folder(name, Vec::new()));
+        return match file_item(at, &file, left, &rel(at))? {
+            Some(mut item) => {
+                item.name = name.to_string();
+                Ok(item)
+            }
+            None => {
+                left.push(format!("{}: not a file Rojo makes an instance of", rel(at)));
+                Ok(Item::folder(name, Vec::new()))
+            }
         };
-        return Ok(Item {
-            name: name.to_string(),
-            kind,
-            source: read(at)?,
-            file: Some(at.to_path_buf()),
-            children: Vec::new(),
-        });
     }
     if !at.is_dir() {
         return Err(format!("{} is not in the package", rel(at)));
@@ -206,45 +277,302 @@ fn path(
         if file.starts_with('.') {
             continue;
         }
+        if let Some(only) = top {
+            if PACKAGE_FILES.contains(&file.as_str()) {
+                continue;
+            }
+            let listed = only
+                .iter()
+                .any(|b| b.trim_start_matches("./").trim_end_matches('/') == file);
+            if !only.is_empty() && !listed {
+                continue;
+            }
+        }
         if p.is_dir() {
-            item.children.push(path(root, &p, &file, left, false)?);
+            item.children.push(path(root, &p, &file, left, None)?);
             continue;
         }
-        match script_file(&file) {
-            Some((kind, "init")) => {
-                item.kind = kind;
-                item.source = read(&p)?;
-                item.file = Some(p.clone());
-            }
-            Some((kind, n)) => item.children.push(Item {
-                name: n.to_string(),
-                kind,
-                source: read(&p)?,
-                file: Some(p.clone()),
-                children: Vec::new(),
-            }),
-            None if file.ends_with(".meta.json") => {}
-            None if top
-                && matches!(
-                    file.as_str(),
-                    "wally.toml"
-                        | "wally.lock"
-                        | "default.project.json"
-                        | "LICENSE"
-                        | "LICENSE.md"
-                        | "README.md"
-                        | "aftman.toml"
-                        | "rokit.toml"
-                        | "selene.toml"
-                        | "stylua.toml"
-                        | "pesde.toml"
-                        | "foreman.toml"
-                ) => {}
-            None if file.ends_with(".md") || file.ends_with(".toml") || file == "LICENSE" => {}
-            None => left.push(format!("{}: not a script", rel(&p))),
+        if let Some((kind, "init")) = script_file(&file) {
+            item.kind = kind;
+            item.source = read(&p)?;
+            item.file = Some(p.clone());
+            continue;
+        }
+        if let Some(made) = file_item(&p, &file, left, &rel(&p))? {
+            item.children.push(made);
         }
     }
     Ok(item)
+}
+
+/// A package's own files at its top, which are no part of its code.
+const PACKAGE_FILES: &[&str] = &[
+    "wally.toml",
+    "wally.lock",
+    "pesde.toml",
+    "pesde.lock",
+    "default.project.json",
+    "aftman.toml",
+    "rokit.toml",
+    "selene.toml",
+    "stylua.toml",
+    "foreman.toml",
+];
+
+/// The instance one file makes, by Rojo's rules, named for the file; none
+/// for a file Rojo leaves out. What Rojo makes and Rivet doesn't is named
+/// in `left`.
+fn file_item(
+    p: &Path,
+    file: &str,
+    left: &mut Vec<String>,
+    rel: &str,
+) -> Result<Option<Item>, String> {
+    let item = |name: &str, kind: Kind, source: String| Item {
+        name: name.to_string(),
+        kind,
+        source,
+        file: Some(p.to_path_buf()),
+        children: Vec::new(),
+        model: None,
+    };
+    if let Some(n) = file
+        .strip_suffix(".plugin.luau")
+        .or_else(|| file.strip_suffix(".plugin.lua"))
+    {
+        left.push(format!("{rel}: a plugin script, which a game doesn't run"));
+        let _ = n;
+        return Ok(None);
+    }
+    if let Some((kind, n)) = script_file(file) {
+        return Ok(Some(item(n, kind, read(p)?)));
+    }
+    for (ext, what) in [
+        (".project.json", "a Rojo project inside the package"),
+        (".project.jsonc", "a Rojo project inside the package"),
+        (".model.json", "a model written as JSON"),
+        (".model.jsonc", "a model written as JSON"),
+    ] {
+        if file.ends_with(ext) {
+            left.push(format!("{rel}: {what}, which Rivet doesn't read yet"));
+            return Ok(None);
+        }
+    }
+    if file.ends_with(".meta.json") || file.ends_with(".meta.jsonc") {
+        return Ok(None);
+    }
+    let stem = |ext: &str| file.strip_suffix(ext);
+    if let Some(n) = stem(".json").or_else(|| stem(".jsonc")) {
+        let text = read(p)?;
+        let json = crate::json::Json::parse(&strip_json_comments(&text))
+            .map_err(|e| format!("{rel}: {e}"))?;
+        let mut src = String::from("return ");
+        json_lua(&json, 0, &mut src);
+        src.push('\n');
+        return Ok(Some(item(n, Kind::Module, src)));
+    }
+    if let Some(n) = stem(".toml") {
+        let doc = super::toml::document(&read(p)?).map_err(|e| format!("{rel}: {e}"))?;
+        let mut src = String::from("return ");
+        toml_lua(&doc, 0, &mut src);
+        src.push('\n');
+        return Ok(Some(item(n, Kind::Module, src)));
+    }
+    if let Some(n) = stem(".txt") {
+        return Ok(Some(item(n, Kind::Text, read(p)?)));
+    }
+    if let Some(n) = stem(".rbxm").or_else(|| stem(".rbxmx")) {
+        let bytes = std::fs::read(p).map_err(|e| format!("{rel}: {e}"))?;
+        let dom = if file.ends_with(".rbxmx") {
+            let text = String::from_utf8_lossy(&bytes);
+            let (dom, out) = crate::place::xml::read(&text).map_err(|e| format!("{rel}: {e}"))?;
+            for o in out {
+                left.push(format!("{rel}: {o}, a property Rivet doesn't read yet"));
+            }
+            dom
+        } else {
+            crate::place::Dom::read(&bytes).map_err(|e| format!("{rel}: {e}"))?
+        };
+        // Rojo takes a model of exactly one instance.
+        if dom.roots.len() != 1 {
+            return Err(format!(
+                "{rel}: a model file holds one instance at its top, as Rojo takes it, and this holds {}",
+                dom.roots.len()
+            ));
+        }
+        let mut it = item(n, Kind::Model, String::new());
+        it.model = Some(Model(std::sync::Arc::new(dom)));
+        return Ok(Some(it));
+    }
+    for (ext, what) in [
+        (".csv", "a localization table"),
+        (".yaml", "YAML"),
+        (".yml", "YAML"),
+    ] {
+        if file.ends_with(ext) {
+            left.push(format!("{rel}: {what}, which Rivet doesn't read yet"));
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
+
+/// JSON with `//` and `/* */` comments, as `.jsonc` has, without them.
+fn strip_json_comments(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    let mut in_str = false;
+    let mut start = 0;
+    while i < b.len() {
+        let c = b[i];
+        if in_str {
+            if c == b'\\' {
+                i += 2;
+                continue;
+            }
+            if c == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if c == b'"' {
+            in_str = true;
+        } else if c == b'/' && b.get(i + 1) == Some(&b'/') {
+            out.push_str(&text[start..i]);
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+            start = i;
+            continue;
+        } else if c == b'/' && b.get(i + 1) == Some(&b'*') {
+            out.push_str(&text[start..i]);
+            i += 2;
+            while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') {
+                i += 1;
+            }
+            i += 2;
+            start = i.min(b.len());
+            continue;
+        }
+        i += 1;
+    }
+    out.push_str(&text[start.min(text.len())..]);
+    out
+}
+
+/// A string as a Luau literal.
+fn lua_string(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                out.push_str(&format!("\\{}", c as u32))
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// A table key as Luau writes it: bare when it is a name.
+fn lua_key(k: &str, out: &mut String) {
+    let name = k.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !crate::luau::is_keyword(k);
+    if name {
+        out.push_str(k);
+    } else {
+        out.push('[');
+        lua_string(k, out);
+        out.push(']');
+    }
+}
+
+fn indent(depth: usize, out: &mut String) {
+    for _ in 0..depth {
+        out.push('\t');
+    }
+}
+
+/// A JSON value as the Luau table Rojo makes of it: `null` is `nil`.
+fn json_lua(j: &crate::json::Json, depth: usize, out: &mut String) {
+    use crate::json::Json;
+    match j {
+        Json::Null => out.push_str("nil"),
+        Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Json::Num(n) => out.push_str(n),
+        Json::Str(s) => lua_string(s, out),
+        Json::Arr(items) if items.is_empty() => out.push_str("{}"),
+        Json::Obj(fields) if fields.is_empty() => out.push_str("{}"),
+        Json::Arr(items) => {
+            out.push_str("{\n");
+            for v in items {
+                indent(depth + 1, out);
+                json_lua(v, depth + 1, out);
+                out.push_str(",\n");
+            }
+            indent(depth, out);
+            out.push('}');
+        }
+        Json::Obj(fields) => {
+            out.push_str("{\n");
+            for (k, v) in fields {
+                indent(depth + 1, out);
+                lua_key(k, out);
+                out.push_str(" = ");
+                json_lua(v, depth + 1, out);
+                out.push_str(",\n");
+            }
+            indent(depth, out);
+            out.push('}');
+        }
+    }
+}
+
+/// A TOML value as the Luau table Rojo makes of it: a date is its text.
+fn toml_lua(d: &super::toml::Doc, depth: usize, out: &mut String) {
+    use super::toml::Doc;
+    match d {
+        Doc::Str(s) | Doc::Date(s) => lua_string(s, out),
+        Doc::Int(n) => out.push_str(&n.to_string()),
+        Doc::Float(f) if f.is_nan() => out.push_str("0 / 0"),
+        Doc::Float(f) if f.is_infinite() => {
+            out.push_str(if *f > 0.0 { "math.huge" } else { "-math.huge" })
+        }
+        Doc::Float(f) => out.push_str(&crate::luau::number(*f)),
+        Doc::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Doc::Arr(items) if items.is_empty() => out.push_str("{}"),
+        Doc::Table(fields) if fields.is_empty() => out.push_str("{}"),
+        Doc::Arr(items) => {
+            out.push_str("{\n");
+            for v in items {
+                indent(depth + 1, out);
+                toml_lua(v, depth + 1, out);
+                out.push_str(",\n");
+            }
+            indent(depth, out);
+            out.push('}');
+        }
+        Doc::Table(fields) => {
+            out.push_str("{\n");
+            for (k, v) in fields {
+                indent(depth + 1, out);
+                lua_key(k, out);
+                out.push_str(" = ");
+                toml_lua(v, depth + 1, out);
+                out.push_str(",\n");
+            }
+            indent(depth, out);
+            out.push('}');
+        }
+    }
 }
 
 fn read(p: &Path) -> Result<String, String> {

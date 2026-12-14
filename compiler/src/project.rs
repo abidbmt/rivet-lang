@@ -572,9 +572,18 @@ fn folder(
 /// A package's instance and everything in it.
 fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
     use crate::packages::tree::Kind;
+    if let (Kind::Model, Some(model)) = (it.kind, &it.model) {
+        // The model's one instance, named for its file, as Rojo names it.
+        let at = dom.graft(&model.0, model.0.roots[0], Some(parent));
+        dom.instances[at].set("Name", Value::String(it.name.as_bytes().to_vec()));
+        return;
+    }
     let mut inst = Instance::new(it.kind.class(), &it.name);
     match it.kind {
-        Kind::Folder => {}
+        Kind::Folder | Kind::Model => {}
+        Kind::Text => {
+            inst.set("Value", Value::String(it.source.as_bytes().to_vec()));
+        }
         Kind::Script => {
             inst.set("RunContext", Value::Enum(0));
             inst.set("Source", Value::String(it.source.as_bytes().to_vec()));

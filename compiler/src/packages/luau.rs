@@ -35,13 +35,30 @@ pub struct Read {
 
 /// Reads the package in `dir` for the name `alias`.
 pub fn read_package(dir: &Path, alias: &str) -> Result<Read, String> {
-    let (root, _) = tree::package(dir, alias)?;
-    Ok(read_tree(&root, alias))
+    let tree::Package { top, left, lib } = tree::package(dir, alias)?;
+    let mut read = read_tree_at(&top, &lib, alias);
+    // Files the place leaves out, by name.
+    for l in left {
+        let (what, why) = l.split_once(": ").unwrap_or((&l, "left out"));
+        read.left_out.push((what.to_string(), why.to_string()));
+    }
+    Ok(read)
 }
 
 /// Reads a package from its instances.
 pub fn read_tree(root: &Item, alias: &str) -> Read {
+    read_tree_at(root, &[], alias)
+}
+
+/// Reads a package from its instances, its code starting in the instance
+/// `lib` names from the top.
+pub fn read_tree_at(root: &Item, start_at: &[String], alias: &str) -> Read {
+    let mut start = root;
+    for n in start_at {
+        start = start.child(n).unwrap_or(start);
+    }
     let mut r = Reader {
+        root,
         alias: alias.to_string(),
         modules: Vec::new(),
         paths: Vec::new(),
@@ -54,14 +71,14 @@ pub fn read_tree(root: &Item, alias: &str) -> Read {
         name: alias.to_string(),
         ..Library::default()
     };
-    if !matches!(root.kind, Kind::Module) {
+    if !matches!(start.kind, Kind::Module) {
         r.left_out.push((
             alias.to_string(),
             "the package's top is not a ModuleScript".into(),
         ));
         return r.finish(lib);
     }
-    let top = r.module(root, vec![]);
+    let top = r.module(start, start_at.to_vec());
     let export = r.modules[top].export.clone();
     let mut v = r.value_of(top, &export, 0);
     if let V::Module(t) = v {
@@ -581,6 +598,8 @@ impl Default for V {
 }
 
 struct Reader<'a> {
+    /// The package's top instance, which requires are walked from.
+    root: &'a Item,
     alias: String,
     modules: Vec<Module>,
     /// Each module's instance, by its path of names from the package's top.
@@ -1044,7 +1063,7 @@ impl<'a> Reader<'a> {
         if depth > 32 {
             return V::Unknown("a value that names itself".into());
         }
-        let root = self.paths[0].1;
+        let root = self.root;
         match v {
             V::Require(m, steps) => {
                 let from = if *m == usize::MAX { module } else { *m };

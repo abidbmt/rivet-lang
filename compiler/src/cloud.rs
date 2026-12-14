@@ -92,6 +92,23 @@ pub fn send_with(
     body: &Body,
     to: Option<&Path>,
 ) -> Result<Answer, String> {
+    send_opts(method, url, headers, body, to, false)
+}
+
+/// A GET whose answer may send it on to another address, as pesde's
+/// registry sends a package's files from its storage, downloaded to `to`.
+pub fn get_following(url: &str, to: &Path) -> Result<Answer, String> {
+    send_opts("GET", url, &[], &Body::None, Some(to), true)
+}
+
+fn send_opts(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &Body,
+    to: Option<&Path>,
+    follow: bool,
+) -> Result<Answer, String> {
     // The config goes to curl's standard input: the key, and the headers.
     let mut config = String::new();
     for (name, value) in headers {
@@ -120,6 +137,9 @@ pub fn send_with(
     if to.is_some() {
         // Roblox's downloads come gzipped, and say so.
         cmd.arg("--compressed");
+    }
+    if follow {
+        cmd.args(["-L", "--max-redirs", "5"]);
     }
     match body {
         Body::None => {}
