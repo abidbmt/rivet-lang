@@ -1,0 +1,26 @@
+-- Luau reads these words as keywords in some places only, so they stay plain names in the Luau Rivet writes.
+struct Shape {
+    class: int
+    export: int
+}
+
+fn import(const: int, goto: int) -> int {
+    const * 10 + goto
+}
+
+var class = 1
+var export = 2
+var catch = 3
+var typeof = 4
+var extends = 5
+var public = 6
+var private = 7
+var open = 8
+var declare = 9
+var extern = 10
+var override = 11
+class += catch
+export += typeof
+let shape = Shape(class: class, export: export)
+print(import(shape.class, shape.export))
+print(extends + public + private + open + declare + extern + override)
