@@ -12,6 +12,7 @@ python3 research/bench/table.py cleanup  # the saved run as tables
 sh research/bench/saving.sh > research/bench/saving.out   # saving: requests in one session, off Roblox only
 sh research/bench/react-tree.sh          # screens: React's packages laid out as a game holds them (once)
 ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: one task on Roblox per library
+ROBLOX=1 sh research/bench/packing.sh > research/bench/packing.out   # packing: one task on Roblox per library
 sh research/bench/fetch-tools.sh         # tooling: Rojo, Argon, Fuse, the formatters and the rest, into /tmp/rc/tools
 python3 research/bench/tools.py all > research/bench/tools.out    # tooling: place builds and formatting, no network
 python3 research/bench/runtimes.py > research/bench/runtimes.out  # runtimes: start and Luau's benchmark programs
@@ -38,6 +39,7 @@ sh research/bench/generics.sh > research/bench/generics.out       # type-level l
 | `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
 | `screens.sh` | runs `screens.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library |
 | `screens.rivet` | the same three jobs in Rivet; `screens.sh` compiles it at -O1 and mounts it as `Rivet` |
+| `packing.sh` | runs `packing.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library, since together they are past the 1 MB Roblox takes |
 | `tools.py` | times the command-line tools of pains 35, 30 and 33 on the same files and checks what each made: places read back by `tools-dump.luau` (Lune), formatted files compiled again; `tools-corpus.py` picks the files it formats |
 | `fetch-tools.sh` | each tool's own release at a pinned version, or a build of its clone where the release does not run here |
 | `runtimes.py` | the runtimes of pain 31 on 11 programs from Luau's own benchmark suite, each with a shim in place of its `bench_support` |

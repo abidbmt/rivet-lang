@@ -10,4 +10,5 @@ A language made for Roblox games that compiles to Luau. Private, and nothing in 
 - [decisions.md](decisions.md): every choice, with the code before and after.
 - [syntax-map/](syntax-map/README.md): the three syntax families written over the same game code, and why braces were picked.
 - [compiler/](compiler/README.md): the compiler, and how its stages are laid out.
+- [editors/vscode/](editors/vscode/README.md): the VS Code extension, on Rivet's own language server.
 - [examples/coin-field/](examples/coin-field/README.md): game 1, Coin field.

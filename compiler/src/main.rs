@@ -38,6 +38,7 @@ usage:
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
+  rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
@@ -74,6 +75,7 @@ fn main() -> ExitCode {
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
+        ["lsp"] => rivet::editor::server::run(),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),

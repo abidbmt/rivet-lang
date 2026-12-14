@@ -1,0 +1,49 @@
+use rules.{Side, side_name, other, ORB_REACH}
+use fighter.{Fighter, reward}
+use rocks.{Rock, strike}
+
+-- What every screen shows about the round.
+pub struct RoundView {
+    stage: string = "waiting"
+    seconds: int = 0
+    red: int = 0
+    blue: int = 0
+    winner: Side? = nil
+}
+
+var seconds = 0
+var view = RoundView()
+
+fn same(a: RoundView, b: RoundView) -> bool {
+    a.stage == b.stage and a.seconds == b.seconds and a.red == b.red and a.blue == b.blue
+}
+
+fn coins_of(player: Player) -> int {
+    let fighter = Fighter.of(player) ?? return 0
+    fighter.coins
+}
+
+fn finish() {
+    for player in Players.GetPlayers() {
+        reward(player)
+        print("{player.Name} has {coins_of(player)} coins, on {side_name(other(.Red))}")
+    }
+    for rock in Rock {
+        strike(rock)
+    }
+}
+
+pub fn run_round() {
+    seconds = 90
+    var left = seconds * 1.0
+    let fight = Folder(Name: "Fight", Parent: workspace)
+    while seconds > 0 {
+        let dt = await task.wait(0.1)
+        left -= dt
+        seconds = math.floor(math.max(0, left) + 0.99)
+    }
+    fight.Destroy()
+    if not same(view, RoundView()) and ORB_REACH > 0 {
+        finish()
+    }
+}

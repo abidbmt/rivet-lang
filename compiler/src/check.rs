@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
+use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
 use crate::source::{Part, Span};
 use crate::syntax::tree::{
@@ -24,6 +25,22 @@ use crate::types::{BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNI
 /// order they run, as `parts` lays them out. Each file is a module, with names
 /// of its own; `use shop.{price}` brings in what another file marks `pub`.
 pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
+    let (program, diags, _) = check_names(tree, parts, None);
+    if diags.is_empty() {
+        Ok(program)
+    } else {
+        Err(diags)
+    }
+}
+
+/// `check` for the editor: the program as far as it checked, every error,
+/// and what each name means (`names.rs`). With `at`, also the names in
+/// scope at that byte, for completion.
+pub fn check_names(
+    tree: &Tree,
+    parts: &[Part],
+    at: Option<u32>,
+) -> (Program, Vec<Diagnostic>, Names) {
     let modules = parts.len().max(1);
     let mut c = Checker {
         tree,
@@ -48,6 +65,10 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
         in_test: false,
         pinned: HashMap::new(),
         type_params: HashMap::new(),
+        names: Names {
+            at,
+            ..Names::default()
+        },
     };
     c.declared_names();
     c.declare_top();
@@ -75,12 +96,8 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
             }
         }
     }
-    if c.diags.is_empty() {
-        Ok(c.p)
-    } else {
-        c.diags.sort_by_key(|d| d.span.start);
-        Err(c.diags)
-    }
+    c.diags.sort_by_key(|d| d.span.start);
+    (c.p, c.diags, c.names)
 }
 
 /// What a block's last line is for.
@@ -198,6 +215,8 @@ struct Checker<'a> {
     pinned: HashMap<ExprId, TExprId>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
+    /// What each name means, for the editor.
+    names: Names,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -264,6 +283,15 @@ fn expr_name(e: &ExprKind) -> &'static str {
         ExprKind::OptField(..) => "`?.`",
         ExprKind::Unwrap(_) => "`!`",
         _ => "this form",
+    }
+}
+
+fn sym_of(b: Binding) -> Sym {
+    match b {
+        Binding::Local(l) => Sym::Local(l),
+        Binding::Fn(f) => Sym::Fn(f),
+        Binding::Struct(s) => Sym::Struct(s),
+        Binding::Enum(e) => Sym::Enum(e),
     }
 }
 
@@ -507,6 +535,9 @@ impl<'a> Checker<'a> {
                 },
                 Stage::Values => self.scope_of(from).get(&n.text).map(|&l| Binding::Local(l)),
             };
+            if let Some(b) = found {
+                self.names.uses.push((n.span, sym_of(b)));
+            }
             let public = self.declared[from].get(&n.text).map(|d| d.1);
             if stage == Stage::Values {
                 let file = self.file_name(from);
@@ -661,6 +692,30 @@ impl<'a> Checker<'a> {
         self.top.get(name).copied()
     }
 
+    /// Notes what a name read in the code means, for the editor.
+    fn saw(&mut self, id: ExprId) {
+        let e = self.tree.expr(id);
+        let ExprKind::Name(name) = &e.kind else {
+            return;
+        };
+        if let Some(b) = self.lookup(name) {
+            self.names.uses.push((e.span, sym_of(b)));
+        }
+        if self.names.asks(e.span) {
+            let mut seen = Vec::new();
+            for scope in self.scopes.iter().rev() {
+                seen.extend(scope.iter().map(|(n, &l)| (n.clone(), Sym::Local(l))));
+            }
+            seen.extend(self.top.iter().map(|(n, &b)| (n.clone(), sym_of(b))));
+            self.names.scope = Some((Wanted::Value, seen));
+        }
+    }
+
+    /// Notes what a name after a `.` belongs to, for the editor.
+    fn member(&mut self, span: Span, r: Recv) {
+        self.names.members.push((span, r));
+    }
+
     fn new_local(&mut self, name: &str, ty: TypeId, mutable: bool, span: Span) -> LocalId {
         let id = self.p.locals.len() as LocalId;
         self.p.locals.push(Local {
@@ -810,6 +865,27 @@ impl<'a> Checker<'a> {
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
         let api = api();
+        if let [name] = names {
+            if let Some(&t) = self.type_params.get(*name) {
+                self.names.uses.push((span, Sym::TypeParam(t)));
+            } else if let Some(&b @ (Binding::Struct(_) | Binding::Enum(_))) = self.top.get(*name) {
+                self.names.uses.push((span, sym_of(b)));
+            }
+            if self.names.asks(span) {
+                let mut seen: Vec<(String, Sym)> = self
+                    .type_params
+                    .iter()
+                    .map(|(n, &t)| (n.clone(), Sym::TypeParam(t)))
+                    .collect();
+                seen.extend(
+                    self.top
+                        .iter()
+                        .filter(|(_, b)| matches!(b, Binding::Struct(_) | Binding::Enum(_)))
+                        .map(|(n, &b)| (n.clone(), sym_of(b))),
+                );
+                self.names.scope = Some((Wanted::Type, seen));
+            }
+        }
         match names {
             ["int"] => INT,
             ["number"] => NUMBER,
@@ -921,6 +997,7 @@ impl<'a> Checker<'a> {
                     }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
+                    self.names.defs.push((name.span, Sym::Struct(sid)));
                     structs.push((sid, members, name.span, m));
                 }
                 DeclKind::Enum {
@@ -942,6 +1019,7 @@ impl<'a> Checker<'a> {
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
+                    self.names.defs.push((name.span, Sym::Enum(eid)));
                     enums.push((eid, members, m));
                 }
                 _ => {}
@@ -957,8 +1035,13 @@ impl<'a> Checker<'a> {
                         if cases.iter().any(|c| c.name == name.text) {
                             self.error(name.span, format!("`{}` is already a case", name.text));
                         }
+                        let ci = cases.len() as u32;
+                        self.names.defs.push((name.span, Sym::Case(eid, ci)));
                         let mut fs: Vec<(String, TypeId)> = Vec::new();
                         for f in fields.iter().flatten() {
+                            if let Some(n) = &f.name {
+                                self.member(n.span, Recv::CaseValue(eid, ci));
+                            }
                             let t = self.ty(f.ty);
                             let n = f.name.as_ref().map_or(String::new(), |n| n.text.clone());
                             if !n.is_empty() && fs.iter().any(|(m, _)| *m == n) {
@@ -992,6 +1075,8 @@ impl<'a> Checker<'a> {
                         default,
                     } => {
                         let t = self.ty(*ty);
+                        let fi = fields.len() as u32;
+                        self.names.defs.push((name.span, Sym::Field(sid, fi)));
                         if fields
                             .iter()
                             .any(|(n, _, _): &(String, _, _)| *n == name.text)
@@ -1370,6 +1455,7 @@ impl<'a> Checker<'a> {
                 self.error(g.name.span, msg);
             }
             let t = self.p.types.param(&g.name.text);
+            self.names.defs.push((g.name.span, Sym::TypeParam(t)));
             self.type_params.insert(g.name.text.clone(), t);
             generics.push(t);
         }
@@ -2283,6 +2369,7 @@ impl<'a> Checker<'a> {
     }
 
     fn assign(&mut self, op: AssignOp, target: ExprId, value: ExprId, span: Span, out: &mut Block) {
+        self.saw(target);
         let t = self.tree.expr(target);
         let tspan = t.span;
         let (place, ty) = match &t.kind {
@@ -2308,6 +2395,7 @@ impl<'a> Checker<'a> {
             ExprKind::Field(obj, field) => {
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
+                self.member(field.span, Recv::Ty(oty));
                 let mut found = self.p.types.get(oty).clone();
                 if let Ty::Tag(sid) = found {
                     let def = &self.p.structs[sid as usize];
@@ -3006,6 +3094,7 @@ impl<'a> Checker<'a> {
         span: Span,
         out: &mut Block,
     ) {
+        self.saw(iter);
         let it = self.tree.expr(iter);
         let ExprKind::Binary(tree::BinOp::Range, from, to) = &it.kind else {
             let list = match &it.kind {
@@ -3084,6 +3173,7 @@ impl<'a> Checker<'a> {
             let x = self.p.expr(t).clone();
             return self.p.add(x.kind, x.ty, x.span);
         }
+        self.saw(id);
         let e = self.tree.expr(id);
         let span = e.span;
         match &e.kind {
@@ -3465,6 +3555,7 @@ impl<'a> Checker<'a> {
         args: Option<&[Arg]>,
         span: Span,
     ) -> TExprId {
+        self.member(name.span, Recv::OwnEnum(e));
         let def = self.p.enums[e as usize].clone();
         let Some(ci) = def.cases.iter().position(|c| c.name == name.text) else {
             let near = Self::nearest(&name.text, def.cases.iter().map(|c| c.name.as_str()));
@@ -3534,6 +3625,9 @@ impl<'a> Checker<'a> {
         }
         let mut values = Vec::new();
         for (i, a) in args.iter().enumerate() {
+            if let Some(n) = &a.name {
+                self.member(n.span, Recv::CaseValue(e, ci as u32));
+            }
             let want = case.fields.get(i).map_or(ERROR, |(_, t)| *t);
             if let (Some(n), Some((field, _))) = (&a.name, case.fields.get(i))
                 && n.text != *field
@@ -3556,6 +3650,7 @@ impl<'a> Checker<'a> {
     }
 
     fn enum_item(&mut self, e: usize, item: &tree::Name, ty: TypeId, span: Span) -> TExprId {
+        self.member(item.span, Recv::RobloxEnum(e));
         let en = &api().enums[e];
         if !en.items.iter().any(|(n, _)| *n == item.text) {
             let near = Self::nearest(&item.text, en.items.iter().map(|(n, _)| n.as_str()));
@@ -3620,6 +3715,9 @@ impl<'a> Checker<'a> {
                 let o = self.expr_to(first, base);
                 let mut values: Vec<(u32, TExprId)> = Vec::new();
                 for a in &args[1..] {
+                    if let Some(name) = &a.name {
+                        self.member(name.span, Recv::Ty(me));
+                    }
                     let Some(name) = &a.name else {
                         self.error(
                             self.tree.expr(a.value).span,
@@ -3698,7 +3796,11 @@ impl<'a> Checker<'a> {
 
     fn field(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> TExprId {
         let api = api();
+        self.saw(obj);
         if let ExprKind::Name(n) = &self.tree.expr(obj).kind {
+            if let Some(Binding::Struct(sid)) = self.lookup(n) {
+                self.member(field.span, Recv::Struct(sid));
+            }
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
@@ -3740,7 +3842,19 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
-        match self.space(obj) {
+        let space = self.space(obj);
+        match space {
+            Some(Space::Library(l)) => self.member(field.span, Recv::Library(l)),
+            Some(Space::DataType(d)) => self.member(field.span, Recv::DataType(d)),
+            Some(Space::Enums) => self.member(field.span, Recv::Enums),
+            Some(Space::Enum(_)) => {
+                if let ExprKind::Field(_, name) = &self.tree.expr(obj).kind {
+                    self.member(name.span, Recv::Enums);
+                }
+            }
+            _ => {}
+        }
+        match space {
             Some(Space::Library(l)) => {
                 let lib = &api.libraries[l];
                 if let Some(t) = lib.consts.get(&field.text) {
@@ -3824,6 +3938,7 @@ impl<'a> Checker<'a> {
         }
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
+        self.member(field.span, Recv::Ty(oty));
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -4287,6 +4402,7 @@ impl<'a> Checker<'a> {
 
     fn call(&mut self, callee: ExprId, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
         let api = api();
+        self.saw(callee);
         let c = self.tree.expr(callee);
         if let ExprKind::Case(name) = &c.kind {
             let want = hint.map(|t| self.p.types.strip_optional(t));
@@ -4317,6 +4433,12 @@ impl<'a> Checker<'a> {
         if let ExprKind::Field(obj, method) = &c.kind
             && let ExprKind::Name(n) = &self.tree.expr(*obj).kind
         {
+            self.saw(*obj);
+            match self.lookup(n) {
+                Some(Binding::Struct(sid)) => self.member(method.span, Recv::Struct(sid)),
+                Some(Binding::Fn(f)) => self.member(method.span, Recv::Remote(f)),
+                _ => {}
+            }
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
@@ -4401,7 +4523,13 @@ impl<'a> Checker<'a> {
                 return self.opt_field(*obj, method, Some(args), span);
             }
             ExprKind::Field(obj, method) => {
-                match self.space(*obj) {
+                let space = self.space(*obj);
+                match space {
+                    Some(Space::Library(l)) => self.member(method.span, Recv::Library(l)),
+                    Some(Space::DataType(d)) => self.member(method.span, Recv::DataType(d)),
+                    _ => {}
+                }
+                match space {
                     Some(Space::Library(l)) => {
                         let lib = &api.libraries[l];
                         let forms: Vec<&Sig> = lib
@@ -4853,6 +4981,7 @@ impl<'a> Checker<'a> {
         let api = api();
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
+        self.member(name.span, Recv::Ty(oty));
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -5001,7 +5130,11 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let mut props: Vec<(String, TExprId)> = Vec::new();
+        let me = self.p.types.add(Ty::Class(class as u32));
         for a in args {
+            if let Some(name) = &a.name {
+                self.member(name.span, Recv::Ty(me));
+            }
             let Some(name) = &a.name else {
                 let s = self.tree.expr(a.value).span;
                 self.error(
@@ -5043,7 +5176,11 @@ impl<'a> Checker<'a> {
     fn new_struct(&mut self, s: StructId, args: &[Arg], span: Span) -> TExprId {
         let def = self.p.structs[s as usize].clone();
         let mut given: Vec<(String, TExprId)> = Vec::new();
+        let me = self.p.types.add(Ty::Struct(s));
         for a in args {
+            if let Some(name) = &a.name {
+                self.member(name.span, Recv::Ty(me));
+            }
             let Some(name) = &a.name else {
                 let at = self.tree.expr(a.value).span;
                 self.error(at, format!("name the field: `{}(field: value)`", def.name));
@@ -5429,6 +5566,9 @@ impl<'a> Checker<'a> {
                     return Pattern::Any;
                 };
                 let def_name = self.p.enums[e as usize].name.clone();
+                if path.len() == 2 && path[0].text == def_name {
+                    self.names.uses.push((path[0].span, Sym::Enum(e)));
+                }
                 if path.len() == 2 && path[0].text != def_name {
                     let msg = format!("the value is {def_name}, not {}", path[0].text);
                     self.error(path[0].span, msg);
@@ -5575,6 +5715,7 @@ impl<'a> Checker<'a> {
     }
 
     fn case_index(&mut self, e: EnumId, name: &str, span: Span) -> Option<u32> {
+        self.member(span, Recv::OwnEnum(e));
         let def = &self.p.enums[e as usize];
         match def.cases.iter().position(|c| c.name == name) {
             Some(i) => Some(i as u32),
