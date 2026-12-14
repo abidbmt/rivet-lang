@@ -1,0 +1,15 @@
+remote-player.rivet:6:5: error: `tell` runs on one player's client: name the player first
+  6 |     tell(speed, 3)
+    |     ^^^^^^^^^^^^^^
+   help: `tell(player, speed, 3)`, or `tell.all(speed, 3)` for every player
+remote-player.rivet:6:10: error: expected string, and this is int
+  6 |     tell(speed, 3)
+    |          ^^^^^
+remote-player.rivet:7:5: error: `tell` runs on one player's client: name the player first
+  7 |     tell("Off you go", 3)
+    |     ^^^^^^^^^^^^^^^^^^^^^
+   help: `tell(player, "Off you go", 3)`, or `tell.all("Off you go", 3)` for every player
+remote-player.rivet:10:12: error: a client calls `launch` without the player: Roblox tells the server who called
+  10 |     launch(Players.LocalPlayer, 5)
+     |            ^^^^^^^^^^^^^^^^^^^
+    help: `launch(5)`

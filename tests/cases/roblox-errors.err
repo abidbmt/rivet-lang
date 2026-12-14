@@ -15,10 +15,10 @@ roblox-errors.rivet:4:6: error: `ClassName` can be read but not set
 roblox-errors.rivet:5:9: error: `Players` is a service: use it by its name, without `(...)`
   5 | let p = Players()
     |         ^^^^^^^^^
-roblox-errors.rivet:7:11: error: this may be nil (Instance?), so it has no `Name` yet
+roblox-errors.rivet:7:11: error: `hit.Parent` may be nil (Instance?), so it has no `Name`
   7 |     print(hit.Parent.Name)
     |           ^^^^^^^^^^
-   help: handle the nil first: `let x = value ?? return`
+   help: handle the nil first: `let parent = hit.Parent ?? return`
 roblox-errors.rivet:8:49: error: expected Model, and this is Instance?
   8 |     let player = Players.GetPlayerFromCharacter(hit.Parent) ?? return
     |                                                 ^^^^^^^^^^
