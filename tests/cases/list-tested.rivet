@@ -1,0 +1,35 @@
+let xs: [number] = []
+let ys: [number] = []
+let names: [string] = []
+for i in 1..5 {
+    xs.push(i * 10)
+    ys.push(i * 100)
+    names.push("n{i}")
+}
+
+-- One test for the place of the three, which grow together.
+fn sum_at(i: int) -> number {
+    let x = xs[i]
+    let y = ys[i]
+    names[i] = names[i] + "!"
+    x + y
+}
+
+print(sum_at(2))
+print(names[2])
+
+-- A list that gets shorter is tested each time: the second read stops.
+let short: [int] = [1, 2, 3]
+fn twice(i: int) -> int {
+    let a = short[i]
+    short.retain(|v| v < 2)
+    a + short[i]
+}
+
+-- A changing index is tested each time.
+var j = 1
+let a = xs[j]
+j = 9
+print(a)
+print(twice(1))
+print(twice(2))

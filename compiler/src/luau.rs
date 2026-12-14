@@ -453,6 +453,9 @@ fn write_with(
         functions: Vec::new(),
         native: native_fns(program),
         ent: Vec::new(),
+        whole_fns: whole_fns(program, file),
+        steady: crate::lists::steady(program),
+        tested: vec![HashSet::new()],
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -1145,7 +1148,7 @@ fn whole_call(p: &Program, e: TExprId) -> bool {
 /// calls it reaches through `+ - * // %` and `-`, and the sums between. An
 /// infinity or NaN in any of them leaves the result one too, so the whole sum
 /// is tested once instead of each call: a test per call costs the hot loops.
-fn whole_chain(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+fn whole_chain(p: &Program, fns: &HashMap<FnId, WholeFn>, e: TExprId, out: &mut Vec<TExprId>) {
     let x = p.expr(e);
     if x.ty != crate::types::INT {
         return;
@@ -1157,22 +1160,303 @@ fn whole_chain(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
             b,
         ) => {
             let before = out.len();
-            whole_chain(p, *a, out);
-            whole_chain(p, *b, out);
+            whole_chain(p, fns, *a, out);
+            whole_chain(p, fns, *b, out);
             if out.len() > before {
                 out.push(e);
             }
         }
         TExprKind::Neg(a) => {
             let before = out.len();
-            whole_chain(p, *a, out);
+            whole_chain(p, fns, *a, out);
             if out.len() > before {
                 out.push(e);
             }
         }
         TExprKind::Static(..) if whole_call(p, e) => out.push(e),
+        TExprKind::Call(..) if whole_fn_call(p, fns, e).is_some() => out.push(e),
         _ => {}
     }
+}
+
+/// A function whose every int it gives back is a sum over `math.floor`,
+/// `ceil` or `round` calls on one line, and that is only ever called by
+/// name. It gives the sum back untested, and each call is one more part of
+/// the caller's sum, tested there once: `cell(p.X) * SIDE + cell(p.Z)` is one
+/// test, not one in each call. The stop names the line of the calls in the
+/// function, as when the test was there.
+#[derive(Clone)]
+struct WholeFn {
+    line: u32,
+    paths: Vec<String>,
+    /// The sums it gives back, with their parts: written untested.
+    sums: Vec<TExprId>,
+}
+
+/// The function a call names, when it is a [`WholeFn`].
+fn whole_fn_call(p: &Program, fns: &HashMap<FnId, WholeFn>, e: TExprId) -> Option<FnId> {
+    if let TExprKind::Call(c, _) = &p.expr(e).kind
+        && let TExprKind::Fn(g) = p.expr(*c).kind
+        && fns.contains_key(&g)
+    {
+        Some(g)
+    } else {
+        None
+    }
+}
+
+/// The values a function's body gives back: its last value, through the
+/// branches of an `if` or `match` there, and every `return`'s, not counting
+/// those of functions inside it.
+fn returned(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
+    fn last(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+        match &p.expr(e).kind {
+            TExprKind::If { then, els, .. } => {
+                for b in std::iter::once(then).chain(els) {
+                    if let Some(t) = b.tail {
+                        last(p, t, out);
+                    }
+                }
+            }
+            TExprKind::Match { arms, .. } => {
+                for a in arms {
+                    if let Some(t) = a.body.tail {
+                        last(p, t, out);
+                    }
+                }
+            }
+            _ => out.push(e),
+        }
+    }
+    fn expr(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+        match &p.expr(e).kind {
+            TExprKind::Closure { .. } => return,
+            TExprKind::Return(Some(v)) => out.push(*v),
+            _ => {}
+        }
+        for c in p.children(e) {
+            expr(p, c, out);
+        }
+        for b in p.inner_blocks(e) {
+            block(p, b, out);
+        }
+    }
+    fn block(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
+        for st in &b.stmts {
+            match st {
+                TStmt::Fn { .. }
+                | TStmt::On { .. }
+                | TStmt::After { .. }
+                | TStmt::Spawn { .. }
+                | TStmt::Client { .. } => continue,
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. } => block(p, body, out),
+                _ => {}
+            }
+            for e in crate::effects::stmt_roots(st) {
+                expr(p, e, out);
+            }
+        }
+        if let Some(t) = b.tail {
+            expr(p, t, out);
+        }
+    }
+    block(p, b, out);
+    if let Some(t) = b.tail {
+        last(p, t, out);
+    }
+}
+
+/// Of the candidates, those whose parts all sit on one line, through the
+/// calls of each other; with that line. One with parts on two lines, or
+/// none, leaves, and the rest are looked at again without it.
+fn settle(
+    p: &Program,
+    file: &SourceFile,
+    rets: &HashMap<FnId, Vec<TExprId>>,
+    candidates: &HashSet<FnId>,
+) -> HashMap<FnId, WholeFn> {
+    let blank = WholeFn {
+        line: 0,
+        paths: Vec::new(),
+        sums: Vec::new(),
+    };
+    let mut fns: HashMap<FnId, WholeFn> = candidates.iter().map(|&g| (g, blank.clone())).collect();
+    loop {
+        let mut lines: HashMap<FnId, Option<u32>> = fns.keys().map(|&g| (g, None)).collect();
+        let mut out: HashSet<FnId> = HashSet::new();
+        loop {
+            let mut changed = false;
+            for &g in fns.keys() {
+                if out.contains(&g) {
+                    continue;
+                }
+                let mut seen: HashSet<u32> = HashSet::new();
+                for &v in &rets[&g] {
+                    let mut chain = Vec::new();
+                    whole_chain(p, &fns, v, &mut chain);
+                    for &c in &chain {
+                        match &p.expr(c).kind {
+                            TExprKind::Static(..) => {
+                                seen.insert(file.text_line(p.expr(c).span.start));
+                            }
+                            TExprKind::Call(..) => {
+                                let h = whole_fn_call(p, &fns, c).unwrap();
+                                if let Some(l) = lines[&h] {
+                                    seen.insert(l);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                if seen.len() > 1 {
+                    out.insert(g);
+                    changed = true;
+                } else if let Some(&l) = seen.iter().next()
+                    && lines[&g] != Some(l)
+                {
+                    lines.insert(g, Some(l));
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let before = fns.len();
+        fns.retain(|g, _| !out.contains(g) && lines[g].is_some());
+        for (g, w) in fns.iter_mut() {
+            w.line = lines[g].unwrap();
+        }
+        if fns.len() == before {
+            return fns;
+        }
+    }
+}
+
+/// The program's [`WholeFn`]s.
+fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
+    let mut callee = HashSet::new();
+    for x in &p.exprs {
+        if let TExprKind::Call(c, _) = &x.kind {
+            callee.insert(*c);
+        }
+    }
+    let mut as_value = HashSet::new();
+    for (i, x) in p.exprs.iter().enumerate() {
+        if let TExprKind::Fn(g) = x.kind
+            && !callee.contains(&(i as TExprId))
+        {
+            as_value.insert(g);
+        }
+    }
+    let mut rets: HashMap<FnId, Vec<TExprId>> = HashMap::new();
+    for (g, f) in p.fns.iter().enumerate() {
+        let g = g as FnId;
+        if f.ret != crate::types::INT
+            || as_value.contains(&g)
+            || f.remote != Remote::No
+            || f.product.is_some()
+            || f.test.is_some()
+            || !f.generics.is_empty()
+        {
+            continue;
+        }
+        let mut out = Vec::new();
+        returned(p, &f.body, &mut out);
+        rets.insert(g, out);
+    }
+    // Where a call pays: inside a larger sum or as a list's index.
+    let mut part = HashSet::new();
+    for x in &p.exprs {
+        match &x.kind {
+            TExprKind::Binary(
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::FloorDiv | BinOp::Mod,
+                a,
+                b,
+            ) if x.ty == crate::types::INT => {
+                part.insert(*a);
+                part.insert(*b);
+            }
+            TExprKind::Neg(a) if x.ty == crate::types::INT => {
+                part.insert(*a);
+            }
+            TExprKind::ListIndex(_, i) => {
+                part.insert(*i);
+            }
+            _ => {}
+        }
+    }
+    let mut candidates: HashSet<FnId> = rets.keys().copied().collect();
+    loop {
+        let fns = settle(p, file, &rets, &candidates);
+        // A function stays only where it pays: called inside a larger sum
+        // or as an index, or given back by one that pays. Elsewhere the test
+        // would only move to each caller.
+        let mut pays: HashSet<FnId> = HashSet::new();
+        loop {
+            let before = pays.len();
+            for i in 0..p.exprs.len() {
+                let e = i as TExprId;
+                let Some(g) = whole_fn_call(p, &fns, e) else {
+                    continue;
+                };
+                if part.contains(&e)
+                    || rets
+                        .iter()
+                        .any(|(h, vs)| pays.contains(h) && vs.contains(&e))
+                {
+                    pays.insert(g);
+                }
+            }
+            if pays.len() == before {
+                break;
+            }
+        }
+        if pays.len() == fns.len() {
+            break;
+        }
+        candidates = pays;
+    }
+    let mut fns = settle(p, file, &rets, &candidates);
+    // The sums, and what the stop names.
+    let snapshot = fns.clone();
+    for (g, w) in fns.iter_mut() {
+        for &v in &rets[g] {
+            let mut chain = Vec::new();
+            whole_chain(p, &snapshot, v, &mut chain);
+            w.sums.extend(chain);
+        }
+    }
+    let mut paths: HashMap<FnId, Vec<String>> = HashMap::new();
+    for &g in fns.keys() {
+        let mut found: Vec<String> = Vec::new();
+        let mut todo = vec![g];
+        let mut done = HashSet::new();
+        while let Some(h) = todo.pop() {
+            if !done.insert(h) {
+                continue;
+            }
+            for &c in &fns[&h].sums {
+                match &p.expr(c).kind {
+                    TExprKind::Static(path, _) if !found.contains(path) => found.push(path.clone()),
+                    TExprKind::Call(..) => {
+                        if let Some(k) = whole_fn_call(p, &fns, c) {
+                            todo.push(k);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        paths.insert(g, found);
+    }
+    for (g, w) in fns.iter_mut() {
+        w.paths = paths.remove(g).unwrap();
+    }
+    fns
 }
 
 fn uses_roblox(p: &Program) -> bool {
@@ -1464,6 +1748,12 @@ struct Writer<'a> {
     slot_params: HashMap<FnId, Vec<(LocalId, StructId, String)>>,
     /// The reads at a function's slot that check it first.
     unchecked: HashSet<TExprId>,
+    /// Functions that give their sums back untested: [`WholeFn`].
+    whole_fns: HashMap<FnId, WholeFn>,
+    /// Lists that never get shorter, by group ([`crate::lists`]).
+    steady: HashMap<LocalId, u32>,
+    /// Places of them tested already, by the blocks written so far.
+    tested: Vec<HashSet<(u32, LocalId)>>,
     /// Each entity struct's columns, by field: the module's locals.
     columns: HashMap<(StructId, String), String>,
     /// Every Luau name the module's Rivet names and columns take.
@@ -2684,19 +2974,40 @@ impl Writer<'_> {
     /// An int sum over `math.floor` calls not inside another such sum.
     fn whole_root(&self, e: TExprId) -> bool {
         let mut chain = Vec::new();
-        whole_chain(self.p, e, &mut chain);
+        whole_chain(self.p, &self.whole_fns, e, &mut chain);
         !chain.is_empty()
     }
 
     /// The sum `e` over the calls in `chain`, held and tested once: an
     /// infinity or NaN from any call stops, naming the calls.
     fn whole_sum(&mut self, e: TExprId, chain: Vec<TExprId>) -> Val {
-        let mut paths: Vec<&str> = Vec::new();
+        let mut paths: Vec<String> = Vec::new();
+        // The line the parts are on, when they are all on one and one of
+        // them is a call: the stop names the line in the function.
+        let mut lines: HashSet<u32> = HashSet::new();
+        let mut calls = false;
         for &c in &chain {
-            if let TExprKind::Static(path, _) = &self.p.expr(c).kind
-                && !paths.contains(&path.as_str())
-            {
-                paths.push(path);
+            let mut add = |path: &str| {
+                if !paths.iter().any(|p| p == path) {
+                    paths.push(path.to_string());
+                }
+            };
+            match &self.p.expr(c).kind {
+                TExprKind::Static(path, _) => {
+                    add(path);
+                    lines.insert(self.rivet_line(c));
+                }
+                TExprKind::Call(..) => {
+                    if let Some(g) = whole_fn_call(self.p, &self.whole_fns, c) {
+                        let w = &self.whole_fns[&g];
+                        for path in &w.paths {
+                            add(path);
+                        }
+                        lines.insert(w.line);
+                        calls = true;
+                    }
+                }
+                _ => {}
             }
         }
         let paths = paths.join(" or ");
@@ -2709,9 +3020,14 @@ impl Writer<'_> {
         }
         let t = self.temp();
         self.line(&format!("local {t} = {}", v.text));
+        let saved = self.at;
+        if calls && lines.len() == 1 {
+            self.at = *lines.iter().next().unwrap();
+        }
         self.line(&format!(
             "if {t} * 0 ~= 0 then rivet_whole(\"{paths}\") end"
         ));
+        self.at = saved;
         Val::atom(t)
     }
 
@@ -2748,6 +3064,12 @@ impl Writer<'_> {
             }
             TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
             TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
+            TExprKind::Call(..)
+                if !self.covered.contains(&e)
+                    && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+            {
+                true
+            }
             TExprKind::Binary(..) | TExprKind::Neg(_)
                 if !self.covered.contains(&e) && self.whole_root(e) =>
             {
@@ -2938,13 +3260,18 @@ impl Writer<'_> {
             )
         });
         let n = b.stmts.len();
+        self.tested.push(HashSet::new());
         for (i, s) in b.stmts.iter().enumerate() {
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
             self.stmt(s, last);
+            // A place it tested stays there for the rest of the block.
+            let places = crate::lists::tested_by(self.p, &self.steady, s);
+            self.tested.last_mut().unwrap().extend(places);
         }
         if let Some(t) = b.tail {
             self.tail(t, tail);
         }
+        self.tested.pop();
         if let Some(dirty) = ends_turn {
             self.tail_end(dirty, jumps);
         }
@@ -3032,6 +3359,7 @@ impl Writer<'_> {
                     Place::ListIndex(o, k) => {
                         // The place must hold a value already: a list has no
                         // holes. The value is worked out before the test.
+                        let (o_e, k_e) = (o, k);
                         let vs = self.values(&[*o, *k, *value]);
                         let mut it = vs.into_iter();
                         let (ov, kv, vv) =
@@ -3045,9 +3373,11 @@ impl Writer<'_> {
                         } else {
                             vv
                         };
-                        self.line(&format!(
-                            "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
-                        ));
+                        if !self.tested_place(*o_e, *k_e) {
+                            self.line(&format!(
+                                "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
+                            ));
+                        }
                         (format!("{o}[{k}]"), v)
                     }
                 };
@@ -3158,7 +3488,16 @@ impl Writer<'_> {
                     Tail::Return
                 };
                 let outer = std::mem::take(&mut self.ent);
+                let sums = self
+                    .whole_fns
+                    .get(f)
+                    .map(|w| w.sums.clone())
+                    .unwrap_or_default();
+                self.covered.extend(sums.iter().copied());
                 self.block(&func.body, &tail);
+                for c in &sums {
+                    self.covered.remove(c);
+                }
                 self.ent = outer;
                 for (l, _, _) in slots {
                     self.rows.remove(&l);
@@ -3759,6 +4098,13 @@ impl Writer<'_> {
                 TExprKind::EntityRemove(s, o) if self.p.grouped.contains(s) => {
                     self.ent_remove(e, *o)
                 }
+                // Its sum is tested even when nothing reads it.
+                TExprKind::Call(..)
+                    if !self.covered.contains(&e)
+                        && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+                {
+                    self.value(e);
+                }
                 _ => {
                     let v = self.value(e);
                     self.line(&v.text);
@@ -4074,11 +4420,77 @@ impl Writer<'_> {
                 }
             }
             None => {
-                let c = self.value(cond);
-                self.line(&format!("if {} then", c.text));
+                let c = match self.abs_test(cond) {
+                    Some(c) => c,
+                    None => self.value(cond).text,
+                };
+                self.line(&format!("if {c} then"));
             }
         }
         self.if_rest(then, els, tail);
+    }
+
+    /// Whether a list's place was tested already where this runs: a list
+    /// that never gets shorter, or one of a group that grows together, at
+    /// an index that never changes ([`crate::lists`]).
+    fn tested_place(&self, l: TExprId, i: TExprId) -> bool {
+        crate::lists::place(self.p, &self.steady, l, i)
+            .is_some_and(|k| self.tested.iter().any(|f| f.contains(&k)))
+    }
+
+    /// `math.abs(x) > 500` as `x > 500 or x < -500`, with `x` held in a
+    /// local first: two compares cost less than the call, interpreted (the
+    /// swarm's step 1.16 to 1.11 ms). Only a compare with a number written
+    /// out, and only as an `if`'s whole test, where a line may go before it.
+    /// The same for NaN, which every compare calls false.
+    fn abs_test(&mut self, cond: TExprId) -> Option<String> {
+        let TExprKind::Binary(op, a, b) = &self.p.expr(cond).kind else {
+            return None;
+        };
+        let abs_of = |e: TExprId| match &self.p.expr(e).kind {
+            TExprKind::Static(path, args) if path == "math.abs" && args.len() == 1 => Some(args[0]),
+            _ => None,
+        };
+        let limit = |e: TExprId| match self.p.expr(e).kind {
+            TExprKind::Number(n) if n.is_finite() => Some(n),
+            _ => None,
+        };
+        // As `abs(x) op c`.
+        let (x, op, c) = match (abs_of(*a), limit(*b), abs_of(*b), limit(*a)) {
+            (Some(x), Some(c), _, _) => (x, *op, c),
+            (_, _, Some(x), Some(c)) => (
+                x,
+                match op {
+                    BinOp::Lt => BinOp::Gt,
+                    BinOp::Le => BinOp::Ge,
+                    BinOp::Gt => BinOp::Lt,
+                    BinOp::Ge => BinOp::Le,
+                    other => *other,
+                },
+                c,
+            ),
+            _ => return None,
+        };
+        let (hi, lo, join) = match op {
+            BinOp::Gt => (">", "<", "or"),
+            BinOp::Ge => (">=", "<=", "or"),
+            BinOp::Lt => ("<", ">", "and"),
+            BinOp::Le => ("<=", ">=", "and"),
+            _ => return None,
+        };
+        let v = self.value(x);
+        let t = if is_plain_text(&v.text) {
+            v.text
+        } else {
+            let t = self.temp();
+            self.line(&format!("local {t}: number = {}", v.text));
+            t
+        };
+        Some(format!(
+            "{t} {hi} {} {join} {t} {lo} {}",
+            number(c),
+            number(-c)
+        ))
     }
 
     fn if_rest(&mut self, then: &Block, els: Option<&Block>, tail: &Tail) {
@@ -4442,11 +4854,11 @@ impl Writer<'_> {
         let x = self.p.expr(e);
         if matches!(
             x.kind,
-            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Static(..)
+            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Static(..) | TExprKind::Call(..)
         ) && !self.covered.contains(&e)
         {
             let mut chain = Vec::new();
-            whole_chain(self.p, e, &mut chain);
+            whole_chain(self.p, &self.whole_fns, e, &mut chain);
             if !chain.is_empty() {
                 return self.whole_sum(e, chain);
             }
@@ -4747,10 +5159,24 @@ impl Writer<'_> {
             }
             TExprKind::ListIndex(l, i) => {
                 let elem = x.ty;
+                // An infinity or NaN in a sum used as the index is no place
+                // in the list: the index test stops on it, so the sum needs
+                // no test of its own.
+                let mut chain = Vec::new();
+                if !self.covered.contains(i) {
+                    whole_chain(self.p, &self.whole_fns, *i, &mut chain);
+                }
+                self.covered.extend(chain.iter().copied());
                 let vs = self.values(&[*l, *i]);
+                for c in &chain {
+                    self.covered.remove(c);
+                }
                 let mut it = vs.into_iter();
                 let (lv, iv) = (it.next().unwrap(), it.next().unwrap());
                 let (l, i) = (*l, *i);
+                if self.tested_place(l, i) {
+                    return Val::atom(format!("{}[{}]", lv.at(P_ATOM), iv.text));
+                }
                 if self.rereadable(l) && self.rereadable(i) && !self.may_be_false(elem) {
                     let (lt, it) = (lv.at(P_ATOM), iv.text);
                     Val {

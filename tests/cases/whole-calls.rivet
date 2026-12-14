@@ -1,0 +1,24 @@
+fn cell(x: number) -> int {
+    math.floor(x / 10) + 1
+}
+
+fn key(x: number, z: number) -> int {
+    cell(x) * 100 + cell(z)
+}
+
+fn spots(x: number) -> int {
+    if x > 100 {
+        return 0
+    }
+    cell(x) + cell(x * 2)
+}
+
+print(cell(35) * 10 + cell(5))
+print(key(12, 34))
+print(spots(15))
+print(spots(500))
+-- Called for nothing: still tested.
+cell(1)
+-- An infinity reaches the sum: the stop names the line in `cell`.
+let far = 1 / 0
+print(key(far, 3) + 1)

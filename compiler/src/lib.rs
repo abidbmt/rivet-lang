@@ -18,6 +18,7 @@ pub mod entities;
 pub mod follow;
 pub mod json;
 pub mod linemap;
+pub mod lists;
 pub mod luau;
 pub mod names;
 pub mod optimize;
