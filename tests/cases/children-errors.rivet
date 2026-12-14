@@ -1,0 +1,29 @@
+type Chest = Model {
+    Glow: BasePart?
+    Name: Part
+    Open: Animation
+    Open: Sound
+    Count: int
+    Lid: Vector3 {
+        Hinge: Part
+    }
+}
+type Flat = Vector3 {
+    X: Part
+}
+type Alias = int
+
+fn open(found: Instance) {
+    let chest = found as? Chest ?? return
+    chest.Glwo?.Destroy()
+    chest.Glow = nil
+    chest.Open()
+    let held: Part = chest.Glow
+    let sound = found as? Chest ?? return
+    print(chest.Nme)
+}
+fn inner() {
+    type Box = Model {
+        Lid: Part
+    }
+}

@@ -307,6 +307,29 @@ let sure = model!
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
+A `type` with children names what an Instance holds: its class, then each child by name with its type, a class or a block of its own children. `x as? Chest` checks the class and every child not marked `?`, the first of that name as `FindFirstChild` finds it, and their children; it looks once and does not wait. Then `chest.Open` reads the child. A child marked `?` reads `nil` when it is missing or of another class; one not marked `?` stops, naming the line, if it is gone by then. A misspelt child is an error, as are a child named like a member of the class and setting a child. Such a type fits wherever its class does. Sending one through a remote is planned.
+
+```rivet
+type Chest = Model {
+    Controller: AnimationController {
+        Animator: Animator
+    }
+    Open: Animation
+    Glow: BasePart? {
+        Sparks: ParticleEmitter?
+    }
+}
+on workspace.ChildAdded |child| {
+    let chest = child as? Chest ?? return
+    let track = chest.Controller.Animator.LoadAnimation(chest.Open)
+    track?.Play()
+    chest.Glow?.Sparks?.Emit(10)
+    if let glow = chest.Glow {
+        glow.Transparency = 1
+    }
+}
+```
+
 ### Game forms
 
 `on` runs its block each time an event fires, with the event's values named between bars. `after(n)` runs its block once, `n` seconds later.

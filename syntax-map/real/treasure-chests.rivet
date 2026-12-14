@@ -12,9 +12,19 @@ tag struct TreasureChest: Model {
 tag struct Interact: BasePart {}
 tag struct Attackable: BasePart {}
 
+-- What a chest's model and the asset folders hold, made in Studio.
+type ChestModel = Model {
+    AnimationController: AnimationController { Animator: Animator }
+    chestOpen: Animation, chestOpenLoop: Animation
+    Glow: BasePart? { ParticleEmitter: ParticleEmitter? }
+    Lock: BasePart?, inventory: Instance?, ironChest: Instance?, goldChest: Instance?
+}
+type Assets = Folder { chests: Folder { defaultChest: ChestModel } }
+type Scripts = Folder { attackableScript: Script }
+
 struct Chest {
     root: TreasureChest
-    model: Model
+    model: ChestModel
     open_track: AnimationTrack
     locked_track: AnimationTrack
     loop_track: AnimationTrack
@@ -53,33 +63,27 @@ client fn add_billboard(chest: Model) {
 }
 
 -- Puts the chest's model in the world, hides its box, and opens it if its player opened it today.
-client fn register(root: TreasureChest, assets: Folder, scripts: Folder) {
+client fn register(root: TreasureChest, assets: Assets, scripts: Scripts) {
     let old_style = root.PrimaryPart is Interact
-    let models = assets.FindFirstChild("chests") ?? return
-    let template = models.FindFirstChild(root.model) as? Model
-        ?? models.FindFirstChild("defaultChest") as? Model
-        ?? return
-    let model: Model = if old_style {
-        root
+    let template = assets.chests.FindFirstChild(root.model) as? ChestModel ?? assets.chests.defaultChest
+    let model = if old_style {
+        root as? ChestModel ?? return
     } else {
-        let copy = template.Clone() as? Model ?? return
+        let copy = template.Clone() as? ChestModel ?? return
         copy.Parent = root
         copy
     }
 
-    let controller = await model.WaitForChild("AnimationController", 10) ?? return
-    let animator = controller.FindFirstChildOfClass("Animator") as? Animator ?? return
-    let open_animation = await model.WaitForChild("chestOpen", 10) as? Animation ?? return
-    let loop_animation = await model.WaitForChild("chestOpenLoop", 10) as? Animation ?? return
+    let animator = model.AnimationController.Animator
     let locked_animation = Animation(Name: "chestLocked", AnimationId: "rbxassetid://3916391981", Parent: model)
 
-    let open_track = animator.LoadAnimation(open_animation) ?? return
+    let open_track = animator.LoadAnimation(model.chestOpen) ?? return
     open_track.Looped = false
     open_track.Priority = .Action
     let locked_track = animator.LoadAnimation(locked_animation) ?? return
     locked_track.Looped = false
     locked_track.Priority = .Action
-    let loop_track = animator.LoadAnimation(loop_animation) ?? return
+    let loop_track = animator.LoadAnimation(model.chestOpenLoop) ?? return
     loop_track.Looped = true
     loop_track.Priority = .Core
 
@@ -89,9 +93,8 @@ client fn register(root: TreasureChest, assets: Folder, scripts: Folder) {
     root_part.Transparency = 1
 
     if not old_style {
-        let attack = scripts.FindFirstChild("attackableScript") ?? return
-        let copy = attack.Clone() ?? return
-        copy.Parent = model_part
+        let attack = scripts.attackableScript.Clone() ?? return
+        attack.Parent = model_part
         Attackable.add(model_part)
     }
 
@@ -107,11 +110,11 @@ client fn register(root: TreasureChest, assets: Folder, scripts: Folder) {
     let today = now() // INTERVAL
     let place = Progress.mine.treasure["place-{game.PlaceId}"] ?? return
     let day = place.chests[model.Name]?.day ?? return
-    let special = model.FindFirstChild("inventory") ?? model.FindFirstChild("ironChest") ?? model.FindFirstChild("goldChest")
+    let special = model.inventory ?? model.ironChest ?? model.goldChest
     if special != nil or day >= today {
         chest.loop_track.Play()
         chest.open = true
-        if let glow = model.FindFirstChild("Glow") as? BasePart {
+        if let glow = model.Glow {
             glow.Transparency = 1
         }
     }
@@ -124,9 +127,9 @@ pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
         return Err("You can't open that.")
     }
     let model = chest.model
-    let glow = model.FindFirstChild("Glow") as? BasePart
+    let glow = model.Glow
     play_sound("chest_unlock", model.PrimaryPart)
-    if let lock = model.FindFirstChild("Lock") as? BasePart {
+    if let lock = model.Lock {
         tween(lock, ["Transparency"], 1, 1)
     }
 
@@ -143,7 +146,7 @@ pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
                 if let glow = glow {
                     glow.Transparency = 0
                     tween(glow, ["Transparency"], 1, 1)
-                    if let particles = glow.FindFirstChild("ParticleEmitter") as? ParticleEmitter {
+                    if let particles = glow.ParticleEmitter {
                         particles.Color = ColorSequence(glow.Color)
                         particles.Emit(50)
                     }
@@ -162,7 +165,7 @@ pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
                     chest.loop_track.Play()
                 }
             }
-            if model.FindFirstChild("goldChest") != nil or model.FindFirstChild("ironChest") != nil {
+            if model.goldChest != nil or model.ironChest != nil {
                 alert(Alert(text: "You've already opened this chest.", background: Color3(0.9, 0.3, 0.2), id: "goldchest{model.Name}"), 2)
             } else {
                 for i in 0..2 {
@@ -182,9 +185,9 @@ pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
 client {
     let me = Players.LocalPlayer ?? return
     await me.WaitForChild("dataLoaded", 60)
-    let assets = await ReplicatedStorage.WaitForChild("assets", 10) as? Folder ?? return
+    let assets = await ReplicatedStorage.WaitForChild("assets", 10) as? Assets ?? return
     let player_scripts = await me.WaitForChild("PlayerScripts", 10) ?? return
-    let scripts = await player_scripts.WaitForChild("assets", 10) as? Folder ?? return
+    let scripts = await player_scripts.WaitForChild("assets", 10) as? Scripts ?? return
     on TreasureChest.added |root| {
         await register(root, assets, scripts)
     }

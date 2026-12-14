@@ -247,7 +247,7 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
-                Ty::Struct(s) | Ty::Tag(s) | Ty::Entity(s) => field(*s),
+                Ty::Struct(s) | Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
                 Ty::OwnEnum(e) => case(*e),
                 _ => None,
             },
@@ -290,7 +290,7 @@ impl Analysis {
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Class(c) => class_member(*c as usize),
-                Ty::Tag(s) => class_member(*p.types.tag_bases.get(s)? as usize),
+                Ty::Tag(s) | Ty::Kids(s) => class_member(*p.types.tag_bases.get(s)? as usize),
                 Ty::Data(d) => {
                     let dt = &api.datatypes[*d as usize];
                     if let Some(t) = dt.fields.get(name) {
@@ -854,7 +854,7 @@ impl Analysis {
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Struct(s) | Ty::Entity(s) => struct_fields(*s, &mut out),
-                Ty::Tag(s) => {
+                Ty::Tag(s) | Ty::Kids(s) => {
                     struct_fields(*s, &mut out);
                     if let Some(&c) = p.types.tag_bases.get(s) {
                         names = api

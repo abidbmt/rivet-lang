@@ -345,11 +345,19 @@ impl Printer<'_> {
                 self.out.push(' ');
                 self.members(methods.len(), |p, i| p.method(&methods[i]));
             }
-            DeclKind::TypeAlias { name, generics, ty } => {
+            DeclKind::TypeAlias {
+                name,
+                generics,
+                ty,
+                children,
+            } => {
                 let _ = write!(self.out, "type {}", name.text);
                 self.generics(generics);
                 self.out.push_str(" = ");
                 self.ty(*ty);
+                if let Some(cs) = children {
+                    self.children(cs);
+                }
             }
             DeclKind::Use { path, kind } => {
                 self.out.push_str("use ");
@@ -388,6 +396,17 @@ impl Printer<'_> {
         self.indent -= 1;
         self.newline();
         self.out.push('}');
+    }
+
+    fn children(&mut self, cs: &[Child]) {
+        self.out.push(' ');
+        self.members(cs.len(), |p, i| {
+            let _ = write!(p.out, "{}: ", cs[i].name.text);
+            p.ty(cs[i].ty);
+            if let Some(kids) = &cs[i].children {
+                p.children(kids);
+            }
+        });
     }
 
     fn method(&mut self, m: &Method) {

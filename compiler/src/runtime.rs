@@ -24,6 +24,53 @@ pub const WHOLE: &str = r#"local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end"#;
 
+/// A `type` with children, `type Chest = Model { Glow: BasePart? }`, is a
+/// table: its class, then each child not marked `?` by name with what it must
+/// be, a class's name or another such table. `x as? Chest` is `x` when it is
+/// of the class and holds each of those, the first child of that name as
+/// `FindFirstChild` finds it, and nil otherwise. `class` is false when `x` is
+/// known to be of the class.
+pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+	return x
+end"#;
+
+/// `chest.Glow`, a child marked `?`: the child of that name when it is of
+/// the class, and nil otherwise. A read looks at the child's class alone:
+/// its own children are looked at when they are read.
+pub const CHILD: &str = r#"local function rivet_child(x: Instance, name: string, class: string): Instance?
+	local c = x:FindFirstChild(name)
+	if c ~= nil and c:IsA(class) then
+		return c
+	end
+	return nil
+end"#;
+
+/// `chest.Controller`, a child not marked `?`: `as?` looked at its class, so
+/// a read finds it by name, and stops at the line that read it, naming the
+/// Instance and the child, if it is gone by then. The `...` keeps Luau from
+/// inlining it, as `rivet_past_end`'s does.
+pub const CHILD_SURE: &str = r#"local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+	return c
+end"#;
+
 /// Every thread Rivet starts, a handler, a timer, a `spawn` block or a
 /// remote, runs through `rivet_thread`: a stop in it is reported with the
 /// Rivet lines it passed through and where the thread was started, then
