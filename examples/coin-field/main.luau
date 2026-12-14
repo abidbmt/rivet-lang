@@ -3,9 +3,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 142 5 144 6 145 7 146 8 147 9 148 5 149 18 150 19 151 22 152 23 153 22 154 26 155 27 156 26 157 30 158 32 159 33 162 34 168 37 169 38 171 40 172 41 174 44 175 45 177 48 178 49 179 50 181 51 182 52 183 53 184 54 185 55 186 56 187 57 188 58 189 59 190 61 191 62 192 63 195 64 202 65 206 66 210 67 211 68 212 69 213 70 214 71 215 72 216 73 220 78 221 79 223 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 98 5 100 6 101 7 102 8 103 9 104 5 105 18 106 19 107 22 108 23 109 22 110 26 111 27 112 26 113 30 114 32 115 33 118 34 124 37 125 38 127 40 128 41 130 44 131 45 133 48 134 49 135 50 137 51 138 52 139 53 140 54 141 55 142 56 143 57 144 58 145 59 146 61 147 62 148 63 151 64 158 65 162 66 166 67 167 68 168 69 169 70 170 71 171 72 172 73 176 78 177 79 179 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -57,43 +57,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -120,20 +90,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

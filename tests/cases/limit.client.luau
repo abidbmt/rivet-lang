@@ -115,7 +115,12 @@ do
 	end
 end
 do
-	remote_cast:FireServer(rivet_pack.cast(1, Vector3.new(1, 2, 3)))
+	local _1 = buffer.create(13)
+	buffer.writeu8(_1, 0, 1)
+	buffer.writef32(_1, 1, 1)
+	buffer.writef32(_1, 5, 2)
+	buffer.writef32(_1, 9, 3)
+	remote_cast:FireServer(_1)
 	remote_report:FireServer("hello")
 	remote_free:FireServer()
 	remote_rename:FireServer("Ana", "Onward", nil)

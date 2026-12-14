@@ -4,9 +4,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 336 366 337 367 338 368 339 369 340 370 341 371 342 374 343 375 345 374 346 378 348 379 352 380 356 381 361 382 365 383 366 384 367 385 369 387 370 388 372 390 378 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 292 366 293 367 294 368 295 369 296 370 297 371 298 374 299 375 301 374 302 378 304 379 308 380 312 381 317 382 321 383 322 384 323 385 325 387 326 388 334 390 346 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -58,43 +58,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -121,20 +91,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end
@@ -367,9 +323,21 @@ do
 				return
 			end
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				remote_build:FireServer(rivet_pack.build(0, mouse.Hit.Position))
+				local _3 = buffer.create(13)
+				buffer.writeu8(_3, 0, 0)
+				local _4 = mouse.Hit.Position
+				buffer.writef32(_3, 1, _4.X)
+				buffer.writef32(_3, 5, _4.Y)
+				buffer.writef32(_3, 9, _4.Z)
+				remote_build:FireServer(_3)
 			elseif input.KeyCode == Enum.KeyCode.R then
-				remote_build:FireServer(rivet_pack.build(1, mouse.Hit.Position))
+				local _5 = buffer.create(13)
+				buffer.writeu8(_5, 0, 1)
+				local _6 = mouse.Hit.Position
+				buffer.writef32(_5, 1, _6.X)
+				buffer.writef32(_5, 5, _6.Y)
+				buffer.writef32(_5, 9, _6.Z)
+				remote_build:FireServer(_5)
 			end
 		end, true))
 	end

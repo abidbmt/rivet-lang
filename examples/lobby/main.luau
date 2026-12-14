@@ -7,9 +7,9 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 710 4 711 5 712 14 714 15 715 16 716 17 717 18 718 19 719 20 720 21 721 14 722 23 724 24 725 25 726 26 727 27 728 23 729 36 730 38 731 39 734 40 740 43 741 44 743 47 744 48 748 49 750 50 754 51 756 54 757 55 761 56 763 60 764 61 768 62 769 61 770 65 771 66 775 67 777 72 778 73 781 75 782 76 783 77 784 78 785 79 786 80 787 81 788 82 789 83 790 84 791 85 792 87 793 88 794 89 795 90 797 92 804 93 806 94 807 95 808 96 809 97 810 98 816 104 817 98 818 109 819 110 820 111 821 112 822 113 824 114 825 115 826 116 829 119 830 120 831 121 833 123 834 125 835 126 849 131 850 132 851 133 852 134 853 135 854 136 855 137 856 138 857 139 858 141 859 142 860 143 861 144 862 145 863 146 864 147 865 148 866 149 867 150 868 151 870 153 874 154 875 155 876 156 877 157 878 158 879 159 880 160 884 165 885 166 886 167 887 168 888 169 889 170 902 171 904 172 906 174 910 177 911 178 912 179 913 180 915 182 920 184 922 185 923 186 925 188 926 189 927 190 930 193 932 184 933 195 934 196 935 197 938 202 939 203 943 204 944 205 946 207 947 208 948 209 949 208 950 214 951 215 952 216 953 217 954 218 955 219 957 221 958 222 960 224 963 276 964 277 965 278 966 279 967 280 970 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 666 4 667 5 668 14 670 15 671 16 672 17 673 18 674 19 675 20 676 21 677 14 678 23 680 24 681 25 682 26 683 27 684 23 685 36 686 38 687 39 690 40 696 43 697 44 699 47 700 48 704 49 706 50 710 51 712 54 713 55 717 56 719 60 720 61 724 62 725 61 726 65 727 66 731 67 733 72 734 73 737 75 738 76 739 77 740 78 741 79 742 80 743 81 744 82 745 83 746 84 747 85 748 87 749 88 750 89 751 90 753 92 760 93 762 94 763 95 764 96 765 97 766 98 772 104 773 98 774 109 775 110 776 111 777 112 778 113 780 114 781 115 782 116 785 119 786 120 787 121 789 123 790 125 791 126 805 131 806 132 807 133 808 134 809 135 810 136 811 137 812 138 813 139 814 141 815 142 816 143 817 144 818 145 819 146 820 147 821 148 822 149 823 150 824 151 826 153 830 154 831 155 832 156 833 157 834 158 835 159 836 160 840 165 841 166 842 167 843 168 844 169 845 170 858 171 860 172 862 174 866 177 867 178 868 179 869 180 871 182 876 184 878 185 879 186 881 188 882 189 883 190 886 193 888 184 889 195 890 196 891 197 894 202 895 203 899 204 900 205 902 207 903 208 904 209 905 208 906 214 907 215 908 216 909 217 910 218 911 219 913 221 914 222 916 224 919 276 920 277 921 278 922 279 923 280 926 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -61,43 +61,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -124,20 +94,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

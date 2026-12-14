@@ -5,9 +5,9 @@
 local StarterPack = game:GetService("StarterPack")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 do
-	local map, files, shift = "1 0 328 3 329 29 330 30 331 31 332 30 333 32 334 30 335 33 336 30 337 29 338 37 339 38 340 39 341 38 342 40 343 38 344 41 345 38 346 42 347 38 348 37 349 46 350 47 351 48 352 47 353 49 354 47 355 50 356 47 357 46 358 55 360 56 361 57 362 58 363 59 364 60 365 61 366 62 367 63 368 55 369 65 370 66 371 67 373 68 374 69 375 70 376 72 377 73 378 74 379 75 380 67 382 78 384 79 385 80 386 81 387 82 388 78 389 86 390 87 393 88 395 89 396 90 397 91 398 92 399 93 400 94 401 95 402 88 403 97 405 99 406 100 407 101 408 109 409 111 410 112 413 113 417 114 419 117 420 118 422 120 423 121 425 123 426 124 428 143 429 145 430 146 434 147 435 148 436 149 437 150 439 152 440 150 441 155 442 156 443 157 444 158 446 159 449 162 452 163 454 164 458 167 459 164 460 170 461 171 463 172 465 174 466 175 467 176 469 178 473 179 477 180 479 181 481 184 482 185 483 186 484 187 485 188 486 189 487 190 488 191 489 192 490 193 491 194 492 195 493 197 494 198 497 203 498 204 500 205 501 206 502 207 503 208 504 209 505 210 506 211 507 213 508 214 509 215 510 216 511 217 512 218 513 220 519 221 524 222 525 223 526 224 535 227 536 228 538 231 539 232 540 233 541 234 543 235 546 238 549 239 550 240 552 242 554 243 555 244 556 245 557 246 558 247 559 248 560 249 563 252 567 253 568 254 569 255 571 256 572 257 574 259 575 260 580 266 581 267 584 268 585 269 587 271 588 272 589 273 590 274 591 275 595 278 618 290 619 292 620 293 622 294 624 295 625 296 627 298 628 299 629 300 632 303 634 306 635 307 636 308 637 309 638 310 640 312 642 313 643 314 644 315 645 316 646 317 647 318 648 319 649 320 650 321 651 322 652 323 653 325 664 334 665 335 667 336 669 339 670 341 674 342 678 343 679 344 681 345 683 347 684 348 685 349 686 350 688 351 690 352 693 340 704 356 705 357 706 358 709 359 711 360 713 361 715 362 716 363 718 365 719 366 720 367 721 368 722 369 725 372 726 373 730 376 753 379 754 380 755 381 756 382 757 383 759 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 353 3 354 29 355 30 356 31 357 30 358 32 359 30 360 33 361 30 362 29 363 37 364 38 365 39 366 38 367 40 368 38 369 41 370 38 371 42 372 38 373 37 374 46 375 47 376 48 377 47 378 49 379 47 380 50 381 47 382 46 383 55 385 56 386 57 387 58 388 59 389 60 390 61 391 62 392 63 393 55 394 65 395 66 396 67 398 68 399 69 400 70 401 72 402 73 403 74 404 75 405 67 407 78 409 79 410 80 411 81 412 82 413 78 414 86 415 87 418 88 420 89 421 90 422 91 423 92 424 93 425 94 426 95 427 88 428 97 430 99 431 100 432 101 433 109 434 111 435 112 438 113 442 114 444 117 445 118 447 120 448 121 450 123 451 124 453 143 454 145 455 146 459 147 460 148 461 149 462 150 464 152 465 150 466 155 467 156 468 157 469 158 471 159 474 162 477 163 479 164 483 167 484 164 485 170 486 171 488 172 490 174 491 175 492 176 494 178 498 179 502 180 504 181 506 184 507 185 508 186 509 187 510 188 511 189 512 190 513 191 514 192 515 193 516 194 517 195 518 197 519 198 522 203 523 204 525 205 526 206 527 207 528 208 529 209 530 210 531 211 532 213 533 214 534 215 535 216 536 217 537 218 538 220 544 221 549 222 550 223 551 224 560 227 561 228 563 231 564 232 565 233 566 234 568 235 571 238 574 239 575 240 577 242 579 243 580 244 581 245 582 246 583 247 584 248 585 249 588 252 592 253 593 254 594 255 596 256 597 257 599 259 600 260 605 266 606 267 609 268 610 269 612 271 613 272 614 273 615 274 616 275 620 278 643 290 644 292 645 293 647 294 649 295 650 296 652 298 653 299 654 300 657 303 659 306 660 307 661 308 662 309 663 310 665 312 667 313 668 314 669 315 670 316 671 317 672 318 673 319 674 320 675 321 676 322 677 323 678 325 689 334 690 335 692 336 694 339 715 341 719 342 723 343 724 344 726 345 728 347 729 348 733 349 734 350 736 351 738 352 741 340 743 356 744 357 745 358 748 359 750 360 752 361 754 362 755 363 757 365 758 366 759 367 760 368 761 369 764 372 765 373 769 376 792 379 793 380 794 381 795 382 796 383 798 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -59,23 +59,33 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	do
+		local first = table.create(4, false)
+		local row = first
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+		row[1] = first
+		rivet_ring = first
 	end
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -83,19 +93,31 @@ do
 		end
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -122,19 +144,20 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				local rows, row, now = {}, rivet_ring, os.clock()
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+					row = row[1]
+				end
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 				error(text, 0)
 			end
@@ -202,6 +225,7 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 local remote_cast_limit = rivet_limit(6)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -300,6 +324,7 @@ do
 		end
 		return nil, at
 	end
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_unpack.cast(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -666,7 +691,27 @@ local function heal(body: {any})
 	body_humanoid__.Health = math.min(body_humanoid__.MaxHealth, body_humanoid__.Health + 35)
 	flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)
 end
-local function cast(player, ability: number, at: vector)
+local function cast(player, rivet_b)
+	if not remote_cast_limit(player) then
+		return
+	end
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+	if buffer.len(rivet_b) ~= 13 then
+		return
+	end
+	local rivet_at = 0
+	local ability = buffer.readu8(rivet_b, rivet_at)
+	if ability > 2 then
+		return
+	end
+	local at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))
+	if (at.X + at.Y + at.Z) * 0 ~= 0 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local fighter: {any} = fighters[player]
 	if fighter == nil then
 		return
@@ -681,7 +726,10 @@ local function cast(player, ability: number, at: vector)
 		return
 	end
 	fighter_ready[ability] = now + cooldown(ability)
-	remote_cooled:FireClient(player, rivet_pack.cooled(ability, cooldown(ability)))
+	local _13 = buffer.create(9)
+	buffer.writeu8(_13, 0, ability)
+	buffer.writef64(_13, 1, cooldown(ability))
+	remote_cooled:FireClient(player, _13)
 	if ability == 0 then
 		swing(player, body)
 	elseif ability == 1 then
@@ -690,17 +738,8 @@ local function cast(player, ability: number, at: vector)
 		heal(body)
 	end
 end
-remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, ...)
-	if not remote_cast_limit(player) then
-		return
-	end
-	local rivet_ok, ability, at = rivet_unpack.cast(...)
-	if not rivet_ok then
-		return
-	end
-	rivet_heard(player, "cast", "ev", ability, at)
-	cast(player, ability, at)
-end, true))
+remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", cast, true, nil, 1))
+rivet_said[1] = {"cast", rivet_unpack.cast, {"Sword", "Fireball", "Heal"}, "v"}
 @native local function step_fireballs(now: number, dt: number)
 	local targets: {any} = bodies()
 	do
@@ -729,24 +768,24 @@ end, true))
 	end
 	do
 		local fireballs_part: {any}, fireballs_position: {vector}, fireballs_velocity: {vector}, fireballs_owner: {any}, fireballs_ends: {number} = fireballs.part, fireballs.position, fireballs.velocity, fireballs.owner, fireballs.ends
-		local _13 = 0
-		local _14 = #fireballs_part
-		for ball = 1, _14 do
+		local _14 = 0
+		local _15 = #fireballs_part
+		for ball = 1, _15 do
 			if now < fireballs_ends[ball] then
-				_13 += 1
-				fireballs_part[_13] = fireballs_part[ball]
-				fireballs_position[_13] = fireballs_position[ball]
-				fireballs_velocity[_13] = fireballs_velocity[ball]
-				fireballs_owner[_13] = fireballs_owner[ball]
-				fireballs_ends[_13] = fireballs_ends[ball]
+				_14 += 1
+				fireballs_part[_14] = fireballs_part[ball]
+				fireballs_position[_14] = fireballs_position[ball]
+				fireballs_velocity[_14] = fireballs_velocity[ball]
+				fireballs_owner[_14] = fireballs_owner[ball]
+				fireballs_ends[_14] = fireballs_ends[ball]
 			end
 		end
-		for _15 = _14, _13 + 1, -1 do
-			fireballs_part[_15] = nil
-			fireballs_position[_15] = nil
-			fireballs_velocity[_15] = nil
-			fireballs_owner[_15] = nil
-			fireballs_ends[_15] = nil
+		for _16 = _15, _14 + 1, -1 do
+			fireballs_part[_16] = nil
+			fireballs_position[_16] = nil
+			fireballs_velocity[_16] = nil
+			fireballs_owner[_16] = nil
+			fireballs_ends[_16] = nil
 		end
 	end
 end

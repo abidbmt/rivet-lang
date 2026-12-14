@@ -3,9 +3,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 581 141 582 142 583 141 584 240 585 242 586 243 587 244 588 253 589 254 590 256 591 257 593 258 594 259 595 260 596 261 597 262 602 256 603 481 605 482 606 483 610 484 614 485 616 486 620 487 621 488 622 489 623 490 627 491 628 492 629 493 630 494 631 485 633 496 635 497 639 498 640 499 641 500 642 501 643 502 644 503 645 504 646 496 648 506 650 507 651 508 652 509 653 510 654 511 655 512 656 513 657 514 658 506 660 516 661 517 665 518 669 519 670 520 671 521 672 522 673 523 674 524 675 525 676 526 682 516 684 484 688 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 537 141 538 142 539 141 540 240 541 242 542 243 543 244 544 253 545 254 546 256 547 257 549 258 550 259 551 260 552 261 553 262 558 256 559 481 561 482 562 483 566 484 570 485 572 486 576 487 577 488 578 489 579 490 583 491 584 492 585 493 586 494 587 485 589 496 591 497 595 498 596 499 597 500 598 501 599 502 600 503 601 504 602 496 604 506 606 507 607 508 608 509 609 510 610 511 611 512 612 513 613 514 614 506 616 516 617 517 621 518 625 519 626 520 627 521 628 522 629 523 630 524 631 525 632 526 638 516 640 484 644 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -57,43 +57,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -120,20 +90,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

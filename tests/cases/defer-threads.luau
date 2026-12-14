@@ -26,9 +26,9 @@ local function rivet_done(f: () -> ())
 		end
 	end
 end
-local rivet_thread, rivet_heard, rivet_unwind
+local rivet_thread, rivet_unwind
 do
-	local map, files, shift = "1 0 230 1 231 3 232 4 233 3 234 7 235 8 238 9 239 10 240 11 242 13 243 14 246 17 247 18 250 19 251 20 252 21 254 23 257 25 258 26 259 27 261 29 262 30 265 32 266 33 267 34 269 36 270 37 271 38 272 39 273 40 276 42 278 45 279 47 280 48 283 49 284 50 285 51 287 53 288 54 290 56 291 57 294 60 295 61 296 62 298 64 299 65 301 67 302 68 305 71 306 72 309 73 310 74 311 75 313 77 314 78 316 80 319 82 320 83 322 86 323 87 324 88 328 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 31
+	local map, files, shift = "1 0 186 1 187 3 188 4 189 3 190 7 191 8 194 9 195 10 196 11 198 13 199 14 202 17 203 18 206 19 207 20 208 21 210 23 213 25 214 26 215 27 217 29 218 30 221 32 222 33 223 34 225 36 226 37 227 38 228 39 229 40 232 42 234 45 235 47 236 48 239 49 240 50 241 51 243 53 244 54 246 56 247 57 250 60 251 61 252 62 254 64 255 65 257 67 258 68 261 71 262 72 265 73 266 74 267 75 269 77 270 78 272 80 275 82 276 83 278 86 279 87 280 88 284 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 31
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -80,37 +80,6 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	-- What a thread left to clean up when it stopped or `until` ended it:
 	-- each `defer` it reached, last first. Their stops, as text, or nil.
 	function rivet_unwind(thread: thread): string?
@@ -133,7 +102,8 @@ do
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -160,23 +130,9 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
 				local failed = rivet_unwind(coroutine.running())
 				if failed then
 					text ..= `\nthen, cleaning up: {failed}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
 				end
 				error(text, 0)
 			end

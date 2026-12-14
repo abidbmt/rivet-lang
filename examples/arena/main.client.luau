@@ -4,9 +4,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 347 29 348 30 349 31 350 30 351 32 352 30 353 33 354 30 355 29 356 37 357 38 358 39 359 38 360 40 361 38 362 41 363 38 364 42 365 38 366 37 367 387 368 388 369 389 370 390 371 391 372 393 373 394 374 395 375 396 376 397 377 398 378 399 379 400 380 402 381 404 382 405 384 404 387 408 388 409 390 408 391 412 392 413 393 414 401 413 402 417 404 418 408 419 412 420 416 421 417 422 418 423 422 424 423 425 427 426 434 427 438 428 440 430 441 431 442 432 447 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 303 29 304 30 305 31 306 30 307 32 308 30 309 33 310 30 311 29 312 37 313 38 314 39 315 38 316 40 317 38 318 41 319 38 320 42 321 38 322 37 323 387 324 388 325 389 326 390 327 391 328 393 329 394 330 395 331 396 332 397 333 398 334 399 335 400 336 402 337 404 338 405 340 404 343 408 344 409 346 408 347 412 348 413 349 414 357 413 358 417 360 418 364 419 368 420 372 421 373 422 374 423 378 424 379 425 383 426 390 427 394 428 402 430 403 431 404 432 409 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -58,43 +58,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -121,20 +91,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end
@@ -435,7 +391,13 @@ do
 			if ability == nil then
 				return
 			end
-			remote_cast:FireServer(rivet_pack.cast(ability, mouse.Hit.Position))
+			local _4 = buffer.create(13)
+			buffer.writeu8(_4, 0, ability)
+			local _5 = mouse.Hit.Position
+			buffer.writef32(_4, 1, _5.X)
+			buffer.writef32(_4, 5, _5.Y)
+			buffer.writef32(_4, 9, _5.Z)
+			remote_cast:FireServer(_4)
 		end, true))
 		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", @native function(dt: number)
 			local now: number = os.clock()

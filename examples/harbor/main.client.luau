@@ -7,9 +7,9 @@ local UserInputService = game:GetService("UserInputService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 607 34 608 35 609 34 610 38 611 39 612 40 613 39 614 41 615 39 616 42 617 39 618 43 619 39 620 44 621 39 622 45 623 39 624 46 625 39 626 38 627 148 628 149 629 148 630 153 631 154 632 155 633 156 635 158 636 156 637 161 638 162 639 161 640 193 641 194 642 195 643 196 644 197 645 198 646 199 647 200 650 203 651 200 652 214 653 215 654 216 655 217 656 218 659 221 660 218 661 311 662 312 663 314 664 315 666 316 667 317 668 318 669 319 670 320 675 314 676 350 677 351 678 352 679 353 680 361 681 362 682 363 683 362 684 364 685 362 686 365 687 362 688 366 689 362 690 367 691 362 692 368 693 362 694 369 695 362 696 361 697 374 698 375 699 374 700 651 701 652 708 653 709 652 710 656 711 657 715 658 716 657 717 661 718 662 719 663 720 662 721 666 722 667 723 668 727 669 728 670 729 671 730 672 734 673 735 674 736 667 737 666 738 678 739 679 740 680 741 679 742 683 743 684 744 685 745 684 746 688 748 689 749 690 753 691 757 692 759 693 763 694 764 695 765 696 766 697 767 698 768 699 769 700 770 701 771 692 773 703 775 704 779 705 780 706 781 707 782 708 783 709 784 710 785 711 786 703 788 713 790 714 791 715 792 716 793 717 794 718 795 719 796 720 797 721 798 713 800 725 806 726 811 727 813 728 820 729 821 730 822 731 823 732 824 733 825 734 826 727 828 736 830 737 835 725 836 742 841 743 849 744 855 743 856 746 857 747 859 749 860 750 864 751 865 752 866 753 870 754 871 755 872 756 873 757 874 758 880 749 881 760 882 761 885 742 886 765 887 766 891 767 895 768 896 769 897 770 898 771 899 772 900 773 901 774 902 775 908 765 910 691 911 778 915 779 916 780 917 781 919 783 920 784 926 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 563 34 564 35 565 34 566 38 567 39 568 40 569 39 570 41 571 39 572 42 573 39 574 43 575 39 576 44 577 39 578 45 579 39 580 46 581 39 582 38 583 148 584 149 585 148 586 153 587 154 588 155 589 156 591 158 592 156 593 161 594 162 595 161 596 193 597 194 598 195 599 196 600 197 601 198 602 199 603 200 606 203 607 200 608 214 609 215 610 216 611 217 612 218 615 221 616 218 617 311 618 312 619 314 620 315 622 316 623 317 624 318 625 319 626 320 631 314 632 350 633 351 634 352 635 353 636 361 637 362 638 363 639 362 640 364 641 362 642 365 643 362 644 366 645 362 646 367 647 362 648 368 649 362 650 369 651 362 652 361 653 374 654 375 655 374 656 651 657 652 664 653 665 652 666 656 667 657 671 658 672 657 673 661 674 662 675 663 676 662 677 666 678 667 679 668 683 669 684 670 685 671 686 672 690 673 691 674 692 667 693 666 694 678 695 679 696 680 697 679 698 683 699 684 700 685 701 684 702 688 704 689 705 690 709 691 713 692 715 693 719 694 720 695 721 696 722 697 723 698 724 699 725 700 726 701 727 692 729 703 731 704 735 705 736 706 737 707 738 708 739 709 740 710 741 711 742 703 744 713 746 714 747 715 748 716 749 717 750 718 751 719 752 720 753 721 754 713 756 725 762 726 767 727 769 728 776 729 777 730 778 731 779 732 780 733 781 734 782 727 784 736 786 737 791 725 792 742 797 743 805 744 811 743 812 746 813 747 815 749 816 750 820 751 821 752 822 753 826 754 827 755 828 756 829 757 830 758 836 749 837 760 838 761 841 742 842 765 843 766 847 767 851 768 852 769 853 770 854 771 855 772 856 773 857 774 858 775 864 765 866 691 867 778 871 779 872 780 873 781 875 783 876 784 882 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -61,43 +61,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -124,20 +94,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

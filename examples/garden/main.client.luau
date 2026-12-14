@@ -4,9 +4,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 336 236 337 237 338 238 339 239 340 240 341 241 342 244 343 245 344 246 345 247 346 248 347 249 348 252 349 253 351 252 352 294 354 295 358 296 362 297 366 298 367 299 368 300 372 301 373 302 374 303 376 305 377 306 379 308 381 310 383 312 385 314 387 316 393 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 292 236 293 237 294 238 295 239 296 240 297 241 298 244 299 245 300 246 301 247 302 248 303 249 304 252 305 253 307 252 308 294 310 295 314 296 318 297 322 298 323 299 324 300 328 301 329 302 330 303 332 305 333 306 335 308 339 310 343 312 347 314 349 316 355 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -58,43 +58,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -121,20 +91,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end
@@ -376,11 +332,17 @@ do
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				remote_tap:FireServer(mouse.Hit.Position)
 			elseif input.KeyCode == Enum.KeyCode.One then
-				remote_pick:FireServer(rivet_pack.pick(0))
+				local _2 = buffer.create(1)
+				buffer.writeu8(_2, 0, 0)
+				remote_pick:FireServer(_2)
 			elseif input.KeyCode == Enum.KeyCode.Two then
-				remote_pick:FireServer(rivet_pack.pick(1))
+				local _3 = buffer.create(1)
+				buffer.writeu8(_3, 0, 1)
+				remote_pick:FireServer(_3)
 			elseif input.KeyCode == Enum.KeyCode.Three then
-				remote_pick:FireServer(rivet_pack.pick(2))
+				local _4 = buffer.create(1)
+				buffer.writeu8(_4, 0, 2)
+				remote_pick:FireServer(_4)
 			elseif input.KeyCode == Enum.KeyCode.B then
 				remote_buy:FireServer()
 			elseif input.KeyCode == Enum.KeyCode.C then

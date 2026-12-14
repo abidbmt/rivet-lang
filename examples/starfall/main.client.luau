@@ -3,9 +3,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 592 65 593 66 594 65 595 79 596 80 597 79 598 146 599 147 600 149 601 150 603 151 604 152 605 153 606 154 607 155 612 149 613 161 614 162 630 163 631 164 632 165 633 166 635 161 636 212 637 215 638 216 639 349 640 351 641 352 644 351 645 570 647 571 648 572 652 573 656 574 658 575 662 576 663 577 664 578 665 579 666 580 667 581 668 582 669 583 670 574 672 585 674 586 678 587 679 588 680 589 681 590 682 591 683 592 684 593 685 585 687 595 689 596 690 597 691 598 692 599 693 600 694 601 695 602 696 603 697 595 699 605 701 606 705 607 709 608 710 609 711 610 712 611 713 612 714 613 715 614 716 605 718 616 720 617 721 618 725 619 726 620 727 621 728 622 729 623 730 624 731 625 732 626 733 616 736 573 740 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 548 65 549 66 550 65 551 79 552 80 553 79 554 146 555 147 556 149 557 150 559 151 560 152 561 153 562 154 563 155 568 149 569 161 570 162 586 163 587 164 588 165 589 166 591 161 592 212 593 215 594 216 595 349 596 351 597 352 600 351 601 570 603 571 604 572 608 573 612 574 614 575 618 576 619 577 620 578 621 579 622 580 623 581 624 582 625 583 626 574 628 585 630 586 634 587 635 588 636 589 637 590 638 591 639 592 640 593 641 585 643 595 645 596 646 597 647 598 648 599 649 600 650 601 651 602 652 603 653 595 655 605 657 606 661 607 665 608 666 609 667 610 668 611 669 612 670 613 671 614 672 605 674 616 676 617 677 618 681 619 682 620 683 621 684 622 685 623 686 624 687 625 688 626 689 616 692 573 696 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -57,43 +57,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -120,20 +90,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

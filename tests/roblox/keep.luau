@@ -110,8 +110,8 @@ local stats = p.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and the best wave", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Best wave") ~= nil)
 check("the yard, the heart and four gates are built", workspace:FindFirstChild("Heart") ~= nil and #workspace:GetChildren() >= 8)
 check("a joining player hears the round, reliably", A.last("show_round!", p) ~= nil)
-check("the round counts down once someone is here", wait_for(function() return round().stage == "Starting" and round().seconds > 0 end, 3))
-check("wave 1 starts after the countdown", wait_for(function() return round().stage == "Fighting" and round().wave == 1 end, 20))
+check("the round counts down once someone is here", wait_for(function() return round().stage == 1 and round().seconds > 0 end, 3))
+check("wave 1 starts after the countdown", wait_for(function() return round().stage == 2 and round().wave == 1 end, 20))
 check("its monsters come from the gates", wait_for(function() return workspace:FindFirstChild("Grunt") ~= nil end, 3))
 local sign = workspace.Heart.BillboardGui.TextLabel
 check("the heart's health is over it", sign.Text == "400 / 400")
@@ -133,7 +133,7 @@ local cleared = wait_for(function()
 		bolts += 1
 		task.wait(0.35)
 	end
-	return round().stage == "Resting"
+	return round().stage == 3
 end, 30)
 check("bolts clear wave 1", cleared)
 check("six grunts give 18 coins and 6 kills", h.coins == 18 and h.kills == 6)
@@ -143,16 +143,16 @@ check("only what changed: coins and kills", sent ~= nil and sent.best_wave == ni
 A.fire("bolt", p, Vector3.new(500, 0, 500))
 check("a bolt at nothing does nothing", h.coins == 18)
 
-A.fire("buy", p, "Bolt")
-check("Bolt 2 costs 20, and 18 is short", h.levels.Bolt == nil and A.last("tell", p) == "Bolt 2: 20 coins, and you have 18")
+A.fire("buy", p, 0)
+check("Bolt 2 costs 20, and 18 is short", h.levels[0] == nil and A.last("tell", p) == "Bolt 2: 20 coins, and you have 18")
 h.coins = 100
-A.fire("buy", p, "Bolt")
-check("with 100 it is bought", h.levels.Bolt == 2 and h.coins == 80)
+A.fire("buy", p, 0)
+check("with 100 it is bought", h.levels[0] == 2 and h.coins == 80)
 A.fire_raw("buy", p, "Wings")
 A.fire_raw("buy", p, buffer.fromstring("\3"))
 check("a power that doesn't exist is refused", h.levels.Wings == nil and h.coins == 80)
 
-check("wave 2 comes after the rest", wait_for(function() return round().wave == 2 and round().stage == "Fighting" end, 12))
+check("wave 2 comes after the rest", wait_for(function() return round().wave == 2 and round().stage == 2 end, 12))
 check("the monsters reach the heart and bite it", wait_for(function() return (round().heart or 400) < 400 end, 20))
 check("the heart's sign follows", sign.Text ~= "400 / 400")
 local near = 0
@@ -163,7 +163,7 @@ for _, d in workspace:GetChildren() do
 end
 A.fire("nova", p)
 check("a nova hits the monsters around you", near == 0 or h.kills > 6 or A.last("nova_cooled", p) == 6)
-check("the heart falls on wave 2", wait_for(function() return round().stage == "Lost" end, 30))
+check("the heart falls on wave 2", wait_for(function() return round().stage == 5 end, 30))
 check("the best wave is saved", h.best_wave == 2 and stats["Best wave"].Value == 2)
 local board = A.last("show_board", false)
 check("the board goes out", board ~= nil and board[1].name == "Wren" and board[1].rank == 1 and board[1].kills >= 6)
@@ -182,7 +182,7 @@ local function find(pattern)
 	return nil
 end
 check("it waits for players first", find("^Waiting for players$") ~= nil)
-heard.show_round({ stage = "Fighting", wave = 3, heart = 200, left = 5, seconds = 0 })
+heard.show_round({ stage = 2, wave = 3, heart = 200, left = 5, seconds = 0 })
 check("the round follows what the server sends", find("^Wave 3 of 10: 5 monsters$") ~= nil)
 check("coins start at the defaults", find("^0 coins    best wave 0$") ~= nil)
 heard.Hero({ coins = 120, levels = { Bolt = 2 }, best_wave = 4, wins = 0, kills = 9 })

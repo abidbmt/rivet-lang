@@ -7,9 +7,9 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 do
-	local map, files, shift = "1 0 1149 22 1150 23 1153 24 1162 25 1172 23 1174 28 1175 29 1176 30 1177 31 1178 32 1179 33 1180 34 1181 35 1182 36 1183 37 1184 40 1185 41 1186 40 1187 79 1188 80 1189 81 1190 80 1191 82 1192 80 1193 83 1194 80 1195 79 1196 87 1197 88 1198 89 1199 88 1200 90 1201 88 1202 91 1203 88 1204 87 1205 95 1206 96 1207 97 1208 96 1209 98 1210 96 1211 99 1212 96 1213 95 1214 104 1215 105 1216 106 1217 105 1218 107 1219 105 1220 108 1221 105 1222 104 1223 112 1224 113 1227 114 1228 113 1230 115 1231 113 1232 116 1233 113 1234 117 1235 113 1236 112 1237 121 1238 122 1241 123 1242 122 1244 124 1245 122 1246 125 1247 122 1248 126 1249 122 1250 121 1251 130 1252 131 1253 132 1254 133 1256 135 1257 133 1258 139 1259 140 1262 141 1264 143 1265 144 1267 145 1269 146 1273 150 1275 151 1276 152 1279 155 1280 156 1281 157 1283 159 1284 157 1285 164 1286 165 1287 166 1289 167 1292 168 1295 169 1299 173 1300 169 1301 177 1302 178 1303 179 1304 178 1305 180 1306 178 1307 181 1308 178 1309 182 1310 178 1311 177 1312 186 1313 187 1314 188 1315 187 1316 189 1317 187 1318 190 1319 187 1320 191 1321 187 1322 186 1323 196 1324 197 1325 198 1326 199 1328 201 1329 199 1330 204 1331 205 1332 204 1333 250 1334 251 1335 250 1336 255 1337 256 1338 255 1339 259 1340 260 1341 261 1344 262 1355 263 1365 264 1375 265 1386 261 1387 267 1388 268 1389 269 1390 270 1392 272 1404 275 1405 276 1416 279 1417 280 1418 281 1419 280 1420 282 1421 280 1422 283 1423 280 1424 279 1425 288 1426 289 1427 290 1429 291 1438 292 1443 293 1455 292 1457 291 1458 296 1459 298 1461 299 1462 300 1463 301 1464 302 1466 303 1467 304 1469 306 1470 307 1471 306 1472 310 1473 311 1474 312 1483 311 1484 314 1487 316 1488 317 1489 318 1490 319 1493 322 1494 323 1495 324 1496 325 1500 329 1501 330 1503 333 1504 334 1505 335 1514 367 1515 368 1516 369 1517 370 1518 374 1519 376 1523 377 1524 378 1525 379 1527 381 1528 382 1529 383 1530 384 1533 387 1534 388 1535 389 1537 391 1541 393 1544 394 1545 395 1546 396 1547 397 1548 398 1551 400 1554 375 1565 404 1566 405 1567 406 1571 407 1574 408 1576 409 1577 410 1581 412 1583 415 1584 416 1585 417 1586 416 1587 418 1588 416 1589 419 1590 416 1591 420 1592 416 1593 415 1594 425 1595 426 1596 427 1598 429 1599 430 1600 431 1602 433 1604 434 1605 435 1606 436 1607 437 1608 438 1612 443 1613 444 1614 445 1615 446 1618 449 1619 446 1620 453 1621 454 1622 455 1623 456 1624 457 1625 458 1626 459 1627 460 1629 462 1630 463 1632 465 1633 466 1634 467 1635 468 1636 469 1637 470 1639 472 1640 473 1641 474 1643 476 1644 477 1645 478 1646 479 1649 482 1650 483 1651 484 1652 485 1654 487 1658 494 1659 495 1660 494 1661 718 1662 719 1663 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1174 22 1175 23 1178 24 1187 25 1197 23 1199 28 1200 29 1201 30 1202 31 1203 32 1204 33 1205 34 1206 35 1207 36 1208 37 1209 40 1210 41 1211 40 1212 79 1213 80 1214 81 1215 80 1216 82 1217 80 1218 83 1219 80 1220 79 1221 87 1222 88 1223 89 1224 88 1225 90 1226 88 1227 91 1228 88 1229 87 1230 95 1231 96 1232 97 1233 96 1234 98 1235 96 1236 99 1237 96 1238 95 1239 104 1240 105 1241 106 1242 105 1243 107 1244 105 1245 108 1246 105 1247 104 1248 112 1249 113 1252 114 1253 113 1255 115 1256 113 1257 116 1258 113 1259 117 1260 113 1261 112 1262 121 1263 122 1266 123 1267 122 1269 124 1270 122 1271 125 1272 122 1273 126 1274 122 1275 121 1276 130 1277 131 1278 132 1279 133 1281 135 1282 133 1283 139 1284 140 1287 141 1289 143 1290 144 1292 145 1294 146 1298 150 1300 151 1301 152 1304 155 1305 156 1306 157 1308 159 1309 157 1310 164 1311 165 1312 166 1314 167 1317 168 1320 169 1324 173 1325 169 1326 177 1327 178 1328 179 1329 178 1330 180 1331 178 1332 181 1333 178 1334 182 1335 178 1336 177 1337 186 1338 187 1339 188 1340 187 1341 189 1342 187 1343 190 1344 187 1345 191 1346 187 1347 186 1348 196 1349 197 1350 198 1351 199 1353 201 1354 199 1355 204 1356 205 1357 204 1358 250 1359 251 1360 250 1361 255 1362 256 1363 255 1364 259 1365 260 1366 261 1369 262 1380 263 1390 264 1400 265 1411 261 1412 267 1413 268 1414 269 1415 270 1417 272 1429 275 1430 276 1441 279 1442 280 1443 281 1444 280 1445 282 1446 280 1447 283 1448 280 1449 279 1450 288 1451 289 1452 290 1454 291 1463 292 1468 293 1480 292 1482 291 1483 296 1484 298 1486 299 1487 300 1488 301 1489 302 1491 303 1492 304 1494 306 1495 307 1496 306 1497 310 1498 311 1499 312 1508 311 1509 314 1512 316 1513 317 1514 318 1515 319 1518 322 1519 323 1520 324 1521 325 1525 329 1526 330 1528 333 1529 334 1530 335 1539 367 1540 368 1541 369 1542 370 1543 374 1634 376 1638 377 1639 378 1640 379 1642 381 1643 382 1644 383 1645 384 1648 387 1649 388 1650 389 1652 391 1656 393 1659 394 1660 395 1661 396 1662 397 1663 398 1666 400 1669 375 1671 404 1672 405 1673 406 1677 407 1680 408 1682 409 1683 410 1687 412 1689 415 1690 416 1691 417 1692 416 1693 418 1694 416 1695 419 1696 416 1697 420 1698 416 1699 415 1700 425 1701 426 1702 427 1704 429 1705 430 1706 431 1708 433 1710 434 1711 435 1712 436 1713 437 1714 438 1718 443 1719 444 1720 445 1721 446 1724 449 1725 446 1726 453 1727 454 1728 455 1729 456 1730 457 1731 458 1732 459 1733 460 1735 462 1736 463 1738 465 1739 466 1740 467 1741 468 1742 469 1743 470 1745 472 1746 473 1747 474 1749 476 1750 477 1751 478 1752 479 1755 482 1756 483 1757 484 1758 485 1760 487 1764 494 1765 495 1766 494 1767 718 1768 719 1769 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -61,23 +61,33 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	do
+		local first = table.create(4, false)
+		local row = first
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+		row[1] = first
+		rivet_ring = first
 	end
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -85,19 +95,31 @@ do
 		end
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -124,19 +146,20 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				local rows, row, now = {}, rivet_ring, os.clock()
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+					row = row[1]
+				end
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 				error(text, 0)
 			end
@@ -358,6 +381,7 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 local remote_launch_limit = rivet_limit(1)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -456,6 +480,7 @@ do
 		end
 		return nil, at
 	end
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_pack.show_stage(a1)
 		local at = 0
 		local c1 = a1[1]
@@ -1515,7 +1540,97 @@ local entries: {any} = {}
 local wind: number = 1
 local open: boolean = true
 local finished: number = 0
-@native local function launch(player, design: {any})
+@native local function launch(player, rivet_b)
+	if not remote_launch_limit(player) then
+		return
+	end
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local design
+	do
+		if rivet_at + 1 > rivet_len then
+			return
+		end
+		local rivet_v1
+		local rivet_t2 = buffer.readu8(rivet_b, rivet_at)
+		rivet_at += 1
+		if rivet_t2 == 1 then
+			local rivet_n4
+			rivet_n4, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+			if rivet_n4 == nil or rivet_n4 > 800 or rivet_at + rivet_n4 > rivet_len then
+				return
+			end
+			local rivet_v3 = buffer.readstring(rivet_b, rivet_at, rivet_n4)
+			rivet_at += rivet_n4
+			if (utf8.len(rivet_v3) or 201) > 200 then
+				return
+			end
+			rivet_v1 = rivet_v3
+		elseif rivet_t2 ~= 0 then
+			return false
+		end
+		if rivet_at + 1 > rivet_len then
+			return
+		end
+		local rivet_v5 = buffer.readu8(rivet_b, rivet_at)
+		if rivet_v5 > 2 then
+			return
+		end
+		rivet_at += 1
+		local rivet_n7
+		rivet_n7, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+		if rivet_n7 == nil or rivet_n7 > 200 or rivet_n7 > rivet_len - rivet_at then
+			return
+		end
+		local rivet_v6 = table.create(rivet_n7)
+		for rivet_i8 = 1, rivet_n7 do
+			if rivet_at + 1 > rivet_len then
+				return
+			end
+			local rivet_c10 = buffer.readu8(rivet_b, rivet_at)
+			if rivet_c10 > 3 then
+				return
+			end
+			rivet_at += 1
+			local rivet_v9
+			if rivet_c10 == 0 then
+				local rivet_v11
+				rivet_v11, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+				if rivet_v11 == nil then
+					return
+				end
+				rivet_v9 = {"Sail", rivet_v11}
+			elseif rivet_c10 == 1 then
+				local rivet_v12
+				rivet_v12, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+				if rivet_v12 == nil then
+					return
+				end
+				rivet_v9 = {"Oars", rivet_v12}
+			elseif rivet_c10 == 2 then
+				if rivet_at + 12 > rivet_len then
+					return
+				end
+				local rivet_v13 = Color3.new(buffer.readf32(rivet_b, rivet_at), buffer.readf32(rivet_b, rivet_at + 4), buffer.readf32(rivet_b, rivet_at + 8))
+				if (rivet_v13.R + rivet_v13.G + rivet_v13.B) * 0 ~= 0 then
+					return
+				end
+				rivet_v9 = {"Flag", rivet_v13}
+				rivet_at += 12
+			else
+				rivet_v9 = {"Lantern"}
+			end
+			rivet_v6[rivet_i8] = rivet_v9
+		end
+		design = {name = rivet_v1, hull = rivet_v5, fittings = rivet_v6}
+	end
+	if rivet_at ~= rivet_len then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local captain: {any} = Captain.saves[player]
 	if captain == nil then
 		return
@@ -1551,17 +1666,8 @@ local finished: number = 0
 		remote_tell:FireClient(player, why)
 	end
 end
-remote_launch.OnServerEvent:Connect(rivet_thread("remote `launch`", function(player, ...)
-	if not remote_launch_limit(player) then
-		return
-	end
-	local rivet_ok, design = rivet_unpack.launch(...)
-	if not rivet_ok then
-		return
-	end
-	rivet_heard(player, "launch", "v", design)
-	launch(player, design)
-end, true))
+remote_launch.OnServerEvent:Connect(rivet_thread("remote `launch`", launch, true, nil, 1))
+rivet_said[1] = {"launch", rivet_unpack.launch, "v"}
 local function arrive(entry: {any})
 	local won: number = prize(entry.place)
 	local captain: {any} = Captain.saves[entry.player]

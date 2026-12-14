@@ -4,9 +4,9 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local rivet_thread, rivet_heard
+local rivet_thread
 do
-	local map, files, shift = "1 0 744 18 745 19 746 18 747 22 748 23 749 24 750 23 751 25 752 23 753 26 754 23 755 27 756 23 757 28 758 23 759 29 760 23 761 22 762 46 763 47 764 48 765 47 766 49 767 47 768 50 769 47 770 51 771 47 772 52 773 47 774 53 775 47 776 46 777 58 778 59 779 60 780 59 781 61 782 59 783 62 784 59 785 63 786 59 787 64 788 59 789 58 790 69 791 70 794 69 795 74 796 75 797 74 798 122 799 123 800 124 801 125 803 127 804 125 805 135 806 136 807 135 808 196 809 197 810 198 811 199 812 205 813 208 814 209 815 210 816 209 817 211 818 209 819 212 820 209 821 213 822 209 823 214 824 209 825 215 826 209 827 208 828 220 829 221 830 220 831 276 832 277 836 278 837 277 838 349 839 350 840 352 841 353 843 354 844 355 845 356 846 357 847 358 852 352 853 467 854 469 855 470 857 471 858 472 862 469 863 481 864 482 865 483 866 482 867 484 869 485 870 484 871 487 872 484 873 482 874 481 875 491 876 492 877 491 878 495 879 496 880 497 881 496 882 500 883 501 884 502 885 501 886 505 888 506 889 507 893 508 897 509 899 510 903 511 904 512 905 513 906 514 907 515 908 516 909 517 910 518 911 509 913 520 915 521 919 522 920 523 921 524 922 525 923 526 924 527 925 528 926 520 928 530 930 531 931 532 932 533 933 534 934 535 935 536 936 537 937 538 938 530 940 540 941 541 945 542 946 543 947 544 951 545 952 546 953 547 954 548 955 549 961 540 962 551 963 552 965 554 966 555 970 556 974 557 975 558 976 559 977 560 978 561 979 562 980 563 981 564 987 554 988 566 990 567 994 568 998 569 999 570 1000 571 1001 572 1002 573 1003 574 1004 575 1005 566 1008 508 1009 581 1010 582 1015 583 1033 582 1035 586 1036 587 1041 588 1059 587 1061 591 1062 592 1067 593 1082 592 1084 597 1088 598 1089 599 1090 600 1092 602 1096 603 1098 604 1100 605 1102 606 1104 607 1106 608 1108 606 1109 604 1114 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 700 18 701 19 702 18 703 22 704 23 705 24 706 23 707 25 708 23 709 26 710 23 711 27 712 23 713 28 714 23 715 29 716 23 717 22 718 46 719 47 720 48 721 47 722 49 723 47 724 50 725 47 726 51 727 47 728 52 729 47 730 53 731 47 732 46 733 58 734 59 735 60 736 59 737 61 738 59 739 62 740 59 741 63 742 59 743 64 744 59 745 58 746 69 747 70 750 69 751 74 752 75 753 74 754 122 755 123 756 124 757 125 759 127 760 125 761 135 762 136 763 135 764 196 765 197 766 198 767 199 768 205 769 208 770 209 771 210 772 209 773 211 774 209 775 212 776 209 777 213 778 209 779 214 780 209 781 215 782 209 783 208 784 220 785 221 786 220 787 276 788 277 792 278 793 277 794 349 795 350 796 352 797 353 799 354 800 355 801 356 802 357 803 358 808 352 809 467 810 469 811 470 813 471 814 472 818 469 819 481 820 482 821 483 822 482 823 484 825 485 826 484 827 487 828 484 829 482 830 481 831 491 832 492 833 491 834 495 835 496 836 497 837 496 838 500 839 501 840 502 841 501 842 505 844 506 845 507 849 508 853 509 855 510 859 511 860 512 861 513 862 514 863 515 864 516 865 517 866 518 867 509 869 520 871 521 875 522 876 523 877 524 878 525 879 526 880 527 881 528 882 520 884 530 886 531 887 532 888 533 889 534 890 535 891 536 892 537 893 538 894 530 896 540 897 541 901 542 902 543 903 544 907 545 908 546 909 547 910 548 911 549 917 540 918 551 919 552 921 554 922 555 926 556 930 557 931 558 932 559 933 560 934 561 935 562 936 563 937 564 943 554 944 566 946 567 950 568 954 569 955 570 956 571 957 572 958 573 959 574 960 575 961 566 964 508 965 581 966 582 971 583 989 582 991 586 992 587 997 588 1015 587 1017 591 1018 592 1023 593 1038 592 1040 597 1044 598 1045 599 1046 600 1048 602 1052 603 1054 604 1056 605 1058 606 1060 607 1062 608 1064 606 1065 604 1070 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -58,43 +58,13 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
-	end
-	local function said(v: any, how: string): string
-		if v == nil then
-			return "nil"
-		elseif how == "i" and typeof(v) == "Instance" then
-			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
-		elseif how == "s" then
-			return string.format("%q", v)
-		elseif typeof(v) == "Vector3" then
-			return `Vector3({v.X}, {v.Y}, {v.Z})`
-		end
-		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
-	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
-		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
-	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -121,20 +91,6 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
-				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
-					end
-				end
 				error(text, 0)
 			end
 		end

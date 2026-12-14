@@ -1,0 +1,22 @@
+var total = 0
+var count = 0
+var biggest = 0.0
+
+fn add_up(list: [number]) {
+    for x in list {
+        count += 1
+        total += math.floor(x)
+        if x > biggest {
+            biggest = x
+        }
+    }
+}
+
+spawn {
+    add_up([1.5, 2.5, 1 / 0, 4.5])
+}
+spawn {
+    print("after a stop part way: total {total}, count {count}, biggest {biggest}")
+    add_up([10.25])
+    print("then: total {total}, count {count}, biggest {biggest}")
+}

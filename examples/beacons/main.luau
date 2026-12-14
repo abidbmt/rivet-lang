@@ -6,9 +6,9 @@ local rivet_top = {}
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 local RunService = game:GetService("RunService")
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 do
-	local map, files, shift = "1 0 1451 41 1452 42 1453 41 1454 45 1455 46 1456 45 1457 49 1458 50 1459 51 1460 50 1461 52 1462 50 1463 49 1464 56 1465 57 1466 58 1467 57 1468 59 1469 57 1470 56 1471 63 1472 64 1473 65 1474 64 1475 66 1476 64 1477 67 1478 64 1479 68 1480 64 1481 63 1482 72 1483 73 1484 74 1485 73 1486 75 1487 73 1488 76 1489 73 1490 77 1491 73 1492 72 1493 95 1494 96 1495 97 1496 96 1497 98 1498 96 1499 99 1500 96 1501 100 1502 96 1503 95 1504 104 1505 105 1506 106 1507 105 1508 107 1509 105 1510 108 1511 105 1512 109 1513 105 1514 104 1515 113 1516 114 1517 115 1518 114 1519 116 1520 114 1521 117 1522 114 1523 118 1524 114 1525 113 1526 124 1527 125 1528 126 1529 127 1531 128 1532 129 1536 131 1537 132 1540 131 1541 136 1542 137 1543 138 1545 140 1548 138 1549 144 1550 145 1551 144 1552 149 1553 150 1554 151 1555 152 1556 153 1560 157 1561 158 1562 157 1563 161 1564 162 1565 161 1566 166 1567 167 1568 168 1570 169 1571 170 1572 171 1573 172 1574 171 1575 182 1576 183 1577 182 1578 196 1579 197 1583 201 1584 202 1585 203 1587 205 1588 206 1589 207 1592 210 1593 207 1594 214 1595 215 1596 216 1598 218 1599 219 1601 221 1602 219 1603 225 1604 226 1605 227 1606 226 1607 228 1608 226 1609 229 1610 226 1611 230 1612 226 1613 225 1614 234 1615 235 1616 236 1617 235 1618 237 1619 235 1620 238 1621 235 1622 239 1623 235 1624 234 1625 243 1626 244 1627 245 1628 244 1629 246 1630 244 1631 247 1632 244 1633 248 1634 244 1635 243 1636 253 1637 254 1640 253 1641 257 1642 258 1643 257 1644 262 1645 263 1646 264 1648 266 1649 267 1651 269 1652 267 1653 272 1654 273 1655 272 1656 283 1657 284 1658 283 1659 287 1660 288 1661 289 1662 288 1663 415 1664 416 1665 417 1666 418 1667 419 1668 420 1669 421 1670 422 1671 423 1672 424 1673 426 1674 427 1675 428 1676 427 1677 429 1678 427 1679 426 1680 433 1681 434 1682 433 1683 438 1684 439 1685 440 1686 439 1687 441 1688 439 1689 442 1690 439 1691 443 1692 439 1693 438 1694 447 1695 448 1696 449 1697 448 1698 450 1699 448 1700 451 1701 448 1702 452 1703 448 1704 447 1705 460 1706 482 1707 484 1708 485 1710 488 1715 489 1720 491 1721 492 1722 493 1723 492 1724 494 1725 492 1726 491 1727 498 1728 499 1729 498 1730 502 1731 503 1732 502 1733 506 1734 507 1735 508 1736 509 1737 510 1740 513 1741 510 1742 516 1743 517 1744 518 1745 519 1748 522 1749 519 1750 525 1751 526 1763 525 1764 529 1765 530 1766 531 1767 532 1768 533 1771 536 1772 533 1773 540 1774 541 1775 542 1777 543 1778 544 1779 545 1780 546 1781 547 1782 548 1783 549 1787 550 1788 551 1789 552 1790 553 1791 542 1792 555 1803 558 1804 559 1817 560 1819 563 1820 564 1821 565 1822 566 1823 567 1824 568 1825 569 1826 570 1827 571 1828 572 1829 573 1830 575 1832 578 1833 579 1834 580 1835 581 1836 582 1837 583 1838 584 1839 585 1840 586 1841 588 1843 591 1844 592 1846 593 1847 594 1848 595 1849 596 1850 597 1851 598 1852 599 1853 600 1854 592 1855 602 1857 603 1858 604 1859 605 1860 606 1861 607 1862 608 1863 609 1864 610 1865 611 1866 602 1867 613 1868 614 1869 615 1871 619 1872 620 1873 621 1875 622 1876 623 1877 624 1878 625 1879 626 1880 627 1881 628 1882 621 1883 630 1884 631 1886 632 1887 633 1888 634 1889 635 1890 636 1891 637 1892 638 1893 631 1895 641 1896 642 1897 643 1898 644 1899 645 1900 646 1901 647 1902 648 1903 649 1904 651 1905 652 1908 653 1910 654 1911 655 1912 656 1913 657 1914 658 1915 659 1916 660 1917 661 1918 653 1921 652 1923 643 1924 665 1926 666 1927 667 1928 668 1929 669 1930 670 1931 671 1932 672 1933 665 1935 677 1936 678 1937 679 1939 681 1940 682 1941 683 1942 684 1945 689 1946 690 1950 691 1952 695 1953 696 1954 697 1955 698 1956 699 1959 735 1960 737 1964 738 1965 739 1967 740 1968 741 1969 742 1971 744 1972 745 1974 746 1975 747 1977 749 1979 750 1981 751 1982 752 1984 754 1985 755 1987 756 1988 757 1990 759 1992 760 1994 761 1996 762 1998 736 2009 765 2010 767 2014 768 2015 769 2016 770 2018 771 2019 772 2021 774 2022 775 2024 776 2025 777 2027 779 2029 780 2031 781 2033 782 2035 766 2046 786 2047 788 2051 789 2052 790 2053 791 2055 793 2058 787 2069 797 2070 799 2072 800 2074 801 2076 804 2077 805 2080 806 2089 807 2099 805 2101 822 2102 823 2103 824 2104 825 2105 827 2106 828 2108 829 2110 831 2111 832 2112 833 2113 832 2114 867 2115 868 2119 869 2120 868 2121 873 2122 875 2123 876 2124 877 2126 881 2127 882 2128 883 2129 884 2130 885 2132 887 2136 888 2137 889 2140 892 2141 889 2142 896 2143 897 2153 898 2154 899 2155 900 2156 901 2158 902 2160 904 2161 905 2163 907 2164 908 2166 909 2169 911 2170 912 2172 913 2174 915 2178 916 2179 917 2180 918 2184 919 2187 920 2189 921 2191 924 2192 925 2193 926 2195 928 2196 929 2197 930 2199 931 2201 933 2203 936 2204 937 2205 938 2207 940 2208 941 2209 942 2211 943 2213 945 2214 946 2215 947 2217 949 2219 953 2220 954 2221 955 2222 956 2223 957 2224 958 2226 998 2227 999 2228 1000 2229 1001 2230 1002 2231 1004 2232 1005 2233 1006 2234 1007 2238 1012 2239 1013 2240 1014 2241 1015 2243 1018 2244 1019 2245 1018 2246 1022 2247 1023 2248 1022 2249 1027 2250 1028 2251 1029 2252 1030 2255 1031 2256 1032 2257 1033 2258 1034 2259 1035 2260 1036 2264 1040 2265 1041 2266 1042 2267 1043 2268 1044 2272 1048 2273 1049 2274 1050 2275 1051 2276 1052 2280 1056 2281 1057 2282 1058 2284 1060 2300 1061 2301 1062 2302 1063 2306 1068 2307 1069 2308 1070 2309 1071 2310 1072 2312 1074 2314 1078 2315 1079 2316 1080 2317 1081 2320 1082 2321 1083 2322 1084 2323 1085 2325 1087 2326 1088 2329 1091 2330 1092 2331 1093 2332 1094 2334 1096 2335 1097 2338 1100 2339 1101 2340 1102 2341 1103 2343 1105 2344 1106 2347 1109 2348 1110 2349 1111 2351 1113 2367 1114 2368 1115 2369 1116 2370 1117 2372 1119 2373 1120 2374 1121 2375 1122 2377 1124 2381 1130 2382 1131 2383 1132 2384 1133 2387 1134 2388 1135 2389 1136 2390 1137 2392 1139 2395 1142 2408 1143 2409 1144 2410 1145 2412 1147 2413 1148 2414 1149 2417 1153 2418 1154 2419 1153 2420 1157 2421 1158 2422 1159 2424 1161 2425 1162 2426 1163 2427 1164 2430 1254 2431 1255 2432 1257 2433 1258 2435 1261 2436 1262 2438 1263 2440 1265 2441 1266 2442 1267 2443 1266 2444 1270 2445 1271 2447 1312 2448 1314 2449 1315 2451 1317 2455 1318 2459 1319 2469 1320 2470 1321 2474 1322 2475 1323 2476 1324 2477 1325 2478 1326 2480 1328 2481 1329 2482 1330 2484 1332 2486 1333 2487 1334 2488 1335 2489 1336 2490 1337 2492 1339 2496 1340 2499 1313 2509 1345 2510 1347 2511 1348 2513 1350 2517 1351 2521 1352 2531 1353 2532 1354 2533 1355 2535 1357 2536 1358 2537 1359 2538 1360 2540 1362 2541 1363 2542 1364 2543 1365 2545 1366 2547 1367 2549 1368 2552 1346 2559 1372 2560 1373 2561 1374 2562 1375 2564 1379 2565 1380 2566 1381 2567 1382 2568 1383 2569 1384 2570 1385 2571 1386 2572 1387 2573 1388 2574 1389 2575 1390 2576 1391 2577 1392 2578 1394 2584 1395 2585 1396 2588 1401 2589 1402 2590 1403 2591 1404 2593 1406 2597 1407 2598 1408 2599 1409 2602 1412 2604 1416 2605 1417 2606 1418 2607 1419 2608 1420 2609 1421 2610 1422 2611 1423 2612 1424 2613 1425 2614 1427 2615 1428 2617 1429 2618 1430 2619 1431 2620 1432 2621 1433 2622 1434 2623 1435 2624 1436 2625 1428 2628 1419 2629 1439 2630 1440 2631 1441 2632 1442 2633 1443 2634 1444 2635 1445 2639 1446 2640 1447 2642 1449 2645 1454 2646 1455 2647 1456 2648 1457 2649 1458 2650 1459 2652 1461 2668 1462 2669 1463 2670 1464 2671 1465 2674 1468 2675 1465 2676 1471 2677 1472 2678 1473 2681 1553 2682 1554 2683 1556 2684 1557 2685 1558 2687 1566 2688 1568 2689 1569 2691 1571 2692 1572 2694 1567 2705 1575 2706 1577 2707 1578 2709 1580 2710 1581 2712 1576 2719 1584 2720 1586 2721 1587 2723 1589 2724 1590 2726 1585 2736 1593 2737 1594 2738 1595 2739 1597 2740 1598 2741 1599 2742 1600 2743 1601 2746 1604 2747 1601 2748 1607 2749 1608 2750 1609 2751 1610 2752 1611 2755 1614 2756 1611 2757 1617 2758 1618 2759 1617 2760 1630 2761 1631 2762 1630 2763 1636 2764 1637 2765 1638 2766 1639 2770 1640 2771 1641 2773 1643 2774 1641 2775 1646 2776 1647 2777 1648 2778 1649 2779 1650 2780 1651 2781 1652 2782 1653 2785 1656 2786 1653 2787 1660 2788 1661 2789 1662 2790 1663 2791 1664 2792 1665 2793 1666 2794 1667 2795 1668 2798 1672 2799 1673 2800 1674 2801 1675 2802 1676 2803 1677 2804 1678 2805 1679 2809 1680 2813 1681 2814 1682 2816 1683 2817 1684 2821 1686 2824 1688 2825 1695 2828 1699 2829 1700 2830 1701 2831 1702 2832 1703 2833 1704 2834 1705 2835 1706 2836 1707 2837 1708 2838 1709 2841 1710 2842 1711 2844 1713 2845 1714 2846 1715 2847 1716 2851 1718 2852 1719 2853 1720 2854 1721 2855 1722 2856 1723 2857 1724 2858 1725 2859 1726 2861 1729 2862 1730 2863 1731 2864 1732 2865 1733 2866 1734 2868 1736 2869 1737 2870 1738 2871 1739 2872 1740 2873 1741 2874 1742 2876 1744 2877 1745 2878 1746 2881 1749 2882 1750 2886 1757 2887 1759 2888 1760 2889 1761 2890 1762 2891 1763 2892 1764 2893 1765 2895 1767 2896 1768 2897 1769 2901 1774 2902 1775 2903 1776 2905 2434 2906 2436 2907 2437 2909 0", {"rules.rivet", 0, "look.rivet", 412, "arena.rivet", 454, "fighter.rivet", 701, "combat.rivet", 809, "shots.rivet", 959, "weapons.rivet", 1240, "round.rivet", 1475, "shop.rivet", 1777, "screen.rivet", 1951, "main.rivet", 2430}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1476 41 1477 42 1478 41 1479 45 1480 46 1481 45 1482 49 1483 50 1484 51 1485 50 1486 52 1487 50 1488 49 1489 56 1490 57 1491 58 1492 57 1493 59 1494 57 1495 56 1496 63 1497 64 1498 65 1499 64 1500 66 1501 64 1502 67 1503 64 1504 68 1505 64 1506 63 1507 72 1508 73 1509 74 1510 73 1511 75 1512 73 1513 76 1514 73 1515 77 1516 73 1517 72 1518 95 1519 96 1520 97 1521 96 1522 98 1523 96 1524 99 1525 96 1526 100 1527 96 1528 95 1529 104 1530 105 1531 106 1532 105 1533 107 1534 105 1535 108 1536 105 1537 109 1538 105 1539 104 1540 113 1541 114 1542 115 1543 114 1544 116 1545 114 1546 117 1547 114 1548 118 1549 114 1550 113 1551 124 1552 125 1553 126 1554 127 1556 128 1557 129 1561 131 1562 132 1565 131 1566 136 1567 137 1568 138 1570 140 1573 138 1574 144 1575 145 1576 144 1577 149 1578 150 1579 151 1580 152 1581 153 1585 157 1586 158 1587 157 1588 161 1589 162 1590 161 1591 166 1592 167 1593 168 1595 169 1596 170 1597 171 1598 172 1599 171 1600 182 1601 183 1602 182 1603 196 1604 197 1608 201 1609 202 1610 203 1612 205 1613 206 1614 207 1617 210 1618 207 1619 214 1620 215 1621 216 1623 218 1624 219 1626 221 1627 219 1628 225 1629 226 1630 227 1631 226 1632 228 1633 226 1634 229 1635 226 1636 230 1637 226 1638 225 1639 234 1640 235 1641 236 1642 235 1643 237 1644 235 1645 238 1646 235 1647 239 1648 235 1649 234 1650 243 1651 244 1652 245 1653 244 1654 246 1655 244 1656 247 1657 244 1658 248 1659 244 1660 243 1661 253 1662 254 1665 253 1666 257 1667 258 1668 257 1669 262 1670 263 1671 264 1673 266 1674 267 1676 269 1677 267 1678 272 1679 273 1680 272 1681 283 1682 284 1683 283 1684 287 1685 288 1686 289 1687 288 1688 415 1689 416 1690 417 1691 418 1692 419 1693 420 1694 421 1695 422 1696 423 1697 424 1698 426 1699 427 1700 428 1701 427 1702 429 1703 427 1704 426 1705 433 1706 434 1707 433 1708 438 1709 439 1710 440 1711 439 1712 441 1713 439 1714 442 1715 439 1716 443 1717 439 1718 438 1719 447 1720 448 1721 449 1722 448 1723 450 1724 448 1725 451 1726 448 1727 452 1728 448 1729 447 1730 460 1731 482 1732 484 1733 485 1735 488 1740 489 1745 491 1746 492 1747 493 1748 492 1749 494 1750 492 1751 491 1752 498 1753 499 1754 498 1755 502 1756 503 1757 502 1758 506 1759 507 1760 508 1761 509 1762 510 1765 513 1766 510 1767 516 1768 517 1769 518 1770 519 1773 522 1774 519 1775 525 1776 526 1788 525 1789 529 1790 530 1791 531 1792 532 1793 533 1796 536 1797 533 1798 540 1799 541 1800 542 1802 543 1803 544 1804 545 1805 546 1806 547 1807 548 1808 549 1812 550 1813 551 1814 552 1815 553 1816 542 1817 555 1828 558 1829 559 1842 560 1844 563 1845 564 1846 565 1847 566 1848 567 1849 568 1850 569 1851 570 1852 571 1853 572 1854 573 1855 575 1857 578 1858 579 1859 580 1860 581 1861 582 1862 583 1863 584 1864 585 1865 586 1866 588 1868 591 1869 592 1871 593 1872 594 1873 595 1874 596 1875 597 1876 598 1877 599 1878 600 1879 592 1880 602 1882 603 1883 604 1884 605 1885 606 1886 607 1887 608 1888 609 1889 610 1890 611 1891 602 1892 613 1893 614 1894 615 1896 619 1897 620 1898 621 1900 622 1901 623 1902 624 1903 625 1904 626 1905 627 1906 628 1907 621 1908 630 1909 631 1911 632 1912 633 1913 634 1914 635 1915 636 1916 637 1917 638 1918 631 1920 641 1921 642 1922 643 1923 644 1924 645 1925 646 1926 647 1927 648 1928 649 1929 651 1930 652 1933 653 1935 654 1936 655 1937 656 1938 657 1939 658 1940 659 1941 660 1942 661 1943 653 1946 652 1948 643 1949 665 1951 666 1952 667 1953 668 1954 669 1955 670 1956 671 1957 672 1958 665 1960 677 1961 678 1962 679 1964 681 1965 682 1966 683 1967 684 1970 689 1971 690 1975 691 1977 695 1978 696 1979 697 1980 698 1981 699 1984 735 2001 737 2005 738 2006 739 2008 740 2009 741 2010 742 2012 744 2013 745 2015 746 2016 747 2018 749 2020 750 2022 751 2023 752 2025 754 2026 755 2028 756 2029 757 2031 759 2033 760 2035 761 2037 762 2039 736 2041 765 2058 767 2062 768 2063 769 2064 770 2066 771 2067 772 2069 774 2070 775 2072 776 2073 777 2075 779 2077 780 2079 781 2081 782 2083 766 2085 786 2102 788 2106 789 2107 790 2108 791 2110 793 2113 787 2115 797 2116 799 2118 800 2120 801 2122 804 2123 805 2126 806 2135 807 2145 805 2147 822 2148 823 2149 824 2150 825 2151 827 2152 828 2154 829 2156 831 2157 832 2158 833 2159 832 2160 867 2161 868 2165 869 2166 868 2167 873 2168 875 2169 876 2170 877 2172 881 2173 882 2174 883 2175 884 2176 885 2178 887 2182 888 2183 889 2186 892 2187 889 2188 896 2189 897 2199 898 2200 899 2201 900 2202 901 2204 902 2206 904 2207 905 2209 907 2210 908 2212 909 2215 911 2216 912 2218 913 2220 915 2224 916 2225 917 2226 918 2230 919 2233 920 2235 921 2237 924 2238 925 2239 926 2241 928 2242 929 2243 930 2245 931 2247 933 2249 936 2250 937 2251 938 2253 940 2254 941 2255 942 2257 943 2259 945 2260 946 2261 947 2263 949 2265 953 2266 954 2267 955 2268 956 2269 957 2270 958 2272 998 2273 999 2274 1000 2275 1001 2276 1002 2277 1004 2278 1005 2279 1006 2280 1007 2284 1012 2285 1013 2286 1014 2287 1015 2289 1018 2290 1019 2291 1018 2292 1022 2293 1023 2294 1022 2295 1027 2296 1028 2297 1029 2298 1030 2301 1031 2302 1032 2303 1033 2304 1034 2305 1035 2306 1036 2310 1040 2311 1041 2312 1042 2313 1043 2314 1044 2318 1048 2319 1049 2320 1050 2321 1051 2322 1052 2326 1056 2327 1057 2328 1058 2330 1060 2346 1061 2347 1062 2348 1063 2352 1068 2353 1069 2354 1070 2355 1071 2356 1072 2358 1074 2360 1078 2361 1079 2362 1080 2363 1081 2366 1082 2367 1083 2368 1084 2369 1085 2371 1087 2372 1088 2375 1091 2376 1092 2377 1093 2378 1094 2380 1096 2381 1097 2384 1100 2385 1101 2386 1102 2387 1103 2389 1105 2390 1106 2393 1109 2394 1110 2395 1111 2397 1113 2413 1114 2414 1115 2415 1116 2416 1117 2418 1119 2419 1120 2420 1121 2421 1122 2423 1124 2427 1130 2428 1131 2429 1132 2430 1133 2433 1134 2434 1135 2435 1136 2436 1137 2438 1139 2441 1142 2454 1143 2455 1144 2456 1145 2458 1147 2459 1148 2460 1149 2463 1153 2464 1154 2465 1153 2466 1157 2467 1158 2468 1159 2470 1161 2471 1162 2472 1163 2473 1164 2476 1254 2477 1255 2478 1257 2479 1258 2481 1261 2482 1262 2484 1263 2486 1265 2487 1266 2488 1267 2489 1266 2490 1270 2491 1271 2493 1312 2494 1314 2495 1315 2497 1317 2501 1318 2505 1319 2515 1320 2516 1321 2520 1322 2521 1323 2522 1324 2523 1325 2524 1326 2526 1328 2527 1329 2528 1330 2530 1332 2532 1333 2533 1334 2534 1335 2535 1336 2536 1337 2538 1339 2542 1340 2545 1313 2557 1345 2558 1347 2559 1348 2561 1350 2565 1351 2569 1352 2579 1353 2580 1354 2581 1355 2583 1357 2584 1358 2585 1359 2586 1360 2588 1362 2589 1363 2590 1364 2591 1365 2593 1366 2595 1367 2597 1368 2600 1346 2609 1372 2610 1373 2611 1374 2612 1375 2614 1379 2615 1380 2616 1381 2617 1382 2618 1383 2619 1384 2620 1385 2621 1386 2622 1387 2623 1388 2624 1389 2625 1390 2626 1391 2627 1392 2628 1394 2634 1395 2635 1396 2638 1401 2639 1402 2640 1403 2641 1404 2643 1406 2647 1407 2648 1408 2649 1409 2652 1412 2654 1416 2655 1417 2656 1418 2657 1419 2658 1420 2659 1421 2660 1422 2661 1423 2662 1424 2663 1425 2664 1427 2665 1428 2667 1429 2668 1430 2669 1431 2670 1432 2671 1433 2672 1434 2673 1435 2674 1436 2675 1428 2678 1419 2679 1439 2680 1440 2681 1441 2682 1442 2683 1443 2684 1444 2685 1445 2689 1446 2690 1447 2692 1449 2695 1454 2696 1455 2697 1456 2698 1457 2699 1458 2700 1459 2702 1461 2718 1462 2719 1463 2720 1464 2721 1465 2724 1468 2725 1465 2726 1471 2727 1472 2728 1473 2731 1553 2732 1554 2733 1556 2734 1557 2735 1558 2737 1566 2754 1568 2755 1569 2757 1571 2758 1572 2760 1567 2762 1575 2763 1577 2764 1578 2766 1580 2767 1581 2769 1576 2778 1584 2779 1586 2780 1587 2782 1589 2783 1590 2785 1585 2797 1593 2798 1594 2799 1595 2800 1597 2801 1598 2802 1599 2803 1600 2804 1601 2807 1604 2808 1601 2809 1607 2810 1608 2811 1609 2812 1610 2813 1611 2816 1614 2817 1611 2818 1617 2819 1618 2820 1617 2821 1630 2822 1631 2823 1630 2824 1636 2825 1637 2826 1638 2827 1639 2831 1640 2832 1641 2834 1643 2835 1641 2836 1646 2837 1647 2838 1648 2839 1649 2840 1650 2841 1651 2842 1652 2843 1653 2846 1656 2847 1653 2848 1660 2849 1661 2850 1662 2851 1663 2852 1664 2853 1665 2854 1666 2855 1667 2858 1668 2861 1672 2862 1673 2863 1674 2864 1675 2865 1676 2866 1677 2867 1678 2868 1679 2872 1680 2876 1681 2877 1682 2879 1683 2880 1684 2884 1686 2887 1688 2888 1695 2891 1699 2892 1700 2893 1701 2894 1702 2895 1703 2896 1704 2897 1705 2898 1706 2899 1707 2900 1708 2901 1709 2904 1710 2905 1711 2907 1713 2908 1714 2909 1715 2910 1716 2914 1718 2915 1719 2916 1720 2917 1721 2918 1722 2919 1723 2920 1724 2921 1725 2922 1726 2924 1729 2925 1730 2926 1731 2927 1732 2928 1733 2929 1734 2931 1736 2932 1737 2933 1738 2934 1739 2935 1740 2936 1741 2937 1742 2939 1744 2940 1745 2941 1746 2944 1749 2945 1750 2949 1757 2950 1759 2951 1760 2952 1761 2953 1762 2954 1763 2955 1764 2956 1765 2958 1767 2959 1768 2960 1769 2964 1774 2965 1775 2966 1776 2968 2434 2969 2436 2970 2437 2972 0", {"rules.rivet", 0, "look.rivet", 412, "arena.rivet", 454, "fighter.rivet", 701, "combat.rivet", 809, "shots.rivet", 959, "weapons.rivet", 1240, "round.rivet", 1475, "shop.rivet", 1777, "screen.rivet", 1951, "main.rivet", 2430}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -60,23 +60,33 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	do
+		local first = table.create(4, false)
+		local row = first
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+		row[1] = first
+		rivet_ring = first
 	end
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -84,19 +94,31 @@ do
 		end
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -123,19 +145,20 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				local rows, row, now = {}, rivet_ring, os.clock()
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+					row = row[1]
+				end
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 				error(text, 0)
 			end
@@ -583,6 +606,7 @@ local remote_use_ability_limit = rivet_limit(4)
 local remote_pick_limit = rivet_limit(4)
 local remote_pick_any_limit = rivet_limit(4)
 local remote_set_ready_limit = rivet_limit(4)
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -681,6 +705,7 @@ do
 		end
 		return nil, at
 	end
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_unpack.buy_weapon(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -1956,7 +1981,23 @@ end
 		send_to(player, LOBBY + Vector3.new(math.random(-12, 12), 4, math.random(-12, 12)))
 	end
 end
-local function buy_weapon(player, weapon: number)
+local function buy_weapon(player, rivet_b)
+	if not remote_buy_weapon_limit(player) then
+		return
+	end
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+	local rivet_at = 0
+	local weapon = buffer.readu8(rivet_b, rivet_at)
+	if weapon > 3 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local fighter: {any} = Fighter.saves[player]
 	if fighter == nil then
 		return
@@ -1995,18 +2036,25 @@ local function buy_weapon(player, weapon: number)
 	rivet_dirty(Fighter, fighter)
 	remote_tell:FireClient(player, `The {name} is yours, and in your hands`)
 end
-remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", function(player, ...)
-	if not remote_buy_weapon_limit(player) then
+remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", buy_weapon, true, nil, 1))
+rivet_said[1] = {"buy_weapon", rivet_unpack.buy_weapon, {"Blaster", "Scatter", "Lance", "Mortar"}}
+local function buy_ability(player, rivet_b)
+	if not remote_buy_ability_limit(player) then
 		return
 	end
-	local rivet_ok, weapon = rivet_unpack.buy_weapon(...)
-	if not rivet_ok then
+	if type(rivet_b) ~= "buffer" then
 		return
 	end
-	rivet_heard(player, "buy_weapon", "e", weapon)
-	buy_weapon(player, weapon)
-end, true))
-local function buy_ability(player, ability: number)
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+	local rivet_at = 0
+	local ability = buffer.readu8(rivet_b, rivet_at)
+	if ability > 3 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
 	local fighter: {any} = Fighter.saves[player]
 	if fighter == nil then
 		return
@@ -2032,18 +2080,25 @@ local function buy_ability(player, ability: number)
 	rivet_dirty(Fighter, fighter)
 	remote_tell:FireClient(player, `{name} is yours, ready on Q`)
 end
-remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", function(player, ...)
-	if not remote_buy_ability_limit(player) then
+remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", buy_ability, true, nil, 2))
+rivet_said[2] = {"buy_ability", rivet_unpack.buy_ability, {"Dash", "Shield", "Mend", "Turret"}}
+local function hold(player, rivet_b)
+	if not remote_hold_limit(player) then
 		return
 	end
-	local rivet_ok, ability = rivet_unpack.buy_ability(...)
-	if not rivet_ok then
+	if type(rivet_b) ~= "buffer" then
 		return
 	end
-	rivet_heard(player, "buy_ability", "e", ability)
-	buy_ability(player, ability)
-end, true))
-local function hold(player, weapon: number)
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+	local rivet_at = 0
+	local weapon = buffer.readu8(rivet_b, rivet_at)
+	if weapon > 3 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 3, rivet_b
 	local fighter: {any} = Fighter.saves[player]
 	if fighter == nil then
 		return
@@ -2055,17 +2110,8 @@ local function hold(player, weapon: number)
 	fighter.weapon = weapon
 	rivet_dirty(Fighter, fighter)
 end
-remote_hold.OnServerEvent:Connect(rivet_thread("remote `hold`", function(player, ...)
-	if not remote_hold_limit(player) then
-		return
-	end
-	local rivet_ok, weapon = rivet_unpack.hold(...)
-	if not rivet_ok then
-		return
-	end
-	rivet_heard(player, "hold", "e", weapon)
-	hold(player, weapon)
-end, true))
+remote_hold.OnServerEvent:Connect(rivet_thread("remote `hold`", hold, true, nil, 3))
+rivet_said[3] = {"hold", rivet_unpack.hold, {"Blaster", "Scatter", "Lance", "Mortar"}}
 local function coin_pack(player, fighter: {any})
 	fighter.coins += 250
 	rivet_dirty(Fighter, fighter)
@@ -2216,7 +2262,7 @@ end
 	end
 	board_changed = true
 end
-local function fresh_tallies()
+function rivet_top.fresh_tallies()
 	table.clear(tallies)
 	table.clear(shields)
 	red_kills = 0
@@ -2224,7 +2270,7 @@ local function fresh_tallies()
 	board_changed = true
 end
 local shots: {any} = {}
-local COVER: {any} = covers()
+rivet_top.COVER = covers()
 local next_id: number = 0
 local flew: {any} = {}
 local landed: {any} = {}
@@ -2246,7 +2292,7 @@ end
 @native local function with(shot: {any})
 	return if shot.turret then "Turret" else weapon_name(shot.weapon)
 end
-@native local function burst(shot: {any}, radius: number)
+@native function rivet_top.burst(shot: {any}, radius: number)
 	local enemy: number = other(shot.side)
 	local full: number = power(shot)
 	local _24 = math.round(full * gun(shot.weapon).walls)
@@ -2307,11 +2353,11 @@ end
 	shot.done = true
 	local radius: number = gun(shot.weapon).splash
 	if radius > 0 and not shot.turret then
-		burst(shot, radius)
+		rivet_top.burst(shot, radius)
 	end
 	table.insert(landed, {id = shot.id, at = shot.at, blast = if shot.turret then 0 else radius, side = shot.side})
 end
-@native local function strike(shot: {any})
+@native function rivet_top.strike(shot: {any})
 	local g: {any} = gun(shot.weapon)
 	local enemy: number = other(shot.side)
 	local _25 = math.round(power(shot) * g.walls)
@@ -2386,10 +2432,10 @@ end
 		shot.at = shot_at
 		shot.flown += vector.magnitude(shot_speed) * dt
 		shot.speed = fall(shot_speed, dt, g.drops)
-		if shielded(shot_at, shot.side) or blocked(shot.at, COVER) or shot.flown > g.reach then
+		if shielded(shot_at, shot.side) or blocked(shot.at, rivet_top.COVER) or shot.flown > g.reach then
 			land(shot)
 		else
-			strike(shot)
+			rivet_top.strike(shot)
 		end
 	end
 	do
@@ -2503,9 +2549,11 @@ remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player,
 	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
 		return
 	end
-	rivet_heard(player, "fire", "v", at)
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, at
 	fire(player, at)
-end, true))
+end, true, nil, 4))
+rivet_said[4] = {"fire", false, "v"}
 local function use_ability(player)
 	if not fighting then
 		return
@@ -2553,9 +2601,11 @@ remote_use_ability.OnServerEvent:Connect(rivet_thread("remote `use_ability`", fu
 	if not remote_use_ability_limit(player) then
 		return
 	end
-	rivet_heard(player, "use_ability", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 5
 	use_ability(player)
-end, true))
+end, true, nil, 5))
+rivet_said[5] = {"use_ability", false}
 function rivet_top.dash(root)
 	local look: vector = root.CFrame.LookVector
 	local way: vector = vector.normalize(Vector3.new(look.X, 0, look.Z))
@@ -2684,24 +2734,31 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:81", function(p
 	picks[player] = nil
 	ready_[player] = nil
 end, true))
-local function pick(player, side: number)
+local function pick(player, rivet_b)
+	if not remote_pick_limit(player) then
+		return
+	end
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+	local rivet_at = 0
+	local side = buffer.readu8(rivet_b, rivet_at)
+	if side > 1 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 6, rivet_b
 	if fighting then
 		return
 	end
 	picks[player] = side
 	remote_show_pick:FireClient(player, rivet_pack.show_pick(side, ready_[player] == true))
 end
-remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player, ...)
-	if not remote_pick_limit(player) then
-		return
-	end
-	local rivet_ok, side = rivet_unpack.pick(...)
-	if not rivet_ok then
-		return
-	end
-	rivet_heard(player, "pick", "e", side)
-	pick(player, side)
-end, true))
+remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", pick, true, nil, 6))
+rivet_said[6] = {"pick", rivet_unpack.pick, {"Red", "Blue"}}
 local function pick_any(player)
 	if fighting then
 		return
@@ -2713,9 +2770,11 @@ remote_pick_any.OnServerEvent:Connect(rivet_thread("remote `pick_any`", function
 	if not remote_pick_any_limit(player) then
 		return
 	end
-	rivet_heard(player, "pick_any", "")
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 7
 	pick_any(player)
-end, true))
+end, true, nil, 7))
+rivet_said[7] = {"pick_any", false}
 local function set_ready(player, ok: boolean)
 	if fighting then
 		return
@@ -2730,9 +2789,11 @@ remote_set_ready.OnServerEvent:Connect(rivet_thread("remote `set_ready`", functi
 	if not (type(ok) == "boolean") then
 		return
 	end
-	rivet_heard(player, "set_ready", "v", ok)
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 8, ok
 	set_ready(player, ok)
-end, true))
+end, true, nil, 8))
+rivet_said[8] = {"set_ready", false, "v"}
 rivet_top.stage = 0
 local seconds: number = 0
 local won: number? = nil
@@ -2791,7 +2852,9 @@ end
 		sides[player] = side
 		player.Team = team_of(side)
 		tally_of(player)
-		remote_show_side:FireClient(player, rivet_pack.show_side(side))
+		local _30 = buffer.create(1)
+		buffer.writeu8(_30, 0, side)
+		remote_show_side:FireClient(player, _30)
 		send_to(player, spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-10, 10)))
 	end
 end
@@ -2828,7 +2891,7 @@ end
 @native function rivet_top.play_match()
 	won = nil
 	mend_field()
-	fresh_tallies()
+	rivet_top.fresh_tallies()
 	rivet_top.fresh_cooldowns()
 	rivet_top.split_sides()
 	rivet_top.stage = 2
@@ -2844,9 +2907,9 @@ end
 	while not over(beacon_hp(0), beacon_hp(1), seconds) do
 		local dt: number = task.wait(0.1)
 		left -= dt
-		local _30 = math.ceil(math.max(0, left))
-		if _30 * 0 ~= 0 then rivet_whole("math.ceil") end
-		seconds = math.round(_30)
+		local _31 = math.ceil(math.max(0, left))
+		if _31 * 0 ~= 0 then rivet_whole("math.ceil") end
+		seconds = math.round(_31)
 	end
 	rivet_top.finish()
 	fight:Destroy()

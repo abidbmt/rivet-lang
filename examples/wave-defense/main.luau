@@ -7,9 +7,9 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread, rivet_heard
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 do
-	local map, files, shift = "1 0 773 2 774 10 775 29 776 30 777 31 778 30 779 32 780 30 781 29 782 36 783 37 784 38 785 37 786 39 787 37 788 36 789 79 790 80 791 81 792 82 793 83 794 86 795 87 796 88 797 89 799 90 800 91 801 92 802 93 803 94 804 95 805 96 806 89 808 99 809 100 810 101 811 102 813 103 814 104 815 105 816 107 817 108 818 109 819 110 820 111 821 112 822 114 823 115 824 116 825 117 826 118 827 119 828 120 829 123 830 124 831 125 834 130 835 132 836 133 839 134 845 137 846 138 848 141 849 142 853 143 855 144 859 145 861 149 862 150 865 149 866 153 867 154 871 155 872 156 874 157 875 158 877 160 878 161 879 162 880 163 882 165 888 166 889 167 890 168 891 169 892 170 893 171 894 172 895 173 896 175 897 176 898 177 899 178 901 153 909 182 910 183 911 184 917 185 919 187 921 188 922 189 923 190 925 192 928 193 929 194 931 196 933 197 934 198 935 199 937 201 941 205 943 206 945 208 946 209 950 213 951 214 957 222 958 223 959 224 960 225 962 227 967 228 969 229 971 231 972 232 974 233 975 234 976 235 978 237 980 238 981 239 982 240 983 241 984 242 985 243 986 244 987 246 988 247 990 249 995 254 996 255 999 256 1000 257 1004 260 1030 261 1032 262 1033 263 1034 264 1037 267 1051 270 1052 271 1055 272 1059 277 1060 278 1062 279 1063 280 1064 281 1065 282 1066 283 1067 284 1068 285 1069 286 1070 287 1071 288 1072 289 1073 290 1074 292 1086 296 1087 297 1088 298 1092 299 1093 300 1096 303 1097 304 1098 305 1099 306 1102 307 1105 309 1106 310 1108 312 1110 315 1111 316 1115 318 1118 319 1119 320 1120 321 1124 325 1125 326 1127 328 1128 329 1130 331 1131 332 1133 334 1136 337 1140 341 1144 342 1145 343 1146 344 1150 348 1151 349 1152 350 1156 356 1157 357 1158 358 1159 359 1160 360 1161 361 1162 362 1164 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 798 2 799 10 800 29 801 30 802 31 803 30 804 32 805 30 806 29 807 36 808 37 809 38 810 37 811 39 812 37 813 36 814 79 815 80 816 81 817 82 818 83 819 86 820 87 821 88 822 89 824 90 825 91 826 92 827 93 828 94 829 95 830 96 831 89 833 99 834 100 835 101 836 102 838 103 839 104 840 105 841 107 842 108 843 109 844 110 845 111 846 112 847 114 848 115 849 116 850 117 851 118 852 119 853 120 854 123 855 124 856 125 859 130 860 132 861 133 864 134 870 137 871 138 873 141 874 142 878 143 880 144 884 145 886 149 887 150 890 149 891 153 909 154 913 155 914 156 916 157 917 158 919 160 920 161 921 162 922 163 924 165 925 166 926 167 927 168 928 169 929 170 930 171 931 172 932 173 933 175 934 176 935 177 936 178 938 153 940 182 941 183 942 184 948 185 950 187 952 188 953 189 954 190 956 192 959 193 960 194 962 196 964 197 965 198 966 199 968 201 972 205 974 206 976 208 977 209 981 213 982 214 988 222 989 223 990 224 991 225 993 227 998 228 1000 229 1002 231 1003 232 1005 233 1006 234 1007 235 1009 237 1011 238 1012 239 1013 240 1014 241 1015 242 1016 243 1017 244 1018 246 1019 247 1021 249 1026 254 1027 255 1030 256 1031 257 1035 260 1061 261 1063 262 1064 263 1065 264 1068 267 1082 270 1083 271 1086 272 1090 277 1091 278 1093 279 1094 280 1095 281 1096 282 1097 283 1098 284 1099 285 1100 286 1101 287 1102 288 1103 289 1104 290 1105 292 1117 296 1118 297 1119 298 1123 299 1124 300 1127 303 1128 304 1129 305 1130 306 1133 307 1136 309 1137 310 1139 312 1141 315 1142 316 1146 318 1149 319 1150 320 1151 321 1155 325 1156 326 1158 328 1159 329 1161 331 1162 332 1164 334 1167 337 1171 341 1175 342 1176 343 1177 344 1181 348 1182 349 1183 350 1187 356 1188 357 1189 358 1190 359 1191 360 1192 361 1193 362 1195 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -61,23 +61,33 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	-- The last remote calls the server heard, for a stop to name: who sent
-	-- what, in order. `how` says how to write each value: an Instance by its
-	-- place, an enum's case, a string in quotes.
-	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	function rivet_heard(player: Player, name: string, how: string, ...: any)
-		local call = { os.clock(), player, name, how, table.pack(...) }
-		at = at % 12 + 1
-		heard[at] = call
-		hearing[coroutine.running()] = call
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	do
+		local first = table.create(4, false)
+		local row = first
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+		row[1] = first
+		rivet_ring = first
 	end
-	local function said(v: any, how: string): string
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+	local function said(v: any, how: any): string
 		if v == nil then
 			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
 		elseif how == "i" and typeof(v) == "Instance" then
 			return v:GetFullName()
-		elseif how == "e" then
-			return `.{v}`
 		elseif how == "s" then
 			return string.format("%q", v)
 		elseif typeof(v) == "Vector3" then
@@ -85,19 +95,31 @@ do
 		end
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
-	local function call_text(call: { any }): string
-		local values = {}
-		for k = 1, call[5].n do
-			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
 		end
-		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+		local out = {}
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
-		stopped: ((...any) -> ())?
+		stopped: ((...any) -> ())?,
+		heard: number?
 	): (...any) -> ()
 		return function(...)
 			local t = 0
@@ -124,19 +146,20 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
-				local this = hearing[coroutine.running()]
-				if this ~= nil and string.sub(started, 1, 6) == "remote" then
-					text ..= `, sent by {call_text(this)}`
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
-				if at > 0 then
-					text ..= "\n  the last calls the server heard, oldest first:"
-					local now = os.clock()
-					for k = 1, 12 do
-						local call = heard[(at + k - 1) % 12 + 1]
-						if call ~= nil then
-							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
-						end
+				local rows, row, now = {}, rivet_ring, os.clock()
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
 					end
+					row = row[1]
+				end
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
 				end
 				error(text, 0)
 			end
@@ -155,6 +178,7 @@ local remote_say = Instance.new("RemoteEvent")
 remote_say.Name = "say"
 remote_say.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -253,6 +277,7 @@ do
 		end
 		return nil, at
 	end
+	rivet_readuint, rivet_readint = readuint, readint
 	function rivet_unpack.build(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -863,7 +888,24 @@ end
 	if _4 * 0 ~= 0 then rivet_whole("math.floor") end
 	return _4
 end
-local function build(player, kind: number, at: vector)
+local function build(player, rivet_b)
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+	if buffer.len(rivet_b) ~= 13 then
+		return
+	end
+	local rivet_at = 0
+	local kind = buffer.readu8(rivet_b, rivet_at)
+	if kind > 1 then
+		return
+	end
+	local at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))
+	if (at.X + at.Y + at.Z) * 0 ~= 0 then
+		return
+	end
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local progress: {any} = Progress.saves[player]
 	if progress == nil then
 		return
@@ -879,12 +921,7 @@ local function build(player, kind: number, at: vector)
 		remote_say:FireClient(player, "You can't build there")
 		return
 	end
-	local _5 = math.floor(at.X / 4 + 0.5) * 4
-	if _5 * 0 ~= 0 then rivet_whole("math.floor") end
-	local _6 = _5
-	local _7 = math.floor(at.Z / 4 + 0.5) * 4
-	if _7 * 0 ~= 0 then rivet_whole("math.floor") end
-	local spot: vector = Vector3.new(_6, 0, _7)
+	local spot: vector = Vector3.new(math.floor(at.X / 4 + 0.5) * 4, 0, math.floor(at.Z / 4 + 0.5) * 4)
 	local height: number = if kind == 0 then 5 else 3
 	local part = Instance.new("Part")
 	part.Name = name(kind)
@@ -898,14 +935,8 @@ local function build(player, kind: number, at: vector)
 	grid[key] = building
 	pay(player, -cost)
 end
-remote_build.OnServerEvent:Connect(rivet_thread("remote `build`", function(player, ...)
-	local rivet_ok, kind, at = rivet_unpack.build(...)
-	if not rivet_ok then
-		return
-	end
-	rivet_heard(player, "build", "ev", kind, at)
-	build(player, kind, at)
-end, true))
+remote_build.OnServerEvent:Connect(rivet_thread("remote `build`", build, true, nil, 1))
+rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 @native local function step(now: number, dt: number)
 	local reach: number = 6 * dt
 	local PATH: {any} = PATH
@@ -914,8 +945,8 @@ end, true))
 	do
 		local enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
 		for enemy = 1, #enemies.part do
-			local _8 = enemies_goal[enemy]
-			if _8 == "Walking" then
+			local _5 = enemies_goal[enemy]
+			if _5 == "Walking" then
 				local enemy_next: number = enemies_next[enemy]
 				if enemy_next > PATH_len then
 					base_health -= 1
@@ -936,7 +967,7 @@ end, true))
 				else
 					enemies_position[enemy] = enemy_position + vector.normalize(offset) * reach
 				end
-			elseif _8 == "Hitting" then
+			elseif _5 == "Hitting" then
 				local building, next_swing = enemies_goal_1[enemy], enemies_goal_2[enemy]
 				local building_health: number = building.health
 				if building_health <= 0 then
@@ -1003,28 +1034,28 @@ end
 	end
 	do
 		local enemies_part: {any}, enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.part, enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
-		local _9 = 0
-		local _10 = #enemies_part
-		for enemy = 1, _10 do
+		local _6 = 0
+		local _7 = #enemies_part
+		for enemy = 1, _7 do
 			if enemies_health[enemy] > 0 then
-				_9 += 1
-				enemies_part[_9] = enemies_part[enemy]
-				enemies_position[_9] = enemies_position[enemy]
-				enemies_next[_9] = enemies_next[enemy]
-				enemies_health[_9] = enemies_health[enemy]
-				enemies_goal[_9] = enemies_goal[enemy]
-				enemies_goal_1[_9] = enemies_goal_1[enemy]
-				enemies_goal_2[_9] = enemies_goal_2[enemy]
+				_6 += 1
+				enemies_part[_6] = enemies_part[enemy]
+				enemies_position[_6] = enemies_position[enemy]
+				enemies_next[_6] = enemies_next[enemy]
+				enemies_health[_6] = enemies_health[enemy]
+				enemies_goal[_6] = enemies_goal[enemy]
+				enemies_goal_1[_6] = enemies_goal_1[enemy]
+				enemies_goal_2[_6] = enemies_goal_2[enemy]
 			end
 		end
-		for _11 = _10, _9 + 1, -1 do
-			enemies_part[_11] = nil
-			enemies_position[_11] = nil
-			enemies_next[_11] = nil
-			enemies_health[_11] = nil
-			enemies_goal[_11] = nil
-			enemies_goal_1[_11] = nil
-			enemies_goal_2[_11] = nil
+		for _8 = _7, _6 + 1, -1 do
+			enemies_part[_8] = nil
+			enemies_position[_8] = nil
+			enemies_next[_8] = nil
+			enemies_health[_8] = nil
+			enemies_goal[_8] = nil
+			enemies_goal_1[_8] = nil
+			enemies_goal_2[_8] = nil
 		end
 	end
 	local grid: {any} = grid
@@ -1035,16 +1066,16 @@ end
 		end
 	end
 	do
-		local _12 = 0
-		for _13 = 1, #buildings do
-			local building = buildings[_13]
+		local _9 = 0
+		for _10 = 1, #buildings do
+			local building = buildings[_10]
 			if building.health > 0 then
-				_12 += 1
-				buildings[_12] = building
+				_9 += 1
+				buildings[_9] = building
 			end
 		end
-		for _13 = #buildings, _12 + 1, -1 do
-			buildings[_13] = nil
+		for _10 = #buildings, _9 + 1, -1 do
+			buildings[_10] = nil
 		end
 	end
 end
@@ -1072,14 +1103,14 @@ end
 		part.CFrame = CFrame.new(position)
 		part.Parent = workspace
 		do
-			local _14 = #enemies.part + 1
-			enemies.part[_14] = part
-			enemies.position[_14] = position
-			enemies.next[_14] = 1
-			enemies.health[_14] = 20
-			enemies.goal[_14] = "Walking"
-			enemies.goal_1[_14] = false
-			enemies.goal_2[_14] = false
+			local _11 = #enemies.part + 1
+			enemies.part[_11] = part
+			enemies.position[_11] = position
+			enemies.next[_11] = 1
+			enemies.health[_11] = 20
+			enemies.goal[_11] = "Walking"
+			enemies.goal_1[_11] = false
+			enemies.goal_2[_11] = false
 		end
 	end
 end
@@ -1108,19 +1139,19 @@ end
 	round = {"Over", now + 10}
 end
 @native local function step_round(now: number)
-	local _15 = round
-	local _16 = _15[1]
-	if _16 == "Lobby" then
-		local starts = _15[2]
-		local _17 = math.ceil(starts - now)
-		if _17 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave 1 in {_17}`)
+	local _12 = round
+	local _13 = _12[1]
+	if _13 == "Lobby" then
+		local starts = _12[2]
+		local _14 = math.ceil(starts - now)
+		if _14 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave 1 in {_14}`)
 		if now >= starts then
 			round = {"Fighting", 1}
 			spawn_wave(1)
 		end
-	elseif _16 == "Fighting" then
-		local wave = _15[2]
+	elseif _13 == "Fighting" then
+		local wave = _12[2]
 		if base_health <= 0 then
 			end_round(now, wave - 1)
 		elseif #enemies.part == 0 then
@@ -1135,18 +1166,18 @@ end
 		else
 			show(`Wave {wave} of {#WAVES}, base {base_health}`)
 		end
-	elseif _16 == "Resting" then
-		local wave, ends = _15[2], _15[3]
-		local _18 = wave + 1
-		local _19 = math.ceil(ends - now)
-		if _19 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave {_18} in {_19}`)
+	elseif _13 == "Resting" then
+		local wave, ends = _12[2], _12[3]
+		local _15 = wave + 1
+		local _16 = math.ceil(ends - now)
+		if _16 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave {_15} in {_16}`)
 		if now >= ends then
 			round = {"Fighting", wave + 1}
 			spawn_wave(wave + 1)
 		end
 	else
-		local again = _15[2]
+		local again = _12[2]
 		if now >= again then
 			base_health = 10
 			round = {"Lobby", now + 15}

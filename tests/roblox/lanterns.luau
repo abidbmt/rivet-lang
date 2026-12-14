@@ -162,7 +162,7 @@ local ava, ava_head = keeper(9901, "Ava", Vector3.new(0, 4.5, 20))
 local bo = keeper(9902, "Bo", Vector3.new(10, 4.5, 20))
 check("two keepers load", wait_for(function() return K.saves[ava] ~= nil and K.saves[bo] ~= nil end, 15))
 local a, b = K.saves[ava], K.saves[bo]
-check("with 20 sparks and gold lanterns", a.sparks == 20 and a.hue == "Gold" and a.hues.Gold == true and a.released == 0)
+check("with 20 sparks and gold lanterns", a.sparks == 20 and a.hue == 0 and a.hues[0] == true and a.released == 0)
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows lit and lanterns", stats ~= nil and stats:FindFirstChild("Lit") ~= nil and stats:FindFirstChild("Lanterns") ~= nil)
 
@@ -224,18 +224,18 @@ check("a part that is nobody's gathers nothing", a.sparks == 11 and sparks[2].Tr
 stray:Destroy()
 
 -- The hue shop.
-A.fire("pick_hue", ava, "Rose")
-check("rose costs 20, and 11 is short", A.last("tell", ava) == "Rose lanterns cost 20 sparks" and a.hue == "Gold")
+A.fire("pick_hue", ava, 1)
+check("rose costs 20, and 11 is short", A.last("tell", ava) == "Rose lanterns cost 20 sparks" and a.hue == 0)
 a.sparks = 100
 task.wait(0.3)
-A.fire("pick_hue", ava, "Rose")
-check("with 100 it is bought and picked", a.hue == "Rose" and a.hues.Rose == true and a.sparks == 80 and A.last("tell", ava) == "Rose lanterns are yours")
+A.fire("pick_hue", ava, 1)
+check("with 100 it is bought and picked", a.hue == 1 and a.hues[1] == true and a.sparks == 80 and A.last("tell", ava) == "Rose lanterns are yours")
 task.wait(0.3)
-A.fire("pick_hue", ava, "Sky")
-check("sky opens after 5 lanterns", A.last("tell", ava) == "Sky lanterns open after 5 lanterns" and a.hue == "Rose")
+A.fire("pick_hue", ava, 3)
+check("sky opens after 5 lanterns", A.last("tell", ava) == "Sky lanterns open after 5 lanterns" and a.hue == 1)
 task.wait(0.3)
-A.fire("pick_hue", ava, "Gold")
-check("an owned hue is free to pick again", a.hue == "Gold" and a.sparks == 80 and A.last("tell", ava) == "Your next lantern is Gold")
+A.fire("pick_hue", ava, 0)
+check("an owned hue is free to pick again", a.hue == 0 and a.sparks == 80 and A.last("tell", ava) == "Your next lantern is Gold")
 check("the spark comes back", wait_for(function() return spark.CanTouch == true and spark.Transparency == 0 end, 10))
 
 -- The client's screen.
