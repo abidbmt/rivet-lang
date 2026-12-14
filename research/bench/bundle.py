@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts libraries and a benchmark into one Luau file, so the same file runs off Roblox and on Roblox.
 
-    python3 research/bench/bundle.py [--roblox] [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
+    python3 research/bench/bundle.py [--roblox] [--instances] [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
 
 Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a folder out: a file
 `x.luau` is a ModuleScript named x, a folder with `init.luau` is a ModuleScript with the rest as
@@ -33,6 +33,8 @@ the Luau Rivet writes, whose stops count its lines;
 loaded off Roblox. `__bundle.reset()` forgets every loaded module, for a benchmark that starts a
 library afresh many times. `--values` makes a .txt file a StringValue holding its text, as Rojo
 does, for a library that reads one; a bundle's folder also keeps attributes set on it.
+`--instances` makes the tree real Instances on Roblox, Folders and ModuleScripts that the bundle
+runs itself, for a library that parents its own Instances to its script or asks `type` of one.
 """
 import json
 import os
@@ -65,6 +67,7 @@ def read(path):
 
 VALUES = False  # --values: a .txt file is a StringValue, as Rojo makes it
 ROBLOX = False  # --roblox: the stand-in's off-Roblox blocks left out
+INSTANCES = False  # --instances: on Roblox the tree is real Instances
 
 
 def roblox_only(source):
@@ -289,7 +292,7 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
             out += [stand(open(os.path.join(HERE, extra), encoding="utf-8").read()), ""]
     out.append("local __bundle = {}")
     out.append("do")
-    out.append("local nodes, fns, values, loading, aliases = {}, {}, {}, {}, {}")
+    out.append("local nodes, fns, values, loading, aliases, byInstance = {}, {}, {}, {}, {}, {}")
     out.append("local Node = {}")
     out.append("local function req(from, target)")
     out.append("  if type(target) == 'string' and aliases[from] and aliases[from][target] then target = nodes[aliases[from][target]].object end")
@@ -322,7 +325,7 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     out.append("    if not here then error('bundle: no module ' .. target .. ' from ' .. nodes[from].name, 2) end")
     out.append("    target = nodes[here].object")
     out.append("  end")
-    out.append("  local i = rawget(target, '__index_of')")
+    out.append("  local i = if getmetatable(target) == Node then rawget(target, '__index_of') else byInstance[target]")
     out.append("  if not i or not fns[i] then error('bundle: require of something that is not a module', 2) end")
     out.append("  if loading[i] ~= 'done' then")
     out.append("    if loading[i] then error('bundle: circular require of ' .. nodes[i].name, 2) end")
@@ -398,6 +401,20 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         rivet = "-- Written by Rivet from " in n.source[:400]
         out.append(n.source if rivet else shrink(n.source))
         out.append("end")
+    if INSTANCES:
+        out.append("-- --instances: on Roblox the tree is real Instances, the ModuleScripts empty, run by the bundle.")
+        out.append("if not __standin then")
+        out.append("  for i, n in nodes do")
+        out.append("    local inst = Instance.new(if n.module then 'ModuleScript' elseif n.value then 'StringValue' else 'Folder')")
+        out.append("    inst.Name = n.name")
+        out.append("    if n.value then inst.Value = n.value end")
+        out.append("    n.object = inst")
+        out.append("    byInstance[inst] = i")
+        out.append("  end")
+        out.append("  for _, n in nodes do")
+        out.append("    if n.parent ~= 0 then n.object.Parent = nodes[n.parent].object end")
+        out.append("  end")
+        out.append("end")
     out.append("__bundle.Packages = nodes[1].object")
     out.append("-- Forgets every loaded module, so the next require runs it again, as a new server would.")
     out.append("__bundle.reset = function() table.clear(values); table.clear(loading) end")
@@ -431,6 +448,9 @@ def main():
         elif flag == "--values":
             global VALUES
             VALUES = True
+        elif flag == "--instances":
+            global INSTANCES
+            INSTANCES = True
         elif flag == "--roblox":
             global ROBLOX
             ROBLOX = True
