@@ -21,6 +21,8 @@
 //!                                place.rbxl, with `--archive` or a template
 //!                                that is an archive
 //!   rivet.rbxm                   the folder `Rivet` alone, from `rivet place`
+//!   published/<place>-<version>/ the line maps of each version `rivet publish`
+//!                                uploaded, which builds leave alone
 //! ```
 //!
 //! In a place, the server's two live in `ServerScriptService.Rivet`, and the
@@ -277,6 +279,10 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     })
 }
 
+/// The folder in `build/` where `rivet publish` keeps each uploaded
+/// version's line maps; a build leaves it alone.
+pub const PUBLISHED: &str = "published";
+
 /// Makes `folder` hold exactly `files`: each written only when its text
 /// changed, and anything else in the folder removed. Gives the paths that
 /// changed, written or removed.
@@ -302,7 +308,10 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
         let mut empty = true;
         for entry in std::fs::read_dir(at)? {
             let path = entry?.path();
-            if path.is_dir() {
+            if path.is_dir() && path == root.join(PUBLISHED) {
+                // What `rivet publish` keeps of each version it uploaded.
+                empty = false;
+            } else if path.is_dir() {
                 if sweep(root, &path, keep, changed)? {
                     std::fs::remove_dir(&path)?;
                 } else {
@@ -444,6 +453,31 @@ pub fn inline_sources(
         }
     }
     Ok(())
+}
+
+/// A place file or archive as instances, every script's source in place.
+pub fn read_place(bytes: &[u8]) -> Result<Dom, String> {
+    if archive::is_archive(bytes) {
+        let read = archive::read(bytes)?;
+        let mut dom = Dom::read(&read.place)?;
+        inline_sources(&mut dom, |digest| read.object(digest).map(<[u8]>::to_vec))?;
+        Ok(dom)
+    } else {
+        Dom::read(bytes)
+    }
+}
+
+/// The source of the script at a path of names from the place's top, such as
+/// `["ServerScriptService", "Rivet", "main"]`.
+pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
+    let mut at = None;
+    for name in path {
+        at = Some(dom.child(at, name)?);
+    }
+    match dom.instances[at?].get("Source")? {
+        Value::String(s) => Some(String::from_utf8_lossy(s).into_owned()),
+        _ => None,
+    }
 }
 
 /// Builds a project, then its place file and the model of its scripts. With a
