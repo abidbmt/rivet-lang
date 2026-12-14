@@ -47,13 +47,26 @@ local function found(...): number?
 	return nil
 end
 
+-- The program has no client to pack what it sends, so an int is packed here
+-- as a client packs it: zigzag, then 7 bits a byte.
+local function packed(n)
+	local z = if n >= 0 then 2 * n else -2 * n - 1
+	local bytes = {}
+	while z >= 128 do
+		table.insert(bytes, z % 128 + 128)
+		z //= 128
+	end
+	table.insert(bytes, z)
+	return buffer.fromstring(string.char(table.unpack(bytes)))
+end
+
 local ava = A.player(9921, "Ava")
-local ok, message = pcall(A.fire, "wave", ava, 0)
+local ok, message = pcall(A.fire_raw, "wave", ava, packed(0))
 print(message)
 check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:48: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
 check("and the calls the server heard before it", string.find(message, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
-A.fire("crunch", ava, 10)
-A.fire("crunch", ava, 3000000)
+A.fire_raw("crunch", ava, packed(10))
+A.fire_raw("crunch", ava, packed(3000000))
 task.wait(3)
 listening:Disconnect()
 for _, m in seen do

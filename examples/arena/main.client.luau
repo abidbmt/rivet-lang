@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 141 29 142 30 143 31 144 30 145 32 146 30 147 33 148 30 149 29 150 37 151 38 152 39 153 38 154 40 155 38 156 41 157 38 158 42 159 38 160 37 161 387 162 388 163 389 164 390 165 391 166 393 167 394 168 395 169 396 170 397 171 398 172 399 173 400 174 402 175 404 176 405 178 404 179 408 180 409 182 408 183 412 184 413 185 414 193 413 194 417 196 418 200 419 207 420 211 421 212 422 213 423 217 424 218 425 222 426 229 427 233 428 235 430 236 431 237 432 242 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 251 29 252 30 253 31 254 30 255 32 256 30 257 33 258 30 259 29 260 37 261 38 262 39 263 38 264 40 265 38 266 41 267 38 268 42 269 38 270 37 271 387 272 388 273 389 274 390 275 391 276 393 277 394 278 395 279 396 280 397 281 398 282 399 283 400 284 402 285 404 286 405 288 404 291 408 292 409 294 408 295 412 296 413 297 414 305 413 306 417 308 418 312 419 319 420 323 421 324 422 325 423 329 424 330 425 334 426 341 427 345 428 347 430 348 431 349 432 354 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -138,6 +138,116 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_cast = rivet_remotes:WaitForChild("cast")
 local remote_cooled = rivet_remotes:WaitForChild("cooled")
 local remote_told = rivet_remotes:WaitForChild("told")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	local cases_Ability = {Sword = 0, Fireball = 1, Heal = 2}
+	local names_Ability = {"Sword", "Fireball", "Heal"}
+	function rivet_pack.cast(a1, a2)
+		local out, at = buffer.create(13), 0
+		buffer.writeu8(out, at, cases_Ability[a1])
+		at += 1
+		buffer.writef32(out, at + 0, a2.X)
+		buffer.writef32(out, at + 4, a2.Y)
+		buffer.writef32(out, at + 8, a2.Z)
+		at += 12
+		return out
+	end
+	function rivet_unpack.cooled(b, x)
+		local at = 0
+		local a1 = names_Ability[buffer.readu8(b, at) + 1]
+		at += 1
+		local a2 = buffer.readf64(b, at)
+		at += 8
+		return a1, a2
+	end
+end
 local function label(ability: string)
 	if ability == "Sword" then
 		return "Sword"
@@ -175,7 +285,9 @@ local ready_at: {any} = {}
 local function cooled(ability: string, seconds: number)
 	ready_at[ability] = os.clock() + seconds
 end
-remote_cooled.OnClientEvent:Connect(rivet_thread("remote `cooled`", cooled, true))
+remote_cooled.OnClientEvent:Connect(rivet_thread("remote `cooled`", function(...)
+	cooled(rivet_unpack.cooled(...))
+end, true))
 local function told(text: string)
 	feed.Text = text
 end
@@ -230,7 +342,7 @@ do
 			if ability == nil then
 				return
 			end
-			remote_cast:FireServer(ability, mouse.Hit.Position)
+			remote_cast:FireServer(rivet_pack.cast(ability, mouse.Hit.Position))
 		end, true))
 		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:430", @native function(dt: number)
 			local now: number = os.clock()

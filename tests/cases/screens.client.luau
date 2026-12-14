@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 584 16 585 57 586 58 587 60 588 61 591 60 592 64 593 65 594 64 595 69 596 70 599 71 605 70 606 71 607 75 609 76 613 77 620 78 624 79 633 80 640 81 646 80 647 83 648 84 650 85 652 87 658 88 662 89 665 90 670 92 672 93 681 87 683 78 687 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 694 16 695 57 696 58 697 60 698 61 701 60 704 64 705 65 706 64 707 69 708 70 711 71 717 70 718 71 719 75 721 76 725 77 732 78 736 79 745 80 752 81 758 80 759 83 760 84 762 85 764 87 770 88 774 89 777 90 782 92 784 93 793 87 795 78 799 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -375,6 +375,116 @@ local remote_add = rivet_remotes:WaitForChild("add")
 local remote_close = rivet_remotes:WaitForChild("close")
 local remote_earn = rivet_remotes:WaitForChild("earn")
 local remote_show_board = rivet_remotes:WaitForChild("show_board")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	function rivet_unpack.show_board(b, x)
+		local len, at = buffer.len(b), 0
+		local n1
+		n1, at = readuint(b, at, len)
+		local a1 = table.create(n1)
+		for i2 = 1, n1 do
+			local v3
+			do
+				local n5
+				n5, at = readuint(b, at, len)
+				local v4 = buffer.readstring(b, at, n5)
+				at += n5
+				local v6
+				v6, at = readint(b, at, len)
+				v3 = {name = v4, made = v6}
+			end
+			a1[i2] = v3
+		end
+		return a1
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -588,7 +698,9 @@ local function show_board(entries: {any})
 	board = entries
 	rivet_show(rivet_shows[5])
 end
-remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
+remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", function(...)
+	show_board(rivet_unpack.show_board(...))
+end, true))
 local function coins_text()
 	return `{Progress.record.coins} coins`
 end
