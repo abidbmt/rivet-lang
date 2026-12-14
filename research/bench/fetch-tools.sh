@@ -79,3 +79,16 @@ if [ ! -x "$BUILD/lunaut/lunaut" ]; then
   (cd "$REPOS/TheExeDEV_lunaut" && git submodule update --init --depth 1 &&
     cmake -S . -B "$BUILD/lunaut" -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null && unshare -n cmake --build "$BUILD/lunaut")
 fi
+# Part 3: renaming (rename.py). instar downloads Roblox's types the first time a project needs them,
+# which a run with no network cannot, so they go into its cache here.
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/instar/roblox"
+mkdir -p "$cache"
+for f in metadata.json none.d.luau local.d.luau plugin.d.luau roblox.d.luau; do
+  [ -f "$cache/$f" ] || curl -fsSL -o "$cache/$f" "https://instar-luau.github.io/instar/roblox/$f"
+done
+# Alloy at the commit the census read, built from its clone, without LTO to build sooner.
+if [ ! -x "$BUILD/alloy/release/alloy" ]; then
+  (cd "$REPOS/alloy-luau_alloy" && cargo fetch --locked -q &&
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_TARGET_DIR="$BUILD/alloy" \
+      unshare -n cargo build --release --offline --locked -q -p alloy-luau)
+fi

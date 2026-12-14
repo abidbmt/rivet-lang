@@ -1,0 +1,50 @@
+#:schema .alloy/alloy.schema.json
+[build]
+in = "src"
+out = "build"
+exclude = []
+clean = false
+artifact = "ship"
+
+[emit]
+wait_timeout = 5
+# std_require = "@alloy"
+
+[std]
+globals = "none"
+
+[fmt]
+recommended = true
+column_width = 100
+indent_type = "spaces"
+indent_width = 2
+quote_style = "force-single"
+
+[lint]
+recommended = true
+strict = true
+
+[lint.rules]
+# raw_require = "allow"
+
+[flux]
+typecheck = true
+definitions = ["roblox.d.luau"]
+roblox_types = false
+
+[test]
+out = "tests"
+suite = "alloy"
+lest = true
+shim = true
+
+[project]
+name = "towers"
+runtime = "@game/ReplicatedStorage/Alloy"
+sourcemap = true
+source_of_truth = true
+mount_aliases = true
+
+[mount]
+server = ["src/server", "@game/ServerScriptService/Server"]
+shared = ["src/shared", "@game/ReplicatedStorage/Shared"]
