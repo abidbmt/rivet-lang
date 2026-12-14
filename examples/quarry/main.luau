@@ -104,7 +104,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -1176,14 +1176,14 @@ local function build_quarry()
 	end
 	gate(Vector3.new(0, 6, 22), "Iron Gate", 300, 2, quarry)
 	gate(Vector3.new(0, 6, 70), "Crystal Gate", 1500, 3, quarry)
-	for i = 0, 13 do
+	for i = 0, 14 do
 		rock(Vector3.new(-36 + i % 5 * 18, 0, -42 + i // 5 * 22), 1, quarry)
 	end
 	for i = 0, 7 do
 		rock(Vector3.new(-33 + i % 4 * 22, 0, 34 + i // 4 * 22), 2, quarry)
 	end
 	for i = 0, 4 do
-		rock(Vector3.new(-30 + i * 15, 0, 92), 3, quarry)
+		rock(Vector3.new(-32 + i * 14, 0, 92), 3, quarry)
 	end
 	cart(Vector3.new(-30, 0, 8), 100, quarry)
 	cart(Vector3.new(30, 0, 100), 150, quarry)

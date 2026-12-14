@@ -108,7 +108,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -1211,13 +1211,13 @@ local function open_market()
 			task.wait(30)
 			move_market()
 		end
-	end, true))
+	end))
 	task.spawn(rivet_thread("`spawn` at market.rivet:73", function()
 		while true do
 			task.wait(90)
 			share_chest()
 		end
-	end, true))
+	end))
 end
 local lines = {}
 local function cast(player, at)
@@ -1279,7 +1279,7 @@ local function cast(player, at)
 		task.wait(bite_window(rod))
 		remote_tell:FireClient(player, "It got away. Click as soon as the float dips")
 		end_line(player)
-	end, true)), float))
+	end)), float))
 end
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, at)
 	if not remote_cast_limit(player) then

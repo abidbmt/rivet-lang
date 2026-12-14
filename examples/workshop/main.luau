@@ -107,7 +107,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -1067,7 +1067,7 @@ task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
 			remote_show_board:FireAllClients(ranking())
 		end
 	end
-end, true))
+end))
 Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop)
 	local workshop_seen = workshop.seen
 	if workshop_seen > 0 then

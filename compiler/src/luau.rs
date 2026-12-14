@@ -392,6 +392,7 @@ fn write_with(
         storage,
         cols,
         followed: HashSet::new(),
+        waiting: crate::waits::waiting_fns(program),
         row_each: false,
         spilled: spill.locals.clone(),
         testing,
@@ -528,9 +529,12 @@ fn write_with(
         w.line("}");
         // Attributes and tags change on either side, or in Studio: their
         // signals run what follows them.
-        let watched = shown
-            .iter()
-            .any(|&i| matches!(program.shows[i as usize], ShowKey::Attr(..) | ShowKey::Tagged(_)));
+        let watched = shown.iter().any(|&i| {
+            matches!(
+                program.shows[i as usize],
+                ShowKey::Attr(..) | ShowKey::Tagged(_)
+            )
+        });
         if tags {
             w.lines(crate::runtime::TAGS);
         }
@@ -539,7 +543,10 @@ fn write_with(
         }
         for &i in &shown {
             let (s, attr) = match &program.shows[i as usize] {
-                ShowKey::Attr(s, f) => (*s, Some(&program.structs[*s as usize].fields[*f as usize].0)),
+                ShowKey::Attr(s, f) => (
+                    *s,
+                    Some(&program.structs[*s as usize].fields[*f as usize].0),
+                ),
                 ShowKey::Tagged(s) => (*s, None),
                 _ => continue,
             };
@@ -1165,6 +1172,8 @@ struct Writer<'a> {
     /// The sets of what follows a change (`crate::follow`) that this side's
     /// code reads: a change to anything else runs nothing here.
     followed: HashSet<u32>,
+    /// Which functions can wait, so a thread that can't is timed.
+    waiting: Vec<bool>,
     /// The next `for` written is a keyed remake's: each row in `rivet_row`.
     row_each: bool,
     /// Top-level locals kept in `rivet_top`, which are set, not declared.
@@ -1304,7 +1313,9 @@ impl Writer<'_> {
         self.indent += 1;
         self.line(&format!("local v = i:GetAttribute(\"{name}\")"));
         if let Some(old) = was {
-            self.line(&format!("if v == nil then v = i:GetAttribute(\"{old}\") end"));
+            self.line(&format!(
+                "if v == nil then v = i:GetAttribute(\"{old}\") end"
+            ));
         }
         let test = self.check(ty, "v");
         self.line(&format!("if {test} then"));
@@ -1464,11 +1475,7 @@ impl Writer<'_> {
     /// Whether a thread's block can wait: one that can't is timed, and a
     /// run past 4 ms is reported as slow.
     fn can_wait(&self, body: &Block) -> bool {
-        let mut found = false;
-        self.p.each_expr_in_block(body, &mut |e| {
-            found |= matches!(self.p.expr(e).kind, TExprKind::Await(_));
-        });
-        found
+        crate::waits::block_waits(self.p, &self.waiting, body)
     }
 
     /// The end of a handler's, timer's or thread's function: one that can't
@@ -1484,7 +1491,9 @@ impl Writer<'_> {
     /// A tag struct's tag, and the name of the class it tags.
     fn tag_names(&self, s: StructId) -> (String, String) {
         let def = &self.p.structs[s as usize];
-        let class = crate::roblox::api().classes[def.tag.unwrap() as usize].name.clone();
+        let class = crate::roblox::api().classes[def.tag.unwrap() as usize]
+            .name
+            .clone();
         (def.name.clone(), class)
     }
 
@@ -2562,18 +2571,30 @@ impl Writer<'_> {
                     .iter()
                     .map(|&l| self.said_how(self.p.locals[l as usize].ty))
                     .collect();
-                let mut heard = vec![params[0].clone(), format!("\"{}\"", func.name), format!("\"{how}\"")];
+                let mut heard = vec![
+                    params[0].clone(),
+                    format!("\"{}\"", func.name),
+                    format!("\"{how}\""),
+                ];
                 heard.extend(params[1..].iter().cloned());
                 self.line(&format!("rivet_heard({})", heard.join(", ")));
                 self.line(&format!("{name}({})", params.join(", ")));
                 self.indent -= 1;
-                let timed = if self.can_wait(&func.body) { "" } else { ", true" };
+                let timed = if self.can_wait(&func.body) {
+                    ""
+                } else {
+                    ", true"
+                };
                 self.line(&format!("end{timed}))"));
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
-                let timed = if self.can_wait(&func.body) { "" } else { ", true" };
+                let timed = if self.can_wait(&func.body) {
+                    ""
+                } else {
+                    ", true"
+                };
                 self.line(&format!(
                     "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
                 ));

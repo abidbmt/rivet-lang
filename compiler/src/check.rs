@@ -1138,7 +1138,10 @@ impl<'a> Checker<'a> {
         let instance = api().class("Instance").unwrap() as u32;
         let [base] = supers else {
             let msg = if supers.is_empty() {
-                format!("a tag struct names the class it tags: `tag struct {}: BasePart`", name.text)
+                format!(
+                    "a tag struct names the class it tags: `tag struct {}: BasePart`",
+                    name.text
+                )
             } else {
                 "a tag struct tags one class".to_string()
             };
@@ -1185,15 +1188,17 @@ impl<'a> Checker<'a> {
                     self.name_of(*ty)
                 );
                 self.diags.push(
-                    Diagnostic::new(at, msg).help("a tag struct's fields are its Instance's attributes"),
+                    Diagnostic::new(at, msg)
+                        .help("a tag struct's fields are its Instance's attributes"),
                 );
             }
             if default.is_none() && !self.p.types.is_optional(*ty) {
                 let msg = format!(
                     "`{name}` needs a default: an Instance tagged in Studio may not have it"
                 );
-                self.diags
-                    .push(Diagnostic::new(at, msg).help(format!("`{name}: int = 0`, or `{name}: int?`")));
+                self.diags.push(
+                    Diagnostic::new(at, msg).help(format!("`{name}: int = 0`, or `{name}: int?`")),
+                );
             }
             if api.member(base as usize, name).is_some() {
                 let class = &api.classes[base as usize].name;
@@ -2096,9 +2101,14 @@ impl<'a> Checker<'a> {
         let got = self.p.expr(v).ty;
         if !self.p.types.fits(got, ty) {
             let (holds, gives) = (self.name_of(ty), self.name_of(got));
-            self.error(span, format!("this holds {holds}, and this change gives {gives}"));
+            self.error(
+                span,
+                format!("this holds {holds}, and this change gives {gives}"),
+            );
         }
-        let e = self.p.add(TExprKind::SetAttr(target, sid, i, v), UNIT, span);
+        let e = self
+            .p
+            .add(TExprKind::SetAttr(target, sid, i, v), UNIT, span);
         out.stmts.push(TStmt::Expr { expr: e, span });
     }
 
@@ -3398,7 +3408,13 @@ impl<'a> Checker<'a> {
     }
 
     /// `Rock.add(part, hits: 3)` and `Rock.remove(rock)`.
-    fn tag_call(&mut self, sid: StructId, method: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+    fn tag_call(
+        &mut self,
+        sid: StructId,
+        method: &tree::Name,
+        args: &[Arg],
+        span: Span,
+    ) -> TExprId {
         let def = &self.p.structs[sid as usize];
         let n = def.name.clone();
         let base = self.p.types.add(Ty::Class(def.tag.unwrap()));
@@ -3410,7 +3426,12 @@ impl<'a> Checker<'a> {
         match method.text.as_str() {
             "add" => {
                 let Some(first) = first else {
-                    self.error(span, format!("`{n}.add` takes the Instance first: `{n}.add(part, field: value)`"));
+                    self.error(
+                        span,
+                        format!(
+                            "`{n}.add` takes the Instance first: `{n}.add(part, field: value)`"
+                        ),
+                    );
                     return self.err_expr(span);
                 };
                 let o = self.expr_to(first, base);
@@ -3419,14 +3440,20 @@ impl<'a> Checker<'a> {
                     let Some(name) = &a.name else {
                         self.error(
                             self.tree.expr(a.value).span,
-                            format!("after the Instance, `{n}.add` takes fields by name: `field: value`"),
+                            format!(
+                                "after the Instance, `{n}.add` takes fields by name: `field: value`"
+                            ),
                         );
                         continue;
                     };
                     let fields = &self.p.structs[sid as usize].fields;
                     let Some(i) = fields.iter().position(|(f, _, _)| *f == name.text) else {
-                        let near = Self::nearest(&name.text, fields.iter().map(|(f, _, _)| f.as_str()));
-                        let mut d = Diagnostic::new(name.span, format!("`{n}` has no field `{}`", name.text));
+                        let near =
+                            Self::nearest(&name.text, fields.iter().map(|(f, _, _)| f.as_str()));
+                        let mut d = Diagnostic::new(
+                            name.span,
+                            format!("`{n}` has no field `{}`", name.text),
+                        );
                         if let Some(near) = near {
                             d = d.help(format!("did you mean `{near}`?"));
                         }
@@ -4645,7 +4672,10 @@ impl<'a> Checker<'a> {
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
             if def.fields.iter().any(|(n, _, _)| *n == name.text) {
-                self.error(name.span, format!("`{}` is a field, not a method", name.text));
+                self.error(
+                    name.span,
+                    format!("`{}` is a field, not a method", name.text),
+                );
                 return self.err_expr(span);
             }
             let base = def.tag.unwrap();

@@ -77,14 +77,14 @@ pub fn build_quarry() {
     }
     gate(Vector3(0, 6, 22), "Iron Gate", 300, 2, quarry)
     gate(Vector3(0, 6, 70), "Crystal Gate", 1500, 3, quarry)
-    for i in 0..13 {
+    for i in 0..14 {
         rock(Vector3(-36 + (i % 5) * 18, 0, -42 + (i // 5) * 22), 1, quarry)
     }
     for i in 0..7 {
         rock(Vector3(-33 + (i % 4) * 22, 0, 34 + (i // 4) * 22), 2, quarry)
     }
     for i in 0..4 {
-        rock(Vector3(-30 + i * 15, 0, 92), 3, quarry)
+        rock(Vector3(-32 + i * 14, 0, 92), 3, quarry)
     }
     cart(Vector3(-30, 0, 8), 100, quarry)
     cart(Vector3(30, 0, 100), 150, quarry)

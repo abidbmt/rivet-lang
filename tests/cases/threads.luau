@@ -6,7 +6,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 146 1 147 3 148 4 149 3 150 7 151 8 152 9 154 12 155 13 157 16 158 17 160 20 161 21 163 20 170 0", {"threads.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 149 1 150 3 151 4 152 3 153 7 154 8 155 9 157 12 158 13 160 16 161 17 163 20 164 21 166 20 173 24 174 25 175 26 176 27 178 29 180 24 187 0", {"threads.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -107,7 +107,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -142,6 +142,9 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_wave = Instance.new("RemoteEvent")
 remote_wave.Name = "wave"
 remote_wave.Parent = rivet_remotes
+local remote_crunch = Instance.new("RemoteEvent")
+remote_crunch.Name = "crunch"
+remote_crunch.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local scores = {3, 5}
 local function score_of(place)
@@ -150,7 +153,7 @@ end
 task.spawn(rivet_thread("`spawn` at threads.rivet:7", function()
 	task.wait(1)
 	print(score_of(3))
-end, true))
+end))
 task.delay(2, rivet_thread("`after` at threads.rivet:12", function()
 	error("the timer stopped")
 end, true))
@@ -166,5 +169,19 @@ remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player,
 	end
 	rivet_heard(player, "wave", "v", times)
 	wave(player, times)
+end, true))
+local function crunch(player, count)
+	local sum = 0
+	for i = 1, count do
+		sum += i % 7
+	end
+	print(`{player.Name} crunched {sum}`)
+end
+remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", function(player, count)
+	if not (type(count) == "number" and count // 1 == count and count * 0 == 0) then
+		return
+	end
+	rivet_heard(player, "crunch", "v", count)
+	crunch(player, count)
 end, true))
 return nil

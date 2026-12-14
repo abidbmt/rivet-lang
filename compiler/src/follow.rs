@@ -716,7 +716,8 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         }
         TExprKind::TagAdd(s, _, values) => {
             t.keys.insert(ShowKey::Tagged(*s));
-            t.keys.extend(values.iter().map(|(i, _)| ShowKey::Attr(*s, *i)));
+            t.keys
+                .extend(values.iter().map(|(i, _)| ShowKey::Attr(*s, *i)));
         }
         TExprKind::TagRemove(s, _) => {
             t.keys.insert(ShowKey::Tagged(*s));

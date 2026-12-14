@@ -208,7 +208,7 @@ K.saves[broken] = a
 local ok, message = pcall(A.fire, "cast", broken, Vector3.new(12, 0.5, -90))
 K.saves[broken] = nil
 print(message)
-check("a stop in a remote names its Rivet lines and the remote", not ok and string.find(message, "at fishing%.rivet:%d+") ~= nil and string.find(message, "in the remote `cast`$") ~= nil)
+check("a stop in a remote names its Rivet lines and the remote", not ok and string.find(message, "at fishing%.rivet:%d+") ~= nil and string.find(message, "in the remote `cast`, sent by Cy (9913): cast(Vector3(", 1, true) ~= nil)
 
 -- The client's screen.
 client_part(function() end)

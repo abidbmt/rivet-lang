@@ -77,7 +77,7 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
 
 /// Whether a block's own lines can wait: not those of the handlers, timers,
 /// `spawn` blocks, functions and function values inside it.
-fn block_waits(p: &Program, waits: &[bool], b: &Block) -> bool {
+pub fn block_waits(p: &Program, waits: &[bool], b: &Block) -> bool {
     b.stmts.iter().any(|s| stmt_waits(p, waits, s))
         || b.tail.is_some_and(|t| expr_waits(p, waits, t))
 }

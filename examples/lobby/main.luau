@@ -108,7 +108,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -862,6 +862,6 @@ task.spawn(rivet_thread("`spawn` at main.rivet:280", function()
 		remote_status:FireAllClients("Match on")
 		play(Players:GetPlayers())
 	end
-end, true))
+end))
 rivet_saved_start({Record})
 return nil

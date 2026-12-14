@@ -104,7 +104,7 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms at once; a frame has 16.7`)
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
 			if not ok then
@@ -175,7 +175,7 @@ local function round(number)
 			task.wait(0.5)
 			print("ticking")
 		end
-	end, true)), arena))
+	end)), arena))
 	countdown(3)
 	arena:Destroy()
 	print(`round {number} took {frames} frames`)
@@ -184,6 +184,6 @@ task.spawn(rivet_thread("`spawn` at lifetimes.rivet:29", function()
 	for n = 1, 2 do
 		round(n)
 	end
-end, true))
+end))
 print("started")
 return nil
