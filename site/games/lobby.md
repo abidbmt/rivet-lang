@@ -20,20 +20,25 @@ local function onPlayerAdded(player: Player)
 			return player.Parent ~= Players
 		end,
 	})
+
 	if profile == nil then
 		player:Kick("Your data could not be loaded. Please rejoin.")
 		return
 	end
+
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		player:Kick("Your data was loaded on another server. Please rejoin.")
 	end)
+
 	if player.Parent ~= Players then
 		profile:EndSession()
 		return
 	end
+
 	profiles[player] = profile
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -48,11 +53,13 @@ end
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
+
 Players.PlayerAdded:Connect(onPlayerAdded)
 
 Players.PlayerRemoving:Connect(function(player)
 	counters[player] = nil
 	local profile = profiles[player]
+
 	if profile ~= nil then
 		profile:EndSession()
 	end
@@ -66,23 +73,29 @@ rivet: main.rivet "on RunService.Heartbeat until arena"
 
 ```luau
 local connections: { RBXScriptConnection } = {}
+
 -- ... the match's other handlers go in the same list ...
 table.insert(connections, RunService.Heartbeat:Connect(function(dt)
 	speed += dt * 0.02
 	angle += speed * dt
 	sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
 	local now = os.clock()
+
 	for _, player in alive do
 		if now < (hitAt[player] or 0) then
 			continue
 		end
+
 		local root = rootOf(player)
+
 		if root == nil then
 			continue
 		end
+
 		local offset = root.Position - sweeper.Position
 		local along = offset:Dot(sweeper.CFrame.RightVector)
 		local across = offset:Dot(sweeper.CFrame.LookVector)
+
 		if math.abs(along) < ARM / 2 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 then
 			hitAt[player] = now + 1
 			local side = if across > 0 then 1 else -1
@@ -95,6 +108,7 @@ end))
 for _, connection in connections do
 	connection:Disconnect()
 end
+
 table.clear(connections)
 arena:Destroy()
 ```

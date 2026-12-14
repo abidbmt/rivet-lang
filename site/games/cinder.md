@@ -41,25 +41,32 @@ Plain values in, an enum out, so its tests run with no server at all. Each answe
 ```luau
 local function passTo(near: { { name: string, studs: number } }, gave: string?)
 	local best, back
+
 	for _, n in near do
 		if n.name == gave then
 			back = n
 			continue
 		end
+
 		if best == nil or n.studs < best.studs then
 			best = n
 		end
 	end
+
 	if best and best.studs <= REACH then
 		return { kind = "To", name = best.name }
 	end
+
 	if back and back.studs <= REACH then
 		return { kind = "OnlyBack", name = back.name }
 	end
+
 	local nearest = best or back
+
 	if nearest == nil then
 		return { kind = "Nobody" }
 	end
+
 	return { kind = "TooFar", name = nearest.name, studs = math.round(nearest.studs) }
 end
 ```

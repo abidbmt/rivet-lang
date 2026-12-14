@@ -2,23 +2,29 @@ fn describe(v: any) -> string {
     if let n = v as? int {
         return "int {n}"
     }
+
     if let x = v as? number {
         return "number {x}"
     }
+
     if let t = v as? [string: any] {
         let coins = t["coins"] as? int ?? 0
         return "table, coins {coins}"
     }
+
     if v is string {
         return "a string"
     }
+
     "something else"
 }
+
 print(describe(workspace.GetAttribute("Coins")))
 let color = BrickColor.new("Really red")
 let near = BrickColor.new(1)
 print(color.Name + near.Name)
 let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
+
 if workspace.GetAttribute("Material") is Enum.Material {
     print(key == Enum.KeyCode.Q)
 }

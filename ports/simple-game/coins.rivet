@@ -19,6 +19,7 @@ pub fn coin_of(rare: bool) -> Coin {
 
 fn collect_effect(position: Vector3, color: Color3) {
     let attachment = Attachment(Position: position, Parent: workspace.Terrain)
+
     let particle = ParticleEmitter(
         Color: ColorSequence.new(color),
         Size: NumberSequence.new([NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0)]),
@@ -27,6 +28,7 @@ fn collect_effect(position: Vector3, color: Color3) {
         SpreadAngle: Vector2.new(180, 180),
         Parent: attachment,
     )
+
     particle.Emit(30)
     Debris.AddItem(attachment, 1.5)
 }
@@ -36,13 +38,16 @@ pub fn spawn_coin() {
     let stats = coin_of(rare)
     let size = Vector3(stats.thickness, stats.diameter, stats.diameter)
     var at = Vector3(0, 4, 0)
+
     for _ in 1..15 {
         let test = Vector3(math.random(-20, 20), 4, math.random(-20, 20))
+
         if workspace.GetPartBoundsInBox(CFrame.new(test), size).len() == 0 {
             at = test
             break
         }
     }
+
     let coin = Part(
         Name: if rare { "RareCoin" } else { "Coin" },
         Shape: .Cylinder,
@@ -54,26 +59,33 @@ pub fn spawn_coin() {
         Anchored: true,
         CanCollide: false,
     )
+
     CollectionService.AddTag(coin, "AnimatedCoin")
     coin.Parent = workspace
+
     on coin.Touched |other| {
         let character = other.Parent as? Model ?? return
+
         if character.FindFirstChild("Humanoid") == nil {
             return
         }
+
         let player = Players.GetPlayerFromCharacter(character) ?? return
         let collect_at = coin.Position
         let collect_color = coin.Color
         coin.Destroy()
         let coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as? IntValue
+
         if let coins = coins {
             coins.Value += stats.value
         }
+
         let sound = Sound(
             SoundId: "rbxassetid://127645268874265",
             Volume: 0.8,
             Parent: character.FindFirstChild("Head") ?? workspace,
         )
+
         sound.Play()
         Debris.AddItem(sound, 2)
         collect_effect(collect_at, collect_color)

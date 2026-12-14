@@ -2,11 +2,13 @@ enum Team {
     Red
     Blue
 }
+
 struct Shot {
     from: Vector3
     speed: number = 60
     team: Team
 }
+
 let REACH = 120
 var red_points = 0
 var blue_points = 0
@@ -35,9 +37,11 @@ fn leader() -> Team? {
     if red_points > blue_points {
         return .Red
     }
+
     if blue_points > red_points {
         return .Blue
     }
+
     nil
 }
 

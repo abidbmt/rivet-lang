@@ -1,8 +1,8 @@
-near-names.rivet:9:11: error: no name `helpr` here
-  9 |     match helpr {
-    |           ^^^^^
-   help: did you mean `helper`?
-near-names.rivet:15:5: error: no name `fighter` here
-  15 |     fighter.coins += 1
+near-names.rivet:11:11: error: no name `helpr` here
+  11 |     match helpr {
+     |           ^^^^^
+    help: did you mean `helper`?
+near-names.rivet:18:5: error: no name `fighter` here
+  18 |     fighter.coins += 1
      |     ^^^^^^^
     help: `Fighter` is a type: a value of it is named first, as a function's value `fighter: Fighter` or with `let fighter = ...`

@@ -6,6 +6,7 @@ use sky.{shower}
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Starfall", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Gatherer.mine.carried} dust in hand",
@@ -18,6 +19,7 @@ client {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: "{short(Gatherer.mine.banked)} banked    {title(Gatherer.mine.banked)}",
             Position: UDim2(0, 16, 0, 52),
@@ -28,6 +30,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         TextLabel(
             Text: "Gather the dust of fallen stars and pour it into the glowing well. A star that lands beside you knocks dust from your hands.",
             Position: UDim2(0, 16, 0, 80),
@@ -38,6 +41,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         TextLabel(
             Text: note,
             Visible: note != "",
@@ -49,6 +53,7 @@ client {
             TextStrokeTransparency: 0.3,
             TextScaled: true,
         )
+
         TextLabel(
             Text: "A star shower!",
             Visible: shower,

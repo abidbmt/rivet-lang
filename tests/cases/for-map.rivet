@@ -1,31 +1,39 @@
 let ages = ["Ana": 31, "Bo": 4]
 var total = 0
 var names: [string] = []
+
 for (name, age) in ages {
     total += age
     names.push(name)
 }
+
 print(total)
 print(names.len())
 
 var count = 0
+
 for (_, age) in ages {
     if age > 10 {
         count += 1
     }
 }
+
 print(count)
 
 -- Each key set or taken out in the loop: the loop goes over the map as it was.
 let scores = [1: 10, 2: 20, 3: 30]
+
 for (id, score) in scores {
     scores[id + 10] = score * 2
     scores.remove(id)
 }
+
 var left = 0
+
 for (id, score) in scores {
     left += id + score
 }
+
 print(left)
 print(scores.len())
 
@@ -33,12 +41,17 @@ struct Listener {
     name: string
     heard: int = 0
 }
+
 let listeners: [int: Listener] = [1: Listener(name: "a"), 2: Listener(name: "b")]
+
 for (_, l) in listeners {
     l.heard += 1
 }
+
 var heard = 0
+
 for (_, l) in listeners {
     heard += l.heard
 }
+
 print(heard)

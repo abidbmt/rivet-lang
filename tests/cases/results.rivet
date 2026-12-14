@@ -3,23 +3,30 @@ enum WishError {
     TooLong
     TooPoor
 }
+
 struct Lantern {
     wish: string
     height: number = 0
 }
+
 let LIMIT = 12
+
 fn check_wish(text: string, sparks: int) -> Result[string, WishError] {
     if text == "" {
         return Err(.Empty)
     }
+
     if string.len(text) > LIMIT {
         return Err(.TooLong)
     }
+
     if sparks < 10 {
         return Err(.TooPoor)
     }
+
     Ok(text)
 }
+
 fn why(e: WishError) -> string {
     match e {
         Empty => "write a wish first"
@@ -27,44 +34,54 @@ fn why(e: WishError) -> string {
         TooPoor => "a lantern costs 10 sparks"
     }
 }
+
 fn launch(text: string, sparks: int) -> Result[Lantern, WishError] {
     let wish = try check_wish(text, sparks)
     Ok(Lantern(wish: wish))
 }
+
 fn release(text: string) -> Result[(), WishError] {
     let lantern = try launch(text, 50)
     lantern.height += 1
     Ok()
 }
+
 for text in ["", "a very long wish indeed", "rain", "sun"] {
     match launch(text, if text == "sun" { 5 } else { 20 }) {
         Ok(l) => print("up goes {l.wish}")
         Err(e) => print(why(e))
     }
 }
+
 let fallback = check_wish("", 50) ?? "nothing"
 print(fallback)
 print(check_wish("hi", 50) == Ok("hi"))
 print(check_wish("", 50) == Err(.Empty))
 print(check_wish("", 50) != Err(.TooPoor))
+
 fn first_ok() -> string {
     let w = check_wish("stars", 50) ?? return "none"
     w + "!"
 }
+
 print(first_ok())
+
 match release("") {
     Ok(_) => print("released")
     Err(e) => print(why(e))
 }
+
 match release("moon") {
     Ok => print("released")
     Err(_) => print("no")
 }
+
 test("a Result compares with Ok and Err") {
     expect(check_wish("", 50) == Err(.Empty))
     expect(check_wish("rain", 50) == Ok("rain"))
     expect(release("moon") == Ok())
 }
+
 test("a failed comparison shows both Results") {
     expect(check_wish("rain", 5) == Ok("rain"))
 }

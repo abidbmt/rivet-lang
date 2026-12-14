@@ -23,9 +23,11 @@ pub fn price(item: Item) -> int {
 
 pub fn buy(bag: Bag, item: Item) -> string {
     let cost = price(item)
+
     if bag.coins < cost {
         return "{short(cost)} is too much"
     }
+
     bag.coins -= cost
     bag.items.push(item)
     "bought for {cost}, {steps() + step()} steps"

@@ -45,18 +45,22 @@ fn first_price(helper: Helper) -> int {
 -- Each helper costs 15% more than the one before.
 fn price(helper: Helper, owned: int) -> int {
     var p = first_price(helper)
+
     for _ in 1..owned {
         p = p * 23 // 20
     }
+
     p
 }
 
 -- A sharper hammer makes one more gear a strike, and costs three times the last.
 fn hammer_price(hammer: int) -> int {
     var p = 25
+
     for _ in 2..hammer {
         p *= 3
     }
+
     p
 }
 
@@ -70,9 +74,11 @@ saved struct Workshop {
 
 fn rate(workshop: Workshop) -> int {
     var sum = 0
+
     for helper in helpers() {
         sum += (workshop.helpers[helper] ?? 0) * gives(helper)
     }
+
     sum
 }
 
@@ -111,6 +117,7 @@ client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -138,10 +145,12 @@ server remote fn hire(player: Player, helper: Helper) {
     let workshop = Workshop.of(player) ?? return
     let owned = workshop.helpers[helper] ?? 0
     let cost = price(helper, owned)
+
     if workshop.gears < cost {
         tell(player, "{helper_name(helper)}: {short(cost)} gears, and you have {short(workshop.gears)}")
         return
     }
+
     workshop.gears -= cost
     workshop.helpers[helper] = owned + 1
     tell(player, "Hired: {helper_name(helper)}, +{gives(helper)} gears a second")
@@ -151,10 +160,12 @@ server remote fn hire(player: Player, helper: Helper) {
 server remote fn sharpen(player: Player) {
     let workshop = Workshop.of(player) ?? return
     let cost = hammer_price(workshop.hammer)
+
     if workshop.gears < cost {
         tell(player, "Sharpening: {short(cost)} gears, and you have {short(workshop.gears)}")
         return
     }
+
     workshop.gears -= cost
     workshop.hammer += 1
     tell(player, "Sharper: each strike makes {workshop.hammer} gears")
@@ -163,12 +174,15 @@ server remote fn sharpen(player: Player) {
 -- The five who made the most, of everyone in this server.
 fn ranking() -> [Entry] {
     let all: [Entry] = []
+
     for player in Players.GetPlayers() {
         let workshop = Workshop.of(player) ?? continue
         all.push(Entry(name: player.DisplayName, made: workshop.made))
     }
+
     for i in 2..all.len() {
         var j = i
+
         while j > 1 and all[j - 1].made < all[j].made {
             let held = all[j]
             all[j] = all[j - 1]
@@ -176,12 +190,15 @@ fn ranking() -> [Entry] {
             j -= 1
         }
     }
+
     let top: [Entry] = []
+
     for entry in all {
         if top.len() < 5 {
             top.push(entry)
         }
     }
+
     top
 }
 
@@ -195,12 +212,14 @@ Part(
     Anchored: true,
     Parent: workspace,
 )
+
 SpawnLocation(
     Size: Vector3(8, 1, 8),
     CFrame: CFrame(Vector3(0, 0.5, 20)),
     Anchored: true,
     Parent: workspace,
 )
+
 Part(
     Name: "Anvil",
     Size: Vector3(6, 3, 3),
@@ -211,9 +230,11 @@ Part(
     Parent: workspace,
 ) {
     let click = ClickDetector(MaxActivationDistance: 24)
+
     on click.MouseClick |player| {
         strike_for(player)
     }
+
     BillboardGui(Size: UDim2(0, 320, 0, 60), StudsOffset: Vector3(0, 5, 0), AlwaysOnTop: true) {
         TextLabel(
             Text: "{short(total)} gears made here",
@@ -229,8 +250,10 @@ Part(
 -- Each second every helper makes its gears; every third, the board goes out.
 spawn {
     var ticks = 0
+
     loop {
         await task.wait(1)
+
         for player in Players.GetPlayers() {
             let workshop = Workshop.of(player) ?? continue
             let made = rate(workshop)
@@ -239,7 +262,9 @@ spawn {
             workshop.seen = os.time()
             total += made
         }
+
         ticks += 1
+
         if ticks % 3 == 0 {
             show_board.all(ranking())
         }
@@ -250,17 +275,22 @@ spawn {
 on Workshop.loaded |player, workshop| {
     if workshop.seen > 0 {
         var away = os.time() - workshop.seen
+
         if away > 8 * 3600 {
             away = 8 * 3600
         }
+
         let earned = away * rate(workshop) // 2
+
         if earned > 0 {
             workshop.gears += earned
             workshop.made += earned
             tell(player, "While you were away, your helpers made {short(earned)} gears")
         }
     }
+
     workshop.seen = os.time()
+
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Made", Value: workshop.made)
     }
@@ -286,6 +316,7 @@ client fn tab_color(chosen: bool) -> Color3 {
 client fn shop_row(helper: Helper) -> Frame {
     Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL, LayoutOrder: gives(helper)) {
         UICorner(CornerRadius: UDim(0, 8))
+
         TextLabel(
             Text: "{helper_name(helper)}  x{have(helper)}",
             Position: UDim2(0, 12, 0, 6),
@@ -296,6 +327,7 @@ client fn shop_row(helper: Helper) -> Frame {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: "+{gives(helper)} gears a second",
             Position: UDim2(0, 12, 0, 36),
@@ -305,6 +337,7 @@ client fn shop_row(helper: Helper) -> Frame {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let buy = TextButton(
             Text: short(cost(helper)),
             Position: UDim2(1, -104, 0.5, -20),
@@ -316,6 +349,7 @@ client fn shop_row(helper: Helper) -> Frame {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
         }
+
         on buy.Activated {
             hire(helper)
         }
@@ -325,6 +359,7 @@ client fn shop_row(helper: Helper) -> Frame {
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
         -- What you have, what your helpers make, and how near the next sharpening is.
         Frame(
@@ -334,6 +369,7 @@ client {
             BackgroundTransparency: 0.1,
         ) {
             UICorner(CornerRadius: UDim(0, 10))
+
             TextLabel(
                 Text: "{short(Workshop.mine.gears)} gears",
                 Position: UDim2(0, 12, 0, 6),
@@ -343,6 +379,7 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             TextLabel(
                 Text: "{short(rate(Workshop.mine))} a second    hammer {Workshop.mine.hammer}",
                 Position: UDim2(0, 12, 0, 52),
@@ -351,8 +388,14 @@ client {
                 TextColor3: LIGHT,
                 TextScaled: true,
             )
-            Frame(Position: UDim2(0, 12, 1, -20), Size: UDim2(1, -24, 0, 10), BackgroundColor3: STONE) {
+
+            Frame(
+                Position: UDim2(0, 12, 1, -20),
+                Size: UDim2(1, -24, 0, 10),
+                BackgroundColor3: STONE,
+            ) {
                 UICorner(CornerRadius: UDim(0, 5))
+
                 Frame(
                     Size: UDim2(math.min(Workshop.mine.gears / hammer_price(Workshop.mine.hammer), 1), 0, 1, 0),
                     BackgroundColor3: BRASS,
@@ -373,6 +416,7 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 12))
         }
+
         on anvil.Activated {
             strike()
         }
@@ -389,7 +433,11 @@ client {
         )
 
         -- The side panel: the shop, or the board.
-        Frame(Position: UDim2(1, -336, 0.5, -210), Size: UDim2(0, 320, 0, 420), BackgroundTransparency: 1) {
+        Frame(
+            Position: UDim2(1, -336, 0.5, -210),
+            Size: UDim2(0, 320, 0, 420),
+            BackgroundTransparency: 1,
+        ) {
             let shop_tab = TextButton(
                 Text: "Shop",
                 Size: UDim2(0.5, -4, 0, 36),
@@ -400,9 +448,11 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on shop_tab.Activated {
                 tab = .Shop
             }
+
             let board_tab = TextButton(
                 Text: "Board",
                 Position: UDim2(0.5, 4, 0, 0),
@@ -414,6 +464,7 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on board_tab.Activated {
                 tab = .Board
             }
@@ -425,9 +476,11 @@ client {
                 BackgroundTransparency: 1,
             ) {
                 UIListLayout(Padding: UDim(0, 8), SortOrder: .LayoutOrder)
+
                 for helper in helpers() {
                     shop_row(helper)
                 }
+
                 let sharpen_button = TextButton(
                     Text: "Sharpen the hammer: {short(hammer_price(Workshop.mine.hammer))}",
                     Size: UDim2(1, 0, 0, 44),
@@ -439,6 +492,7 @@ client {
                 ) {
                     UICorner(CornerRadius: UDim(0, 8))
                 }
+
                 on sharpen_button.Activated {
                     sharpen()
                 }
@@ -453,8 +507,10 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
                 UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
+
                 for i in 1..board.len() {
                     let entry = board[i]
+
                     TextLabel(
                         Text: "{i}.  {entry.name}    {short(entry.made)}",
                         Size: UDim2(1, 0, 0, 36),
@@ -464,6 +520,7 @@ client {
                         TextScaled: true,
                     )
                 }
+
                 if board.len() == 0 {
                     TextLabel(
                         Text: "Nobody has made a gear yet",

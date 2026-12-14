@@ -22,6 +22,7 @@ pub fn coin_stats(rare: bool) -> CoinStats {
 
 pub fn collect_effect(position: Vector3, color: Color3) {
     let attachment = Attachment(Position: position, Parent: workspace.Terrain)
+
     let particles = ParticleEmitter(
         Color: ColorSequence(color),
         Size: NumberSequence([NumberSequenceKeypoint(0, 0.5), NumberSequenceKeypoint(1, 0)]),
@@ -30,6 +31,7 @@ pub fn collect_effect(position: Vector3, color: Color3) {
         SpreadAngle: Vector2(180, 180),
         Parent: attachment,
     )
+
     particles.Emit(30)
     Debris.AddItem(attachment, 1.5)
 }
@@ -41,8 +43,10 @@ pub fn spawn_coin() {
 
     -- Fifteen tries at a spot with nothing in it, else the middle.
     var spot = Vector3(0, 4, 0)
+
     for _ in 1..15 {
         let at = Vector3(math.random(-20, 20), 4, math.random(-20, 20))
+
         if workspace.GetPartBoundsInBox(CFrame(at), size).is_empty() {
             spot = at
             break
@@ -61,13 +65,16 @@ pub fn spawn_coin() {
         CanCollide: false,
         Parent: workspace,
     )
+
     CollectionService.AddTag(coin, "AnimatedCoin")
 
     on coin.Touched |hit| {
         let character = hit.Parent ?? return
+
         if character.FindFirstChild("Humanoid") == nil {
             return
         }
+
         let player = Players.GetPlayerFromCharacter(character) ?? return
         let (at, color) = (coin.Position, coin.Color)
         coin.Destroy()
@@ -75,11 +82,13 @@ pub fn spawn_coin() {
         if let coins = player.FindFirstChild("leaderstats")?.FindFirstChild("Coins") as? IntValue {
             coins.Value += stats.value
         }
+
         let sound = Sound(
             SoundId: "rbxassetid://127645268874265",
             Volume: 0.8,
             Parent: character.FindFirstChild("Head") ?? workspace,
         )
+
         sound.Play()
         Debris.AddItem(sound, 2)
         collect_effect(at, color)

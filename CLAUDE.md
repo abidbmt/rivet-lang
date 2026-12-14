@@ -71,6 +71,7 @@ cargo run -- errors ../tests/roblox/oops   # its live errors, in Rivet lines
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description.
+- **Code shown to the owner is laid out as `rivet fmt` lays out Rivet,** in reports, pull requests, state.md and docs alike: a blank line between parts, one idea per line (an Instance with many properties takes one a line), and the code before and after in separate blocks. The Luau Rivet writes is spaced the same way.
 
 ## Pull requests
 

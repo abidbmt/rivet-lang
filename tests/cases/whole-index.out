@@ -1,7 +1,7 @@
 20
 30
-whole-index.rivet:10: no place nan in a list of 3
+whole-index.rivet:11: no place nan in a list of 3
 stacktrace:
 [C] function error
 Rivet's own Luau function rivet_past_end
-whole-index.rivet:10
+whole-index.rivet:11

@@ -12,18 +12,23 @@ local function shownWish(player: Player, wish: string): (boolean, string)
 	local ok, filtered = pcall(function()
 		return TextService:FilterStringAsync(wish, player.UserId)
 	end)
+
 	if not ok then
 		return false, tostring(filtered)
 	end
+
 	if filtered == nil then
 		return false, "no filter result"
 	end
+
 	local shownOk, shown = pcall(function()
 		return filtered:GetNonChatStringForBroadcastAsync()
 	end)
+
 	if not shownOk then
 		return false, tostring(shown)
 	end
+
 	return true, shown
 end
 ```
@@ -36,18 +41,23 @@ What can go wrong is an enum, `WishError`, so `why(e)` must say something for ev
 ```luau
 local function checkWish(text: string, sparks: number, sinceLast: number): (string?, string?)
 	local wish = string.match(text, "^%s*(.-)%s*$")
+
 	if wish == "" then
 		return nil, "Empty"
 	end
+
 	if string.len(wish) > WISH_LIMIT then
 		return nil, "TooLong"
 	end
+
 	if sparks < LANTERN_COST then
 		return nil, "TooPoor"
 	end
+
 	if sinceLast < WAIT then
 		return nil, "TooSoon"
 	end
+
 	return wish, nil
 end
 ```

@@ -7,6 +7,7 @@ pub fn build_meadow() -> Folder {
     Lighting.Brightness = 1
     Lighting.OutdoorAmbient = NIGHT
     Lighting.Ambient = Color3.fromRGB(40, 46, 70)
+
     let meadow = Folder(Name: "Meadow", Parent: workspace) {
         Part(
             Name: "Grass",
@@ -17,6 +18,7 @@ pub fn build_meadow() -> Folder {
             Material: .Grass,
             Anchored: true,
         )
+
         Part(
             Name: "Edge",
             Shape: .Cylinder,
@@ -26,6 +28,7 @@ pub fn build_meadow() -> Folder {
             Material: .Ground,
             Anchored: true,
         )
+
         Part(
             Name: "Well",
             Shape: .Cylinder,
@@ -35,6 +38,7 @@ pub fn build_meadow() -> Folder {
             Material: .Cobblestone,
             Anchored: true,
         )
+
         Part(
             Name: "Pool",
             Shape: .Cylinder,
@@ -48,11 +52,18 @@ pub fn build_meadow() -> Folder {
             PointLight(Color: POOL, Range: 22, Brightness: 2)
         }
     }
+
     for i in 0..13 {
         let turn = i / 14 * math.pi * 2 + 0.2
         let reach = RADIUS - 6 + (i % 3) * 3
-        tree(Vector3(math.cos(turn) * reach, GROUND, math.sin(turn) * reach), 9 + (i % 4) * 2, meadow)
+
+        tree(
+            Vector3(math.cos(turn) * reach, GROUND, math.sin(turn) * reach),
+            9 + (i % 4) * 2,
+            meadow,
+        )
     }
+
     meadow
 }
 
@@ -66,7 +77,9 @@ fn tree(at: Vector3, height: number, meadow: Folder) {
         Anchored: true,
         Parent: meadow,
     )
+
     let crown = height * 0.7
+
     Part(
         Name: "Leaves",
         Shape: .Ball,

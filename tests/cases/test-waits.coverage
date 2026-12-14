@@ -1,2 +1,2 @@
 coverage: 27 of 31 lines ran
-  test-waits.rivet:47-50  match phase {
+  test-waits.rivet:53-56  match phase {

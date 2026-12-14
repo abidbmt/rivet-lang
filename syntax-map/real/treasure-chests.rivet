@@ -9,6 +9,7 @@ use effects.{Alert, alert, tween, play_sound, time_to_string}
 tag struct TreasureChest: Model {
     model: string = "defaultChest"
 }
+
 tag struct Interact: BasePart {}
 tag struct Attackable: BasePart {}
 
@@ -19,6 +20,7 @@ type ChestModel = Model {
     Glow: BasePart? { ParticleEmitter: ParticleEmitter? }
     Lock: BasePart?, inventory: Instance?, ironChest: Instance?, goldChest: Instance?
 }
+
 type Assets = Folder { chests: Folder { defaultChest: ChestModel } }
 type Scripts = Folder { attackableScript: Script }
 
@@ -45,20 +47,25 @@ client fn add_billboard(chest: Model) {
     if chest.FindFirstChild("progressUi") != nil {
         return
     }
+
     var total = 0
     var opened = 0
+
     for (_, info) in chests {
         total += 1
+
         if info.open {
             opened += 1
         }
     }
+
     let ui = BillboardGui(Name: "progressUi", Adornee: chest.PrimaryPart, Parent: chest) {
         let image = ImageLabel(ImageTransparency: 1)
         let label = TextLabel(Text: "{opened}/{total}", TextTransparency: 1, TextStrokeTransparency: 1)
         tween(image, ["ImageTransparency"], 0, 1)
         tween(label, ["TextTransparency", "TextStrokeTransparency"], 0, 1)
     }
+
     billboards.push(ui)
 }
 
@@ -66,6 +73,7 @@ client fn add_billboard(chest: Model) {
 client fn register(root: TreasureChest, assets: Assets, scripts: Scripts) {
     let old_style = root.PrimaryPart is Interact
     let template = assets.chests.FindFirstChild(root.model) as? ChestModel ?? assets.chests.defaultChest
+
     let model = if old_style {
         root as? ChestModel ?? return
     } else {
@@ -105,15 +113,18 @@ client fn register(root: TreasureChest, assets: Assets, scripts: Scripts) {
         locked_track: locked_track,
         loop_track: loop_track,
     )
+
     chests[root.Name] = chest
 
     let today = now() // INTERVAL
     let place = Progress.mine.treasure["place-{game.PlaceId}"] ?? return
     let day = place.chests[model.Name]?.day ?? return
     let special = model.inventory ?? model.ironChest ?? model.goldChest
+
     if special != nil or day >= today {
         chest.loop_track.Play()
         chest.open = true
+
         if let glow = model.Glow {
             glow.Transparency = 1
         }
@@ -123,48 +134,61 @@ client fn register(root: TreasureChest, assets: Assets, scripts: Scripts) {
 -- Opens a chest for whoever asks on this client; the server says what was in it.
 pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
     let chest = chests[root.Name] ?? return Err("You can't open that.")
+
     if chest.open {
         return Err("You can't open that.")
     }
+
     let model = chest.model
     let glow = model.Glow
     play_sound("chest_unlock", model.PrimaryPart)
+
     if let lock = model.Lock {
         tween(lock, ["Transparency"], 1, 1)
     }
 
     let opening = await open_chest(root)
     chest.open = true
+
     match opening {
         Rewarded => {
             chest.open_track.Play()
+
             on chest.open_track.KeyframeReached |key| {
                 if key != "opened" {
                     return
                 }
+
                 chest.loop_track.Play()
+
                 if let glow = glow {
                     glow.Transparency = 0
                     tween(glow, ["Transparency"], 1, 1)
+
                     if let particles = glow.ParticleEmitter {
                         particles.Color = ColorSequence(glow.Color)
                         particles.Emit(50)
                     }
                 }
+
                 play_sound("chest_reward", glow)
             }
+
             Ok(true)
         }
         Wait(seconds) => {
             if let glow = glow {
                 glow.Transparency = 1
             }
+
             chest.locked_track.Play()
+
             on chest.locked_track.KeyframeReached |key| {
                 if key == "opened" {
                     chest.loop_track.Play()
                 }
             }
+
             if model.goldChest != nil or model.ironChest != nil {
                 alert(Alert(text: "You've already opened this chest.", background: Color3(0.9, 0.3, 0.2), id: "goldchest{model.Name}"), 2)
             } else {
@@ -173,9 +197,11 @@ pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
                     alert(Alert(text: text, background: Color3(0.9, 0.75, 0.2), id: "chest{model.Name}"), 1)
                     await task.wait(1)
                 }
+
                 let text = "Chest can be opened again in {time_to_string(seconds - 3)}"
                 alert(Alert(text: text, background: Color3(0.9, 0.75, 0.2), id: "chest{model.Name}"), 0.5)
             }
+
             Ok(false)
         }
         Refused(why) => Err(why)
@@ -188,6 +214,7 @@ client {
     let assets = await ReplicatedStorage.WaitForChild("assets", 10) as? Assets ?? return
     let player_scripts = await me.WaitForChild("PlayerScripts", 10) ?? return
     let scripts = await player_scripts.WaitForChild("assets", 10) as? Scripts ?? return
+
     on TreasureChest.added |root| {
         await register(root, assets, scripts)
     }

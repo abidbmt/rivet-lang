@@ -3,6 +3,7 @@
 let network = ReplicatedStorage.FindFirstChild("network")!
 let hits = (network.FindFirstChild("hit") as? BindableEvent)!
 let log = (network.FindFirstChild("log") as? BindableEvent)!
+
 on hits.Event |who, target, at, kind| {
     let player = who as? Player ?? return
     let part = target as? BasePart ?? return
@@ -11,7 +12,9 @@ on hits.Event |who, target, at, kind| {
     log.Fire("hit", player.Name, part, spot.X, name)
     log.Fire()
 }
+
 hits.Fire(Players.GetPlayers()[1], workspace.FindFirstChild("Goblin"), Vector3(1, 2, 3), "slash")
+
 -- A game's own character, with no Humanoid: the model as it is.
 for player in Players.GetPlayers() {
     let body = player.Character as? Model ?? continue

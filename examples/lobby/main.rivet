@@ -20,6 +20,7 @@ Part(
     Anchored: true,
     Parent: workspace,
 )
+
 SpawnLocation(
     Size: Vector3(10, 1, 10),
     CFrame: CFrame(Vector3(0, 0.5, 0)),
@@ -72,9 +73,11 @@ fn send(player: Player, to: Vector3) {
 fn build_arena() -> Folder {
     let arena = Folder(Name: "Arena", Parent: workspace)
     let middle = (GRID + 1) / 2
+
     for x in 1..GRID {
         for z in 1..GRID {
             let light = (x + z) % 2 == 0
+
             let tile = Part(
                 Name: "Tile",
                 Size: Vector3(TILE - 0.3, 1, TILE - 0.3),
@@ -84,15 +87,20 @@ fn build_arena() -> Folder {
                 Anchored: true,
                 Parent: arena,
             )
+
             var stepped = false
+
             on tile.Touched |hit| {
                 if stepped {
                     return
                 }
+
                 let character = hit.Parent as? Model ?? return
+
                 if let player = Players.GetPlayerFromCharacter(character) {
                     stepped = true
                     tile.Color = Color3.fromRGB(230, 70, 60)
+
                     after(FALL_AFTER) until arena {
                         tile.Anchored = false
                         tile.CanCollide = false
@@ -101,6 +109,7 @@ fn build_arena() -> Folder {
             }
         }
     }
+
     arena
 }
 
@@ -109,6 +118,7 @@ fn build_arena() -> Folder {
 fn play(players: [Player]) {
     let arena = build_arena()
     let alive: [Player] = []
+
     for player in players {
         if let root = root_of(player) {
             send(player, ARENA + Vector3(math.random(-3, 3) * TILE, 4, math.random(-3, 3) * TILE))
@@ -116,10 +126,12 @@ fn play(players: [Player]) {
             add_played(player)
         }
     }
+
     if alive.len() < MIN_PLAYERS {
         arena.Destroy()
         return
     }
+
     let alone = alive.len() == 1
 
     on Players.PlayerRemoving until arena |player| {
@@ -138,22 +150,27 @@ fn play(players: [Player]) {
         CanCollide: false,
         Parent: arena,
     )
+
     var angle: number = 0
     var speed: number = 0.5
     let hit_at: [Player: number] = [:]
+
     on RunService.Heartbeat until arena |dt| {
         speed += dt * 0.02
         angle += speed * dt
         sweeper.CFrame = CFrame(ARENA + Vector3(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
         let now = os.clock()
+
         for player in alive {
             if now < (hit_at[player] ?? 0) {
                 continue
             }
+
             let root = root_of(player) ?? continue
             let offset = root.Position - sweeper.Position
             let along = offset.Dot(sweeper.CFrame.RightVector)
             let across = offset.Dot(sweeper.CFrame.LookVector)
+
             if math.abs(along) < ARM / 2 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 {
                 hit_at[player] = now + 1
                 let side = if across > 0 { 1 } else { -1 }
@@ -165,12 +182,15 @@ fn play(players: [Player]) {
     shout.all("Go! Don't fall")
     let start = os.clock()
     let ends = start + ROUND
+
     while os.clock() < ends {
         await task.wait(0.25)
         alive.retain(|player| standing(player))
+
         if alive.len() == 0 or (not alone and alive.len() == 1) {
             break
         }
+
         status.all("{alive.len()} standing, {math.ceil(ends - os.clock())} s left")
     }
 
@@ -186,13 +206,16 @@ fn play(players: [Player]) {
         add_win(alive[1])
     } else if alive.len() > 1 {
         shout.all("Time! {alive.len()} players share the win")
+
         for player in alive {
             add_win(player)
         }
     } else {
         shout.all("Nobody is left standing")
     }
+
     arena.Destroy()
+
     for player in alive {
         send(player, LOBBY)
     }
@@ -201,9 +224,11 @@ fn play(players: [Player]) {
 -- Whether a player is still in the match; one who fell goes back to the lobby.
 fn standing(player: Player) -> bool {
     let root = root_of(player) ?? return false
+
     if root.Position.Y >= OUT_BELOW {
         return true
     }
+
     shout.all("{player.Name} fell")
     send(player, LOBBY)
     false
@@ -213,6 +238,7 @@ fn standing(player: Player) -> bool {
 -- the end of the file, once everything it uses is declared.
 fn wait_in_lobby() {
     var left = BREAK
+
     while left > 0 {
         if Players.GetPlayers().len() < MIN_PLAYERS {
             status.all("Waiting for players")
@@ -221,6 +247,7 @@ fn wait_in_lobby() {
             status.all("Next match in {left}")
             left -= 1
         }
+
         await task.wait(1)
     }
 }
@@ -233,6 +260,7 @@ client let status_label = TextLabel(
     TextScaled: true,
     Text: "Joining",
 )
+
 client let shout_label = TextLabel(
     Size: UDim2(0, 600, 0, 60),
     Position: UDim2(0.5, -300, 0.3, 0),
@@ -249,6 +277,7 @@ client remote fn status(text: string) {
 
 client remote fn shout(text: string) {
     shout_label.Text = text
+
     after(3) {
         if shout_label.Text == text {
             shout_label.Text = ""

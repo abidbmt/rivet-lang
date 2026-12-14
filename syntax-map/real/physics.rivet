@@ -25,27 +25,33 @@ client fn teleport(ore: BasePart, code: string, tycoon: Instance, quiet: bool = 
     let color = ore.Color
     let transparency = ore.Transparency
     let list = pads[code] ?? return
+
     if list.len() == 0 {
         return
     }
+
     let index = random.NextInteger(1, list.len())
     let pad = list[index]
+
     if not in_tycoon(pad, tycoon) {
         list.remove(index)
         teleport(ore, code, tycoon)
         return
     }
+
     spawn {
         if not quiet {
             tween(ore, "Transparency", 1, 0.2)
             tween_color(ore, pad.Color)
             await task.wait(0.5)
         }
+
         if ore.Parent != nil and pad.Parent != nil {
             ore.Position = pad.Position + Vector3(math.random(-100, 100) / 60, 0, math.random(-100, 100) / 60)
         } else {
             teleport(ore, code, tycoon, quiet: true)
         }
+
         if not quiet {
             tag?.Destroy()
             tween_color(ore, color)
@@ -70,6 +76,7 @@ client fn push(part: BasePart, velocity: Vector3, seconds: number) {
 -- Gives each of the tycoon's parts what it does, by the values Studio put in it.
 client fn check(object: Instance, tycoon: Instance) {
     let parent = object.Parent ?? return
+
     match object.Name {
         "ConveyorSpeed" => {
             let speed = object as? NumberValue ?? return
@@ -83,10 +90,12 @@ client fn check(object: Instance, tycoon: Instance) {
         }
         "OreTeleTag" => {
             let sender = parent as? BasePart ?? return
+
             on sender.Touched until sender |hit| {
                 if not has_cash(hit) or hit.FindFirstChild("Tele") != nil {
                     return
                 }
+
                 let tag = BoolValue(Name: "Tele", Parent: hit)
                 let color = hit.Color
                 let transparency = hit.Transparency
@@ -107,6 +116,7 @@ client fn check(object: Instance, tycoon: Instance) {
         "TeleportSend" => {
             let code = (object as? StringValue ?? return).Value
             let sender = parent as? BasePart ?? return
+
             on sender.Touched until sender |ore| {
                 if has_cash(ore) and ore.FindFirstChild("Teleporting") == nil and (pads[code]?.len() ?? 0) > 0 {
                     teleport(ore, code, tycoon)
@@ -116,6 +126,7 @@ client fn check(object: Instance, tycoon: Instance) {
         "TeleportPad" => {
             let code = (object as? StringValue ?? return).Value
             let pad = parent as? BasePart ?? return
+
             if let list = pads[code] {
                 list.push(pad)
             } else {
@@ -124,10 +135,12 @@ client fn check(object: Instance, tycoon: Instance) {
         }
         "Boost" if parent.Parent?.Name == "Ore Hoister" => {
             let boost = object as? BasePart ?? return
+
             on boost.Touched until boost |hit| {
                 if not has_cash(hit) {
                     return
                 }
+
                 let reference = parent.FindFirstChild("Ref") as? BasePart ?? return
                 let push = BodyVelocity(Velocity: boost.CFrame.LookVector * 40, Parent: hit)
                 await task.wait(0.2)
@@ -139,6 +152,7 @@ client fn check(object: Instance, tycoon: Instance) {
         "Speed" if parent.Name == "Cannon" and not is_local(object) => {
             let speed = object as? IntValue ?? return
             let cannon = parent as? BasePart ?? return
+
             on cannon.Touched until cannon |hit| {
                 if has_cash(hit) and hit.FindFirstChild("RealBodyVelocity") == nil {
                     push(hit, cannon.CFrame.LookVector * speed.Value, 0.1)
@@ -153,6 +167,7 @@ client fn scan(tycoon: Instance) {
     for object in tycoon.GetDescendants() {
         check(object, tycoon)
     }
+
     on tycoon.DescendantAdded until tycoon |object| {
         check(object, tycoon)
     }
@@ -161,9 +176,11 @@ client fn scan(tycoon: Instance) {
 client {
     let me = Players.LocalPlayer ?? return
     let value = await me.WaitForChild("PlayerTycoon", 10) as? ObjectValue ?? return
+
     while value.Value == nil {
         await task.wait()
     }
+
     print("Found tycoon!!")
     scan(value.Value!)
 }

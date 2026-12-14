@@ -7,6 +7,7 @@ fn sign(x: number) -> int {
     if x < 0 {
         return -1
     }
+
     if x == 0 { 0 } else { 1 }
 }
 
@@ -16,6 +17,7 @@ fn first_even(from: int, to: int) -> int {
             return i
         }
     }
+
     -1
 }
 
@@ -28,6 +30,7 @@ fn describe(n: int) -> string {
         print("small one")
         "small"
     }
+
     size + "!"
 }
 

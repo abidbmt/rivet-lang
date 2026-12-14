@@ -1,25 +1,25 @@
-play-errors.rivet:18:13: error: `join` plays a test player, in a `test`
-  18 |     let p = join("Ana")
+play-errors.rivet:23:13: error: `join` plays a test player, in a `test`
+  23 |     let p = join("Ana")
      |             ^^^^^^^^^^^
     help: a test that plays players runs on real Roblox, with `rivet test --roblox`
-play-errors.rivet:21:15: error: `join` can wait, and other code runs meanwhile: write `await` before the call
-  21 |     let ana = join("Ana")
+play-errors.rivet:27:15: error: `join` can wait, and other code runs meanwhile: write `await` before the call
+  27 |     let ana = join("Ana")
      |               ^^^^^^^^^^^
-play-errors.rivet:26:13: error: `tell.last` reads a client remote that sends one value, and `tell` sends 2
-  26 |     let t = tell.last(ana)
+play-errors.rivet:33:13: error: `tell.last` reads a client remote that sends one value, and `tell` sends 2
+  33 |     let t = tell.last(ana)
      |             ^^^^^^^^^^^^^^
-play-errors.rivet:27:19: error: expected int?, and this is string?
-  27 |     let n: int? = note.last(ana)
+play-errors.rivet:34:19: error: expected int?, and this is string?
+  34 |     let n: int? = note.last(ana)
      |                   ^^^^^^^^^^^^^^
-play-errors.rivet:31:5: error: a test can't buy a developer product yet: call the function it runs instead
-  31 |     coins(ana)
+play-errors.rivet:39:5: error: a test can't buy a developer product yet: call the function it runs instead
+  39 |     coins(ana)
      |     ^^^^^^^^^^
-play-errors.rivet:34:17: error: expected Player, and this is string
-  34 |     await leave("Ana")
+play-errors.rivet:43:17: error: expected Player, and this is string
+  43 |     await leave("Ana")
      |                 ^^^^^
-play-errors.rivet:35:20: error: `join` takes the player's name, and where their body stands if they have one: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`
-  35 |     let bo = await join("Bo", near: Vector3(0, 0, 0))
+play-errors.rivet:44:20: error: `join` takes the player's name, and where their body stands if they have one: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`
+  44 |     let bo = await join("Bo", near: Vector3(0, 0, 0))
      |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-play-errors.rivet:36:5: error: this takes 1 value, and is given 0
-  36 |     ping()
+play-errors.rivet:45:5: error: this takes 1 value, and is given 0
+  45 |     ping()
      |     ^^^^^^

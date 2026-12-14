@@ -8,10 +8,12 @@
 -- Entities that have the same components, a row each.
 pub struct Archetype {
     id: int
+
     -- The component ids, in order.
     types: [int]
     ids: Set[int]
     entities: [int] = []
+
     -- The archetype one component away, added or taken off.
     edges: [int: Archetype] = [:]
 }
@@ -33,6 +35,7 @@ pub struct World {
     sparse: [int: Record] = [:]
     dense: [int] = []
     alive_count: int = 0
+
     -- Ids up to 256 are components'; entities come after them.
     max_id: int = 256
     max_component_id: int = 0
@@ -55,22 +58,29 @@ pub struct World {
         if types.len() == 0 {
             return self.root
         }
+
         let parts: [string] = []
+
         for id in types {
             parts.push("{id}")
         }
+
         let key = parts.join("_")
+
         if let found = self.archetype_index[key] {
             return found
         }
+
         let id = self.max_archetype_id + 1
         self.max_archetype_id = id
         let archetype = Archetype(id: id, types: types, ids: Set(types))
+
         for component in types {
             if let record = self.components[component] {
                 record.cache.push(id)
             }
         }
+
         self.archetype_index[key] = archetype
         self.archetypes[id] = archetype
         archetype
@@ -81,21 +91,27 @@ pub struct World {
         if from.ids.has(id) {
             return from
         }
+
         if let to = from.edges[id] {
             return to
         }
+
         let types: [int] = []
         var put = false
+
         for t in from.types {
             if not put and t > id {
                 types.push(id)
                 put = true
             }
+
             types.push(t)
         }
+
         if not put {
             types.push(id)
         }
+
         let to = self.archetype_ensure(types)
         from.edges[id] = to
         to.edges[id] = from
@@ -109,19 +125,24 @@ pub struct World {
         let src_row = record.row
         to.entities.push(entity)
         let dst_row = to.entities.len()
+
         if from.id != 0 {
             for id in from.types {
                 let component = self.components[id]!
                 component.move_row(from, src_row, to)
             }
+
             let last = from.entities.len()
+
             if src_row != last {
                 let moved = from.entities[last]
                 from.entities[src_row] = moved
                 self.sparse[moved]!.row = src_row
             }
+
             from.entities.remove(last)
         }
+
         record.archetype = to
         record.row = dst_row
     }
@@ -138,17 +159,21 @@ pub fn component[T](world: World) -> Component[T] {
     let id = world.max_component_id + 1
     world.max_component_id = id
     let made: Component[T] = Component(id: id)
+
     fn move_row(from: Archetype, row: int, to: Archetype) {
         let column = made.columns[from.id]!
+
         if to.ids.has(id) {
             let into = made.columns[to.id] ?? []
             into.push(column[row])
             made.columns[to.id] = into
         }
+
         let last = column.len()
         column[row] = column[last]
         column.remove(last)
     }
+
     world.components[id] = ComponentRecord(move_row: move_row)
     made
 }
@@ -156,10 +181,12 @@ pub fn component[T](world: World) -> Component[T] {
 pub fn set[T](world: World, entity: int, component: Component[T], value: T) {
     let record = world.sparse[entity] ?? return
     let from = record.archetype
+
     if from.ids.has(component.id) {
         component.columns[from.id]![record.row] = value
         return
     }
+
     let to = world.traverse_add(component.id, from)
     world.entity_move(entity, record, to)
     let column = component.columns[to.id] ?? []
@@ -177,8 +204,10 @@ pub fn get[T](world: World, entity: int, component: Component[T]) -> T? {
 -- found through the component in the fewest archetypes.
 fn query_archetypes(world: World, with: [int], without: [int]) -> [Archetype] {
     var fewest: ComponentRecord? = nil
+
     for id in with {
         let record = world.components[id] ?? continue
+
         if let held = fewest {
             if record.cache.len() < held.cache.len() {
                 fewest = record
@@ -187,27 +216,33 @@ fn query_archetypes(world: World, with: [int], without: [int]) -> [Archetype] {
             fewest = record
         }
     }
+
     let compatible: [Archetype] = []
     let record = fewest ?? return compatible
+
     for archetype_id in record.cache {
         let archetype = world.archetypes[archetype_id] ?? continue
         var fits = true
+
         for id in with {
             if not archetype.ids.has(id) {
                 fits = false
                 break
             }
         }
+
         for id in without {
             if archetype.ids.has(id) {
                 fits = false
                 break
             }
         }
+
         if fits {
             compatible.push(archetype)
         }
     }
+
     compatible
 }
 
@@ -232,18 +267,23 @@ pub struct Query1[A] {
         if self.at == 0 {
             self.archetypes = query_archetypes(self.world, [self.a.id], self.without_ids)
         }
+
         while self.row == 0 {
             self.at += 1
+
             if self.at > self.archetypes.len() {
                 return nil
             }
+
             let archetype = self.archetypes[self.at]
             self.entities = archetype.entities
             self.row = self.entities.len()
+
             if self.row > 0 {
                 self.col_a = self.a.columns[archetype.id]!
             }
         }
+
         let row = self.row
         self.row -= 1
         (self.entities[row], self.col_a[row])
@@ -270,19 +310,24 @@ pub struct Query2[A, B] {
         if self.at == 0 {
             self.archetypes = query_archetypes(self.world, [self.a.id, self.b.id], [])
         }
+
         while self.row == 0 {
             self.at += 1
+
             if self.at > self.archetypes.len() {
                 return nil
             }
+
             let archetype = self.archetypes[self.at]
             self.entities = archetype.entities
             self.row = self.entities.len()
+
             if self.row > 0 {
                 self.col_a = self.a.columns[archetype.id]!
                 self.col_b = self.b.columns[archetype.id]!
             }
         }
+
         let row = self.row
         self.row -= 1
         (self.entities[row], self.col_a[row], self.col_b[row])

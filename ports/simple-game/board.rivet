@@ -3,6 +3,7 @@ let lists: [ScrollingFrame] = []
 
 fn board_ui(board: Part, face: Enum.NormalId) {
     let gui = SurfaceGui(Face: face, Parent: board)
+
     TextLabel(
         Size: UDim2.new(1, 0, 0.15, 0),
         Text: "🏆 TOP 20 COIN COLLECTORS 🏆",
@@ -12,6 +13,7 @@ fn board_ui(board: Part, face: Enum.NormalId) {
         BackgroundTransparency: 1,
         Parent: gui,
     )
+
     let list = ScrollingFrame(
         Size: UDim2.new(1, 0, 0.85, 0),
         Position: UDim2.new(0, 0, 0.15, 0),
@@ -19,6 +21,7 @@ fn board_ui(board: Part, face: Enum.NormalId) {
         CanvasSize: UDim2.new(0, 0, 0, 0),
         Parent: gui,
     )
+
     UIListLayout(Padding: UDim.new(0, 5), Parent: list)
     lists.push(list)
 }
@@ -26,15 +29,18 @@ fn board_ui(board: Part, face: Enum.NormalId) {
 -- A user's id, from the key it was saved under.
 fn digits(text: string) -> int {
     var value = 0
+
     for i in 1..string.len(text) {
         value = value * 10 + (string.byte(text, i) - 48)
     }
+
     value
 }
 
 fn update_board() {
     let found = catch await board_store.GetSortedAsync(false, 20) ?? return
     let page = found ?? return
+
     for list in lists {
         for child in list.GetChildren() {
             if child is TextLabel {
@@ -42,16 +48,20 @@ fn update_board() {
             }
         }
     }
+
     let none: [any] = []
     let top = page.GetCurrentPage() as? [any] ?? none
+
     for rank in 1..top.len() {
         let entry = top[rank] as? [string: any] ?? continue
         let user_id = digits(entry["key"] as? string ?? "")
         let coins = entry["value"] as? int ?? 0
+
         let username = match catch await Players.GetNameFromUserIdAsync(User.fromId(user_id)) {
             Ok(name) => name
             Err(_) => "Unknown"
         }
+
         for list in lists {
             TextLabel(
                 Size: UDim2.new(1, 0, 0, 45),
@@ -76,6 +86,7 @@ pub fn start_board() {
         Material: .Neon,
         Parent: workspace,
     )
+
     let board = Part(
         Name: "LeaderboardBoard",
         Size: Vector3(15, 12, 1),
@@ -85,8 +96,10 @@ pub fn start_board() {
         Material: .SmoothPlastic,
         Parent: workspace,
     )
+
     board_ui(board, .Front)
     board_ui(board, .Back)
+
     spawn {
         loop {
             await update_board()

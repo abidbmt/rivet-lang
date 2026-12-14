@@ -1,15 +1,19 @@
 struct Thing {
     n: int = 0
 }
+
 synced var count = 0
 synced var thing = Thing()
 synced var names: [string] = []
+
 client fn bump() {
     count += 1
 }
+
 fn rename() {
     names.push("Ana")
 }
+
 client {
     count = 5
     thing.n = 3

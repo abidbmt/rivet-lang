@@ -61,7 +61,7 @@ TextLabel(Text: rock_text(rock))                         -- follows the attribut
 ```text
 digging.rivet:7: the body is gone
   at digging.rivet:7, in near
-  at digging.rivet:18, in strike
+  at digging.rivet:20, in strike
   in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)
   the last calls the server heard, oldest first:
     Bo (9942): pay(Workspace.Quarry.Iron Gate), 3.1 s before

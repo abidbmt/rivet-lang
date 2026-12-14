@@ -16,6 +16,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(5) {
         if notes == this_note {
             note = ""
@@ -27,6 +28,7 @@ pub client remote fn tell(text: string) {
 @limit(per_second: 4)
 pub server remote fn pick_hue(player: Player, hue: Hue) {
     let keeper = Keeper.of(player) ?? return
+
     match buy_hue(hue, keeper.hues[hue] ?? false, keeper.sparks, keeper.released) {
         Ok(price) => {
             keeper.sparks -= price

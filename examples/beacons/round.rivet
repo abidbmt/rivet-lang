@@ -93,6 +93,7 @@ pub server remote fn pick(player: Player, side: Side) {
     if fighting {
         return
     }
+
     picks[player] = side
     show_pick(player, side, ready[player] == true)
 }
@@ -102,6 +103,7 @@ pub server remote fn pick_any(player: Player) {
     if fighting {
         return
     }
+
     picks.remove(player)
     show_pick(player, nil, ready[player] == true)
 }
@@ -111,6 +113,7 @@ pub server remote fn set_ready(player: Player, ok: bool) {
     if fighting {
         return
     }
+
     ready[player] = ok
     show_pick(player, picks[player], ok)
 }
@@ -121,21 +124,25 @@ var won: Side? = nil
 
 fn picked_count(side: Side) -> int {
     var n = 0
+
     for player in Players.GetPlayers() {
         if picks[player] == side {
             n += 1
         }
     }
+
     n
 }
 
 fn ready_count() -> int {
     var n = 0
+
     for player in Players.GetPlayers() {
         if ready[player] == true {
             n += 1
         }
     }
+
     n
 }
 
@@ -160,30 +167,44 @@ fn same(a: RoundView, b: RoundView) -> bool {
 
 fn rows() -> [Row] {
     let out: [Row] = []
+
     for player in Players.GetPlayers() {
         let side = sides[player] ?? continue
         let t = tallies[player] ?? Tally()
-        out.push(Row(name: player.DisplayName, side: side, kills: t.kills, deaths: t.deaths, hurt: t.hurt, broke: t.broke))
+
+        out.push(Row(
+            name: player.DisplayName,
+            side: side,
+            kills: t.kills,
+            deaths: t.deaths,
+            hurt: t.hurt,
+            broke: t.broke,
+        ))
     }
+
     out
 }
 
 fn best_of(list: [Row]) -> string {
     var best = ""
     var high = -1_000_000
+
     for row in list {
         let s = score(row.kills, row.deaths, row.hurt, row.broke)
+
         if s > high {
             high = s
             best = row.name
         }
     }
+
     best
 }
 
 -- The start of a match: each player joins the side they picked, if it isn't ahead, and goes to its base.
 fn split_sides() {
     sides.clear()
+
     for player in Players.GetPlayers() {
         let side = pick_side(picks[player], count(.Red), count(.Blue))
         sides[player] = side
@@ -200,16 +221,19 @@ fn finish() {
     won = winner(beacon_hp(.Red), beacon_hp(.Blue), red_kills, blue_kills)
     let list = rows()
     show_results.all(Results(winner: won, best: best_of(list), rows: list))
+
     for player in Players.GetPlayers() {
         let side = sides[player] ?? continue
         let fighter = Fighter.of(player) ?? continue
         let coins = reward(won == side, won == nil)
         fighter.coins += coins
+
         if won == side {
             fighter.wins += 1
         } else if won != nil {
             fighter.losses += 1
         }
+
         let result = if won == nil {
             "A draw"
         } else if won == side {
@@ -217,6 +241,7 @@ fn finish() {
         } else {
             "{side_name(side)} lost this one"
         }
+
         tell(player, "{result} +{coins} coins")
     }
 }
@@ -232,14 +257,17 @@ fn play_match() {
     seconds = MATCH_SECONDS
     var left = MATCH_SECONDS * 1.0
     let fight = Folder(Name: "Fight", Parent: workspace)
+
     on RunService.Heartbeat until fight |dt| {
         step_shots(dt)
     }
+
     while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
         let dt = await task.wait(0.1)
         left -= dt
         seconds = math.round(math.ceil(math.max(0, left)))
     }
+
     finish()
     fight.Destroy()
     clear_shots()
@@ -255,22 +283,29 @@ pub fn run_matches() {
     loop {
         stage = .Waiting
         seconds = 0
+
         while Players.GetPlayers().len() == 0 {
             await task.wait(1)
         }
+
         stage = .Starting
         seconds = COUNTDOWN
+
         while seconds > 0 {
             await task.wait(1)
             let all = Players.GetPlayers().len()
+
             if all == 0 {
                 break
             }
+
             seconds -= 1
+
             if ready_count() == all {
                 seconds = math.min(seconds, ALL_READY)
             }
         }
+
         if Players.GetPlayers().len() > 0 {
             await play_match()
         }
@@ -285,10 +320,12 @@ spawn {
     loop {
         await task.wait(0.25)
         let round = now_view()
+
         if not same(round, sent) {
             sent = round
             show_round.all(round)
         }
+
         if board_changed {
             board_changed = false
             show_board.all(rows())

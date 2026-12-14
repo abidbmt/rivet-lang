@@ -15,6 +15,7 @@ pub struct Node {
     enabled: bool = true
     dependencies: Set[Node] = Set([])
     dependents: Set[Node] = Set([])
+
     -- A group's own: its children, and the step of every system under it in the order they run.
     children: [Node] = []
     flattened: [fn(number)] = []
@@ -26,6 +27,7 @@ pub struct Node {
         if let parent = child.parent {
             error("{child.name} already belongs to a group ({path_name(parent)}).")
         }
+
         child.parent = self
         self.children.push(child)
         mark_order_dirty(self)
@@ -36,6 +38,7 @@ pub struct Node {
         if not self.enabled {
             return
         }
+
         for step in self.steps() {
             step(dt)
         }
@@ -46,6 +49,7 @@ pub struct Node {
         if self.order_dirty {
             sort_children(self)
         }
+
         self.children
     }
 
@@ -54,6 +58,7 @@ pub struct Node {
         if self.flattened_dirty {
             rebuild_flattened(self)
         }
+
         self.flattened
     }
 }
@@ -64,11 +69,13 @@ pub fn group(name: string) -> Node {
 
 fn stuck(children: [Node], in_degree: [Node: int]) -> [string] {
     let names: [string] = []
+
     for child in children {
         if (in_degree[child] ?? 0) > 0 {
             names.push(child.name)
         }
     }
+
     names
 }
 
@@ -82,6 +89,7 @@ fn sort_children(group: Node) {
     for child in children {
         in_degree[child] = 0
     }
+
     for child in children {
         for dependency in child.dependencies {
             if in_degree[dependency] != nil {
@@ -89,6 +97,7 @@ fn sort_children(group: Node) {
             }
         }
     }
+
     for child in children {
         if in_degree[child] == 0 {
             queue.push(child)
@@ -96,13 +105,16 @@ fn sort_children(group: Node) {
     }
 
     var head = 1
+
     while head <= queue.len() {
         let node = queue[head]
         head += 1
         sorted.push(node)
+
         for dependent in node.dependents {
             let degree = (in_degree[dependent] ?? continue) - 1
             in_degree[dependent] = degree
+
             if degree == 0 {
                 queue.push(dependent)
             }
@@ -113,16 +125,19 @@ fn sort_children(group: Node) {
         let names = stuck(children, in_degree).join(", ")
         error("cyclic dependency in group {path_name(group)} among these children: {names}")
     }
+
     group.children = sorted
     group.order_dirty = false
 }
 
 fn rebuild_flattened(group: Node) {
     let flattened: [fn(number)] = []
+
     for child in group.sorted_children() {
         if not child.enabled {
             continue
         }
+
         match child.kind {
             System(step) => flattened.push(step)
             Group => {
@@ -132,6 +147,7 @@ fn rebuild_flattened(group: Node) {
             }
         }
     }
+
     group.flattened = flattened
     group.flattened_dirty = false
 }

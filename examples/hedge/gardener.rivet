@@ -11,6 +11,7 @@ let REACH = 5     -- studs from the gardener that catch a player
 pub fn start_gardener(open: [bool], garden: Folder) {
     let grid = grid_of(open)
     var at = Cell(x: MIDDLE, y: MIDDLE + 1)
+
     let body = Part(
         Name: "Gardener",
         Size: Vector3(3, 7, 3),
@@ -22,24 +23,43 @@ pub fn start_gardener(open: [bool], garden: Folder) {
         Parent: garden,
     ) {
         PointLight(Color: LANTERN, Range: 20, Brightness: 3)
+
         BillboardGui(Size: UDim2(0, 160, 0, 30), StudsOffset: Vector3(0, 5, 0), MaxDistance: 60) {
-            TextLabel(Text: "The Gardener", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: LANTERN, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+            TextLabel(
+                Text: "The Gardener",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LANTERN,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
+
     spawn until garden {
         loop {
-            let way = route(grid, open, at, hunted(open, body.Position) ?? Cell(x: MIDDLE, y: MIDDLE + 1))
+            let way = route(
+                grid,
+                open,
+                at,
+                hunted(open, body.Position) ?? Cell(x: MIDDLE, y: MIDDLE + 1),
+            )
+
             if way.len() < 2 {
                 await task.wait(STEP)
                 continue
             }
+
             let from = spot_of(at, 3.5)
             let to = spot_of(way[2], 3.5)
+
             for i in 1..5 {
                 body.CFrame = CFrame.lookAt(from.Lerp(to, i / 5), to + (to - from))
                 await task.wait(STEP / 5)
                 catch_near(body.Position)
             }
+
             at = way[2]
         }
     }
@@ -56,15 +76,18 @@ fn cell_of_player(player: Player, open: [bool]) -> Cell? {
 fn hunted(open: [bool], from: Vector3) -> Cell? {
     var best: Cell? = nil
     var near = 0.0
+
     for player in Players.GetPlayers() {
         let keeper = Keeper.of(player) ?? continue
         let cell = cell_of_player(player, open) ?? continue
         let far = (spot_of(cell, from.Y) - from).Magnitude
+
         if keeper.jar > 0 and (best == nil or far < near) {
             best = cell
             near = far
         }
     }
+
     best
 }
 
@@ -73,6 +96,7 @@ fn catch_near(at: Vector3) {
         let keeper = Keeper.of(player) ?? continue
         let character = player.Character ?? continue
         let root = character.HumanoidRootPart
+
         if keeper.jar > 0 and (root.Position - at).Magnitude < REACH {
             tell(player, "The gardener caught you: your {keeper.jar} fireflies flew off")
             keeper.jar = 0
