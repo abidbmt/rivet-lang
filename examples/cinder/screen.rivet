@@ -1,0 +1,159 @@
+use rules.{REACH, title, names_of}
+use look.{PANEL, LIGHT, GOLD, RED, GREEN, DIM, EMBER}
+use keeper.{Keeper, note}
+use round.{Stage, round, headline, ready, pass}
+
+client fn me() -> string {
+    Players.LocalPlayer?.DisplayName ?? ""
+}
+
+client fn holding() -> bool {
+    round.stage == .Burning and round.holder == me()
+}
+
+client fn playing() -> bool {
+    for name in round.playing {
+        if name == me() {
+            return true
+        }
+    }
+    false
+}
+
+client fn waiting() -> bool {
+    for name in round.ready {
+        if name == me() {
+            return true
+        }
+    }
+    false
+}
+
+client fn banner_color() -> Color3 {
+    if round.flaring {
+        RED
+    } else if holding() {
+        EMBER
+    } else if round.stage == .Burning {
+        GOLD
+    } else {
+        LIGHT
+    }
+}
+
+client fn under_banner() -> string {
+    if holding() {
+        return "Pass it! Press E or the button, with someone within {REACH} studs"
+    }
+    if round.stage == .Waiting or round.stage == .Starting {
+        return "Ready: {names_of(round.ready)}"
+    }
+    "Standing: {names_of(round.playing)}"
+}
+
+client fn play_text() -> string {
+    if waiting() { "Not ready" } else { "Play" }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+    ScreenGui(Name: "Cinder", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Text: "{Keeper.mine.coins} coins    {Keeper.mine.wins} wins    {title(Keeper.mine.wins)}",
+            Position: UDim2(0, 16, 0, 16),
+            Size: UDim2(0, 380, 0, 30),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+        Frame(Position: UDim2(0.5, -240, 0, 12), Size: UDim2(0, 480, 0, 96), BackgroundColor3: PANEL, BackgroundTransparency: 0.2) {
+            UICorner(CornerRadius: UDim(0, 10))
+            TextLabel(
+                Text: headline(),
+                Position: UDim2(0, 12, 0, 8),
+                Size: UDim2(1, -24, 0, 46),
+                BackgroundTransparency: 1,
+                TextColor3: banner_color(),
+                TextScaled: true,
+                Font: .Fantasy,
+            )
+            TextLabel(
+                Text: under_banner(),
+                Position: UDim2(0, 12, 0, 60),
+                Size: UDim2(1, -24, 0, 24),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+            )
+        }
+        let play = TextButton(
+            Text: play_text(),
+            Visible: not playing(),
+            Position: UDim2(0.5, -80, 0, 118),
+            Size: UDim2(0, 160, 0, 44),
+            BackgroundColor3: if waiting() { PANEL } else { GREEN },
+            BackgroundTransparency: 0.1,
+            TextColor3: LIGHT,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+        on play.Activated {
+            ready()
+        }
+        let hand_on = TextButton(
+            Text: "Pass (E)",
+            Visible: holding(),
+            Position: UDim2(0.5, -80, 0, 118),
+            Size: UDim2(0, 160, 0, 44),
+            BackgroundColor3: EMBER,
+            TextColor3: PANEL,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+        on hand_on.Activated {
+            pass()
+        }
+        Frame(Visible: round.out.len() > 0, Position: UDim2(1, -236, 0, 16), Size: UDim2(0, 220, 0, 180), BackgroundColor3: PANEL, BackgroundTransparency: 0.35) {
+            UICorner(CornerRadius: UDim(0, 8))
+            UIListLayout(Padding: UDim(0, 2))
+            TextLabel(Text: "Singed this round", Size: UDim2(1, 0, 0, 24), BackgroundTransparency: 1, TextColor3: RED, TextScaled: true, Font: .Fantasy)
+            for name in round.out {
+                TextLabel(Text: name, Size: UDim2(1, -12, 0, 20), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true)
+            }
+        }
+        TextLabel(
+            Text: "Hold the cinder when it flares and you're out. Pass it to whoever is nearest. Last one standing wins.",
+            Position: UDim2(0.5, -320, 1, -34),
+            Size: UDim2(0, 640, 0, 20),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+        )
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -240, 0, 172),
+            Size: UDim2(0, 480, 0, 36),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+    }
+    on UserInputService.InputBegan |input, typing| {
+        if not typing and input.KeyCode == .E and holding() {
+            pass()
+        }
+    }
+}

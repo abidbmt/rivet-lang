@@ -1,0 +1,54 @@
+use look.{GRASS, FLAG, STONE, IRON, OAK, EMBER, FLAME}
+
+pub let BRAZIER = Vector3(0, 4.5, 0)   -- where the cinder rests between rounds
+pub let RING = 26                      -- the ring of standing stones' radius
+
+-- The courtyard at dusk: flagstones in a ring of standing stones, an iron brazier in the
+-- middle, lamps on posts and benches outside. Gives the courtyard's folder and the cinder.
+pub fn build_courtyard() -> (Folder, Part) {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    Lighting.ClockTime = 18.6
+    Lighting.Brightness = 1.4
+    Lighting.Ambient = Color3.fromRGB(80, 66, 70)
+    Lighting.OutdoorAmbient = Color3.fromRGB(110, 92, 96)
+    let yard = Folder(Name: "Courtyard", Parent: workspace) {
+        Part(Name: "Grass", Size: Vector3(140, 2, 140), CFrame: CFrame(0, -1, 0), Color: GRASS, Material: .Grass, Anchored: true)
+        Part(Name: "Flags", Shape: .Cylinder, Size: Vector3(0.4, RING * 2 + 8, RING * 2 + 8), CFrame: CFrame(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), Color: FLAG, Material: .Slate, Anchored: true)
+        Part(Name: "Bowl", Shape: .Cylinder, Size: Vector3(1.2, 4, 4), CFrame: CFrame(0, 3.2, 0) * CFrame.Angles(0, 0, math.rad(90)), Color: IRON, Material: .Metal, Anchored: true)
+        Part(Name: "Stand", Size: Vector3(0.8, 2.6, 0.8), CFrame: CFrame(0, 1.5, 0), Color: IRON, Material: .Metal, Anchored: true)
+        Part(Name: "Coals", Shape: .Cylinder, Size: Vector3(0.4, 3.2, 3.2), CFrame: CFrame(0, 3.9, 0) * CFrame.Angles(0, 0, math.rad(90)), Color: EMBER, Material: .Neon, Anchored: true, CanCollide: false) {
+            PointLight(Color: FLAME, Brightness: 3, Range: 22)
+        }
+        SpawnLocation(Size: Vector3(8, 1, 8), CFrame: CFrame(0, 0.5, RING + 14), Color: OAK, Material: .WoodPlanks, Anchored: true, Neutral: true)
+    }
+    for i in 0..11 {
+        let angle = math.rad(i * 30)
+        let at = Vector3(math.cos(angle) * RING, 0, math.sin(angle) * RING)
+        Part(Name: "Stone", Size: Vector3(2.4, 7 + i % 3, 1.6), CFrame: CFrame(at + Vector3(0, 3.5, 0)) * CFrame.Angles(0, -angle, 0), Color: STONE, Material: .Rock, Anchored: true, Parent: yard)
+    }
+    for i in 0..3 {
+        let angle = math.rad(45 + i * 90)
+        let at = Vector3(math.cos(angle), 0, math.sin(angle)) * (RING + 8)
+        Part(Name: "Post", Size: Vector3(0.6, 9, 0.6), CFrame: CFrame(at + Vector3(0, 4.5, 0)), Color: IRON, Material: .Metal, Anchored: true, Parent: yard)
+        Part(Name: "Lamp", Size: Vector3(1.4, 1.4, 1.4), CFrame: CFrame(at + Vector3(0, 9.6, 0)), Color: FLAME, Material: .Neon, Anchored: true, Parent: yard) {
+            PointLight(Color: FLAME, Brightness: 2, Range: 30)
+        }
+        Part(Name: "Bench", Size: Vector3(6, 1, 2), CFrame: CFrame(at * 0.86 + Vector3(0, 1.5, 0)) * CFrame.Angles(0, -angle + math.rad(90), 0), Color: OAK, Material: .Wood, Anchored: true, Parent: yard)
+    }
+    let cinder = Part(
+        Name: "Cinder",
+        Shape: .Ball,
+        Size: Vector3(1.4, 1.4, 1.4),
+        CFrame: CFrame(BRAZIER),
+        Color: EMBER,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: yard,
+    ) {
+        PointLight(Color: EMBER, Brightness: 4, Range: 14)
+        Fire(Heat: 6, Size: 3, Color: EMBER, SecondaryColor: FLAME)
+    }
+    (yard, cinder)
+}

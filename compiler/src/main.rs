@@ -35,10 +35,14 @@ usage:
   rivet remove [<project>] <name>   take a package out of the game
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
-                                    run the program's tests off Roblox, each on its own;
+                                    run the program's tests off Roblox, each on its own,
+                                    those that reach Roblox on Rivet's stand-in server;
                                     with --coverage, list the lines no test ran; with
-                                    --roblox, also the tests that reach Roblox, each on a
-                                    real server of the test place through Open Cloud
+                                    --roblox, the tests that reach Roblox on a real server
+                                    of the test place too, through Open Cloud, where the
+                                    stand-in must give the same outcome
+  rivet standin <file.luau>         run Luau on Rivet's stand-in server, as a Luau execution
+                                    task runs on a real one
   rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
                                     where the time went, by Rivet's names and lines: of a
                                     Script Profiler export (.json) from Studio, or of a
@@ -91,6 +95,10 @@ fn main() -> ExitCode {
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
+        ["standin", file] => std::fs::read_to_string(file)
+            .map_err(|e| format!("{file}: {e}"))
+            .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
+            .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
@@ -443,19 +451,26 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),
         };
-        let on = match (&plan.roblox, roblox) {
-            (Some((module, names)), true) => {
-                let dir = if path.is_dir() {
-                    path
+        // Tests that reach Roblox run on the stand-in server off Roblox,
+        // and with --roblox on a real server too, where the two must agree.
+        let on = match &plan.roblox {
+            Some((module, names)) => {
+                let stand_in = rivet::standin::run(module, names, &luau_binary())?;
+                if roblox {
+                    let dir = if path.is_dir() {
+                        path
+                    } else {
+                        path.parent().unwrap_or(path)
+                    };
+                    let place = rivet::tests::test_place(dir)
+                        .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
+                    let real = rivet::tests::run_on_roblox(module, names, place)?;
+                    Some(rivet::standin::compare(real, &stand_in))
                 } else {
-                    path.parent().unwrap_or(path)
-                };
-                let place = rivet::tests::test_place(dir)
-                    .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
-                Some(rivet::tests::run_on_roblox(module, names, place)?)
+                    Some(stand_in)
+                }
             }
-            (None, true) => Some(Vec::new()),
-            _ => None,
+            None => None,
         };
         let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
         print!("{}", rivet::tests::report(&outcomes));

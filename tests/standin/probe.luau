@@ -1,0 +1,232 @@
+-- The same questions for Rivet's stand-in server and a real one: each line is
+-- a question and its answer. `python3 tests/standin/check.py` runs it on both
+-- and lists every answer that differs.
+local out = {}
+local function say(k, v)
+	table.insert(out, k .. " = " .. tostring(v))
+end
+local function comps(c)
+	local t = { c:GetComponents() }
+	for i, x in t do
+		t[i] = string.format("%.5f", x)
+	end
+	return table.concat(t, ",")
+end
+local function try(f)
+	local ok, e = pcall(f)
+	return if ok then "ok" else tostring(e)
+end
+
+local p = Instance.new("Part")
+for _, k in { "Name", "Size", "Color", "Material", "Anchored", "CanCollide", "CanTouch", "CanQuery", "Transparency", "Shape", "CFrame", "Position", "Orientation", "Reflectance", "CastShadow", "Massless", "Locked", "BrickColor", "ClassName", "Parent", "Archivable" } do
+	say("Part." .. k, p[k])
+end
+local h = Instance.new("Humanoid")
+for _, k in { "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "UseJumpPower", "DisplayName", "RequiresNeck", "BreakJointsOnDeath", "HipHeight" } do
+	say("Humanoid." .. k, h[k])
+end
+for _, c in { "IntValue", "NumberValue", "StringValue", "BoolValue", "ObjectValue" } do
+	say(c .. ".Value", Instance.new(c).Value)
+end
+say("Model.PrimaryPart", Instance.new("Model").PrimaryPart)
+say("SpawnLocation.Neutral", Instance.new("SpawnLocation").Neutral)
+say("Team.TeamColor", Instance.new("Team").TeamColor)
+
+-- Numbers as Roblox keeps them
+p.Transparency = 0.3
+say("Transparency 0.3", string.format("%.17g", p.Transparency))
+local nv = Instance.new("NumberValue")
+nv.Value = 0.3
+say("NumberValue 0.3", string.format("%.17g", nv.Value))
+p.Color = Color3.new(0.5, 0.5, 0.5)
+say("Color 0.5 as bytes", p.Color.R * 255)
+p.Color = Color3.new(0.502, 0.1, 0.9)
+say("Color bytes", string.format("%d %d %d", p.Color.R * 255 + 0.5, p.Color.G * 255 + 0.5, p.Color.B * 255 + 0.5))
+say("Color3.new(0.1).R", string.format("%.17g", Color3.new(0.1, 0, 0).R))
+say("fromRGB(200).R", string.format("%.17g", Color3.fromRGB(200, 0, 0).R))
+say("fromHSV", Color3.fromHSV(0.3, 0.5, 0.8))
+say("Color3 ==", Color3.fromRGB(200, 40, 40) == Color3.fromRGB(200, 40, 40))
+say("tostring Color3", Color3.new(0.5, 0.25, 1))
+say("Vector3 0.1", string.format("%.17g", Vector3.new(0.1, 0, 0).X))
+say("tostring Vector3", Vector3.new(1.5, -2, 3))
+say("typeof Vector3", typeof(Vector3.new()))
+p.Size = Vector3.new(0, 5, 2)
+say("Size clamped", p.Size)
+
+-- CFrames
+say("CFrame.new 0.1", string.format("%.17g", CFrame.new(0.1, 0, 0).X))
+say("Angles", comps(CFrame.Angles(0.3, 0.5, 0.7)))
+say("fromOrientation", comps(CFrame.fromOrientation(0.3, 0.5, 0.7)))
+say("lookAt", comps(CFrame.lookAt(Vector3.new(1, 2, 3), Vector3.new(4, 0, -2))))
+say("fromAxisAngle", comps(CFrame.fromAxisAngle(Vector3.new(1, 1, 0), 0.8)))
+local a = CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 0.5, 0.7)
+say("product", comps(a * CFrame.new(4, 5, 6) * CFrame.Angles(0.1, 0.2, 0.3)))
+say("times vector", a * Vector3.new(1, 1, 1))
+say("inverse", comps(a:Inverse()))
+say("ToObjectSpace", comps(a:ToObjectSpace(CFrame.new(5, 5, 5))))
+say("LookVector", a.LookVector)
+say("RightVector", a.RightVector)
+say("UpVector", a.UpVector)
+say("plus vector", comps(a + Vector3.new(1, 0, 0)))
+say("ToOrientation", string.format("%.5f %.5f %.5f", a:ToOrientation()))
+say("ToEulerAnglesXYZ", string.format("%.5f %.5f %.5f", a:ToEulerAnglesXYZ()))
+p.CFrame = a
+say("Orientation", p.Orientation)
+p.Position = Vector3.new(5, 6, 7)
+say("CFrame after Position", comps(p.CFrame))
+p.Orientation = Vector3.new(10, 20, 30)
+say("CFrame after Orientation", comps(p.CFrame))
+say("tostring CFrame", CFrame.new(1, 2, 3))
+say("typeof CFrame", typeof(CFrame.new()))
+say("CFrame ==", CFrame.new(1, 2, 3) == CFrame.new(1, 2, 3))
+
+-- Other values
+say("UDim2", UDim2.new(1, 2, 3, 4))
+say("UDim2.fromScale", UDim2.fromScale(0.5, 1))
+say("enum", tostring(Enum.Material.Neon) .. " " .. typeof(Enum.Material.Neon) .. " " .. Enum.Material.Neon.Value .. " " .. Enum.Material.Neon.Name .. " " .. tostring(Enum.Material.Neon.EnumType))
+say("BrickColor.Red", BrickColor.Red().Name .. " " .. tostring(BrickColor.Red().Color))
+say("BrickColor.Blue", BrickColor.Blue().Name .. " " .. tostring(BrickColor.Blue().Color))
+say("NumberRange", NumberRange.new(2, 5).Max)
+
+-- The tree
+local f = Instance.new("Folder")
+f.Name = "Box"
+local kid = Instance.new("Part")
+kid.Name = "Kid"
+kid.Parent = f
+say("tostring part", tostring(kid))
+say("GetFullName", kid:GetFullName())
+f.Parent = workspace
+say("GetFullName in workspace", kid:GetFullName())
+say("FindFirstChild", f:FindFirstChild("Kid"))
+say("FindFirstChild missing", f:FindFirstChild("Nope"))
+say("child by name", f.Kid)
+say("IsA BasePart", kid:IsA("BasePart"))
+say("IsA PVInstance", kid:IsA("PVInstance"))
+say("IsA Model", kid:IsA("Model"))
+say("IsDescendantOf", kid:IsDescendantOf(workspace))
+say("bad member", try(function()
+	return kid.Nope
+end))
+say("bad class", try(function()
+	return Instance.new("Nope")
+end))
+say("Clone name", f:Clone():FindFirstChild("Kid"))
+say("Clone parent", f:Clone().Parent)
+kid:SetAttribute("Speed", 4)
+say("attribute", kid:GetAttribute("Speed"))
+say("attribute missing", kid:GetAttribute("Nope"))
+say("attribute Instance", try(function()
+	kid:SetAttribute("Bad", f)
+end))
+f:Destroy()
+say("destroyed parent", kid.Parent)
+say("parent after destroy", try(function()
+	kid.Parent = workspace
+end))
+say("WaitForChild timeout", workspace:WaitForChild("NeverHere", 0.2))
+
+-- Deferred events
+local order = {}
+local g = Instance.new("Folder")
+g.ChildAdded:Connect(function(c)
+	table.insert(order, "added " .. c.Name)
+end)
+g:GetPropertyChangedSignal("Name"):Connect(function()
+	table.insert(order, "renamed " .. g.Name)
+end)
+g:GetAttributeChangedSignal("Hp"):Connect(function()
+	table.insert(order, "hp " .. tostring(g:GetAttribute("Hp")))
+end)
+local c = Instance.new("Folder")
+c.Name = "kid"
+c.Parent = g
+g.Name = "G2"
+g:SetAttribute("Hp", 5)
+table.insert(order, "after")
+task.wait()
+say("event order", table.concat(order, "; "))
+local v = Instance.new("IntValue")
+local seen = {}
+v.Changed:Connect(function(x)
+	table.insert(seen, tostring(x))
+end)
+v.Value = 3
+v.Value = 3
+v.Value = 4
+task.wait()
+say("Changed values", table.concat(seen, ","))
+
+-- Tags
+local CS = game:GetService("CollectionService")
+local t = Instance.new("Part")
+CS:AddTag(t, "Zz")
+say("tagged outside the game", #CS:GetTagged("Zz"))
+local fired = 0
+CS:GetInstanceAddedSignal("Zz"):Connect(function()
+	fired += 1
+end)
+local removed = 0
+CS:GetInstanceRemovedSignal("Zz"):Connect(function()
+	removed += 1
+end)
+t.Parent = workspace
+task.wait()
+say("tagged in the game", #CS:GetTagged("Zz") .. " added " .. fired)
+t:Destroy()
+task.wait()
+say("tagged after destroy", #CS:GetTagged("Zz") .. " removed " .. removed)
+say("HasTag", t:HasTag("Zz"))
+
+-- Humanoids
+local hum = Instance.new("Humanoid")
+hum:TakeDamage(30)
+say("TakeDamage", hum.Health)
+hum.Health = 500
+say("Health over max", hum.Health)
+hum.Health = -5
+say("Health below 0", hum.Health)
+hum.MaxHealth = 50
+hum.Health = 80
+say("Health over a new max", hum.Health)
+
+-- Models and pivots
+local m = Instance.new("Model")
+local root = Instance.new("Part")
+root.Anchored = true
+root.CFrame = CFrame.new(1, 2, 3)
+root.Parent = m
+local other = Instance.new("Part")
+other.Anchored = true
+other.CFrame = CFrame.new(4, 2, 3)
+other.Parent = m
+m.PrimaryPart = root
+m.Parent = workspace
+m:PivotTo(CFrame.new(10, 0, 0) * CFrame.Angles(0, math.rad(90), 0))
+say("pivot root", comps(root.CFrame))
+say("pivot other", comps(other.CFrame))
+say("GetPivot", comps(m:GetPivot()))
+
+-- Data stores
+local store = game:GetService("DataStoreService"):GetDataStore("rivet-standin-probe")
+store:RemoveAsync("k")
+local got, info = store:GetAsync("k")
+say("missing key", tostring(got) .. " " .. tostring(info))
+store:UpdateAsync("k", function()
+	return { coins = 3 }, { 7 }, { lock = "x" }
+end)
+local value, key = store:GetAsync("k")
+say("stored", value.coins .. " users " .. table.concat(key:GetUserIds(), ",") .. " lock " .. tostring(key:GetMetadata().lock))
+store:UpdateAsync("k", function(old)
+	old.coins += 1
+	return old
+end)
+value, key = store:GetAsync("k")
+say("value alone", value.coins .. " users " .. #key:GetUserIds() .. " lock " .. tostring(key:GetMetadata().lock))
+local cancel = store:UpdateAsync("k", function()
+	return nil
+end)
+say("cancelled", cancel)
+store:RemoveAsync("k")
+
+print(table.concat(out, "\n"))
