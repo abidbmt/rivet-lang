@@ -1,0 +1,12 @@
+sent 6756 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 6 s: universes/10787179085/places/91749230632284/versions/17/luau-execution-sessions/d63b1f93-e8b5-4776-a3af-d93b3afb2745/tasks/d63b1f93-e8b5-4776-a3af-d93b3afb2745
+--- what the task printed ---
+Roblox 0.750.0.7502040, 10000 parts, the middle of 9 runs, in ms
+  add: tagging 10.04 / 17.04, handlers 7.31 / 16.41
+add | tag signals 17.33 | Collections 33.45
+start | tag signals 24.63 | Collections 36.15
+remove | tag signals 13.90 | Collections 29.15
+loop | tag signals 3.48 | Collections 1.52
+loop + field | tag signals 8.04 | Collections 2.54
+---
+returned: []

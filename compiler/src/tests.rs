@@ -229,6 +229,7 @@ impl Walk<'_> {
                 return self.stop(format!("`Enum.{en}.{item}`"), span);
             }
             TExprKind::Attr(_, st, _)
+            | TExprKind::AttrWait(_, st, _)
             | TExprKind::SetAttr(_, st, _, _)
             | TExprKind::TagAdd(st, ..)
             | TExprKind::TagRemove(st, _)

@@ -3,7 +3,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 354 63 355 64 356 65 357 66 359 68 360 66 361 71 363 72 364 73 371 74 374 75 383 74 384 77 385 78 388 79 398 78 399 81 404 0", {"tags.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 364 76 365 77 366 78 367 79 369 81 370 79 371 84 373 85 374 86 381 87 384 88 393 87 394 90 395 91 398 92 408 91 409 94 410 96 414 97 419 0", {"tags.rivet", 0}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -349,6 +349,16 @@ local function rivet_Rock_hits(i: Instance): any
 	end
 	return 3
 end
+local function rivet_await_Rock_vein(i: Instance): any
+	local v = i:GetAttribute("vein")
+	if typeof(v) == "InstanceHandle" then
+		v = v:Wait()
+		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Rock") then
+			return v
+		end
+	end
+	return nil
+end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_hit = rivet_remotes:WaitForChild("hit")
 local function count()
@@ -381,7 +391,7 @@ do
 			end
 		end
 		screengui.Parent = gui
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:77", function(rock)
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:90", function(rock)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 100, 0, 30)
 			do
@@ -397,7 +407,12 @@ do
 			end
 			billboardgui.Parent = rock
 			remote_hit:FireServer(rock)
-		end, true))
+			local vein = rivet_await_Rock_vein(rock)
+			if vein == nil then
+				return
+			end
+			print(`{rock.Name} runs on to {vein.Name}`)
+		end))
 	end
 	_1()
 end

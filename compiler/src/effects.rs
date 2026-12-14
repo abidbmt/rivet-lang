@@ -492,6 +492,11 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::TagRemove(..)
         | TExprKind::Tagged(_)
         | TExprKind::AsTag(..) => d.roblox = true,
+        // Waits for an Instance, so any handler may run meanwhile.
+        TExprKind::AttrWait(..) => {
+            d.roblox = true;
+            d.yields = true;
+        }
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::Remake { .. } => d.roblox = true,
         // Runs what follows a change: properties, and blocks that may do

@@ -1,11 +1,17 @@
 use rules.{MAX_PICK, ore_name, toughness, pick_price, bag_size, bag_count, power, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OPEN, ore_color, short}
-use quarry.{Rock, Gate, Cart}
+use quarry.{Rock, Gate, Cart, shut_by}
 use miner.{Miner, buy_pick, note}
 use digging.{strike, pay, sell, news}
 
 client fn rock_text(rock: Rock) -> string {
-    if rock.hits > 0 { "{ore_name(rock.ore)}  {rock.hits}/{toughness(rock.ore)}" } else { "growing back" }
+    if rock.hits <= 0 {
+        "growing back"
+    } else if let gate = shut_by(rock) {
+        "{ore_name(rock.ore)}, past the {gate.label}"
+    } else {
+        "{ore_name(rock.ore)}  {rock.hits}/{toughness(rock.ore)}"
+    }
 }
 
 client fn gate_text(gate: Gate) -> string {

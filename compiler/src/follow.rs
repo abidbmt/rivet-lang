@@ -537,7 +537,9 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
         // Any side, or Studio, may change these: each is seen through its
         // signal.
-        TExprKind::Attr(_, s, i) => return Some(ShowKey::Attr(*s, *i)),
+        TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
+            return Some(ShowKey::Attr(*s, *i));
+        }
         TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
         _ => return None,
     };

@@ -991,3 +991,25 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            tests: all 9 passed
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
+
+2026-12-14  A tag struct's field may hold an Instance, read as optional, and `await` waits for it
+  before:  pub tag struct Rock: BasePart { ...  zone: int = 1 }
+           pub tag struct Gate: BasePart { ...  zone: int = 2 }
+           pub fn open(zone: int) -> bool {        -- every gate looked at, matched by a number kept equal by hand
+               for gate in Gate {
+                   if gate.zone == zone and gate.paid < gate.cost {
+                       return false
+                   }
+               }
+               true
+           }
+  after:   pub tag struct Rock: BasePart { ...  zone: int = 1  behind: Gate? }
+           Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: iron)
+           pub fn shut_by(rock: Rock) -> Gate? {
+               let gate = rock.behind ?? return nil
+               if gate.paid < gate.cost { gate } else { nil }
+           }
+           let vein = await rock.vein ?? return   -- on a client, waits until it has streamed in
+  why:     pains 26 and 19. Attributes hold Instances since 2026-07-23, as an InstanceHandle that every client gets and Studio's attribute pane picks (platform/roblox.md), so two tagged things link directly instead of through a name or a number. The field must be optional, since the Instance may be destroyed or not streamed in yet, and the checker then makes every read deal with `nil` (pain 1); `owner: Player` is an error that says `owner: Player?`. A read is `GetAttribute`, `Get()`, then the class (and the tag, for a tag struct) and `Parent ~= nil`. That last test is there because, seen on Roblox, a destroyed Instance stays in the handle on the server with its Parent nil: without it the server would read a destroyed gate as there while a client reads nothing. `await rock.vein` is `Wait()`: a read that can wait is marked as a call that can wait is, and `await` on a field that holds no Instance is an error. Checked on real Roblox, 2026-12-14 (tests/roblox/run.py quarry, 44 checks): every rock past a gate holds it, the server names it when it turns a strike away, the client's label names it, and once the Crystal Gate is destroyed both sides read nil. The read of every tag library for pain 26 still waits for the research thread, as for tag structs themselves.
+           Left out: a property that reads such a field follows the field, not the Instance being destroyed or streaming in, since Roblox's attribute signal fires for neither; and `await` waits as `Wait()` does, which on a client may not end for an Instance the server destroyed (Open Cloud runs no client to check it).
+  undo:    easy: check.rs tag_fields, attributable; luau.rs attr_reader; waits.rs AttrWait

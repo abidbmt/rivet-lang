@@ -35,18 +35,21 @@ The pains it removes (plan.md):
 26. **Attributes and tags are strings with no types.** A `tag struct` names the tag and the attributes
     once. Its fields read and write like a struct's, and each has a type and a default; a misspelled
     field, a wrong type, or a client changing one, is a compile error. Parts tagged `Rock` by hand in
-    Studio are rocks too.
+    Studio are rocks too. A rock holds the gate in front of it as an Instance, so nothing matches
+    rocks to gates by a number.
 
 ```rivet
 pub tag struct Rock: BasePart {
     ore: Ore = .Stone
     hits: int = 3
     zone: int = 1
+    behind: Gate?      -- an Instance: nil once it is gone
 }
-Rock.add(part, ore: ore, hits: toughness(ore), zone: zone)
+Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: iron)
 rock.hits = math.max(0, rock.hits - power(miner.pick))   -- an attribute, seen by every client
 on Rock.added |rock| { paint(rock) }
 if let rock = mouse.Target as? Rock { strike(rock) }     -- the class and the tag, checked
+if let gate = shut_by(rock) { tell(player, "That rock is past the {gate.label}") }
 TextLabel(Text: rock_text(rock))                         -- follows the attributes as they change
 ```
 
@@ -79,11 +82,12 @@ It also uses: 21 (the miner is saved), 40 (the screen and the labels over parts 
 tests run off Roblox).
 
 Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py quarry`: the quarry is built with 28
-rocks, each holding an ore of its zone as attributes and painted by `on Rock.added`; a part tagged by
-hand is a rock; attributes of the wrong type read as the defaults; two test players load; strikes from
+rocks, each holding an ore of its zone as attributes and painted by `on Rock.added`, and each past a
+gate holding that gate; a part tagged by hand is a rock; attributes of the wrong type read as the defaults; two test players load; strikes from
 afar or past a closed gate are turned away; of two strikes at a rock's last, the first breaks it and
 takes the ore; two players' coins open a gate together, nobody pays past its toll, and everyone hears
 who opened it; the deep cart pays half again; a full bag mines no more; a pick is bought; a stop in a
 remote names the remote, who sent it, and the calls before; the client's screen and the labels over
-rocks, gates and carts follow the attributes; a broken rock grows back after 12 s; and leaving saves:
-39 checks, all passed. `tests/roblox/run.py threads` checks a slow remote's warning.
+rocks, gates and carts follow the attributes, and a rock's label names the gate it holds; once the
+Crystal Gate is destroyed, the server and the client read the rocks' gate as nil and they can be mined;
+a broken rock grows back after 12 s; and leaving saves: 44 checks, all passed. `tests/roblox/run.py threads` checks a slow remote's warning.
