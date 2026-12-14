@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 817 16 818 87 819 88 820 90 821 91 824 90 827 94 828 95 829 94 830 99 831 100 834 101 840 100 841 101 842 105 844 106 848 107 852 108 856 109 865 110 872 111 878 110 879 113 880 114 882 115 884 117 890 118 894 119 897 120 902 122 904 123 913 117 915 108 919 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 821 16 822 87 823 88 824 90 825 91 828 90 831 94 832 95 833 94 834 99 835 100 838 101 844 100 845 101 846 105 848 106 852 107 856 108 860 109 869 110 876 111 882 110 883 113 884 114 886 115 888 117 894 118 898 119 901 120 906 122 908 123 917 117 919 108 923 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -245,11 +245,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -291,8 +295,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -379,8 +383,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 		table.clear(rows)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end

@@ -108,11 +108,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -154,8 +158,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -242,8 +246,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 		table.clear(rows)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end

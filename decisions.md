@@ -1971,3 +1971,52 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 19, and 17. research/cleanup-and-waits.md read every library that waits for children: WaitFor (a 60 s timeout and a watch that rejects once the parent is unparented), promise-child, find-up, validate-tree and promise-tree (a whole tree at once), Streamable and the Observers (run while the thing exists). Rivet takes the whole declared tree from validate-tree, which PR 62 already has as `type` with children, and the guard against waiting forever from WaitFor's parent watch, as a destroy: the wait gives `nil` once `x` is destroyed, so it never outlives what it waits on. Not a parent of `nil`: a character is not parented yet when CharacterAdded fires (Player docs), and a part streamed out is parented to nil and comes back (streaming docs: "it is parented to nil so that any existing Luau state will reconnect"). No timeout to pick: a slow phone waits as long as it must, the wait ends with its owner, and one past 5 seconds warns with its Rivet line and the first thing missing, as Roblox's own WaitForChild warns at 5 s (Instance docs, read 2026-12-14). The form is `await` before what may not be there yet, as `await spinner.hub` already is for a tag field: `await x as? T` when `x` is not a call (`await x.WaitForChild("A", 10) as? T` still waits for the call, then looks once), and `await` before a child marked `?`; before a child not marked `?`, or `as?` a class or a tag, it is an error, so the mark always waits. The runtime looks again only when something is added under `x` (DescendantAdded), not each frame. Checked on real Roblox, 2026-12-14 (tests/cases/children-wait.rivet run through Open Cloud on 0.750): a model filled 0.2 and 0.4 s later is found whole, a child marked `?` added later is found, a model destroyed while waited on gives nil, one filled after 6 s warns "main.rivet:55: still waiting after 5 s: Workspace.Slow has no Base" and is then found, and a body becomes a Character once its Humanoid and root are added.
            Left out: a wait cancelled by `until` keeps its two connections until `x` is destroyed; a child renamed into place is not seen until something else is added.
   undo:    easy: check.rs (AsOpt over await, Await over Child), runtime.rs WAIT_KIDS
+
+2026-12-14  Game 17 is Gavel: an auction hall where every screen shows the same lot, bids and board
+  before:  -- open pains after game 16, by rank: 40 (4th overall, 1st in games) in part: screens follow what
+           -- a client holds since game 6, but what the server holds still goes by a remote written for it
+           -- (decisions: game 7 sends the round four times a second by hand; compiler/README "Left over
+           -- from game 7")
+  after:   examples/gavel: about 830 lines in seven files; the lot on sale, the last six sales and the
+           board are `synced var`s, and no remote is written for any of them
+  why:     Track 1 picks the highest-ranked open pain. An auction is the plainest game made of state every player must see the same, at once: the bid, the leader and the clock change every second, a late bid puts the clock back, and a player who walks in mid-lot must see the lot as it is. Played on real Roblox by two test players (tests/roblox/run.py gavel, 33 checks).
+  undo:    easy: examples/gavel
+
+2026-12-14  `synced var`: server state every client reads, with no remote written for it
+  before:  pub client var view = RoundView()
+           @latest
+           client remote fn show_round(round: RoundView) {
+               view = round
+           }
+           var sent = RoundView()
+           spawn {
+               loop {
+                   await task.wait(0.25)
+                   let round = now_view()
+                   if not same(round, sent) {
+                       sent = round
+                       show_round.all(round)
+                   }
+               }
+           }
+           on Players.PlayerAdded |player| {
+               show_round(player, now_view())
+           }
+  after:   pub synced var lot = Lot()
+           fn place(name: string, price: int) {
+               lot.bid = price           -- the server changes it as any var
+               lot.leader = name
+           }
+           -- every client: TextLabel(Text: "{lot.bid} coins, {lot.leader ?? ""}") follows it
+  why:     pain 40, with 12 and 14. research/synced.md reads all 34 state replication projects in the collection, with charm-sync and Reflex's broadcaster. They agree on a snapshot for a joiner, batching, sending only what changed, and a name both sides spell; Rivet takes the first three and leaves the string out. The send goes when the code that changed it is done (`task.defer`, as Replion and DataStream), not once a frame, so it leaves with its change and nothing runs when nothing changed; the whole value, packed by its type (PR 64), and only when it differs from the copy last sent (`rivet_same`), so a race of five fields went in 8 bytes on real Roblox. A joiner gets each name at once unless it still holds what it was declared with, which every client starts with: so the declared value may use only what both sides have (plain values and literals). A client write is a compile error, since the next send would undo it. Every client gets the same value: state for one player stays a client remote or `.mine`. Checked on real Roblox (tests/roblox/run.py synced, 13 checks): five changes in one remote send once per name, a change through another name or a function is sent, a change to the same value sends nothing, a late joiner gets each name once and holds what everyone else does.
+           Left out: state for one player or a few, a long list sent as a patch, and a send rate cap for a value that changes every frame (none of our games has one).
+  undo:    easy: check.rs `synced`, follow.rs (synced keys, client writes), luau.rs Synced, runtime.rs SYNC
+
+2026-12-14  A block's rows stop at once when it is made again
+  before:  rivet_rows(frame, body, shows)     -- joined after its rows, so a change ran row 2's Text first
+           -- board shrinks to 1 row: "screen.rivet:66: no place 2 in a list of 1"
+           -- and a row's property left its set only at Destroying, which Deferred signals fire later
+  after:   rivet_join(sets, run)
+           run()                              -- the block runs first and stops the rows it takes away
+  why:     found by game 17 on real Roblox: a board read by index (`for i in 1..board.len()`, `board[i]`) stopped with a past-end error each time a player left. With Deferred signals (Roblox's default) Destroying fires after the change has run every follower, so a follower inside a remade block now also leaves when the block clears it, and the block joins before its body so it runs first. No change to how Rivet looks; every program's runtime changes by these lines.
+  undo:    easy: runtime.rs FOLLOW rivet_follow, rivet_remake; ROWS

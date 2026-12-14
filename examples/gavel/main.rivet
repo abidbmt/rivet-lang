@@ -1,0 +1,7 @@
+use hall.{build_hall}
+use auction.{run_auction}
+use collector.{pay_allowances}
+
+let (hall, gavel) = build_hall()
+run_auction(hall, gavel)
+pay_allowances()
