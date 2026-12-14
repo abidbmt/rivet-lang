@@ -1,0 +1,17 @@
+swarm: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+alloyecs                     72.098 ms a step   (3 runs: 70.377, 72.543, 72.098)
+b226                         12.380 ms a step   (3 runs: 12.38, 12.354, 13.751)
+djecs                        16.995 ms a step   (3 runs: 16.995, 16.133, 19.964)
+ecs-lite                     42.294 ms a step   (3 runs: 42.294, 36.493, 44.772)
+matter                      143.178 ms a step   (3 runs: 143.421, 125.583, 143.178)
+matter-ukendio              137.630 ms a step   (3 runs: 137.63, 129.821, 141.702)
+rblx-ecs                     51.848 ms a step   (3 runs: 49.296, 51.848, 59.244)
+== off Roblox, native, --codegen -O2
+alloyecs                     50.496 ms a step   (3 runs: 48.867, 55.325, 50.496)
+b226                          7.186 ms a step   (3 runs: 9.084, 6.925, 7.186)
+djecs                        10.366 ms a step   (3 runs: 10.552, 10.328, 10.366)
+ecs-lite                     25.193 ms a step   (3 runs: 27.653, 25.193, 23.962)
+matter                      115.987 ms a step   (3 runs: 137.566, 114.092, 115.987)
+matter-ukendio              121.401 ms a step   (3 runs: 138.89, 115.205, 121.401)
+rblx-ecs                     31.384 ms a step   (3 runs: 36.55, 31.384, 27.201)
