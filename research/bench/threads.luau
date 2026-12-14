@@ -197,7 +197,8 @@ add("Promise (red-blox Util)", function()
 			resolve(middle(2))
 		end)
 		return line, function()
-			return `Await: {table.concat(table.pack(pcall(promise.Await, promise)), ", ")}`
+			local ok, done, value = pcall(promise.Await, promise)
+			return `Await: {ok}, {done}, {value}`
 		end
 	end, function(n)
 		local f = function(resolve)
