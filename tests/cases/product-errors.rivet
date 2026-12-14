@@ -1,0 +1,35 @@
+saved struct Wallet {
+    coins: int = 0
+}
+
+@product(12)
+server remote fn no_save(player: Player) {
+    print(player.Name)
+}
+
+@product(13)
+server remote fn waits(player: Player, wallet: Wallet) {
+    await task.wait(1)
+    wallet.coins += 1
+}
+
+@product(14)
+@limit(per_second: 2)
+server remote fn limited(player: Player, wallet: Wallet) {
+    wallet.coins += 1
+}
+
+@product(1.5)
+server remote fn half(player: Player, wallet: Wallet) {
+    wallet.coins += 1
+}
+
+@product(15)
+fn plain(player: Player, wallet: Wallet) {
+    wallet.coins += 1
+}
+
+client {
+    no_save()
+    waits(1)
+}

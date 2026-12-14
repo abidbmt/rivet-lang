@@ -1,0 +1,21 @@
+coverage: 105 of 166 lines ran
+  rules.rivet:42        [.Blaster, .Scatter, .Lance, .Mortar]
+  rules.rivet:46        [.Dash, .Shield, .Mend, .Turret]
+  rules.rivet:57-59     match side {
+  rules.rivet:64-68     match weapon {
+  rules.rivet:73-77     match ability {
+  rules.rivet:105-109   match weapon {
+  rules.rivet:114-118   match ability {
+  rules.rivet:226-230   match ability {
+  rules.rivet:237-239   Scatter => 60
+  rules.rivet:246-248   Shield => 80
+  look.rivet:27-31      match weapon {
+  arena.rivet:45        if side == .Red { -BASE_X } else { BASE_X }
+  arena.rivet:49        Vector3(base_x(side) * 0.88, 4, 0)
+  combat.rivet:153-157  tallies.clear()
+  shots.rivet:60        if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+  shots.rivet:64        if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
+  shots.rivet:195       shots.len()
+  weapons.rivet:31      ready.clear()
+  round.rivet:156       a.stage == b.stage and a.seconds == b.seconds and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills
+  round.rivet:172-181   var best = ""

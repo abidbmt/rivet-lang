@@ -670,6 +670,9 @@ fn place_keys(
 /// The list or map an expression changes, if it changes one.
 fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
     match &p.expr(e).kind {
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+            Some((ShowKey::Map(p.expr(*m).ty), *m))
+        }
         TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::Retain(l, _) => {
             Some((ShowKey::List(p.expr(*l).ty), *l))
         }

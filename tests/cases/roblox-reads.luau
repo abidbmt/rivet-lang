@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from roblox-reads.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_past_end(list: { any }, i: number, ...): never
@@ -5,7 +7,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 133 6 134 7 135 8 139 10 140 11 143 12 147 16 148 17 151 18 155 22 156 23 157 24 158 25 160 28 161 29 163 30 164 31 166 34 167 35 168 36 169 37 171 40 172 41 176 42 180 46 181 47 184 48 185 49 189 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 135 6 136 7 137 8 141 10 142 11 145 12 149 16 150 17 153 18 157 22 158 23 159 24 160 25 162 28 163 29 165 30 166 31 168 34 169 35 170 36 171 37 173 40 174 41 178 42 182 46 183 47 186 48 187 49 191 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

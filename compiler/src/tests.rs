@@ -1,5 +1,6 @@
 //! Tests off Roblox: what each `test` reaches, and that all of it can run on
-//! Luau's own runtime, where Roblox's services, Instances and waits are not.
+//! Luau's own runtime, where Roblox's services and Instances are not. Waits
+//! run on a clock of the test's own (`runtime::TESTS`).
 //!
 //! A test is a function the game never calls. `rivet test` writes a module of
 //! the tests and only what they reach: the functions they call, and the
@@ -8,7 +9,7 @@
 //! reaches that needs Roblox is a compile error at the test, naming the path
 //! to it, so a test that compiles runs the same off Roblox as in the game.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::process::Command;
 
@@ -25,7 +26,8 @@ pub struct Reach {
 }
 
 /// Luau's own libraries, which its runtime has off Roblox too. A Vector3 is
-/// Luau's vector, made through a stand-in of `Vector3.new` (`runtime::TESTS`).
+/// Luau's vector, made through a stand-in of `Vector3.new`, and `task` runs on
+/// the test's own clock, which `os.clock` and `os.time` read (`runtime::TESTS`).
 const OFF_ROBLOX: &[&str] = &[
     "math.",
     "string.",
@@ -37,6 +39,11 @@ const OFF_ROBLOX: &[&str] = &[
     "os.clock",
     "os.time",
     "Vector3.new",
+    "task.wait",
+    "task.delay",
+    "task.spawn",
+    "task.defer",
+    "task.cancel",
 ];
 
 /// What the program's tests reach, and an error for each test that reaches
@@ -81,7 +88,7 @@ pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
                 Diagnostic::new(
                     def.span,
                     format!(
-                        "this test reaches {what} at {}:{}{through}: tests run off Roblox, without its services, Instances or waits",
+                        "this test reaches {what} at {}:{}{through}: tests run off Roblox, without its services or Instances",
                         part.name,
                         file.line(at.start)
                     ),
@@ -99,6 +106,54 @@ pub fn reach(p: &Program, file: &SourceFile) -> (Reach, Vec<Diagnostic>) {
         }
     }
     (r, diags)
+}
+
+/// With `rivet test --coverage`: every other function that could run off
+/// Roblox goes into the tests' module too, with what it reaches, so the lines
+/// of one no test calls count as not run.
+pub fn testable(p: &Program, r: &mut Reach) {
+    let mut lets: HashMap<LocalId, TExprId> = HashMap::new();
+    for s in &p.body.stmts {
+        if let TStmt::Let { local, value, .. } = s {
+            lets.insert(*local, *value);
+        }
+    }
+    for (f, def) in p.fns.iter().enumerate() {
+        // A test can't make an Instance to give one that needs it.
+        let needs_instance = def.params.iter().any(|&l| {
+            matches!(
+                p.types.get(p.locals[l as usize].ty),
+                Ty::Class(_) | Ty::Tag(_)
+            )
+        });
+        if def.test.is_some()
+            || r.fns[f]
+            || def.remote != Remote::No
+            || def.side == Side::Client
+            || needs_instance
+        {
+            continue;
+        }
+        let mut w = Walk {
+            p,
+            lets: &lets,
+            seen_fns: vec![false; p.fns.len()],
+            seen_locals: vec![false; p.locals.len()],
+            path: Vec::new(),
+            found: None,
+        };
+        w.seen_fns[f] = true;
+        w.block(&def.body);
+        if w.found.is_some() {
+            continue;
+        }
+        for (i, seen) in w.seen_fns.iter().enumerate() {
+            r.fns[i] |= seen;
+        }
+        for (i, seen) in w.seen_locals.iter().enumerate() {
+            r.locals[i] |= seen;
+        }
+    }
 }
 
 struct Walk<'a> {
@@ -134,8 +189,21 @@ impl Walk<'_> {
     fn stmt(&mut self, s: &TStmt) {
         match s {
             TStmt::On { span, .. } => self.stop("an `on` handler".into(), *span),
-            TStmt::After { span, .. } => self.stop("an `after` timer".into(), *span),
-            TStmt::Spawn { span, .. } => self.stop("a `spawn` block".into(), *span),
+            TStmt::After {
+                delay, until, body, ..
+            } => {
+                self.expr(*delay);
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+                self.block(body);
+            }
+            TStmt::Spawn { until, body, .. } => {
+                if let Some(u) = until {
+                    self.expr(*u);
+                }
+                self.block(body);
+            }
             TStmt::Client { span, .. } => self.stop("a `client` block".into(), *span),
             TStmt::Let { value, .. } | TStmt::Expr { expr: value, .. } => self.expr(*value),
             TStmt::Assign { place, value, .. } => {
@@ -284,6 +352,23 @@ pub struct Outcome {
 /// test sees what another changed, with Luau's line numbers turned into
 /// Rivet's.
 pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, String> {
+    run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
+}
+
+/// Which Rivet lines the tests ran, by the line map's count of lines: a line
+/// ran when any of the Luau written for it did.
+pub struct Coverage {
+    pub ran: BTreeSet<u32>,
+    pub missed: BTreeSet<u32>,
+}
+
+/// `run`, and with `coverage` the lines the tests ran, from Luau's own
+/// `--coverage` over every test.
+pub fn run_counting(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    coverage: bool,
+) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-test-{}-{}",
         std::process::id(),
@@ -293,31 +378,61 @@ pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, Stri
     let file = dir.join("tests.luau");
     let result = std::fs::write(&file, &module.text)
         .map_err(|e| e.to_string())
-        .and_then(|()| run_each(module, luau, &file));
+        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
     let _ = std::fs::remove_dir_all(&dir);
-    result
+    let (outcomes, hits) = result?;
+    Ok((outcomes, hits.map(|h| covered(module, &h))))
 }
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn run_each(module: &crate::luau::Luau, luau: &Path, file: &Path) -> Result<Vec<Outcome>, String> {
+/// Each test's outcome, and with a folder to count in, how many times each
+/// Luau line ran over all of them.
+#[allow(clippy::type_complexity)]
+fn run_each(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    file: &Path,
+    counting: Option<&Path>,
+) -> Result<(Vec<Outcome>, Option<HashMap<u32, u64>>), String> {
     let chunk = file.to_string_lossy().into_owned();
-    let go = |args: &[String]| -> Result<String, String> {
-        let out = Command::new(luau)
+    let mut hits: Option<HashMap<u32, u64>> = counting.map(|_| HashMap::new());
+    let mut go = |args: &[String], count: bool| -> Result<String, String> {
+        let mut command = Command::new(luau);
+        if let Some(dir) = counting.filter(|_| count) {
+            command.arg("--coverage").current_dir(dir);
+        }
+        let out = command
             .arg(file)
             .arg("-a")
             .args(args)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+        let mut text = String::from_utf8_lossy(&out.stdout).into_owned()
             + &String::from_utf8_lossy(&out.stderr);
+        if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
+            text = text
+                .lines()
+                .filter(|l| !l.starts_with("Coverage dump written to"))
+                .map(|l| format!("{l}\n"))
+                .collect();
+            let report = std::fs::read_to_string(dir.join("coverage.out"))
+                .map_err(|e| format!("Luau wrote no coverage ({e})"))?;
+            for (line, n) in report
+                .lines()
+                .filter_map(|l| l.strip_prefix("DA:")?.split_once(','))
+                .filter_map(|(l, n)| Some((l.parse::<u32>().ok()?, n.parse::<u64>().ok()?)))
+            {
+                *hits.entry(line).or_default() += n;
+            }
+        }
         Ok(module.map.translate(&text, &chunk))
     };
-    let list = go(&[])?;
+    let list = go(&[], false)?;
     let names: Vec<&str> = list.lines().collect();
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
-        let out = go(&[(i + 1).to_string()])?;
+        let out = go(&[(i + 1).to_string()], true)?;
         let (printed, result) = match out.rsplit_once("--rivet--\n") {
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
             None => (String::new(), format!("error\n{}", out.trim_end())),
@@ -339,7 +454,85 @@ fn run_each(module: &crate::luau::Luau, luau: &Path, file: &Path) -> Result<Vec<
             detail,
         });
     }
-    Ok(outcomes)
+    Ok((outcomes, hits))
+}
+
+/// Luau's counts turned into Rivet lines, leaving out the tests' own lines
+/// and Rivet's own Luau.
+fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
+    let mut ran = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    for (&luau, &n) in hits {
+        let Some(&line) = module.map.lines.get(luau as usize - 1) else {
+            continue;
+        };
+        if line == 0 || module.tests.iter().any(|&(a, b)| a <= line && line <= b) {
+            continue;
+        }
+        seen.insert(line);
+        if n > 0 {
+            ran.insert(line);
+        }
+    }
+    let missed = seen.difference(&ran).copied().collect();
+    Coverage { ran, missed }
+}
+
+/// What `rivet test --coverage` adds to the report: how many lines ran, and
+/// each line that didn't, with its text.
+///
+/// ```text
+/// coverage: 52 of 55 lines ran
+///   rules.rivet:44      return 0
+///   orbs.rivet:12-13    if hit.team == .Red {
+/// ```
+pub fn coverage_report(c: &Coverage, file: &SourceFile, map: &crate::linemap::LineMap) -> String {
+    let all = c.ran.len() + c.missed.len();
+    let mut out = format!("coverage: {} of {all} lines ran\n", c.ran.len());
+    // Lines one after another are one entry, with the first one's text.
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for &l in &c.missed {
+        match runs.last_mut() {
+            Some((_, last))
+                if same_file(map, *last, l)
+                    && (*last + 1 == l || only_blank_between(file, *last, l)) =>
+            {
+                *last = l
+            }
+            _ => runs.push((l, l)),
+        }
+    }
+    let places: Vec<String> = runs
+        .iter()
+        .map(|&(a, b)| {
+            let first = map.place(a);
+            if a == b {
+                first
+            } else {
+                let to = map.place(b);
+                format!("{first}-{}", to.rsplit(':').next().unwrap_or(""))
+            }
+        })
+        .collect();
+    let width = places.iter().map(String::len).max().unwrap_or(0) + 2;
+    for (place, (a, _)) in places.iter().zip(&runs) {
+        out.push_str(&format!("  {place:width$}{}\n", file.line_text(*a).trim()));
+    }
+    out
+}
+
+fn same_file(map: &crate::linemap::LineMap, a: u32, b: u32) -> bool {
+    let file = |l: u32| map.place(l).rsplit_once(':').map(|(f, _)| f.to_string());
+    file(a) == file(b)
+}
+
+/// Whether the lines between two are blank or comments, so the two read as one
+/// stretch of lines.
+fn only_blank_between(file: &SourceFile, a: u32, b: u32) -> bool {
+    (a + 1..b).all(|l| {
+        let t = file.line_text(l).trim();
+        t.is_empty() || t.starts_with("--") || t == "}"
+    })
 }
 
 /// The report `rivet test` prints:

@@ -1,9 +1,11 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 135 233 136 234 137 235 138 236 139 237 140 238 141 240 142 241 143 242 144 243 145 244 146 245 147 246 148 247 149 250 150 251 152 250 153 254 154 255 155 256 156 257 157 258 161 254 162 265 163 266 167 267 171 268 175 269 177 265 178 272 180 273 184 274 191 275 195 276 196 277 200 0", {"main.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 137 233 138 234 139 235 140 236 141 237 142 238 143 240 144 241 145 242 146 243 147 244 148 245 149 246 150 247 151 250 152 251 154 250 155 254 156 255 157 256 158 257 159 258 163 254 164 265 165 266 169 267 173 268 177 269 179 265 180 272 182 273 186 274 193 275 197 276 198 277 202 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
