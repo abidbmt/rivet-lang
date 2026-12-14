@@ -243,7 +243,18 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-RIVET_HEARD	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+RIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -267,7 +278,10 @@ RIVET_HEARD	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -277,7 +291,11 @@ RIVET_HEARD	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 				end
 				local text = `{message}\n  in the {started}`
 RIVET_SENT				-- RIVET_UNWIND
-RIVET_LAST				error(text, 0)
+RIVET_LAST				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
+				error(text, 0)
 			end
 		end
 	end

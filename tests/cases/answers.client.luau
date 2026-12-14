@@ -7,7 +7,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread
 do
-	local map, files, shift = "1 0 257 44 258 45 261 46 263 47 266 44 269 51 270 52 273 53 276 54 279 55 281 57 285 58 287 59 289 61 290 62 292 63 293 64 294 65 295 66 296 67 298 0", {"answers.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 275 44 276 45 279 46 281 47 284 44 287 51 288 52 291 53 294 54 297 55 299 57 303 58 305 59 307 61 308 62 310 63 311 64 312 65 313 66 314 67 316 0", {"answers.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -59,6 +59,17 @@ do
 		end
 		return table.concat(out, "\n")
 	end
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
@@ -83,7 +94,10 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -92,6 +106,10 @@ do
 					pcall(stopped, ...)
 				end
 				local text = `{message}\n  in the {started}`
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
 				error(text, 0)
 			end
 		end

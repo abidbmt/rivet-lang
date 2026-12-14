@@ -28,7 +28,7 @@ local function rivet_done(f: () -> ())
 end
 local rivet_thread, rivet_unwind
 do
-	local map, files, shift = "1 0 186 1 187 3 188 4 189 3 190 7 191 8 194 9 195 10 196 11 198 13 199 14 202 17 203 18 206 19 207 20 208 21 210 23 213 25 214 26 215 27 217 29 218 30 221 32 222 33 223 34 225 36 226 37 227 38 228 39 229 40 232 42 234 45 235 47 236 48 239 49 240 50 241 51 243 53 244 54 246 56 247 57 250 60 251 61 252 62 254 64 255 65 257 67 258 68 261 71 262 72 265 73 266 74 267 75 269 77 270 78 272 80 275 82 276 83 278 86 279 87 280 88 284 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 31
+	local map, files, shift = "1 0 204 1 205 3 206 4 207 3 208 7 209 8 212 9 213 10 214 11 216 13 217 14 220 17 221 18 224 19 225 20 226 21 228 23 231 25 232 26 233 27 235 29 236 30 239 32 240 33 241 34 243 36 244 37 245 38 246 39 247 40 250 42 252 45 253 47 254 48 257 49 258 50 259 51 261 53 262 54 264 56 265 57 268 60 269 61 270 62 272 64 273 65 275 67 276 68 279 71 280 72 283 73 284 74 285 75 287 77 288 78 290 80 293 82 294 83 296 86 297 87 298 88 302 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 31
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -97,6 +97,17 @@ do
 		end
 		return failed
 	end
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
@@ -121,7 +132,10 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -133,6 +147,10 @@ do
 				local failed = rivet_unwind(coroutine.running())
 				if failed then
 					text ..= `\nthen, cleaning up: {failed}`
+				end
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 				error(text, 0)
 			end
