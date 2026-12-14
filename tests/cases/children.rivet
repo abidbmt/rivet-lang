@@ -17,7 +17,7 @@ pub type Body = Model {
 fn open(found: Instance) {
     let chest = found as? Chest ?? return
     let track = chest.Controller.Animator.LoadAnimation(chest.Open)
-    track?.Play()
+    track.Play()
     if let glow = chest.Glow {
         glow.Transparency = 1
     }

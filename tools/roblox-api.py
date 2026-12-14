@@ -42,8 +42,9 @@ PRIMITIVES = {
 }
 
 # Where the docs' prose says more than their types, the signatures Rivet uses,
-# each from the function's description in the docs. A name listed more than
-# once has a form for each count of arguments.
+# each from the function's description in the docs: a library's function, a
+# class's method or a data type's method, by its owner's name. A name listed
+# more than once has a form for each count of arguments.
 OVERRIDES = {
     ("math", "random"): [
         # "When called without arguments, returns ... real number in the range
@@ -59,11 +60,34 @@ OVERRIDES = {
     ("task", "wait"): [
         "wait(duration: number = default) -> number yields",
     ],
+    # "Returns a pseudorandom integer uniformly distributed over `[min, max]`
+    # ... Both arguments are truncated toward zero to whole numbers".
+    ("Random", "NextInteger"): [
+        "NextInteger(min: number, max: number) -> int",
+    ],
+    # "creates a copy of an instance ... The copy of the root instance is
+    # returned"; "if the instance itself has Archivable set to false, this
+    # method will return nil". `Self` is the class it is called on.
+    ("Instance", "Clone"): [
+        "Clone() -> Self?",
+    ],
+    # "returns an event that behaves exactly like the Changed event, except
+    # that it only fires when the given property changes"; "this event will
+    # not pass any arguments to a connected function".
+    ("Object", "GetPropertyChangedSignal"): [
+        "GetPropertyChangedSignal(property: string) -> event()",
+    ],
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything
 # else of a class type that a function gives back is optional.
-NEVER_NIL = {("ServiceProvider", "GetService")}
+NEVER_NIL = {
+    ("ServiceProvider", "GetService"),
+    # "loads the given Animation onto this Animator, returning a playable
+    # AnimationTrack"; it returns "A new AnimationTrack", and where it can't,
+    # outside the Workspace, it throws an error.
+    ("Animator", "LoadAnimation"),
+}
 
 
 def load_docs(root):
@@ -227,6 +251,10 @@ def main():
                 ps = params(m["Parameters"], docs)
                 # A method that may yield lets any other code run before it returns.
                 yields = " yields" if {"Yields", "CanYield"} & set(m.get("Tags") or []) else ""
+                if (c["Name"], name) in OVERRIDES:
+                    for sig in OVERRIDES[(c["Name"], name)]:
+                        w(f"  fn {sig}{yields}")
+                    continue
                 w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}")
             elif kind == "Event":
                 w(f"  event {name}{params(m['Parameters'])}")
@@ -280,8 +308,12 @@ def main():
             if live(m):
                 w(f"  field {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("methods") or []:
-            if live(m):
-                w(f"  method {m['name'].split(':', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+            short = m["name"].split(":", 1)[1]
+            if (name, short) in OVERRIDES:
+                for sig in OVERRIDES[(name, short)]:
+                    w(f"  method {sig}")
+            elif live(m):
+                w(f"  method {short}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
         for m in d.get("functions") or []:
             if live(m):
                 w(f"  static {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
