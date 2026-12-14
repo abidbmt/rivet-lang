@@ -9,6 +9,7 @@ eval "$(sh tools/build-luau.sh)"         # Luau 0.750
 sh research/bench/run.sh cleanup         # off Roblox: interpreted and native
 ROBLOX=1 sh research/bench/run.sh cleanup > research/bench/cleanup.out   # and on real Roblox
 python3 research/bench/table.py cleanup  # the saved run as tables
+sh research/bench/saving.sh > research/bench/saving.out   # saving: requests in one session, off Roblox only
 ```
 
 | File | What it is |
@@ -18,12 +19,16 @@ python3 research/bench/table.py cleanup  # the saved run as tables
 | `mounts.txt` | which libraries each benchmark mounts, and where they sit in the clones |
 | `bundle.py` | puts the libraries and a benchmark into one Luau file, laid out as Rojo would |
 | `stand-in.luau` | Roblox's API off Roblox, as much as these benchmarks need; on Roblox it steps aside |
+| `stand-in-data.luau` | data stores, ordered stores, MemoryStore, MessagingService and one player, off Roblox, counting every request; a benchmark asks for it with `--!stand-in stand-in-data.luau` on its first line |
+| `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching |
 
-How a run works. `bundle.py` makes each module a function given its own `script` and `require`, so a library's `require(script.Parent.X)`, `require("./x")` and roblox-ts's `TS.import` find their modules inside the one file. The roblox-ts packages run with roblox-ts's own RuntimeLib (the `roblox-ts` package, 3.0.0), as in a game. `__bench(title, n, rounds, candidates)` runs the candidates in turns, `rounds` times, and prints each one's median time per operation. On Roblox the same file runs as a Luau execution task on the test place (tools/roblox-run.py): nothing is saved, and a frame passes, untimed, between runs, so deferred work and Roblox's re-entrancy limit don't carry from one run to the next.
+How a run works. `bundle.py` makes each module a function given its own `script` and `require`, so a library's `require(script.Parent.X)`, `require("./x")`, `require("@self/x")`, an alias from its `.luaurc` (`@pkg/x`) and roblox-ts's `TS.import` find their modules inside the one file. `./` from an `init.luau` means the folder's siblings, as in Luau; older libraries meant the folder's own children, so when no sibling has the name, a child is taken. The roblox-ts packages run with roblox-ts's own RuntimeLib (the `roblox-ts` package, 3.0.0), as in a game. `__bench(title, n, rounds, candidates)` runs the candidates in turns, `rounds` times, and prints each one's median time per operation. On Roblox the same file runs as a Luau execution task on the test place (tools/roblox-run.py): nothing is saved, and a frame passes, untimed, between runs, so deferred work and Roblox's re-entrancy limit don't carry from one run to the next.
 
 What the numbers mean. Only the Roblox column says what a game pays: there, Instances, connections and the task scheduler are Roblox's own. Off Roblox they are the stand-in's, cheap but not the same, so those two columns show what the library's own code costs and nothing about Roblox's part. Runs on Roblox differ by up to a tenth from one to the next.
 
 Checks before timing. A library that does not do the job is not timed: `cleanup.luau` first runs each bag once and fails it if a part is left or a handler still runs when the event fires. The stand-in's objects answer `type()` with `userdata`, as Roblox's do, since some libraries tell a list from one object that way.
 
 One trap, found on 2026-12-14: on Roblox, connecting to the `Event` of a `BindableEvent` that nothing holds any more is two and a half times cheaper than to a live one (262 µs against 704 µs for 1,000 connections by hand), since the Instance is gone. The benchmarks keep every Instance they connect to.
+
+Saving is counted, not timed ([saving.md](../saving.md)). A data store library's cost is its requests, so `saving.luau` drives each library through one player's session in virtual time and counts what reaches the stand-in data store, MemoryStore and MessagingService. Each request takes 0.1 s there. Time moves in steps of half a second, with a `Heartbeat` each step; `task.wait` and `task.delay` wait at least a frame and `task.wait` returns the time waited, as on Roblox, since some libraries pace their autosaves by it. It runs off Roblox only: on Roblox it would write the test place's real data stores.
