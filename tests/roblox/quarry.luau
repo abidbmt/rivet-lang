@@ -292,10 +292,22 @@ check("with 50 coins it is bought", a.pick == 2 and a.coins == 10)
 local cy = A.player(9943, "Cy")
 cy.Character = { FindFirstChild = function() error("the body is gone") end }
 K.saves[cy] = a
-local ok, message = pcall(A.fire, "strike", cy, deep)
+-- The error is the stop's first line; all of it is a warning just before.
+local whole = ""
+local listening = real:GetService("LogService").MessageOut:Connect(function(m, kind)
+	if kind == Enum.MessageType.MessageWarning and string.find(m, "in the remote `strike`", 1, true) then
+		whole = m
+	end
+end)
+local ok, first = pcall(A.fire, "strike", cy, deep)
+task.wait()
+listening:Disconnect()
 K.saves[cy] = nil
+local message = whole
+print(first)
 print(message)
-check("a stop in a remote names its Rivet lines, the remote and who sent what", not ok and string.find(message, "at digging%.rivet:%d+") ~= nil and string.find(message, "in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)", 1, true) ~= nil)
+check("a stop in a remote is its first line alone", not ok and string.find(first, "\n", 1, true) == nil and string.sub(message, 1, #first + 1) == first .. "\n")
+check("a stop in a remote names its Rivet lines, the remote and who sent what", string.find(message, "at digging%.rivet:%d+") ~= nil and string.find(message, "in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)", 1, true) ~= nil)
 check("and the calls the server heard before it, oldest first", string.find(message, "the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(message, "Bo (9942): pay(Workspace.Quarry.Iron Gate), ", 1, true) ~= nil and string.find(message, "Ava (9941): sell(Workspace.Quarry.Cart), ", 1, true) ~= nil and string.find(message, "Ava %(9941%): buy_pick%(%), [%d%.]+ s before\n") ~= nil)
 
 -- The client's screen and billboards.
