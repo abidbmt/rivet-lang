@@ -27,8 +27,9 @@ usage:
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1]
-                                    run the program's tests off Roblox, each on its own
+  rivet test <project|file.rivet> [-O0|-O1] [--coverage]
+                                    run the program's tests off Roblox, each on its own;
+                                    with --coverage, list the lines no test ran
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
@@ -69,7 +70,10 @@ fn main() -> ExitCode {
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
-        ["test", path] => return test(Path::new(path), level),
+        ["test", path] => return test(Path::new(path), level, false),
+        ["test", path, "--coverage"] | ["test", "--coverage", path] => {
+            return test(Path::new(path), level, true);
+        }
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
                 .map(|s| {
@@ -280,14 +284,14 @@ fn run(path: &Path, level: Level) -> ExitCode {
 
 /// Compiles a program's tests and runs each off Roblox, printing how each
 /// went. Fails when one fails, or when there are none.
-fn test(path: &Path, level: Level) -> ExitCode {
+fn test(path: &Path, level: Level, coverage: bool) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::load(path)
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let module = rivet::compile_tests(&f, level)
+        let module = rivet::compile_tests_with(&f, level, coverage)
             .map_err(|d| rivet::diag::render_all(&d, &f))?
             .ok_or_else(|| {
                 format!(
@@ -295,8 +299,11 @@ fn test(path: &Path, level: Level) -> ExitCode {
                     path.display()
                 )
             })?;
-        let outcomes = rivet::tests::run(&module, &luau_binary())?;
+        let (outcomes, lines) = rivet::tests::run_counting(&module, &luau_binary(), coverage)?;
         print!("{}", rivet::tests::report(&outcomes));
+        if let Some(lines) = lines {
+            print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
+        }
         Ok(outcomes.iter().all(|o| o.passed))
     });
     match out {

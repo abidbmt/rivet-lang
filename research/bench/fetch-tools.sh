@@ -47,3 +47,35 @@ if [ ! -x "$TOOLS/instar/instar" ]; then
     cargo fetch --locked -q && CARGO_TARGET_DIR="$TOOLS/.build/instar" unshare -n cargo build --release --offline --locked -q -p instar-cli)
   mkdir -p "$TOOLS/instar" && cp "$TOOLS/.build/instar/release/instar" "$TOOLS/instar/instar"
 fi
+# Part 2: runtimes (runtimes.py), language servers (lsp.py), grammars (grammars.sh).
+zip r-engine $gh/Anime-Vanguards/r-engine/releases/download/v0.28.0/r-engine-0.28.0-linux-x86_64.zip
+zip zune-rel $gh/Scythe-Technology/zune/releases/download/v0.5.9/zune-0.5.9-linux-x86_64.zip
+if [ ! -x "$TOOLS/tree-sitter/tree-sitter" ]; then
+  mkdir -p "$TOOLS/tree-sitter"
+  curl -fsSL $gh/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-linux-x64.gz | gunzip > "$TOOLS/tree-sitter/tree-sitter"
+  chmod +x "$TOOLS/tree-sitter/tree-sitter"
+fi
+# luau-lsp's Roblox definitions at its release, which it otherwise downloads when it starts.
+[ -f "$TOOLS/defs/globalTypes.d.luau" ] || { mkdir -p "$TOOLS/defs" &&
+  curl -fsSL -o "$TOOLS/defs/globalTypes.d.luau" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau; }
+# The grammar zed-luau pins, beside the one in the collection.
+[ -d "$REPOS/4teapo_tree-sitter-luau" ] || { git clone -q $gh/4teapo/tree-sitter-luau "$REPOS/4teapo_tree-sitter-luau" &&
+  git -C "$REPOS/4teapo_tree-sitter-luau" checkout -q 4f09f79945de3d5575b079103d86a515030c62ab; }
+# Built from the clones at the commits the census read: seal, vara and Lehua (Rust), Zune (Zig 0.17.1),
+# lunaut (C++). Each fetches what it needs first and then builds with no network.
+BUILD=${BUILD:-/tmp/rc/build}
+cargo_build() { # name clone toolchain
+  [ -x "$BUILD/$1/release/$1" ] && return 0
+  (cd "$REPOS/$2" && cargo "$3" fetch --locked -q && CARGO_TARGET_DIR="$BUILD/$1" unshare -n cargo "$3" build --release --offline --locked -q)
+}
+cargo_build seal seal-runtime_seal +nightly
+cargo_build vara vara-runtime_vara +stable
+cargo_build lehua thekingofspace_LehuaLang +stable
+if [ ! -x "$BUILD/zune/bin/zune" ]; then
+  [ -x "$TOOLS/zig/zig" ] || { mkdir -p "$TOOLS/zig" && curl -fsSL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz | tar -xJ -C "$TOOLS/zig" --strip-components=1; }
+  (cd "$REPOS/Scythe-Technology_zune" && "$TOOLS/zig/zig" build --fetch && unshare -n "$TOOLS/zig/zig" build -Doptimize=ReleaseFast --prefix "$BUILD/zune")
+fi
+if [ ! -x "$BUILD/lunaut/lunaut" ]; then
+  (cd "$REPOS/TheExeDEV_lunaut" && git submodule update --init --depth 1 &&
+    cmake -S . -B "$BUILD/lunaut" -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null && unshare -n cmake --build "$BUILD/lunaut")
+fi

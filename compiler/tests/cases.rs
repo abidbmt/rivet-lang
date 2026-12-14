@@ -15,6 +15,7 @@
 //!
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
+//! - `x.coverage`: where there is one, what `rivet test --coverage` adds at -O1.
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
@@ -375,5 +376,34 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         }
     }
     assert!(ran > 0, "no case has tests");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// `rivet test --coverage` at -O1, for each case or example with an
+/// `x.coverage` beside it: the report must be the same.
+#[test]
+fn coverage_names_the_rivet_lines_no_test_ran() {
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for path in cases() {
+        let expected = path.with_extension("coverage");
+        if !expected.exists() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let file = if name == "main.rivet" {
+            rivet::project::load(path.parent().unwrap()).unwrap()
+        } else {
+            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+        };
+        let Ok(Some(module)) = rivet::compile_tests_with(&file, Level::O1, true) else {
+            continue;
+        };
+        let (_, lines) = rivet::tests::run_counting(&module, &luau_binary(), true).unwrap();
+        let report = rivet::tests::coverage_report(&lines.unwrap(), &file, &module.map);
+        ran += 1;
+        expect(&expected, &report, &mut failures, "coverage report");
+    }
+    assert!(ran >= 2, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

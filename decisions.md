@@ -1050,6 +1050,35 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     Studio checks every script with no `--!` line in nonstrict mode with the new solver (live for everyone since 2025-11-20, platform/sweep/luau-language.md), and lints it. On Rivet's output `luau-analyze` 0.750 gave one false type error (tests/cases/results.luau, `string.len(text)` after `if text == "" then return ... end`) and 73 lint warnings, all about Luau the owner never wrote. Rivet's checker has already checked the program; Studio's red lines on its output only mislead. Writing Luau types that pass instead would also feed native code, but is a larger job for later, with a speed number. `--!optimize 2` still applies when third. `tests/cases.rs` runs `luau-analyze` over every Luau written, at every level, and it must print nothing.
   undo:    easy: luau.rs, two lines
 
+2026-12-14  A test can wait: it runs on a clock of its own, which its waits move
+  before:  test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30)
+           }
+           -- error: this test reaches `task.wait` ...: tests run off Roblox, without its services, Instances or waits
+  after:   test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30.5)
+               expect(seconds_left == 30)
+               await task.wait(30)
+               expect(phase == .Over)
+           }
+           ok    a round ends when its time runs out        -- 60 s of game time, 53 ms for all 7 tests of the case
+  why:     pains 28 and 31. Round timers, cooldowns and `after` are game logic, and were the part tests couldn't reach. The tests' module gets a scheduler (runtime.rs TESTS, about 80 lines of Luau): frames of 1/60 s, `task.wait`/`delay`/`spawn`/`defer`/`cancel` on it, `os.clock` and `os.time` reading it; a wait jumps the clock to the next thread due, so a test waits no real time and runs the same every time. Lute 1.0 also has `task`, but its `task.wait` is a libuv timer on the wall clock (lute/task/src/task.cpp at 6de7175, 2026-12-13), so a test of a 60-second round would take 60 seconds, and it would be a second runtime to install beside Luau. A wait resumes on the first frame at or past its time and never on the frame it began, as Roblox's does; threads due on one frame run in the order they began to wait. A stop in any thread fails the test, naming the thread as stops on Roblox do; a wait nothing can end, or past a day of game time, fails it too. `on` handlers stay out: their events are Roblox's.
+  undo:    easy: runtime.rs TESTS, TEST_RUNNER; tests.rs OFF_ROBLOX, Walk
+
+2026-12-14  `rivet test --coverage` lists the Rivet lines no test ran
+  before:  $ rivet test examples/beacons
+           17 tests: 17 passed, 0 failed
+  after:   $ rivet test examples/beacons --coverage
+           17 tests: 17 passed, 0 failed
+           coverage: 105 of 166 lines ran
+             rules.rivet:57-59  match side {
+             shots.rivet:60     if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+             shots.rivet:195    shots.len()
+  why:     pain 28: a passing run says nothing about what it left untested. Luau's own `luau --coverage` (since 0.507) counts each Luau line; the line map turns them into Rivet lines, and a Rivet line ran when any Luau written for it did. The count is over every function a test could call, not only those tests do call, so a function nobody tests shows as not run rather than vanishing: with coverage on, the tests' module also holds each function that needs nothing from Roblox and takes no Instance. The tests' own lines are left out. Lines in a row are one entry, shown with the first one's text. The count is at the level given: at -O0 the lines the optimizer folds away, such as a constant `let`, count too (beacons: 110 of 171 at -O0, 105 of 166 at -O1), and the lines listed as not run are the same at both for all four games with tests.
+  undo:    easy: tests.rs run_counting, testable, coverage_report
+
 2026-12-14  A run on real Roblox sends the game's model beside the task, not inside it
   before:  tools/roblox-run.py pastes build/rivet.rbxm into the task's script as base64
            -- a script holds at most 4 MB, so a model past 3 MB can't run
