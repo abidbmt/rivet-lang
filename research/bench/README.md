@@ -14,6 +14,12 @@ sh research/bench/react-tree.sh          # screens: React's packages laid out as
 ROBLOX=1 sh research/bench/screens.sh > research/bench/screens.out   # screens: one task on Roblox per library
 sh research/bench/fetch-tools.sh         # tooling: Rojo, Argon, Fuse, the formatters and the rest, into /tmp/rc/tools
 python3 research/bench/tools.py all > research/bench/tools.out    # tooling: place builds and formatting, no network
+python3 research/bench/runtimes.py > research/bench/runtimes.out  # runtimes: start and Luau's benchmark programs
+sh research/bench/rivet-in-r-engine.sh > research/bench/rivet-in-r-engine.out   # every Rivet game in r-engine
+sh research/bench/places.sh > research/bench/places.out          # place files read and written back
+python3 research/bench/lsp.py > research/bench/lsp.out            # language servers on one project
+sh research/bench/grammars.sh > research/bench/grammars.out       # tree-sitter grammars on corpus F
+sh research/bench/packages.sh > research/bench/packages.out       # package managers, with the network
 ```
 
 | File | What it is |
@@ -29,6 +35,12 @@ python3 research/bench/tools.py all > research/bench/tools.out    # tooling: pla
 | `screens.rivet` | the same three jobs in Rivet; `screens.sh` compiles it at -O1 and mounts it as `Rivet` |
 | `tools.py` | times the command-line tools of pains 35, 30 and 33 on the same files and checks what each made: places read back by `tools-dump.luau` (Lune), formatted files compiled again; `tools-corpus.py` picks the files it formats |
 | `fetch-tools.sh` | each tool's own release at a pinned version, or a build of its clone where the release does not run here |
+| `runtimes.py` | the runtimes of pain 31 on 11 programs from Luau's own benchmark suite, each with a shim in place of its `bench_support` |
+| `rivet-in-r-engine.sh` | builds each game in `examples/` in a scratch folder and plays it in r-engine, server and client, for 10 seconds of its clock |
+| `places.sh` | Lune and luau-roblox read and write back three places from the collection; `places-dump.luau` prints every property before and after, `places-values.luau` two values as a script gets them |
+| `lsp.py` | an LSP client that times the language servers of pain 32 on one project, as an editor would ask them |
+| `grammars.sh` | the tree-sitter grammars for Luau on every file of corpus F that Luau compiles |
+| `packages.sh` | Wally, ember and pesde on four real projects' `wally.toml`, each from an empty home folder |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, and one Wally package) |
 
@@ -45,3 +57,5 @@ Saving is counted, not timed ([saving.md](../saving.md)). A data store library's
 Screens on Roblox ([screens.md](../screens.md)). Roblox runs a script of at most 1,048,576 bytes, and react-lua alone bundles to 3.6 MB. So `screens.sh` runs each library in its own task: `bundle.py --record` first runs the benchmark off Roblox with that library only and notes each module it loads; `--keep` then bundles only those, `--small` takes out comments, blank lines and indentation (strings kept as they are), and `--only` tells the benchmark which library to run. A library that reaches modules it never required gets its whole package with `--keep-mount`. On Roblox a change is followed by one `task.defer` of the bench's own thread, so the deferred work it queued runs first; Roblox stops a chain of more than 80 defers in one frame ("Maximum re-entrancy depth (80) exceeded calling task.defer"), so a run there makes at most 50 changes. Open Cloud answers 429 when tasks come too fast; `screens.sh` waits and sends again. The stand-in grew for screens: GUI classes and their defaults, `UDim2`, `Color3`, `Vector2`, `Rect`, `Font`, `BrickColor`, `Random`, enums' `FromName` and `GetEnumItems`, `TextService:GetTextSize`, `BindableEvent:Fire`, tags, and `__frame(dt)`, which runs one frame of the stand-in's scheduler.
 
 Tooling is timed off Roblox ([tooling.md](../tooling.md)). A build or a formatter is a program on the developer's machine, so `tools.py` times each tool's own binary on the same files, in a network namespace of its own (`unshare -n`): the cloud environment adds the Open Cloud key to requests to apis.roblox.com, and none of these tools needs the network. What it checks besides time: a place is read back with Lune and printed one Instance a line, so two builds compare line by line; a formatted file must compile to the same bytecode as before (`luau-compile --text -g0 --dump-constants`, with the register type lines left out), and if only the order differs, the file counts as "lines moved"; a second run must change nothing.
+
+Runtimes, editors and packages are timed off Roblox too ([editors-packages-runtimes.md](../editors-packages-runtimes.md)). Each runtime and server runs with no network; the package managers are the one exception, since installing is fetching. A runtime is timed less its start, which is timed on its own. A language server is driven through stdio by `lsp.py` and started fresh for each of five runs. r-engine is GPL-3.0: it runs as its own program and nothing of it is copied.
