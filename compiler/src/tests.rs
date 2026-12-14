@@ -277,7 +277,7 @@ impl Walk<'_> {
         match &x.kind {
             // A Luau package runs off Roblox too, from the tests' own copy.
             TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
-            TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package) =>
+            TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package) =>
                 {}
             // `math.pi` and `math.huge` are Luau's own.
             TExprKind::Global(name) if !name.starts_with("math.") => {
@@ -724,6 +724,11 @@ pub fn run_on_roblox(
 ) -> Result<Vec<Outcome>, String> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    let (universe, _) = place;
+    let input = match &module.packages {
+        Some(p) => Some(binary_input(universe, &crate::project::packages_model(p)?)?),
+        None => None,
+    };
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Result<Outcome, String>>>> =
         Mutex::new((0..names.len()).map(|_| None).collect());
@@ -735,7 +740,7 @@ pub fn run_on_roblox(
                     if i >= names.len() {
                         break;
                     }
-                    let outcome = run_task(module, i, &names[i], place);
+                    let outcome = run_task(module, i, &names[i], place, input.as_deref());
                     results.lock().unwrap()[i] = Some(outcome);
                 }
             });
@@ -752,17 +757,84 @@ pub fn run_on_roblox(
 /// The Luau a task runs for the `i`th test: the game's module as the body of
 /// a function, its first line on the same line as the function's head so
 /// its line numbers stay, then the stand-in server and the runner.
-pub fn task_script(module: &crate::luau::Luau, i: usize) -> String {
+/// On Roblox, the game's packages come as the task's input, on the first
+/// line too; on the stand-in server, they are the tests' copy beside the
+/// task, which is handed its stand-ins for Roblox's globals.
+pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> String {
     let body = module
         .text
         .strip_suffix("return nil\n")
         .unwrap_or(&module.text);
+    let (head, body) = match &module.packages {
+        Some(_) if on_roblox => (
+            "local rivet_packages = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1].Packages; ",
+            body.replace("script.Parent.Packages", "rivet_packages"),
+        ),
+        Some(_) => (
+            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ",
+            stand_in_requires(body),
+        ),
+        None => ("", body.to_string()),
+    };
     format!(
-        "local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
     )
+}
+
+/// `require(script.Parent.Packages.name)` as the stand-in server finds it:
+/// `rivet_require("./Packages/name")`, the tests' copy beside the task.
+fn stand_in_requires(body: &str) -> String {
+    const FROM: &str = "require(script.Parent.Packages.";
+    let mut out = String::new();
+    let mut rest = body;
+    while let Some(at) = rest.find(FROM) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + FROM.len()..];
+        let end = after.find(')').unwrap_or(after.len());
+        out.push_str(&format!("rivet_require(\"./Packages/{}\")", &after[..end]));
+        rest = &after[(end + 1).min(after.len())..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Uploads `data` as a binary input for the universe's tasks, and gives its
+/// path. It stays usable for 15 minutes. Open Cloud's Luau Execution API,
+/// read 2026-12-14:
+/// https://create.roblox.com/docs/cloud/reference/features/luau-execution
+fn binary_input(universe: u64, data: &[u8]) -> Result<String, String> {
+    use crate::cloud::{Body, call, send};
+    use crate::json::Json;
+    const SCOPE: &str = "universe.place.luau-execution-session:write";
+    let made = call(
+        "POST",
+        &format!("/cloud/v2/universes/{universe}/luau-execution-session-task-binary-inputs"),
+        &Body::Json(Json::Obj(vec![("size".into(), Json::Num(data.len().to_string()))]).write()),
+        SCOPE,
+    )?;
+    let upload = made
+        .get_str("uploadUri")
+        .ok_or("Open Cloud gave the binary input no upload address")?;
+    let path = made
+        .get_str("path")
+        .ok_or("Open Cloud gave the binary input no path")?
+        .to_string();
+    // The bytes go to the address Roblox gives, with no key.
+    let file = std::env::temp_dir().join(format!("rivet-{}-packages.rbxm", std::process::id()));
+    std::fs::write(&file, data).map_err(|e| e.to_string())?;
+    let sent = send("PUT", upload, &Body::Bytes(&file), None);
+    let _ = std::fs::remove_file(&file);
+    let sent = sent?;
+    if sent.status != 200 {
+        return Err(format!(
+            "uploading the packages for the tests answered {}",
+            sent.status
+        ));
+    }
+    Ok(path)
 }
 
 fn run_task(
@@ -770,17 +842,22 @@ fn run_task(
     i: usize,
     name: &str,
     (universe, place): (u64, u64),
+    input: Option<&str>,
 ) -> Result<Outcome, String> {
     use crate::cloud::{Body, call};
     use crate::json::Json;
     const SCOPE: &str = "universe.place.luau-execution-session:write";
-    let body = Json::Obj(vec![
-        ("script".into(), Json::Str(task_script(module, i))),
+    let mut fields = vec![
+        ("script".into(), Json::Str(task_script(module, i, true))),
         (
             "timeout".into(),
             Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
         ),
-    ]);
+    ];
+    if let Some(path) = input {
+        fields.push(("binaryInput".into(), Json::Str(path.to_string())));
+    }
+    let body = Json::Obj(fields);
     let task = call(
         "POST",
         &format!("/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks"),

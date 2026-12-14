@@ -171,10 +171,12 @@ fn plan_tests_now(
             .filter(|(f, _)| on.roblox.iter().any(|(g, _)| *g as usize == *f))
             .filter_map(|(_, d)| d.test.clone())
             .collect();
-        (
-            luau::write_roblox_tests(&program, &storage, file, &header, &on),
-            names,
-        )
+        let mut module = luau::write_roblox_tests(&program, &storage, file, &header, &on);
+        if let Some(p) = &file.packages {
+            module.packages = p.layout.server.clone();
+            module.beside = p.layout.test_files.clone();
+        }
+        (module, names)
     });
     Ok(Some(TestPlan {
         program,

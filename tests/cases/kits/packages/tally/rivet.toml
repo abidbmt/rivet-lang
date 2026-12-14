@@ -1,0 +1,5 @@
+# The packages tally uses, by the name its code gives each. They install
+# beside the game's, and one the game names the same way is shared.
+[packages]
+numbers = "pesde:dancodesrbx/math@0.1.1"
+events = "sleitnick/signal@2.0.3"

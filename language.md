@@ -1181,7 +1181,7 @@ gems_sold += gem_price(.Opal)
 
 ### Packages
 
-`rivet add` puts a package in a game with one command: a Luau one from Wally's registry, or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+`rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
 
 ```text
 $ rivet add examples/hedge daemon6109/astar-pathfinding as astar
@@ -1192,9 +1192,11 @@ daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(
   left out: astar.version: a table of its own
 $ rivet add examples/hedge ../shapes
 $ rivet remove examples/hedge shapes
+$ rivet add tests/cases/kits pesde:dancodesrbx/math as numbers
+added numbers = "pesde:dancodesrbx/math@0.1.1" to rivet.toml
 ```
 
-A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a generic function, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
+A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a function that gives back several values, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
 
 ```rivet
 use astar
@@ -1208,6 +1210,26 @@ if let wall = grid.getNode(2, 2) {
 let path: [astar.Node] = astar.AStar(grid: grid).findPath(1, 1, 8, 8) ?? []
 print(path.len())
 ```
+
+A generic function or type of a Luau package is a Rivet generic one: `function Signal.new<T...>(): Signal<T...>` is `fn new[T]() -> signal.Signal[T]`. A type pack `T...` is one type. Each call learns its types from its values, or from where it is put; a type takes its types where it is named.
+
+```text
+$ rivet add tests/cases/kits sleitnick/signal
+sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.new()
+  types: signal.Signal[T], signal.Connection
+```
+
+```rivet
+use signal
+
+var heard: [int] = []
+let hits: signal.Signal[int] = signal.new()
+let c = hits.Connect(|n| heard.push(n))
+hits.Fire(2)
+c.Disconnect()
+```
+
+A package's other files go in as Rojo makes them: `.json` and `.toml` as a module giving the table, `.txt` as a StringValue, `.rbxm` and `.rbxmx` as the model's one instance. A `.csv` localization table is left out, and named.
 
 A Luau module already in the place is used by its path from `@game/`, with what the game uses of it written out after: each function with its types, and each value. Calls are checked against them. When the game starts, it stops if the module is missing or has no function of one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
 
@@ -1244,6 +1266,29 @@ pub fn times(a: int, b: int) -> int {
 use shapes.{area}
 use shapes.geo.{times}
 print(area(3, 4) + times(1, 2))
+```
+
+A Rivet package may name packages of its own in its own `rivet.toml`. They install beside the game's; one the game names the same way, at the same version, is shared, and any other is the package's alone. Its names stay its own: the game uses one only after naming it too.
+
+```toml
+# tests/packages/tally/rivet.toml
+[packages]
+numbers = "pesde:dancodesrbx/math@0.1.1"
+events = "sleitnick/signal@2.0.3"
+```
+
+```rivet
+-- tests/packages/tally/lib.rivet
+use numbers
+use events
+
+pub fn share(total: number, parts: int) -> number {
+    numbers.roundDown(total / parts, 0.5)
+}
+
+pub fn counter() -> events.Signal[int] {
+    events.new()
+}
 ```
 
 ### Errors

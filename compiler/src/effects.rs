@@ -483,7 +483,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         },
         // A Luau package's code can do anything, calling back into the game's
         // own functions included.
-        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d) if api.datatypes[*d as usize].package) =>
+        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d, _) if api.datatypes[*d as usize].package) =>
         {
             d.all = true;
         }
