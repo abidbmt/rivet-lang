@@ -5366,6 +5366,16 @@ impl Writer<'_> {
         if self.known_if(cond, bind, then, els, tail) {
             return;
         }
+        if let Some(l) = bind
+            && let Some(skip) = self.parts_if(l, cond, then)
+        {
+            let rest = Block {
+                stmts: then.stmts[skip..].to_vec(),
+                tail: then.tail,
+            };
+            self.if_rest(&rest, els, tail);
+            return;
+        }
         match bind {
             Some(l) => {
                 // The name holds the value before it is tested for nil.
@@ -5824,6 +5834,70 @@ impl Writer<'_> {
     /// `let (a, b) = f()`, which the checker makes a `let` of the tuple and
     /// one `let` for each part, written `local a, b = f()` when nothing else
     /// reads the tuple. Gives how many `let`s after the first it wrote.
+    /// `if let (a, b) = f()` where `f` gives Luau's several values or one
+    /// `nil`, and the first part is never `nil`: the parts straight into
+    /// locals, `local a, b = f()`, then `if a ~= nil then`, with no table
+    /// made. Writes both lines and gives how many of the block's first
+    /// lines took the parts, or writes nothing.
+    fn parts_if(&mut self, whole: LocalId, cond: TExprId, then: &Block) -> Option<usize> {
+        if self.p.locals[whole as usize].made != Made::Parts || !is_call(self.p, cond) {
+            return None;
+        }
+        let ts = match self.p.types.get(self.p.expr(unawaited(self.p, cond)).ty) {
+            Ty::Optional(t) => match self.p.types.get(*t) {
+                Ty::Tuple(ts) => ts.clone(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if self.p.types.is_optional(ts[0]) {
+            return None;
+        }
+        let mut parts: Vec<Option<LocalId>> = vec![None; ts.len()];
+        let mut k = 0;
+        for s in &then.stmts {
+            let TStmt::Let { local, value, .. } = s else {
+                break;
+            };
+            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
+                break;
+            };
+            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == whole) {
+                break;
+            }
+            parts[at as usize] = Some(*local);
+            k += 1;
+        }
+        let mut reads = 0;
+        self.p.each_expr_in_block(then, &mut |x| {
+            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == whole) {
+                reads += 1;
+            }
+        });
+        let plain =
+            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
+        if reads != k || !parts.iter().flatten().all(plain) {
+            return None;
+        }
+        let first = match parts[0] {
+            Some(l) => self.names[l as usize].clone(),
+            None => self.temp(),
+        };
+        let names: Vec<String> = parts
+            .iter()
+            .enumerate()
+            .map(|(i, l)| match l {
+                Some(l) => self.typed_name(*l),
+                None if i == 0 => first.clone(),
+                None => "_".to_string(),
+            })
+            .collect();
+        let v = self.value_raw(cond).text;
+        self.line(&format!("local {} = {v}", names.join(", ")));
+        self.line(&format!("if {first} ~= nil then"));
+        Some(k)
+    }
+
     fn parts_let(&mut self, b: &Block, i: usize) -> Option<usize> {
         let TStmt::Let {
             local: whole,

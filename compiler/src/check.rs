@@ -2922,7 +2922,27 @@ impl<'a> Checker<'a> {
             } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
-                    self.planned(span, "`while let`");
+                    // `while let x = v { ... }` is `loop { if let x = v
+                    // { ... } else { break } }`.
+                    self.fns.last_mut().unwrap().loops += 1;
+                    let test = self.if_(cond, body, None, None, false, span);
+                    self.fns.last_mut().unwrap().loops -= 1;
+                    let stop = self.p.add(TExprKind::Break, NEVER, span);
+                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
+                        *els = Some(Block {
+                            stmts: vec![TStmt::Expr { expr: stop, span }],
+                            tail: None,
+                        });
+                    }
+                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
+                    out.stmts.push(TStmt::While {
+                        cond: always,
+                        body: Block {
+                            stmts: vec![TStmt::Expr { expr: test, span }],
+                            tail: None,
+                        },
+                        span,
+                    });
                     return;
                 };
                 let cond = self.expr_to(*c, BOOL);

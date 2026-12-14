@@ -1,0 +1,294 @@
+-- jecs's archetype table and query walk (Ukendio/jecs at 6a5ef656fb, MIT),
+-- written again in Rivet: the entity index, archetypes made and found by
+-- their component ids, the edges that keep each move, the row's move, `set`,
+-- `get`, which archetypes a query matches, and the walk. Each component is a
+-- typed handle that keeps its own columns, one per archetype; the world
+-- moves a row through a function each component gives it.
+
+-- Entities that have the same components, a row each.
+pub struct Archetype {
+    id: int
+    -- The component ids, in order.
+    types: [int]
+    ids: Set[int]
+    entities: [int] = []
+    -- The archetype one component away, added or taken off.
+    edges: [int: Archetype] = [:]
+}
+
+struct Record {
+    archetype: Archetype
+    row: int
+    dense: int
+}
+
+-- What the world knows of a component without its type: the archetypes
+-- that have it, oldest first, and how to move a row of its column.
+struct ComponentRecord {
+    cache: [int] = []
+    move_row: fn(Archetype, int, Archetype)
+}
+
+pub struct World {
+    sparse: [int: Record] = [:]
+    dense: [int] = []
+    alive_count: int = 0
+    -- Ids up to 256 are components'; entities come after them.
+    max_id: int = 256
+    max_component_id: int = 0
+    root: Archetype = Archetype(id: 0, types: [], ids: Set([]))
+    archetypes: [int: Archetype] = [:]
+    archetype_index: [string: Archetype] = [:]
+    max_archetype_id: int = 0
+    components: [int: ComponentRecord] = [:]
+
+    fn entity(self) -> int {
+        let id = self.max_id + 1
+        self.max_id = id
+        self.alive_count += 1
+        self.dense.push(id)
+        self.sparse[id] = Record(archetype: self.root, row: 0, dense: self.alive_count)
+        id
+    }
+
+    fn archetype_ensure(self, types: [int]) -> Archetype {
+        if types.len() == 0 {
+            return self.root
+        }
+        let parts: [string] = []
+        for id in types {
+            parts.push("{id}")
+        }
+        let key = parts.join("_")
+        if let found = self.archetype_index[key] {
+            return found
+        }
+        let id = self.max_archetype_id + 1
+        self.max_archetype_id = id
+        let archetype = Archetype(id: id, types: types, ids: Set(types))
+        for component in types {
+            if let record = self.components[component] {
+                record.cache.push(id)
+            }
+        }
+        self.archetype_index[key] = archetype
+        self.archetypes[id] = archetype
+        archetype
+    }
+
+    -- The archetype with `id` added, through its edge once there is one.
+    fn traverse_add(self, id: int, from: Archetype) -> Archetype {
+        if from.ids.has(id) {
+            return from
+        }
+        if let to = from.edges[id] {
+            return to
+        }
+        let types: [int] = []
+        var put = false
+        for t in from.types {
+            if not put and t > id {
+                types.push(id)
+                put = true
+            }
+            types.push(t)
+        }
+        if not put {
+            types.push(id)
+        }
+        let to = self.archetype_ensure(types)
+        from.edges[id] = to
+        to.edges[id] = from
+        to
+    }
+
+    -- Moves `entity` to `to`: its row is added there, every column it had
+    -- moves with it, and the last row of where it was takes its place.
+    fn entity_move(self, entity: int, record: Record, to: Archetype) {
+        let from = record.archetype
+        let src_row = record.row
+        to.entities.push(entity)
+        let dst_row = to.entities.len()
+        if from.id != 0 {
+            for id in from.types {
+                let component = self.components[id]!
+                component.move_row(from, src_row, to)
+            }
+            let last = from.entities.len()
+            if src_row != last {
+                let moved = from.entities[last]
+                from.entities[src_row] = moved
+                self.sparse[moved]!.row = src_row
+            }
+            from.entities.remove(last)
+        }
+        record.archetype = to
+        record.row = dst_row
+    }
+}
+
+-- A component whose values are `T`: its id, and a column for each
+-- archetype that has it.
+pub struct Component[T] {
+    id: int
+    columns: [int: [T]] = [:]
+}
+
+pub fn component[T](world: World) -> Component[T] {
+    let id = world.max_component_id + 1
+    world.max_component_id = id
+    let made: Component[T] = Component(id: id)
+    fn move_row(from: Archetype, row: int, to: Archetype) {
+        let column = made.columns[from.id]!
+        if to.ids.has(id) {
+            let into = made.columns[to.id] ?? []
+            into.push(column[row])
+            made.columns[to.id] = into
+        }
+        let last = column.len()
+        column[row] = column[last]
+        column.remove(last)
+    }
+    world.components[id] = ComponentRecord(move_row: move_row)
+    made
+}
+
+pub fn set[T](world: World, entity: int, component: Component[T], value: T) {
+    let record = world.sparse[entity] ?? return
+    let from = record.archetype
+    if from.ids.has(component.id) {
+        component.columns[from.id]![record.row] = value
+        return
+    }
+    let to = world.traverse_add(component.id, from)
+    world.entity_move(entity, record, to)
+    let column = component.columns[to.id] ?? []
+    column.push(value)
+    component.columns[to.id] = column
+}
+
+pub fn get[T](world: World, entity: int, component: Component[T]) -> T? {
+    let record = world.sparse[entity] ?? return nil
+    let column = component.columns[record.archetype.id] ?? return nil
+    column[record.row]
+}
+
+-- The archetypes that have every one of `with` and none of `without`,
+-- found through the component in the fewest archetypes.
+fn query_archetypes(world: World, with: [int], without: [int]) -> [Archetype] {
+    var fewest: ComponentRecord? = nil
+    for id in with {
+        let record = world.components[id] ?? continue
+        if let held = fewest {
+            if record.cache.len() < held.cache.len() {
+                fewest = record
+            }
+        } else {
+            fewest = record
+        }
+    }
+    let compatible: [Archetype] = []
+    let record = fewest ?? return compatible
+    for archetype_id in record.cache {
+        let archetype = world.archetypes[archetype_id] ?? continue
+        var fits = true
+        for id in with {
+            if not archetype.ids.has(id) {
+                fits = false
+                break
+            }
+        }
+        for id in without {
+            if archetype.ids.has(id) {
+                fits = false
+                break
+            }
+        }
+        if fits {
+            compatible.push(archetype)
+        }
+    }
+    compatible
+}
+
+-- A walk over every entity with one component: archetype by archetype, each
+-- from its last row to its first.
+pub struct Query1[A] {
+    world: World
+    a: Component[A]
+    without_ids: [int] = []
+    archetypes: [Archetype] = []
+    at: int = 0
+    row: int = 0
+    entities: [int] = []
+    col_a: [A] = []
+
+    fn without(self, id: int) -> Query1[A] {
+        self.without_ids.push(id)
+        self
+    }
+
+    fn next(self) -> (int, A)? {
+        if self.at == 0 {
+            self.archetypes = query_archetypes(self.world, [self.a.id], self.without_ids)
+        }
+        while self.row == 0 {
+            self.at += 1
+            if self.at > self.archetypes.len() {
+                return nil
+            }
+            let archetype = self.archetypes[self.at]
+            self.entities = archetype.entities
+            self.row = self.entities.len()
+            if self.row > 0 {
+                self.col_a = self.a.columns[archetype.id]!
+            }
+        }
+        let row = self.row
+        self.row -= 1
+        (self.entities[row], self.col_a[row])
+    }
+}
+
+pub fn query1[A](world: World, a: Component[A]) -> Query1[A] {
+    Query1(world: world, a: a)
+}
+
+-- The same walk over every entity with two components.
+pub struct Query2[A, B] {
+    world: World
+    a: Component[A]
+    b: Component[B]
+    archetypes: [Archetype] = []
+    at: int = 0
+    row: int = 0
+    entities: [int] = []
+    col_a: [A] = []
+    col_b: [B] = []
+
+    fn next(self) -> (int, A, B)? {
+        if self.at == 0 {
+            self.archetypes = query_archetypes(self.world, [self.a.id, self.b.id], [])
+        }
+        while self.row == 0 {
+            self.at += 1
+            if self.at > self.archetypes.len() {
+                return nil
+            }
+            let archetype = self.archetypes[self.at]
+            self.entities = archetype.entities
+            self.row = self.entities.len()
+            if self.row > 0 {
+                self.col_a = self.a.columns[archetype.id]!
+                self.col_b = self.b.columns[archetype.id]!
+            }
+        }
+        let row = self.row
+        self.row -= 1
+        (self.entities[row], self.col_a[row], self.col_b[row])
+    }
+}
+
+pub fn query2[A, B](world: World, a: Component[A], b: Component[B]) -> Query2[A, B] {
+    Query2(world: world, a: a, b: b)
+}
