@@ -114,6 +114,13 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     for (_, keys) in &held {
         written.extend(keys.iter().cloned());
     }
+    for (s, def) in p.structs.iter().enumerate() {
+        if def.tag.is_some() {
+            let s = s as StructId;
+            written.insert(ShowKey::Tagged(s));
+            written.extend((0..def.fields.len() as u32).map(|i| ShowKey::Attr(s, i)));
+        }
+    }
 
     // Each property made with an Instance, and each block to remake.
     let mut props: Vec<(TExprId, usize, BTreeSet<ShowKey>)> = Vec::new();
@@ -501,6 +508,11 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
             ShowKey::Field(s, f) => format!("`{}.{f}`", p.structs[*s as usize].name),
             ShowKey::List(_) => "a list".into(),
             ShowKey::Map(_) => "a map".into(),
+            ShowKey::Attr(s, i) => {
+                let def = &p.structs[*s as usize];
+                format!("`{}.{}`", def.name, def.fields[*i as usize].0)
+            }
+            ShowKey::Tagged(s) => format!("which Instances are `{}`s", p.structs[*s as usize].name),
         })
         .collect();
     match named.len() {
@@ -523,6 +535,10 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) => ShowKey::List(p.expr(*l).ty),
         TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
+        // Any side, or Studio, may change these: each is seen through its
+        // signal.
+        TExprKind::Attr(_, s, i) => return Some(ShowKey::Attr(*s, *i)),
+        TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
         _ => return None,
     };
     mk.contains(&k).then_some(k)
@@ -695,6 +711,16 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
             t.calls.insert(*g);
         }
         TExprKind::FireAll(..) => t.other = true,
+        TExprKind::SetAttr(_, s, i, _) => {
+            t.keys.insert(ShowKey::Attr(*s, *i));
+        }
+        TExprKind::TagAdd(s, _, values) => {
+            t.keys.insert(ShowKey::Tagged(*s));
+            t.keys.extend(values.iter().map(|(i, _)| ShowKey::Attr(*s, *i)));
+        }
+        TExprKind::TagRemove(s, _) => {
+            t.keys.insert(ShowKey::Tagged(*s));
+        }
         _ => {}
     }
     for c in p.children(e) {

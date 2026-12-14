@@ -1,0 +1,83 @@
+enum Ore {
+    Stone
+    Gold
+}
+
+tag struct Rock: BasePart {
+    ore: Ore = .Stone
+    @was(hp)
+    hits: int = 3
+    glow: Color3? = nil
+}
+
+tag struct Sign: TextLabel {
+    words: string = ""
+}
+
+fn make(at: Vector3) -> Rock {
+    let part = Part(Name: "Rock", Position: at, Anchored: true, Parent: workspace)
+    Rock.add(part, ore: .Gold, hits: 5)
+}
+
+fn strike(rock: Rock) {
+    rock.hits -= 1
+    if rock.hits <= 0 {
+        rock.Transparency = 0.5
+        rock.glow = Color3.fromRGB(255, 200, 40)
+        Rock.remove(rock)
+    }
+}
+
+-- `-=` on a field of a Rock that is not in a name holds it in one first.
+fn first_rock() -> Rock? {
+    for rock in Rock {
+        return rock
+    }
+    nil
+}
+
+fn worn() {
+    let rock = first_rock() ?? return
+    rock.hits *= 2
+    make(Vector3(0, 0, 0)).hits += 1
+}
+
+on Rock.added |rock| {
+    print("{rock.Name} holds {if rock.ore == .Gold { "gold" } else { "stone" }}")
+}
+
+on Rock.removed |rock| {
+    print(rock.hits)
+}
+
+on workspace.ChildAdded |child| {
+    let rock = child as? Rock ?? return
+    strike(rock)
+    worn()
+}
+
+server remote fn hit(player: Player, rock: Rock) {
+    strike(rock)
+}
+
+client fn count() -> int {
+    var n = 0
+    for _ in Rock {
+        n += 1
+    }
+    n
+}
+
+client {
+    let player = Players.LocalPlayer!
+    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    ScreenGui(Name: "Rocks", Parent: gui) {
+        TextLabel(Text: "{count()} rocks")
+    }
+    on Rock.added |rock| {
+        BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: rock) {
+            TextLabel(Text: "{rock.hits} left", Size: UDim2(1, 0, 1, 0))
+        }
+        hit(rock)
+    }
+}

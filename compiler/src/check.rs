@@ -106,7 +106,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     match decl {
         _ if words.is_empty() => true,
         DeclKind::Fn(_) => fn_mods(mods).is_some(),
-        DeclKind::Struct { .. } => words == ["saved"],
+        DeclKind::Struct { .. } => words == ["saved"] || words == ["tag"],
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"],
         _ => false,
     }
@@ -812,7 +812,12 @@ impl<'a> Checker<'a> {
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
-                    Some(Binding::Struct(s)) => return self.p.types.add(Ty::Struct(*s)),
+                    Some(Binding::Struct(s)) => {
+                        return match self.p.structs[*s as usize].tag {
+                            Some(_) => self.p.types.add(Ty::Tag(*s)),
+                            None => self.p.types.add(Ty::Struct(*s)),
+                        };
+                    }
                     Some(Binding::Enum(e)) => return self.p.types.add(Ty::OwnEnum(*e)),
                     _ => {}
                 }
@@ -878,14 +883,17 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } => {
-                    let saved = match mods.iter().map(|m| m.text.as_str()).collect::<Vec<_>>()[..] {
-                        [] => false,
-                        ["saved"] => true,
-                        _ => continue,
-                    };
-                    if !generics.is_empty() || !supers.is_empty() {
+                    let (saved, tagged) =
+                        match mods.iter().map(|m| m.text.as_str()).collect::<Vec<_>>()[..] {
+                            [] => (false, false),
+                            ["saved"] => (true, false),
+                            ["tag"] => (false, true),
+                            _ => continue,
+                        };
+                    if !generics.is_empty() || (!supers.is_empty() && !tagged) {
                         continue;
                     }
+                    let tag = tagged.then(|| self.tag_base(name, supers));
                     if self.top.contains_key(&name.text) {
                         self.error(name.span, format!("`{}` is already declared", name.text));
                         continue;
@@ -899,8 +907,12 @@ impl<'a> Checker<'a> {
                         fields: Vec::new(),
                         saved,
                         fresh: None,
+                        tag,
                         was: Vec::new(),
                     });
+                    if let Some(base) = tag {
+                        self.p.types.tag_bases.insert(sid, base);
+                    }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     structs.push((sid, members, name.span, m));
@@ -1016,6 +1028,9 @@ impl<'a> Checker<'a> {
                     );
                 }
             }
+            if let Some(base) = self.p.structs[sid as usize].tag {
+                self.tag_fields(base, &fields, members);
+            }
             if self.p.structs[sid as usize].saved {
                 let spans: Vec<Span> = members
                     .iter()
@@ -1035,7 +1050,7 @@ impl<'a> Checker<'a> {
         }
         let kept = self.p.kept();
         for (sid, at) in renamed {
-            if !kept[sid as usize] {
+            if !kept[sid as usize] && self.p.structs[sid as usize].tag.is_none() {
                 self.diags.push(
                     Diagnostic::new(
                         at,
@@ -1116,6 +1131,92 @@ impl<'a> Checker<'a> {
         let ty = self.p.types.add(Ty::Struct(sid));
         let fresh = self.p.add(TExprKind::NewStruct(sid, given), ty, span);
         self.p.structs[sid as usize].fresh = Some(fresh);
+    }
+
+    /// A `tag struct`'s base, after the `:`: the Roblox class it tags.
+    fn tag_base(&mut self, name: &tree::Name, supers: &[tree::TypeId]) -> u32 {
+        let instance = api().class("Instance").unwrap() as u32;
+        let [base] = supers else {
+            let msg = if supers.is_empty() {
+                format!("a tag struct names the class it tags: `tag struct {}: BasePart`", name.text)
+            } else {
+                "a tag struct tags one class".to_string()
+            };
+            self.error(name.span, msg);
+            return instance;
+        };
+        let t = self.ty(*base);
+        match self.p.types.get(t) {
+            Ty::Class(c) => *c,
+            Ty::Error => instance,
+            _ => {
+                let at = self.tree.ty(*base).span;
+                let msg = format!(
+                    "a tag struct tags a Roblox class, such as `BasePart`, and this is {}",
+                    self.name_of(t)
+                );
+                self.error(at, msg);
+                instance
+            }
+        }
+    }
+
+    /// A tag struct's fields are its Instance's attributes: each a value an
+    /// attribute holds, with a default for an Instance that lacks it, and
+    /// none named as one of the class's own members.
+    fn tag_fields(
+        &mut self,
+        base: u32,
+        fields: &[(String, TypeId, Option<TExprId>)],
+        members: &[tree::Member],
+    ) {
+        let api = api();
+        let spans: Vec<Span> = members
+            .iter()
+            .filter_map(|m| match m {
+                tree::Member::Field { name, .. } => Some(name.span),
+                _ => None,
+            })
+            .collect();
+        for ((name, ty, default), at) in fields.iter().zip(spans) {
+            if !self.attributable(*ty) {
+                let msg = format!(
+                    "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `{name}` is {}",
+                    self.name_of(*ty)
+                );
+                self.diags.push(
+                    Diagnostic::new(at, msg).help("a tag struct's fields are its Instance's attributes"),
+                );
+            }
+            if default.is_none() && !self.p.types.is_optional(*ty) {
+                let msg = format!(
+                    "`{name}` needs a default: an Instance tagged in Studio may not have it"
+                );
+                self.diags
+                    .push(Diagnostic::new(at, msg).help(format!("`{name}: int = 0`, or `{name}: int?`")));
+            }
+            if api.member(base as usize, name).is_some() {
+                let class = &api.classes[base as usize].name;
+                self.error(
+                    at,
+                    format!("{class} has its own `{name}`, so a field can't take the name"),
+                );
+            }
+        }
+    }
+
+    /// Whether an attribute can hold a value of this type.
+    fn attributable(&self, ty: TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
+            Ty::Data(d) => matches!(
+                api().datatypes[*d as usize].name.as_str(),
+                "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
+            ),
+            Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+            Ty::Optional(t) => self.attributable(*t),
+            _ => false,
+        }
     }
 
     /// The first type inside `ty` that a data store can't keep, with a line
@@ -1441,7 +1542,7 @@ impl<'a> Checker<'a> {
     fn sendable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
-            Ty::Data(_) | Ty::Enum(_) | Ty::Class(_) => true,
+            Ty::Data(_) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
             Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.sendable(*t),
             _ => false,
@@ -1719,6 +1820,9 @@ impl<'a> Checker<'a> {
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
             | TExprKind::FireAll(..)
+            | TExprKind::TagAdd(..)
+            | TExprKind::TagRemove(..)
+            | TExprKind::SetAttr(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Error => true,
@@ -1849,7 +1953,7 @@ impl<'a> Checker<'a> {
             } => {
                 if !generics.is_empty() {
                     self.planned(name.span, "a generic struct");
-                } else if !supers.is_empty() {
+                } else if !supers.is_empty() && !mods.iter().any(|m| m.text == "tag") {
                     self.planned(name.span, "a struct with a base, `struct X: BasePart`");
                 } else if self.scopes.len() > 1
                     && !matches!(self.top.get(&name.text), Some(Binding::Struct(_)))
@@ -1931,6 +2035,73 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `rock.hits = v` and `rock.hits -= 1`: the attribute is set. For a
+    /// change, an Instance that is not already in a name is held in one, so
+    /// it is worked out once.
+    #[allow(clippy::too_many_arguments)]
+    fn set_attr(
+        &mut self,
+        op: AssignOp,
+        o: TExprId,
+        sid: StructId,
+        i: u32,
+        value: ExprId,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let ty = self.p.structs[sid as usize].fields[i as usize].1;
+        let oty = self.p.expr(o).ty;
+        let ospan = self.p.expr(o).span;
+        if op == AssignOp::Set {
+            let v = self.expr_to(value, ty);
+            let e = self.p.add(TExprKind::SetAttr(o, sid, i, v), UNIT, span);
+            out.stmts.push(TStmt::Expr { expr: e, span });
+            return;
+        }
+        let local = match self.p.expr(o).kind {
+            TExprKind::Local(l) => l,
+            _ => {
+                let l = self.p.locals.len() as LocalId;
+                self.p.locals.push(Local {
+                    name: self.p.structs[sid as usize].name.to_lowercase(),
+                    ty: oty,
+                    mutable: false,
+                    span: ospan,
+                    side: Side::Both,
+                    made: Made::Read,
+                });
+                out.stmts.push(TStmt::Let {
+                    local: l,
+                    value: o,
+                    span,
+                });
+                l
+            }
+        };
+        let target = self.p.add(TExprKind::Local(local), oty, ospan);
+        let held = self.p.add(TExprKind::Local(local), oty, ospan);
+        let current = self.p.add(TExprKind::Attr(held, sid, i), ty, ospan);
+        let bop = match op {
+            AssignOp::Add => tree::BinOp::Add,
+            AssignOp::Sub => tree::BinOp::Sub,
+            AssignOp::Mul => tree::BinOp::Mul,
+            AssignOp::Div => tree::BinOp::Div,
+            AssignOp::FloorDiv => tree::BinOp::FloorDiv,
+            AssignOp::Mod => tree::BinOp::Mod,
+            AssignOp::Pow => tree::BinOp::Pow,
+            AssignOp::Set => unreachable!(),
+        };
+        let rhs = self.expr(value, Some(ty));
+        let v = self.arith(bop, current, rhs, span);
+        let got = self.p.expr(v).ty;
+        if !self.p.types.fits(got, ty) {
+            let (holds, gives) = (self.name_of(ty), self.name_of(got));
+            self.error(span, format!("this holds {holds}, and this change gives {gives}"));
+        }
+        let e = self.p.add(TExprKind::SetAttr(target, sid, i, v), UNIT, span);
+        out.stmts.push(TStmt::Expr { expr: e, span });
+    }
+
     fn assign(&mut self, op: AssignOp, target: ExprId, value: ExprId, span: Span, out: &mut Block) {
         let t = self.tree.expr(target);
         let tspan = t.span;
@@ -1957,7 +2128,21 @@ impl<'a> Checker<'a> {
             ExprKind::Field(obj, field) => {
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
-                match self.p.types.get(oty).clone() {
+                let mut found = self.p.types.get(oty).clone();
+                if let Ty::Tag(sid) = found {
+                    let def = &self.p.structs[sid as usize];
+                    if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == field.text) {
+                        self.set_attr(op, o, sid, i as u32, value, span, out);
+                        return;
+                    }
+                    let base = def.tag.unwrap();
+                    if api().member(base as usize, &field.text).is_none() {
+                        self.no_tag_member(sid, field);
+                        return;
+                    }
+                    found = Ty::Class(base);
+                }
+                match found {
                     Ty::Class(c) => match api().member(c as usize, &field.text) {
                         Some((_, Member::Prop { ty, readonly })) => {
                             if *readonly {
@@ -2506,7 +2691,7 @@ impl<'a> Checker<'a> {
     fn until(&mut self, u: &tree::Until) -> TExprId {
         let o = self.expr(u.owner, None);
         let ty = self.p.expr(o).ty;
-        if !matches!(self.p.types.get(ty), Ty::Class(_) | Ty::Error) {
+        if !matches!(self.p.types.get(ty), Ty::Class(_) | Ty::Tag(_) | Ty::Error) {
             let msg = format!(
                 "`until` needs an Instance, which ends it when destroyed, and this is {}",
                 self.name_of(ty)
@@ -2609,7 +2794,7 @@ impl<'a> Checker<'a> {
                 self.p.expr(*o).kind,
                 TExprKind::Service(_) | TExprKind::Global(_)
             ),
-            TExprKind::SavedLoaded(_) => true,
+            TExprKind::SavedLoaded(_) | TExprKind::TagSignal(..) => true,
             _ => false,
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
@@ -2641,7 +2826,17 @@ impl<'a> Checker<'a> {
     ) {
         let it = self.tree.expr(iter);
         let ExprKind::Binary(tree::BinOp::Range, from, to) = &it.kind else {
-            let list = self.expr(iter, None);
+            let list = match &it.kind {
+                ExprKind::Name(n)
+                    if let Some(Binding::Struct(sid)) = self.lookup(n)
+                        && self.p.structs[sid as usize].tag.is_some() =>
+                {
+                    let me = self.p.types.add(Ty::Tag(sid));
+                    let ty = self.p.types.add(Ty::List(me));
+                    self.p.add(TExprKind::Tagged(sid), ty, it.span)
+                }
+                _ => self.expr(iter, None),
+            };
             let lty = self.p.expr(list).ty;
             let item = match self.p.types.get(lty).clone() {
                 Ty::List(t) => t,
@@ -2870,7 +3065,22 @@ impl<'a> Checker<'a> {
                 let to = self.ty(*ty);
                 let vty = self.p.expr(v).ty;
                 let from = self.p.types.strip_optional(vty);
-                match (self.p.types.get(from).clone(), self.p.types.get(to).clone()) {
+                let from_class = match self.p.types.class_of(from) {
+                    Some(c) => Ty::Class(c),
+                    None => self.p.types.get(from).clone(),
+                };
+                match (from_class, self.p.types.get(to).clone()) {
+                    (Ty::Class(a), Ty::Tag(sid)) => {
+                        let b = self.p.types.tag_bases[&sid];
+                        let api = api();
+                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                            let msg =
+                                format!("{} is never {}", self.name_of(from), self.name_of(to));
+                            self.error(span, msg);
+                        }
+                        let ty = self.p.types.optional(to);
+                        self.p.add(TExprKind::AsTag(v, sid), ty, span)
+                    }
                     (Ty::Class(a), Ty::Class(b)) => {
                         let api = api();
                         if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
@@ -2944,6 +3154,13 @@ impl<'a> Checker<'a> {
                     .collect();
                 let ty = self.p.types.add(Ty::Fn(params, f_.ret));
                 return self.p.add(TExprKind::Fn(f), ty, span);
+            }
+            Some(Binding::Struct(s)) if self.p.structs[s as usize].tag.is_some() => {
+                self.error(
+                    span,
+                    format!("`{name}` is a tag struct: `for x in {name}` goes over every one, and `{name}.add(part)` tags one"),
+                );
+                return self.err_expr(span);
             }
             Some(Binding::Struct(_)) => {
                 self.error(
@@ -3180,11 +3397,116 @@ impl<'a> Checker<'a> {
         self.diags.push(d);
     }
 
+    /// `Rock.add(part, hits: 3)` and `Rock.remove(rock)`.
+    fn tag_call(&mut self, sid: StructId, method: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+        let def = &self.p.structs[sid as usize];
+        let n = def.name.clone();
+        let base = self.p.types.add(Ty::Class(def.tag.unwrap()));
+        let me = self.p.types.add(Ty::Tag(sid));
+        let first = match args.first() {
+            Some(a) if a.name.is_none() => Some(a.value),
+            _ => None,
+        };
+        match method.text.as_str() {
+            "add" => {
+                let Some(first) = first else {
+                    self.error(span, format!("`{n}.add` takes the Instance first: `{n}.add(part, field: value)`"));
+                    return self.err_expr(span);
+                };
+                let o = self.expr_to(first, base);
+                let mut values: Vec<(u32, TExprId)> = Vec::new();
+                for a in &args[1..] {
+                    let Some(name) = &a.name else {
+                        self.error(
+                            self.tree.expr(a.value).span,
+                            format!("after the Instance, `{n}.add` takes fields by name: `field: value`"),
+                        );
+                        continue;
+                    };
+                    let fields = &self.p.structs[sid as usize].fields;
+                    let Some(i) = fields.iter().position(|(f, _, _)| *f == name.text) else {
+                        let near = Self::nearest(&name.text, fields.iter().map(|(f, _, _)| f.as_str()));
+                        let mut d = Diagnostic::new(name.span, format!("`{n}` has no field `{}`", name.text));
+                        if let Some(near) = near {
+                            d = d.help(format!("did you mean `{near}`?"));
+                        }
+                        self.diags.push(d);
+                        continue;
+                    };
+                    if values.iter().any(|(j, _)| *j == i as u32) {
+                        self.error(name.span, format!("`{}` is given twice", name.text));
+                        continue;
+                    }
+                    let ty = fields[i].1;
+                    let v = self.expr_to(a.value, ty);
+                    values.push((i as u32, v));
+                }
+                self.p.add(TExprKind::TagAdd(sid, o, values), me, span)
+            }
+            "remove" => {
+                if args.len() != 1 || first.is_none() {
+                    self.error(span, format!("`{n}.remove` takes one value, the Instance"));
+                    return self.err_expr(span);
+                }
+                let o = self.expr_to(first.unwrap(), base);
+                self.p.add(TExprKind::TagRemove(sid, o), UNIT, span)
+            }
+            _ => {
+                self.error(
+                    method.span,
+                    format!("a tag struct has `{n}.add(part, ...)`, `{n}.remove(x)`, `{n}.added` and `{n}.removed`, and `for x in {n}` goes over every one"),
+                );
+                self.err_expr(span)
+            }
+        }
+    }
+
+    /// A name that is neither a tag struct's field nor its class's member.
+    fn no_tag_member(&mut self, sid: StructId, field: &tree::Name) {
+        let api = api();
+        let def = &self.p.structs[sid as usize];
+        let base = def.tag.unwrap() as usize;
+        let names: Vec<String> = def
+            .fields
+            .iter()
+            .map(|(n, _, _)| n.clone())
+            .chain(api.member_names(base).into_iter().map(str::to_string))
+            .collect();
+        let near = Self::nearest(&field.text, names.iter().map(String::as_str));
+        let mut d = Diagnostic::new(
+            field.span,
+            format!(
+                "`{}` has no field `{}`, and {} has no `{}`",
+                def.name, field.text, api.classes[base].name, field.text
+            ),
+        );
+        if let Some(near) = near {
+            d = d.help(format!("did you mean `{near}`?"));
+        }
+        self.diags.push(d);
+    }
+
     fn field(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> TExprId {
         let api = api();
         if let ExprKind::Name(n) = &self.tree.expr(obj).kind {
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, span),
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
+                    let added = match field.text.as_str() {
+                        "added" => true,
+                        "removed" => false,
+                        _ => {
+                            self.error(
+                                field.span,
+                                format!("a tag struct has `{n}.added`, `{n}.removed`, `{n}.add(part, ...)` and `{n}.remove(x)`, and `for x in {n}` goes over every one"),
+                            );
+                            return self.err_expr(span);
+                        }
+                    };
+                    let me = self.p.types.add(Ty::Tag(sid));
+                    let ty = self.p.types.add(Ty::Signal(vec![me]));
+                    return self.p.add(TExprKind::TagSignal(sid, added), ty, span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if field.text == "mine" {
                         let ty = self.p.types.add(Ty::Struct(sid));
@@ -3292,7 +3614,21 @@ impl<'a> Checker<'a> {
         }
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
-        match self.p.types.get(oty).clone() {
+        let mut found = self.p.types.get(oty).clone();
+        if let Ty::Tag(sid) = found {
+            let def = &self.p.structs[sid as usize];
+            if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == field.text) {
+                let ty = def.fields[i].1;
+                return self.p.add(TExprKind::Attr(o, sid, i as u32), ty, span);
+            }
+            let base = def.tag.unwrap();
+            if api.member(base as usize, &field.text).is_none() {
+                self.no_tag_member(sid, field);
+                return self.err_expr(span);
+            }
+            found = Ty::Class(base);
+        }
+        match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
                 Some((_, Member::Prop { ty, .. })) => {
                     let ty = self.p.types.from_api(ty);
@@ -3773,6 +4109,9 @@ impl<'a> Checker<'a> {
         {
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), span),
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
+                    return self.tag_call(sid, method, args, span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if method.text != "of" {
                         self.error(
@@ -4302,7 +4641,21 @@ impl<'a> Checker<'a> {
         let api = api();
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
-        match self.p.types.get(oty).clone() {
+        let mut found = self.p.types.get(oty).clone();
+        if let Ty::Tag(sid) = found {
+            let def = &self.p.structs[sid as usize];
+            if def.fields.iter().any(|(n, _, _)| *n == name.text) {
+                self.error(name.span, format!("`{}` is a field, not a method", name.text));
+                return self.err_expr(span);
+            }
+            let base = def.tag.unwrap();
+            if api.member(base as usize, &name.text).is_none() {
+                self.no_tag_member(sid, name);
+                return self.err_expr(span);
+            }
+            found = Ty::Class(base);
+        }
+        match found {
             Ty::Class(c) => match api.member(c as usize, &name.text) {
                 Some((_, Member::Method(sig))) => {
                     let path = format!("{}.{}", api.classes[c as usize].name, name.text);
@@ -5570,6 +5923,20 @@ impl<'a> Checker<'a> {
                             x.span,
                             format!("`{name}.all` is the server's call to every client; this runs on {here}"),
                         ));
+                    }
+                    TExprKind::SetAttr(_, sid, _, _)
+                    | TExprKind::TagAdd(sid, ..)
+                    | TExprKind::TagRemove(sid, _)
+                        if side == Side::Client =>
+                    {
+                        let name = &p.structs[*sid as usize].name;
+                        errors.push(
+                            Diagnostic::new(
+                                x.span,
+                                format!("a client's change to a `{name}`'s tag or fields stays on that client: the server and the other players never see it"),
+                            )
+                            .help("change it on the server, from a server remote"),
+                        );
                     }
                     TExprKind::SavedMine(sid) if side == Side::Server => {
                         let name = &p.structs[*sid as usize].name;

@@ -441,6 +441,19 @@ fn write_with(
     if results {
         w.lines(crate::runtime::RESULT);
     }
+    let tag_kinds = |e: &TExprId| {
+        matches!(
+            program.expr(*e).kind,
+            TExprKind::AsTag(..)
+                | TExprKind::Attr(..)
+                | TExprKind::SetAttr(..)
+                | TExprKind::TagAdd(..)
+                | TExprKind::TagRemove(..)
+                | TExprKind::TagSignal(..)
+                | TExprKind::Tagged(_)
+        )
+    };
+    let tags = !testing && used.iter().any(tag_kinds);
     // What this side's properties and blocks follow, and the saved structs a
     // client reads as `.mine`.
     let mut followed: HashSet<u32> = HashSet::new();
@@ -480,6 +493,9 @@ fn write_with(
     if keyed_rows || mine_sent {
         w.lines(crate::runtime::SAME);
     }
+    if tags && followed.is_empty() {
+        w.lines(crate::runtime::TAGS);
+    }
     if !followed.is_empty() {
         w.lines(crate::runtime::FOLLOW);
         if keyed_rows {
@@ -496,6 +512,11 @@ fn write_with(
                 ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
                 ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
                 ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
+                ShowKey::Attr(s, f) => {
+                    let def = &program.structs[*s as usize];
+                    format!("{}.{}", def.name, def.fields[*f as usize].0)
+                }
+                ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
             };
             if followed.contains(&i) {
                 w.line(&format!("rivet_set(), -- {what}"));
@@ -505,6 +526,45 @@ fn write_with(
         }
         w.indent -= 1;
         w.line("}");
+        // Attributes and tags change on either side, or in Studio: their
+        // signals run what follows them.
+        let watched = shown
+            .iter()
+            .any(|&i| matches!(program.shows[i as usize], ShowKey::Attr(..) | ShowKey::Tagged(_)));
+        if tags {
+            w.lines(crate::runtime::TAGS);
+        }
+        if watched {
+            w.lines(crate::runtime::TAG_WATCH);
+        }
+        for &i in &shown {
+            let (s, attr) = match &program.shows[i as usize] {
+                ShowKey::Attr(s, f) => (*s, Some(&program.structs[*s as usize].fields[*f as usize].0)),
+                ShowKey::Tagged(s) => (*s, None),
+                _ => continue,
+            };
+            let def = &program.structs[s as usize];
+            let class = &crate::roblox::api().classes[def.tag.unwrap() as usize].name;
+            let attr = attr.map_or("nil".to_string(), |a| format!("\"{a}\""));
+            w.line(&format!(
+                "rivet_watch_tag(\"{}\", \"{class}\", {attr}, rivet_shows[{}])",
+                def.name,
+                i + 1
+            ));
+        }
+    }
+    // A reader for each tag struct field this side reads.
+    let mut attrs: Vec<(StructId, u32)> = used
+        .iter()
+        .filter_map(|&e| match program.expr(e).kind {
+            TExprKind::Attr(_, s, i) => Some((s, i)),
+            _ => None,
+        })
+        .collect();
+    attrs.sort();
+    attrs.dedup();
+    for (s, i) in attrs {
+        w.attr_reader(s, i);
     }
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
@@ -869,7 +929,14 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::AsClass(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
-        | TExprKind::SavedLoaded(_) => true,
+        | TExprKind::SavedLoaded(_)
+        | TExprKind::AsTag(..)
+        | TExprKind::Attr(..)
+        | TExprKind::SetAttr(..)
+        | TExprKind::TagAdd(..)
+        | TExprKind::TagRemove(..)
+        | TExprKind::TagSignal(..)
+        | TExprKind::Tagged(_) => true,
         TExprKind::Global(path) | TExprKind::Static(path, _) => {
             !LUAU_LIBRARIES.contains(&path.split('.').next().unwrap())
         }
@@ -1225,6 +1292,37 @@ impl Writer<'_> {
         }
     }
 
+    /// `rivet_Rock_hits(rock)`: a tag struct's field, read from its
+    /// attribute, or under its `@was` name; the default when it is missing or
+    /// not of the field's type, as when it was set by hand in Studio.
+    fn attr_reader(&mut self, s: StructId, i: u32) {
+        let def = &self.p.structs[s as usize];
+        let (name, ty, default) = def.fields[i as usize].clone();
+        let was = def.was.get(i as usize).cloned().flatten();
+        let reader = format!("rivet_{}_{name}", def.name);
+        self.line(&format!("local function {reader}(i: Instance): any"));
+        self.indent += 1;
+        self.line(&format!("local v = i:GetAttribute(\"{name}\")"));
+        if let Some(old) = was {
+            self.line(&format!("if v == nil then v = i:GetAttribute(\"{old}\") end"));
+        }
+        let test = self.check(ty, "v");
+        self.line(&format!("if {test} then"));
+        self.indent += 1;
+        self.line("return v");
+        self.indent -= 1;
+        self.line("end");
+        match default {
+            Some(d) => {
+                let v = self.value(d);
+                self.line(&format!("return {}", v.text));
+            }
+            None => self.line("return nil"),
+        }
+        self.indent -= 1;
+        self.line("end");
+    }
+
     /// Each struct a saved field holds gets its shape first, empty, so
     /// shapes can name each other; then each is filled.
     fn shapes(&mut self, kept: &[bool]) {
@@ -1330,6 +1428,14 @@ impl Writer<'_> {
                 let name = &api.classes[*c as usize].name;
                 format!("typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\")")
             }
+            Ty::Tag(s) => {
+                let def = &self.p.structs[*s as usize];
+                let name = &api.classes[def.tag.unwrap() as usize].name;
+                format!(
+                    "typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\") and {v}:HasTag(\"{}\")",
+                    def.name
+                )
+            }
             Ty::OwnEnum(e) => {
                 let cases: Vec<String> = self.p.enums[*e as usize]
                     .cases
@@ -1341,6 +1447,13 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{v} == nil or {}", self.check(*t, v)),
             _ => "true".into(),
         }
+    }
+
+    /// A tag struct's tag, and the name of the class it tags.
+    fn tag_names(&self, s: StructId) -> (String, String) {
+        let def = &self.p.structs[s as usize];
+        let class = crate::roblox::api().classes[def.tag.unwrap() as usize].name.clone();
+        (def.name.clone(), class)
     }
 
     fn line(&mut self, text: &str) {
@@ -1380,6 +1493,9 @@ impl Writer<'_> {
                     | TExprKind::Retain(..)
                     | TExprKind::Remove(..)
                     | TExprKind::FireAll(..)
+                    | TExprKind::SetAttr(..)
+                    | TExprKind::TagAdd(..)
+                    | TExprKind::TagRemove(..)
             ) || self.p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
         });
         found
@@ -2749,7 +2865,10 @@ impl Writer<'_> {
             | TExprKind::Method(..)
             | TExprKind::Static(..)
             | TExprKind::Builtin(..)
-            | TExprKind::FireAll(..) => {
+            | TExprKind::FireAll(..)
+            | TExprKind::SetAttr(..)
+            | TExprKind::TagAdd(..)
+            | TExprKind::TagRemove(..) => {
                 let v = self.value(e);
                 self.line(&v.text);
             }
@@ -3757,6 +3876,56 @@ impl Writer<'_> {
                         prec: 0,
                     }
                 }
+            }
+            TExprKind::AsTag(v, s) => {
+                let v = self.value(*v);
+                let (tag, class) = self.tag_names(*s);
+                Val::atom(format!("rivet_as_tag({}, \"{tag}\", \"{class}\")", v.text))
+            }
+            TExprKind::Attr(o, s, i) => {
+                let o = self.value(*o);
+                let def = &self.p.structs[*s as usize];
+                let name = &def.fields[*i as usize].0;
+                Val::atom(format!("rivet_{}_{name}({})", def.name, o.text))
+            }
+            TExprKind::SetAttr(o, s, i, v) => {
+                let (s, i) = (*s, *i);
+                let mut vs = self.values(&[*o, *v]);
+                let value = vs.pop().unwrap().text;
+                let target = vs.pop().unwrap().at(P_ATOM);
+                let name = &self.p.structs[s as usize].fields[i as usize].0;
+                Val::atom(format!("{target}:SetAttribute(\"{name}\", {value})"))
+            }
+            TExprKind::TagAdd(s, o, values) => {
+                let s = *s;
+                let ids: Vec<TExprId> = std::iter::once(*o)
+                    .chain(values.iter().map(|(_, v)| *v))
+                    .collect();
+                let names: Vec<String> = values
+                    .iter()
+                    .map(|(i, _)| self.p.structs[s as usize].fields[*i as usize].0.clone())
+                    .collect();
+                let vs = self.values(&ids);
+                let (tag, _) = self.tag_names(s);
+                let mut args = vec![vs[0].text.clone(), format!("\"{tag}\"")];
+                for (n, v) in names.iter().zip(&vs[1..]) {
+                    args.push(format!("\"{n}\""));
+                    args.push(v.text.clone());
+                }
+                Val::atom(format!("rivet_tag({})", args.join(", ")))
+            }
+            TExprKind::TagRemove(s, o) => {
+                let o = self.value(*o);
+                let (tag, _) = self.tag_names(*s);
+                Val::atom(format!("{}:RemoveTag(\"{tag}\")", o.at(P_ATOM)))
+            }
+            TExprKind::TagSignal(s, added) => {
+                let (tag, class) = self.tag_names(*s);
+                Val::atom(format!("rivet_tag_signal(\"{tag}\", \"{class}\", {added})"))
+            }
+            TExprKind::Tagged(s) => {
+                let (tag, class) = self.tag_names(*s);
+                Val::atom(format!("rivet_tagged(\"{tag}\", \"{class}\")"))
             }
             TExprKind::AsClass(v, class) => {
                 let operand_optional = self.p.types.is_optional(self.p.expr(*v).ty);

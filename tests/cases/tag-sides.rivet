@@ -1,0 +1,17 @@
+tag struct Door: BasePart {
+    cost: int = 10
+}
+
+fn price(door: Door) -> int {
+    door.cost * 2
+}
+
+client fn paint(door: Door) {
+    door.cost = 4
+    Door.remove(door)
+}
+
+client {
+    let part = Part(Parent: workspace)
+    Door.add(part, cost: 3)
+}

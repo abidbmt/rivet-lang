@@ -128,6 +128,100 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end"#;
 
+/// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
+/// `Rock`, of the class, is a Rock, and its fields are its attributes.
+/// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
+/// tag sees them. `rivet_tag_signal` is `Rock.added` and `Rock.removed`: an
+/// `on Rock.added` runs for each Instance that has the tag already, each on
+/// its own thread, then for each that gets it, once until it loses it.
+/// `rivet_watch_tag` runs a followed set when a field changes on any Rock,
+/// or when the Rocks change.
+pub const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
+local function rivet_tag(i: Instance, tag: string, ...: any): any
+	for k = 1, select("#", ...), 2 do
+		local name, value = select(k, ...)
+		i:SetAttribute(name, value)
+	end
+	i:AddTag(tag)
+	return i
+end
+local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
+		return i
+	end
+	return nil
+end
+local function rivet_tagged(tag: string, class: string): { any }
+	local out = {}
+	for _, i in rivet_tags:GetTagged(tag) do
+		if i:IsA(class) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+local function rivet_tag_signal(tag: string, class: string, added: boolean)
+	return {
+		Connect = function(_, f)
+			if not added then
+				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+					if i:IsA(class) then
+						f(i)
+					end
+				end)
+			end
+			local seen = setmetatable({}, { __mode = "k" })
+			local function run(i)
+				if i:IsA(class) and not seen[i] then
+					seen[i] = true
+					f(i)
+				end
+			end
+			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				seen[i] = nil
+			end)
+			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			for _, i in rivet_tags:GetTagged(tag) do
+				task.spawn(run, i)
+			end
+			return {
+				Disconnect = function()
+					came:Disconnect()
+					gone:Disconnect()
+				end,
+			}
+		end,
+	}
+end"##;
+
+/// What follows a tag struct's field, or which Instances have the tag, runs
+/// again when the attribute changes on any of them, or when the tag comes or
+/// goes.
+pub const TAG_WATCH: &str = r#"local function rivet_watch_tag(tag: string, class: string, attribute: string?, set: any)
+	local seen = setmetatable({}, { __mode = "k" })
+	local function watch(i: Instance)
+		if not i:IsA(class) then
+			return
+		end
+		if attribute == nil then
+			rivet_show(set)
+		elseif not seen[i] then
+			seen[i] = true
+			i:GetAttributeChangedSignal(attribute):Connect(function()
+				rivet_show(set)
+			end)
+		end
+	end
+	rivet_tags:GetInstanceAddedSignal(tag):Connect(watch)
+	if attribute == nil then
+		rivet_tags:GetInstanceRemovedSignal(tag):Connect(watch)
+	else
+		for _, i in rivet_tags:GetTagged(tag) do
+			watch(i)
+		end
+	end
+end"#;
+
 /// `@limit(per_second: n)` on a server remote: each player has a bucket of n
 /// calls, at least one, that fills at n a second; a call when it is empty is
 /// dropped. A player's bucket goes when they leave.
