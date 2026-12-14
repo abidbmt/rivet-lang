@@ -9,6 +9,8 @@ whole-errors.rivet:2:13: error: an int `%` by 0 has no answer
 whole-errors.rivet:3:14: error: expected int, and this is number
   3 | let c: int = math.max(1, 2.5)
     |              ^^^^^^^^^^^^^^^^
+   help: a number may have a fraction: make it whole with `math.round(math.max(1, 2.5))`, `math.floor` or `math.ceil`
 whole-errors.rivet:4:14: error: expected int, and this is number
   4 | let d: int = 7 / 2
     |              ^^^^^
+   help: `/` always gives a number; `//` divides ints into an int: `7 // 2`

@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 688 218 697 63 698 64 699 65 700 64 701 66 702 64 703 67 704 64 705 68 706 64 707 63 708 72 709 73 710 74 711 73 712 75 713 73 714 76 715 73 716 77 717 73 718 72 719 82 720 83 721 84 722 83 723 85 724 83 725 86 726 83 727 82 728 123 729 124 730 123 731 226 732 227 733 229 734 230 736 231 737 232 738 233 739 234 740 235 745 229 746 264 747 265 748 266 749 267 750 272 751 273 752 274 753 273 754 275 755 273 756 276 757 273 758 277 759 273 760 272 761 497 762 498 763 499 764 500 765 499 766 501 771 502 772 501 773 504 774 501 775 506 776 501 777 499 778 498 779 510 780 511 781 512 785 513 786 514 787 515 788 516 792 517 793 518 794 519 795 520 796 521 802 523 803 524 805 526 806 524 807 529 809 530 810 531 814 532 818 534 820 535 824 536 825 537 826 538 827 539 828 540 829 541 830 542 831 543 832 534 834 545 836 546 837 547 838 548 839 549 840 550 841 551 842 552 843 553 844 545 846 557 852 558 857 559 858 560 859 561 860 562 861 563 862 564 863 565 864 566 865 567 866 568 867 569 873 559 874 571 875 572 876 573 877 574 878 575 882 576 883 577 884 578 885 579 886 580 892 571 893 582 894 583 895 584 897 586 902 587 903 588 904 589 905 590 907 586 909 557 910 594 911 595 915 596 919 597 920 598 921 599 922 600 923 601 924 602 925 603 926 604 932 594 934 532 938 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 706 218 715 63 716 64 717 65 718 64 719 66 720 64 721 67 722 64 723 68 724 64 725 63 726 72 727 73 728 74 729 73 730 75 731 73 732 76 733 73 734 77 735 73 736 72 737 82 738 83 739 84 740 83 741 85 742 83 743 86 744 83 745 82 746 123 747 124 748 123 749 226 750 227 751 229 752 230 754 231 755 232 756 233 757 234 758 235 763 229 764 264 765 265 766 266 767 267 768 272 769 273 770 274 771 273 772 275 773 273 774 276 775 273 776 277 777 273 778 272 779 497 780 498 781 499 782 500 783 499 784 501 789 502 790 501 791 504 792 501 793 506 794 501 795 499 796 498 797 510 798 511 799 512 803 513 804 514 805 515 806 516 810 517 811 518 812 519 813 520 814 521 820 523 821 524 823 526 824 524 825 529 827 530 828 531 832 532 836 534 838 535 842 536 843 537 844 538 845 539 846 540 847 541 848 542 849 543 850 534 852 545 854 546 855 547 856 548 857 549 858 550 859 551 860 552 861 553 862 545 864 557 870 558 875 559 876 560 877 561 878 562 879 563 880 564 881 565 882 566 883 567 884 568 885 569 891 559 892 571 893 572 894 573 895 574 896 575 900 576 901 577 902 578 903 579 904 580 910 571 911 582 912 583 913 584 915 586 920 587 921 588 922 589 923 590 925 586 927 557 928 594 929 595 933 596 937 597 938 598 939 599 940 600 941 601 942 602 943 603 944 604 950 594 952 532 956 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -88,6 +88,17 @@ do
 		end
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
@@ -111,7 +122,10 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -133,6 +147,10 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 				error(text, 0)
 			end

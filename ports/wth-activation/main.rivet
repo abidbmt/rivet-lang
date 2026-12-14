@@ -1,0 +1,5 @@
+use button.{start_buttons}
+
+client {
+    start_buttons()
+}

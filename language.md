@@ -379,7 +379,7 @@ let lost: Outcome[string] = .Failed("busy")
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -396,6 +396,10 @@ var best: Part? = nil
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
     age + 1
+}
+for name in ["Ana", "Bo"] {
+    let age = ages[name] ?? continue
+    print(age)
 }
 if let age = ages["Ana"] {
     print(age)
@@ -499,7 +503,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
 
 ```rivet
 on coin.Touched |hit| {
@@ -516,6 +520,9 @@ on Players.PlayerAdded |player| {
 }
 on coin.GetPropertyChangedSignal("Position") {
     print(coin.Position.Y)
+}
+on coin.GetAttributeChangedSignal("Value") {
+    print(coin.GetAttribute("Value") as? int ?? 0)
 }
 let hits = BindableEvent(Name: "Hits", Parent: workspace)
 on hits.Event |who, at| {
@@ -577,6 +584,8 @@ digging.rivet:7: the body is gone
     Ava (9941): sell(Workspace.Quarry.Cart), 2.2 s before
     Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
 ```
+
+On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; all of it is the warning just before. `rivet errors` shows them as one, with the last stop's calls.
 
 A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name:
 
@@ -799,7 +808,7 @@ let (saved, _) = await store.GetAsync("player-1")
 let now: int = saved ?? 0
 ```
 
-`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again, an Instance of a class, or one of Roblox's data types such as `Vector3`. A save written by an older game, an attribute, or what a Luau module sends, is read so.
+`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, an item of one of Roblox's enums, a list `[any]` or a table `[string: any]`, whose values are `any` again, an Instance of a class, or one of Roblox's data types such as `Vector3`. A save written by an older game, an attribute, or what a Luau module sends, is read so.
 
 ```rivet
 let (old, _) = await store.GetAsync("player-2")
@@ -809,6 +818,7 @@ if let coins = old as? int {
     print("a new save: {fields["coins"] as? int ?? 0}")
 }
 let speed = workspace.GetAttribute("Speed") as? number ?? 16
+let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
 let spot = workspace.GetAttribute("Spot") as? Vector3
 ```
 

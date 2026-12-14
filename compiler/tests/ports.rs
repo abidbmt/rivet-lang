@@ -11,7 +11,10 @@
 //!   Luau's -O2 and natively. With `stand-in.luau` beside it, the port's Luau
 //!   is made the function `program`, on the lines it has alone so the line
 //!   map holds, and the stand-in, which gives it what it uses of Roblox, runs
-//!   it.
+//!   it. A port with a client's part, as of a client's module, runs that part.
+//! - `port.out`, where the port can't do what its original does, such as a bug
+//!   Rivet refuses to compile: what the port prints instead, which must differ
+//!   from `expected.out`. The port's README names each line and why.
 //!
 //! - In either, a line `--#include path` is that file of the port's folder,
 //!   so a harness and an original are written once and kept unchanged; in
@@ -112,13 +115,22 @@ fn every_port_prints_what_its_original_prints() {
         let name = dir.file_name().unwrap().to_string_lossy().into_owned();
         let expected = std::fs::read_to_string(dir.join("expected.out"))
             .unwrap_or_else(|_| panic!("ports/{name} has no expected.out"));
-        let check = |failures: &mut Vec<String>, what: String, printed: String| {
-            if printed != expected {
-                failures.push(format!(
-                    "ports/{name}: {what} prints differently from expected.out\n--- printed\n{printed}---"
-                ));
-            }
+        let port_out = std::fs::read_to_string(dir.join("port.out")).ok();
+        if port_out.as_ref() == Some(&expected) {
+            failures.push(format!("ports/{name}: port.out is expected.out; remove it"));
+        }
+        let (port_expected, port_file) = match &port_out {
+            Some(out) => (out.clone(), "port.out"),
+            None => (expected.clone(), "expected.out"),
         };
+        let check =
+            |failures: &mut Vec<String>, what: String, printed: String, want: &str, file: &str| {
+                if printed != want {
+                    failures.push(format!(
+                    "ports/{name}: {what} prints differently from {file}\n--- printed\n{printed}---"
+                ));
+                }
+            };
         if let Ok(drive) = std::fs::read_to_string(dir.join("drive.luau")) {
             // A drive that includes files runs as one, written out; one that
             // requires its original runs where it is.
@@ -135,6 +147,8 @@ fn every_port_prints_what_its_original_prints() {
                     &mut failures,
                     format!("the original, at {}", flags.join(" ")),
                     printed,
+                    &expected,
+                    "expected.out",
                 );
             }
         }
@@ -154,7 +168,7 @@ fn every_port_prints_what_its_original_prints() {
                     continue;
                 }
             };
-            let luau = sides.server;
+            let luau = sides.client.unwrap_or(sides.server);
             let text = match &stand_in {
                 Some(around) => {
                     let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
@@ -180,6 +194,8 @@ fn every_port_prints_what_its_original_prints() {
                         flags.join(" ")
                     ),
                     printed,
+                    &port_expected,
+                    port_file,
                 );
             }
         }
