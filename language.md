@@ -359,7 +359,7 @@ A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
 
 ```rivet
 fn match_of(seconds: int) {
@@ -385,6 +385,8 @@ spawn {
 ### Server and client
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
+
+Every place Rivet builds runs under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back. No game code checks movement.
 
 A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs.
 
@@ -441,7 +443,7 @@ fn pay(player: Player, amount: int) {
 
 ### Tags and attributes
 
-A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
+A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name. Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters: a tag struct with more fields, or a longer name or default, is an error, and a longer string set while the game runs stays on the server.
 
 ```rivet
 tag struct Spinner: BasePart {

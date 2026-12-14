@@ -52,3 +52,12 @@ tag-errors.rivet:33:8: error: this event never ends, and these lines can run mor
   33 |     on Door.added |d| {
      |        ^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
+tag-errors.rivet:39:5: error: Roblox copies an attribute to clients only when its name has at most 50 characters, and `the_words_written_on_this_sign_for_everyone_to_read_here` has 56
+  39 |     the_words_written_on_this_sign_for_everyone_to_read_here: string = ""
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tag-errors.rivet:40:21: error: Roblox copies a string attribute to clients only when it has at most 50 characters, and this has 55
+  40 |     words: string = "A sign that says far too much for an attribute to carry"
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tag-errors.rivet:108:5: error: Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field
+  108 |     f65: int = 0
+      |     ^^^

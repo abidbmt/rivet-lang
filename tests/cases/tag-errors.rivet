@@ -34,3 +34,76 @@ fn lost(label: TextLabel) {
         print(d.cost)
     }
 }
+
+tag struct Sign: BasePart {
+    the_words_written_on_this_sign_for_everyone_to_read_here: string = ""
+    words: string = "A sign that says far too much for an attribute to carry"
+}
+
+tag struct Crowded: BasePart {
+    f1: int = 0
+    f2: int = 0
+    f3: int = 0
+    f4: int = 0
+    f5: int = 0
+    f6: int = 0
+    f7: int = 0
+    f8: int = 0
+    f9: int = 0
+    f10: int = 0
+    f11: int = 0
+    f12: int = 0
+    f13: int = 0
+    f14: int = 0
+    f15: int = 0
+    f16: int = 0
+    f17: int = 0
+    f18: int = 0
+    f19: int = 0
+    f20: int = 0
+    f21: int = 0
+    f22: int = 0
+    f23: int = 0
+    f24: int = 0
+    f25: int = 0
+    f26: int = 0
+    f27: int = 0
+    f28: int = 0
+    f29: int = 0
+    f30: int = 0
+    f31: int = 0
+    f32: int = 0
+    f33: int = 0
+    f34: int = 0
+    f35: int = 0
+    f36: int = 0
+    f37: int = 0
+    f38: int = 0
+    f39: int = 0
+    f40: int = 0
+    f41: int = 0
+    f42: int = 0
+    f43: int = 0
+    f44: int = 0
+    f45: int = 0
+    f46: int = 0
+    f47: int = 0
+    f48: int = 0
+    f49: int = 0
+    f50: int = 0
+    f51: int = 0
+    f52: int = 0
+    f53: int = 0
+    f54: int = 0
+    f55: int = 0
+    f56: int = 0
+    f57: int = 0
+    f58: int = 0
+    f59: int = 0
+    f60: int = 0
+    f61: int = 0
+    f62: int = 0
+    f63: int = 0
+    f64: int = 0
+    f65: int = 0
+}

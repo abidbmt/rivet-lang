@@ -20,7 +20,9 @@ Needs:
   environment adds the key to requests itself, as a network secret for
   apis.roblox.com, the variable can be left unset.
 - The test place's ids, in tools/roblox-test-place.json, or in
-  $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID.
+  $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID. $RIVET_PLACE_VERSION runs the task
+  on that saved version of the place instead of the latest
+  (tests/roblox/run.py --server-authority sets it).
 
 API reference, read 2026-12-13:
 https://create.roblox.com/docs/cloud/reference/features/luau-execution
@@ -90,6 +92,13 @@ def place_ids():
     return int(universe), int(place)
 
 
+def version_path():
+    """The saved version a task runs on, when $RIVET_PLACE_VERSION names one;
+    otherwise the latest."""
+    version = os.environ.get("RIVET_PLACE_VERSION", "").strip()
+    return f"/versions/{int(version)}" if version else ""
+
+
 def translate(text, line_map):
     """Turns `ServerScriptService.Rivet.main:<luau line>`, and the stack's
     `Script 'ServerScriptService.Rivet.main', Line <luau line>`, into
@@ -148,7 +157,7 @@ def main():
 
     task = request(
         "POST",
-        f"{API}/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks",
+        f"{API}/cloud/v2/universes/{universe}/places/{place}{version_path()}/luau-execution-session-tasks",
         json.dumps({"script": script, "timeout": "120s"}).encode("utf-8"),
         "application/json",
     )

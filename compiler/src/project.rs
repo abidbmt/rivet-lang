@@ -368,6 +368,26 @@ pub fn baseplate() -> Dom {
     dom
 }
 
+/// Every place Rivet builds runs under Roblox's Server Authority: the server
+/// runs the characters and their physics, and a client only predicts its own
+/// moves, so a client that moves faster or further than the server lets it is
+/// put back. `AuthorityMode = Server` needs the five settings after it, which
+/// Studio turns on with it; a place file has to say each (create.roblox.com/
+/// docs/projects/server-authority, "Setup", read 2026-12-14). The names are
+/// the ones a place file holds: `SignalBehavior` is saved as
+/// `SignalBehavior2` (the owner's test place, version 17).
+pub fn server_authority(dom: &mut Dom) {
+    const ENABLED: u32 = 2; // Enum.RolloutState.Enabled
+    let workspace = dom.service("Workspace");
+    let w = &mut dom.instances[workspace];
+    w.set("AuthorityMode", Value::Enum(0)); // Enum.AuthorityMode.Server
+    w.set("NextGenerationReplication", Value::Enum(ENABLED));
+    w.set("PlayerScriptsUseInputActionSystem", Value::Enum(ENABLED));
+    w.set("SignalBehavior2", Value::Enum(2)); // Enum.SignalBehavior.Deferred
+    w.set("StreamingEnabled", Value::Bool(true));
+    w.set("UseFixedSimulation", Value::Enum(ENABLED));
+}
+
 /// Puts Rivet's folders into a place: any `Rivet` folder already in
 /// `ServerScriptService` or `StarterPlayer.StarterPlayerScripts` goes first,
 /// so a place saved from an earlier build works too; everything else in the
@@ -448,7 +468,8 @@ pub fn inline_sources(
 
 /// Builds a project, then its place file and the model of its scripts. With a
 /// template, the place is the template with Rivet's folders put in, so every
-/// setting saved in it stays; without one, a plain baseplate. The template may
+/// setting saved in it stays but Server Authority, which is always on
+/// (`server_authority`); without one, a plain baseplate. The template may
 /// be a place file or a Roblox Archive; with an archive, or with `archive`
 /// asked for, the place is written as `build/place.rbx`, an archive holding
 /// everything the template's archive held, and the place inside it holds
@@ -486,6 +507,7 @@ pub fn place(
         None => baseplate(),
     };
     put_folders(&mut place, &built.layout);
+    server_authority(&mut place);
     let place = place.write()?;
     let model = model.write()?;
     let write = |path: &Path, bytes: &[u8]| {

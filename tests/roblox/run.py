@@ -11,6 +11,15 @@
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py quarry --server-authority
+
+With --server-authority the check runs under Roblox's Server Authority, as
+every place Rivet builds does: it downloads the test place, saves it with
+`rivet place` (AuthorityMode = Server and the five settings it needs) as a
+new version, not published, runs each part on that version, then saves the
+downloaded place back on top. The test place ends as it began, with two more
+entries in its version history. The owner chose this on 2026-12-14 for one
+run; ask again before another. Without it nothing is saved.
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -39,9 +48,12 @@ CHECKS = {
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
 }
 
-name = sys.argv[1] if len(sys.argv) > 1 else ""
+args = sys.argv[1:]
+authority = "--server-authority" in args
+args = [a for a in args if a != "--server-authority"]
+name = args[0] if len(args) == 1 else ""
 if name not in CHECKS:
-    sys.exit(f"usage: run.py {'|'.join(CHECKS)}")
+    sys.exit(f"usage: run.py {'|'.join(CHECKS)} [--server-authority]")
 program, saved, parts = CHECKS[name]
 luau = subprocess.run(
     ["cargo", "run", "-q", "--", "luau", os.path.join(ROOT, program)],
@@ -61,18 +73,49 @@ start = f"rivet_saved_start({{{saved}}})"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
 prelude = open(os.path.join(HERE, "servers.luau")).read()
-failed = False
-for part in parts:
-    path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
-    text = harness.replace("{{SERVERS}}", prelude).replace("{{PART}}", part)
-    text = text.replace("{{CLIENT}}", client)
-    with open(path, "w") as f:
-        f.write(text.replace("{{PROGRAM}}", luau))
-    out = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools/roblox-run.py"), path],
-        capture_output=True, text=True,
+# Each part says which authority mode and signal behaviour it ran under.
+prelude = (
+    "do\n\tlocal b, heard = Instance.new(\"BindableEvent\"), false\n"
+    "\tb.Event:Connect(function() heard = true end)\n\tb:Fire()\n"
+    "\tprint(`AuthorityMode {workspace.AuthorityMode.Name}, signals {if heard then \"Immediate\" else \"Deferred\"}`)\n"
+    "end\n"
+) + prelude
+restore = None
+if authority:
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    archive_run = __import__("roblox-archive-run")
+    universe, place = archive_run.roblox_run.place_ids()
+    before = archive_run.download(place)
+    if before.startswith(b"PK\x03\x04"):
+        sys.exit("the test place came as an archive; --server-authority reads only place files")
+    template = os.path.join("/tmp", "rivet-authority-template.rbxl")
+    with open(template, "wb") as f:
+        f.write(before)
+    subprocess.run(
+        ["cargo", "run", "-q", "--", "place", os.path.join(ROOT, "examples/hello"), "--template", template],
+        cwd=os.path.join(ROOT, "compiler"), check=True,
     )
-    print(out.stdout + out.stderr)
-    if out.returncode != 0 or "all passed" not in out.stdout:
-        failed = True
+    with open(os.path.join(ROOT, "examples/hello/build/place.rbxl"), "rb") as f:
+        version = archive_run.save(universe, place, f.read())
+    print(f"saved the test place with Server Authority as version {version}")
+    os.environ["RIVET_PLACE_VERSION"] = str(version)
+    restore = lambda: print(f"saved the place as it was back as version {archive_run.save(universe, place, before)}")
+failed = False
+try:
+    for part in parts:
+        path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
+        text = harness.replace("{{SERVERS}}", prelude).replace("{{PART}}", part)
+        text = text.replace("{{CLIENT}}", client)
+        with open(path, "w") as f:
+            f.write(text.replace("{{PROGRAM}}", luau))
+        out = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "tools/roblox-run.py"), path],
+            capture_output=True, text=True,
+        )
+        print(out.stdout + out.stderr)
+        if out.returncode != 0 or "all passed" not in out.stdout:
+            failed = True
+finally:
+    if restore:
+        restore()
 sys.exit(1 if failed else 0)

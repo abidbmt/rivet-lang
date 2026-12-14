@@ -1181,7 +1181,34 @@ impl<'a> Checker<'a> {
                 _ => None,
             })
             .collect();
-        for ((name, ty, default), at) in fields.iter().zip(spans) {
+        for (n, ((name, ty, default), at)) in fields.iter().zip(spans).enumerate() {
+            // What Next Generation Replication, which Server Authority
+            // needs, copies to clients: 64 attributes of an Instance, names
+            // and strings of at most 50 characters (create.roblox.com/docs/
+            // projects/server-authority, "Attribute limits", 2026-12-14).
+            if n == 64 {
+                self.error(
+                    at,
+                    "Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field".to_string(),
+                );
+            }
+            let length = name.chars().count();
+            if length > 50 {
+                self.error(
+                    at,
+                    format!("Roblox copies an attribute to clients only when its name has at most 50 characters, and `{name}` has {length}"),
+                );
+            }
+            if let Some(d) = default
+                && let TExprKind::String(s) = &self.p.expr(*d).kind
+                && s.chars().count() > 50
+            {
+                let (length, span) = (s.chars().count(), self.p.expr(*d).span);
+                self.error(
+                    span,
+                    format!("Roblox copies a string attribute to clients only when it has at most 50 characters, and this has {length}"),
+                );
+            }
             if !self.attributable(*ty) {
                 let msg = format!(
                     "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `{name}` is {}",
