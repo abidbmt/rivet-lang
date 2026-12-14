@@ -10,10 +10,6 @@ remote-errors.rivet:7:52: error: a remote sends an int, number, string, bool, Ro
   7 | server remote fn sends(player: Player, kind: Kind, many: [int]) {
     |                                                    ^^^^
    help: other values over remotes are planned
-remote-errors.rivet:10:43: error: a remote that gives back a value is planned, not built yet
-  10 | server remote fn gives(player: Player) -> int {
-     |                                           ^^^
-    help: language.md lists what is built and what is planned
 remote-errors.rivet:17:5: error: no name `tell` here
   17 |     tell(1)
      |     ^^^^

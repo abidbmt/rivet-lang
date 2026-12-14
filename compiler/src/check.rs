@@ -2267,7 +2267,32 @@ impl<'a> Checker<'a> {
     ) {
         if ret != UNIT {
             let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
-            self.planned(at, "a remote that gives back a value");
+            if remote == Remote::Client {
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "a client remote gives back nothing: the server would wait on a client, which could keep it waiting forever",
+                    )
+                    .help("the client answers with a `server remote fn` of its own"),
+                );
+            } else if !self.sendable_to_client(ret, &mut Vec::new()) {
+                let msg = format!(
+                    "a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; this is {}",
+                    self.name_of(ret)
+                );
+                let mut d = Diagnostic::new(at, msg);
+                if let Ty::OwnEnum(e, _) = self.p.types.get(self.p.types.strip_optional(ret)) {
+                    let holes = self.p.enums[*e as usize].cases.iter().any(|c| {
+                        c.fields
+                            .iter()
+                            .any(|f| matches!(self.p.types.get(f.1), Ty::Optional(_)))
+                    });
+                    if holes {
+                        d = d.help("a case's values go as a list, which a `nil` among them would cut short");
+                    }
+                }
+                self.diags.push(d);
+            }
         }
         let mut given = params;
         if remote == Remote::Server {
@@ -2339,9 +2364,28 @@ impl<'a> Checker<'a> {
 
     /// Whether the server can send a value of this type to a client, which
     /// takes it as the server's: Roblox copies lists and string-keyed tables.
-    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<StructId>) -> bool {
+    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
         match self.p.types.get(ty) {
             Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(*t, seen),
+            // A case with values is a list, its name first: Roblox copies
+            // one whole while none of its values is `nil`.
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
+                if seen.contains(&ty) {
+                    return false;
+                }
+                seen.push(ty);
+                let values: Vec<TypeId> = self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .flat_map(|c| c.fields.iter().map(|f| f.1))
+                    .collect();
+                let ok = values.iter().all(|&t| {
+                    !matches!(self.p.types.get(t), Ty::Optional(_))
+                        && self.sendable_to_client(t, seen)
+                });
+                seen.pop();
+                ok
+            }
             Ty::Map(k, v) => {
                 let key = match self.p.types.get(*k) {
                     Ty::String => true,
@@ -2351,10 +2395,10 @@ impl<'a> Checker<'a> {
                 key && self.sendable_to_client(*v, seen)
             }
             Ty::Struct(s, _) => {
-                if seen.contains(s) {
+                if seen.contains(&ty) {
                     return false;
                 }
-                seen.push(*s);
+                seen.push(ty);
                 let fields: Vec<TypeId> = self.p.structs[*s as usize]
                     .fields
                     .iter()
@@ -2650,7 +2694,10 @@ impl<'a> Checker<'a> {
         if matches!(self.p.types.get(x.ty), Ty::Result(..))
             && matches!(
                 x.kind,
-                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+                TExprKind::Call(..)
+                    | TExprKind::Method(..)
+                    | TExprKind::Static(..)
+                    | TExprKind::Catch(_)
             )
         {
             let span = x.span;
@@ -2685,6 +2732,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_), _)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
             | TExprKind::Error => true,
             TExprKind::Coalesce(_, b) | TExprKind::OrElse(_, b) => self.p.expr(*b).ty == NEVER,
             _ => x.ty == ERROR,
@@ -4401,6 +4449,7 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Not(a), BOOL, span)
             }
             ExprKind::Prefix(PrefixOp::Try, a) => self.try_(*a, span),
+            ExprKind::Prefix(PrefixOp::Catch, a) => self.catch_(*a, span),
             ExprKind::OptField(obj, field) => self.opt_field(*obj, field, None, span),
             ExprKind::Unwrap(a) => {
                 let h = hint.map(|t| self.p.types.optional(t));
@@ -6514,10 +6563,11 @@ impl<'a> Checker<'a> {
                 );
                 return self.err_expr(span);
             }
+            let ret = func.ret;
             let values = self.args_to(&params, args, span);
             return self
                 .p
-                .add(TExprKind::Play(Play::Call(f), values), UNIT, span);
+                .add(TExprKind::Play(Play::Call(f), values), ret, span);
         }
         let mut params: Vec<TypeId> = func
             .params
@@ -6539,11 +6589,17 @@ impl<'a> Checker<'a> {
             }
             _ => {}
         }
-        let fty = self.p.types.add(Ty::Fn(params.clone(), UNIT));
+        // A server remote that gives back a value is waited on by its client.
+        let ret = if func.remote == Remote::Server {
+            func.ret
+        } else {
+            UNIT
+        };
+        let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
         let values = self.args_to(&params, args, span);
-        self.p.add(TExprKind::Call(fe, values), UNIT, span)
+        self.p.add(TExprKind::Call(fe, values), ret, span)
     }
 
     /// `join("Ana")`, `join("Ana", at: spot)` and `leave(ana)` in a test:
@@ -6648,7 +6704,7 @@ impl<'a> Checker<'a> {
         let arg = self.expr(args[0].value, None);
         let ty = self.p.expr(arg).ty;
         let ok = match b {
-            Builtin::Print => matches!(
+            Builtin::Print | Builtin::Warn => matches!(
                 self.p.types.get(ty),
                 Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
             ),
@@ -6658,7 +6714,7 @@ impl<'a> Checker<'a> {
         };
         if !ok {
             let wants = match b {
-                Builtin::Print => "a number, a string or a bool",
+                Builtin::Print | Builtin::Warn => "a number, a string or a bool",
                 Builtin::Error => "a string",
                 Builtin::Expect => "a bool, what the test expects to be true",
                 Builtin::ExpectCmp(_) => unreachable!(),
@@ -7933,6 +7989,39 @@ impl<'a> Checker<'a> {
             }
         }
         self.p.add(kind, ty, span)
+    }
+
+    /// `catch call`: a Roblox call's value as `Ok`, or what Roblox stopped
+    /// it with as `Err`, a string, where the call is made.
+    fn catch_(&mut self, a: ExprId, span: Span) -> TExprId {
+        let v = self.expr(a, None);
+        let vty = self.p.expr(v).ty;
+        if vty == ERROR {
+            return v;
+        }
+        let mut call = v;
+        while let TExprKind::Await(inner) = self.p.expr(call).kind {
+            call = inner;
+        }
+        if !matches!(
+            self.p.expr(call).kind,
+            TExprKind::Method(..) | TExprKind::Static(..)
+        ) {
+            let msg = format!(
+                "`catch` goes before a Roblox call that can fail, and this is {}",
+                self.name_of(vty)
+            );
+            let mut d = Diagnostic::new(span, msg);
+            if matches!(self.p.types.get(vty), Ty::Result(..)) {
+                d = d.help(
+                    "a Result already holds its error: `match` it, or give a value with `??`",
+                );
+            }
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.add(Ty::Result(vty, STRING));
+        self.p.add(TExprKind::Catch(v), ty, span)
     }
 
     /// `value?.field` and `value?.method(...)`: nil when the value is nil,

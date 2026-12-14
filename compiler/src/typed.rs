@@ -64,6 +64,8 @@ impl BinOp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
     Print,
+    /// `warn(text)`: printed as a warning, in yellow in Studio's output.
+    Warn,
     Error,
     /// `expect(ok)` in a `test`: the test fails here when `ok` is false.
     Expect,
@@ -73,11 +75,17 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 3] = [Builtin::Print, Builtin::Error, Builtin::Expect];
+    pub const ALL: [Builtin; 4] = [
+        Builtin::Print,
+        Builtin::Warn,
+        Builtin::Error,
+        Builtin::Expect,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Print => "print",
+            Builtin::Warn => "warn",
             Builtin::Error => "error",
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
         }
@@ -474,6 +482,9 @@ pub enum TExprKind {
     /// `try` before a Roblox call: the call's value, or, when Roblox stops
     /// it with an error, the function gives back `Err(message)`.
     TryCall(TExprId),
+    /// `catch` before a Roblox call: `Ok` with the call's value, or `Err`
+    /// with what Roblox stopped it with.
+    Catch(TExprId),
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
@@ -731,7 +742,10 @@ impl Program {
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
             TExprKind::MakeOk(a) => a.iter().copied().collect(),
-            TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
+            TExprKind::MakeErr(a)
+            | TExprKind::Try(a)
+            | TExprKind::TryCall(a)
+            | TExprKind::Catch(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
                 vec![*a]
@@ -805,6 +819,7 @@ impl Program {
             | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
             | TExprKind::Error => true,
             TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's

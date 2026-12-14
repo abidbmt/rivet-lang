@@ -512,7 +512,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
         // Printing fires LogService.MessageOut.
-        TExprKind::Builtin(Builtin::Print, _) => d.roblox = true,
+        TExprKind::Builtin(Builtin::Print | Builtin::Warn, _) => d.roblox = true,
         TExprKind::NewInstance(..) | TExprKind::FireAll(..) => d.roblox = true,
         // Attributes and tags are the engine's: setting one fires its signals.
         TExprKind::Attr(..)

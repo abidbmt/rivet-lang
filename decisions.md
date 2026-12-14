@@ -1663,3 +1663,28 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            print(thing is Lamp)                                 -- a type with children: its class and children, looked at once
   why:     `:IsA` is 2.6 per 1,000 lines of Luau and 1.7 of roblox-ts (research/forms/counts.md), and treasure-chests met `is` first. It takes every type `as?` takes, with the same checks and the same errors ("Part is never Model"), since it is `(x as? T) != nil`; a class is tested in place, with the `nil` test only when `x` may be `nil`, which is what a person writes. `is` on values other than Instances stays planned and says so.
   undo:    easy: check.rs as_opt, ExprKind::Is; luau.rs the `AsClass ~= nil` arm
+
+2026-12-14  A server remote can give back a value, which its client waits for
+  before:  server remote fn open_chest(player: Player, root: Instance) -> Opening { }   -- error: planned
+           -- by hand: a second remote back to the client, and a table of waiting threads keyed by a number
+  after:   server remote fn open_chest(player: Player, root: Instance) -> Opening {
+               Opening.Rewarded
+           }
+           let opening = await open_chest(root)              -- on a client; stops, naming the line, if the server dropped the call or stopped in it
+           -- Luau, the client: rivet_ask(remote_open_chest, "open_chest", root)
+           -- Luau, the server: rivet_answer(player, rivet_n, true, open_chest(player, root))
+  why:     treasure-chests met it first: its Luau asks the server with `network:invokeServer("playerRequest_openTreasureChest", treasureChest)` and waits. Roblox's RemoteFunction is not used: its docs say "Roblox doesn't guarantee the relative order of RemoteFunction invocations and RemoteEvent messages", while RemoteEvents "arrive in the order you fire them, including across different RemoteEvent instances" (creator-docs, scripting/events/remote.md, read 2026-12-14). So the call is the remote's own RemoteEvent with a number first, and the server answers on one more, `rivet reply`, with that number: what it sent the player before the answer is heard first, and a call keeps its place among the player's other calls. Every check a server remote makes still runs first; a call that fails one, or is past its `@limit`, is answered with nothing, and a stop in the remote with `false`, so the client's call stops instead of waiting forever. The server's error text stays on the server. A call without a number is dropped unanswered, and a player who left is not answered. The answer goes as Roblox sends it, not packed: what a server sends a client, which now includes an enum whose cases hold values (a list, its case first) while none is optional, since a `nil` would cut the list short. A `client remote fn` can't give back a value: Roblox's docs on InvokeClient say "If the client doesn't return a value, the server yields forever". In a test, `await open_chest(ana, root)` plays Ana's call and gives the answer. Checked on Roblox: `tests/roblox/run.py answers`, 16 checks.
+  undo:    medium: luau.rs asks, connect_remote, the call; runtime.rs ASK, ANSWER, rivet_play.ask, rivet_thread's `stopped`
+
+2026-12-14  `catch` built, and `warn`
+  before:  let found = catch workspace.FindFirstChild("Box")   -- error: `catch` is planned
+           warn("not saved")                                   -- error: no name `warn` here
+  after:   let found = catch workspace.FindFirstChild("Box")   -- Result[Instance?, string]
+           -- Luau: local ok, found = pcall(workspace.FindFirstChild, workspace, "Box")
+           --       if not ok then found = {rivet_err, tostring(found)} end
+           let size = catch model.GetBoundingBox()              -- several values: Result[(CFrame, Vector3), string]
+           -- Luau: local ok, a, b = pcall(model.GetBoundingBox, model)
+           --       local size = if ok then {a, b} else {rivet_err, tostring(a)}
+           warn("not saved: {message}")                         -- Luau's warn; off Roblox it prints "warning:"
+  why:     the form was chosen above (`catch` ... (planned)); this builds it on `try`'s pcall, so the two write the same call. It goes before a Roblox method or library call only: before a Result it is an error that says the Result already holds its error. A `catch` nobody looks at is an error, as any Result is. `warn` takes what `print` takes; throttle.rivet's retries use it. Checked on Roblox: tests/cases/roblox-catch.rivet (a JSON error, a failed user lookup, GetBoundingBox's two values, a DataStore read).
+  undo:    easy: check.rs catch_; luau.rs catch_call, pcall_of; typed.rs Builtin::Warn

@@ -4,7 +4,7 @@
 -- Written by Rivet from test-roblox.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 769 1 773 2 774 3 776 5 777 6 778 5 779 14 780 16 784 17 786 18 787 19 789 21 790 22 792 15 803 24 804 25 808 26 810 24 814 28 815 29 818 30 825 29 827 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 778 1 782 2 783 3 785 5 786 6 787 5 788 14 789 16 793 17 795 18 796 19 798 21 799 22 801 15 812 24 813 25 817 26 819 24 823 28 824 29 827 30 834 29 836 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -88,7 +88,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -109,6 +114,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

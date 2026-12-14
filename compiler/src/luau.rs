@@ -1645,7 +1645,17 @@ impl Writer<'_> {
                 self.line(&format!("{n}.Name = \"{name}\""));
                 self.line(&format!("{n}.Parent = rivet_remotes"));
             }
+            let asks = remotes.iter().any(|&f| self.asks(f));
+            if asks {
+                // Where the server answers remotes that give back a value.
+                self.line("local rivet_reply = Instance.new(\"RemoteEvent\")");
+                self.line("rivet_reply.Name = \"rivet reply\"");
+                self.line("rivet_reply.Parent = rivet_remotes");
+            }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
+            if asks {
+                self.lines(crate::runtime::ANSWER);
+            }
             let limited: Vec<(String, f64)> = remotes
                 .iter()
                 .filter_map(|&f| {
@@ -1673,7 +1683,17 @@ impl Writer<'_> {
                     "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
                 ));
             }
+            if remotes.iter().any(|&f| self.asks(f)) {
+                self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
+                self.lines(crate::runtime::ASK);
+            }
         }
+    }
+
+    /// Whether a remote gives back a value, which its client waits for.
+    fn asks(&self, f: FnId) -> bool {
+        let func = &self.p.fns[f as usize];
+        func.remote == Remote::Server && func.ret != crate::types::UNIT
     }
 
     /// A saved struct's registration: its name, a fresh one, and the shape
@@ -2912,7 +2932,10 @@ impl Writer<'_> {
                     || self.needs_stmts(*l)
                     || self.needs_stmts(*i)
             }
-            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
+            TExprKind::Try(_)
+            | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
+            | TExprKind::OrElse(..) => true,
             TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
             TExprKind::Binary(..) | TExprKind::Neg(_)
                 if !self.covered.contains(&e) && self.whole_root(e) =>
@@ -3609,19 +3632,45 @@ impl Writer<'_> {
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
                 self.named(format!("the remote `{}`", func.name));
+                let asks = self.asks(f);
+                // A call of a remote that gives back a value comes with its
+                // number first, which its answer carries back.
+                let number = if asks { "rivet_n, " } else { "" };
                 let heard_as = if packed {
-                    format!("{}, ...", params[0])
+                    format!("{}, {number}...", params[0])
                 } else {
-                    params.join(", ")
+                    let mut all = vec![params[0].clone()];
+                    if asks {
+                        all.push("rivet_n".into());
+                    }
+                    all.extend(params[1..].iter().cloned());
+                    all.join(", ")
+                };
+                // A dropped call is answered with nothing, so its client
+                // doesn't wait forever.
+                let drop = if asks {
+                    format!("rivet_answer({}, rivet_n)", params[0])
+                } else {
+                    String::new()
                 };
                 self.line(&format!(
                     "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
                 ));
                 self.indent += 1;
+                if asks {
+                    self.line("if type(rivet_n) ~= \"number\" then");
+                    self.indent += 1;
+                    self.line("return");
+                    self.indent -= 1;
+                    self.line("end");
+                }
                 if func.limit.is_some() {
                     // Too many calls are dropped before anything else runs.
                     self.line(&format!("if not {remote}_limit({}) then", params[0]));
                     self.indent += 1;
+                    if asks {
+                        self.line(&drop);
+                    }
                     self.line("return");
                     self.indent -= 1;
                     self.line("end");
@@ -3636,6 +3685,9 @@ impl Writer<'_> {
                     ));
                     self.line("if not rivet_ok then");
                     self.indent += 1;
+                    if asks {
+                        self.line(&drop);
+                    }
                     self.line("return");
                     self.indent -= 1;
                     self.line("end");
@@ -3649,6 +3701,9 @@ impl Writer<'_> {
                         let test = self.sent_check(self.p.locals[l as usize].ty, n, cap);
                         self.line(&format!("if not ({test}) then"));
                         self.indent += 1;
+                        if asks {
+                            self.line(&drop);
+                        }
                         self.line("return");
                         self.indent -= 1;
                         self.line("end");
@@ -3667,14 +3722,24 @@ impl Writer<'_> {
                 ];
                 heard.extend(params[1..].iter().cloned());
                 self.line(&format!("rivet_heard({})", heard.join(", ")));
-                self.line(&format!("{name}({})", params.join(", ")));
-                self.indent -= 1;
-                let timed = if self.can_wait(&func.body) {
-                    ""
+                if asks {
+                    self.line(&format!(
+                        "rivet_answer({}, rivet_n, true, {name}({}))",
+                        params[0],
+                        params.join(", ")
+                    ));
                 } else {
-                    ", true"
+                    self.line(&format!("{name}({})", params.join(", ")));
+                }
+                self.indent -= 1;
+                let timed = !self.can_wait(&func.body);
+                let close = match (timed, asks) {
+                    (false, false) => "end))",
+                    (true, false) => "end, true))",
+                    (false, true) => "end, nil, rivet_unanswered))",
+                    (true, true) => "end, true, rivet_unanswered))",
                 };
-                self.line(&format!("end{timed}))"));
+                self.line(close);
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
@@ -3801,6 +3866,10 @@ impl Writer<'_> {
             TExprKind::TryCall(c) => {
                 let c = *c;
                 self.try_call(c, &lhs, name);
+            }
+            TExprKind::Catch(c) => {
+                let c = *c;
+                self.catch_call(c, &lhs, name);
             }
             TExprKind::OrElse(a, b) => {
                 let (a, b) = (*a, *b);
@@ -4038,7 +4107,10 @@ impl Writer<'_> {
                 self.indent -= 1;
                 self.line("end");
             }
-            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => {
+            TExprKind::Try(_)
+            | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
+            | TExprKind::OrElse(..) => {
                 self.value(e);
             }
             TExprKind::Remove(m, k) => {
@@ -4267,7 +4339,56 @@ impl Writer<'_> {
     /// `try` before a Roblox call: the call in `pcall`, its value into
     /// `name` (declared by `lhs`), and back with `Err(message)` when Roblox
     /// stops it.
-    fn try_call(&mut self, mut c: TExprId, lhs: &str, name: &str) {
+    fn try_call(&mut self, c: TExprId, lhs: &str, name: &str) {
+        let call = self.pcall_of(c);
+        let ok = self.temp();
+        let names = if lhs.starts_with("local ") {
+            format!("local {ok}, {name}")
+        } else {
+            self.line(&format!("local {ok}"));
+            format!("{ok}, {name}")
+        };
+        self.line(&format!("{names} = pcall({call})"));
+        self.give_back_if(
+            &format!("not {ok}"),
+            &format!("{{rivet_err, tostring({name})}}"),
+        );
+    }
+
+    /// `catch call` into `name`, declared by `lhs`: the call's value, its
+    /// values in a tuple's table, or `{rivet_err, message}`.
+    fn catch_call(&mut self, c: TExprId, lhs: &str, name: &str) {
+        let call = self.pcall_of(c);
+        let ok = self.temp();
+        let count = match self.p.types.get(self.p.expr(c).ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => 1,
+        };
+        if count == 1 {
+            let names = if lhs.starts_with("local ") {
+                format!("local {ok}, {name}")
+            } else {
+                self.line(&format!("local {ok}"));
+                format!("{ok}, {name}")
+            };
+            self.line(&format!("{names} = pcall({call})"));
+            self.line(&format!(
+                "if not {ok} then {name} = {{rivet_err, tostring({name})}} end"
+            ));
+        } else {
+            let parts: Vec<String> = (0..count).map(|_| self.temp()).collect();
+            self.line(&format!("local {ok}, {} = pcall({call})", parts.join(", ")));
+            self.line(&format!(
+                "{lhs} = if {ok} then {{{}}} else {{rivet_err, tostring({})}}",
+                parts.join(", "),
+                parts[0]
+            ));
+        }
+    }
+
+    /// A Roblox call, `try`'s or `catch`'s, as the values of a `pcall`: the
+    /// function, then what it is given.
+    fn pcall_of(&mut self, mut c: TExprId) -> String {
         while let TExprKind::Await(i) = self.p.expr(c).kind {
             c = i;
         }
@@ -4292,22 +4413,11 @@ impl Writer<'_> {
                 let vs = self.values(&args);
                 (path, vs.into_iter().map(|v| v.text).collect())
             }
-            _ => unreachable!("the checker lets `try` before a Roblox call only"),
+            _ => unreachable!("the checker lets `try` and `catch` before a Roblox call only"),
         };
-        let ok = self.temp();
         let mut call = vec![f];
         call.extend(args);
-        let names = if lhs.starts_with("local ") {
-            format!("local {ok}, {name}")
-        } else {
-            self.line(&format!("local {ok}"));
-            format!("{ok}, {name}")
-        };
-        self.line(&format!("{names} = pcall({})", call.join(", ")));
-        self.give_back_if(
-            &format!("not {ok}"),
-            &format!("{{rivet_err, tostring({name})}}"),
-        );
+        call.join(", ")
     }
 
     /// `result ?? b` into `name`, declared by `lhs`: the `Ok`'s value, or `b`.
@@ -5054,6 +5164,11 @@ impl Writer<'_> {
                 self.try_call(*c, &format!("local {t}"), &t);
                 Val::atom(t)
             }
+            TExprKind::Catch(c) => {
+                let t = self.temp();
+                self.catch_call(*c, &format!("local {t}"), &t);
+                Val::atom(t)
+            }
             TExprKind::OrElse(a, b) => {
                 let (a, b) = (*a, *b);
                 let t = self.temp();
@@ -5197,6 +5312,12 @@ impl Writer<'_> {
                     );
                     args.truncate(first);
                     args.push(packed);
+                }
+                if self.asks(fid) {
+                    // The client waits for the value the server gives back.
+                    let name = &self.p.fns[fid as usize].name;
+                    args.insert(0, format!("{r}, \"{name}\""));
+                    return Val::atom(format!("rivet_ask({})", args.join(", ")));
                 }
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
@@ -5443,7 +5564,13 @@ impl Writer<'_> {
                         } else {
                             args.join(", ")
                         };
-                        format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                        if self.asks(*f) {
+                            let name = &self.p.fns[*f as usize].name;
+                            let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
+                            format!("rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})")
+                        } else {
+                            format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                        }
                     }
                     Play::Last(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();

@@ -513,6 +513,8 @@ impl Writer<'_> {
             Ty::Number => Shape::Number,
             Ty::Bool => Shape::Bool,
             Ty::String => Shape::Str(cap),
+            // A case with values goes as Roblox sends its list.
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => Shape::Beside(ty),
             Ty::OwnEnum(e, _) => Shape::Case(*e),
             Ty::Data(d) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {
                 "Vector3" => Shape::Vector3,

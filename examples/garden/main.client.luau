@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 238 236 239 237 240 238 241 239 242 240 243 241 244 244 245 245 246 246 247 247 248 248 249 249 250 252 251 253 253 252 254 294 256 295 260 296 267 297 271 298 272 299 273 300 277 301 278 302 279 303 281 305 282 306 284 308 286 310 288 312 290 314 292 316 298 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 247 236 248 237 249 238 250 239 251 240 252 241 253 244 254 245 255 246 256 247 257 248 258 249 259 252 260 253 262 252 263 294 265 295 269 296 276 297 280 298 281 299 282 300 286 301 287 302 288 303 290 305 291 306 293 308 295 310 297 312 299 314 301 316 307 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -90,7 +90,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -111,6 +116,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

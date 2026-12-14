@@ -575,6 +575,25 @@ client {
 }
 ```
 
+A server remote can give back a value. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
+
+```rivet
+enum Opening {
+    Rewarded
+    Wait(seconds: int)
+}
+@limit(per_second: 4)
+server remote fn open_chest(player: Player, name: string) -> Opening {
+    if name == "gold" { Opening.Rewarded } else { Opening.Wait(5) }
+}
+client fn open(name: string) {
+    match await open_chest(name) {
+        Rewarded => print("opened")
+        Wait(seconds) => print("wait {seconds} s")
+    }
+}
+```
+
 ### Saved data
 
 A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
@@ -850,6 +869,20 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+
+```rivet
+fn save_coins(store: DataStore, key: string, coins: int) {
+    match catch await store.SetAsync(key, coins) {
+        Ok(_) => print("saved")
+        Err(message) => warn("not saved: {message}")
+    }
+}
+fn shown_name(id: User) -> string {
+    catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+}
+```
+
 ### Tests
 
 `test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
@@ -1041,18 +1074,6 @@ let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
 ```
 
-### Errors
-
-`catch` before a Roblox call gives its error as a value, a `Result[T, string]`, where `try` would pass it up:
-
-```rivet
-match catch await store.SetAsync(key, coins) {
-    Ok(_) => print("saved")
-    Err(message) => warn("not saved: {message}")
-}
-let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
-```
-
 ### Modules
 
 `use` alone, with the file's name before each name it uses, and a Luau module:
@@ -1088,15 +1109,6 @@ ScreenGui(Name: "Shop") {
     card("Swords") {
         TextButton(Text: "Buy")
     }
-}
-```
-
-A remote can give back a value:
-
-```rivet
-@limit(per_second: 4)
-server remote fn buy(player: Player, item: Item, count: int) -> bool {
-    true
 }
 ```
 

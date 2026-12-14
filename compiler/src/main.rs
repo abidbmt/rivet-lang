@@ -304,7 +304,14 @@ fn run(path: &Path, level: Level) -> ExitCode {
                 .file_stem()
                 .map_or("main".into(), |s| s.to_string_lossy().into_owned());
             let file = dir.join(format!("{stem}.luau"));
-            std::fs::write(&file, &luau.text).map_err(|e| e.to_string())?;
+            // Luau's own runtime has no `warn`: it prints, marked, on the
+            // header comment's line, so that no line moves.
+            let text = luau.text.replacen(
+                "-- Written by Rivet",
+                "local function warn(...) print(\"warning:\", ...) end -- Written by Rivet",
+                1,
+            );
+            std::fs::write(&file, &text).map_err(|e| e.to_string())?;
             let result = Command::new(luau_binary()).arg(&file).output();
             let _ = std::fs::remove_dir_all(&dir);
             let out = result.map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
