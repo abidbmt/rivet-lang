@@ -164,6 +164,56 @@ The list every Rivet feature is judged against. Each game should make some of th
 
 40. Interface code is long chains of `Instance.new` and property sets, or a library such as React or Fusion. Keeping the screen in step with the game's state is done by hand.
 
+Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most-liked topics, the projects no pain covered, the fixes no pain matched, Luau's RFCs and our own games. They are ranked with the 40. Where each was found: [research/pains/new-pains.md](research/pains/new-pains.md).
+
+**Players and devices**
+
+41. Input and screens are fitted to each device by hand: keyboard, gamepad, touch and VR each get their own code, and screens are sized for each.
+42. Changing Roblox's camera, controls or character scripts means forking them, and a fork stops getting Roblox's fixes.
+43. Text filtering and Roblox's player policies are checked by hand, and filtering does nothing in Studio.
+44. A purchase must be granted exactly once, through `ProcessReceipt`, a callback Roblox may call again for the same purchase.
+
+**Characters and the world**
+
+45. What belongs to one life or one round is reset by hand when it ends.
+46. The server can't trust where a player is, since each client moves its own character and the parts it owns.
+47. Hits and areas: `Touched` misfires, raycasts need filter lists by hand, and hitboxes and zones come from libraries.
+48. Animations and sounds are loaded, layered and stopped by hand.
+49. Images, sounds, animations and meshes are numbers in strings, such as `"rbxassetid://1234"`.
+50. NPCs: Humanoids are slow and odd in numbers, and pathfinding fails and is retried by hand.
+
+**Many servers and places**
+
+51. Teleports fail and are retried by hand, and the places of one game share code and data by hand.
+52. Servers share state through `MessagingService` and memory stores, with tight limits, no promise of delivery and no types.
+53. Web services are called through `HttpService`: a budget of requests, untyped answers, and keys handled by hand.
+
+**The live game**
+
+54. Tuning a number means editing code and publishing again.
+55. A live server is a black box: prints, no view of memory, and admin commands written by hand.
+56. Studio's Play is not a live server, so some bugs show only after publishing.
+57. Everything a client gets can be read and copied, and nothing checks what ships to it.
+
+**More of writing code**
+
+58. The standard library is thin, so every project writes its own helpers: deep copies, `lerp`, rounding, splitting strings.
+59. Events between parts of a game need a signal library.
+60. State machines are written by hand, and nothing checks a move from one state to another.
+61. Clocks differ between server and client, and timers are synced and formatted by hand.
+62. Text for players is put together by hand: rich text, numbers, plurals and translations.
+
+**More of speed**
+
+63. Long work is split across frames by hand, or the game freezes and the script times out.
+64. Running on several cores needs Actors, a script for each, and messages between them.
+
+**Trades, ids and Roblox's updates**
+
+65. A trade between two players changes two saves that can't be written together, so a crash between them loses or copies items.
+66. Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds.
+67. Roblox changes under a live game, and nothing runs a game's tests on the new Roblox first.
+
 ## Using the collected projects
 
 The old project collected about 550 open-source Roblox repositories, from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each. They carry over. They can be used six ways:
