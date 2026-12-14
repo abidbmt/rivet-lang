@@ -3,6 +3,7 @@
 -- the libraries benchmarked here ask of Roblox, cheaply, and nothing more.
 local __standin = game == nil
 local __flush = function() end
+local __frame = function() end
 local __clock = function() return os.clock() end
 if __standin then
 	_G = setmetatable({}, { __index = _G }) -- the Luau command line freezes its own _G
@@ -164,8 +165,39 @@ if __standin then
 	local Instance_ = {}
 	local classes = {}
 	local props = setmetatable({}, { __mode = "k" })
+	-- The defaults of GUI objects that libraries read before they set them (as Roblox has them).
+	local guiClasses = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ImageLabel = true,
+		ImageButton = true, ScrollingFrame = true, CanvasGroup = true, ViewportFrame = true }
+	local textDefaults = { TextLabel = "Label", TextButton = "Button", TextBox = "" }
+	local function guiDefaults(data, className)
+		data.Visible = true
+		data.ZIndex = 1
+		data.LayoutOrder = 0
+		data.BackgroundTransparency = 0
+		data.BorderSizePixel = 1
+		data.Size = UDim2.new(0, 100, 0, 100)
+		data.Position = UDim2.new(0, 0, 0, 0)
+		data.AnchorPoint = Vector2.new(0, 0)
+		data.AbsoluteSize = Vector2.new(100, 100)
+		data.AbsolutePosition = Vector2.new(0, 0)
+		data.BackgroundColor3 = Color3.new(1, 1, 1)
+		data.AutomaticSize = Enum.AutomaticSize.None
+		if textDefaults[className] then
+			data.Text = textDefaults[className]
+			data.TextSize = 14
+			data.TextColor3 = Color3.new(0, 0, 0)
+			data.TextBounds = Vector2.new(0, 0)
+			data.TextTransparency = 0
+			data.RichText = false
+			data.TextWrapped = false
+			data.FontFace = Font.new("rbxasset://fonts/families/LegacyArial.json")
+		end
+	end
 	local function newInstance(className)
 		local data = { ClassName = className, Name = className, _children = {}, _signals = {}, _attrs = {}, _tags = {} }
+		if guiClasses[className] then guiDefaults(data, className) end
+		if className == "UIListLayout" or className == "UIGridLayout" then data.AbsoluteContentSize = Vector2.new(0, 0) end
+		if className == "ScreenGui" then data.AbsoluteSize = Vector2.new(1920, 1080); data.Enabled = true end
 		local inst = setmetatable({}, Instance_)
 		props[inst] = data
 		return inst
@@ -191,7 +223,18 @@ if __standin then
 		for _, child in d._children do child:Clone().Parent = copy end
 		return copy
 	end
-	function methods.IsA(self, c) return c == "Instance" or c == props[self].ClassName or c == "GuiObject" or c == "BasePart" or c == "GuiBase2d" end
+	local kinds = {
+		GuiObject = guiClasses, GuiBase2d = setmetatable({ ScreenGui = true, BillboardGui = true, SurfaceGui = true }, { __index = guiClasses }),
+		GuiButton = { TextButton = true, ImageButton = true }, LayerCollector = { ScreenGui = true, BillboardGui = true, SurfaceGui = true },
+		UIGridStyleLayout = { UIListLayout = true, UIGridLayout = true, UITableLayout = true, UIPageLayout = true },
+		BasePart = { Part = true, MeshPart = true, WedgePart = true, CornerWedgePart = true, TrussPart = true, SpawnLocation = true, Seat = true, VehicleSeat = true, UnionOperation = true },
+		ValueBase = { IntValue = true, NumberValue = true, StringValue = true, BoolValue = true, ObjectValue = true, Vector3Value = true, CFrameValue = true, Color3Value = true },
+		LuaSourceContainer = { Script = true, LocalScript = true, ModuleScript = true },
+	}
+	function methods.IsA(self, c)
+		local class = props[self].ClassName
+		return c == "Instance" or c == class or (kinds[c] ~= nil and kinds[c][class] == true)
+	end
 	function methods.GetChildren(self) return table.clone(props[self]._children) end
 	function methods.GetDescendants(self)
 		local out = {}
@@ -222,15 +265,26 @@ if __standin then
 	function methods.GetAttributeChangedSignal(self, name) return methods.GetPropertyChangedSignal(self, "@" .. name) end
 	function methods.AddTag(self, tag) props[self]._tags[tag] = true end
 	function methods.HasTag(self, tag) return props[self]._tags[tag] == true end
+	function methods.RemoveTag(self, tag) props[self]._tags[tag] = nil end
+	function methods.GetTags(self) local t = {}; for k in props[self]._tags do table.insert(t, k) end; return t end
 	function methods.GetFullName(self) return props[self].Name end
 	function methods.IsDescendantOf(self, other)
 		local p = props[self].Parent
 		while p do if p == other then return true end; p = props[p].Parent end
 		return false
 	end
-	local events = { Destroying = true, Changed = true, ChildAdded = true, ChildRemoved = true, AncestryChanged = true, DescendantAdded = true, DescendantRemoving = true, Activated = true, MouseButton1Click = true, MouseEnter = true, MouseLeave = true, InputBegan = true, InputEnded = true, Touched = true }
+	local events = { Destroying = true, Changed = true, ChildAdded = true, ChildRemoved = true, AncestryChanged = true, DescendantAdded = true, DescendantRemoving = true, Activated = true, MouseButton1Click = true, MouseEnter = true, MouseLeave = true, InputBegan = true, InputEnded = true, Touched = true,
+		InputChanged = true, TouchStarted = true, TouchEnded = true, TouchMoved = true, TouchTap = true, TextBoxFocused = true, TextBoxFocusReleased = true,
+		WindowFocused = true, WindowFocusReleased = true, LastInputTypeChanged = true, MouseMoved = true, MouseButton1Down = true, MouseButton1Up = true,
+		MouseButton2Click = true, MouseButton2Down = true, MouseButton2Up = true, MouseWheelForward = true, MouseWheelBackward = true, FocusLost = true,
+		Focused = true, SelectionGained = true, SelectionLost = true, TouchTapInWorld = true, Event = true }
+	function methods.Fire(self, ...) -- a BindableEvent's
+		local s = props[self]._signals.Event
+		if s then s:Fire(...) end
+	end
 	Instance_.__type = "Instance"
 	Instance_.__index = function(self, key)
+		if type(key) ~= "string" then error(`invalid argument #2 (string expected, got {type(key)})`, 2) end
 		local d = props[self]
 		local m = methods[key]
 		if m then return m end
@@ -245,6 +299,7 @@ if __standin then
 		return v
 	end
 	Instance_.__newindex = function(self, key, value)
+		if type(key) ~= "string" then error(`invalid argument #2 (string expected, got {type(key)})`, 2) end
 		local d = props[self]
 		if key == "Parent" then
 			local old = d.Parent
@@ -273,6 +328,7 @@ if __standin then
 	Instance_.__tostring = function(self) return props[self].Name end
 	Instance = {
 		new = function(className, parent)
+			if type(className) ~= "string" then error(`invalid argument #1 to 'new' (string expected, got {type(className)})`, 2) end
 			local inst = newInstance(className)
 			if parent then inst.Parent = parent end
 			return inst
@@ -307,19 +363,36 @@ if __standin then
 	end
 	services.ReplicatedStorage = service("ReplicatedStorage")
 	services.ServerStorage = service("ServerStorage")
+	-- The classes a UI library may ask about by name (Vide's jsx lists them through ReflectionService).
+	services.ReflectionService = service("ReflectionService", { GetClasses = function()
+		local list = {}
+		for _, name in { "Frame", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "ScrollingFrame",
+			"ScreenGui", "BillboardGui", "SurfaceGui", "CanvasGroup", "ViewportFrame", "UIListLayout", "UIGridLayout",
+			"UIPadding", "UICorner", "UIStroke", "UIGradient", "UIScale", "UISizeConstraint", "UIAspectRatioConstraint", "Folder" } do
+			table.insert(list, { Name = name })
+		end
+		return list
+	end })
 	services.ServerScriptService = service("ServerScriptService")
 	services.CollectionService = service("CollectionService")
 	services.TweenService = service("TweenService")
-	services.UserInputService = service("UserInputService")
+	services.UserInputService = service("UserInputService", { GetMouseLocation = function() return Vector2.new(0, 0) end, IsKeyDown = function() return false end, IsMouseButtonPressed = function() return false end, GetFocusedTextBox = function() return nil end, GetKeysPressed = function() return {} end, GetMouseButtonsPressed = function() return {} end, MouseEnabled = true, KeyboardEnabled = true, TouchEnabled = false, GamepadEnabled = false })
 	services.Workspace = service("Workspace")
 	services.StarterGui = service("StarterGui")
 	services.SoundService = service("SoundService")
 	services.Lighting = service("Lighting")
-	services.TextService = service("TextService")
-	services.GuiService = service("GuiService")
+	-- A character is half as wide as the text is tall, and a line is as tall as the text.
+	services.TextService = service("TextService", { GetTextSize = function(_, text, size, _, frame)
+		local width = math.min(#text * size / 2, frame and frame.X or math.huge)
+		return Vector2.new(width, size)
+	end })
+	services.GuiService = service("GuiService", { GetGuiInset = function() return Vector2.new(0, 0), Vector2.new(0, 0) end })
 	game = service("DataModel", { JobId = "00000000-0000-0000-0000-000000000000", PlaceId = 1, GameId = 1, PlaceVersion = 1 })
+	-- Services sit under game, so IsDescendantOf(game) holds for what is parented into them.
+	local function adopt(s) props[s].Parent = game; table.insert(props[game]._children, s) end
+	for _, s in services do adopt(s) end
 	methods.GetService = function(_, name)
-		services[name] = services[name] or service(name)
+		if not services[name] then services[name] = service(name); adopt(services[name]) end
 		return services[name]
 	end
 	methods.BindToClose = function() end
@@ -335,20 +408,56 @@ if __standin then
 	end
 	Vector3 = { new = function(x, y, z) return vector.create(x or 0, y or 0, z or 0) end, zero = vector.create(0, 0, 0), one = vector.create(1, 1, 1),
 		xAxis = vector.create(1, 0, 0), yAxis = vector.create(0, 1, 0), zAxis = vector.create(0, 0, 1) }
-	local _, v2 = valueType("Vector2", function(x, y) return { X = x or 0, Y = y or 0 } end)
-	Vector2 = { new = v2, zero = v2(0, 0), one = v2(1, 1) }
-	local _, udim = valueType("UDim", function(s, o) return { Scale = s or 0, Offset = o or 0 } end)
+	local v2mt, v2 = valueType("Vector2", function(x, y) return { X = x or 0, Y = y or 0 } end)
+	local function num2(v) if typeof(v) == "number" then return v, v end return v.X, v.Y end
+	v2mt.__add = function(a, b) local bx, by = num2(b); return v2(a.X + bx, a.Y + by) end
+	v2mt.__sub = function(a, b) local bx, by = num2(b); return v2(a.X - bx, a.Y - by) end
+	v2mt.__mul = function(a, b) if type(a) == "number" then a, b = b, a end local bx, by = num2(b); return v2(a.X * bx, a.Y * by) end
+	v2mt.__div = function(a, b) local bx, by = num2(b); return v2(a.X / bx, a.Y / by) end
+	v2mt.__unm = function(a) return v2(-a.X, -a.Y) end
+	v2mt.Max = function(a, b) return v2(math.max(a.X, b.X), math.max(a.Y, b.Y)) end
+	v2mt.Min = function(a, b) return v2(math.min(a.X, b.X), math.min(a.Y, b.Y)) end
+	v2mt.Abs = function(a) return v2(math.abs(a.X), math.abs(a.Y)) end
+	v2mt.Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end
+	Vector2 = { new = v2, zero = v2(0, 0), one = v2(1, 1), xAxis = v2(1, 0), yAxis = v2(0, 1) }
+	local udmt, udim = valueType("UDim", function(s, o) return { Scale = s or 0, Offset = o or 0 } end)
+	udmt.__add = function(a, b) return udim(a.Scale + b.Scale, a.Offset + b.Offset) end
+	udmt.__sub = function(a, b) return udim(a.Scale - b.Scale, a.Offset - b.Offset) end
 	UDim = { new = udim }
-	local _, udim2 = valueType("UDim2", function(xs, xo, ys, yo) return { X = udim(xs, xo), Y = udim(ys, yo) } end)
+	local ud2mt, udim2 = valueType("UDim2", function(xs, xo, ys, yo)
+		if typeof(xs) == "UDim" then return { X = xs, Y = xo } end
+		return { X = udim(xs, xo), Y = udim(ys, yo) }
+	end)
+	ud2mt.__add = function(a, b) return udim2(a.X + b.X, a.Y + b.Y) end
+	ud2mt.__sub = function(a, b) return udim2(a.X - b.X, a.Y - b.Y) end
+	ud2mt.Lerp = function(a, b, t) return udim2(a.X.Scale + (b.X.Scale - a.X.Scale) * t, a.X.Offset + (b.X.Offset - a.X.Offset) * t, a.Y.Scale + (b.Y.Scale - a.Y.Scale) * t, a.Y.Offset + (b.Y.Offset - a.Y.Offset) * t) end
 	UDim2 = { new = udim2, fromScale = function(x, y) return udim2(x, 0, y, 0) end, fromOffset = function(x, y) return udim2(0, x, 0, y) end }
-	local _, c3 = valueType("Color3", function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end)
-	Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHSV = function(h, s, v) return c3(v, v, v) end }
+	local c3mt, c3 = valueType("Color3", function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end)
+	c3mt.Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end
+	c3mt.ToHSV = function(a) return 0, 0, math.max(a.R, a.G, a.B) end
+	c3mt.ToHex = function(a) return string.format("%02x%02x%02x", a.R * 255, a.G * 255, a.B * 255) end
+	Color3 = { new = c3, fromRGB = function(r, g, b) return c3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255) end, fromHSV = function(h, s, v) return c3(v, v, v) end,
+		fromHex = function() return c3(0, 0, 0) end }
+	local _, font = valueType("Font", function(family, weight, style) return { Family = family, Weight = weight, Style = style } end)
+	Font = { new = font, fromEnum = function(e) return font(tostring(e)) end, fromName = function(n) return font(n) end, fromId = function(id) return font(tostring(id)) end }
+	local _, brick = valueType("BrickColor", function(n) return { Name = tostring(n), Color = c3(0, 0, 0) } end)
+	BrickColor = { new = brick }
 	local _, cf = valueType("CFrame", function(x, y, z) return { Position = vector.create(x or 0, y or 0, z or 0) } end)
 	CFrame = { new = cf, identity = cf(0, 0, 0) }
 	local _, ti = valueType("TweenInfo", function(...) return { ... } end)
 	TweenInfo = { new = ti }
-	local _, rect = valueType("Rect", function(...) return { ... } end)
+	local _, rect = valueType("Rect", function(a, b, c, d)
+		local min, max
+		if typeof(a) == "Vector2" then min, max = a, b
+		else min, max = v2(a or 0, b or 0), v2(c or 0, d or 0) end
+		return { Min = min, Max = max, Width = max.X - min.X, Height = max.Y - min.Y }
+	end)
 	Rect = { new = rect }
+	-- Types a library names but these benchmarks never use: made, never read.
+	local function unused(name) local _, make = valueType(name, function(...) return { ... } end); return { new = make } end
+	Axes, Faces, PhysicalProperties, Ray = unused("Axes"), unused("Faces"), unused("PhysicalProperties"), unused("Ray")
+	Region3, Region3int16, Vector2int16, Vector3int16 = unused("Region3"), unused("Region3int16"), unused("Vector2int16"), unused("Vector3int16")
+	ColorSequenceKeypoint, NumberSequenceKeypoint = unused("ColorSequenceKeypoint"), unused("NumberSequenceKeypoint")
 	local _, ns = valueType("NumberSequence", function(...) return { ... } end)
 	NumberSequence = { new = ns }
 	local _, cs = valueType("ColorSequence", function(...) return { ... } end)
@@ -360,6 +469,8 @@ if __standin then
 	local enumItems = {}
 	Enum = setmetatable({}, { __index = function(_, enumName)
 		local e = setmetatable({}, { __type = "Enum", __index = function(t, item)
+			if item == "FromName" then return function(_, name) return t[name] end end
+			if item == "GetEnumItems" then return function() return {} end end
 			local key = enumName .. "." .. item
 			enumItems[key] = enumItems[key] or setmetatable({ Name = item, Value = 0, EnumType = enumName }, enumMeta)
 			return enumItems[key]
@@ -368,7 +479,25 @@ if __standin then
 		return e
 	end })
 	warn = function(...) end
+	-- One frame off Roblox: time moves a sixtieth of a second, deferred work runs, and the frame's
+	-- RunService events fire, as a server's would.
+	__frame = function(dt)
+		dt = dt or 1 / 60
+		__flush(dt)
+		local RunService = game:GetService("RunService")
+		RunService.Stepped:Fire(time(), dt)
+		RunService.PreSimulation:Fire(dt)
+		RunService.PostSimulation:Fire(dt)
+		RunService.Heartbeat:Fire(dt)
+		__flush()
+	end
 	settings = function() return {} end
+	Random = { new = function()
+		return {
+			NextNumber = function(_, a, b) return (a or 0) + math.random() * ((b or 1) - (a or 0)) end,
+			NextInteger = function(_, a, b) return math.random(a, b) end,
+		}
+	end }
 	DateTime = { now = function() return { UnixTimestamp = 1765700000 + math.floor(now), UnixTimestampMillis = (1765700000 + now) * 1000 } end }
 	local realdebug = debug
 	debug = setmetatable({ profilebegin = function() end, profileend = function() end, setmemorycategory = function() end,
