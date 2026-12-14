@@ -405,6 +405,18 @@ pub enum TExprKind {
     },
     /// `a ?? b`: `b` runs only when `a` is nil.
     Coalesce(TExprId, TExprId),
+    /// `Ok(value)`, or `Ok()` for a `Result[(), E]`: in Luau, the value
+    /// itself.
+    MakeOk(Option<TExprId>),
+    /// `Err(e)`: in Luau, `{rivet_err, e}`.
+    MakeErr(TExprId),
+    /// `try result`: the `Ok`'s value, or the function gives back the `Err`.
+    Try(TExprId),
+    /// `try` before a Roblox call: the call's value, or, when Roblox stops
+    /// it with an error, the function gives back `Err(message)`.
+    TryCall(TExprId),
+    /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
+    OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
     Break,
     Continue,
@@ -573,7 +585,9 @@ impl Program {
                 })
                 .collect(),
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
-            TExprKind::Coalesce(a, b) => vec![*a, *b],
+            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
+            TExprKind::MakeOk(a) => a.iter().copied().collect(),
+            TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
             TExprKind::Return(a) => a.iter().copied().collect(),
@@ -617,6 +631,8 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
+            | TExprKind::Try(_)
+            | TExprKind::TryCall(_)
             | TExprKind::Error => true,
             TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's

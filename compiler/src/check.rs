@@ -46,6 +46,7 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
         in_defaults: false,
         turned_away: Vec::new(),
         in_test: false,
+        pinned: HashMap::new(),
     };
     c.declared_names();
     c.declare_top();
@@ -186,6 +187,9 @@ struct Checker<'a> {
     turned_away: Vec<Span>,
     /// Checking a `test`'s block, where `expect` may be called.
     in_test: bool,
+    /// Tree expressions already checked, read as this instead: the value
+    /// before `?.`, as the local it is held in.
+    pinned: HashMap<ExprId, TExprId>,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -741,6 +745,17 @@ impl<'a> Checker<'a> {
             TypeKind::Path(path, args) if args.is_empty() => {
                 let names: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
                 self.named_type(&names, span)
+            }
+            TypeKind::Path(path, args) if path.len() == 1 && path[0].text == "Result" => {
+                if args.len() != 2 {
+                    self.error(
+                        span,
+                        "a Result names what it holds and what goes wrong: `Result[int, string]`",
+                    );
+                    return ERROR;
+                }
+                let (t, e) = (self.ty(args[0]), self.ty(args[1]));
+                self.result_type(t, e, span)
             }
             TypeKind::Path(..) => {
                 self.planned(span, "a generic type");
@@ -1626,6 +1641,16 @@ impl<'a> Checker<'a> {
             return self.unused(a);
         }
         let x = self.p.expr(e);
+        if matches!(self.p.types.get(x.ty), Ty::Result(..))
+            && matches!(x.kind, TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..))
+        {
+            let span = x.span;
+            self.diags.push(
+                Diagnostic::new(span, "this gives back a Result, and nothing looks at it: what went wrong would be lost")
+                    .help("`try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose"),
+            );
+            return;
+        }
         let used = match &x.kind {
             TExprKind::Call(..)
             | TExprKind::Method(..)
@@ -1642,8 +1667,10 @@ impl<'a> Checker<'a> {
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
             | TExprKind::FireAll(..)
+            | TExprKind::Try(_)
+            | TExprKind::TryCall(_)
             | TExprKind::Error => true,
-            TExprKind::Coalesce(_, b) => self.p.expr(*b).ty == NEVER,
+            TExprKind::Coalesce(_, b) | TExprKind::OrElse(_, b) => self.p.expr(*b).ty == NEVER,
             _ => x.ty == ERROR,
         };
         if !used {
@@ -2623,6 +2650,10 @@ impl<'a> Checker<'a> {
     // ---- Expressions ----
 
     fn expr(&mut self, id: ExprId, hint: Option<TypeId>) -> TExprId {
+        if let Some(&t) = self.pinned.get(&id) {
+            let x = self.p.expr(t).clone();
+            return self.p.add(x.kind, x.ty, x.span);
+        }
         let e = self.tree.expr(id);
         let span = e.span;
         match &e.kind {
@@ -2747,6 +2778,27 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Not, a) => {
                 let a = self.expr_to(*a, BOOL);
                 self.p.add(TExprKind::Not(a), BOOL, span)
+            }
+            ExprKind::Prefix(PrefixOp::Try, a) => self.try_(*a, span),
+            ExprKind::OptField(obj, field) => self.opt_field(*obj, field, None, span),
+            ExprKind::Unwrap(a) => {
+                let h = hint.map(|t| self.p.types.optional(t));
+                let v = self.expr(*a, h);
+                let ty = self.p.expr(v).ty;
+                if !self.p.types.is_optional(ty) {
+                    if ty != ERROR {
+                        let msg = format!("`!` goes after a value that may be nil, and this is {}", self.name_of(ty));
+                        self.error(span, msg);
+                    }
+                    return v;
+                }
+                let inner = self.p.types.strip_optional(ty);
+                let what = crate::syntax::print::print_expr(self.tree, *a);
+                let msg = self.p.add(TExprKind::String(format!("`{what}` is nil")), STRING, span);
+                // Typed as the value it stands for, so `x or error(...)` can
+                // write it: `error` never comes back.
+                let stop = self.p.add(TExprKind::Builtin(Builtin::Error, vec![msg]), inner, span);
+                self.p.add(TExprKind::Coalesce(v, stop), inner, span)
             }
             ExprKind::Prefix(PrefixOp::Await, a) => {
                 let a = self.expr(*a, hint);
@@ -3407,6 +3459,23 @@ impl<'a> Checker<'a> {
                 let hint_a = hint.map(|t| self.p.types.optional(t));
                 let a = self.expr(a, hint_a);
                 let aty = self.p.expr(a).ty;
+                if let Ty::Result(inner, _) = *self.p.types.get(aty) {
+                    let b = self.expr(b, Some(hint.unwrap_or(inner)));
+                    let bty = self.p.expr(b).ty;
+                    let ty = match self.p.types.join(inner, bty) {
+                        Some(t) => t,
+                        None => {
+                            let msg = format!(
+                                "`??` gives {} or {}, which do not fit together",
+                                self.name_of(inner),
+                                self.name_of(bty)
+                            );
+                            self.error(span, msg);
+                            ERROR
+                        }
+                    };
+                    return self.p.add(TExprKind::OrElse(a, b), ty, span);
+                }
                 if !self.p.types.is_optional(aty) && aty != ERROR {
                     let msg = format!(
                         "`??` needs a value that may be nil, and this is {}",
@@ -3451,6 +3520,19 @@ impl<'a> Checker<'a> {
                         self.name_of(bty)
                     );
                     self.error(span, msg);
+                } else if let Ty::Result(ok, err) = t.get(aty).clone() {
+                    let other = self.p.expr(b).ty;
+                    let (ok2, err2) = match t.get(other) {
+                        Ty::Result(o, e) => (*o, *e),
+                        _ => (ok, err),
+                    };
+                    if ![ok, err, ok2, err2].iter().all(|&x| self.compared(x)) {
+                        let name = self.name_of(aty);
+                        self.diags.push(
+                            Diagnostic::new(span, format!("two {name} values are compared with `match`"))
+                                .help("`==` compares Results that hold numbers, strings, bools, Vector3s or cases that hold no values"),
+                        );
+                    }
                 } else if let Ty::OwnEnum(e) = t.get(t.strip_optional(aty)).clone()
                     && self.p.enums[e as usize].has_data()
                 {
@@ -3653,6 +3735,9 @@ impl<'a> Checker<'a> {
             }
         }
         match &c.kind {
+            ExprKind::Name(name) if self.lookup(name).is_none() && (name == "Ok" || name == "Err") => {
+                return self.result_case(name == "Ok", args, hint, span);
+            }
             ExprKind::Name(name) if self.lookup(name).is_none() => {
                 if let Some(b) = Builtin::ALL.into_iter().find(|b| b.name() == name) {
                     return self.builtin(b, args, span);
@@ -3681,6 +3766,9 @@ impl<'a> Checker<'a> {
                 if let Some(Binding::Struct(s)) = self.lookup(name) {
                     return self.new_struct(s, args, span);
                 }
+            }
+            ExprKind::OptField(obj, method) => {
+                return self.opt_field(*obj, method, Some(args), span);
             }
             ExprKind::Field(obj, method) => {
                 match self.space(*obj) {
@@ -3884,10 +3972,17 @@ impl<'a> Checker<'a> {
         self.p.add(TExprKind::Builtin(b, vec![arg]), UNIT, span)
     }
 
+    /// Whether a Result holding this compares with `==`: `Ok` and `Err` are
+    /// told apart, then what they hold compared as Luau does.
+    fn compared(&self, ty: TypeId) -> bool {
+        matches!(self.p.types.get(ty), Ty::Never | Ty::Unit | Ty::Error) || self.shown(ty)
+    }
+
     /// Whether a failed `expect` can show a value of this type as Rivet
     /// writes it, and Luau compares it as Rivet does.
     fn shown(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
+            Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Nil => true,
             Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.shown(*t),
@@ -4322,11 +4417,18 @@ impl<'a> Checker<'a> {
         let kind = self.p.types.get(sty).clone();
         let ok = matches!(
             kind,
-            Ty::OwnEnum(_) | Ty::Enum(_) | Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
+            Ty::OwnEnum(_)
+                | Ty::Enum(_)
+                | Ty::Int
+                | Ty::Number
+                | Ty::String
+                | Ty::Bool
+                | Ty::Result(..)
+                | Ty::Error
         );
         if !ok {
             let msg = format!(
-                "`match` goes over an enum, a number, a string or a bool, and this is {}",
+                "`match` goes over an enum, a Result, a number, a string or a bool, and this is {}",
                 self.name_of(sty)
             );
             let at = self.p.expr(s).span;
@@ -4396,6 +4498,26 @@ impl<'a> Checker<'a> {
                     }
                 }
                 Ty::Bool if bools == [true, true] => {}
+                Ty::Result(..) => {
+                    let missing: Vec<&str> = ["Ok", "Err"]
+                        .into_iter()
+                        .enumerate()
+                        .filter(|(i, _)| !covered.contains(&(*i as u32)))
+                        .map(|(_, w)| w)
+                        .collect();
+                    if !missing.is_empty() {
+                        let first = missing[0];
+                        let list = missing
+                            .iter()
+                            .map(|m| format!("`{m}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        self.diags.push(
+                            Diagnostic::new(span, format!("this `match` misses {list}"))
+                                .help(format!("add `{first}(_) => ...`")),
+                        );
+                    }
+                }
                 Ty::Error => {}
                 _ => {
                     self.diags.push(Diagnostic::new(
@@ -4452,6 +4574,9 @@ impl<'a> Checker<'a> {
         let pat = self.tree.pat(id);
         let span = pat.span;
         let kind = self.p.types.get(sty).clone();
+        if let Ty::Result(t, e) = kind {
+            return self.result_pattern(id, t, e, alternatives);
+        }
         match &pat.kind {
             PatKind::Name(n) if n == "_" => Pattern::Any,
             PatKind::Name(n) => match kind {
@@ -4571,6 +4696,59 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `Ok(x)`, `Err(e)`, `Ok(_)`, `Ok` or `_` over a Result: case 0 is
+    /// `Ok`, case 1 `Err`.
+    fn result_pattern(&mut self, id: tree::PatId, t: TypeId, e: TypeId, alternatives: bool) -> Pattern {
+        let pat = self.tree.pat(id);
+        let span = pat.span;
+        let (word, args) = match &pat.kind {
+            PatKind::Name(n) if n == "_" => return Pattern::Any,
+            PatKind::Name(n) => (n.clone(), None),
+            PatKind::Case { path, args } if path.len() == 1 => (path[0].text.clone(), args.clone()),
+            _ => {
+                self.error(span, "a Result's arms are `Ok(value) => ...` and `Err(error) => ...`");
+                return Pattern::Any;
+            }
+        };
+        let c = match word.as_str() {
+            "Ok" => 0,
+            "Err" => 1,
+            _ => {
+                let msg = format!("a Result is `Ok` or `Err`, never `{word}`");
+                self.error(span, msg);
+                return Pattern::Any;
+            }
+        };
+        let ty = if c == 0 { t } else { e };
+        let Some(args) = args else {
+            return Pattern::Case(c, vec![None]);
+        };
+        if args.len() != 1 {
+            self.error(span, format!("`{word}` holds one value"));
+            return Pattern::Case(c, vec![None]);
+        }
+        let ap = self.tree.pat(args[0]);
+        match &ap.kind {
+            PatKind::Name(n) if n == "_" => Pattern::Case(c, vec![None]),
+            PatKind::Name(n) => {
+                if alternatives {
+                    self.planned(ap.span, "names in a pattern with `|`");
+                }
+                if ty == UNIT {
+                    self.error(ap.span, "this `Ok` holds no value: write `Ok(_)`");
+                    return Pattern::Case(c, vec![None]);
+                }
+                let n = n.clone();
+                let aspan = ap.span;
+                Pattern::Case(c, vec![Some(self.new_local(&n, ty, false, aspan))])
+            }
+            _ => {
+                self.planned(ap.span, "a pattern inside a case's values");
+                Pattern::Case(c, vec![None])
+            }
+        }
+    }
+
     fn case_index(&mut self, e: EnumId, name: &str, span: Span) -> Option<u32> {
         let def = &self.p.enums[e as usize];
         match def.cases.iter().position(|c| c.name == name) {
@@ -4585,6 +4763,241 @@ impl<'a> Checker<'a> {
                 None
             }
         }
+    }
+
+    // ---- Results ----
+
+    /// `Result[t, e]`; a Result can't hold a Result, which in Luau would
+    /// read as the one it holds.
+    fn result_type(&mut self, t: TypeId, e: TypeId, span: Span) -> TypeId {
+        if matches!(self.p.types.get(t), Ty::Result(..)) {
+            self.error(span, "a Result can't hold a Result: `try` the inner one first");
+            return ERROR;
+        }
+        self.p.types.add(Ty::Result(t, e))
+    }
+
+    /// `Ok(value)`, `Ok()` or `Err(error)`, typed by the Result it goes into
+    /// when that is known.
+    fn result_case(&mut self, ok: bool, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
+        let word = if ok { "Ok" } else { "Err" };
+        let want = hint
+            .map(|t| self.p.types.strip_optional(t))
+            .and_then(|t| match self.p.types.get(t) {
+                Ty::Result(a, e) => Some((*a, *e)),
+                _ => None,
+            });
+        if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
+            self.error(a.span, format!("`{word}` takes its value without a name"));
+        }
+        if ok && args.is_empty() {
+            let (t, e) = want.unwrap_or((UNIT, NEVER));
+            if t != UNIT && t != ERROR {
+                let msg = format!("`Ok()` holds no value, and this Result holds {}", self.name_of(t));
+                self.error(span, msg);
+                return self.err_expr(span);
+            }
+            let ty = self.p.types.add(Ty::Result(UNIT, e));
+            return self.p.add(TExprKind::MakeOk(None), ty, span);
+        }
+        if args.len() != 1 {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            let msg = if ok {
+                "`Ok` holds one value, or none for a Result[(), E]: `Ok(x)`, `Ok()`"
+            } else {
+                "`Err` holds one value, what went wrong: `Err(.TooPoor)`"
+            };
+            self.error(span, msg);
+            return self.err_expr(span);
+        }
+        let inner_hint = want.map(|(t, e)| if ok { t } else { e });
+        let v = match inner_hint {
+            Some(h) if h != ERROR => self.expr_to(args[0].value, h),
+            _ => self.expr(args[0].value, None),
+        };
+        let vty = self.p.expr(v).ty;
+        if matches!(self.p.types.get(vty), Ty::Unit) {
+            let at = self.p.expr(v).span;
+            self.error(at, format!("this gives no value for `{word}` to hold"));
+        }
+        let ty = match want {
+            Some((t, e)) if t != ERROR && e != ERROR => self.p.types.add(Ty::Result(t, e)),
+            _ if ok => self.result_type(vty, NEVER, span),
+            _ => self.p.types.add(Ty::Result(NEVER, vty)),
+        };
+        let kind = if ok {
+            TExprKind::MakeOk(Some(v))
+        } else {
+            TExprKind::MakeErr(v)
+        };
+        self.p.add(kind, ty, span)
+    }
+
+    /// `try value`: a Result's value, or the function gives back its error;
+    /// before a Roblox call, the call's value, or the function gives back
+    /// what Roblox stopped it with.
+    fn try_(&mut self, a: ExprId, span: Span) -> TExprId {
+        let v = self.expr(a, None);
+        let vty = self.p.expr(v).ty;
+        let ret = self.fns.last().unwrap().ret;
+        let gives = ret.and_then(|r| match self.p.types.get(r) {
+            Ty::Result(_, e) => Some(*e),
+            _ => None,
+        });
+        let mut call = v;
+        while let TExprKind::Await(inner) = self.p.expr(call).kind {
+            call = inner;
+        }
+        let (fails_with, kind, ty) = match self.p.types.get(vty).clone() {
+            Ty::Result(t, e) => (e, TExprKind::Try(v), t),
+            Ty::Error => return v,
+            _ if matches!(self.p.expr(call).kind, TExprKind::Method(..) | TExprKind::Static(..)) => {
+                (STRING, TExprKind::TryCall(v), vty)
+            }
+            _ => {
+                let msg = format!(
+                    "`try` goes before a Result, or a Roblox call that can fail, and this is {}",
+                    self.name_of(vty)
+                );
+                self.error(span, msg);
+                return self.err_expr(span);
+            }
+        };
+        match (ret, gives) {
+            (None, _) => {
+                self.diags.push(
+                    Diagnostic::new(span, "`try` gives back the error from a function, and this is the top level")
+                        .help("`match` the Result here, or move the lines into a function that gives back a Result"),
+                );
+                return self.err_expr(span);
+            }
+            (Some(r), None) => {
+                if r != ERROR {
+                    let what = if r == UNIT {
+                        "gives back nothing".to_string()
+                    } else {
+                        format!("gives back {}", self.name_of(r))
+                    };
+                    let e = self.name_of(fails_with);
+                    self.diags.push(
+                        Diagnostic::new(span, format!("`try` gives back the error from its function, and this one {what}"))
+                            .help(format!("make it give back `Result[..., {e}]`, or `match` the Result here")),
+                    );
+                }
+                return self.err_expr(span);
+            }
+            (Some(_), Some(e)) => {
+                if !self.p.types.fits(fails_with, e) {
+                    let msg = if matches!(kind, TExprKind::TryCall(_)) {
+                        format!(
+                            "a Roblox call fails with its message, a string, and this function's errors are {}",
+                            self.name_of(e)
+                        )
+                    } else {
+                        format!(
+                            "this fails with {}, and this function's errors are {}",
+                            self.name_of(fails_with),
+                            self.name_of(e)
+                        )
+                    };
+                    let mut d = Diagnostic::new(span, msg);
+                    if matches!(kind, TExprKind::TryCall(_)) {
+                        d = d.help("put the call in a function that gives back `Result[..., string]`, and `match` that");
+                    }
+                    self.diags.push(d);
+                }
+            }
+        }
+        self.p.add(kind, ty, span)
+    }
+
+    /// `value?.field` and `value?.method(...)`: nil when the value is nil,
+    /// else the field or the call's value, read once. Written as `if let`.
+    fn opt_field(
+        &mut self,
+        obj: ExprId,
+        field: &tree::Name,
+        args: Option<&[Arg]>,
+        span: Span,
+    ) -> TExprId {
+        let o = self.expr(obj, None);
+        let oty = self.p.expr(o).ty;
+        if oty == ERROR {
+            if let Some(args) = args {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+            }
+            return self.err_expr(span);
+        }
+        if !matches!(self.p.types.get(oty), Ty::Optional(_)) {
+            let msg = format!(
+                "`?.` reads through a value that may be nil, and this is {}: write `.`",
+                self.name_of(oty)
+            );
+            self.error(span, msg);
+        }
+        let inner = self.p.types.strip_optional(oty);
+        let ospan = self.p.expr(o).span;
+        let l = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "it".into(),
+            ty: inner,
+            mutable: false,
+            span: ospan,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        let read = self.p.add(TExprKind::Local(l), inner, ospan);
+        let was = self.pinned.insert(obj, read);
+        let then = match args {
+            Some(args) => self.method(obj, field, args, span),
+            None => self.field(obj, field, span),
+        };
+        match was {
+            Some(w) => self.pinned.insert(obj, w),
+            None => self.pinned.remove(&obj),
+        };
+        let tty = self.p.expr(then).ty;
+        if tty == ERROR {
+            return self.err_expr(span);
+        }
+        if tty == UNIT || tty == NEVER {
+            let body = Block {
+                stmts: vec![TStmt::Expr { expr: then, span }],
+                tail: None,
+            };
+            return self.p.add(
+                TExprKind::If {
+                    cond: o,
+                    bind: Some(l),
+                    then: body,
+                    els: None,
+                },
+                UNIT,
+                span,
+            );
+        }
+        let ty = self.p.types.optional(tty);
+        let nil = self.p.add(TExprKind::Nil, ty, span);
+        self.p.add(
+            TExprKind::If {
+                cond: o,
+                bind: Some(l),
+                then: Block {
+                    stmts: Vec::new(),
+                    tail: Some(then),
+                },
+                els: Some(Block {
+                    stmts: Vec::new(),
+                    tail: Some(nil),
+                }),
+            },
+            ty,
+            span,
+        )
     }
 
     // ---- Function values ----
