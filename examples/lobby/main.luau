@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 709 4 710 5 711 14 713 15 714 16 715 17 716 18 717 19 718 20 719 21 720 14 721 23 723 24 724 25 725 26 726 27 727 23 728 36 729 38 730 39 733 40 739 43 740 44 742 47 743 48 747 49 749 50 753 51 755 54 756 55 760 56 762 60 763 61 767 62 768 61 769 65 770 66 774 67 776 72 777 73 780 75 781 76 782 77 783 78 784 79 785 80 786 81 787 82 788 83 789 84 790 85 791 87 792 88 793 89 794 90 796 92 803 93 805 94 806 95 807 96 808 97 809 98 815 104 816 98 817 109 818 110 819 111 820 112 821 113 823 114 824 115 825 116 828 119 829 120 830 121 832 123 833 125 834 126 848 131 849 132 850 133 851 134 852 135 853 136 854 137 855 138 856 139 857 141 858 142 859 143 860 144 861 145 862 146 863 147 864 148 865 149 866 150 867 151 869 153 873 154 874 155 875 156 876 157 877 158 878 159 879 160 883 165 884 166 885 167 886 168 887 169 888 170 901 171 903 172 905 174 909 177 910 178 911 179 912 180 914 182 919 184 921 185 922 186 924 188 925 189 926 190 929 193 931 184 932 195 933 196 934 197 937 202 938 203 942 204 943 205 945 207 946 208 947 209 948 208 949 214 950 215 951 216 952 217 953 218 954 219 956 221 957 222 959 224 962 276 963 277 964 278 965 279 966 280 969 0", {"main.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 727 4 728 5 729 14 731 15 732 16 733 17 734 18 735 19 736 20 737 21 738 14 739 23 741 24 742 25 743 26 744 27 745 23 746 36 747 38 748 39 751 40 757 43 758 44 760 47 761 48 765 49 767 50 771 51 773 54 774 55 778 56 780 60 781 61 785 62 786 61 787 65 788 66 792 67 794 72 795 73 798 75 799 76 800 77 801 78 802 79 803 80 804 81 805 82 806 83 807 84 808 85 809 87 810 88 811 89 812 90 814 92 821 93 823 94 824 95 825 96 826 97 827 98 833 104 834 98 835 109 836 110 837 111 838 112 839 113 841 114 842 115 843 116 846 119 847 120 848 121 850 123 851 125 852 126 866 131 867 132 868 133 869 134 870 135 871 136 872 137 873 138 874 139 875 141 876 142 877 143 878 144 879 145 880 146 881 147 882 148 883 149 884 150 885 151 887 153 891 154 892 155 893 156 894 157 895 158 896 159 897 160 901 165 902 166 903 167 904 168 905 169 906 170 919 171 921 172 923 174 927 177 928 178 929 179 930 180 932 182 937 184 939 185 940 186 942 188 943 189 944 190 947 193 949 184 950 195 951 196 952 197 955 202 956 203 960 204 961 205 963 207 964 208 965 209 966 208 967 214 968 215 969 216 970 217 971 218 972 219 974 221 975 222 977 224 980 276 981 277 982 278 983 279 984 280 987 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -92,6 +92,17 @@ do
 		end
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
@@ -115,7 +126,10 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -137,6 +151,10 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 				error(text, 0)
 			end

@@ -2115,3 +2115,19 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
   why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
   undo:    easy: compiler/src/json.rs
+
+2026-12-14  A stop on Roblox is its first line as the error, and the rest a structured warning just before it
+  before:  -- Luau, every stop in a thread:
+           error(`{message}\n  in the {started}, sent by Ana (1): share(0)\n  the last calls the server heard, ...`, 0)
+           -- Error Report: one error per stop, since its text holds who sent what and "3.1 s before"
+  after:   -- Luau, on Roblox (LogService:Warn there); off Roblox unchanged:
+           logs:Warn("{stop}\n{more}", { stop = first, more = rest })   -- the whole stop, counted by its template
+           error(first, 0)                                               -- "main.rivet:9: an int // by 0", counted by its text
+           logs:Warn("slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms })
+           -- $ rivet errors tests/roblox/stops
+           -- main.rivet:9: an int // by 0
+           --   2 times on the server, last at ...
+           --   in the remote `share`, sent by Ana (1): share(0)
+           --   the last calls the server heard, oldest first: ...
+  why:     pains 39 and 20. The Error Report counts an error by a hash of its message (Error Reporting guide, read 2026-12-14: "Each distinct error is identified by a message hash"; groups are regex rules on the message), so a stop whose text names players, values and seconds is a new error every time. Checked on the test game's Error Report through Open Cloud (`ErrorCount` by `MessageHash`, `log-details`): warnings are counted too, and Roblox already writes `<Player>` for a player's name in a client's error, but not the rest. Structured logs are counted by template, and on Roblox 0.750 (Luau execution task, 2026-12-14) `LogService:Warn(template, context)` prints the filled-in text, through MessageOut too. So the error a thread raises is its first line, its Rivet place and message, and the rest goes just before it as one structured warning whose template never changes. Roblox's own stack stays on the error. Not `LogService:Error`: its server logs have no stack trace (a known issue, server-logs post), and `error` keeps it. The slow-thread warning is structured too, so its milliseconds don't split it. `rivet errors` joins each stop with the warning before it that has the same first line, from the rendered text or from a `stop`/`more` context, counts repeats by the error and its stack, and shows the last stop's rest. Off Roblox there is no `LogService:Warn`, so stops in `rivet run` and the case tests are whole, and no expected output changed. Checked: `tests/roblox/run.py threads` and `quarry` on real Roblox, which now read the whole stop from the warning and check the error is the first line alone; `tests/cloud.rs` with two stops of different calls and a template with its context. Not yet checked: the Error Report itself, which only live servers feed (Luau execution tasks never reached it in 30 minutes); `tests/roblox/stops` is published live to the check place for the next time someone joins.
+  undo:    easy: runtime.rs THREADS (`logs`), publish.rs (`stop_rests`, `take_rest`)

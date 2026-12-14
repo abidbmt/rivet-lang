@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 584 141 585 142 586 141 587 240 588 242 589 243 590 244 591 253 592 254 593 256 594 257 596 258 597 259 598 260 599 261 600 262 605 256 606 481 608 482 609 483 613 484 617 485 619 486 623 487 624 488 625 489 626 490 630 491 631 492 632 493 633 494 634 485 636 496 638 497 642 498 643 499 644 500 645 501 646 502 647 503 648 504 649 496 651 506 653 507 654 508 655 509 656 510 657 511 658 512 659 513 660 514 661 506 663 516 664 517 668 518 672 519 673 520 674 521 675 522 676 523 677 524 678 525 679 526 685 516 687 484 691 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 602 141 603 142 604 141 605 240 606 242 607 243 608 244 609 253 610 254 611 256 612 257 614 258 615 259 616 260 617 261 618 262 623 256 624 481 626 482 627 483 631 484 635 485 637 486 641 487 642 488 643 489 644 490 648 491 649 492 650 493 651 494 652 485 654 496 656 497 660 498 661 499 662 500 663 501 664 502 665 503 666 504 667 496 669 506 671 507 672 508 673 509 674 510 675 511 676 512 677 513 678 514 679 506 681 516 682 517 686 518 690 519 691 520 692 521 693 522 694 523 695 524 696 525 697 526 703 516 705 484 709 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -88,6 +88,17 @@ do
 		end
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+	pcall(function()
+		local service = game:GetService("LogService")
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 	function rivet_thread(
 		started: string,
@@ -111,7 +122,10 @@ do
 				end
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 			if not ok then
@@ -133,6 +147,10 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 				error(text, 0)
 			end

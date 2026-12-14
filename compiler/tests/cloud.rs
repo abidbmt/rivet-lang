@@ -91,7 +91,12 @@ fn answer(
             r#"{"gameServerLogs":[
               {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
               {"messageTimestampMs":"2026-12-14T15:40:01Z","severity":0,"message":"Ana joined","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"}
+              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
+              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":2,"message":"rules.rivet:2: an int // by 0\n  in the remote `give`, sent by Ana (1): give(0)\n  the last calls the server heard, oldest first:\n    Ana (1): give(0), 0.0 s before","stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":3,"message":"rules.rivet:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 9"},
+              {"messageTimestampMs":"2026-12-14T15:41:30Z","severity":2,"message":"slow: the remote `give` ran 5.1 ms in one go (a frame has 16.7 ms)","stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":2,"message":"{stop}\n{more}","context":{"stop":"rules.rivet:2: an int // by 0","more":"  in the remote `give`, sent by Bo (2): give(0)\n  the last calls the server heard, oldest first:\n    Ana (1): give(0), 60.0 s before\n    Bo (2): give(0), 0.0 s before"},"stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":3,"message":"rules.rivet:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 9"}
             ]}"#
             .replace("LINE", &w.server_line.to_string()),
         ),
@@ -241,7 +246,14 @@ fn publish_then_read_errors() {
     assert!(ok, "{out}");
     assert_eq!(
         out,
-        "place 77, version 7: 3 errors on 1 server, 1 play session\n\
+        "place 77, version 7: 5 errors on 1 server, 1 play session\n\
+         \n\
+         rules.rivet:2: an int // by 0\n  \
+           2 times on the server, last at 2026-12-14T15:42:00Z\n  \
+           in the remote `give`, sent by Bo (2): give(0)\n  \
+           the last calls the server heard, oldest first:\n    \
+             Ana (1): give(0), 60.0 s before\n    \
+             Bo (2): give(0), 0.0 s before\n\
          \n\
          main.rivet:13: Ana's client stops\n  \
            1 time on the client, last at 2026-12-14T15:40:05Z\n\
