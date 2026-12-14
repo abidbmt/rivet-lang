@@ -68,6 +68,15 @@ impl LineMap {
                     out.push_str(&format!("{}:{}", self.source, line));
                     rest = &after[digits..];
                 }
+                // A line of Rivet's own Luau, such as a helper at the top.
+                None if digits > 0
+                    && after[..digits]
+                        .parse::<usize>()
+                        .is_ok_and(|n| n >= 1 && n <= self.lines.len()) =>
+                {
+                    out.push_str("Rivet's own Luau");
+                    rest = &after[digits..];
+                }
                 None => {
                     out.push_str(&pattern);
                     rest = after;

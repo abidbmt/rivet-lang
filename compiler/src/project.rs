@@ -1,19 +1,24 @@
 //! A Rivet project, and the build folder the compiler writes from it.
 //!
-//! For now a project is a folder holding `main.rivet`, which runs on the
-//! server. Its name is the folder's name. `rivet build` writes:
+//! For now a project is a folder holding `main.rivet`, whose top level runs
+//! on the server, and whose `client` parts run on each player's client. Its
+//! name is the folder's name. `rivet build` writes:
 //!
 //! ```text
 //! build/
-//!   luau/main.luau             the Luau, a ModuleScript
+//!   luau/main.luau             the server's Luau, a ModuleScript
 //!   luau/main.luau.map         its line map
 //!   start.server.luau          a Script that runs main when the place runs
+//!   luau/client.luau           the client's Luau, when there is a client part
+//!   luau/client.luau.map       its line map
+//!   start.client.luau          a LocalScript that runs it on each client
 //!   standin-rojo.*.project.json  the stand-in's config, written from the above
 //!   place.rbxl                 a whole place with a baseplate, from `rivet place`
 //!   rivet.rbxm                 the folder `Rivet` alone, from `rivet place`
 //! ```
 //!
-//! In a place, both live in `ServerScriptService.Rivet`. The program is a
+//! In a place, the server's two live in `ServerScriptService.Rivet`, and the
+//! client's two in `StarterPlayer.StarterPlayerScripts.Rivet`. The program is a
 //! ModuleScript so that anything can start it by requiring it: the Script when
 //! the place runs in Studio or a live server, and the Open Cloud task, in which
 //! scripts do not start on their own. A run on real Roblox puts `rivet.rbxm`
@@ -29,6 +34,9 @@ use crate::standin;
 pub struct Layout {
     pub name: String,
     pub scripts: Vec<Script>,
+    /// Scripts in `StarterPlayer.StarterPlayerScripts.Rivet`, which Roblox
+    /// copies to each player's client; empty when no code runs there.
+    pub client_scripts: Vec<Script>,
     /// A plain baseplate in Workspace, so the place can be played in Studio
     /// before a game gives it a world of its own.
     pub baseplate: bool,
@@ -45,6 +53,8 @@ pub struct Script {
 
 pub const START_SCRIPT: &str =
     "-- Written by Rivet: runs the program when the place runs.\nrequire(script.Parent.main)\n";
+
+pub const CLIENT_START_SCRIPT: &str = "-- Written by Rivet: runs the client's part on each player's client.\nrequire(script.Parent.client)\n";
 
 pub struct Built {
     pub build: PathBuf,
@@ -80,7 +90,9 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     }
     let text = std::fs::read_to_string(&main).map_err(|e| format!("{}: {e}", main.display()))?;
     let file = SourceFile::new("main.rivet", text);
-    let luau = crate::compile(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    let sides =
+        crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    let luau = sides.server;
 
     let build = dir.join("build");
     // The build folder is written whole each time, so nothing stale survives.
@@ -95,6 +107,22 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     write("luau/main.luau", &luau.text)?;
     write("luau/main.luau.map", &luau.map.to_json())?;
     write("start.server.luau", START_SCRIPT)?;
+    let mut client_scripts = Vec::new();
+    if let Some(client) = &sides.client {
+        write("luau/client.luau", &client.text)?;
+        write("luau/client.luau.map", &client.map.to_json())?;
+        write("start.client.luau", CLIENT_START_SCRIPT)?;
+        client_scripts = vec![
+            Script {
+                name: "client".into(),
+                path: "luau/client.luau".into(),
+            },
+            Script {
+                name: "start".into(),
+                path: "start.client.luau".into(),
+            },
+        ];
+    }
     let layout = Layout {
         name,
         scripts: vec![
@@ -107,6 +135,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
                 path: "start.server.luau".into(),
             },
         ],
+        client_scripts,
         baseplate: true,
     };
     standin::rojo::write_configs(&build, &layout).map_err(|e| e.to_string())?;

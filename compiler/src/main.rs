@@ -35,9 +35,16 @@ fn main() -> ExitCode {
         ["place", dir] => rivet::project::place(Path::new(dir), level)
             .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display())),
         ["run", file] => return run(Path::new(file), level),
-        ["luau", file] => read(Path::new(file))
-            .and_then(|f| compile(&f, level))
-            .map(|l| print!("{}", l.text)),
+        ["luau", file] => read(Path::new(file)).and_then(|f| {
+            rivet::compile_sides(&f, level)
+                .map(|s| {
+                    print!("{}", s.server.text);
+                    if let Some(c) = s.client {
+                        print!("\n-- ---- each player's client ----\n\n{}", c.text);
+                    }
+                })
+                .map_err(|d| rivet::diag::render_all(&d, &f))
+        }),
         ["tree", file] => read(Path::new(file)).and_then(|f| {
             rivet::syntax::parse(&f.text)
                 .map(|t| print!("{}", t.sexp()))

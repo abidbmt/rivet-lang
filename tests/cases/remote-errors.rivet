@@ -1,0 +1,25 @@
+struct Kind {
+    value: int
+}
+server remote fn no_player(n: int) {
+    print(n)
+}
+server remote fn sends(player: Player, kind: Kind, many: [int]) {
+    print(kind.value)
+}
+server remote fn gives(player: Player) -> int {
+    1
+}
+client remote fn shown(at: Vector3, part: Part?) {
+    print(at.X)
+}
+fn caller() {
+    tell(1)
+}
+saved struct Progress {
+    coins: int
+    spot: Vector3 = Vector3(0, 0, 0)
+}
+fn not_on_top() {
+    client let x = 1
+}

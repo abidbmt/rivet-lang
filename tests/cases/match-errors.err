@@ -1,0 +1,34 @@
+match-errors.rivet:7:5: error: this `match` misses `Hitting`, `Stunned`
+  7 |     match goal {
+    |     ^^^^^^^^^^^^
+   help: add `Hitting => ...`, or `_ => ...` for the rest
+match-errors.rivet:14:9: error: `Goal` has no case `Walkng`
+  14 |         Walkng => 1
+     |         ^^^^^^
+    help: did you mean `Walking`?
+match-errors.rivet:15:9: error: `Hitting` holds 2 values, and this names 1
+  15 |         Hitting(a) => 2
+     |         ^^^^^^^^^^
+match-errors.rivet:19:9: error: `Hitting` holds values: `Goal.Hitting(target, next_swing)`
+  19 | let g = Goal.Hitting
+     |         ^^^^^^^^^^^^
+match-errors.rivet:20:9: error: `Walking` holds no values: `Goal.Walking`
+  20 | let h = Goal.Walking(1)
+     |         ^^^^^^^^^^^^^^^
+match-errors.rivet:21:9: error: `Stunned` holds 1 value, and is given 2: `Goal.Stunned(until)`
+  21 | let s = Goal.Stunned(until: 1, 2)
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+match-errors.rivet:22:12: error: two Goal values are compared with `match`
+  22 | let same = Goal.Stunned(until: 1) == Goal.Stunned(until: 1)
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `==` tests a case that holds no values, such as `goal == .Walking`
+match-errors.rivet:23:26: error: this value of `Stunned` is `until`, not `at`
+  23 | let named = Goal.Stunned(at: 1)
+     |                          ^^
+    help: `Goal.Stunned(until)`
+match-errors.rivet:25:5: error: this `match` misses values: add `_ => ...` for the rest
+  25 |     match n {
+     |     ^^^^^^^^^
+match-errors.rivet:27:9: error: this is string, and the value is int
+  27 |         "one" => "one"
+     |         ^^^^^

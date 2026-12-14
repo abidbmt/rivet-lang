@@ -7,6 +7,7 @@ use crate::roblox::{Api, ApiType, api};
 
 pub type TypeId = u32;
 pub type StructId = u32;
+pub type EnumId = u32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Ty {
@@ -33,6 +34,8 @@ pub enum Ty {
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, TypeId),
     Struct(StructId),
+    /// A Rivet enum: one of its cases, each with its own values.
+    OwnEnum(EnumId),
     /// A Roblox class, by its index in the API.
     Class(u32),
     /// A Roblox data type such as `Vector3`, by its index in the API.
@@ -48,6 +51,8 @@ pub struct Types {
     ids: HashMap<Ty, TypeId>,
     /// Struct names, for messages.
     pub struct_names: Vec<String>,
+    /// Rivet enum names, for messages.
+    pub enum_names: Vec<String>,
 }
 
 pub const ERROR: TypeId = 0;
@@ -66,6 +71,7 @@ impl Default for Types {
             list: Vec::new(),
             ids: HashMap::new(),
             struct_names: Vec::new(),
+            enum_names: Vec::new(),
         };
         for ty in [
             Ty::Error,
@@ -186,6 +192,7 @@ impl Types {
                 }
             }
             Ty::Struct(s) => self.struct_names[*s as usize].clone(),
+            Ty::OwnEnum(e) => self.enum_names[*e as usize].clone(),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),

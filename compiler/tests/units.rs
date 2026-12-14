@@ -147,6 +147,7 @@ fn baseplate_top_is_at_zero() {
     let layout = Layout {
         name: "place".into(),
         scripts: vec![],
+        client_scripts: vec![],
         baseplate: true,
     };
     write_configs(&dir, &layout).unwrap();

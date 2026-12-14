@@ -59,12 +59,13 @@ fn blocks(p: &Program) -> Vec<&Block> {
                 | TStmt::Range { body, .. }
                 | TStmt::Each { body, .. }
                 | TStmt::On { body, .. }
-                | TStmt::After { body, .. } => walk(p, body, out),
+                | TStmt::After { body, .. }
+                | TStmt::Client { body, .. } => walk(p, body, out),
                 TStmt::Fn { f, .. } => walk(p, &p.fns[*f as usize].body, out),
                 TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
             }
         }
-        // Blocks inside expressions: `if`.
+        // Blocks inside expressions: `if`, `match`, function values.
         let mut exprs = Vec::new();
         for s in &b.stmts {
             stmt_exprs(s, &mut exprs);
@@ -74,10 +75,17 @@ fn blocks(p: &Program) -> Vec<&Block> {
         while i < exprs.len() {
             let e = exprs[i];
             i += 1;
-            if let TExprKind::If { then, els, .. } = &p.expr(e).kind {
-                walk(p, then, out);
-                if let Some(b) = els {
-                    walk(p, b, out);
+            for inner in p.inner_blocks(e) {
+                walk(p, inner, out);
+            }
+            if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+                for arm in arms {
+                    for pat in &arm.pats {
+                        if let Pattern::Value(v) = pat {
+                            exprs.push(*v);
+                        }
+                    }
+                    exprs.extend(arm.guard);
                 }
             }
             exprs.extend(p.children(e));
@@ -97,7 +105,7 @@ fn stmt_exprs(s: &TStmt, out: &mut Vec<TExprId>) {
             match place {
                 Place::Local(_) => {}
                 Place::Field(o, _) => out.push(*o),
-                Place::Index(o, k) => out.extend([*o, *k]),
+                Place::Index(o, k) | Place::ListIndex(o, k) => out.extend([*o, *k]),
             }
             out.push(*value);
         }
@@ -106,7 +114,7 @@ fn stmt_exprs(s: &TStmt, out: &mut Vec<TExprId>) {
         TStmt::Each { list, .. } => out.push(*list),
         TStmt::On { signal, .. } => out.push(*signal),
         TStmt::After { delay, .. } => out.push(*delay),
-        TStmt::Fn { .. } => {}
+        TStmt::Fn { .. } | TStmt::Client { .. } => {}
     }
 }
 
@@ -254,7 +262,8 @@ fn retain_block(p: &mut Program, b: &mut Block, keep: &dyn Fn(&Program, &TStmt) 
             | TStmt::Range { body, .. }
             | TStmt::Each { body, .. }
             | TStmt::On { body, .. }
-            | TStmt::After { body, .. } => dropped |= retain_block(p, body, keep),
+            | TStmt::After { body, .. }
+            | TStmt::Client { body, .. } => dropped |= retain_block(p, body, keep),
             _ => {}
         }
     }
