@@ -17,6 +17,7 @@ use std::fmt::Write as _;
 use crate::linemap::LineMap;
 use crate::source::SourceFile;
 use crate::storage::Storage;
+use crate::tests::Reach;
 use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
@@ -69,13 +70,22 @@ pub fn has_client(program: &Program) -> bool {
         .body
         .stmts
         .iter()
-        .any(|s| belongs(program, s, Side::Client))
+        .any(|s| belongs(program, s, Side::Client, None))
 }
 
-/// Whether a top-level statement is written into this side's module.
-fn belongs(p: &Program, s: &TStmt, side: Side) -> bool {
+/// Whether a top-level statement is written into this side's module, or
+/// with `tests`, into the tests' module: only what the tests reach.
+fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
+    if let Some(r) = tests {
+        return match s {
+            TStmt::Fn { f, .. } => r.fns[*f as usize],
+            TStmt::Let { local, .. } => r.locals[*local as usize],
+            _ => false,
+        };
+    }
     match s {
         TStmt::Client { .. } => side == Side::Client,
+        TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
         TStmt::Fn { f, .. } => match side {
             Side::Client => p.client_fns.get(*f as usize).copied().unwrap_or(false),
             _ => p.fns[*f as usize].side != Side::Client,
@@ -105,13 +115,44 @@ pub fn write_side(
     header: &str,
     side: Side,
 ) -> Luau {
-    let first = write_with(program, storage, file, header, side, &Spill::default());
+    write_module(program, storage, file, header, side, None)
+}
+
+/// The module `rivet test` runs off Roblox: the tests, what they reach, and
+/// a runner that runs the test its first value names, or lists them all.
+pub fn write_tests(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    reach: &Reach,
+) -> Luau {
+    write_module(program, storage, file, header, Side::Server, Some(reach))
+}
+
+fn write_module(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    side: Side,
+    tests: Option<&Reach>,
+) -> Luau {
+    let first = write_with(
+        program,
+        storage,
+        file,
+        header,
+        side,
+        &Spill::default(),
+        tests,
+    );
     let count = top_locals(&first.text);
     if count <= TOP_LOCALS {
         return first;
     }
-    let spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1);
-    write_with(program, storage, file, header, side, &spill)
+    let spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
+    write_with(program, storage, file, header, side, &spill, tests)
 }
 
 /// The number of locals a module declares at its top level.
@@ -135,7 +176,13 @@ struct Spill {
 impl Spill {
     /// `n` of this side's top-level `let`s, `var`s and functions, those read
     /// least first, so the names hot code uses stay locals.
-    fn choose(p: &Program, storage: &Storage, side: Side, n: usize) -> Spill {
+    fn choose(
+        p: &Program,
+        storage: &Storage,
+        side: Side,
+        n: usize,
+        tests: Option<&Reach>,
+    ) -> Spill {
         let mut uses_local = vec![0usize; p.locals.len()];
         let mut uses_fn = vec![0usize; p.fns.len()];
         for e in &p.exprs {
@@ -148,7 +195,7 @@ impl Spill {
         // (uses, order, which): a later name goes first among equals.
         let mut all: Vec<(usize, usize, Result<LocalId, FnId>)> = Vec::new();
         for (i, st) in p.body.stmts.iter().enumerate() {
-            if !belongs(p, st, side) {
+            if !belongs(p, st, side, tests) {
                 continue;
             }
             match st {
@@ -181,7 +228,9 @@ fn write_with(
     header: &str,
     side: Side,
     spill: &Spill,
+    tests: Option<&Reach>,
 ) -> Luau {
+    let testing = tests.is_some();
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     let remotes: Vec<FnId> = (0..program.fns.len() as FnId)
@@ -317,7 +366,7 @@ fn write_with(
             .body
             .stmts
             .iter()
-            .filter(|s| belongs(program, s, side))
+            .filter(|s| belongs(program, s, side, tests))
             .cloned()
             .collect(),
         tail: None,
@@ -342,6 +391,7 @@ fn write_with(
         followed: HashSet::new(),
         row_each: false,
         spilled: spill.locals.clone(),
+        testing,
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
@@ -354,6 +404,9 @@ fn write_with(
     let mut used = Vec::new();
     for s in &body.stmts {
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
+    }
+    if testing {
+        w.lines(crate::runtime::TESTS);
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -398,6 +451,7 @@ fn write_with(
         w.lines(crate::runtime::UNTIL);
     }
     let mine_sent = side == Side::Server
+        && !testing
         && !program.mine_shows.is_empty()
         && program.structs.iter().any(|s| s.saved);
     if keyed_rows || mine_sent {
@@ -473,13 +527,13 @@ fn write_with(
         let case = &program.enums[*en as usize].cases[*c as usize].name;
         w.line(&format!("local {n} = table.freeze({{\"{case}\"}})"));
     }
-    if !remotes.is_empty() {
+    if !remotes.is_empty() && !testing {
         w.remotes(&remotes);
     }
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
         .collect();
-    if side == Side::Server && !saved.is_empty() {
+    if side == Side::Server && !saved.is_empty() && !testing {
         w.lines(crate::runtime::CODEC);
         let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
         if !mine.is_empty() {
@@ -518,6 +572,36 @@ fn write_with(
     }
     w.block(&body, &Tail::Discard);
     w.at = 0;
+    if testing {
+        // Run the test the first value names, or with none, list them.
+        // In the order they are written, file by file.
+        let tests: Vec<(&str, String)> = body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Fn { f, .. } => program.fns[*f as usize]
+                    .test
+                    .as_deref()
+                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                _ => None,
+            })
+            .collect();
+        w.line("local rivet_tests = {");
+        w.indent += 1;
+        for (name, f) in tests {
+            let mut n = String::new();
+            string(&mut n, name);
+            w.line(&format!("{{{n}, {f}}},"));
+        }
+        w.indent -= 1;
+        w.line("}");
+        w.lines(crate::runtime::TEST_RUNNER);
+        return Luau {
+            text: w.text,
+            map: w.map,
+            roblox: false,
+        };
+    }
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
         // Progress.loaded` hears each of them.
@@ -870,6 +954,8 @@ struct Writer<'a> {
     row_each: bool,
     /// Top-level locals kept in `rivet_top`, which are set, not declared.
     spilled: HashSet<LocalId>,
+    /// Writing the tests' module, which runs off Roblox.
+    testing: bool,
 }
 
 impl Writer<'_> {
@@ -2290,7 +2376,8 @@ impl Writer<'_> {
             }
             TExprKind::Dirty(s, record) => {
                 // Only the server sends; a client's copy is the server's.
-                if self.side != Side::Client {
+                // Off Roblox, in tests, there is no player to send to.
+                if self.side != Side::Client && !self.testing {
                     let name = self.saved_names[*s as usize].clone();
                     match record {
                         Some(r) => {
@@ -2370,6 +2457,32 @@ impl Writer<'_> {
                 let vs = self.values(&[*m, *k]);
                 self.line(&format!("{}[{}] = nil", vs[0].text, vs[1].text));
             }
+            TExprKind::Builtin(Builtin::Expect, args) => {
+                let at = self.place_of(x.span);
+                let what = self.source_of(x.span);
+                let v = self.value(args[0]);
+                self.line(&format!(
+                    "if not {} then rivet_expect({at}, {what}) end",
+                    v.at(P_UNARY)
+                ));
+            }
+            TExprKind::Builtin(Builtin::ExpectCmp(op), args) => {
+                let (op, args) = (*op, args.clone());
+                let at = self.place_of(x.span);
+                let what = self.source_of(x.span);
+                let shows: Vec<&str> = args
+                    .iter()
+                    .map(|&a| self.shows_as(self.p.expr(a).ty))
+                    .collect();
+                let (a, b) = (shows[0], shows[1]);
+                let vs = self.values(&args);
+                let (l, r) = (self.temp(), self.temp());
+                self.line(&format!("local {l}, {r} = {}, {}", vs[0].text, vs[1].text));
+                let (sym, _) = op_info(op);
+                self.line(&format!(
+                    "if not ({l} {sym} {r}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
+                ));
+            }
             TExprKind::Call(..)
             | TExprKind::Method(..)
             | TExprKind::Static(..)
@@ -2390,6 +2503,39 @@ impl Writer<'_> {
                     self.expr_stmt(c, false);
                 }
             }
+        }
+    }
+
+    /// `"file.rivet:12"`, as Luau text: where an `expect` is.
+    fn place_of(&self, span: crate::source::Span) -> String {
+        let part = &self.file.parts[self.file.part_at(span.start)];
+        let mut out = String::new();
+        string(
+            &mut out,
+            &format!("{}:{}", part.name, self.file.line(span.start)),
+        );
+        out
+    }
+
+    /// The Rivet an `expect` is written as, as Luau text, on one line.
+    fn source_of(&self, span: crate::source::Span) -> String {
+        let text = &self.file.text[span.start as usize..span.end as usize];
+        let one: Vec<&str> = text.split_whitespace().collect();
+        let mut out = String::new();
+        string(&mut out, &one.join(" "));
+        out
+    }
+
+    /// How a failed `expect` shows a value of this type: `e` for a case,
+    /// `.Blue`; `s` for a string, in quotes; `v` for a Vector3; else as Luau
+    /// prints it.
+    fn shows_as(&self, ty: crate::types::TypeId) -> &'static str {
+        match self.p.types.get(ty) {
+            Ty::OwnEnum(_) => "e",
+            Ty::String => "s",
+            Ty::Data(_) => "v",
+            Ty::Optional(t) => self.shows_as(*t),
+            _ => "",
         }
     }
 

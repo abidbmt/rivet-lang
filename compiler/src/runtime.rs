@@ -847,3 +847,51 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 	end)
 	return mine
 end"#;
+
+/// The tests' module, off Roblox: a Vector3 is Luau's vector, as on Roblox,
+/// made through a stand-in of `Vector3.new`; `rivet_expect` stops a test
+/// with where it failed and, for a comparison, both sides.
+pub const TESTS: &str = r#"local Vector3 = {
+	new = function(x: number?, y: number?, z: number?): vector
+		return vector.create(x or 0, y or 0, z or 0)
+	end,
+}
+local function rivet_shown(v: any, how: string): string
+	if v == nil then
+		return "nil"
+	elseif how == "e" then
+		return "." .. v
+	elseif how == "s" then
+		return string.format("%q", v)
+	elseif how == "v" then
+		return `Vector3({v.X}, {v.Y}, {v.Z})`
+	end
+	return tostring(v)
+end
+local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: string?, rhow: string?): never
+	local text = `{at}: {what}`
+	if lhow ~= nil then
+		text ..= `\n  left:  {rivet_shown(l, lhow)}\n  right: {rivet_shown(r, rhow :: string)}`
+	end
+	error({ rivet_expect = text }, 0)
+end"#;
+
+/// The end of the tests' module: with a test's number as its first value, it
+/// runs that test and says how it went after a line `--rivet--`; with none,
+/// it prints each test's name, one a line.
+pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...))
+if rivet_pick == nil then
+	for _, t in rivet_tests do
+		print(t[1])
+	end
+else
+	local ok, err = pcall(rivet_tests[rivet_pick][2])
+	if ok then
+		print("--rivet--\nok")
+	elseif type(err) == "table" and err.rivet_expect then
+		print("--rivet--\nexpect\n" .. err.rivet_expect)
+	else
+		print("--rivet--\nerror\n" .. tostring(err))
+	end
+end
+return nil"#;

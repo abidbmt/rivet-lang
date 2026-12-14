@@ -1,0 +1,18 @@
+fn check() {
+    expect(true)
+}
+test(name) {
+    expect(true)
+}
+test("twice") {
+    expect(1)
+}
+test("twice") {
+}
+test("") {
+}
+fn inner() {
+    test("inside") {
+        expect(true)
+    }
+}

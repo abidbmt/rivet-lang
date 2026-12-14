@@ -1,0 +1,12 @@
+test-roblox.rivet:16:1: error: this test reaches a new `Part` at test-roblox.rivet:1, by way of `paint` and `sign`: tests run off Roblox, without its services, Instances or waits
+  16 | test("paints the sign") {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: test the logic in a function that takes and gives plain values
+test-roblox.rivet:19:1: error: this test reaches the property `Name` at test-roblox.rivet:7, by way of `hello`: tests run off Roblox, without its services, Instances or waits
+  19 | test("says hello") {
+     | ^^^^^^^^^^^^^^^^^^^^
+    help: test the logic in a function that takes and gives plain values
+test-roblox.rivet:22:1: error: this test reaches `task.wait` at test-roblox.rivet:11, by way of `later`: tests run off Roblox, without its services, Instances or waits
+  22 | test("waits") {
+     | ^^^^^^^^^^^^^^^
+    help: test the logic in a function that takes and gives plain values

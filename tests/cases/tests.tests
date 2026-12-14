@@ -1,0 +1,19 @@
+ok    the smaller team gets the newcomer
+ok    a point goes to its team
+ok    each test starts from the declared values
+ok    a shot is spent past its reach
+FAIL  a failed comparison shows both sides
+      tests.rivet:75: expect(leader() == .Red)
+        left:  .Blue
+        right: .Red
+FAIL  a failure shows the line and what it printed
+      tests.rivet:80: expect(red_points > 0 and blue_points > 0)
+      it printed:
+      red has 0
+FAIL  a mistake stops the test with its line
+      stopped with an error: tests.rivet:84: no place 1 in a list of 0
+FAIL  strings and vectors show as Rivet writes them
+      tests.rivet:91: expect(name != "Ana Bo")
+        left:  "Ana Bo"
+        right: "Ana Bo"
+8 tests: 4 passed, 4 failed
