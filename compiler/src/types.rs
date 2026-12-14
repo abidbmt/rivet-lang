@@ -101,6 +101,11 @@ impl Types {
         id
     }
 
+    /// The id of a type already made, if it has been.
+    pub fn find(&self, ty: &Ty) -> Option<TypeId> {
+        self.ids.get(ty).copied()
+    }
+
     pub fn get(&self, id: TypeId) -> &Ty {
         &self.list[id as usize]
     }

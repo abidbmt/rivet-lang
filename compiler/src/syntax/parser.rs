@@ -298,8 +298,34 @@ impl Parser {
                     None
                 };
                 self.expect(&Tok::Eq, "`=`")?;
+                // `let panel = Frame(...) { ... }`: an Instance with its
+                // children, the one block a `let` may be passed.
+                if starts_postfix(self.peek()) {
+                    let left = self.postfix()?;
+                    if self.at(&Tok::LBrace) {
+                        let children = Some(self.block()?);
+                        return Ok(DeclKind::Let {
+                            pat,
+                            ty,
+                            value: left,
+                            children,
+                        });
+                    }
+                    let (value, _) = self.climb(left, L_POSTFIX, L_COALESCE)?;
+                    return Ok(DeclKind::Let {
+                        pat,
+                        ty,
+                        value,
+                        children: None,
+                    });
+                }
                 let value = self.expr()?;
-                Ok(DeclKind::Let { pat, ty, value })
+                Ok(DeclKind::Let {
+                    pat,
+                    ty,
+                    value,
+                    children: None,
+                })
             }
             Tok::Var => {
                 self.bump();

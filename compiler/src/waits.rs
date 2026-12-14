@@ -22,6 +22,7 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         p,
         waits: &waits,
         diags: Vec::new(),
+        children: false,
     };
     c.block(&p.body, false);
     for f in &p.fns {
@@ -122,6 +123,8 @@ struct Check<'a> {
     p: &'a Program,
     waits: &'a [bool],
     diags: Vec<Diagnostic>,
+    /// Among an Instance's children, which are made at once.
+    children: bool,
 }
 
 impl Check<'_> {
@@ -146,7 +149,11 @@ impl Check<'_> {
             TStmt::On { body, .. }
             | TStmt::After { body, .. }
             | TStmt::Spawn { body, .. }
-            | TStmt::Client { body, .. } => self.block(body, false),
+            | TStmt::Client { body, .. } => {
+                let was = std::mem::replace(&mut self.children, false);
+                self.block(body, false);
+                self.children = was;
+            }
             // Checked once, from the program's list of functions.
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
         }
@@ -156,8 +163,25 @@ impl Check<'_> {
         let p = self.p;
         let x = p.expr(e);
         let waits = call_waits(p, self.waits, e);
+        if let TExprKind::Remake { owner, body, .. } = &x.kind {
+            self.expr(*owner, false, in_closure);
+            if let TExprKind::Closure { body: b, .. } = &p.expr(*body).kind {
+                let was = std::mem::replace(&mut self.children, true);
+                self.block(b, true);
+                self.children = was;
+            }
+            return;
+        }
         if let TExprKind::Await(inner) = &x.kind {
-            if in_closure {
+            if in_closure && self.children {
+                self.diags.push(
+                    Diagnostic::new(
+                        x.span,
+                        "an Instance's children are made all at once, so nothing among them can wait",
+                    )
+                    .help("wait before making the Instance"),
+                );
+            } else if in_closure {
                 self.diags.push(
                     Diagnostic::new(
                         x.span,
@@ -183,7 +207,11 @@ impl Check<'_> {
                 "{name} can wait, and other code runs meanwhile: write `await` before the call"
             );
             let d = Diagnostic::new(x.span, msg);
-            let d = if in_closure {
+            let d = if in_closure && self.children {
+                d.help(
+                    "an Instance's children are made all at once: wait before making the Instance",
+                )
+            } else if in_closure {
                 d.help(
                     "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
                 )

@@ -1,6 +1,7 @@
 //! The Rivet compiler. compiler/README.md lays out the stages:
 //!
-//! source → syntax tree (`syntax`) → typed program (`check`, `typed`)
+//! source → syntax tree (`syntax`) → typed program (`check`, `typed`,
+//! `follow`)
 //! → optimizer (`optimize`, `effects`) → where values live (`storage`)
 //! → Luau and line map (`luau`, `linemap`)
 //! → build folder and place (`project`, `standin`).
@@ -8,6 +9,7 @@
 pub mod check;
 pub mod diag;
 pub mod effects;
+pub mod follow;
 pub mod linemap;
 pub mod luau;
 pub mod optimize;

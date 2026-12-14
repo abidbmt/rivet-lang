@@ -84,6 +84,8 @@ cond: expr | LET pattern EQ expr ;
 
 let_decl: LET pattern EQ expr
         | LET pattern COLON type EQ expr
+        | LET pattern EQ postfix block
+        | LET pattern COLON type EQ postfix block
         ;
 var_decl: VAR NAME EQ expr
         | VAR NAME COLON type

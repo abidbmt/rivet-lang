@@ -154,6 +154,21 @@ pub fn write_side(
         "rivet_remotes",
         "rivet_until",
         "rivet_owned",
+        "rivet_shows",
+        "rivet_show",
+        "rivet_follow",
+        "rivet_remake",
+        "rivet_scope",
+        "rivet_set",
+        "rivet_join",
+        "rivet_leave",
+        "RivetSet",
+        "rivet_merge",
+        "rivet_mine",
+        "rivet_dirty",
+        "rivet_send",
+        "rivet_sending",
+        "rivet_changed",
     ] {
         reserved.insert(n.to_string());
     }
@@ -213,6 +228,7 @@ pub fn write_side(
         saved_names,
         storage,
         cols,
+        followed: HashSet::new(),
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
@@ -232,8 +248,53 @@ pub fn write_side(
     if past_end {
         w.lines(crate::runtime::PAST_END);
     }
-    if uses_until(program, &body) {
+    // What this side's properties and blocks follow, and the saved structs a
+    // client reads as `.mine`.
+    let mut followed: HashSet<u32> = HashSet::new();
+    let mut mirrored: Vec<StructId> = Vec::new();
+    for &e in &used {
+        match &program.expr(e).kind {
+            TExprKind::Follow(shows, _) | TExprKind::Remake { shows, .. } => {
+                followed.extend(shows.iter().copied())
+            }
+            TExprKind::SavedMine(s) if side == Side::Client && !mirrored.contains(s) => {
+                mirrored.push(*s)
+            }
+            _ => {}
+        }
+    }
+    mirrored.sort();
+    for (s, shows) in &program.mine_shows {
+        if mirrored.contains(s) {
+            followed.extend(shows.iter().copied());
+        }
+    }
+    w.followed = followed.clone();
+    if uses_until(program, &body) || !followed.is_empty() {
         w.lines(crate::runtime::UNTIL);
+    }
+    if !followed.is_empty() {
+        w.lines(crate::runtime::FOLLOW);
+        let mut shown: Vec<u32> = followed.iter().copied().collect();
+        shown.sort();
+        // One set for each thing followed, by its index in the program.
+        w.line("local rivet_shows = {");
+        w.indent += 1;
+        for i in 0..=*shown.last().unwrap() {
+            let what = match &program.shows[i as usize] {
+                ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
+                ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
+                ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
+                ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
+            };
+            if followed.contains(&i) {
+                w.line(&format!("rivet_set(), -- {what}"));
+            } else {
+                w.line("false,");
+            }
+        }
+        w.indent -= 1;
+        w.line("}");
     }
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
@@ -253,8 +314,8 @@ pub fn write_side(
             }
         }
     }
-    for st in &program.structs {
-        if side == Side::Server
+    for (s, st) in program.structs.iter().enumerate() {
+        if (side == Side::Server || mirrored.contains(&(s as StructId)))
             && let Some(f) = st.fresh
         {
             program.each_expr(f, &mut note);
@@ -286,10 +347,23 @@ pub fn write_side(
         .filter(|&s| program.structs[s as usize].saved)
         .collect();
     if side == Side::Server && !saved.is_empty() {
+        w.lines(crate::runtime::CODEC);
+        let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
+        if !mine.is_empty() {
+            w.lines(crate::runtime::MIRROR);
+        }
         w.lines(crate::runtime::SAVED);
         w.shapes(&kept);
         for &s in &saved {
-            w.saved(s);
+            w.saved(s, mine.contains(&s));
+        }
+    }
+    if side == Side::Client && !mirrored.is_empty() {
+        w.lines(crate::runtime::CODEC);
+        w.lines(crate::runtime::MINE);
+        w.shapes(&kept);
+        for &s in &mirrored {
+            w.mine(s);
         }
     }
     // A function that nothing above it names is written `local function`,
@@ -637,6 +711,9 @@ struct Writer<'a> {
     /// The local each loop over a list kept by field reads a column through,
     /// by list and column.
     cols: HashMap<(LocalId, String), String>,
+    /// The sets of what follows a change (`crate::follow`) that this side's
+    /// code reads: a change to anything else runs nothing here.
+    followed: HashSet<u32>,
 }
 
 impl Writer<'_> {
@@ -693,7 +770,7 @@ impl Writer<'_> {
 
     /// A saved struct's registration: its name, a fresh one, and the shape
     /// of its fields, which a load checks and a save writes.
-    fn saved(&mut self, s: StructId) {
+    fn saved(&mut self, s: StructId, mirror: bool) {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
@@ -712,7 +789,47 @@ impl Writer<'_> {
             self.line(&e);
         }
         self.indent -= 1;
-        self.line("})");
+        let mirror = if mirror { "rivet_dirty" } else { "false" };
+        self.line(&format!("}}, {mirror})"));
+    }
+
+    /// A client's copy of its player's saved struct, `Progress.mine`: its
+    /// defaults until the server sends it, and the sets of what follows it.
+    fn mine(&mut self, s: StructId) {
+        let def = &self.p.structs[s as usize];
+        let name = self.saved_names[s as usize].clone();
+        let fresh = def.fresh.unwrap();
+        self.line(&format!(
+            "local {name} = rivet_mine(\"{}\", function()",
+            def.name
+        ));
+        self.indent += 1;
+        let v = self.value(fresh);
+        self.line(&format!("return {}", v.text));
+        self.indent -= 1;
+        let entries = self.fields_shape(s, false);
+        self.line("end, {");
+        self.indent += 1;
+        for e in entries {
+            self.line(&e);
+        }
+        self.indent -= 1;
+        let shows: Vec<String> = self
+            .p
+            .mine_shows
+            .iter()
+            .find(|(m, _)| *m == s)
+            .map(|(_, v)| {
+                v.iter()
+                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if shows.is_empty() {
+            self.line("})");
+        } else {
+            self.line(&format!("}}, {})", shows.join(", ")));
+        }
     }
 
     /// Each struct a saved field holds gets its shape first, empty, so
@@ -1930,6 +2047,13 @@ impl Writer<'_> {
                 continue;
             }
             self.at = self.rivet_line(*v);
+            if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
+                let f = self.value(*f);
+                let mut args = vec![name.to_string(), format!("\"{prop}\""), f.text];
+                args.extend(shows.iter().map(|i| format!("rivet_shows[{}]", i + 1)));
+                self.line(&format!("rivet_follow({})", args.join(", ")));
+                continue;
+            }
             let val = self.value(*v);
             self.line(&format!("{name}{} = {}", field_access(prop), val.text));
         }
@@ -1977,6 +2101,56 @@ impl Writer<'_> {
                 self.line(&format!("table.clear({})", v.text));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
+            TExprKind::Show(shows) => {
+                let here: Vec<String> = shows
+                    .iter()
+                    .filter(|i| self.followed.contains(i))
+                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .collect();
+                if !here.is_empty() {
+                    self.line(&format!("rivet_show({})", here.join(", ")));
+                }
+            }
+            TExprKind::Dirty(s, record) => {
+                // Only the server sends; a client's copy is the server's.
+                if self.side != Side::Client {
+                    let name = self.saved_names[*s as usize].clone();
+                    match record {
+                        Some(r) => {
+                            let v = self.value(*r);
+                            self.line(&format!("rivet_dirty({name}, {})", v.text));
+                        }
+                        None => self.line(&format!("rivet_dirty({name})")),
+                    }
+                }
+            }
+            TExprKind::Remake { owner, shows, body } => {
+                let (owner, body) = (*owner, *body);
+                let TExprKind::Closure { body: b, .. } = &self.p.expr(body).kind else {
+                    return;
+                };
+                if shows.is_empty() {
+                    // Made once: the lines, in a scope of their own.
+                    self.line("do");
+                    self.indent += 1;
+                    self.block(b, &Tail::Discard);
+                    self.indent -= 1;
+                    self.line("end");
+                } else {
+                    let sets: Vec<String> = shows
+                        .iter()
+                        .map(|i| format!("rivet_shows[{}]", i + 1))
+                        .collect();
+                    let o = self.value(owner);
+                    let f = self.value(body);
+                    self.line(&format!(
+                        "rivet_remake({}, {}, {})",
+                        o.text,
+                        f.text,
+                        sets.join(", ")
+                    ));
+                }
+            }
             TExprKind::NewInstance(class, props) => {
                 self.line("do");
                 self.indent += 1;
@@ -2695,6 +2869,19 @@ impl Writer<'_> {
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.saved_names[*sid as usize]))
+            }
+            TExprKind::SavedMine(sid) => {
+                Val::atom(format!("{}.record", self.saved_names[*sid as usize]))
+            }
+            // A following property is written where its Instance is made; as
+            // a value it is its value now.
+            TExprKind::Follow(_, f) => {
+                let f = self.value(*f);
+                Val::atom(format!("{}()", f.text))
+            }
+            TExprKind::Show(_) | TExprKind::Remake { .. } | TExprKind::Dirty(..) => {
+                self.expr_stmt(e, false);
+                Val::atom("nil".into())
             }
             TExprKind::NewStruct(s, fields) => {
                 let (s, fields) = (*s, fields.clone());

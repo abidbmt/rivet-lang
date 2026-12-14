@@ -1,0 +1,19 @@
+screens-follow-errors.rivet:15:25: error: `Text` follows `shown`, so it is worked out again each time that changes, and working it out must change nothing
+  15 |         TextLabel(Text: bump())
+     |                         ^^^^^^
+    help: work the value out without changing anything; change things in a handler or function
+screens-follow-errors.rivet:18:17: error: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+  18 |                 return
+     |                 ^^^^^^
+    help: leave with `return`, `break` or `continue` outside the Instance's block
+screens-follow-errors.rivet:21:9: error: this block is made again each time `names` changes, and it changes that itself
+  21 |         if names.len() > 3 {
+     |         ^^^^^^^^^^^^^^^^^^^^
+screens-follow-errors.rivet:28:5: error: `Progress` is the server's, sent to this client: a change here would be lost
+  28 |     Progress.mine.coins = 5
+     |     ^^^^^^^^^^^^^^^^^^^^^^^
+    help: change it on the server, from a server remote
+screens-follow-errors.rivet:30:5: error: `Progress` is the server's, sent to this client: a change here would be lost
+  30 |     mine.coins += 1
+     |     ^^^^^^^^^^^^^^^
+    help: change it on the server, from a server remote

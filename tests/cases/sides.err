@@ -19,8 +19,12 @@ sides.rivet:27:5: error: `reset` runs on the server, and this runs on the client
 sides.rivet:31:13: error: `Progress` is saved on the server, and this runs on the client
   31 |     let p = Progress.of(Players.LocalPlayer ?? return)
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: send what the client shows in a client remote
+    help: a client reads its own player's as `Progress.mine`
 sides.rivet:34:1: error: `ask` is a server remote, which a client calls; this runs on the server
   34 | ask(2)
      | ^^^
     help: move the shared lines into a plain `fn`, and call that
+sides.rivet:40:14: error: `Score.mine` is a client's copy of its own player's; this runs on the server
+  40 | let points = Score.mine.points
+     |              ^^^^^^^^^^
+    help: the server reads a player's with `Score.of(player)`
