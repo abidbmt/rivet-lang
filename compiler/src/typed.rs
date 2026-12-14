@@ -177,6 +177,11 @@ impl EnumDef {
     }
 }
 
+/// The most characters a string a client sends a server remote may hold,
+/// unless the remote's `@limit` names it: past it, or not valid UTF-8, the
+/// call is dropped before the remote runs.
+pub const STRING_CAP: u32 = 200;
+
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
@@ -192,6 +197,9 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
+    /// `@limit(text: n)` on a server remote: the most characters each string
+    /// value may hold, by its local, in place of `STRING_CAP`.
+    pub caps: Vec<(LocalId, u32)>,
     /// `@product(id)` on a server remote: a developer product. A client's
     /// call opens Roblox's purchase prompt, and once the player has paid the
     /// server runs it, exactly once for each purchase, with the player's
