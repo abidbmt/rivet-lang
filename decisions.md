@@ -1120,6 +1120,18 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pains 26 and 18; the brief was to move `on Rock.added`, `Rock.removed` and `for rock in Rock` onto Collections if that is no slower on Roblox and the runtime gets shorter. On Roblox 0.750, 10,000 parts, middle of nine (bench/tags): adding takes 17.3 ms on tag signals and 37.7 on a Collection, starting with all of them tagged 26.5 and 36.8, removing 13.8 and 29.8, and a loop's Collection alone makes every AddTag twice as slow (7.7 and 17.0). A loop is faster on a Collection (3.3 and 1.4; 7.2 and 2.6 reading a field each), but a Collection takes in a tagged Instance only at the next resumption point, so `Rock.add(part)` then `for rock in Rock` would miss it, and `on Rock.added` runs for those tagged already a resumption point later: game 11 on Collections passed 42 of its 44 checks on real Roblox, the two that failed being labels not yet there. Loops alone on Collections would need a list of Rivet's own additions beside each to stay right, and still slow every tag change, so the runtime would grow, not shrink.
   undo:    easy: runtime.rs TAGS; bench/tags times both ways
 
+2026-12-14  A string a client sends is valid UTF-8 of at most 200 characters, unless `@limit` names it
+  before:  @limit(per_second: 2)
+           server remote fn release(player: Player, text: string) { ... }
+           -- Luau: if not (type(text) == "string") then return end
+  after:   @limit(per_second: 2)
+           server remote fn release(player: Player, text: string) { ... }
+           -- Luau: if not (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) then return end
+           @limit(per_second: 1, text: 500)
+           server remote fn shout(player: Player, text: string) { ... }
+  why:     pain 16. Roblox's security guide (client-server-boundary.md, changed 2026-07-28) warns of strings sent very long to make the server work, and asks for strings a client sends to be valid UTF-8, since a data store turns away anything else: a wish written into a save would then lose the save (pain 21). Characters, not bytes, since a game's limits are in letters and an emoji is 4 bytes; `#text <= 4 * n` first, so `utf8.len` never walks a megabyte. 200 is a judgement: above any string a Rivet game sends (Lanterns' wish, 60 letters, whose own rule still tells the player), small enough that the work a string makes stays small. The cap goes in `@limit` beside `per_second` rather than an option of its own: one option holds what each player may send, and a later `@limit(items: 20)` on a list fits it. A dropped call is silent, as a failed type check is, and spends the player's `per_second` turn, since the rate limit runs first. Checked on real Roblox (tests/roblox/run.py limit): 20 é's (40 bytes) pass a cap of 20 and 21 don't; 200 and 1,000 pass and 201 and 1,001 don't; an invalid byte, a surrogate's encoding and a megabyte are dropped.
+  undo:    easy: check.rs limit, luau.rs sent_check
+
 2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
   before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
            -- nothing happens until BindToClose, which has 30 seconds for every player's save

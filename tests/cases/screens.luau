@@ -1010,7 +1010,7 @@ local function add(player, name)
 	rivet_show(rivet_shows[2])
 end
 remote_add.OnServerEvent:Connect(rivet_thread("remote `add`", function(player, name)
-	if not (type(name) == "string") then
+	if not (type(name) == "string" and #name <= 800 and (utf8.len(name) or 201) <= 200) then
 		return
 	end
 	rivet_heard(player, "add", "s", name)

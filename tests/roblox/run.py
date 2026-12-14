@@ -11,6 +11,7 @@
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
@@ -38,6 +39,7 @@ CHECKS = {
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
+    "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
 }
 

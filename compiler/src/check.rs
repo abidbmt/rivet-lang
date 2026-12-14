@@ -1087,7 +1087,6 @@ impl<'a> Checker<'a> {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
-                let limit = self.limit(attrs);
                 let product = self.product(attrs);
                 if let (Some(_), Some(a)) = (product, attrs.iter().find(|a| a.name.text == "limit"))
                 {
@@ -1098,7 +1097,7 @@ impl<'a> Checker<'a> {
                 }
                 let is_product = attrs.iter().any(|a| a.name.text == "product");
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
-                    self.p.fns[fid as usize].limit = limit;
+                    self.limit(attrs, fid);
                     self.p.fns[fid as usize].product = product;
                     self.top.insert(f.name.text.clone(), Binding::Fn(fid));
                 }
@@ -1427,6 +1426,7 @@ impl<'a> Checker<'a> {
             side,
             remote,
             limit: None,
+            caps: Vec::new(),
             product: None,
             test: None,
         });
@@ -1473,50 +1473,103 @@ impl<'a> Checker<'a> {
         product
     }
 
-    /// `@limit(per_second: n)`: how many calls a second each player may make
-    /// to a server remote. `n` is a number written out, above 0.
-    fn limit(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
-        let mut limit = None;
+    /// `@limit(per_second: n, text: chars)` before a server remote: how many
+    /// calls a second each player may make, a number written out above 0,
+    /// and how many characters a string value may hold, a whole number
+    /// written out above 0, in place of the default.
+    fn limit(&mut self, attrs: &[tree::Attr], fid: FnId) {
+        let mut seen = false;
         for a in attrs.iter().filter(|a| a.name.text == "limit") {
-            if limit.is_some() {
+            if seen {
                 self.error(a.span, "a remote takes one `@limit`".to_string());
                 continue;
             }
-            let value = match a.args.as_deref() {
-                Some(
-                    [
-                        tree::Arg {
-                            name: Some(n),
-                            value,
-                        },
-                    ],
-                ) if n.text == "per_second" => *value,
+            seen = true;
+            let args = match a.args.as_deref() {
+                Some(args) if !args.is_empty() && args.iter().all(|x| x.name.is_some()) => args,
                 _ => {
                     self.diags.push(
                         Diagnostic::new(
                             a.span,
-                            "`@limit` takes how many calls a second".to_string(),
+                            "`@limit` takes how many calls a second, or a string's most characters"
+                                .to_string(),
                         )
-                        .help("`@limit(per_second: 4)`"),
+                        .help("`@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`"),
                     );
                     continue;
                 }
             };
-            let e = self.tree.expr(value);
-            match e.kind {
-                ExprKind::Number(n, _) if n > 0.0 && n.is_finite() => limit = Some(n),
-                _ => {
-                    self.diags.push(
-                        Diagnostic::new(
-                            e.span,
-                            "`per_second` is a number above 0, written out".to_string(),
-                        )
-                        .help("`@limit(per_second: 4)`, or `0.5` for one call every two seconds"),
+            let mut named: Vec<&str> = Vec::new();
+            for arg in args {
+                let n = arg.name.as_ref().unwrap();
+                let e = self.tree.expr(arg.value);
+                if named.contains(&n.text.as_str()) {
+                    self.error(n.span, format!("`@limit` names `{}` once", n.text));
+                    continue;
+                }
+                named.push(&n.text);
+                if n.text == "per_second" {
+                    match e.kind {
+                        ExprKind::Number(x, _) if x > 0.0 && x.is_finite() => {
+                            self.p.fns[fid as usize].limit = Some(x)
+                        }
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "`per_second` is a number above 0, written out".to_string(),
+                                )
+                                .help(
+                                    "`@limit(per_second: 4)`, or `0.5` for one call every two seconds",
+                                ),
+                            );
+                        }
+                    }
+                    continue;
+                }
+                let params = self.p.fns[fid as usize].params.clone();
+                let Some(&l) = params
+                    .iter()
+                    .skip(1)
+                    .find(|&&l| self.p.locals[l as usize].name == n.text)
+                else {
+                    let f = &self.p.fns[fid as usize];
+                    let msg = format!("`{}` has no value named `{}`", f.name, n.text);
+                    self.diags.push(Diagnostic::new(n.span, msg).help(
+                        "`@limit` takes `per_second`, and the most characters of a string the remote is sent",
+                    ));
+                    continue;
+                };
+                let ty = self.p.locals[l as usize].ty;
+                if self.p.types.strip_optional(ty) != STRING {
+                    let msg = format!(
+                        "`@limit({}: n)` is the most characters a string may hold; `{}` is {}",
+                        n.text,
+                        n.text,
+                        self.name_of(ty)
                     );
+                    self.diags.push(Diagnostic::new(n.span, msg));
+                    continue;
+                }
+                match e.kind {
+                    ExprKind::Number(x, true) if (1.0..=1e6).contains(&x) => {
+                        self.p.fns[fid as usize].caps.push((l, x as u32));
+                    }
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::new(
+                                e.span,
+                                format!(
+                                    "`{}` takes a whole number of characters, from 1 to 1,000,000, written out",
+                                    n.text
+                                ),
+                            )
+                            .help(format!("`@limit({}: 500)`", n.text)),
+                        );
+                    }
                 }
             }
         }
-        limit
     }
 
     /// A product's values are the player who paid and their saved struct,
@@ -1829,7 +1882,7 @@ impl<'a> Checker<'a> {
             {
                 let a = &attrs[0];
                 let help = if a.name.text == "limit" {
-                    "it limits how often each player calls it"
+                    "it limits what each player sends it: how often, and how long its strings are"
                 } else {
                     "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays"
                 };
@@ -2560,6 +2613,7 @@ impl<'a> Checker<'a> {
             side: Side::Server,
             remote: Remote::No,
             limit: None,
+            caps: Vec::new(),
             product: None,
             test: Some(name),
         });
