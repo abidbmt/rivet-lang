@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from limit.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")

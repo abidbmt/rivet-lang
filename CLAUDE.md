@@ -26,9 +26,9 @@ A new rule has to earn its place here.
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
-| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report. A Roblox program has `x.luau` alone. A folder with `main.rivet` is a game of several files. |
+| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report, `x.coverage` what `--coverage` adds. A Roblox program has `x.luau` alone. A folder with `main.rivet` is a game of several files. |
 | `tests/roblox/` | Checks on real Roblox that need players or two servers: `python3 tests/roblox/run.py saving` (or `garden`, `screens`, `workshop`, `keep`, `beacons`, `lanterns`, `harbor`, `quarry`, `threads`). |
-| `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2; `examples/arena` is game 3; `examples/lobby` is game 4; `examples/garden` is game 5; `examples/workshop` is game 6; `examples/keep` is game 7, in seven files; `examples/beacons` is game 8, with tests written in Rivet; `examples/lanterns` is game 9, with Results and `rivet fmt`; `examples/harbor` is game 10, with whole ints, generic functions and stops that name their Rivet lines; `examples/quarry` is game 11, with tag structs, remote calls named in stops and slow threads reported. |
+| `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2; `examples/arena` is game 3; `examples/lobby` is game 4; `examples/garden` is game 5; `examples/workshop` is game 6; `examples/keep` is game 7, in seven files; `examples/beacons` is game 8, with tests written in Rivet, grown into the whole game (plan step 7) with a Robux purchase; `examples/lanterns` is game 9, with Results and `rivet fmt`; `examples/harbor` is game 10, with whole ints, generic functions and stops that name their Rivet lines; `examples/quarry` is game 11, with tag structs, remote calls named in stops and slow threads reported. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar. |
 | `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the daily watch's log, and its steps ([watch.md](platform/watch.md)). |
@@ -41,7 +41,7 @@ eval "$(sh tools/build-luau.sh)"     # Luau for the tests, once a session
 cd compiler
 cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests
-cargo run -- test ../examples/beacons # a program's tests, off Roblox
+cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- dev ../examples/beacons  # build and test on every save; Studio's Script Sync shows each change
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself

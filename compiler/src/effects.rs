@@ -502,6 +502,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Runs what follows a change: properties, and blocks that may do
         // anything.
         TExprKind::Show(_) => d.all = true,
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+            d.maps.insert(p.expr(*m).ty);
+        }
         TExprKind::Push(l, _) | TExprKind::Clear(l) => {
             d.resized.insert(p.expr(*l).ty);
         }

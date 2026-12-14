@@ -1,8 +1,10 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from tags.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 218 19 219 20 224 21 225 20 226 24 227 25 228 26 229 27 230 28 231 29 234 34 235 35 236 36 238 38 239 36 240 42 241 43 242 44 244 45 246 47 249 48 251 51 252 52 256 53 257 54 260 57 261 58 263 61 264 62 266 65 267 66 271 67 272 68 273 69 275 72 276 73 278 72 285 0", {"tags.rivet", 0}, debug.info(1, "l") - 5
+	local map, files, shift = "1 0 220 19 221 20 226 21 227 20 228 24 229 25 230 26 231 27 232 28 233 29 236 34 237 35 238 36 240 38 241 36 242 42 243 43 244 44 246 45 248 47 251 48 253 51 254 52 258 53 259 54 262 57 263 58 265 61 266 62 268 65 269 66 273 67 274 68 275 69 277 72 278 73 280 72 287 0", {"tags.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

@@ -192,6 +192,11 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
+    /// `@product(id)` on a server remote: a developer product. A client's
+    /// call opens Roblox's purchase prompt, and once the player has paid the
+    /// server runs it, exactly once for each purchase, with the player's
+    /// saved struct, which is written before Roblox hears it was given.
+    pub product: Option<f64>,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,

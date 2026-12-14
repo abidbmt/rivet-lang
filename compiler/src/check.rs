@@ -113,12 +113,17 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
 }
 
 /// Whether the `@` options before a declaration are built: none, or
-/// `@limit` before a `server remote fn`.
+/// `@limit` or `@product` before a `server remote fn`.
 fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
     attrs.is_empty()
         || (matches!(decl, DeclKind::Fn(_))
             && fn_mods(mods) == Some((Side::Server, Remote::Server))
-            && attrs.iter().all(|a| a.name.text == "limit"))
+            && attrs.iter().all(remote_attr))
+}
+
+/// An `@` option a server remote takes.
+fn remote_attr(a: &tree::Attr) -> bool {
+    a.name.text == "limit" || a.name.text == "product"
 }
 
 /// The side and remote kind the words before a `fn` give it, or `None` for
@@ -1083,8 +1088,18 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 let limit = self.limit(attrs);
-                if let Some(fid) = self.fn_signature(f, side, remote) {
+                let product = self.product(attrs);
+                if let (Some(_), Some(a)) = (product, attrs.iter().find(|a| a.name.text == "limit"))
+                {
+                    self.diags.push(
+                        Diagnostic::new(a.span, "a product takes no `@limit`".to_string())
+                            .help("Roblox's purchase prompt is what the player clicks; nobody calls it more than they pay"),
+                    );
+                }
+                let is_product = attrs.iter().any(|a| a.name.text == "product");
+                if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
                     self.p.fns[fid as usize].limit = limit;
+                    self.p.fns[fid as usize].product = product;
                     self.top.insert(f.name.text.clone(), Binding::Fn(fid));
                 }
             }
@@ -1328,7 +1343,13 @@ impl<'a> Checker<'a> {
     }
 
     /// A function's parameters and result, before its body is checked.
-    fn fn_signature(&mut self, f: &tree::FnDecl, side: Side, remote: Remote) -> Option<FnId> {
+    fn fn_signature_as(
+        &mut self,
+        f: &tree::FnDecl,
+        side: Side,
+        remote: Remote,
+        product: bool,
+    ) -> Option<FnId> {
         let mut generics = Vec::new();
         self.type_params.clear();
         for g in &f.generics {
@@ -1390,7 +1411,9 @@ impl<'a> Checker<'a> {
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
         self.type_params.clear();
-        if remote != Remote::No {
+        if product {
+            self.product_signature(f, &params, ret);
+        } else if remote != Remote::No {
             self.remote_signature(f, remote, &params, ret);
         }
         let fid = self.p.fns.len() as FnId;
@@ -1404,16 +1427,57 @@ impl<'a> Checker<'a> {
             side,
             remote,
             limit: None,
+            product: None,
             test: None,
         });
         Some(fid)
+    }
+
+    /// `@product(3412341234)`: the developer product's id, from the Creator
+    /// Dashboard, written out.
+    fn product(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
+        let mut product = None;
+        for a in attrs.iter().filter(|a| a.name.text == "product") {
+            if product.is_some() {
+                self.error(a.span, "a remote takes one `@product`".to_string());
+                continue;
+            }
+            let value = match a.args.as_deref() {
+                Some([tree::Arg { name: None, value }]) => *value,
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(a.span, "`@product` takes the product's id".to_string())
+                            .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
+                    );
+                    continue;
+                }
+            };
+            let e = self.tree.expr(value);
+            match e.kind {
+                ExprKind::Number(n, _)
+                    if n >= 1.0 && n.fract() == 0.0 && n < 9007199254740992.0 =>
+                {
+                    product = Some(n)
+                }
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            e.span,
+                            "a product's id is a whole number, written out".to_string(),
+                        )
+                        .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
+                    );
+                }
+            }
+        }
+        product
     }
 
     /// `@limit(per_second: n)`: how many calls a second each player may make
     /// to a server remote. `n` is a number written out, above 0.
     fn limit(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
         let mut limit = None;
-        for a in attrs {
+        for a in attrs.iter().filter(|a| a.name.text == "limit") {
             if limit.is_some() {
                 self.error(a.span, "a remote takes one `@limit`".to_string());
                 continue;
@@ -1453,6 +1517,43 @@ impl<'a> Checker<'a> {
             }
         }
         limit
+    }
+
+    /// A product's values are the player who paid and their saved struct,
+    /// which records the purchase.
+    fn product_signature(&mut self, f: &tree::FnDecl, params: &[LocalId], ret: TypeId) {
+        if ret != UNIT {
+            let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
+            self.error(
+                at,
+                "a product gives back nothing: it gives the player what they paid for".to_string(),
+            );
+        }
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let saved = |c: &Self, l: LocalId| matches!(c.p.types.get(c.p.locals[l as usize].ty), Ty::Struct(s) if c.p.structs[*s as usize].saved);
+        let fits = params.len() == 2
+            && self.p.locals[params[0] as usize].ty == player
+            && saved(self, params[1]);
+        if !fits {
+            let name = &f.name.text;
+            let kind = self
+                .p
+                .structs
+                .iter()
+                .find(|s| s.saved)
+                .map_or("Progress".to_string(), |s| s.name.clone());
+            let value = kind.to_lowercase();
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    "a product's values are the player who paid, and their saved struct, which records the purchase".to_string(),
+                )
+                .help(format!("`server remote fn {name}(player: Player, {value}: {kind})`")),
+            );
+        }
     }
 
     /// A remote's values cross the network, so each must be one the side
@@ -1722,15 +1823,22 @@ impl<'a> Checker<'a> {
             {
                 self.decl(decl, split_pub(mods).0, span, out)
             }
-            // `@limit` on anything but a server remote.
+            // `@limit` or `@product` on anything but a server remote.
             StmtKind::Decl { attrs, mods, decl }
-                if mods_built(split_pub(mods).0, decl)
-                    && attrs.iter().all(|a| a.name.text == "limit") =>
+                if mods_built(split_pub(mods).0, decl) && attrs.iter().all(remote_attr) =>
             {
-                let at = attrs[0].span;
+                let a = &attrs[0];
+                let help = if a.name.text == "limit" {
+                    "it limits how often each player calls it"
+                } else {
+                    "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays"
+                };
                 self.diags.push(
-                    Diagnostic::new(at, "`@limit` goes before a `server remote fn`".to_string())
-                        .help("it limits how often each player calls it"),
+                    Diagnostic::new(
+                        a.span,
+                        format!("`@{}` goes before a `server remote fn`", a.name.text),
+                    )
+                    .help(help),
                 );
             }
             StmtKind::Decl { attrs, mods, .. } => {
@@ -2452,6 +2560,7 @@ impl<'a> Checker<'a> {
             side: Side::Server,
             remote: Remote::No,
             limit: None,
+            product: None,
             test: Some(name),
         });
         self.in_test = true;
@@ -4518,6 +4627,8 @@ impl<'a> Checker<'a> {
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
         match func.remote {
+            // A product: the player's purchase prompt, with no values.
+            Remote::Server if func.product.is_some() => params.clear(),
             Remote::Server if !params.is_empty() => {
                 params.remove(0);
             }
@@ -4776,6 +4887,13 @@ impl<'a> Checker<'a> {
                         self.err_expr(span)
                     }
                 }
+            }
+            Ty::Map(..) if name.text == "clear" => {
+                if !args.is_empty() {
+                    self.error(span, "`clear` takes no values: `map.clear()`");
+                    return self.err_expr(span);
+                }
+                self.p.add(TExprKind::Clear(o), UNIT, span)
             }
             Ty::Map(k, _) if name.text == "remove" => {
                 if args.len() != 1 || args[0].name.is_some() {

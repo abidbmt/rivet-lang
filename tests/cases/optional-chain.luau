@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from optional-chain.rivet at -O1. Edit the Rivet file, not this one.
 local a = {inner = {n = 2, inner = nil}, n = 1}

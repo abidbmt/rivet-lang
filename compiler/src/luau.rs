@@ -28,6 +28,9 @@ pub struct Luau {
     pub map: LineMap,
     /// It uses Roblox, so it runs only there, not on Luau's command line.
     pub roblox: bool,
+    /// In the tests' module, each test's first and last line, as the line map
+    /// counts them, so coverage leaves the tests' own lines out.
+    pub tests: Vec<(u32, u32)>,
 }
 
 /// Luau's reserved words, which no Luau local may be named.
@@ -233,8 +236,12 @@ fn write_with(
     let testing = tests.is_some();
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
+    // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
     let remotes: Vec<FnId> = (0..program.fns.len() as FnId)
-        .filter(|&f| program.fns[f as usize].remote != Remote::No)
+        .filter(|&f| {
+            program.fns[f as usize].remote != Remote::No
+                && program.fns[f as usize].product.is_none()
+        })
         .collect();
     let mut remote_names = vec![None; program.fns.len()];
     for &f in &remotes {
@@ -398,8 +405,12 @@ fn write_with(
         testing,
         covered: HashSet::new(),
     };
-    // Luau's level 2 inlines local functions. Live games run at 2 already, and
-    // Studio's tests at 1 unless a script asks (decisions.md).
+    // Studio checks and lints every script with no `--!` line; Rivet has
+    // checked this one already. Luau's level 2 inlines local functions. Live
+    // games run at 2 already, and Studio's tests at 1 unless a script asks
+    // (decisions.md).
+    w.line("--!nocheck");
+    w.line("--!nolint");
     w.line("--!optimize 2");
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
@@ -688,10 +699,17 @@ fn write_with(
         w.indent -= 1;
         w.line("}");
         w.lines(crate::runtime::TEST_RUNNER);
+        let tests = program
+            .fns
+            .iter()
+            .filter(|f| f.test.is_some())
+            .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
+            .collect();
         return Luau {
             text: w.text,
             map: w.map,
             roblox: false,
+            tests,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -701,7 +719,39 @@ fn write_with(
             .iter()
             .map(|&s| w.saved_names[s as usize].as_str())
             .collect();
-        w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
+        // Each product, by its id: the saved struct that records its
+        // purchases, its name, and its function.
+        let products: Vec<String> = program
+            .fns
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                let id = f.product?;
+                let l = *f.params.get(1)?;
+                let Ty::Struct(s) = program.types.get(program.locals[l as usize].ty) else {
+                    return None;
+                };
+                let mut name = String::new();
+                string(&mut name, &f.name);
+                let mut started = String::new();
+                string(&mut started, &format!("product `{}`", f.name));
+                Some(format!(
+                    "[{}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
+                    number(id),
+                    w.saved_names[*s as usize],
+                    w.fn_names[i]
+                ))
+            })
+            .collect();
+        if products.is_empty() {
+            w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
+        } else {
+            w.line(&format!(
+                "rivet_saved_start({{{}}}, {{ {} }})",
+                kinds.join(", "),
+                products.join(", ")
+            ));
+        }
     }
     // A ModuleScript must give exactly one value.
     w.line("return nil");
@@ -714,6 +764,7 @@ fn write_with(
         text,
         map: w.map,
         roblox: uses_roblox(program) || side == Side::Client,
+        tests: Vec::new(),
     }
 }
 
@@ -3689,6 +3740,15 @@ impl Writer<'_> {
                     text,
                     prec: P_UNARY,
                 }
+            }
+            TExprKind::Call(f, _)
+                if let TExprKind::Fn(fid) = self.p.expr(*f).kind
+                    && let Some(id) = self.p.fns[fid as usize].product =>
+            {
+                Val::atom(format!(
+                    "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {})",
+                    number(id)
+                ))
             }
             TExprKind::Call(f, args)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind

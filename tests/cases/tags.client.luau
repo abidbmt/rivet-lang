@@ -1,9 +1,11 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from tags.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 364 76 365 77 366 78 367 79 369 81 370 79 371 84 373 85 374 86 381 87 384 88 393 87 394 90 395 91 398 92 408 91 409 94 410 96 414 97 419 0", {"tags.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 366 76 367 77 368 78 369 79 371 81 372 79 373 84 375 85 376 86 383 87 386 88 395 87 396 90 397 91 400 92 410 91 411 94 412 96 416 97 421 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
