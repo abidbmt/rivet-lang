@@ -1,10 +1,12 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from try-roblox.rivet at -O1. Edit the Rivet file, not this one.
 local TextService = game:GetService("TextService")
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 143 1 144 2 149 3 152 2 153 5 154 6 156 7 157 6 158 9 159 10 169 11 173 12 176 13 179 14 181 16 185 17 187 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 145 1 146 2 151 3 154 2 155 5 156 6 158 7 159 6 160 9 161 10 171 11 175 12 178 13 181 14 183 16 187 17 189 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

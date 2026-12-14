@@ -22,6 +22,9 @@ struct World {
     heard: Vec<String>,
     place: Vec<u8>,
     published: Option<bool>,
+    /// The Luau lines of the server's and the client's stops, as built.
+    server_line: usize,
+    client_line: usize,
 }
 
 /// The file part of a multipart body.
@@ -86,18 +89,18 @@ fn answer(
         }
         ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) => json(
             r#"{"gameServerLogs":[
-              {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:153: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 153\nScript 'ServerScriptService.Rivet.start', Line 1"},
+              {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
               {"messageTimestampMs":"2026-12-14T15:40:01Z","severity":0,"message":"Ana joined","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:153: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 153\nScript 'ServerScriptService.Rivet.start', Line 1"}
+              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"}
             ]}"#
-            .into(),
+            .replace("LINE", &w.server_line.to_string()),
         ),
         ("POST", p) if p.ends_with("/play-sessions/query") => json(
             r#"{"playSessions":[{"playSessionId":"s-1","jobId":"job-1"}]}"#.into(),
         ),
         ("GET", p) if p.contains("/game-servers/job-1/client-sessions/s-1/logs?") => json(
-            r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Rivet.client:138: Ana's client stops","stackTrace":""}]}"#
-                .into(),
+            r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Rivet.client:LINE: Ana's client stops","stackTrace":""}]}"#
+                .replace("LINE", &w.client_line.to_string()),
         ),
         _ => (404, b"{}".to_vec()),
     }
@@ -178,12 +181,20 @@ fn publish_then_read_errors() {
     for f in ["main.rivet", "rules.rivet"] {
         std::fs::copy(root().join("tests/roblox/oops").join(f), dir.join(f)).unwrap();
     }
+    let d = dir.to_str().unwrap();
+    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    assert!(ok, "{out}");
+    let line_of = |file: &str, text: &str| {
+        let luau = std::fs::read_to_string(dir.join("build/luau").join(file)).unwrap();
+        luau.lines().position(|l| l.contains(text)).unwrap() + 1
+    };
     let world = Arc::new(Mutex::new(World {
         place: rivet::project::baseplate().write().unwrap(),
+        server_line: line_of("main.luau", "first run stops"),
+        client_line: line_of("client.luau", "client stops"),
         ..World::default()
     }));
     let base = stand_in(world.clone());
-    let d = dir.to_str().unwrap();
 
     let (ok, out) = rivet(&base, &["errors", d]);
     assert!(!ok && out.contains("nothing was published"), "{out}");

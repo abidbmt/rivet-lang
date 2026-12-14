@@ -1,8 +1,8 @@
 use arena.{build_arena}
-use round.{run_rounds}
+use round.{run_matches}
 
 build_arena()
 
 spawn {
-    await run_rounds()
+    await run_matches()
 }
