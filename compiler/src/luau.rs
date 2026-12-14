@@ -385,7 +385,8 @@ fn write_with(
         .fns
         .iter()
         .map(|f| {
-            let n = free_name(&f.name, &fn_taken, &HashSet::new());
+            // A method, `Signal.fire`, is the local function `Signal_fire`.
+            let n = free_name(&f.name.replace('.', "_"), &fn_taken, &HashSet::new());
             fn_taken.insert(n.clone());
             n
         })
@@ -895,7 +896,7 @@ fn write_with(
             .filter_map(|(i, f)| {
                 let id = f.product?;
                 let l = *f.params.get(1)?;
-                let Ty::Struct(s) = program.types.get(program.locals[l as usize].ty) else {
+                let Ty::Struct(s, _) = program.types.get(program.locals[l as usize].ty) else {
                     return None;
                 };
                 let mut name = String::new();
@@ -1893,7 +1894,7 @@ impl Writer<'_> {
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d) => format!("\"{}\"", api.datatypes[*d as usize].name),
-            Ty::OwnEnum(e) => {
+            Ty::OwnEnum(e, _) => {
                 let cases: Vec<String> = self.p.enums[*e as usize]
                     .cases
                     .iter()
@@ -1904,7 +1905,7 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
             Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
-            Ty::Struct(s) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
+            Ty::Struct(s, _) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
             _ => "\"bool\"".into(),
         }
     }
@@ -1948,7 +1949,7 @@ impl Writer<'_> {
                     def.name
                 )
             }
-            Ty::OwnEnum(e) => {
+            Ty::OwnEnum(e, _) => {
                 let cases: Vec<String> = self.p.enums[*e as usize]
                     .cases
                     .iter()
@@ -1982,7 +1983,7 @@ impl Writer<'_> {
         let ty = self.p.types.strip_optional(ty);
         match self.p.types.get(ty) {
             Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => 'i',
-            Ty::OwnEnum(_) => 'e',
+            Ty::OwnEnum(..) => 'e',
             Ty::String => 's',
             _ => 'v',
         }
@@ -2176,7 +2177,7 @@ impl Writer<'_> {
         } else {
             self.held(o, v)
         };
-        let Ty::OwnEnum(en) = self.p.types.get(self.field_type(o, f)) else {
+        let Ty::OwnEnum(en, _) = self.p.types.get(self.field_type(o, f)) else {
             unreachable!("a flat field holds an enum")
         };
         let en = *en;
@@ -2198,7 +2199,7 @@ impl Writer<'_> {
 
     /// The type of a struct's field.
     fn field_type(&self, o: TExprId, f: &str) -> crate::types::TypeId {
-        let Ty::Struct(s) = self.p.types.get(self.p.expr(o).ty) else {
+        let Ty::Struct(s, _) = self.p.types.get(self.p.expr(o).ty) else {
             unreachable!("only a struct's field is kept flat")
         };
         self.p.structs[*s as usize]
@@ -3022,7 +3023,8 @@ impl Writer<'_> {
         match &self.p.expr(e).kind {
             TExprKind::Number(_) | TExprKind::Local(_) => true,
             TExprKind::Field(o, _) => {
-                matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Struct(_)) && self.rereadable(*o)
+                matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Struct(..))
+                    && self.rereadable(*o)
             }
             TExprKind::Binary(op, a, b) => {
                 matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul)
@@ -3301,13 +3303,35 @@ impl Writer<'_> {
                 self.each_entity(sid, *var, body)
             }
             TStmt::Each {
-                var, list, body, ..
+                key,
+                var,
+                list,
+                body,
+                ..
             } => {
                 let row = std::mem::take(&mut self.row_each);
                 let l = self.value(*list);
                 let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
-                self.line(&format!("for _, {typed} in {} do", l.text));
+                let k = key.map_or("_".to_string(), |k| self.typed_name(k));
+                // A map is gone over as it was when the loop began: a copy,
+                // when the loop may set or remove one of its keys.
+                let lty = self.p.expr(*list).ty;
+                let over = if matches!(self.p.types.get(lty), Ty::Map(..)) && {
+                    if self.analysis.is_none() {
+                        self.analysis = Some(crate::effects::Analysis::new(self.p));
+                    }
+                    self.analysis
+                        .as_ref()
+                        .unwrap()
+                        .block(self.p, body)
+                        .sets_map(lty)
+                } {
+                    format!("table.clone({})", l.text)
+                } else {
+                    l.text
+                };
+                self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
                 if row {
                     // A row kept while its item stays the same.
@@ -3871,7 +3895,7 @@ impl Writer<'_> {
                 // Rows kept by item, unless the list is kept one list per
                 // field, whose items are not tables.
                 let rows = *keyed
-                    && matches!(b.stmts.as_slice(), [TStmt::Each { list, var: Some(_), .. }]
+                    && matches!(b.stmts.as_slice(), [TStmt::Each { list, key: None, var: Some(_), .. }]
                         if self.columnar(*list).is_none());
                 if shows.is_empty() {
                     // Made once: the lines, in a scope of their own.
@@ -4024,7 +4048,7 @@ impl Writer<'_> {
     /// `u` is the nothing an `Ok()` holds.
     fn shows_as(&self, ty: crate::types::TypeId) -> String {
         match self.p.types.get(ty) {
-            Ty::OwnEnum(_) => "e".into(),
+            Ty::OwnEnum(..) => "e".into(),
             Ty::String => "s".into(),
             Ty::Data(_) => "v".into(),
             Ty::Unit => "u".into(),
@@ -4064,8 +4088,8 @@ impl Writer<'_> {
                 }
             }
             Ty::List(_) | Ty::Map(..) => "{any}".into(),
-            Ty::Struct(s) if self.p.structs[*s as usize].tag.is_none() => "{any}".into(),
-            Ty::OwnEnum(e) => {
+            Ty::Struct(s, _) if self.p.structs[*s as usize].tag.is_none() => "{any}".into(),
+            Ty::OwnEnum(e, _) => {
                 if self.p.enums[*e as usize].has_data() {
                     "{any}".into()
                 } else {
@@ -4122,8 +4146,8 @@ impl Writer<'_> {
     fn table_like(&self, ty: crate::types::TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Optional(t) => self.table_like(*t),
-            Ty::OwnEnum(e) => self.p.enums[*e as usize].has_data(),
-            Ty::Struct(_)
+            Ty::OwnEnum(e, _) => self.p.enums[*e as usize].has_data(),
+            Ty::Struct(..)
             | Ty::List(_)
             | Ty::Map(..)
             | Ty::Tuple(_)
@@ -4374,7 +4398,7 @@ impl Writer<'_> {
     fn match_stmt(&mut self, scrutinee: TExprId, arms: &[Arm], tail: &Tail) {
         let sty = self.p.expr(scrutinee).ty;
         let en = match self.p.types.get(sty) {
-            Ty::OwnEnum(e) => Some(*e),
+            Ty::OwnEnum(e, _) => Some(*e),
             _ => None,
         };
         let data = en.is_some_and(|e| self.p.enums[e as usize].has_data());
@@ -4431,7 +4455,7 @@ impl Writer<'_> {
         // every case handled.
         let total = matches!(
             self.p.types.get(sty),
-            Ty::OwnEnum(_) | Ty::Bool | Ty::Result(..)
+            Ty::OwnEnum(..) | Ty::Bool | Ty::Result(..)
         );
         // Each `if` chain still open, and whether it sits in an `else` of the
         // one before.

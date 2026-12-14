@@ -110,13 +110,13 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
         TExprKind::Number(n) => Some(Key::Num(n.to_bits())),
         TExprKind::Field(o, f) => {
             // An enum with values lives in its struct's fields, read in parts.
-            if let Ty::OwnEnum(en) = p.types.get(p.expr(e).ty)
+            if let Ty::OwnEnum(en, _) = p.types.get(p.expr(e).ty)
                 && p.enums[*en as usize].has_data()
             {
                 return None;
             }
             match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                Ty::Struct(s, _) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
                 // A Luau package's table can change at any call.
                 Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
                 Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
@@ -454,7 +454,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => {
-            !matches!(p.types.get(p.expr(*o).ty), Ty::Struct(_) | Ty::Data(_))
+            !matches!(p.types.get(p.expr(*o).ty), Ty::Struct(..) | Ty::Data(_))
         }
         TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
             p.types.get(p.expr(e).ty),
@@ -540,7 +540,7 @@ impl Sharer {
             return false;
         };
         let (o, f, value, span) = (*o, f.clone(), *value, *span);
-        let Ty::Struct(s) = p.types.get(p.expr(o).ty) else {
+        let Ty::Struct(s, _) = p.types.get(p.expr(o).ty) else {
             return false;
         };
         let s = *s;
@@ -556,7 +556,7 @@ impl Sharer {
             None => return false,
         };
         // An enum with values lives in its struct's fields, read in parts.
-        if let Ty::OwnEnum(en) = p.types.get(ty)
+        if let Ty::OwnEnum(en, _) = p.types.get(ty)
             && p.enums[*en as usize].has_data()
         {
             return false;
@@ -818,7 +818,11 @@ fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
                 TStmt::Let { local, .. } => {
                     out.insert(*local);
                 }
-                TStmt::Range { var, .. } | TStmt::Each { var, .. } => out.extend(*var),
+                TStmt::Range { var, .. } => out.extend(*var),
+                TStmt::Each { key, var, .. } => {
+                    out.extend(*key);
+                    out.extend(*var);
+                }
                 TStmt::On { params, .. } => out.extend(params.iter().copied()),
                 _ => {}
             }

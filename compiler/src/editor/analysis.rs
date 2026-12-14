@@ -243,14 +243,58 @@ impl Analysis {
                 .position(|c| c.name == name)
                 .map(|i| Sym::Case(e, i as u32))
         };
+        let method = |s: u32| {
+            p.structs[s as usize]
+                .methods
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|&(_, f)| Sym::Fn(f))
+        };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
-                Ty::Struct(s) | Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
-                Ty::OwnEnum(e) => case(*e),
+                Ty::Struct(s, _) => field(*s).or_else(|| method(*s)),
+                Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
+                Ty::OwnEnum(e, _) => case(*e),
                 _ => None,
             },
             Recv::OwnEnum(e) => case(e),
+            Recv::Struct(s) => method(s),
             _ => None,
+        }
+    }
+
+    /// A struct's functions: its methods on a struct, `self` first, or those
+    /// called on its name.
+    fn struct_fns(&self, s: u32, on_self: bool, out: &mut Vec<(String, Kind, String)>) {
+        let p = &self.program;
+        for (n, f) in &p.structs[s as usize].methods {
+            let f = &p.fns[*f as usize];
+            let has_self = f
+                .params
+                .first()
+                .is_some_and(|&l| p.locals[l as usize].name == "self");
+            if has_self != on_self {
+                continue;
+            }
+            let params: Vec<String> = f
+                .params
+                .iter()
+                .skip(usize::from(has_self))
+                .map(|&l| {
+                    let l = &p.locals[l as usize];
+                    format!("{}: {}", l.name, p.types.name(l.ty))
+                })
+                .collect();
+            let ret = if f.ret == crate::types::UNIT {
+                String::new()
+            } else {
+                format!(" -> {}", p.types.name(f.ret))
+            };
+            out.push((
+                n.clone(),
+                Kind::Method,
+                format!("{n}({}){ret}", params.join(", ")),
+            ));
         }
     }
 
@@ -860,7 +904,11 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
-                Ty::Struct(s) | Ty::Entity(s) => struct_fields(*s, &mut out),
+                Ty::Struct(s, _) => {
+                    struct_fields(*s, &mut out);
+                    self.struct_fns(*s, true, &mut out);
+                }
+                Ty::Entity(s) => struct_fields(*s, &mut out),
                 Ty::Tag(s) | Ty::Kids(s) => {
                     struct_fields(*s, &mut out);
                     if let Some(&c) = p.types.tag_bases.get(s) {
@@ -888,7 +936,7 @@ impl Analysis {
                         .to_vec()
                 }
                 Ty::Map(..) => names = ["len", "remove", "clear"].map(String::from).to_vec(),
-                Ty::OwnEnum(e) => {
+                Ty::OwnEnum(e, _) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                     }
@@ -952,6 +1000,7 @@ impl Analysis {
                 } else if d.saved {
                     ["of", "loaded", "mine"].map(String::from).to_vec()
                 } else {
+                    self.struct_fns(s, false, &mut out);
                     Vec::new()
                 };
             }

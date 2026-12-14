@@ -54,7 +54,7 @@ impl Storage {
     /// The slots of a field kept flat, if it is.
     pub fn slots(&self, p: &Program, o: TExprId, field: &str) -> Option<&Vec<String>> {
         match p.types.get(p.expr(o).ty) {
-            Ty::Struct(s) => self.flat.get(&(*s, field.to_string())),
+            Ty::Struct(s, _) => self.flat.get(&(*s, field.to_string())),
             _ => None,
         }
     }
@@ -257,7 +257,7 @@ fn flat_fields(p: &Program, out: &mut Storage) {
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
         for (name, ty, _) in &def.fields {
-            let Ty::OwnEnum(e) = p.types.get(*ty) else {
+            let Ty::OwnEnum(e, _) = p.types.get(*ty) else {
                 continue;
             };
             let en = &p.enums[*e as usize];
@@ -290,7 +290,7 @@ fn whole_reads(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut S
         if out.slots(p, *o, f).is_none() {
             continue;
         }
-        let Ty::OwnEnum(en) = p.types.get(p.expr(e).ty) else {
+        let Ty::OwnEnum(en, _) = p.types.get(p.expr(e).ty) else {
             continue;
         };
         for parent in ps {
@@ -400,7 +400,7 @@ fn columns(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Stora
         let Ty::List(item) = p.types.get(list_ty) else {
             continue;
         };
-        let Ty::Struct(sid) = p.types.get(*item) else {
+        let Ty::Struct(sid, _) = p.types.get(*item) else {
             continue;
         };
         let sid = *sid;

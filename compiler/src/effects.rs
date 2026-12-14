@@ -414,7 +414,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
             d.locals.insert(*l);
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) | Ty::Entity(s) => {
+            Ty::Struct(s, _) | Ty::Entity(s) => {
                 d.fields.insert((*s, f.clone()));
             }
             // Setting a property fires its `Changed`.
