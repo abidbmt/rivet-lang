@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 622 18 623 19 624 18 625 22 626 23 627 24 628 23 629 25 630 23 631 26 632 23 633 27 634 23 635 28 636 23 637 29 638 23 639 22 640 46 641 47 642 48 643 47 644 49 645 47 646 50 647 47 648 51 649 47 650 52 651 47 652 53 653 47 654 46 655 58 656 59 657 60 658 59 659 61 660 59 661 62 662 59 663 63 664 59 665 64 666 59 667 58 668 69 669 70 672 69 673 74 674 75 675 74 676 122 677 123 678 124 679 125 681 127 682 125 683 135 684 136 685 135 686 196 687 197 688 198 689 199 690 205 691 208 692 209 693 210 694 209 695 211 696 209 697 212 698 209 699 213 700 209 701 214 702 209 703 215 704 209 705 208 706 220 707 221 708 220 709 352 710 353 711 355 712 356 714 357 715 358 716 359 717 360 718 361 723 355 724 470 725 472 726 473 728 474 729 475 733 472 734 484 735 485 736 484 737 488 738 489 739 488 740 492 741 493 742 494 743 493 744 497 745 498 746 499 747 498 748 502 750 503 751 504 758 505 762 506 764 507 768 508 769 509 770 510 771 511 772 512 773 513 774 514 775 515 776 506 778 517 780 518 784 519 785 520 786 521 787 522 788 523 789 524 790 525 791 517 793 527 795 528 796 529 797 530 798 531 799 532 800 533 801 534 802 535 803 527 805 537 806 538 810 539 811 540 812 541 816 542 817 543 818 544 819 545 820 546 826 537 827 548 828 549 830 551 831 552 835 553 839 554 840 555 841 556 842 557 843 558 844 559 845 560 846 561 852 551 853 563 855 564 859 565 863 566 864 567 865 568 866 569 867 570 868 571 869 572 870 563 873 505 874 578 875 579 880 580 898 579 900 583 901 584 906 585 924 584 926 588 927 589 932 590 947 589 949 594 953 595 954 596 955 597 957 599 961 600 963 601 965 602 967 603 969 604 971 605 973 603 974 601 979 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 634 18 635 19 636 18 637 22 638 23 639 24 640 23 641 25 642 23 643 26 644 23 645 27 646 23 647 28 648 23 649 29 650 23 651 22 652 46 653 47 654 48 655 47 656 49 657 47 658 50 659 47 660 51 661 47 662 52 663 47 664 53 665 47 666 46 667 58 668 59 669 60 670 59 671 61 672 59 673 62 674 59 675 63 676 59 677 64 678 59 679 58 680 69 681 70 684 69 685 74 686 75 687 74 688 122 689 123 690 124 691 125 693 127 694 125 695 135 696 136 697 135 698 196 699 197 700 198 701 199 702 205 703 208 704 209 705 210 706 209 707 211 708 209 709 212 710 209 711 213 712 209 713 214 714 209 715 215 716 209 717 208 718 220 719 221 720 220 721 276 722 277 726 278 727 277 728 349 729 350 730 352 731 353 733 354 734 355 735 356 736 357 737 358 742 352 743 467 744 469 745 470 747 471 748 472 752 469 753 481 754 482 755 483 756 482 757 484 759 485 760 484 761 487 762 484 763 482 764 481 765 491 766 492 767 491 768 495 769 496 770 497 771 496 772 500 773 501 774 502 775 501 776 505 778 506 779 507 786 508 790 509 792 510 796 511 797 512 798 513 799 514 800 515 801 516 802 517 803 518 804 509 806 520 808 521 812 522 813 523 814 524 815 525 816 526 817 527 818 528 819 520 821 530 823 531 824 532 825 533 826 534 827 535 828 536 829 537 830 538 831 530 833 540 834 541 838 542 839 543 840 544 844 545 845 546 846 547 847 548 848 549 854 540 855 551 856 552 858 554 859 555 863 556 867 557 868 558 869 559 870 560 871 561 872 562 873 563 874 564 880 554 881 566 883 567 887 568 891 569 892 570 893 571 894 572 895 573 896 574 897 575 898 566 901 508 902 581 903 582 908 583 926 582 928 586 929 587 934 588 952 587 954 591 955 592 960 593 975 592 977 597 981 598 982 599 983 600 985 602 989 603 991 604 993 605 995 606 997 607 999 608 1001 606 1002 604 1007 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -270,6 +270,7 @@ local rivet_shows = {
 	rivet_set(), -- the entries of every [Ore: int]
 	rivet_set(), -- Rock.ore
 	rivet_set(), -- Rock.hits
+	rivet_set(), -- Rock.behind
 	rivet_set(), -- Gate.label
 	rivet_set(), -- Gate.cost
 	rivet_set(), -- Gate.paid
@@ -358,10 +359,11 @@ local function rivet_watch_tag(tag: string, class: string, attribute: string?, s
 end
 rivet_watch_tag("Rock", "BasePart", "ore", rivet_shows[8])
 rivet_watch_tag("Rock", "BasePart", "hits", rivet_shows[9])
-rivet_watch_tag("Gate", "BasePart", "label", rivet_shows[10])
-rivet_watch_tag("Gate", "BasePart", "cost", rivet_shows[11])
-rivet_watch_tag("Gate", "BasePart", "paid", rivet_shows[12])
-rivet_watch_tag("Cart", "BasePart", "rate", rivet_shows[13])
+rivet_watch_tag("Rock", "BasePart", "behind", rivet_shows[10])
+rivet_watch_tag("Gate", "BasePart", "label", rivet_shows[11])
+rivet_watch_tag("Gate", "BasePart", "cost", rivet_shows[12])
+rivet_watch_tag("Gate", "BasePart", "paid", rivet_shows[13])
+rivet_watch_tag("Cart", "BasePart", "rate", rivet_shows[14])
 local function rivet_Rock_ore(i: Instance): any
 	local v = i:GetAttribute("ore")
 	if v == "Stone" or v == "Copper" or v == "Iron" or v == "Silver" or v == "Gold" or v == "Crystal" then
@@ -375,6 +377,16 @@ local function rivet_Rock_hits(i: Instance): any
 		return v
 	end
 	return 3
+end
+local function rivet_Rock_behind(i: Instance): any
+	local v = i:GetAttribute("behind")
+	if typeof(v) == "InstanceHandle" then
+		v = v:Get()
+		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Gate") then
+			return v
+		end
+	end
+	return nil
 end
 local function rivet_Gate_label(i: Instance): any
 	local v = i:GetAttribute("label")
@@ -706,6 +718,13 @@ end
 local function short(n)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
+local function shut_by(rock_)
+	local gate_ = rivet_Rock_behind(rock_)
+	if gate_ == nil then
+		return nil
+	end
+	return if rivet_Gate_paid(gate_) < rivet_Gate_cost(gate_) then gate_ else nil
+end
 local note = ""
 local notes = 0
 local function tell(text)
@@ -732,7 +751,16 @@ local function opened(who, label)
 end
 remote_opened.OnClientEvent:Connect(rivet_thread("remote `opened`", opened, true))
 local function rock_text(rock_)
-	return if rivet_Rock_hits(rock_) > 0 then `{ore_name(rivet_Rock_ore(rock_))}  {rivet_Rock_hits(rock_)}/{toughness(rivet_Rock_ore(rock_))}` else "growing back"
+	if rivet_Rock_hits(rock_) <= 0 then
+		return "growing back"
+	else
+		local gate_ = shut_by(rock_)
+		if gate_ ~= nil then
+			return `{ore_name(rivet_Rock_ore(rock_))}, past the {rivet_Gate_label(gate_)}`
+		else
+			return `{ore_name(rivet_Rock_ore(rock_))}  {rivet_Rock_hits(rock_)}/{toughness(rivet_Rock_ore(rock_))}`
+		end
+	end
 end
 local function gate_text(gate_)
 	return if rivet_Gate_paid(gate_) >= rivet_Gate_cost(gate_) then `{rivet_Gate_label(gate_)}: open` else `{rivet_Gate_label(gate_)}: {rivet_Gate_paid(gate_)} of {rivet_Gate_cost(gate_)} coins`
@@ -824,7 +852,7 @@ do
 				end
 			end
 			pick_button.Parent = screengui
-			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:71", function()
+			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:77", function()
 				remote_buy_pick:FireServer()
 			end, true))
 			local textlabel = Instance.new("TextLabel")
@@ -871,7 +899,7 @@ do
 			end
 		end
 		screengui.Parent = gui
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:101", function(rock_)
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:107", function(rock_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 150, 0, 30)
 			billboardgui.StudsOffset = Vector3.new(0, 4, 0)
@@ -882,7 +910,7 @@ do
 					local function _18()
 						return rock_text(rock_)
 					end
-					rivet_follow(_17, "Text", _18, rivet_shows[8], rivet_shows[9])
+					rivet_follow(_17, "Text", _18, rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13])
 					local function _19()
 						return if rivet_Rock_hits(rock_) > 0 then ore_color(rivet_Rock_ore(rock_)) else GREY
 					end
@@ -897,7 +925,7 @@ do
 			end
 			billboardgui.Parent = rock_
 		end, true))
-		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:106", function(gate_)
+		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:112", function(gate_)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 260, 0, 36)
 			billboardgui_.StudsOffset = Vector3.new(0, 8, 0)
@@ -908,11 +936,11 @@ do
 					local function _21()
 						return gate_text(gate_)
 					end
-					rivet_follow(_20, "Text", _21, rivet_shows[10], rivet_shows[11], rivet_shows[12])
+					rivet_follow(_20, "Text", _21, rivet_shows[11], rivet_shows[12], rivet_shows[13])
 					local function _22()
 						return if rivet_Gate_paid(gate_) >= rivet_Gate_cost(gate_) then OPEN else GOLD
 					end
-					rivet_follow(_20, "TextColor3", _22, rivet_shows[11], rivet_shows[12])
+					rivet_follow(_20, "TextColor3", _22, rivet_shows[12], rivet_shows[13])
 					_20.Size = UDim2.new(1, 0, 1, 0)
 					_20.BackgroundTransparency = 1
 					_20.TextStrokeTransparency = 0.3
@@ -923,7 +951,7 @@ do
 			end
 			billboardgui_.Parent = gate_
 		end, true))
-		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:111", function(cart_)
+		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:117", function(cart_)
 			local billboardgui__ = Instance.new("BillboardGui")
 			billboardgui__.Size = UDim2.new(0, 220, 0, 32)
 			billboardgui__.StudsOffset = Vector3.new(0, 4, 0)
@@ -934,7 +962,7 @@ do
 					local function _24()
 						return `Sell ore: {rivet_Cart_rate(cart_)}%`
 					end
-					rivet_follow(_23, "Text", _24, rivet_shows[13])
+					rivet_follow(_23, "Text", _24, rivet_shows[14])
 					_23.TextColor3 = GOLD
 					_23.Size = UDim2.new(1, 0, 1, 0)
 					_23.BackgroundTransparency = 1
@@ -950,7 +978,7 @@ do
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:118", function(input, typing)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:124", function(input, typing)
 			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end

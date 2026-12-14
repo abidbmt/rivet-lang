@@ -7,6 +7,8 @@
 //!
 //! A call can wait when it is a Roblox method or library function that
 //! yields (`yields` in api.txt), or a Rivet function whose own lines wait.
+//! So can a tag struct's Instance field, read with `await`: it waits until
+//! the Instance is on this side.
 //! A handler, a timer or a `spawn` block runs on its own thread, so a wait in
 //! one does not make the function around it wait. A function value cannot
 //! wait, since it may run where Luau cannot yield.
@@ -83,6 +85,8 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
                 .find(|l| l.name == lib)
                 .is_some_and(|l| l.functions.iter().any(|(n, s)| n == name && s.yields))
         }
+        // `await rock.target` waits for the Instance to be on this side.
+        TExprKind::AttrWait(..) => true,
         _ => false,
     }
 }
@@ -218,6 +222,15 @@ impl Check<'_> {
             } else if self.defer {
                 self.diags
                     .push(Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP));
+            } else if let TExprKind::Attr(_, s, i) = p.expr(*inner).kind {
+                let name = &p.structs[s as usize].fields[i as usize].0;
+                let d = Diagnostic::new(
+                    x.span,
+                    format!(
+                        "`{name}` is read at once: only a field that holds an Instance can be waited for"
+                    ),
+                );
+                self.diags.push(d);
             } else if !call_waits(p, self.waits, *inner)
                 && !matches!(p.expr(*inner).kind, TExprKind::Error)
             {

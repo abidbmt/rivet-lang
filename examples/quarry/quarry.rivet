@@ -6,6 +6,7 @@ pub tag struct Rock: BasePart {
     ore: Ore = .Stone
     hits: int = 3      -- strikes left; 0 while it grows back
     zone: int = 1
+    behind: Gate?      -- the gate a miner opens to reach it
 }
 
 -- A gate into a deeper zone, opened by the coins everyone puts toward it.
@@ -13,7 +14,6 @@ pub tag struct Gate: BasePart {
     label: string = "Gate"
     cost: int = 300
     paid: int = 0
-    zone: int = 2
 }
 
 -- A cart that buys ore, at `rate` hundredths of its worth.
@@ -44,13 +44,10 @@ pub fn regrow(rock: Rock) {
     }
 }
 
-pub fn open(zone: int) -> bool {
-    for gate in Gate {
-        if gate.zone == zone and gate.paid < gate.cost {
-            return false
-        }
-    }
-    true
+-- The gate still shut in front of a rock, if there is one.
+pub fn shut_by(rock: Rock) -> Gate? {
+    let gate = rock.behind ?? return nil
+    if gate.paid < gate.cost { gate } else { nil }
 }
 
 pub fn swing_open(gate: Gate) {
@@ -75,16 +72,16 @@ pub fn build_quarry() {
         wall(Vector3(25, 0, z), Vector3(38, 24, 4), quarry)
         wall(Vector3(0, 16, z), Vector3(12, 8, 4), quarry)
     }
-    gate(Vector3(0, 6, 22), "Iron Gate", 300, 2, quarry)
-    gate(Vector3(0, 6, 70), "Crystal Gate", 1500, 3, quarry)
+    let iron = gate(Vector3(0, 6, 22), "Iron Gate", 300, quarry)
+    let crystal = gate(Vector3(0, 6, 70), "Crystal Gate", 1500, quarry)
     for i in 0..14 {
-        rock(Vector3(-36 + (i % 5) * 18, 0, -42 + (i // 5) * 22), 1, quarry)
+        rock(Vector3(-36 + (i % 5) * 18, 0, -42 + (i // 5) * 22), 1, nil, quarry)
     }
     for i in 0..7 {
-        rock(Vector3(-33 + (i % 4) * 22, 0, 34 + (i // 4) * 22), 2, quarry)
+        rock(Vector3(-33 + (i % 4) * 22, 0, 34 + (i // 4) * 22), 2, iron, quarry)
     }
     for i in 0..4 {
-        rock(Vector3(-32 + i * 14, 0, 92), 3, quarry)
+        rock(Vector3(-32 + i * 14, 0, 92), 3, crystal, quarry)
     }
     cart(Vector3(-30, 0, 8), 100, quarry)
     cart(Vector3(30, 0, 100), 150, quarry)
@@ -94,17 +91,17 @@ fn wall(at: Vector3, size: Vector3, quarry: Folder) {
     Part(Name: "Cliff", Size: size, CFrame: CFrame(at + Vector3(0, size.Y / 2, 0)), Color: CLIFF, Material: .Rock, Anchored: true, Parent: quarry)
 }
 
-fn gate(at: Vector3, label: string, cost: int, zone: int, quarry: Folder) {
+fn gate(at: Vector3, label: string, cost: int, quarry: Folder) -> Gate {
     let part = Part(Name: label, Size: Vector3(12, 12, 2), CFrame: CFrame(at), Color: IRON_GATE, Material: .DiamondPlate, Anchored: true, Parent: quarry)
-    Gate.add(part, label: label, cost: cost, zone: zone)
+    Gate.add(part, label: label, cost: cost)
 }
 
-fn rock(at: Vector3, zone: int, quarry: Folder) {
+fn rock(at: Vector3, zone: int, behind: Gate?, quarry: Folder) {
     let spot = at + Vector3(math.random(-4, 4), 2, math.random(-4, 4))
     let size = 3.5 + zone * 0.8
     let part = Part(Name: "Rock", Shape: .Ball, Size: Vector3(size, size, size), CFrame: CFrame(spot), Anchored: true, Parent: quarry)
     let ore = grow(zone, math.random())
-    Rock.add(part, ore: ore, hits: toughness(ore), zone: zone)
+    Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)
 }
 
 fn cart(at: Vector3, rate: int, quarry: Folder) {
