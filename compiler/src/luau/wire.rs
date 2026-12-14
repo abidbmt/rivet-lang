@@ -513,7 +513,7 @@ impl Writer<'_> {
             Ty::Number => Shape::Number,
             Ty::Bool => Shape::Bool,
             Ty::String => Shape::Str(cap),
-            Ty::OwnEnum(e) => Shape::Case(*e),
+            Ty::OwnEnum(e, _) => Shape::Case(*e),
             Ty::Data(d) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {
                 "Vector3" => Shape::Vector3,
                 "Vector2" => Shape::Vector2,
@@ -527,7 +527,7 @@ impl Writer<'_> {
                 Box::new(self.wire_shape(*k, cap)),
                 Box::new(self.wire_shape(*v, cap)),
             ),
-            Ty::Struct(s) => Shape::Struct(*s),
+            Ty::Struct(s, _) => Shape::Struct(*s),
             _ => Shape::Beside(ty),
         }
     }
