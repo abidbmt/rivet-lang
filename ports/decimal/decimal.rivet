@@ -1,0 +1,161 @@
+let AMOUNT_DECIMALS = 2
+let RATE_DECIMALS = 14
+let PERCENT_DECIMALS = 12
+
+let MAX_SAFE = 9007199254740991
+let LIMB = 10000000
+let HALF_RATE_SCALE = 50000000000000
+
+fn fail[T](message: string) -> Result[T, string] {
+    Err("decimal: {message}")
+}
+
+fn check_safe(value: int, label: string) -> Result[int, string] {
+    if math.abs(value) > MAX_SAFE {
+        return fail("{label} is not an exact integer inside ±{MAX_SAFE}")
+    }
+
+    Ok(value)
+}
+
+fn check_exact(value: int) -> Result[int, string] {
+    if value > MAX_SAFE {
+        return fail("result is too large to be computed exactly")
+    }
+
+    Ok(value)
+}
+
+fn with_sign(magnitude: int, negative: bool) -> int {
+    if negative and magnitude != 0 { -magnitude } else { magnitude }
+}
+
+fn digits_of(text: string) -> int {
+    var value = 0
+
+    for i in 1..string.len(text) {
+        value = value * 10 + (string.byte(text, i) - 48)
+    }
+
+    value
+}
+
+fn parse_scaled(text: string, decimals: int, label: string) -> Result[int, string] {
+    let (sign, whole, dot, fraction) = string.match(text, "^([+-]?)(%d+)(%.?)(%d*)$")
+        ?? return fail("invalid {label} \"{text}\"")
+
+    if dot != "" and fraction == "" {
+        return fail("invalid {label} \"{text}\"")
+    }
+
+    if string.len(fraction) > decimals {
+        return fail("{label} \"{text}\" has more than {decimals} decimals")
+    }
+
+    let magnitude = digits_of(whole + fraction + string.rep("0", decimals - string.len(fraction)))
+
+    if magnitude > MAX_SAFE {
+        return fail("{label} \"{text}\" is too large to be represented exactly")
+    }
+
+    Ok(with_sign(magnitude, sign == "-"))
+}
+
+fn split_scaled(value: int, decimals: int) -> (string, string) {
+    var digits = "{math.abs(value)}"
+    digits = string.rep("0", decimals + 1 - string.len(digits)) + digits
+    let sign = if value < 0 { "-" } else { "" }
+    let cut = string.len(digits) - decimals
+    (sign + string.sub(digits, 1, cut), string.sub(digits, cut + 1))
+}
+
+fn multiply_exact(magnitude: int, factor: int) -> Result[(int, int), string] {
+    let magnitude_high = magnitude // LIMB
+    let magnitude_low = magnitude % LIMB
+    let factor_high = factor // LIMB
+    let factor_low = factor % LIMB
+
+    let cross_high = try check_exact(magnitude_high * factor_low)
+    let cross_low = try check_exact(magnitude_low * factor_high)
+
+    var high = try check_exact(magnitude_high * factor_high)
+    var middle = try check_exact(cross_high + cross_low)
+    let low = magnitude_low * factor_low
+
+    middle = try check_exact(middle + low // LIMB)
+    high = try check_exact(high + middle // LIMB)
+
+    Ok((high, (middle % LIMB) * LIMB + low % LIMB))
+}
+
+pub fn parse(text: string) -> Result[int, string] {
+    parse_scaled(text, AMOUNT_DECIMALS, "amount")
+}
+
+pub fn format(amount: int) -> Result[string, string] {
+    let (whole, fraction) = split_scaled(try check_safe(amount, "amount"), AMOUNT_DECIMALS)
+    Ok("{whole}.{fraction}")
+}
+
+pub fn parse_rate(text: string) -> Result[int, string] {
+    parse_scaled(text, RATE_DECIMALS, "rate")
+}
+
+pub fn parse_percent(text: string) -> Result[int, string] {
+    parse_scaled(text, PERCENT_DECIMALS, "percent")
+}
+
+pub fn format_rate(value: int) -> Result[string, string] {
+    let (whole, fraction) = split_scaled(try check_safe(value, "rate"), RATE_DECIMALS)
+    let trimmed = string.match(fraction, "^(.-)0*$")
+    Ok("{whole}.{trimmed}{string.rep("0", AMOUNT_DECIMALS - string.len(trimmed))}")
+}
+
+pub fn add(left: int, right: int) -> Result[int, string] {
+    try check_safe(left, "amount")
+    try check_safe(right, "amount")
+    check_safe(left + right, "result")
+}
+
+pub fn subtract(left: int, right: int) -> Result[int, string] {
+    try check_safe(left, "amount")
+    try check_safe(right, "amount")
+    check_safe(left - right, "result")
+}
+
+pub fn compare(left: int, right: int) -> Result[int, string] {
+    try check_safe(left, "amount")
+    try check_safe(right, "amount")
+
+    if left < right {
+        return Ok(-1)
+    }
+
+    if left > right {
+        return Ok(1)
+    }
+
+    Ok(0)
+}
+
+pub fn sum(amounts: [int]) -> Result[int, string] {
+    var total = 0
+
+    for amount in amounts {
+        total = try add(total, amount)
+    }
+
+    Ok(total)
+}
+
+pub fn multiply(amount: int, value: int) -> Result[int, string] {
+    try check_safe(amount, "amount")
+    try check_safe(value, "rate")
+    let (high, remainder) = try multiply_exact(math.abs(amount), math.abs(value))
+    let magnitude = try check_exact(if remainder >= HALF_RATE_SCALE { high + 1 } else { high })
+    Ok(with_sign(magnitude, (amount < 0) != (value < 0)))
+}
+
+pub fn percentage(amount: int, percent: int) -> Result[int, string] {
+    multiply(amount, percent)
+}

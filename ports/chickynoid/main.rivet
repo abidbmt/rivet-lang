@@ -1,0 +1,108 @@
+use world.{Box, boxes}
+use simulation.{Simulation, Command, Saved}
+
+boxes.push(Box(lo: Vector3(-500, -50, -500), hi: Vector3(500, 0, 500)))
+boxes.push(Box(lo: Vector3(10, -1, -5), hi: Vector3(20, 1.5, 5)))
+boxes.push(Box(lo: Vector3(30, -1, -50), hi: Vector3(32, 20, 50)))
+boxes.push(Box(lo: Vector3(-20, -1, -50), hi: Vector3(-10, 4, 50)))
+
+let DT = 1 / 60
+var seed = 12345
+
+fn next_random() -> number {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    seed / 2147483648
+}
+
+var held_x = 0
+var held_y = 0
+var held_z = 0
+
+fn command(frame: int) -> Command {
+    if frame <= 60 {
+        return Command(x: 0, y: 0, z: 0, delta_time: DT)
+    }
+
+    if frame <= 240 {
+        return Command(x: 1, y: 0, z: 0, delta_time: DT)
+    }
+
+    if frame <= 300 {
+        return Command(x: 1, y: 0, z: 1, delta_time: DT)
+    }
+
+    if frame <= 330 {
+        return Command(x: -1, y: 1, z: 0, delta_time: DT)
+    }
+
+    if frame <= 480 {
+        let y = if frame >= 436 and frame <= 440 { 1 } else { 0 }
+        return Command(x: -1, y: y, z: 0, delta_time: DT)
+    }
+
+    if frame <= 600 {
+        return Command(x: 0, y: 0, z: -1, delta_time: DT, shift_lock: 1, fa: Vector3(50, 0, 50))
+    }
+
+    if frame <= 700 {
+        return Command(x: -1, y: 0, z: 0, delta_time: DT)
+    }
+
+    if frame % 15 == 1 {
+        let r = next_random()
+        held_x = if r < 0.33 { -1 } else if r < 0.66 { 0 } else { 1 }
+        held_z = math.floor(next_random() * 3) - 1
+        held_y = if next_random() < 0.2 { 1 } else { 0 }
+    }
+
+    Command(x: held_x, y: held_y, z: held_z, delta_time: DT)
+}
+
+fn f(n: number) -> string {
+    string.format("%.4f", n)
+}
+
+fn v(p: Vector3) -> string {
+    "{f(p.X)} {f(p.Y)} {f(p.Z)}"
+}
+
+let sim = Simulation(user_id: 1)
+var saved: Saved? = nil
+var saved_seed = 0
+
+for frame in 1..900 {
+    if frame == 150 {
+        sim.state.pushing = 1
+    }
+
+    sim.process_command(command(frame))
+
+    if frame == 430 {
+        saved = sim.write_state()
+        saved_seed = seed
+    }
+
+    if frame == 460 {
+        -- The client's replay: back to the saved state, and the same 30 steps again.
+        let pos = sim.state.pos
+        let vel = sim.state.vel
+        sim.read_state(saved!)
+        seed = saved_seed
+
+        for again in 431..460 {
+            sim.process_command(command(again))
+        }
+
+        let same = if sim.state.pos == pos and sim.state.vel == vel { "same" } else { "differs" }
+        print("replayed 431 to 460: {same}")
+    }
+
+    if frame % 10 == 0 {
+        let s = sim.state
+        let cd = sim.character_data
+        print("{frame} pos {v(s.pos)} vel {v(s.vel)} angle {f(s.angle)} up {f(s.step_up)} air {f(s.in_air)} {cd.anim} {cd.plays}")
+    }
+}
+
+let s = sim.state
+print(string.format("end %.17g %.17g %.17g %.17g", s.pos.X, s.pos.Y, s.pos.Z, s.angle))

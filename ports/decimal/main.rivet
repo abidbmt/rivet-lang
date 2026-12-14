@@ -1,0 +1,168 @@
+use decimal.{parse, format, parse_rate, parse_percent, format_rate, add, subtract, compare, sum, multiply, percentage}
+
+fn show(what: string, said: Result[string, string]) {
+    match said {
+        Ok(value) => print("{what}: {value}")
+        Err(message) => print("{what}: error {message}")
+    }
+}
+
+fn show_int(what: string, said: Result[int, string]) {
+    match said {
+        Ok(value) => print("{what}: {value}")
+        Err(message) => print("{what}: error {message}")
+    }
+}
+
+fn show_bool(what: string, said: Result[bool, string]) {
+    match said {
+        Ok(value) => print("{what}: {value}")
+        Err(message) => print("{what}: error {message}")
+    }
+}
+
+fn round_trip(text: string) -> Result[string, string] {
+    format(try parse(text))
+}
+
+fn rate_trip(text: string) -> Result[string, string] {
+    format_rate(try parse_rate(text))
+}
+
+fn difference(left: string, right: string) -> Result[string, string] {
+    format(try subtract(try parse(left), try parse(right)))
+}
+
+fn total(left: string, right: string) -> Result[string, string] {
+    format(try add(try parse(left), try parse(right)))
+}
+
+fn ten_times(text: string) -> Result[string, string] {
+    var total = 0
+
+    for _ in 1..10 {
+        total = try add(total, try parse(text))
+    }
+
+    format(total)
+}
+
+fn compared(left: string, right: string) -> Result[int, string] {
+    compare(try parse(left), try parse(right))
+}
+
+fn summed(texts: [string]) -> Result[string, string] {
+    let amounts: [int] = []
+
+    for text in texts {
+        amounts.push(try parse(text))
+    }
+
+    format(try sum(amounts))
+}
+
+fn converted(amount: string, rate: string) -> Result[string, string] {
+    format(try multiply(try parse(amount), try parse_rate(rate)))
+}
+
+fn percent_of(amount: string, of: string) -> Result[string, string] {
+    format(try percentage(try parse(amount), try parse_percent(of)))
+}
+
+fn is_plus_zero(value: int) -> bool {
+    value == 0 and 1 / value == math.huge
+}
+
+print("-- parse")
+
+for text in ["123.45", "123", "0.5", "-12.30", "+1.00", "1.234", "", ".5", "5.", "1,50", "abc", "1.2.3", "--1", " 1.00", "1e3"] {
+    show_int("parse {text}", parse(text))
+}
+
+show_bool("parse -0.00 is +0", Ok(is_plus_zero(parse("-0.00") ?? 1)))
+print("-- format")
+
+for amount in [12345, 5, 50, 0, -5, -12345, 99999999] {
+    show("format {amount}", format(amount))
+}
+
+for text in ["0.00", "0.01", "1442.69", "-1250.00", "999999.99", "1000000.00"] {
+    show("round trip {text}", round_trip(text))
+}
+
+print("-- rates")
+
+for text in ["5.12345678901234", "5.1859338271045", "5", "5.123456789012345", "5,19", "45.03599627370496"] {
+    show_int("parse_rate {text}", parse_rate(text))
+}
+
+for text in ["5.1859338271045", "5.19772", "5", "5.1"] {
+    show("format_rate {text}", rate_trip(text))
+}
+
+print("-- add, subtract, compare, sum")
+show("1442.69 - 1250.00", difference("1442.69", "1250.00"))
+show("10.00 - 10.01", difference("10.00", "10.01"))
+show("0.10 + 0.20", total("0.10", "0.20"))
+show("ten times 0.10", ten_times("0.10"))
+show_int("compare 1.00 2.00", compared("1.00", "2.00"))
+show_int("compare 2.00 1.00", compared("2.00", "1.00"))
+show_int("compare 2.00 2.0", compared("2.00", "2.0"))
+show("sum of three", summed(["1442.69", "-1250.00", "0.31"]))
+show_int("sum of none", sum([]))
+print("-- multiply")
+
+for (amount, rate) in [
+    ("250.00", "5.19772"), ("150.00", "5.11286915"), ("1000.00", "5.00"),
+    ("0.05", "0.5"), ("0.07", "0.5"), ("0.01", "0.5"),
+    ("-0.05", "0.5"), ("0.05", "-0.5"), ("-0.05", "-0.5"),
+    ("1000000.00", "5.1859338271045"), ("1000000.00", "5.12345678901234"), ("999999.99", "5.1859338271045"),
+    ("1000000.00", "5.00000000000001"),
+    ("123.45", "1"), ("123.45", "0"), ("0.00", "5.19772"),
+] {
+    show("{amount} x {rate}", converted(amount, rate))
+}
+
+show_bool("-1 cent x 0.1 is +0", Ok(is_plus_zero(multiply(-1, parse_rate("0.1") ?? 0) ?? 1)))
+
+for rate in ["0.16666666666667", "0.16666666666666"] {
+    show_int("3 cents x {rate}", multiply(3, parse_rate(rate) ?? 0))
+}
+
+for rate in ["0.5", "0.49999999999999"] {
+    show_int("1 cent x {rate}", multiply(1, parse_rate(rate) ?? 0))
+}
+
+show_int("99999999999999 x 1.00000000000001", multiply(99999999999999, parse_rate("1.00000000000001") ?? 0))
+show_int("4503599627370495 x 5", multiply(4503599627370495, parse_rate("5") ?? 0))
+print("-- percentage")
+
+for (amount, of) in [
+    ("1000.00", "10"), ("250.00", "12.5"), ("200.00", "100"),
+    ("0.05", "10"), ("19.99", "15"), ("0.04", "10"),
+    ("-0.05", "10"), ("19.99", "-15"),
+    ("1000000.00", "0.5"), ("1000000.00", "33.333333333333"),
+] {
+    show("{of}% of {amount}", percent_of(amount, of))
+}
+
+show_int("parse_percent 1.0000000000001", parse_percent("1.0000000000001"))
+print("-- the band from 2^52 to 2^53")
+
+for text in ["45035996273704.96", "45035996273704.97", "90071992547409.91", "90071992547409.92"] {
+    show_int("parse {text}", parse(text))
+}
+
+for text in ["90.07199254740991", "90.07199254740992"] {
+    show_int("parse_rate {text}", parse_rate(text))
+}
+
+for text in ["9007.199254740991", "9007.199254740992"] {
+    show_int("parse_percent {text}", parse_percent(text))
+}
+
+show("format 4503599627370496", format(4503599627370496))
+show_int("4503599627370496 + 1", add(4503599627370496, 1))
+show_int("-4503599627370496 - 1", subtract(-4503599627370496, 1))
+show_int("9007199254740991 + 1", add(9007199254740991, 1))
+show_int("1 cent x 45.03599627370496", multiply(1, parse_rate("45.03599627370496") ?? 0))

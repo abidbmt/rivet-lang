@@ -38,6 +38,7 @@ fn the_repository_is_in_the_layout() {
         "research/bench",
         "tests/roblox",
         "compiler/tests/editor/game",
+        "ports",
     ] {
         rivet_files(&root().join(dir), &mut files);
     }

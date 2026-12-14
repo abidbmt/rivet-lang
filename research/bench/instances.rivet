@@ -1,0 +1,80 @@
+tag struct Turret: BasePart {
+    range: number = 50
+    team: string = "red"
+    armed: bool = false
+}
+
+tag struct Bound: BasePart {
+    hits: int = 0
+}
+
+type Body = Model {
+    Humanoid: Humanoid
+    HumanoidRootPart: BasePart
+    Head: BasePart?
+}
+
+fn red_range(turrets: [Turret]) -> number {
+    var sum = 0.0
+
+    for t in turrets {
+        if t.armed and t.team == "red" {
+            sum += t.range
+        }
+    }
+
+    sum
+}
+
+fn read_range(part: Part) -> number {
+    let t = part as? Turret ?? return -1
+    t.range
+}
+
+fn set_range(t: Turret, range: number) {
+    t.range = range
+}
+
+var on_bind: fn(BasePart) -> () = |b| {}
+var on_unbind: fn(BasePart) -> () = |b| {}
+var bound = 0
+
+fn hooks(bind: fn(BasePart) -> (), unbind: fn(BasePart) -> ()) {
+    on_bind = bind
+    on_unbind = unbind
+}
+
+fn bound_count() -> int {
+    bound
+}
+
+on Bound.added |b| {
+    bound += 1
+    on_bind(b)
+}
+
+on Bound.removed |b| {
+    on_unbind(b)
+}
+
+fn bodies(models: [Model]) -> (int, int, number) {
+    var whole = 0
+    var heads = 0
+    var health = 0.0
+
+    for m in models {
+        let body = m as? Body ?? continue
+        whole += 1
+        health += body.Humanoid.Health
+
+        if body.Head != nil {
+            heads += 1
+        }
+    }
+
+    (whole, heads, health)
+}
+
+fn is_body(m: Model) -> bool {
+    m as? Body != nil
+}

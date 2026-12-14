@@ -5,7 +5,7 @@
 local rivet_thread, rivet_heard
 
 do
-	local map, files, shift = "1 0 835 24 836 25 837 26 838 27 841 0", {"saved.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 824 13 835 24 836 25 837 26 838 27 841 0", {"saved.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 

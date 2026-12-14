@@ -1,0 +1,65 @@
+use jecs.{World, Component, component, set, query1, query2}
+
+let N = 300
+let STEPS = 4
+let DT = 0.5
+
+let world = World()
+let position: Component[Vector3] = component(world)
+let velocity: Component[Vector3] = component(world)
+let health: Component[number] = component(world)
+
+for i in 1..N {
+    let e = world.entity()
+    set(world, e, position, Vector3(i, 0, 0))
+
+    if i % 2 == 0 {
+        set(world, e, velocity, Vector3(0, i % 7, 1))
+    }
+
+    if i % 3 == 0 {
+        set(world, e, health, 100 + i % 5)
+    }
+}
+
+for _ in 1..STEPS {
+    let moving = query2(world, position, velocity)
+
+    while let (e, p, v) = moving.next() {
+        set(world, e, position, p + v * DT)
+    }
+
+    let still = query1(world, health).without(velocity.id)
+
+    while let (e, h) = still.next() {
+        set(world, e, health, h - 1)
+    }
+}
+
+var count = 0
+var sum = 0.0
+var digest = 0.0
+let positions = query1(world, position)
+
+while let (_, p) = positions.next() {
+    let x = p.X + p.Y * 7 + p.Z * 13
+    count += 1
+    sum += x
+    digest = (digest * 31 + x) % 1000003
+}
+
+print("positions\t{count}\t{sum}")
+print("their walk\t{digest}")
+count = 0
+sum = 0
+digest = 0
+let healths = query1(world, health)
+
+while let (_, h) = healths.next() {
+    count += 1
+    sum += h
+    digest = (digest * 31 + h) % 1000003
+}
+
+print("health\t{count}\t{sum}")
+print("its walk\t{digest}")
