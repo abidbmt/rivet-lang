@@ -5,9 +5,9 @@ local Lighting = game:GetService("Lighting")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 774 18 775 19 776 24 777 25 780 34 781 35 782 34 783 38 784 39 785 40 786 39 787 41 788 39 789 42 790 39 791 43 792 39 793 44 794 39 795 45 796 39 797 46 798 39 799 38 800 51 801 52 802 53 803 52 804 54 805 52 806 55 807 52 808 56 809 52 810 57 811 52 812 58 813 52 814 59 815 52 816 51 817 64 818 65 820 66 821 65 822 67 823 65 824 68 825 65 826 69 827 65 828 70 829 65 830 71 831 65 832 72 833 65 834 74 835 65 836 78 837 79 838 80 839 79 840 81 841 79 842 82 843 79 844 83 845 79 846 84 847 79 848 85 849 79 850 86 851 79 852 78 853 91 854 92 855 93 860 97 861 98 862 99 863 98 864 100 865 98 866 101 867 98 868 102 869 98 870 103 871 98 872 104 873 98 874 105 875 98 876 97 877 110 878 111 881 110 882 115 883 116 884 115 885 125 886 126 887 127 889 129 890 127 891 133 892 134 895 135 896 134 897 139 898 140 899 139 900 144 901 145 902 144 903 148 904 149 905 148 906 153 907 154 908 155 909 156 911 158 912 156 913 161 914 162 915 161 916 174 917 175 918 176 919 177 921 179 922 180 923 181 924 182 925 183 928 186 930 187 932 189 933 187 934 193 935 194 936 195 937 196 938 197 939 198 940 199 941 200 944 203 945 200 946 206 947 207 948 208 949 209 951 211 952 209 953 214 954 215 955 216 956 217 957 218 960 221 961 218 962 325 963 327 967 328 968 329 969 330 971 332 972 333 973 334 974 335 976 337 979 338 981 339 983 326 989 342 990 343 993 344 1002 345 1012 343 1014 350 1015 351 1016 352 1017 353 1018 354 1019 355 1020 356 1021 357 1022 358 1023 359 1024 361 1025 362 1026 363 1027 362 1028 364 1029 362 1030 365 1031 362 1032 366 1033 362 1034 367 1035 362 1036 368 1037 362 1038 369 1039 362 1040 361 1041 374 1042 375 1043 374 1044 386 1045 387 1046 388 1047 389 1048 391 1049 392 1050 391 1051 396 1052 397 1053 398 1057 400 1062 401 1066 405 1067 406 1068 407 1069 408 1073 409 1074 410 1076 411 1077 412 1079 414 1080 415 1081 416 1085 417 1088 418 1092 423 1093 425 1097 426 1110 427 1111 428 1112 429 1114 431 1115 432 1116 433 1118 435 1122 436 1123 437 1126 438 1128 439 1129 440 1132 424 1138 443 1139 444 1141 447 1142 448 1143 449 1144 450 1145 451 1146 452 1149 455 1150 456 1151 457 1152 458 1156 472 1157 475 1158 477 1162 478 1164 479 1165 480 1167 482 1180 483 1181 484 1182 485 1184 487 1185 488 1186 489 1188 491 1189 492 1190 493 1192 495 1193 496 1194 497 1195 498 1196 499 1197 500 1198 501 1199 502 1200 503 1201 504 1202 505 1203 506 1204 507 1205 509 1206 510 1207 511 1208 512 1209 513 1210 514 1211 515 1212 516 1213 517 1214 518 1215 519 1218 476 1227 523 1228 524 1232 525 1233 526 1235 529 1236 530 1237 531 1238 532 1239 533 1241 535 1245 536 1246 537 1248 538 1252 539 1255 540 1256 541 1257 542 1260 544 1261 545 1263 548 1264 549 1265 550 1266 551 1267 552 1268 553 1269 554 1270 555 1271 556 1272 557 1273 558 1274 559 1275 560 1276 562 1277 563 1280 567 1281 568 1283 574 1284 575 1285 576 1288 577 1299 578 1309 579 1319 580 1330 576 1331 582 1332 583 1333 584 1335 586 1336 587 1338 590 1339 591 1348 592 1349 593 1350 594 1351 595 1352 596 1353 597 1354 598 1355 599 1356 600 1357 602 1358 603 1366 592 1368 608 1369 609 1379 610 1389 611 1398 612 1407 613 1414 614 1418 615 1428 616 1430 617 1435 614 1437 613 1439 623 1440 624 1441 625 1445 626 1446 627 1447 628 1448 629 1452 630 1453 631 1454 632 1455 624 1456 623 1457 637 1458 638 1466 639 1471 640 1484 641 1495 639 1497 638 1499 791 1500 792 1501 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 838 18 839 19 840 24 841 25 844 34 845 35 846 34 847 38 848 39 849 40 850 39 851 41 852 39 853 42 854 39 855 43 856 39 857 44 858 39 859 45 860 39 861 46 862 39 863 38 864 51 865 52 866 53 867 52 868 54 869 52 870 55 871 52 872 56 873 52 874 57 875 52 876 58 877 52 878 59 879 52 880 51 881 64 882 65 884 66 885 65 886 67 887 65 888 68 889 65 890 69 891 65 892 70 893 65 894 71 895 65 896 72 897 65 898 74 899 65 900 78 901 79 902 80 903 79 904 81 905 79 906 82 907 79 908 83 909 79 910 84 911 79 912 85 913 79 914 86 915 79 916 78 917 91 918 92 919 93 924 97 925 98 926 99 927 98 928 100 929 98 930 101 931 98 932 102 933 98 934 103 935 98 936 104 937 98 938 105 939 98 940 97 941 110 942 111 945 110 946 115 947 116 948 115 949 125 950 126 951 127 953 129 954 127 955 133 956 134 959 135 960 134 961 139 962 140 963 139 964 144 965 145 966 144 967 148 968 149 969 148 970 153 971 154 972 155 973 156 975 158 976 156 977 161 978 162 979 161 980 174 981 175 982 176 983 177 985 179 986 180 987 181 988 182 989 183 992 186 994 187 996 189 997 187 998 193 999 194 1000 195 1001 196 1002 197 1003 198 1004 199 1005 200 1008 203 1009 200 1010 206 1011 207 1012 208 1013 209 1015 211 1016 209 1017 214 1018 215 1019 216 1020 217 1021 218 1024 221 1025 218 1026 325 1027 327 1031 328 1032 329 1033 330 1035 332 1036 333 1037 334 1038 335 1040 337 1043 338 1045 339 1047 326 1054 342 1055 343 1058 344 1067 345 1077 343 1079 350 1080 351 1081 352 1082 353 1083 354 1084 355 1085 356 1086 357 1087 358 1088 359 1089 361 1090 362 1091 363 1092 362 1093 364 1094 362 1095 365 1096 362 1097 366 1098 362 1099 367 1100 362 1101 368 1102 362 1103 369 1104 362 1105 361 1106 374 1107 375 1108 374 1109 386 1110 387 1111 388 1112 389 1113 391 1114 392 1115 391 1116 396 1117 397 1118 398 1122 400 1127 401 1131 405 1132 406 1133 407 1134 408 1138 409 1139 410 1141 411 1142 412 1144 414 1145 415 1146 416 1150 417 1153 418 1157 423 1158 425 1162 426 1175 427 1176 428 1177 429 1179 431 1180 432 1181 433 1183 435 1187 436 1188 437 1191 438 1193 439 1194 440 1197 424 1204 443 1205 444 1207 447 1208 448 1209 449 1210 450 1211 451 1212 452 1215 455 1216 456 1217 457 1218 458 1222 472 1223 475 1224 477 1228 478 1230 479 1231 480 1233 482 1246 483 1247 484 1248 485 1250 487 1251 488 1252 489 1254 491 1255 492 1256 493 1258 495 1259 496 1260 497 1261 498 1262 499 1263 500 1264 501 1265 502 1266 503 1267 504 1268 505 1269 506 1270 507 1271 509 1272 510 1273 511 1274 512 1275 513 1276 514 1277 515 1278 516 1279 517 1280 518 1281 519 1284 476 1294 523 1295 524 1299 525 1300 526 1302 529 1303 530 1304 531 1305 532 1306 533 1308 535 1312 536 1313 537 1315 538 1319 539 1322 540 1323 541 1324 542 1327 544 1328 545 1330 548 1331 549 1332 550 1333 551 1334 552 1335 553 1336 554 1337 555 1338 556 1339 557 1340 558 1341 559 1342 560 1343 562 1344 563 1347 567 1348 568 1350 574 1351 575 1352 576 1355 577 1366 578 1376 579 1386 580 1397 576 1398 582 1399 583 1400 584 1402 586 1403 587 1405 590 1406 591 1415 592 1416 593 1417 594 1418 595 1419 596 1420 597 1421 598 1422 599 1423 600 1424 602 1425 603 1433 592 1435 608 1436 609 1446 610 1456 611 1465 612 1474 613 1481 614 1485 615 1495 616 1497 617 1502 614 1504 613 1506 623 1507 624 1508 625 1512 626 1513 627 1514 628 1515 629 1519 630 1520 631 1521 632 1522 624 1523 623 1524 637 1525 638 1533 639 1538 640 1551 641 1562 639 1564 638 1566 791 1567 792 1568 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -59,11 +59,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -984,8 +1048,9 @@ remote_buy_rod.OnServerEvent:Connect(rivet_thread("remote `buy_rod`", function(p
 	if not remote_buy_rod_limit(player) then
 		return
 	end
+	rivet_heard(player, "buy_rod", "")
 	buy_rod(player)
-end))
+end, true))
 Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, angler)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
@@ -1010,7 +1075,7 @@ Angler.loaded:Connect(rivet_thread("`on` at angler.rivet:44", function(player, a
 		end
 	end
 	folder.Parent = player
-end))
+end, true))
 local PANEL = Color3.fromRGB(22, 30, 42)
 local LIGHT = Color3.fromRGB(238, 234, 222)
 local GOLD = Color3.fromRGB(246, 196, 84)
@@ -1133,11 +1198,12 @@ remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player)
 	if not remote_sell_limit(player) then
 		return
 	end
+	rivet_heard(player, "sell", "")
 	sell(player)
-end))
+end, true))
 Players.PlayerRemoving:Connect(rivet_thread("`on` at market.rivet:61", function(player)
 	last_cast[player] = nil
-end))
+end, true))
 local function open_market()
 	move_market()
 	task.spawn(rivet_thread("`spawn` at market.rivet:67", function()
@@ -1222,8 +1288,9 @@ remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player,
 	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
 		return
 	end
+	rivet_heard(player, "cast", "v", at)
 	cast(player, at)
-end))
+end, true))
 function end_line(player)
 	local line = lines[player]
 	if line == nil then
@@ -1275,11 +1342,11 @@ function splash(at, fish)
 	drop.Parent = workspace
 	task.delay(0.6, rivet_thread("`after` at fishing.rivet:101", function()
 		drop:Destroy()
-	end))
+	end, true))
 end
 Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:106", function(player)
 	end_line(player)
-end))
+end, true))
 local function build_harbor()
 	Lighting.ClockTime = 17.6
 	local harbor = Instance.new("Folder")

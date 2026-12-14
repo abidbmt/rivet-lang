@@ -3,9 +3,9 @@
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 69 6 70 7 71 8 75 10 76 11 79 12 83 16 84 17 87 18 91 22 92 23 93 24 94 25 96 28 97 29 99 30 100 31 102 34 103 35 104 36 105 37 107 40 108 41 112 42 116 46 117 47 120 48 121 49 125 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 133 6 134 7 135 8 139 10 140 11 143 12 147 16 148 17 151 18 155 22 156 23 157 24 158 25 160 28 161 29 163 30 164 31 166 34 167 35 168 36 169 37 171 40 172 41 176 42 180 46 181 47 184 48 185 49 189 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -57,11 +57,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -79,7 +143,7 @@ base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", function(name
 			towers_size[t] += 1
 		end
 	end
-end))
+end, true))
 base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", function(hit)
 	do
 		local towers_hits = towers.hits
@@ -87,7 +151,7 @@ base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", function(hit)
 			towers_hits[t] += 1
 		end
 	end
-end))
+end, true))
 local function grow(t)
 	local before = t.size
 	base.Transparency = 0.5

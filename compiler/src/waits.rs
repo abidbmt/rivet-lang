@@ -14,7 +14,6 @@
 use crate::diag::Diagnostic;
 use crate::roblox::{Member, api};
 use crate::typed::*;
-use crate::types::Ty;
 
 pub fn check(p: &Program) -> Vec<Diagnostic> {
     let waits = waiting_fns(p);
@@ -58,12 +57,12 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
             TExprKind::Fn(g) => p.fns[g as usize].remote == Remote::No && waits[g as usize],
             _ => false,
         },
-        TExprKind::Method(o, name, _) => match p.types.get(p.expr(*o).ty) {
-            Ty::Class(c) => matches!(
-                api.member(*c as usize, name),
+        TExprKind::Method(o, name, _) => match p.types.class_of(p.expr(*o).ty) {
+            Some(c) => matches!(
+                api.member(c as usize, name),
                 Some((_, Member::Method(sig))) if sig.yields
             ),
-            _ => false,
+            None => false,
         },
         TExprKind::Static(path, _) => {
             let (lib, name) = path.split_once('.').unwrap_or((path, ""));
@@ -78,7 +77,7 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
 
 /// Whether a block's own lines can wait: not those of the handlers, timers,
 /// `spawn` blocks, functions and function values inside it.
-fn block_waits(p: &Program, waits: &[bool], b: &Block) -> bool {
+pub fn block_waits(p: &Program, waits: &[bool], b: &Block) -> bool {
     b.stmts.iter().any(|s| stmt_waits(p, waits, s))
         || b.tail.is_some_and(|t| expr_waits(p, waits, t))
 }

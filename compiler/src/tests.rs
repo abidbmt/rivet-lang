@@ -228,6 +228,16 @@ impl Walk<'_> {
             TExprKind::EnumItem(en, item) => {
                 return self.stop(format!("`Enum.{en}.{item}`"), span);
             }
+            TExprKind::Attr(_, st, _)
+            | TExprKind::SetAttr(_, st, _, _)
+            | TExprKind::TagAdd(st, ..)
+            | TExprKind::TagRemove(st, _)
+            | TExprKind::TagSignal(st, _)
+            | TExprKind::Tagged(st)
+            | TExprKind::AsTag(_, st) => {
+                let name = &self.p.structs[*st as usize].name;
+                return self.stop(format!("the tag struct `{name}`"), span);
+            }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
             TExprKind::Follow(..) | TExprKind::Remake { .. } => {
                 return self.stop("a screen".into(), span);

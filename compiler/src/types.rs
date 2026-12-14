@@ -38,6 +38,10 @@ pub enum Ty {
     OwnEnum(EnumId),
     /// A Roblox class, by its index in the API.
     Class(u32),
+    /// A `tag struct`: an Instance of its base class that carries its tag,
+    /// with its fields kept as the Instance's attributes. It fits wherever
+    /// its base class does.
+    Tag(StructId),
     /// A Roblox data type such as `Vector3`, by its index in the API.
     Data(u32),
     /// A Roblox enum such as `Enum.PartType`, by its index in the API.
@@ -62,6 +66,8 @@ pub struct Types {
     pub enum_names: Vec<String>,
     /// Type parameters' names, for messages.
     pub param_names: Vec<String>,
+    /// Each `tag struct`'s base class, by struct.
+    pub tag_bases: HashMap<StructId, u32>,
 }
 
 pub const ERROR: TypeId = 0;
@@ -82,6 +88,7 @@ impl Default for Types {
             struct_names: Vec::new(),
             enum_names: Vec::new(),
             param_names: Vec::new(),
+            tag_bases: HashMap::new(),
         };
         for ty in [
             Ty::Error,
@@ -127,6 +134,16 @@ impl Types {
         }
     }
 
+    /// The Roblox class of an Instance's type: a class, or a tag struct's
+    /// base.
+    pub fn class_of(&self, id: TypeId) -> Option<u32> {
+        match self.get(id) {
+            Ty::Class(c) => Some(*c),
+            Ty::Tag(s) => self.tag_bases.get(s).copied(),
+            _ => None,
+        }
+    }
+
     /// `T` for `T?`, else the type itself.
     pub fn strip_optional(&self, id: TypeId) -> TypeId {
         match self.get(id) {
@@ -152,6 +169,7 @@ impl Types {
             (Ty::Optional(a), Ty::Optional(b)) => self.fits(*a, *b),
             (_, Ty::Optional(b)) => self.fits(from, *b),
             (Ty::Class(a), Ty::Class(b)) => api().is_a(*a as usize, *b as usize),
+            (Ty::Tag(s), Ty::Class(b)) => api().is_a(self.tag_bases[s] as usize, *b as usize),
             (Ty::List(a), Ty::List(b)) => a == b,
             // A function fits where one is wanted that it can stand for: it
             // takes at least what is given and gives back what is wanted.
@@ -224,6 +242,7 @@ impl Types {
             Ty::Struct(s) => self.struct_names[*s as usize].clone(),
             Ty::OwnEnum(e) => self.enum_names[*e as usize].clone(),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
+            Ty::Tag(s) => self.struct_names[*s as usize].clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),

@@ -4,9 +4,9 @@ local Players = game:GetService("Players")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 82 1 83 3 84 4 85 3 86 7 87 8 88 9 90 12 91 13 93 16 94 17 96 20 97 21 99 20 105 0", {"threads.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 149 1 150 3 151 4 152 3 153 7 154 8 155 9 157 12 158 13 160 16 161 17 163 20 164 21 166 20 173 24 174 25 175 26 176 27 178 29 180 24 187 0", {"threads.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -58,11 +58,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -78,6 +142,9 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_wave = Instance.new("RemoteEvent")
 remote_wave.Name = "wave"
 remote_wave.Parent = rivet_remotes
+local remote_crunch = Instance.new("RemoteEvent")
+remote_crunch.Name = "crunch"
+remote_crunch.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local scores = {3, 5}
 local function score_of(place)
@@ -89,10 +156,10 @@ task.spawn(rivet_thread("`spawn` at threads.rivet:7", function()
 end))
 task.delay(2, rivet_thread("`after` at threads.rivet:12", function()
 	error("the timer stopped")
-end))
+end, true))
 Players.PlayerAdded:Connect(rivet_thread("`on` at threads.rivet:16", function(player)
 	print(player.Name)
-end))
+end, true))
 local function wave(player, times)
 	print(`{player.Name} waves {10 // (if times == 0 then rivet_nonzero(0, "//") else times)}`)
 end
@@ -100,6 +167,21 @@ remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", function(player,
 	if not (type(times) == "number" and times // 1 == times and times * 0 == 0) then
 		return
 	end
+	rivet_heard(player, "wave", "v", times)
 	wave(player, times)
-end))
+end, true))
+local function crunch(player, count)
+	local sum = 0
+	for i = 1, count do
+		sum += i % 7
+	end
+	print(`{player.Name} crunched {sum}`)
+end
+remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", function(player, count)
+	if not (type(count) == "number" and count // 1 == count and count * 0 == 0) then
+		return
+	end
+	rivet_heard(player, "crunch", "v", count)
+	crunch(player, count)
+end, true))
 return nil

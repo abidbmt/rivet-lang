@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 10 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 11 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -340,6 +340,25 @@ rules.rivet:129: an int // by 0
   in the `spawn` at market.rivet:73
 ```
 
+On the server, a stop also lists the last remote calls the server heard, each with who sent it and its values, so a bug that needs two players can be played again. In a remote, the stop names its own call:
+
+```text
+digging.rivet:7: the body is gone
+  at digging.rivet:7, in near
+  at digging.rivet:18, in strike
+  in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)
+  the last calls the server heard, oldest first:
+    Bo (9942): pay(Workspace.Quarry.Iron Gate), 3.1 s before
+    Ava (9941): sell(Workspace.Quarry.Cart), 2.2 s before
+    Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
+```
+
+A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name:
+
+```text
+slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
+```
+
 `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
 
 ```rivet
@@ -417,6 +436,41 @@ on Garden.loaded |player, garden| {
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
+}
+```
+
+### Tags and attributes
+
+A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
+
+```rivet
+tag struct Spinner: BasePart {
+    @was(rate)
+    speed: number = 90
+    turns: int = 0
+}
+let wheel = Spinner.add(Part(Name: "Wheel", Anchored: true, Parent: workspace), speed: 120)
+wheel.turns += 1
+wheel.CFrame *= CFrame.Angles(0, math.rad(wheel.speed), 0)
+on Spinner.added |spinner| {
+    print("{spinner.Name} turns at {spinner.speed}")
+}
+for spinner in Spinner {
+    spinner.speed *= 2
+}
+on workspace.ChildAdded |child| {
+    let spinner = child as? Spinner ?? return
+    Spinner.remove(spinner)
+}
+server remote fn slow_down(player: Player, spinner: Spinner) {
+    spinner.speed /= 2
+}
+client {
+    on Spinner.added |spinner| {
+        BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: spinner) {
+            TextLabel(Text: "{spinner.turns} turns", Size: UDim2(1, 0, 1, 0))
+        }
+    }
 }
 ```
 
@@ -703,7 +757,7 @@ server remote fn buy(player: Player, item: Item, count: int) -> bool {
 }
 ```
 
-A saved field whose type changed, read through a function from its old value; entities and tags:
+A saved field whose type changed, read through a function from its old value; entities:
 
 ```rivet
 saved struct Progress {
@@ -716,9 +770,6 @@ entity struct Enemy {
 }
 for enemy in Enemy {
     enemy.remove()
-}
-tag struct Spinner: BasePart {
-    speed: number = 90
 }
 ```
 

@@ -20,3 +20,11 @@ on Players.PlayerAdded |player| {
 server remote fn wave(player: Player, times: int) {
     print("{player.Name} waves {10 // times}")
 }
+
+server remote fn crunch(player: Player, count: int) {
+    var sum = 0
+    for i in 1..count {
+        sum += i % 7
+    }
+    print("{player.Name} crunched {sum}")
+}
