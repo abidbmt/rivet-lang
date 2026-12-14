@@ -1,0 +1,67 @@
+var ran = 0
+var frame = 0
+
+on RunService.Heartbeat |dt| {
+    frame += 1
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    if frame == 3 {
+        error("out of ammo")
+    }
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}
+on RunService.Heartbeat |dt| {
+    ran += 1
+}

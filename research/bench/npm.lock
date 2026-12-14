@@ -26,6 +26,8 @@
 @rbxts/fp-source 0.1.0
 @rbxts/hotfusion 0.3.0-hotfusion.1
 @rbxts/instance-utility 1.0.3
+@rbxts/jecs-hooks 0.0.2
+@rbxts/jecs-topo-runtime 0.0.3
 @rbxts/jsnatives 1.1.5
 @rbxts/knit 0.0.21-alpha.0
 @rbxts/knit-rbxts 1.7.4
@@ -58,6 +60,7 @@
 @rbxts/peek 1.0.3
 @rbxts/phantom 0.7.0
 @rbxts/porcupine 1.0.0
+@rbxts/pretty-matter-hooks 0.12.3
 @rbxts/proton 0.7.0
 @rbxts/providerservice 1.0.0
 @rbxts/range 1.0.2
@@ -92,6 +95,8 @@
 @rbxts/tether 1.4.21
 @rbxts/tgframework 0.1.10
 @rbxts/tnet 0.1.2
+@rbxts/topo-hooks 0.5.1
+@rbxts/topo-runtime 0.8.0
 @rbxts/trash 1.0.10
 @rbxts/try 0.0.1
 @rbxts/ts-pattern 0.0.1
