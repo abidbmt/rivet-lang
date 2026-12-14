@@ -22,7 +22,7 @@ local heard = {}
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
-			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
+			OnClientEvent = { Connect = function(_, f) heard[name] = function(...) f(wire_in(name, ...)) end end },
 			FireServer = function() end,
 		}
 	end

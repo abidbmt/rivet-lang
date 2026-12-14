@@ -26,7 +26,7 @@ gui.Name = "PlayerGui"
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
-			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
+			OnClientEvent = { Connect = function(_, f) heard[name] = function(...) f(wire_in(name, ...)) end end },
 			FireServer = function() end,
 		}
 	end
@@ -103,7 +103,8 @@ for _ = 1, 5 do
 end
 A.fire("hire", p, "Apprentice")
 check("and is hired with 15", w.gears == 0 and w.helpers.Apprentice == 1)
-A.fire("hire", p, "Robot")
+A.fire_raw("hire", p, "Robot")
+A.fire_raw("hire", p, buffer.fromstring("\9"))
 check("a helper that doesn't exist is refused", w.helpers.Robot == nil)
 for _ = 1, 20 do
 	A.fire("strike", p)

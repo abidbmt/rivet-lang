@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 481 63 482 64 483 65 484 64 485 66 486 64 487 67 488 64 489 68 490 64 491 63 492 72 493 73 494 74 495 73 496 75 497 73 498 76 499 73 500 77 501 73 502 72 503 82 504 83 505 84 506 83 507 85 508 83 509 86 510 83 511 82 512 123 513 124 514 123 515 226 516 227 517 229 518 230 520 231 521 232 522 233 523 234 524 235 529 229 530 264 531 265 532 266 533 267 534 272 535 273 536 274 537 273 538 275 539 273 540 276 541 273 542 277 543 273 544 272 545 497 546 498 547 499 548 500 549 499 550 501 555 502 556 501 557 504 558 501 559 506 560 501 561 499 562 498 563 510 564 511 565 512 569 513 570 514 571 515 572 516 576 517 577 518 578 519 579 520 580 521 586 523 587 524 589 526 590 524 591 529 593 530 594 531 601 532 605 534 607 535 611 536 612 537 613 538 614 539 615 540 616 541 617 542 618 543 619 534 621 545 623 546 624 547 625 548 626 549 627 550 628 551 629 552 630 553 631 545 633 557 639 558 644 559 645 560 646 561 647 562 648 563 649 564 650 565 651 566 652 567 653 568 654 569 660 559 661 571 662 572 663 573 664 574 665 575 669 576 670 577 671 578 672 579 673 580 679 571 680 582 681 583 682 584 684 586 689 587 690 588 691 589 692 590 694 586 696 557 697 594 698 595 702 596 706 597 707 598 708 599 709 600 710 601 711 602 712 603 713 604 719 594 721 532 725 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 579 63 580 64 581 65 582 64 583 66 584 64 585 67 586 64 587 68 588 64 589 63 590 72 591 73 592 74 593 73 594 75 595 73 596 76 597 73 598 77 599 73 600 72 601 82 602 83 603 84 604 83 605 85 606 83 607 86 608 83 609 82 610 123 611 124 612 123 613 226 614 227 615 229 616 230 618 231 619 232 620 233 621 234 622 235 627 229 628 264 629 265 630 266 631 267 632 272 633 273 634 274 635 273 636 275 637 273 638 276 639 273 640 277 641 273 642 272 643 497 644 498 645 499 646 500 647 499 648 501 653 502 654 501 655 504 656 501 657 506 658 501 659 499 660 498 661 510 662 511 663 512 667 513 668 514 669 515 670 516 674 517 675 518 676 519 677 520 678 521 684 523 685 524 687 526 688 524 689 529 691 530 692 531 699 532 703 534 705 535 709 536 710 537 711 538 712 539 713 540 714 541 715 542 716 543 717 534 719 545 721 546 722 547 723 548 724 549 725 550 726 551 727 552 728 553 729 545 731 557 737 558 742 559 743 560 744 561 745 562 746 563 747 564 748 565 749 566 750 567 751 568 752 569 758 559 759 571 760 572 761 573 762 574 763 575 767 576 768 577 769 578 770 579 771 580 777 571 778 582 779 583 780 584 782 586 787 587 788 588 789 589 790 590 792 586 794 557 795 594 796 595 800 596 804 597 805 598 806 599 807 600 808 601 809 602 810 603 811 604 817 594 819 532 823 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -269,6 +269,104 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_pick_hue = rivet_remotes:WaitForChild("pick_hue")
 local remote_release = rivet_remotes:WaitForChild("release")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	local cases_Hue = {Gold = 0, Rose = 1, Jade = 2, Sky = 3}
+	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
+	function rivet_pack.pick_hue(a1)
+		local out, at = buffer.create(1), 0
+		buffer.writeu8(out, at, cases_Hue[a1])
+		at += 1
+		return out
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -584,7 +682,7 @@ local function hue_button(hue: string, x: number)
 		end
 	end
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:32", function()
-		remote_pick_hue:FireServer(hue)
+		remote_pick_hue:FireServer(rivet_pack.pick_hue(hue))
 	end, true))
 	return button
 end

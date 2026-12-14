@@ -1,0 +1,5 @@
+pub fn charlie_ready() -> bool {
+    true
+}
+
+print("init charlie")

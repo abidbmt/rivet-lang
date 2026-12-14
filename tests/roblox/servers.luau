@@ -36,6 +36,40 @@ local function wrap(inst, fakes)
 	return proxy
 end
 
+-- Each remote's values as the program packs them: its server's packing and
+-- checked reading, and its client's.
+local wire_pack, wire_checked, wire_unpack = {}, {}, {}
+{{WIRE}}
+-- The values a remote named `name` is given, as they go over the wire.
+local function wire_in(name, ...)
+	local pack = wire_pack[name]
+	if select("#", ...) == 0 then
+		return ...
+	elseif pack == nil and (wire_checked[name] or wire_unpack[name]) then
+		error(`nothing in the program packs {name}'s values: pack them by hand and use fire_raw`, 2)
+	elseif pack == nil then
+		return ...
+	end
+	local ok, b, x = pcall(pack, ...)
+	if not ok then
+		error(`the check sends {name} a value it can't pack: {b}`, 2)
+	end
+	return b, x
+end
+-- What goes over the wire for a remote named `name`, as its values again.
+local function wire_out(name, ...)
+	if select("#", ...) == 0 then
+		return ...
+	end
+	if wire_unpack[name] then
+		return wire_unpack[name](...)
+	elseif wire_checked[name] then
+		local got = table.pack(wire_checked[name](...))
+		return table.unpack(got, 2, got.n)
+	end
+	return ...
+end
+
 local function server()
 	local added, removing, players, closers, remotes, notices = {}, {}, {}, {}, {}, {}
 	local Players = {
@@ -85,11 +119,12 @@ local function server()
 			end
 			local r = { handlers = {}, sent = {} }
 			r.OnServerEvent = { Connect = function(_, f) table.insert(r.handlers, f) end }
+			-- What a client remote sends is kept as its values.
 			function r.FireClient(_, p, ...)
-				table.insert(r.sent, { p, ... })
+				table.insert(r.sent, { p, wire_out(r.Name, ...) })
 			end
 			function r.FireAllClients(_, ...)
-				table.insert(r.sent, { false, ... })
+				table.insert(r.sent, { false, wire_out(r.Name, ...) })
 			end
 			table.insert(remotes, r)
 			return r
@@ -131,8 +166,13 @@ local function server()
 	function s.remotes()
 		return remotes
 	end
-	-- A client calls a server remote.
+	-- A client calls a server remote, with its values packed as a client
+	-- packs them.
 	function s.fire(name, p, ...)
+		s.fire_raw(name, p, wire_in(name, ...))
+	end
+	-- What a cheat's client may send instead.
+	function s.fire_raw(name, p, ...)
 		for _, r in remotes do
 			if r.Name == name then
 				for _, f in r.handlers do
