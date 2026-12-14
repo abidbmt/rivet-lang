@@ -61,7 +61,7 @@ def folder(clones, name, path):
 LANGUAGES = {".rs": "Rust", ".ts": "TypeScript", ".tsx": "TypeScript", ".go": "Go", ".zig": "Zig",
              ".cpp": "C++", ".hpp": "C++", ".cc": "C++", ".h": "C++", ".c": "C", ".cs": "C#", ".lua": "Luau",
              ".luau": "Luau", ".js": "JavaScript", ".py": "Python"}
-VENDORED = {".git", "node_modules", "vendor", "target", "packages", "dist", "out", "build", "_index", "devpackages", ".pnpm"}
+VENDORED = {".git", "node_modules", "vendor", "vendored", "extern", "external", "third_party", "thirdparty", "target", "packages", "dist", "out", "build", "_index", "devpackages", ".pnpm"}
 TEST_PATH = re.compile(r"(^|/)(tests?|specs?|__tests__|fixtures|testez)(/|$)|\.(spec|test)\.", re.I)
 
 

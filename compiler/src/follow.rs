@@ -537,7 +537,9 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
         // Any side, or Studio, may change these: each is seen through its
         // signal.
-        TExprKind::Attr(_, s, i) => return Some(ShowKey::Attr(*s, *i)),
+        TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
+            return Some(ShowKey::Attr(*s, *i));
+        }
         TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
         _ => return None,
     };
@@ -670,6 +672,9 @@ fn place_keys(
 /// The list or map an expression changes, if it changes one.
 fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
     match &p.expr(e).kind {
+        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
+            Some((ShowKey::Map(p.expr(*m).ty), *m))
+        }
         TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::Retain(l, _) => {
             Some((ShowKey::List(p.expr(*l).ty), *l))
         }

@@ -7,6 +7,8 @@
 //!
 //! A call can wait when it is a Roblox method or library function that
 //! yields (`yields` in api.txt), or a Rivet function whose own lines wait.
+//! So can a tag struct's Instance field, read with `await`: it waits until
+//! the Instance is on this side.
 //! A handler, a timer or a `spawn` block runs on its own thread, so a wait in
 //! one does not make the function around it wait. A function value cannot
 //! wait, since it may run where Luau cannot yield.
@@ -25,8 +27,19 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         entities: None,
     };
     c.block(&p.body, false);
-    for f in &p.fns {
+    for (i, f) in p.fns.iter().enumerate() {
         c.block(&f.body, false);
+        // A product's save is written as soon as its lines end, so it is
+        // given exactly once: nothing may happen in between.
+        if f.product.is_some() && waits[i] {
+            c.diags.push(
+                Diagnostic::new(
+                    f.span,
+                    format!("the product `{}` waits, and a product can't", f.name),
+                )
+                .help("its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`"),
+            );
+        }
     }
     c.diags
 }
@@ -72,6 +85,8 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
                 .find(|l| l.name == lib)
                 .is_some_and(|l| l.functions.iter().any(|(n, s)| n == name && s.yields))
         }
+        // `await rock.target` waits for the Instance to be on this side.
+        TExprKind::AttrWait(..) => true,
         _ => false,
     }
 }
@@ -205,12 +220,23 @@ impl Check<'_> {
                 self.diags.push(
                     Diagnostic::new(
                         x.span,
-                        format!("a loop over `{name}`s can't wait: they move about while it waits"),
+                        format!(
+                            "a loop over `{name}`s can't wait: other code may remove them meanwhile"
+                        ),
                     )
                     .help(
                         "keep what to wait for in a list, and wait after the loop, or in a `spawn`",
                     ),
                 );
+            } else if let TExprKind::Attr(_, s, i) = p.expr(*inner).kind {
+                let name = &p.structs[s as usize].fields[i as usize].0;
+                let d = Diagnostic::new(
+                    x.span,
+                    format!(
+                        "`{name}` is read at once: only a field that holds an Instance can be waited for"
+                    ),
+                );
+                self.diags.push(d);
             } else if !call_waits(p, self.waits, *inner)
                 && !matches!(p.expr(*inner).kind, TExprKind::Error)
             {

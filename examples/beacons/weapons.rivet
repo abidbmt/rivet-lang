@@ -1,0 +1,235 @@
+use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other, ability_name}
+use look.{side_color, ability_color}
+use fighter.{Fighter, tell}
+use arena.{Turret, sides}
+use combat.{humanoid_of, root_of, shields}
+use shots.{launch}
+
+-- When each player may fire and use their ability again.
+struct Ready {
+    fire: number = 0
+    ability: number = 0
+}
+
+let ready: [Player: Ready] = [:]
+pub var fighting = false
+
+on Players.PlayerRemoving |player| {
+    ready.remove(player)
+}
+
+fn ready_of(player: Player) -> Ready {
+    if let r = ready[player] {
+        return r
+    }
+    let r = Ready()
+    ready[player] = r
+    r
+}
+
+pub fn fresh_cooldowns() {
+    ready.clear()
+}
+
+-- What each client shows while its weapon and ability charge.
+pub client var fire_ready = true
+pub client var ability_ready = true
+
+client remote fn fired(seconds: number) {
+    fire_ready = false
+    after(seconds) {
+        fire_ready = true
+    }
+}
+
+client remote fn ability_used(seconds: number) {
+    ability_ready = false
+    after(seconds) {
+        ability_ready = true
+    }
+}
+
+-- A ring that grows and goes, where an ability was used.
+client remote fn ring(at: Vector3, color: Color3, size: number) {
+    let part = Part(
+        Shape: .Cylinder,
+        Size: Vector3(0.4, size, size),
+        CFrame: CFrame(at) * CFrame.Angles(0, 0, math.rad(90)),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.5,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    after(0.4) {
+        part.Destroy()
+    }
+}
+
+-- A click: the weapon in your hands fires toward where you clicked.
+@limit(per_second: 12)
+pub server remote fn fire(player: Player, at: Vector3) {
+    if not fighting {
+        return
+    }
+    let side = sides[player] ?? return
+    let fighter = Fighter.of(player) ?? return
+    let root = root_of(player) ?? return
+    let weapon = fighter.weapon
+    let level = fighter.guns[weapon] ?? return
+    let g = gun(weapon)
+    let r = ready_of(player)
+    let now = os.clock()
+    if now < r.fire {
+        return
+    }
+    let hand = root.Position + Vector3(0, 1.5, 0)
+    if (at - hand).Magnitude < 1 {
+        return
+    }
+    r.fire = now + g.wait
+    fired(player, g.wait)
+    let aim = (at - hand).Unit
+    if g.drops {
+        launch(weapon, side, player, level, hand + aim * 2, lob(hand, at, g.speed, g.reach), false)
+        return
+    }
+    for i in 1..g.pellets {
+        launch(weapon, side, player, level, hand + aim * 3, pellet(aim, i, g.pellets, g.spread) * g.speed, false)
+    }
+}
+
+-- Q: the ability you hold.
+@limit(per_second: 4)
+pub server remote fn use_ability(player: Player) {
+    if not fighting {
+        return
+    }
+    let side = sides[player] ?? return
+    let fighter = Fighter.of(player) ?? return
+    let root = root_of(player) ?? return
+    let ability = fighter.ability
+    if fighter.powers[ability] != true {
+        return
+    }
+    let r = ready_of(player)
+    let now = os.clock()
+    if now < r.ability {
+        return
+    }
+    r.ability = now + cooldown(ability)
+    ability_used(player, cooldown(ability))
+    match ability {
+        Dash => dash(root)
+        Shield => shield(player, root, side)
+        Mend => mend(root, side)
+        Turret => set_turret(player, root, side)
+    }
+}
+
+fn dash(root: BasePart) {
+    let look = root.CFrame.LookVector
+    let way = Vector3(look.X, 0, look.Z).Unit
+    root.CFrame = root.CFrame + way * DASH
+}
+
+-- A bubble around you that stops the other side's shots.
+fn shield(player: Player, root: BasePart, side: Side) {
+    shields[player] = os.clock() + SHIELD_SECONDS
+    let bubble = Part(
+        Name: "Shield",
+        Shape: .Ball,
+        Size: Vector3(16, 16, 16),
+        CFrame: root.CFrame,
+        Color: ability_color(.Shield),
+        Material: .ForceField,
+        Transparency: 0.3,
+        CanCollide: false,
+        CanQuery: false,
+        Massless: true,
+        Parent: workspace,
+    )
+    WeldConstraint(Part0: root, Part1: bubble, Parent: bubble)
+    after(SHIELD_SECONDS) {
+        bubble.Destroy()
+    }
+}
+
+-- Heals you and your side near you.
+fn mend(root: BasePart, side: Side) {
+    for player in Players.GetPlayers() {
+        if sides[player] != side {
+            continue
+        }
+        let humanoid = humanoid_of(player) ?? continue
+        let body = humanoid.RootPart ?? continue
+        if (body.Position - root.Position).Magnitude <= MEND_REACH {
+            humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + MEND)
+        }
+    }
+    ring.all(root.Position, ability_color(.Mend), MEND_REACH * 2)
+}
+
+-- A turret in front of you, firing at the nearest enemy in reach until it breaks or its time is up.
+fn set_turret(player: Player, root: BasePart, side: Side) {
+    let look = root.CFrame.LookVector
+    let at = root.Position + Vector3(look.X, 0, look.Z).Unit * 5
+    let part = Part(
+        Name: "Turret",
+        Size: Vector3(2.5, 4, 2.5),
+        CFrame: CFrame(Vector3(at.X, 2, at.Z)),
+        Color: side_color(side),
+        Material: .Metal,
+        Anchored: true,
+        Parent: workspace,
+    ) {
+        Part(
+            Name: "Eye",
+            Shape: .Ball,
+            Size: Vector3(1.6, 1.6, 1.6),
+            CFrame: CFrame(Vector3(at.X, 4.4, at.Z)),
+            Color: ability_color(.Turret),
+            Material: .Neon,
+            Anchored: true,
+            CanCollide: false,
+        )
+    }
+    let turret = Turret.add(part, side: side, hp: TURRET_HEALTH)
+    spawn until part {
+        let ends = os.clock() + TURRET_SECONDS
+        while os.clock() < ends and turret.hp > 0 and fighting {
+            await task.wait(TURRET_WAIT)
+            let eye = turret.Position + Vector3(0, 2.4, 0)
+            let target = nearest(eye, other(side)) ?? continue
+            let aim = (target - eye).Unit
+            launch(.Blaster, side, player, 1, eye + aim * 2, aim * gun(.Blaster).speed, true)
+        }
+        part.Destroy()
+    }
+}
+
+-- The nearest enemy in a turret's reach.
+fn nearest(from: Vector3, enemy: Side) -> Vector3? {
+    var best: Vector3? = nil
+    var near = TURRET_REACH * 1.0
+    for player in Players.GetPlayers() {
+        if sides[player] != enemy {
+            continue
+        }
+        let root = root_of(player) ?? continue
+        let d = (root.Position - from).Magnitude
+        if d < near {
+            near = d
+            best = root.Position
+        }
+    }
+    best
+}
+
+pub fn clear_turrets() {
+    for turret in Turret {
+        turret.Destroy()
+    }
+}

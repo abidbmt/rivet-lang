@@ -1,0 +1,10 @@
+-- A rock to mine: tagged `Rock`, its values kept as attributes.
+pub tag struct Rock: BasePart {
+    hits: int = 3
+}
+
+pub fn strike(rock: Rock) {
+    rock.hits -= 1
+    rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }
+    rock.Material = .Slate
+}

@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from entities.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_entity(name: string, keys: { string }): any

@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
+use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
 use crate::source::{Part, Span};
 use crate::syntax::tree::{
@@ -24,6 +25,22 @@ use crate::types::{BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNI
 /// order they run, as `parts` lays them out. Each file is a module, with names
 /// of its own; `use shop.{price}` brings in what another file marks `pub`.
 pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
+    let (program, diags, _) = check_names(tree, parts, None);
+    if diags.is_empty() {
+        Ok(program)
+    } else {
+        Err(diags)
+    }
+}
+
+/// `check` for the editor: the program as far as it checked, every error,
+/// and what each name means (`names.rs`). With `at`, also the names in
+/// scope at that byte, for completion.
+pub fn check_names(
+    tree: &Tree,
+    parts: &[Part],
+    at: Option<u32>,
+) -> (Program, Vec<Diagnostic>, Names) {
     let modules = parts.len().max(1);
     let mut c = Checker {
         tree,
@@ -48,6 +65,10 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
         in_test: false,
         pinned: HashMap::new(),
         type_params: HashMap::new(),
+        names: Names {
+            at,
+            ..Names::default()
+        },
     };
     c.declared_names();
     c.declare_top();
@@ -75,12 +96,8 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
             }
         }
     }
-    if c.diags.is_empty() {
-        Ok(c.p)
-    } else {
-        c.diags.sort_by_key(|d| d.span.start);
-        Err(c.diags)
-    }
+    c.diags.sort_by_key(|d| d.span.start);
+    (c.p, c.diags, c.names)
 }
 
 /// What a block's last line is for.
@@ -116,12 +133,17 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
 }
 
 /// Whether the `@` options before a declaration are built: none, or
-/// `@limit` before a `server remote fn`.
+/// `@limit` or `@product` before a `server remote fn`.
 fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
     attrs.is_empty()
         || (matches!(decl, DeclKind::Fn(_))
             && fn_mods(mods) == Some((Side::Server, Remote::Server))
-            && attrs.iter().all(|a| a.name.text == "limit"))
+            && attrs.iter().all(remote_attr))
+}
+
+/// An `@` option a server remote takes.
+fn remote_attr(a: &tree::Attr) -> bool {
+    a.name.text == "limit" || a.name.text == "product"
 }
 
 /// The side and remote kind the words before a `fn` give it, or `None` for
@@ -196,6 +218,8 @@ struct Checker<'a> {
     pinned: HashMap<ExprId, TExprId>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
+    /// What each name means, for the editor.
+    names: Names,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -261,6 +285,15 @@ fn expr_name(e: &ExprKind) -> &'static str {
         ExprKind::OptField(..) => "`?.`",
         ExprKind::Unwrap(_) => "`!`",
         _ => "this form",
+    }
+}
+
+fn sym_of(b: Binding) -> Sym {
+    match b {
+        Binding::Local(l) => Sym::Local(l),
+        Binding::Fn(f) => Sym::Fn(f),
+        Binding::Struct(s) => Sym::Struct(s),
+        Binding::Enum(e) => Sym::Enum(e),
     }
 }
 
@@ -504,6 +537,9 @@ impl<'a> Checker<'a> {
                 },
                 Stage::Values => self.scope_of(from).get(&n.text).map(|&l| Binding::Local(l)),
             };
+            if let Some(b) = found {
+                self.names.uses.push((n.span, sym_of(b)));
+            }
             let public = self.declared[from].get(&n.text).map(|d| d.1);
             if stage == Stage::Values {
                 let file = self.file_name(from);
@@ -658,6 +694,30 @@ impl<'a> Checker<'a> {
         self.top.get(name).copied()
     }
 
+    /// Notes what a name read in the code means, for the editor.
+    fn saw(&mut self, id: ExprId) {
+        let e = self.tree.expr(id);
+        let ExprKind::Name(name) = &e.kind else {
+            return;
+        };
+        if let Some(b) = self.lookup(name) {
+            self.names.uses.push((e.span, sym_of(b)));
+        }
+        if self.names.asks(e.span) {
+            let mut seen = Vec::new();
+            for scope in self.scopes.iter().rev() {
+                seen.extend(scope.iter().map(|(n, &l)| (n.clone(), Sym::Local(l))));
+            }
+            seen.extend(self.top.iter().map(|(n, &b)| (n.clone(), sym_of(b))));
+            self.names.scope = Some((Wanted::Value, seen));
+        }
+    }
+
+    /// Notes what a name after a `.` belongs to, for the editor.
+    fn member(&mut self, span: Span, r: Recv) {
+        self.names.members.push((span, r));
+    }
+
     fn new_local(&mut self, name: &str, ty: TypeId, mutable: bool, span: Span) -> LocalId {
         let id = self.p.locals.len() as LocalId;
         self.p.locals.push(Local {
@@ -807,6 +867,27 @@ impl<'a> Checker<'a> {
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
         let api = api();
+        if let [name] = names {
+            if let Some(&t) = self.type_params.get(*name) {
+                self.names.uses.push((span, Sym::TypeParam(t)));
+            } else if let Some(&b @ (Binding::Struct(_) | Binding::Enum(_))) = self.top.get(*name) {
+                self.names.uses.push((span, sym_of(b)));
+            }
+            if self.names.asks(span) {
+                let mut seen: Vec<(String, Sym)> = self
+                    .type_params
+                    .iter()
+                    .map(|(n, &t)| (n.clone(), Sym::TypeParam(t)))
+                    .collect();
+                seen.extend(
+                    self.top
+                        .iter()
+                        .filter(|(_, b)| matches!(b, Binding::Struct(_) | Binding::Enum(_)))
+                        .map(|(n, &b)| (n.clone(), sym_of(b))),
+                );
+                self.names.scope = Some((Wanted::Type, seen));
+            }
+        }
         match names {
             ["int"] => INT,
             ["number"] => NUMBER,
@@ -923,6 +1004,7 @@ impl<'a> Checker<'a> {
                     }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
+                    self.names.defs.push((name.span, Sym::Struct(sid)));
                     structs.push((sid, members, name.span, m));
                 }
                 DeclKind::Enum {
@@ -944,6 +1026,7 @@ impl<'a> Checker<'a> {
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
+                    self.names.defs.push((name.span, Sym::Enum(eid)));
                     enums.push((eid, members, m));
                 }
                 _ => {}
@@ -959,8 +1042,13 @@ impl<'a> Checker<'a> {
                         if cases.iter().any(|c| c.name == name.text) {
                             self.error(name.span, format!("`{}` is already a case", name.text));
                         }
+                        let ci = cases.len() as u32;
+                        self.names.defs.push((name.span, Sym::Case(eid, ci)));
                         let mut fs: Vec<(String, TypeId)> = Vec::new();
                         for f in fields.iter().flatten() {
+                            if let Some(n) = &f.name {
+                                self.member(n.span, Recv::CaseValue(eid, ci));
+                            }
                             let t = self.ty(f.ty);
                             let n = f.name.as_ref().map_or(String::new(), |n| n.text.clone());
                             if !n.is_empty() && fs.iter().any(|(m, _)| *m == n) {
@@ -994,6 +1082,8 @@ impl<'a> Checker<'a> {
                         default,
                     } => {
                         let t = self.ty(*ty);
+                        let fi = fields.len() as u32;
+                        self.names.defs.push((name.span, Sym::Field(sid, fi)));
                         if fields
                             .iter()
                             .any(|(n, _, _): &(String, _, _)| *n == name.text)
@@ -1090,9 +1180,18 @@ impl<'a> Checker<'a> {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
-                let limit = self.limit(attrs);
-                if let Some(fid) = self.fn_signature(f, side, remote) {
-                    self.p.fns[fid as usize].limit = limit;
+                let product = self.product(attrs);
+                if let (Some(_), Some(a)) = (product, attrs.iter().find(|a| a.name.text == "limit"))
+                {
+                    self.diags.push(
+                        Diagnostic::new(a.span, "a product takes no `@limit`".to_string())
+                            .help("Roblox's purchase prompt is what the player clicks; nobody calls it more than they pay"),
+                    );
+                }
+                let is_product = attrs.iter().any(|a| a.name.text == "product");
+                if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
+                    self.limit(attrs, fid);
+                    self.p.fns[fid as usize].product = product;
                     self.top.insert(f.name.text.clone(), Binding::Fn(fid));
                 }
             }
@@ -1190,9 +1289,16 @@ impl<'a> Checker<'a> {
             })
             .collect();
         for ((name, ty, default), at) in fields.iter().zip(spans) {
-            if !self.attributable(*ty) {
+            let instance = self.p.types.class_of(*ty).is_some();
+            if instance {
                 let msg = format!(
-                    "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2 or an enum whose cases hold nothing, and `{name}` is {}",
+                    "`{name}` holds an Instance, which may be gone or not on this side yet, so it may be nil"
+                );
+                let help = format!("`{name}: {}?`", self.name_of(*ty));
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+            } else if !self.attributable(*ty) {
+                let msg = format!(
+                    "an attribute holds an int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2, an enum whose cases hold nothing, or an Instance that may be nil, and `{name}` is {}",
                     self.name_of(*ty)
                 );
                 self.diags.push(
@@ -1200,7 +1306,7 @@ impl<'a> Checker<'a> {
                         .help("a tag struct's fields are its Instance's attributes"),
                 );
             }
-            if default.is_none() && !self.p.types.is_optional(*ty) {
+            if default.is_none() && !self.p.types.is_optional(*ty) && !instance {
                 let msg = format!(
                     "`{name}` needs a default: an Instance tagged in Studio may not have it"
                 );
@@ -1227,7 +1333,8 @@ impl<'a> Checker<'a> {
                 "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
             ),
             Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
-            Ty::Optional(t) => self.attributable(*t),
+            // An Instance, which may be nil: Roblox keeps an InstanceHandle.
+            Ty::Optional(t) => self.p.types.class_of(*t).is_some() || self.attributable(*t),
             _ => false,
         }
     }
@@ -1332,7 +1439,13 @@ impl<'a> Checker<'a> {
     }
 
     /// A function's parameters and result, before its body is checked.
-    fn fn_signature(&mut self, f: &tree::FnDecl, side: Side, remote: Remote) -> Option<FnId> {
+    fn fn_signature_as(
+        &mut self,
+        f: &tree::FnDecl,
+        side: Side,
+        remote: Remote,
+        product: bool,
+    ) -> Option<FnId> {
         let mut generics = Vec::new();
         self.type_params.clear();
         for g in &f.generics {
@@ -1353,6 +1466,7 @@ impl<'a> Checker<'a> {
                 self.error(g.name.span, msg);
             }
             let t = self.p.types.param(&g.name.text);
+            self.names.defs.push((g.name.span, Sym::TypeParam(t)));
             self.type_params.insert(g.name.text.clone(), t);
             generics.push(t);
         }
@@ -1394,7 +1508,9 @@ impl<'a> Checker<'a> {
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
         self.type_params.clear();
-        if remote != Remote::No {
+        if product {
+            self.product_signature(f, &params, ret);
+        } else if remote != Remote::No {
             self.remote_signature(f, remote, &params, ret);
         }
         let fid = self.p.fns.len() as FnId;
@@ -1408,55 +1524,187 @@ impl<'a> Checker<'a> {
             side,
             remote,
             limit: None,
+            caps: Vec::new(),
+            product: None,
             test: None,
         });
         Some(fid)
     }
 
-    /// `@limit(per_second: n)`: how many calls a second each player may make
-    /// to a server remote. `n` is a number written out, above 0.
-    fn limit(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
-        let mut limit = None;
-        for a in attrs {
-            if limit.is_some() {
-                self.error(a.span, "a remote takes one `@limit`".to_string());
+    /// `@product(3412341234)`: the developer product's id, from the Creator
+    /// Dashboard, written out.
+    fn product(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
+        let mut product = None;
+        for a in attrs.iter().filter(|a| a.name.text == "product") {
+            if product.is_some() {
+                self.error(a.span, "a remote takes one `@product`".to_string());
                 continue;
             }
             let value = match a.args.as_deref() {
-                Some(
-                    [
-                        tree::Arg {
-                            name: Some(n),
-                            value,
-                        },
-                    ],
-                ) if n.text == "per_second" => *value,
+                Some([tree::Arg { name: None, value }]) => *value,
                 _ => {
                     self.diags.push(
-                        Diagnostic::new(
-                            a.span,
-                            "`@limit` takes how many calls a second".to_string(),
-                        )
-                        .help("`@limit(per_second: 4)`"),
+                        Diagnostic::new(a.span, "`@product` takes the product's id".to_string())
+                            .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
                     );
                     continue;
                 }
             };
             let e = self.tree.expr(value);
             match e.kind {
-                ExprKind::Number(n, _) if n > 0.0 && n.is_finite() => limit = Some(n),
+                ExprKind::Number(n, _)
+                    if n >= 1.0 && n.fract() == 0.0 && n < 9007199254740992.0 =>
+                {
+                    product = Some(n)
+                }
                 _ => {
                     self.diags.push(
                         Diagnostic::new(
                             e.span,
-                            "`per_second` is a number above 0, written out".to_string(),
+                            "a product's id is a whole number, written out".to_string(),
                         )
-                        .help("`@limit(per_second: 4)`, or `0.5` for one call every two seconds"),
+                        .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
                     );
                 }
             }
         }
-        limit
+        product
+    }
+
+    /// `@limit(per_second: n, text: chars)` before a server remote: how many
+    /// calls a second each player may make, a number written out above 0,
+    /// and how many characters a string value may hold, a whole number
+    /// written out above 0, in place of the default.
+    fn limit(&mut self, attrs: &[tree::Attr], fid: FnId) {
+        let mut seen = false;
+        for a in attrs.iter().filter(|a| a.name.text == "limit") {
+            if seen {
+                self.error(a.span, "a remote takes one `@limit`".to_string());
+                continue;
+            }
+            seen = true;
+            let args = match a.args.as_deref() {
+                Some(args) if !args.is_empty() && args.iter().all(|x| x.name.is_some()) => args,
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            a.span,
+                            "`@limit` takes how many calls a second, or a string's most characters"
+                                .to_string(),
+                        )
+                        .help("`@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`"),
+                    );
+                    continue;
+                }
+            };
+            let mut named: Vec<&str> = Vec::new();
+            for arg in args {
+                let n = arg.name.as_ref().unwrap();
+                let e = self.tree.expr(arg.value);
+                if named.contains(&n.text.as_str()) {
+                    self.error(n.span, format!("`@limit` names `{}` once", n.text));
+                    continue;
+                }
+                named.push(&n.text);
+                if n.text == "per_second" {
+                    match e.kind {
+                        ExprKind::Number(x, _) if x > 0.0 && x.is_finite() => {
+                            self.p.fns[fid as usize].limit = Some(x)
+                        }
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "`per_second` is a number above 0, written out".to_string(),
+                                )
+                                .help(
+                                    "`@limit(per_second: 4)`, or `0.5` for one call every two seconds",
+                                ),
+                            );
+                        }
+                    }
+                    continue;
+                }
+                let params = self.p.fns[fid as usize].params.clone();
+                let Some(&l) = params
+                    .iter()
+                    .skip(1)
+                    .find(|&&l| self.p.locals[l as usize].name == n.text)
+                else {
+                    let f = &self.p.fns[fid as usize];
+                    let msg = format!("`{}` has no value named `{}`", f.name, n.text);
+                    self.diags.push(Diagnostic::new(n.span, msg).help(
+                        "`@limit` takes `per_second`, and the most characters of a string the remote is sent",
+                    ));
+                    continue;
+                };
+                let ty = self.p.locals[l as usize].ty;
+                if self.p.types.strip_optional(ty) != STRING {
+                    let msg = format!(
+                        "`@limit({}: n)` is the most characters a string may hold; `{}` is {}",
+                        n.text,
+                        n.text,
+                        self.name_of(ty)
+                    );
+                    self.diags.push(Diagnostic::new(n.span, msg));
+                    continue;
+                }
+                match e.kind {
+                    ExprKind::Number(x, true) if (1.0..=1e6).contains(&x) => {
+                        self.p.fns[fid as usize].caps.push((l, x as u32));
+                    }
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::new(
+                                e.span,
+                                format!(
+                                    "`{}` takes a whole number of characters, from 1 to 1,000,000, written out",
+                                    n.text
+                                ),
+                            )
+                            .help(format!("`@limit({}: 500)`", n.text)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A product's values are the player who paid and their saved struct,
+    /// which records the purchase.
+    fn product_signature(&mut self, f: &tree::FnDecl, params: &[LocalId], ret: TypeId) {
+        if ret != UNIT {
+            let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
+            self.error(
+                at,
+                "a product gives back nothing: it gives the player what they paid for".to_string(),
+            );
+        }
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let saved = |c: &Self, l: LocalId| matches!(c.p.types.get(c.p.locals[l as usize].ty), Ty::Struct(s) if c.p.structs[*s as usize].saved);
+        let fits = params.len() == 2
+            && self.p.locals[params[0] as usize].ty == player
+            && saved(self, params[1]);
+        if !fits {
+            let name = &f.name.text;
+            let kind = self
+                .p
+                .structs
+                .iter()
+                .find(|s| s.saved)
+                .map_or("Progress".to_string(), |s| s.name.clone());
+            let value = kind.to_lowercase();
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    "a product's values are the player who paid, and their saved struct, which records the purchase".to_string(),
+                )
+                .help(format!("`server remote fn {name}(player: Player, {value}: {kind})`")),
+            );
+        }
     }
 
     /// A remote's values cross the network, so each must be one the side
@@ -1743,15 +1991,22 @@ impl<'a> Checker<'a> {
             {
                 self.decl(decl, split_pub(mods).0, span, out)
             }
-            // `@limit` on anything but a server remote.
+            // `@limit` or `@product` on anything but a server remote.
             StmtKind::Decl { attrs, mods, decl }
-                if mods_built(split_pub(mods).0, decl)
-                    && attrs.iter().all(|a| a.name.text == "limit") =>
+                if mods_built(split_pub(mods).0, decl) && attrs.iter().all(remote_attr) =>
             {
-                let at = attrs[0].span;
+                let a = &attrs[0];
+                let help = if a.name.text == "limit" {
+                    "it limits what each player sends it: how often, and how long its strings are"
+                } else {
+                    "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays"
+                };
                 self.diags.push(
-                    Diagnostic::new(at, "`@limit` goes before a `server remote fn`".to_string())
-                        .help("it limits how often each player calls it"),
+                    Diagnostic::new(
+                        a.span,
+                        format!("`@{}` goes before a `server remote fn`", a.name.text),
+                    )
+                    .help(help),
                 );
             }
             StmtKind::Decl { attrs, mods, .. } => {
@@ -2144,6 +2399,7 @@ impl<'a> Checker<'a> {
     }
 
     fn assign(&mut self, op: AssignOp, target: ExprId, value: ExprId, span: Span, out: &mut Block) {
+        self.saw(target);
         let t = self.tree.expr(target);
         let tspan = t.span;
         let (place, ty) = match &t.kind {
@@ -2169,6 +2425,7 @@ impl<'a> Checker<'a> {
             ExprKind::Field(obj, field) => {
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
+                self.member(field.span, Recv::Ty(oty));
                 let mut found = self.p.types.get(oty).clone();
                 if let Ty::Tag(sid) = found {
                     let def = &self.p.structs[sid as usize];
@@ -2475,6 +2732,8 @@ impl<'a> Checker<'a> {
             side: Side::Server,
             remote: Remote::No,
             limit: None,
+            caps: Vec::new(),
+            product: None,
             test: Some(name),
         });
         self.in_test = true;
@@ -2865,6 +3124,7 @@ impl<'a> Checker<'a> {
         span: Span,
         out: &mut Block,
     ) {
+        self.saw(iter);
         let it = self.tree.expr(iter);
         let ExprKind::Binary(tree::BinOp::Range, from, to) = &it.kind else {
             let list = match &it.kind {
@@ -2951,6 +3211,7 @@ impl<'a> Checker<'a> {
             let x = self.p.expr(t).clone();
             return self.p.add(x.kind, x.ty, x.span);
         }
+        self.saw(id);
         let e = self.tree.expr(id);
         let span = e.span;
         match &e.kind {
@@ -3107,6 +3368,17 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Await, a) => {
                 let a = self.expr(*a, hint);
                 let ty = self.p.expr(a).ty;
+                // `await rock.target`: an Instance field's read that waits
+                // until the Instance is on this side.
+                if let TExprKind::Attr(o, sid, i) = self.p.expr(a).kind
+                    && self
+                        .p
+                        .types
+                        .class_of(self.p.types.strip_optional(ty))
+                        .is_some()
+                {
+                    self.p.exprs[a as usize].kind = TExprKind::AttrWait(o, sid, i);
+                }
                 self.p.add(TExprKind::Await(a), ty, span)
             }
             ExprKind::AsOpt(value, ty) => {
@@ -3328,6 +3600,7 @@ impl<'a> Checker<'a> {
         args: Option<&[Arg]>,
         span: Span,
     ) -> TExprId {
+        self.member(name.span, Recv::OwnEnum(e));
         let def = self.p.enums[e as usize].clone();
         let Some(ci) = def.cases.iter().position(|c| c.name == name.text) else {
             let near = Self::nearest(&name.text, def.cases.iter().map(|c| c.name.as_str()));
@@ -3397,6 +3670,9 @@ impl<'a> Checker<'a> {
         }
         let mut values = Vec::new();
         for (i, a) in args.iter().enumerate() {
+            if let Some(n) = &a.name {
+                self.member(n.span, Recv::CaseValue(e, ci as u32));
+            }
             let want = case.fields.get(i).map_or(ERROR, |(_, t)| *t);
             if let (Some(n), Some((field, _))) = (&a.name, case.fields.get(i))
                 && n.text != *field
@@ -3419,6 +3695,7 @@ impl<'a> Checker<'a> {
     }
 
     fn enum_item(&mut self, e: usize, item: &tree::Name, ty: TypeId, span: Span) -> TExprId {
+        self.member(item.span, Recv::RobloxEnum(e));
         let en = &api().enums[e];
         if !en.items.iter().any(|(n, _)| *n == item.text) {
             let near = Self::nearest(&item.text, en.items.iter().map(|(n, _)| n.as_str()));
@@ -3491,6 +3768,7 @@ impl<'a> Checker<'a> {
                         self.expr(a.value, None);
                         continue;
                     };
+                    self.member(name.span, Recv::Ty(me));
                     if values.iter().any(|(j, _)| *j == i as u32) {
                         self.error(name.span, format!("`{}` is given twice", name.text));
                     }
@@ -3602,6 +3880,9 @@ impl<'a> Checker<'a> {
                 let o = self.expr_to(first, base);
                 let mut values: Vec<(u32, TExprId)> = Vec::new();
                 for a in &args[1..] {
+                    if let Some(name) = &a.name {
+                        self.member(name.span, Recv::Ty(me));
+                    }
                     let Some(name) = &a.name else {
                         self.error(
                             self.tree.expr(a.value).span,
@@ -3680,7 +3961,11 @@ impl<'a> Checker<'a> {
 
     fn field(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> TExprId {
         let api = api();
+        self.saw(obj);
         if let ExprKind::Name(n) = &self.tree.expr(obj).kind {
+            if let Some(Binding::Struct(sid)) = self.lookup(n) {
+                self.member(field.span, Recv::Struct(sid));
+            }
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
@@ -3726,7 +4011,19 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
-        match self.space(obj) {
+        let space = self.space(obj);
+        match space {
+            Some(Space::Library(l)) => self.member(field.span, Recv::Library(l)),
+            Some(Space::DataType(d)) => self.member(field.span, Recv::DataType(d)),
+            Some(Space::Enums) => self.member(field.span, Recv::Enums),
+            Some(Space::Enum(_)) => {
+                if let ExprKind::Field(_, name) = &self.tree.expr(obj).kind {
+                    self.member(name.span, Recv::Enums);
+                }
+            }
+            _ => {}
+        }
+        match space {
             Some(Space::Library(l)) => {
                 let lib = &api.libraries[l];
                 if let Some(t) = lib.consts.get(&field.text) {
@@ -3810,6 +4107,7 @@ impl<'a> Checker<'a> {
         }
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
+        self.member(field.span, Recv::Ty(oty));
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -4273,6 +4571,7 @@ impl<'a> Checker<'a> {
 
     fn call(&mut self, callee: ExprId, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
         let api = api();
+        self.saw(callee);
         let c = self.tree.expr(callee);
         if let ExprKind::Case(name) = &c.kind {
             let want = hint.map(|t| self.p.types.strip_optional(t));
@@ -4303,6 +4602,12 @@ impl<'a> Checker<'a> {
         if let ExprKind::Field(obj, method) = &c.kind
             && let ExprKind::Name(n) = &self.tree.expr(*obj).kind
         {
+            self.saw(*obj);
+            match self.lookup(n) {
+                Some(Binding::Struct(sid)) => self.member(method.span, Recv::Struct(sid)),
+                Some(Binding::Fn(f)) => self.member(method.span, Recv::Remote(f)),
+                _ => {}
+            }
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
@@ -4390,7 +4695,13 @@ impl<'a> Checker<'a> {
                 return self.opt_field(*obj, method, Some(args), span);
             }
             ExprKind::Field(obj, method) => {
-                match self.space(*obj) {
+                let space = self.space(*obj);
+                match space {
+                    Some(Space::Library(l)) => self.member(method.span, Recv::Library(l)),
+                    Some(Space::DataType(d)) => self.member(method.span, Recv::DataType(d)),
+                    _ => {}
+                }
+                match space {
                     Some(Space::Library(l)) => {
                         let lib = &api.libraries[l];
                         let forms: Vec<&Sig> = lib
@@ -4671,6 +4982,8 @@ impl<'a> Checker<'a> {
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
         match func.remote {
+            // A product: the player's purchase prompt, with no values.
+            Remote::Server if func.product.is_some() => params.clear(),
             Remote::Server if !params.is_empty() => {
                 params.remove(0);
             }
@@ -4840,6 +5153,7 @@ impl<'a> Checker<'a> {
         let api = api();
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
+        self.member(name.span, Recv::Ty(oty));
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -4930,6 +5244,13 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            Ty::Map(..) if name.text == "clear" => {
+                if !args.is_empty() {
+                    self.error(span, "`clear` takes no values: `map.clear()`");
+                    return self.err_expr(span);
+                }
+                self.p.add(TExprKind::Clear(o), UNIT, span)
+            }
             Ty::Map(k, _) if name.text == "remove" => {
                 if args.len() != 1 || args[0].name.is_some() {
                     self.error(span, "`remove` takes one value, the key");
@@ -4981,7 +5302,11 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let mut props: Vec<(String, TExprId)> = Vec::new();
+        let me = self.p.types.add(Ty::Class(class as u32));
         for a in args {
+            if let Some(name) = &a.name {
+                self.member(name.span, Recv::Ty(me));
+            }
             let Some(name) = &a.name else {
                 let s = self.tree.expr(a.value).span;
                 self.error(
@@ -5034,7 +5359,11 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let mut given: Vec<(String, TExprId)> = Vec::new();
+        let me = self.p.types.add(Ty::Struct(s));
         for a in args {
+            if let Some(name) = &a.name {
+                self.member(name.span, Recv::Ty(me));
+            }
             let Some(name) = &a.name else {
                 let at = self.tree.expr(a.value).span;
                 self.error(at, format!("name the field: `{}(field: value)`", def.name));
@@ -5420,6 +5749,9 @@ impl<'a> Checker<'a> {
                     return Pattern::Any;
                 };
                 let def_name = self.p.enums[e as usize].name.clone();
+                if path.len() == 2 && path[0].text == def_name {
+                    self.names.uses.push((path[0].span, Sym::Enum(e)));
+                }
                 if path.len() == 2 && path[0].text != def_name {
                     let msg = format!("the value is {def_name}, not {}", path[0].text);
                     self.error(path[0].span, msg);
@@ -5566,6 +5898,7 @@ impl<'a> Checker<'a> {
     }
 
     fn case_index(&mut self, e: EnumId, name: &str, span: Span) -> Option<u32> {
+        self.member(span, Recv::OwnEnum(e));
         let def = &self.p.enums[e as usize];
         match def.cases.iter().position(|c| c.name == name) {
             Some(i) => Some(i as u32),

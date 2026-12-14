@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Times every form of one job: Rivet's, the target, and each library in the collection.
+
+    eval "$(sh tools/build-luau.sh)"                 # Luau 0.750
+    sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
+    python3 bench/targets/run.py swarm               # off Roblox: nine runs each, taking turns
+    python3 bench/targets/run.py swarm --roblox 3    # and three Luau execution tasks each on Roblox
+    python3 bench/targets/run.py swarm jecs target   # only these forms
+
+A job is a folder here. `main.rivet` is Rivet's version, compiled at -O1 as `rivet`; when it has a
+client's part, the server's and the client's run in one Luau, the server's first. Every other
+`x.luau` is a form named x: `target.luau` is the target, the rest are libraries or other ways by
+hand. `prelude.luau`, when there, goes before each Luau form (never before Rivet's); `stand-in.luau`
+(the job's, or this folder's) goes before everything off Roblox only, so on Roblox every name is
+Roblox's own. A form's lines `--!mount Name=repo/path` mount that library from the clones, at the
+commit research/pains/out/code.json names, through research/bench/bundle.py (required as
+`require(Packages.Name)`), or at another commit, `repo/path@commit`, when the census's is broken;
+`--!mount Name=npm/pkg/path` reads the npm packages fetch-npm.sh fetched, and `Name=./path` a file
+of the job's own, such as code a library wrote for it. `--!alias name=repo/path` gives the mounted
+code a `require("@name/...")` alias that its build tool, not a .luaurc, holds. A form marked `--!roblox-only` needs Roblox's own types as its library loads, and runs
+only there. A job's `remote-stand-in.luau` goes before every form, off Roblox and on it, since a
+Luau execution task has no players to send to.
+
+Each run prints a line for each thing timed, `<time> <unit>, <form>: <what the world holds after>`,
+and may print `<n> bytes a <remote>, <m> as sent`. Every form must print the same thing after its
+name for each unit, or the run says which differ. Off Roblox each form runs in a
+process of its own, interpreted (-O2) and native (--codegen -O2), taking turns so a busy spell on
+the machine slows all alike; on Roblox each runs as a task of its own on the test place, with
+`--!optimize 2` at the top, and Rivet and the target again with `--!native`.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
+NPM = os.environ.get("NPM", "/tmp/rc/npm")
+OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "rivet-targets")
+LUAU = os.environ.get("RIVET_LUAU", "luau")
+sys.path.insert(0, os.path.join(ROOT, "research", "bench"))
+import bundle  # noqa: E402  research/bench/bundle.py, read only
+
+LINE = re.compile(r"^([\d.]+) (\S+(?: a \w+)?), ([\w.-]+): (.*)$")
+BYTES = re.compile(r"^(\d+) bytes a (\w+), (\d+) as sent$")
+
+
+def heads():
+    with open(os.path.join(ROOT, "research", "pains", "out", "code.json"), encoding="utf-8") as f:
+        return {name: entry["head"] for name, entry in json.load(f).items()}
+
+
+def at_census_commit(repo, wanted):
+    path = os.path.join(REPOS, repo)
+    have = subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if wanted and have != wanted:
+        subprocess.run(["git", "-C", path, "checkout", "-q", wanted], check=True)
+    return wanted or have
+
+
+def build(job, form, roblox):
+    """The file that runs one form: off Roblox with the stand-in first, on Roblox without."""
+    folder = os.path.join(HERE, job)
+    os.makedirs(OUT, exist_ok=True)
+    stand_in = os.path.join(folder, "stand-in.luau")
+    if not os.path.exists(stand_in):
+        stand_in = os.path.join(HERE, "stand-in.luau")
+    head = "--!optimize 2\n"
+    if roblox == "native":
+        head += "--!native\n"
+    if not roblox:
+        head += open(stand_in, encoding="utf-8").read() + "\n"
+    remotes = os.path.join(folder, "remote-stand-in.luau")
+    if os.path.exists(remotes):
+        head += open(remotes, encoding="utf-8").read() + "\n"
+    if form == "rivet":
+        body = subprocess.run(
+            [os.path.join(ROOT, "compiler", "target", "release", "rivet"), "luau", os.path.join(folder, "main.rivet"), "-O1"],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        body = body.replace("--!optimize 2\n", "")
+        marker = "-- ---- each player's client ----\n"
+        if marker in body:
+            server, client = body.split(marker)
+            part = lambda text: "do\n" + text[: text.rindex("return nil\n")] + "end\n"
+            body = part(server) + part(client) + "rivet_bench_join()\n"
+    else:
+        source = os.path.join(folder, form + ".luau")
+        text = open(source, encoding="utf-8").read()
+        prelude = os.path.join(folder, "prelude.luau")
+        if os.path.exists(prelude):
+            text = open(prelude, encoding="utf-8").read() + "\n" + text
+        mounts = re.findall(r"(?m)^--!mount (\S+)=(\S+)$", text)
+        if mounts:
+            census = heads()
+            specs = []
+            for name, path in mounts:
+                if path.startswith("npm/"):
+                    specs.append((name, os.path.join(NPM, path[4:])))
+                elif path.startswith("./"):
+                    specs.append((name, os.path.join(folder, path[2:])))
+                else:
+                    path, _, commit = path.partition("@")
+                    repo = path.split("/")[0]
+                    at_census_commit(repo, commit or census.get(repo))
+                    specs.append((name, os.path.join(REPOS, path)))
+            aliases = {n.lower(): os.path.join(REPOS, p) for n, p in re.findall(r"(?m)^--!alias (\S+)=(\S+)$", text)}
+            plain = os.path.join(OUT, f"{job}-{form}.src.luau")
+            open(plain, "w", encoding="utf-8").write(text)
+            text = bundle_without_stand_in(plain, specs, aliases)
+        body = text
+    name = f"{job}-{form}" + {None: "", "o2": ".roblox", "native": ".native"}[roblox or None] + ".luau"
+    path = os.path.join(OUT, name)
+    open(path, "w", encoding="utf-8").write(head + body)
+    return path
+
+
+def bundle_without_stand_in(bench, mounts, aliases):
+    """research/bench/bundle.py's bundle, with this job's stand-in in place of research's, and the
+    form's own aliases beside each .luaurc's."""
+    empty = os.path.join(OUT, "empty-stand-in")
+    os.makedirs(empty, exist_ok=True)
+    open(os.path.join(empty, "stand-in.luau"), "w").write("")
+    saved = bundle.HERE, bundle.luaurc_aliases
+    bundle.HERE = empty
+    bundle.luaurc_aliases = lambda directory: {**aliases, **saved[1](directory)}
+    try:
+        return bundle.bundle(bench, mounts)
+    finally:
+        bundle.HERE, bundle.luaurc_aliases = saved
+
+
+def forms_of(job, only):
+    folder = os.path.join(HERE, job)
+    names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".luau") and f not in ("prelude.luau", "stand-in.luau", "remote-stand-in.luau"))
+    names = (["rivet"] if os.path.exists(os.path.join(folder, "main.rivet")) else []) + names
+    return [n for n in names if not only or n in only]
+
+
+def roblox_only(job, form):
+    """A form whose library needs Roblox's own types as it loads, marked `--!roblox-only`."""
+    path = os.path.join(HERE, job, form + ".luau")
+    return os.path.exists(path) and "\n--!roblox-only" in "\n" + open(path, encoding="utf-8").read()
+
+
+def middle(xs):
+    xs = sorted(xs)
+    return xs[(len(xs) - 1) // 2]
+
+
+def report(title, runs):
+    """runs: form -> list of runs, each a list of (time, unit, rest) and the bytes lines. Prints the
+    middle time of each unit for each form, and checks the rest."""
+    print(f"== {title}")
+    units = []
+    for got in runs.values():
+        for run in got:
+            for _, unit, _ in run[0]:
+                if unit not in units:
+                    units.append(unit)
+    for unit in units:
+        rests = {}
+        for form, got in runs.items():
+            times = [t for run in got for t, u, _ in run[0] if u == unit]
+            if not times:
+                print(f"{form:24} failed")
+                continue
+            rest = next(r for run in got for _, u, r in run[0] if u == unit)
+            print(f"{form:24} {middle(times):10.3f} {unit}   ({len(times)} runs: {', '.join(str(t) for t in times)})")
+            rests.setdefault(rest, []).append(form)
+        if len(rests) > 1:
+            print("!! the forms differ in what they hold after:")
+            for rest, forms in rests.items():
+                print(f"   {', '.join(forms)}: {rest}")
+    weighed = {form: got[0][1] for form, got in runs.items() if got and got[0][1]}
+    if weighed:
+        print("bytes, as Roblox would send them before (and after) packing:")
+        for form, lines in weighed.items():
+            print(f"{form:24} " + ", ".join(f"{name} {raw}" + (f" ({sent})" if sent != raw else "") for name, raw, sent in lines))
+
+
+def parse(text, form):
+    found, weighed = [], []
+    for line in text.splitlines():
+        m = LINE.match(line.strip())
+        if m and m.group(3) == form:
+            found.append((float(m.group(1)), m.group(2), m.group(4)))
+        b = BYTES.match(line.strip())
+        if b:
+            weighed.append((b.group(2), int(b.group(1)), int(b.group(3))))
+    return (found, weighed) if found else None
+
+
+def run_off(job, forms, rounds):
+    files = {f: build(job, f, None) for f in forms}
+    for level, flags in (("interpreted, -O2", ["-O2"]), ("native, --codegen -O2", ["--codegen", "-O2"])):
+        runs = {f: [] for f in forms}
+        for _ in range(rounds):
+            for f in forms:
+                p = subprocess.run([LUAU, *flags, files[f]], capture_output=True, text=True)
+                got = parse(p.stdout, f)
+                if got is None:
+                    sys.stderr.write(f"{f}: {p.stdout[-400:]}{p.stderr[-800:]}\n")
+                else:
+                    runs[f].append(got)
+        report(f"off Roblox, {level}", runs)
+
+
+def run_roblox(job, forms, rounds):
+    plan = [(f, "o2") for f in forms] + [(f, "native") for f in forms if f in ("rivet", "target")]
+    files = {(f, k): build(job, f, k) for f, k in plan}
+    runs = {f"{f}" + ("" if k == "o2" else " --!native"): [] for f, k in plan}
+    for _ in range(rounds):
+        for f, k in plan:
+            for wait in (30, 60, 120, 240, 0):
+                p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), files[(f, k)]],
+                                   capture_output=True, text=True)
+                if "answered 429" not in p.stdout + p.stderr or not wait:
+                    break
+                time.sleep(wait)  # Open Cloud's limit on new tasks: wait and ask again
+            got = parse(p.stdout, f)
+            if got is None:
+                sys.stderr.write(f"{f} on Roblox: {p.stdout[-400:]}{p.stderr[-800:]}\n")
+            else:
+                runs[f + ("" if k == "o2" else " --!native")].append(got)
+    report("on Roblox 0.750, Luau execution tasks", runs)
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        sys.exit(__doc__)
+    job = args.pop(0)
+    roblox = 0
+    if "--roblox" in args:
+        i = args.index("--roblox")
+        roblox = int(args[i + 1])
+        del args[i:i + 2]
+    rounds = int(os.environ.get("ROUNDS", "9"))
+    forms = forms_of(job, args)
+    luau_version = open(os.path.join(ROOT, "tools", "luau-version")).read().strip()
+    print(f"{job}: Luau {luau_version}, {subprocess.run(['date', '-u', '+%F'], capture_output=True, text=True).stdout.strip()}, "
+          f"{os.cpu_count()} cores, a shared cloud machine")
+    if rounds:
+        run_off(job, [f for f in forms if not roblox_only(job, f)], rounds)
+    if roblox:
+        run_roblox(job, forms, roblox)
+
+
+if __name__ == "__main__":
+    main()

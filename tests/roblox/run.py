@@ -6,12 +6,14 @@
     python3 tests/roblox/run.py screens   # screens that follow, on a server
     python3 tests/roblox/run.py workshop  # game 6 played by a test player, with its screen
     python3 tests/roblox/run.py keep      # game 7 played by a test player, with its screen
-    python3 tests/roblox/run.py beacons   # game 8 played by two test players, with a screen
+    python3 tests/roblox/run.py beacons   # the whole game: a match by two test players, and a purchase
     python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes as entities
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
+    python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -33,12 +35,14 @@ CHECKS = {
     "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
     "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
     "keep": ("examples/keep/main.rivet", "Hero", ["one"]),
-    "beacons": ("examples/beacons/main.rivet", "Fighter", ["one"]),
+    "beacons": ("examples/beacons/main.rivet", "Fighter", ["one", "two", "three"]),
     "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
     "starfall": ("examples/starfall/main.rivet", "Gatherer", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
+    "limit": ("tests/cases/limit.rivet", "", ["one"]),
+    "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -59,7 +63,7 @@ if marker in luau:
     client += f"\nexpose_client({saved})"
 # The server's part, up to the line a ModuleScript ends with.
 luau = luau[: luau.index("\nreturn nil\n")]
-start = f"rivet_saved_start({{{saved}}})"
+start = f"rivet_saved_start({{{saved}}}"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
 prelude = open(os.path.join(HERE, "servers.luau")).read()

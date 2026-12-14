@@ -180,6 +180,11 @@ impl EnumDef {
     }
 }
 
+/// The most characters a string a client sends a server remote may hold,
+/// unless the remote's `@limit` names it: past it, or not valid UTF-8, the
+/// call is dropped before the remote runs.
+pub const STRING_CAP: u32 = 200;
+
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
@@ -195,6 +200,14 @@ pub struct Function {
     /// `@limit(per_second: n)` on a server remote: how many calls each
     /// player may make a second, the rest dropped.
     pub limit: Option<f64>,
+    /// `@limit(text: n)` on a server remote: the most characters each string
+    /// value may hold, by its local, in place of `STRING_CAP`.
+    pub caps: Vec<(LocalId, u32)>,
+    /// `@product(id)` on a server remote: a developer product. A client's
+    /// call opens Roblox's purchase prompt, and once the player has paid the
+    /// server runs it, exactly once for each purchase, with the player's
+    /// saved struct, which is written before Roblox hears it was given.
+    pub product: Option<f64>,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
@@ -438,6 +451,10 @@ pub enum TExprKind {
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
     Attr(TExprId, StructId, u32),
+    /// `await rock.target`: a tag struct's Instance field, waited for until
+    /// the Instance is on this side; `nil` when the field is empty or the
+    /// Instance is gone.
+    AttrWait(TExprId, StructId, u32),
     /// `rock.hits = value`: sets the Instance's attribute.
     SetAttr(TExprId, StructId, u32, TExprId),
     /// `Rock.add(part, hits: 3)`: sets the attributes given, then the tag;
@@ -641,9 +658,10 @@ impl Program {
             TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
-            TExprKind::AsTag(a, _) | TExprKind::Attr(a, _, _) | TExprKind::TagRemove(_, a) => {
-                vec![*a]
-            }
+            TExprKind::AsTag(a, _)
+            | TExprKind::Attr(a, _, _)
+            | TExprKind::AttrWait(a, _, _)
+            | TExprKind::TagRemove(_, a) => vec![*a],
             TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
             TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => vec![*a],
             TExprKind::EntityAdd(_, values) => values.iter().map(|(_, v)| *v).collect(),
@@ -682,6 +700,7 @@ impl Program {
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
             | TExprKind::Attr(..)
+            | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)

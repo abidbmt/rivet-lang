@@ -37,11 +37,19 @@ local function wrap(inst, fakes)
 end
 
 local function server()
-	local added, removing, players, closers, remotes = {}, {}, {}, {}, {}
+	local added, removing, players, closers, remotes, notices = {}, {}, {}, {}, {}, {}
 	local Players = {
 		PlayerAdded = { Connect = function(_, f) table.insert(added, f) end },
 		PlayerRemoving = { Connect = function(_, f) table.insert(removing, f) end },
 		GetPlayers = function() return table.clone(players) end,
+		GetPlayerByUserId = function(_, id)
+			for _, p in players do
+				if p.UserId == id then
+					return p
+				end
+			end
+			return nil
+		end,
 		GetPlayerFromCharacter = function(_, body)
 			for _, p in players do
 				if p.Character == body then
@@ -51,15 +59,21 @@ local function server()
 			return nil
 		end,
 	}
-	local s = {}
+	-- A check may stand in for a service: `s.services[name]`.
+	local s = { services = {} }
 	s.game = setmetatable({
 		GetService = function(_, name)
 			if name == "Players" then
 				return Players
 			end
+			if s.services[name] ~= nil then
+				return s.services[name]
+			end
 			return real:GetService(name)
 		end,
 		BindToClose = function(_, f) table.insert(closers, f) end,
+		-- No script can fire Roblox's restart notice; `s.notice` stands in.
+		ServerRestartScheduled = { Connect = function(_, f) table.insert(notices, f) end },
 	}, { __index = function(_, k) return real[k] end })
 	s.Instance = {
 		new = function(class)
@@ -104,10 +118,18 @@ local function server()
 		end
 		p.Parent = nil
 	end
+	function s.notice(at, source, attributes)
+		for _, f in notices do
+			f(at, source, attributes)
+		end
+	end
 	function s.close()
 		for _, f in closers do
 			f()
 		end
+	end
+	function s.remotes()
+		return remotes
 	end
 	-- A client calls a server remote.
 	function s.fire(name, p, ...)

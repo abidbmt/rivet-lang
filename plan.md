@@ -260,7 +260,7 @@ Small games, each picked by the highest-ranked pain still open, run beside it, a
 
 **8. The `rivet` command.** One command that builds a game, syncs it to Studio while you edit, and runs its tests. Rojo and Lune are no longer needed. Answers pains 30, 33 and 35. Done when: you change a line, save, and see the change in Studio without doing anything else. **Built 14 December:** `rivet dev`, with Studio's own Script Sync, and Rivet's own place files; you try it in Studio.
 
-**9. The editor extension,** for VS Code first. Colours, errors as you type, completing names, jumping to where a name is made, and renaming, on Rivet's own language server. The colours come from how the compiler reads the code, so they always match the language. Answers pain 32. Done when: you open a game in your editor, type a mistake, and see the error under it before you save.
+**9. The editor extension,** for VS Code first. Colours, errors as you type, completing names, jumping to where a name is made, and renaming, on Rivet's own language server. The colours come from how the compiler reads the code, so they always match the language. Answers pain 32. Done when: you open a game in your editor, type a mistake, and see the error under it before you save. **Built 14 December:** `rivet lsp` and the VS Code extension in `editors/vscode`, checked in VS Code itself, run headless; you try it in your editor.
 
 **10. Packages.** `rivet` adds a community Luau package, or a Rivet one, to a game with one command. Answers pain 34. Done when: a game uses a package added that way, and its tests pass.
 
@@ -268,7 +268,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 **Track 3, speed**
 
-**11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does.
+**11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does. **Done 14 December:** [bench/targets/](bench/targets/README.md). Code by hand beats every library in the collection in all four kinds, and Rivet in all four on Roblox.
 
 **12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it.
 

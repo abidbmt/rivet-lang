@@ -17,12 +17,28 @@ usage:
                                     place is it with Rivet's scripts put in; with --archive
                                     or an archive as the template, the place is
                                     build/place.rbx, an archive
+  rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]
+                                    build into the place as it is on Roblox and upload it
+                                    through Open Cloud: a saved version, or with --live a
+                                    published one; --restart then moves players on older
+                                    versions to it. The key is $ROBLOX_API_KEY
+  rivet errors <project> [<versions>]
+                                    the live errors of the last versions published from here
+                                    (3 unless given), from server and client logs, named by
+                                    the Rivet lines each version was built from
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1]
-                                    run the program's tests off Roblox, each on its own
+  rivet test <project|file.rivet> [-O0|-O1] [--coverage]
+                                    run the program's tests off Roblox, each on its own;
+                                    with --coverage, list the lines no test ran
+  rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
+                                    where the time went, by Rivet's names and lines: of a
+                                    Script Profiler export (.json) from Studio, or of a
+                                    luau --profile dump; with none, run the program off
+                                    Roblox under luau --profile
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
+  rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
@@ -50,11 +66,23 @@ fn main() -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
+        ["errors", dir] => rivet::publish::errors(Path::new(dir), 3).map(|r| print!("{r}")),
+        ["errors", dir, n] => match n.parse() {
+            Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
+            _ => Err(USAGE.to_string()),
+        },
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
+        ["lsp"] => rivet::editor::server::run(),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
-        ["test", path] => return test(Path::new(path), level),
+        ["profile", path] => return profile(Path::new(path), None, level),
+        ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
+        ["test", path] => return test(Path::new(path), level, false),
+        ["test", path, "--coverage"] | ["test", "--coverage", path] => {
+            return test(Path::new(path), level, true);
+        }
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
                 .map(|s| {
@@ -91,6 +119,35 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet publish`: the place, then `--live` and `--restart`.
+fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), String> {
+    let place: u64 = place.parse().map_err(|_| {
+        format!(
+            "`{place}` is not a place id: copy it from the place's page on Creator Hub\n\n{USAGE}"
+        )
+    })?;
+    let (mut live, mut restart) = (false, false);
+    for flag in flags {
+        match *flag {
+            "--live" if !live => live = true,
+            "--restart" if !restart => restart = true,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
+    println!(
+        "{} version {} of place {} (game {})",
+        if p.live { "published" } else { "saved" },
+        p.version,
+        p.place,
+        p.universe
+    );
+    if let Some((servers, players)) = p.restarted {
+        println!("restarting {servers} servers on older versions, with {players} players");
+    }
+    Ok(())
 }
 
 /// `rivet place`'s flags after the project: `--template <place>` and
@@ -234,16 +291,99 @@ fn run(path: &Path, level: Level) -> ExitCode {
     }
 }
 
-/// Compiles a program's tests and runs each off Roblox, printing how each
-/// went. Fails when one fails, or when there are none.
-fn test(path: &Path, level: Level) -> ExitCode {
+/// `rivet profile`: a profile in Rivet's names. With no profile given, the
+/// server's module runs off Roblox under `luau --profile`, with Luau's vector
+/// standing in for Vector3, as in the bench, on the header comment's line so
+/// that no line moves and the `--!` lines stay first.
+fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::load(path)
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let module = rivet::compile_tests(&f, level)
+        let sides = rivet::compile_sides(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))?;
+        let text = match dump {
+            Some(d) => std::fs::read_to_string(d).map_err(|e| format!("{}: {e}", d.display()))?,
+            None => {
+                let dir =
+                    std::env::temp_dir().join(format!("rivet-profile-{}", std::process::id()));
+                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let mut lines: Vec<&str> = sides.server.text.lines().collect();
+                let header = lines
+                    .iter()
+                    .position(|l| l.starts_with("-- Written by Rivet"))
+                    .unwrap_or(0);
+                let stand_in = format!(
+                    "local Vector3 = {{ new = vector.create }} {}",
+                    lines[header]
+                );
+                lines[header] = &stand_in;
+                let file = dir.join("main.luau");
+                std::fs::write(&file, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+                let ran = Command::new(luau_binary())
+                    .arg("--profile")
+                    .arg(&file)
+                    .current_dir(&dir)
+                    .output()
+                    .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"));
+                let dumped = std::fs::read_to_string(dir.join("profile.out"));
+                let _ = std::fs::remove_dir_all(&dir);
+                let ran = ran?;
+                let chunk = file.to_string_lossy();
+                let printed = String::from_utf8_lossy(&ran.stdout);
+                for line in printed
+                    .lines()
+                    .filter(|l| !l.starts_with("Profiler dump written"))
+                {
+                    println!("{}", sides.server.map.translate(line, &chunk));
+                }
+                eprint!(
+                    "{}",
+                    sides
+                        .server
+                        .map
+                        .translate(&String::from_utf8_lossy(&ran.stderr), &chunk)
+                );
+                dumped.map_err(|e| format!("luau --profile wrote no profile ({e})"))?
+            }
+        };
+        let p = rivet::profile::read(&text)?;
+        let mut modules = vec![rivet::profile::Module {
+            luau: &sides.server,
+            ends: &[".Rivet.main", "main.luau"],
+        }];
+        if let Some(c) = &sides.client {
+            modules.push(rivet::profile::Module {
+                luau: c,
+                ends: &[".Rivet.client", "client.luau"],
+            });
+        }
+        print!("{}", rivet::profile::report(&p, &modules));
+        Ok(())
+    });
+    match out {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Compiles a program's tests and runs each off Roblox, printing how each
+/// went. Fails when one fails, or when there are none.
+fn test(path: &Path, level: Level, coverage: bool) -> ExitCode {
+    let file = if path.is_dir() {
+        rivet::project::load(path)
+    } else {
+        read(path)
+    };
+    let out = file.and_then(|f| {
+        let module = rivet::compile_tests_with(&f, level, coverage)
             .map_err(|d| rivet::diag::render_all(&d, &f))?
             .ok_or_else(|| {
                 format!(
@@ -251,8 +391,11 @@ fn test(path: &Path, level: Level) -> ExitCode {
                     path.display()
                 )
             })?;
-        let outcomes = rivet::tests::run(&module, &luau_binary())?;
+        let (outcomes, lines) = rivet::tests::run_counting(&module, &luau_binary(), coverage)?;
         print!("{}", rivet::tests::report(&outcomes));
+        if let Some(lines) = lines {
+            print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
+        }
         Ok(outcomes.iter().all(|o| o.passed))
     });
     match out {

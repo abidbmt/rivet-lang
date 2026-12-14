@@ -21,6 +21,8 @@
 //!                                place.rbxl, with `--archive` or a template
 //!                                that is an archive
 //!   rivet.rbxm                   the folder `Rivet` alone, from `rivet place`
+//!   published/<place>-<version>/ the line maps of each version `rivet publish`
+//!                                uploaded, which builds leave alone
 //! ```
 //!
 //! In a place, the server's two live in `ServerScriptService.Rivet`, and the
@@ -106,17 +108,100 @@ pub struct Built {
 /// last. Every `.rivet` file in the folder is part of the game. A file is a
 /// module named by its path: `shared/look.rivet` is `use shared.look.{...}`.
 pub fn load(dir: &Path) -> Result<SourceFile, String> {
+    load_with(dir, &std::collections::HashMap::new()).map_err(|e| e.render())
+}
+
+/// Why a project's files could not be read as one source.
+#[derive(Debug)]
+pub enum LoadError {
+    /// A folder or file could not be read.
+    Io(String),
+    /// A mistake in one file, by its path in the project, with its text.
+    At {
+        file: String,
+        text: String,
+        diag: crate::diag::Diagnostic,
+    },
+}
+
+impl LoadError {
+    pub fn render(&self) -> String {
+        match self {
+            LoadError::Io(e) => e.clone(),
+            LoadError::At { file, text, diag } => {
+                diag.render(&SourceFile::new(file.clone(), text.clone()))
+            }
+        }
+    }
+}
+
+/// `load`, with the text of some files given instead of read from disk, by
+/// their path in the project: the editor's unsaved files.
+pub fn load_with(
+    dir: &Path,
+    given: &std::collections::HashMap<String, String>,
+) -> Result<SourceFile, LoadError> {
+    load_using(dir, given, &mut |text| uses_of(text))
+}
+
+/// A file's `use` of another: the file's path in the project, and where
+/// its path and its first name are.
+#[derive(Debug, Clone)]
+pub struct Use {
+    pub file: String,
+    pub span: crate::source::Span,
+    pub first: crate::source::Span,
+}
+
+/// The files a file uses, in order, or why it doesn't parse.
+pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
+    let tree = crate::syntax::parse(text)?;
+    let mut out = Vec::new();
+    for &id in &tree.top {
+        if let crate::syntax::tree::StmtKind::Decl {
+            decl: crate::syntax::tree::DeclKind::Use { path, .. },
+            ..
+        } = &tree.stmt(id).kind
+        {
+            let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+            out.push(Use {
+                file: format!("{}.rivet", used.join("/")),
+                span: path[0].span.to(path[path.len() - 1].span),
+                first: path[0].span,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `load_with`, asking `uses` for each file's `use`s: the editor keeps
+/// them, so a file not changed is not read again.
+pub fn load_using(
+    dir: &Path,
+    given: &std::collections::HashMap<String, String>,
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+) -> Result<SourceFile, LoadError> {
     let mut all = Vec::new();
-    rivet_files(dir, dir, &mut all)?;
+    rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
+    for name in given.keys() {
+        if !all.contains(name) {
+            all.push(name.clone());
+        }
+    }
     all.sort();
     if !all.iter().any(|n| n == "main.rivet") {
-        return Err(format!("{}: no main.rivet", dir.display()));
+        return Err(LoadError::Io(format!("{}: no main.rivet", dir.display())));
     }
     let mut texts: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for name in &all {
-        let path = dir.join(name);
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = match given.get(name) {
+            Some(t) => t.clone(),
+            None => {
+                let path = dir.join(name);
+                std::fs::read_to_string(&path)
+                    .map_err(|e| LoadError::Io(format!("{}: {e}", path.display())))?
+            }
+        };
         texts.insert(name.clone(), text);
     }
     // Depth first, main.rivet last: a file goes in once every file it uses
@@ -125,9 +210,9 @@ pub fn load(dir: &Path) -> Result<SourceFile, String> {
     let mut order: Vec<String> = Vec::new();
     let mut open: Vec<String> = Vec::new();
     for name in all.iter().filter(|n| *n != "main.rivet") {
-        visit(name, &texts, &mut order, &mut open)?;
+        visit(name, &texts, &mut order, &mut open, uses)?;
     }
-    visit("main.rivet", &texts, &mut order, &mut open)?;
+    visit("main.rivet", &texts, &mut order, &mut open, uses)?;
     Ok(SourceFile::join(
         order
             .into_iter()
@@ -165,41 +250,35 @@ fn visit(
     texts: &std::collections::HashMap<String, String>,
     order: &mut Vec<String>,
     open: &mut Vec<String>,
-) -> Result<(), String> {
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+) -> Result<(), LoadError> {
     if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
         return Ok(());
     }
     open.push(name.to_string());
     let text = &texts[name];
-    let file = SourceFile::new(name, text.clone());
-    let tree = crate::syntax::parse(text).map_err(|d| d.render(&file))?;
-    for &id in &tree.top {
-        if let crate::syntax::tree::StmtKind::Decl {
-            decl: crate::syntax::tree::DeclKind::Use { path, .. },
-            ..
-        } = &tree.stmt(id).kind
-        {
-            let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
-            let used = format!("{}.rivet", used.join("/"));
-            if !texts.contains_key(&used) {
-                let span = path[0].span.to(path[path.len() - 1].span);
-                return Err(crate::diag::Diagnostic::new(
-                    span,
-                    format!("no file `{used}` in this project"),
-                )
-                .render(&file));
-            }
-            if used == "main.rivet" {
-                let span = path[0].span;
-                return Err(crate::diag::Diagnostic::new(
-                    span,
-                    "main.rivet runs last, after every file, so no file can use it",
-                )
-                .help("move what this file needs from main.rivet into a file of its own")
-                .render(&file));
-            }
-            visit(&used, texts, order, open)?;
+    let at = |diag| LoadError::At {
+        file: name.to_string(),
+        text: text.clone(),
+        diag,
+    };
+    for used in uses(text).map_err(at)? {
+        if !texts.contains_key(&used.file) {
+            return Err(at(crate::diag::Diagnostic::new(
+                used.span,
+                format!("no file `{}` in this project", used.file),
+            )));
         }
+        if used.file == "main.rivet" {
+            return Err(at(crate::diag::Diagnostic::new(
+                used.first,
+                "main.rivet runs last, after every file, so no file can use it",
+            )
+            .help(
+                "move what this file needs from main.rivet into a file of its own",
+            )));
+        }
+        visit(&used.file, texts, order, open, uses)?;
     }
     open.pop();
     order.push(name.to_string());
@@ -277,6 +356,10 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     })
 }
 
+/// The folder in `build/` where `rivet publish` keeps each uploaded
+/// version's line maps; a build leaves it alone.
+pub const PUBLISHED: &str = "published";
+
 /// Makes `folder` hold exactly `files`: each written only when its text
 /// changed, and anything else in the folder removed. Gives the paths that
 /// changed, written or removed.
@@ -302,7 +385,10 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
         let mut empty = true;
         for entry in std::fs::read_dir(at)? {
             let path = entry?.path();
-            if path.is_dir() {
+            if path.is_dir() && path == root.join(PUBLISHED) {
+                // What `rivet publish` keeps of each version it uploaded.
+                empty = false;
+            } else if path.is_dir() {
                 if sweep(root, &path, keep, changed)? {
                     std::fs::remove_dir(&path)?;
                 } else {
@@ -444,6 +530,31 @@ pub fn inline_sources(
         }
     }
     Ok(())
+}
+
+/// A place file or archive as instances, every script's source in place.
+pub fn read_place(bytes: &[u8]) -> Result<Dom, String> {
+    if archive::is_archive(bytes) {
+        let read = archive::read(bytes)?;
+        let mut dom = Dom::read(&read.place)?;
+        inline_sources(&mut dom, |digest| read.object(digest).map(<[u8]>::to_vec))?;
+        Ok(dom)
+    } else {
+        Dom::read(bytes)
+    }
+}
+
+/// The source of the script at a path of names from the place's top, such as
+/// `["ServerScriptService", "Rivet", "main"]`.
+pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
+    let mut at = None;
+    for name in path {
+        at = Some(dom.child(at, name)?);
+    }
+    match dom.instances[at?].get("Source")? {
+        Value::String(s) => Some(String::from_utf8_lossy(s).into_owned()),
+        _ => None,
+    }
 }
 
 /// Builds a project, then its place file and the model of its scripts. With a

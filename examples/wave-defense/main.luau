@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
@@ -7,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 568 2 569 10 570 29 571 30 572 31 573 30 574 32 575 30 576 29 577 36 578 37 579 38 580 37 581 39 582 37 583 36 584 79 585 80 586 81 587 82 588 83 589 86 590 87 591 88 592 89 594 90 595 91 596 92 597 93 598 94 599 95 600 96 601 89 603 99 604 100 605 101 606 102 608 103 609 104 610 105 611 107 612 108 613 109 614 110 615 111 616 112 617 114 618 115 619 116 620 117 621 118 622 119 623 120 624 123 625 124 626 125 629 130 630 132 631 133 634 134 640 137 641 138 643 141 644 142 648 143 649 144 653 145 655 149 656 150 659 149 660 153 661 154 665 155 666 156 668 157 669 158 671 160 672 161 673 162 674 163 676 165 682 166 683 167 684 168 685 169 686 170 687 171 688 172 689 173 690 175 691 176 692 177 693 178 695 153 705 182 706 183 707 184 713 185 715 187 717 188 718 189 719 190 721 192 724 193 725 194 727 196 729 197 730 198 731 199 733 201 737 205 739 206 741 208 742 209 746 213 747 214 753 222 754 223 755 224 756 225 758 227 763 228 765 229 767 231 768 232 769 233 770 234 771 235 773 237 775 238 776 239 777 240 778 241 779 242 780 243 781 244 782 246 783 247 785 249 790 254 791 255 794 256 795 257 799 260 825 261 827 262 828 263 829 264 832 267 846 270 847 271 850 272 854 277 855 278 857 279 858 280 859 281 860 282 861 283 862 284 863 285 864 286 865 287 866 288 867 289 868 290 869 292 881 296 882 297 883 298 887 299 888 300 891 303 892 304 893 305 894 306 897 307 900 309 901 310 903 312 905 315 906 316 910 318 913 319 914 320 915 321 919 325 920 326 922 328 923 329 925 331 926 332 928 334 931 337 935 341 939 342 940 343 941 344 945 348 946 349 947 350 951 356 952 357 953 358 954 359 955 360 956 361 957 362 959 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 646 2 647 10 648 29 649 30 650 31 651 30 652 32 653 30 654 29 655 36 656 37 657 38 658 37 659 39 660 37 661 36 662 79 663 80 664 81 665 82 666 83 667 86 668 87 669 88 670 89 672 90 673 91 674 92 675 93 676 94 677 95 678 96 679 89 681 99 682 100 683 101 684 102 686 103 687 104 688 105 689 107 690 108 691 109 692 110 693 111 694 112 695 114 696 115 697 116 698 117 699 118 700 119 701 120 702 123 703 124 704 125 707 130 708 132 709 133 712 134 718 137 719 138 721 141 722 142 726 143 727 144 731 145 733 149 734 150 737 149 738 153 739 154 743 155 744 156 746 157 747 158 749 160 750 161 751 162 752 163 754 165 760 166 761 167 762 168 763 169 764 170 765 171 766 172 767 173 768 175 769 176 770 177 771 178 773 153 783 182 784 183 785 184 791 185 793 187 795 188 796 189 797 190 799 192 802 193 803 194 805 196 807 197 808 198 809 199 811 201 815 205 817 206 819 208 820 209 824 213 825 214 831 222 832 223 833 224 834 225 836 227 841 228 843 229 845 231 846 232 847 233 848 234 849 235 851 237 853 238 854 239 855 240 856 241 857 242 858 243 859 244 860 246 861 247 863 249 868 254 869 255 872 256 873 257 877 260 903 261 905 262 906 263 907 264 910 267 924 270 925 271 928 272 932 277 933 278 935 279 936 280 937 281 938 282 939 283 940 284 941 285 942 286 943 287 944 288 945 289 946 290 947 292 959 296 960 297 961 298 965 299 966 300 969 303 970 304 971 305 972 306 975 307 978 309 979 310 981 312 983 315 984 316 988 318 991 319 992 320 993 321 997 325 998 326 1000 328 1001 329 1003 331 1004 332 1006 334 1009 337 1013 341 1017 342 1018 343 1019 344 1023 348 1024 349 1025 350 1029 356 1030 357 1031 358 1032 359 1033 360 1034 361 1035 362 1037 0", {"main.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -312,7 +314,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		},
 	}
 end
-local function rivet_saved_start(kinds: { any })
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -410,12 +412,15 @@ local function rivet_saved_start(kinds: { any })
 						out[field[4]] = nil
 					end
 				end
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 				if last then
 					meta.rivet_lock = nil
 				end
 				return out, { player.UserId }, meta
 			end)
 		end)
+		session.ok = ok and not lost
 		if lost then
 			session.live = false
 			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
@@ -453,6 +458,16 @@ local function rivet_saved_start(kinds: { any })
 		session.busy = false
 		busy -= 1
 	end
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+		while session.busy do
+			task.wait()
+		end
+		return session.ok and session.live
+	end
 	local function load(saved, player)
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
@@ -488,8 +503,19 @@ local function rivet_saved_start(kinds: { any })
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
-		local session = { lock = lock, record = record, live = ok, busy = false, again = false, final = false }
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
 		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
 			if type(raw) == "table" then
 				for _, field in saved.fields do
 					local v = raw[field[1]]
@@ -534,6 +560,48 @@ local function rivet_saved_start(kinds: { any })
 		end
 	end
 	Players.PlayerAdded:Connect(join)
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+			local session = if player ~= nil then saved.sessions[player] else nil
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+			local id = tostring(info.PurchaseId)
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			return NOT_YET
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
@@ -544,6 +612,16 @@ local function rivet_saved_start(kinds: { any })
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)

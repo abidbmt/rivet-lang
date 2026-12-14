@@ -20,7 +20,7 @@ entity-errors.rivet:16:11: error: `Mote` is an entity struct: `for x in Mote` go
 entity-errors.rivet:17:5: error: `Mote` has no field `size`
   17 | one.size = 3
      |     ^^^^
-entity-errors.rivet:19:5: error: a loop over `Mote`s can't wait: they move about while it waits
+entity-errors.rivet:19:5: error: a loop over `Mote`s can't wait: other code may remove them meanwhile
   19 |     await task.wait(1)
      |     ^^^^^^^^^^^^^^^^^^
     help: keep what to wait for in a list, and wait after the loop, or in a `spawn`
