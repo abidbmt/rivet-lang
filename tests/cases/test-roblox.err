@@ -1,16 +1,12 @@
-test-roblox.rivet:16:1: error: this test reaches a new `Part` at test-roblox.rivet:1, by way of `paint` and `sign`: tests run off Roblox, without its services, Instances or waits
-  16 | test("paints the sign") {
+test-roblox.rivet:13:1: error: this test reaches a new `Part` at test-roblox.rivet:1, by way of `paint` and `sign`: tests run off Roblox, without its services or Instances
+  13 | test("paints the sign") {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: test the logic in a function that takes and gives plain values
-test-roblox.rivet:19:1: error: this test reaches the property `Name` at test-roblox.rivet:7, by way of `hello`: tests run off Roblox, without its services, Instances or waits
-  19 | test("says hello") {
+test-roblox.rivet:16:1: error: this test reaches the property `Name` at test-roblox.rivet:7, by way of `hello`: tests run off Roblox, without its services or Instances
+  16 | test("says hello") {
      | ^^^^^^^^^^^^^^^^^^^^
     help: test the logic in a function that takes and gives plain values
-test-roblox.rivet:22:1: error: this test reaches `task.wait` at test-roblox.rivet:11, by way of `later`: tests run off Roblox, without its services, Instances or waits
-  22 | test("waits") {
-     | ^^^^^^^^^^^^^^^
-    help: test the logic in a function that takes and gives plain values
-test-roblox.rivet:40:1: error: this test reaches the tag struct `Door` at test-roblox.rivet:35, by way of `first_door`: tests run off Roblox, without its services, Instances or waits
-  40 | test("a door's toll") {
+test-roblox.rivet:34:1: error: this test reaches the tag struct `Door` at test-roblox.rivet:29, by way of `first_door`: tests run off Roblox, without its services or Instances
+  34 | test("a door's toll") {
      | ^^^^^^^^^^^^^^^^^^^^^^^
     help: test the logic in a function that takes and gives plain values

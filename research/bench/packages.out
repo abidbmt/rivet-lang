@@ -1,0 +1,17 @@
+2026-12-14, 4 cores; each install from an empty cache
+== flipbook-labs_flipbook at 66e7973f: 17 dependencies in wally.toml
+packages | flipbook-labs_flipbook | wally | exit 0 | 9.6 s | 124 package folders | [INFO ] Downloaded 124 packages! 
+packages | flipbook-labs_flipbook | embr | exit 1 | 1.6 s | 0 package folders | ✗ Dependency conflict in the roblox tree: elttob/fusion is required as '0.2.0' by ember.toml (as 'Fusion') and as '>=0.3.0, <0.4.0' by flipbook-labs/storyteller@1.16.0 (as 'Fusion3') 
+packages | flipbook-labs_flipbook | pesde | exit 1 | 0.2 s | 0 package folders | error while checking for updates: failed to resolve version 	- failed to resolve github engine 
+== imavafe_avalog at 3079e21: 17 dependencies in wally.toml
+packages | imavafe_avalog | wally | exit 0 | 7.9 s | 21 package folders | [INFO ] Downloaded 21 packages! 
+packages | imavafe_avalog | embr | exit 1 | 1.6 s | 0 package folders | ✗ Dependency conflict in the roblox tree: data-oriented-house/squash is required as '^2.5.0' by ember.toml (as 'Squash') and as '>=4.1.0, <5.0.0' by maximumadhd/model-squash@1.3.1 (as 'Squash') 
+packages | imavafe_avalog | pesde | exit 1 | 0.2 s | 0 package folders | error while checking for updates: failed to resolve version 	- failed to resolve github engine 
+== EgoMoose_photobooth-plugin at 2bd71ab: 16 dependencies in wally.toml
+packages | EgoMoose_photobooth-plugin | wally | exit 1 | 7.0 s | 0 package folders | All possible candidates for package sleitnick/trove@=1.5.1 (Shared) conflicted with other packages that were already installed. These packages were previously selected: PackageId { name: PackageName { scope: "sleitnick", name: "trove" }, version: Version { maj
+packages | EgoMoose_photobooth-plugin | embr | exit 1 | 1.6 s | 0 package folders | ✗ Dependency conflict in the roblox tree: sleitnick/trove is required as '1.5.1' by ember.toml (as 'Trove') and as '=1.5.1' by egomoose/parallel@0.3.1 (as 'Trove') 
+packages | EgoMoose_photobooth-plugin | pesde | exit 1 | 0.2 s | 0 package folders | error while checking for updates: failed to resolve version 	- failed to resolve github engine 
+== nightcycle_synthetic at 1a0c0d5: 13 dependencies in wally.toml
+packages | nightcycle_synthetic | wally | exit 0 | 8.0 s | 30 package folders | [INFO ] Downloaded 30 packages! 
+packages | nightcycle_synthetic | embr | exit 4 | 2.1 s | 0 package folders | ✗ request failed: https://api.wally.run/v1/package-contents/boatbomber/hashlib/1.0.0: Connection Failed: tls connection init failed: invalid peer certificate: UnknownIssuer 
+packages | nightcycle_synthetic | pesde | exit 1 | 0.2 s | 0 package folders | error while checking for updates: failed to resolve version 	- failed to resolve github engine 

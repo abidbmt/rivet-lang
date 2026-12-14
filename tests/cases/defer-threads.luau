@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from defer-threads.rivet at -O1. Edit the Rivet file, not this one.
 local function rivet_past_end(list: { any }, i: number, ...): never
@@ -26,7 +28,7 @@ local function rivet_done(f: () -> ())
 end
 local rivet_thread, rivet_heard, rivet_unwind
 do
-	local map, files, shift = "1 0 219 1 220 3 221 4 222 3 223 7 224 8 227 9 228 10 229 11 231 13 232 14 235 17 236 18 239 19 240 20 241 21 243 23 246 25 247 26 248 27 250 29 251 30 254 32 255 33 256 34 258 36 259 37 260 38 261 39 262 40 265 42 267 45 268 47 269 48 272 49 273 50 274 51 276 53 277 54 279 56 280 57 283 60 284 61 285 62 287 64 288 65 290 67 291 68 294 71 295 72 298 73 299 74 300 75 302 77 303 78 305 80 308 82 309 83 311 86 312 87 313 88 317 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 29
+	local map, files, shift = "1 0 221 1 222 3 223 4 224 3 225 7 226 8 229 9 230 10 231 11 233 13 234 14 237 17 238 18 241 19 242 20 243 21 245 23 248 25 249 26 250 27 252 29 253 30 256 32 257 33 258 34 260 36 261 37 262 38 263 39 264 40 267 42 269 45 270 47 271 48 274 49 275 50 276 51 278 53 279 54 281 56 282 57 285 60 286 61 287 62 289 64 290 65 292 67 293 68 296 71 297 72 300 73 301 74 302 75 304 77 305 78 307 80 310 82 311 83 313 86 314 87 315 88 319 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 31
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

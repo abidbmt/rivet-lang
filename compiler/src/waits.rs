@@ -25,8 +25,19 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         defer: false,
     };
     c.block(&p.body, false);
-    for f in &p.fns {
+    for (i, f) in p.fns.iter().enumerate() {
         c.block(&f.body, false);
+        // A product's save is written as soon as its lines end, so it is
+        // given exactly once: nothing may happen in between.
+        if f.product.is_some() && waits[i] {
+            c.diags.push(
+                Diagnostic::new(
+                    f.span,
+                    format!("the product `{}` waits, and a product can't", f.name),
+                )
+                .help("its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`"),
+            );
+        }
     }
     c.diags
 }

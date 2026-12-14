@@ -1,9 +1,11 @@
+--!nocheck
+--!nolint
 --!optimize 2
 -- Written by Rivet from lifetimes.rivet at -O1. Edit the Rivet file, not this one.
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 156 2 157 3 158 4 159 5 162 9 163 10 166 11 167 12 168 13 170 15 171 16 173 18 174 19 175 20 176 21 179 24 180 25 181 26 183 29 184 30 185 31 188 34 189 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 158 2 159 3 160 4 161 5 164 9 165 10 168 11 169 12 170 13 172 15 173 16 175 18 176 19 177 20 178 21 181 24 182 25 183 26 185 29 186 30 187 31 190 34 191 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

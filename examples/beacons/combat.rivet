@@ -1,0 +1,158 @@
+use rules.{Side, Weapon, KILL_COINS, SHIELD_REACH, other, beacon_damage}
+use fighter.{Fighter, tell}
+use arena.{Beacon, Relay, sides, relays_up}
+
+-- A player's part in this match.
+pub struct Tally {
+    kills: int = 0
+    deaths: int = 0
+    hurt: int = 0      -- damage to enemies
+    broke: int = 0     -- damage to beacons, relays and turrets
+}
+
+pub let tallies: [Player: Tally] = [:]
+pub var red_kills = 0
+pub var blue_kills = 0
+pub var board_changed = false
+
+pub fn tally_of(player: Player) -> Tally {
+    if let t = tallies[player] {
+        return t
+    }
+    let t = Tally()
+    tallies[player] = t
+    t
+}
+
+-- A line of the kill feed: who took down whom, and with what.
+pub struct Fell {
+    by: string
+    who: string
+    with: string
+    side: Side
+}
+
+-- What each client shows of the feed: the last five lines, each for 8 seconds.
+pub struct Line {
+    fell: Fell
+    ends: number
+}
+
+pub client var feed: [Line] = []
+
+client remote fn fell(line: Fell) {
+    feed.push(Line(fell: line, ends: os.clock() + 8))
+    if feed.len() > 5 {
+        let last: [Line] = []
+        for i in (feed.len() - 4)..feed.len() {
+            last.push(feed[i])
+        }
+        feed = last
+    }
+    after(8.1) {
+        feed.retain(|l| l.ends > os.clock())
+    }
+}
+
+pub fn humanoid_of(player: Player) -> Humanoid? {
+    let character = player.Character ?? return nil
+    let humanoid = character.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return nil
+    if humanoid.Health <= 0 {
+        return nil
+    }
+    humanoid
+}
+
+pub fn root_of(player: Player) -> BasePart? {
+    let humanoid = humanoid_of(player) ?? return nil
+    humanoid.RootPart
+}
+
+-- When each player's shield goes down.
+pub let shields: [Player: number] = [:]
+
+on Players.PlayerRemoving |player| {
+    tallies.remove(player)
+    shields.remove(player)
+}
+
+-- Whether an enemy's shield stands between a shot of `side` and where it is.
+pub fn shielded(at: Vector3, side: Side) -> bool {
+    let now = os.clock()
+    for player in Players.GetPlayers() {
+        if sides[player] != other(side) or (shields[player] ?? 0) < now {
+            continue
+        }
+        let root = root_of(player) ?? continue
+        if (root.Position - at).Magnitude < SHIELD_REACH {
+            return true
+        }
+    }
+    false
+}
+
+-- An enemy takes a hit: a takedown gives the side a point and its taker coins.
+pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) {
+    let humanoid = humanoid_of(player) ?? return
+    let fell_now = humanoid.Health - damage <= 0
+    humanoid.TakeDamage(damage)
+    board_changed = true
+    if let taker = by {
+        tally_of(taker).hurt += damage
+    }
+    if not fell_now {
+        return
+    }
+    tally_of(player).deaths += 1
+    if let lost = Fighter.of(player) {
+        lost.deaths += 1
+    }
+    match side {
+        Red => red_kills += 1
+        Blue => blue_kills += 1
+    }
+    let taker = by ?? return
+    tally_of(taker).kills += 1
+    fell.all(Fell(by: taker.DisplayName, who: player.DisplayName, with: with, side: side))
+    let fighter = Fighter.of(taker) ?? return
+    fighter.kills += 1
+    fighter.coins += KILL_COINS
+    tell(taker, "You took down {player.DisplayName}: +{KILL_COINS} coins")
+}
+
+pub fn hit_beacon(beacon: Beacon, damage: int, by: Player?) {
+    if beacon.hp <= 0 {
+        return
+    }
+    let taken = math.min(beacon.hp, beacon_damage(damage, relays_up(beacon.side)))
+    beacon.hp -= taken
+    if let taker = by {
+        tally_of(taker).broke += taken
+    }
+    board_changed = true
+}
+
+pub fn hit_relay(relay: Relay, damage: int, by: Player?) {
+    if relay.hp <= 0 {
+        return
+    }
+    let taken = math.min(relay.hp, damage)
+    relay.hp -= taken
+    if let taker = by {
+        tally_of(taker).broke += taken
+    }
+    if relay.hp <= 0 {
+        relay.Transparency = 0.85
+        relay.CanCollide = false
+    }
+    board_changed = true
+}
+
+-- A new match: nobody has done anything yet.
+pub fn fresh_tallies() {
+    tallies.clear()
+    shields.clear()
+    red_kills = 0
+    blue_kills = 0
+    board_changed = true
+}

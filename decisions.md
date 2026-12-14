@@ -992,6 +992,93 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
 
+2026-12-14  Step 7 grows Beacons in place, in examples/beacons
+  before:  examples/beacons: game 8, about 1,000 lines in eight files: one blaster, a dash, one beacon a side
+  after:   examples/beacons: the whole game, about 2,450 lines in eleven files: four weapons, four abilities, relays, turrets, a lobby with picks and ready, a board, results, a shop and a Robux coin pack
+  why:     the plan says "game 8, Beacons, grown into" the team game, and step 13 rewrites every game on Rivet's framework: one game grown is one game to rewrite, where a copy beside it would be two. Game 8's forms are all still used here, and its tests and real-Roblox checks grew with it.
+  undo:    easy: game 8 is in git history (PR 22)
+
+2026-12-14  `@product(id)`: a developer product is a server remote, given exactly once in the player's save
+  before:  MarketplaceService.ProcessReceipt = function(info)
+               local player = Players:GetPlayerByUserId(info.PlayerId)
+               if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               local profile = waitForProfile(player)                      -- by hand, or ProfileStore
+               if profile.Data.receipts[info.PurchaseId] then ... end      -- by hand
+               profile.Data.coins += 250
+               profile.Data.receipts[info.PurchaseId] = true
+               if not saveNow(profile) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+               return Enum.ProductPurchaseDecision.PurchaseGranted
+           end
+           MarketplaceService:PromptProductPurchase(Players.LocalPlayer, 3485522871)
+  after:   @product(3485522871)
+           pub server remote fn coin_pack(player: Player, fighter: Fighter) {
+               fighter.coins += PACK_COINS
+           }
+           coin_pack()        -- on a client: Roblox's purchase prompt
+  why:     plan step 7's "a test purchase gives its item exactly once", and pain 21's "a mistake loses progress". Roblox's own guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing, read 2026-12-14) lists the steps: wait for the player's data, check the purchase id, grant, record the id, save, and say PurchaseGranted only after the save. Every one is something a game can forget. Rivet already holds a session-locked save for each player, so the runtime does all of them: the last 100 purchase ids live in the save beside the fields (`rivet_receipts`), a purchase found there is not given again, and the save is written at once, with `PurchaseGranted` only once it went through. A purchase made outside the game (possible since 22 September 2026) waits up to 60 s for the player's save to load. The form is a `server remote fn` because the client calls it and the server runs it, as any remote, with Robux paid between; its second value is the saved struct that records it, so the checker knows which save to write. Its lines can't wait, so nothing happens between the grant and the save. `@limit` is an error on it. Not built: game passes (no game has needed one), and creating the product from the id-less form: the Open Cloud key has no developer-product scope, so the id is written by hand. A refund reaches only an Open Cloud webhook, never the game.
+  undo:    medium: check.rs product, product_signature; runtime.rs SAVED ProcessReceipt; luau.rs products
+
+2026-12-14  A map has `clear()`
+  before:  for player in Players.GetPlayers() {
+               picks.remove(player)
+           }
+  after:   picks.clear()
+  why:     the whole game starts each match afresh: sides, picks, ready, tallies, shields, cooldowns. A list had `clear()`; a map didn't. Luau's `table.clear`.
+  undo:    easy: check.rs map methods
+
+2026-12-14  Every shot is the server's; each client draws its own copy from two lists a frame
+  before:  -- game 8: each orb a server Part, moved every frame, its CFrame sent to every client by Roblox
+  after:   shots_flew.all(flew)      -- once a frame: the shots that left, id, weapon, side, where and how fast
+           shots_landed.all(landed)  -- and those that landed
+  why:     plan step 7's "many projectiles". A server Part per shot costs a replicated property change per shot per frame. A list of structs on the server, which Rivet keeps one list per field, decides every hit; clients move their own Parts with the same `fly` and `fall` the server uses (rules.rivet), so they agree without sending positions. On real Roblox, twenty players firing every weapon sent 509 shots in ten seconds, up to 64 in flight, with the server at 60 frames a second and no handler past 4 ms. This is game code, not a language form: no new form was needed.
+  undo:    easy: shots.rivet
+
+2026-12-14  A function that makes Instances from a list it is given doesn't follow that list
+  before:  client fn side_list(list: [Row], side: Side) -> Frame { Frame { for row in rows_of(list, side) { ... } } }
+           side_list(results.rows, .Red)     -- the rows stayed as they were when the screen was made
+  after:   client fn result_list(side: Side) -> Frame { Frame { for row in rows_of(results.rows, side) { ... } } }
+  why:     found by the whole game's check: a `for` in a function's block follows what it reads, and a parameter is read once, when the function is called. Following a value passed in would mean following every caller's value, which the screen check doesn't do yet. Written down here so a later game decides it with code; the game reads the `client var` inside the function.
+  undo:    nothing to undo: no form changed
+
+2026-12-14  Every module starts with --!nocheck and --!nolint
+  before:  --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  after:   --!nocheck
+           --!nolint
+           --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  why:     Studio checks every script with no `--!` line in nonstrict mode with the new solver (live for everyone since 2025-11-20, platform/sweep/luau-language.md), and lints it. On Rivet's output `luau-analyze` 0.750 gave one false type error (tests/cases/results.luau, `string.len(text)` after `if text == "" then return ... end`) and 73 lint warnings, all about Luau the owner never wrote. Rivet's checker has already checked the program; Studio's red lines on its output only mislead. Writing Luau types that pass instead would also feed native code, but is a larger job for later, with a speed number. `--!optimize 2` still applies when third. `tests/cases.rs` runs `luau-analyze` over every Luau written, at every level, and it must print nothing.
+  undo:    easy: luau.rs, two lines
+
+2026-12-14  A test can wait: it runs on a clock of its own, which its waits move
+  before:  test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30)
+           }
+           -- error: this test reaches `task.wait` ...: tests run off Roblox, without its services, Instances or waits
+  after:   test("a round ends when its time runs out") {
+               start_round(60)
+               await task.wait(30.5)
+               expect(seconds_left == 30)
+               await task.wait(30)
+               expect(phase == .Over)
+           }
+           ok    a round ends when its time runs out        -- 60 s of game time, 53 ms for all 7 tests of the case
+  why:     pains 28 and 31. Round timers, cooldowns and `after` are game logic, and were the part tests couldn't reach. The tests' module gets a scheduler (runtime.rs TESTS, about 80 lines of Luau): frames of 1/60 s, `task.wait`/`delay`/`spawn`/`defer`/`cancel` on it, `os.clock` and `os.time` reading it; a wait jumps the clock to the next thread due, so a test waits no real time and runs the same every time. Lute 1.0 also has `task`, but its `task.wait` is a libuv timer on the wall clock (lute/task/src/task.cpp at 6de7175, 2026-12-13), so a test of a 60-second round would take 60 seconds, and it would be a second runtime to install beside Luau. A wait resumes on the first frame at or past its time and never on the frame it began, as Roblox's does; threads due on one frame run in the order they began to wait. A stop in any thread fails the test, naming the thread as stops on Roblox do; a wait nothing can end, or past a day of game time, fails it too. `on` handlers stay out: their events are Roblox's.
+  undo:    easy: runtime.rs TESTS, TEST_RUNNER; tests.rs OFF_ROBLOX, Walk
+
+2026-12-14  `rivet test --coverage` lists the Rivet lines no test ran
+  before:  $ rivet test examples/beacons
+           17 tests: 17 passed, 0 failed
+  after:   $ rivet test examples/beacons --coverage
+           17 tests: 17 passed, 0 failed
+           coverage: 105 of 166 lines ran
+             rules.rivet:57-59  match side {
+             shots.rivet:60     if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+             shots.rivet:195    shots.len()
+  why:     pain 28: a passing run says nothing about what it left untested. Luau's own `luau --coverage` (since 0.507) counts each Luau line; the line map turns them into Rivet lines, and a Rivet line ran when any Luau written for it did. The count is over every function a test could call, not only those tests do call, so a function nobody tests shows as not run rather than vanishing: with coverage on, the tests' module also holds each function that needs nothing from Roblox and takes no Instance. The tests' own lines are left out. Lines in a row are one entry, shown with the first one's text. The count is at the level given: at -O0 the lines the optimizer folds away, such as a constant `let`, count too (beacons: 110 of 171 at -O0, 105 of 166 at -O1), and the lines listed as not run are the same at both for all four games with tests.
+  undo:    easy: tests.rs run_counting, testable, coverage_report
+
 2026-12-14  `defer { }` runs its block when the block it is in ends, however it ends
   before:  spawn until arena {
                let bubble = ForceField(Parent: character)
