@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread
 do
-	local map, files, shift = "1 0 783 16 784 87 785 88 786 90 787 91 790 90 793 94 794 95 795 94 796 99 797 100 800 101 806 100 807 101 808 105 810 106 814 107 818 108 822 109 831 110 838 111 844 110 845 113 846 114 848 115 850 117 856 118 860 119 863 120 868 122 870 123 879 117 881 108 885 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 781 11 787 16 788 87 789 88 790 90 791 91 794 90 797 94 798 95 799 94 800 99 801 100 804 101 810 100 811 101 812 105 814 106 818 107 822 108 826 109 835 110 842 111 848 110 849 113 850 114 852 115 854 117 860 118 864 119 867 120 872 122 874 123 883 117 885 108 889 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -201,11 +201,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -247,8 +251,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -335,8 +339,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 		table.clear(rows)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end

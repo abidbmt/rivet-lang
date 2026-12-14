@@ -1108,6 +1108,56 @@ local function rivet_dirty(saved: any, record: any?)
 	end
 end"#;
 
+/// `synced var`: each change on the server marks its name, and once the code
+/// running now is done, each marked one goes to every client if it differs
+/// from what was sent last. A player who joins gets what was sent last; a
+/// change still to go reaches them with everyone else.
+pub const SYNC: &str = r#"local rivet_syncs = {}
+local rivet_sync_due = {}
+local rivet_sync_going = false
+local function rivet_sync_copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = rivet_sync_copy(x)
+	end
+	return out
+end
+local function rivet_sync_send()
+	rivet_sync_going = false
+	for s in rivet_sync_due do
+		local v = s.get()
+		if not rivet_same(v, s.sent) then
+			s.sent = rivet_sync_copy(v)
+			s.all(v)
+		end
+	end
+	table.clear(rivet_sync_due)
+end
+local function rivet_synced(i: number)
+	local s = rivet_syncs[i]
+	if s == nil then
+		return
+	end
+	rivet_sync_due[s] = true
+	if not rivet_sync_going then
+		rivet_sync_going = true
+		task.defer(rivet_sync_send)
+	end
+end
+local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
+	local first = rivet_sync_copy(s.sent)
+	game:GetService("Players").PlayerAdded:Connect(function(player)
+		if not rivet_same(s.sent, first) then
+			one(player, s.sent)
+		end
+	end)
+	return s
+end"#;
+
 /// `saved struct`: each one loads for a player when they join, and saves when
 /// they leave, every minute and when the server closes. A save that did not
 /// load is never written back, so an outage cannot wipe progress. One a
@@ -1470,9 +1520,12 @@ end"#;
 /// it; a change runs `rivet_show` with the sets of what it changes. One that
 /// joins while a set runs waits for the next change; one that leaves is
 /// skipped at once, and the set is compacted when half of it has left. A
-/// property's function leaves when its Instance is destroyed; a remade
+/// property's function leaves when its Instance is destroyed, or when the
+/// block that made it is made again or goes; a remade
 /// block's, when its owner is, or when a block around it is made again, and
-/// then what it made goes too.
+/// then what it made goes too. A block joins before what it makes, so a
+/// change remakes it first: a row it takes away never runs on a list that
+/// no longer holds its item.
 pub const FOLLOW: &str = r##"local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
 local function rivet_set(): RivetSet
@@ -1536,11 +1589,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -1582,8 +1639,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -1761,8 +1818,8 @@ end
 		table.clear(rows)
 @fields 		table.clear(by_item)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 @fields-begin
 	if fields ~= nil then
 		rivet_patches[run] = patch

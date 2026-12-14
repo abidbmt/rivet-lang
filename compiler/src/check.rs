@@ -19,7 +19,7 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -54,6 +54,7 @@ pub fn check_names(
             once: true,
             defer: false,
             scopes_at: 1,
+            id: None,
         }],
         owner: None,
         roblox_kids: HashMap::new(),
@@ -75,11 +76,19 @@ pub fn check_names(
             at,
             ..Names::default()
         },
+        made_by: HashMap::new(),
+        nil_told: HashSet::new(),
+        may_be_nil: None,
+        use_near: HashSet::new(),
+        below_reads: Vec::new(),
+        promised: HashSet::new(),
+        naming: None,
     };
     c.declared_names();
     c.declare_top();
     let body = c.block_stmts(&tree.top, Want::Nothing, Span::default());
     c.p.body = body;
+    c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
     }
@@ -133,7 +142,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
             words.as_slice(),
             ["saved"] | ["tag"] | ["entity"] | ["client", "entity"]
         ),
-        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"],
+        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
     }
 }
@@ -232,6 +241,8 @@ struct FnCtx {
     /// How many scopes are open in its own block, so a line can tell it is
     /// in that block itself, not a block inside it.
     scopes_at: usize,
+    /// The function itself, when this is a declared function's body.
+    id: Option<FnId>,
 }
 
 /// Names that are not values but hold values: `math`, `Vector3`, `Enum`,
@@ -293,6 +304,103 @@ struct Checker<'a> {
     names: Names,
     /// The Luau packages each module brings in with `use astar`.
     pkg_uses: Vec<HashSet<String>>,
+    /// Each `let` with no type written, by the value that made it and how
+    /// the code there leaves: where a nil it may hold is best handled.
+    made_by: HashMap<LocalId, (ExprId, Leave)>,
+    /// Names already said to be nil, so one slip is told once, where the
+    /// name is first read.
+    nil_told: HashSet<LocalId>,
+    /// The expression whose value may be optional where it stands: a
+    /// `let`'s whole value with no type written, or a line's own call. A
+    /// read there goes through a nil with `?.`.
+    may_be_nil: Option<Span>,
+    /// Names a mistaken `use` would have brought in, by module: what
+    /// `did you mean` offered there, so the file's reads of it say nothing
+    /// more.
+    use_near: HashSet<(usize, String)>,
+    /// Reads of a top-level name made further down, in a function: the
+    /// message, its name, and the function, so a read on the wrong side
+    /// says that instead.
+    below_reads: Vec<(usize, String, Option<FnId>)>,
+    /// A product's saved struct, by module and function, when the function
+    /// doesn't take it: its reads in the body say nothing more.
+    promised: HashSet<(usize, String, String)>,
+    /// The value a `let` or `var` with no type written starts with, and
+    /// its words: `var sales`, for a message about an empty list there.
+    naming: Option<(Span, String)>,
+}
+
+/// How the code at a line leaves when a value there is nil.
+#[derive(Clone, Copy)]
+enum Leave {
+    /// In a test: `!` stops it with a message.
+    Stop,
+    /// `?? continue`, `?? return`, `?? return nil`.
+    Or(&'static str),
+    /// Where nothing leaves, or there is no value to give back: `if let`.
+    IfLet,
+}
+
+/// A name read on the side it doesn't live on.
+fn wrong_side(name: &str, lives: Side, here: Side, at: Span) -> Diagnostic {
+    let help = if lives == Side::Server {
+        "give the client its own with `client let`, or send it in a client remote"
+    } else {
+        "the server changes what a client has through a `client remote fn`, which runs there"
+    };
+    Diagnostic::new(
+        at,
+        format!(
+            "`{name}` lives on {}, and this runs on {}",
+            lives.name(),
+            here.name()
+        ),
+    )
+    .help(help)
+}
+
+/// Which sides reach each function, `[server, client]`: a `server` or
+/// `client` function its own, a plain one each side that calls it.
+fn reached_sides(p: &Program) -> Vec<[bool; 2]> {
+    let mut seen = vec![[false; 2]; p.fns.len()];
+    let mut work: Vec<(usize, &Block)> = Vec::new();
+    let mut exprs: Vec<(usize, TExprId)> = Vec::new();
+    for s in &p.body.stmts {
+        match s {
+            TStmt::Client { body, .. } => work.push((1, body)),
+            TStmt::Fn { f, .. } => {
+                let func = &p.fns[*f as usize];
+                let side = match func.side {
+                    Side::Server => 0,
+                    Side::Client => 1,
+                    Side::Both => continue,
+                };
+                seen[*f as usize][side] = true;
+                work.push((side, &func.body));
+            }
+            TStmt::Let { local, .. } if p.locals[*local as usize].side == Side::Client => {
+                p.each_expr_in_stmt(s, &mut |e| exprs.push((1, e)));
+            }
+            _ => p.each_expr_in_stmt(s, &mut |e| exprs.push((0, e))),
+        }
+    }
+    loop {
+        for (side, b) in work.drain(..) {
+            p.each_expr_in_block(b, &mut |e| exprs.push((side, e)));
+        }
+        if exprs.is_empty() {
+            return seen;
+        }
+        for (side, e) in exprs.drain(..) {
+            if let TExprKind::Fn(f) = p.expr(e).kind
+                && p.fns[f as usize].side == Side::Both
+                && !seen[f as usize][side]
+            {
+                seen[f as usize][side] = true;
+                work.push((side, &p.fns[f as usize].body));
+            }
+        }
+    }
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -659,6 +767,7 @@ impl<'a> Checker<'a> {
                         let mut d = Diagnostic::new(n.span, format!("{file} has no `{}`", n.text));
                         if let Some(near) = near {
                             d = d.help(format!("did you mean `{near}`?"));
+                            self.use_near.insert((self.cur, near));
                         }
                         self.diags.push(d);
                         continue;
@@ -747,12 +856,171 @@ impl<'a> Checker<'a> {
         self.p.types.name(ty)
     }
 
+    /// Rivet text for an expression, for a message.
+    fn text_of(&self, e: ExprId) -> String {
+        crate::syntax::print::print_expr(self.tree, e)
+    }
+
+    /// Whether `!` or `?.` can follow the expression's text as it is.
+    fn postfix(&self, e: ExprId) -> bool {
+        matches!(
+            self.tree.expr(e).kind,
+            ExprKind::Name(_)
+                | ExprKind::SelfValue
+                | ExprKind::Call(..)
+                | ExprKind::Index(..)
+                | ExprKind::Field(..)
+                | ExprKind::OptField(..)
+                | ExprKind::Unwrap(_)
+        )
+    }
+
+    /// How the code here leaves when a value is nil: `?? continue` in a
+    /// loop, `?? return` with what the function gives back, `!` in a test,
+    /// where a nil is a failure.
+    fn leave_here(&self) -> Leave {
+        let ctx = self.fns.last().unwrap();
+        if self.in_test {
+            return Leave::Stop;
+        }
+        if ctx.defer {
+            return Leave::IfLet;
+        }
+        if ctx.loops > 0 {
+            return Leave::Or("continue");
+        }
+        let Some(ret) = ctx.ret else {
+            return Leave::IfLet;
+        };
+        match self.p.types.get(ret) {
+            Ty::Unit => Leave::Or("return"),
+            Ty::Optional(_) => Leave::Or("return nil"),
+            Ty::Bool => Leave::Or("return false"),
+            Ty::Int | Ty::Number => Leave::Or("return 0"),
+            Ty::String => Leave::Or("return \"\""),
+            _ => Leave::IfLet,
+        }
+    }
+
+    /// `let root = root_of(player) ?? return`, or what fits `leave`.
+    fn handled(name: &str, value: &str, postfix: bool, leave: Leave) -> String {
+        match leave {
+            Leave::Stop if postfix => format!("let {name} = {value}!"),
+            Leave::Stop => format!("let {name} = ({value})!"),
+            Leave::Or(how) => format!("let {name} = {value} ?? {how}"),
+            Leave::IfLet => format!("if let {name} = {value} {{ ... }}"),
+        }
+    }
+
+    /// A name for what an expression gives: `Lid` for `chest.Lid`.
+    fn name_for(&self, e: ExprId) -> String {
+        let word = match &self.tree.expr(e).kind {
+            ExprKind::Field(_, f) | ExprKind::OptField(_, f) => f.text.clone(),
+            // `Keeper.of(ana)` gives a keeper.
+            ExprKind::Call(callee, _) => match &self.tree.expr(*callee).kind {
+                ExprKind::Field(of, f) if f.text == "of" => {
+                    return self.name_for(*of);
+                }
+                _ => String::new(),
+            },
+            ExprKind::Name(n) => n.clone(),
+            ExprKind::AsOpt(_, t) | ExprKind::As(_, t) => match &self.tree.ty(*t).kind {
+                TypeKind::Path(path, _) => path.last().map_or(String::new(), |n| n.text.clone()),
+                _ => String::new(),
+            },
+            _ => String::new(),
+        };
+        let mut out = String::new();
+        for (i, ch) in word.chars().enumerate() {
+            if ch.is_uppercase() && i > 0 {
+                out.push('_');
+            }
+            out.extend(ch.to_lowercase());
+        }
+        if out.is_empty() || crate::syntax::lexer::keywords().any(|k| k == out) {
+            "value".to_string()
+        } else {
+            out
+        }
+    }
+
+    /// What a value that may be nil is called in a message, `root` or
+    /// `player.Character`, and how to handle its nil: where the `let` that
+    /// made it is, or before this line. `member` is the field or method read
+    /// through it here; `through` says `?.` fits, since what it gives may be
+    /// nil too. `None` once the name was told: the fix is in one place, so
+    /// one message says it.
+    fn nil_note(
+        &mut self,
+        o: TExprId,
+        tree_o: Option<ExprId>,
+        member: Option<&str>,
+        through: bool,
+    ) -> Option<(String, String)> {
+        let leave = self.leave_here();
+        if let TExprKind::Local(l) = self.p.expr(o).kind {
+            if !self.nil_told.insert(l) {
+                return None;
+            }
+            let local = &self.p.locals[l as usize];
+            let name = local.name.clone();
+            let subject = format!("`{name}`");
+            if let Some(&(value, made)) = self.made_by.get(&l).filter(|_| !local.mutable) {
+                let fix = Self::handled(&name, &self.text_of(value), self.postfix(value), made);
+                return Some((
+                    subject,
+                    format!("handle the nil where `{name}` is made: `{fix}`"),
+                ));
+            }
+            let leave = if local.mutable { Leave::IfLet } else { leave };
+            let fix = Self::handled(&name, &name, true, leave);
+            return Some((subject, format!("handle the nil first: `{fix}`")));
+        }
+        let Some(t) = tree_o else {
+            let how = match leave {
+                Leave::Stop => "`!` stops the test there".to_string(),
+                Leave::Or(how) => format!("`?? {how}` leaves"),
+                Leave::IfLet => "`if let` runs only when it isn't".to_string(),
+            };
+            return Some((
+                "this".into(),
+                format!("it may be nil: {how}, and `?? value` gives one"),
+            ));
+        };
+        let text = self.text_of(t);
+        let subject = if text.chars().count() <= 40 {
+            format!("`{text}`")
+        } else {
+            "this".to_string()
+        };
+        if let Some(member) = member
+            && self.postfix(t)
+        {
+            if matches!(leave, Leave::Stop) {
+                let help = format!("a test stops on a nil with `!`: `{text}!.{member}`");
+                return Some((subject, help));
+            }
+            if through {
+                let help = format!("read through the nil with `?.`: `{text}?.{member}`");
+                return Some((subject, help));
+            }
+        }
+        let fix = Self::handled(&self.name_for(t), &text, self.postfix(t), leave);
+        Some((subject, format!("handle the nil first: `{fix}`")))
+    }
+
     fn err_expr(&mut self, span: Span) -> TExprId {
         self.p.add(TExprKind::Error, ERROR, span)
     }
 
     /// Checks that `e` fits `want`, with a message naming both if not.
     fn expect(&mut self, e: TExprId, want: TypeId) {
+        self.expect_from(e, want, None)
+    }
+
+    /// `expect`, knowing the code `e` was checked from, so a help can
+    /// show it changed.
+    fn expect_from(&mut self, e: TExprId, want: TypeId, from: Option<ExprId>) {
         let ty = self.p.expr(e).ty;
         if !self.p.types.fits(ty, want) {
             let span = self.p.expr(e).span;
@@ -766,7 +1034,14 @@ impl<'a> Checker<'a> {
             );
             let inner = self.p.types.strip_optional(ty);
             if self.p.types.fits(inner, want) {
-                d = d.help("it may be nil: handle that with `??`");
+                match self.nil_note(e, from, None, false) {
+                    Some((_, help)) => d = d.help(help),
+                    None => return,
+                }
+            } else if let Some(help) =
+                from.and_then(|f| self.fit_help(e, f, want).or_else(|| self.unquoted(f, want)))
+            {
+                d = d.help(help);
             } else if let (Ty::Class(have), Ty::Class(need)) =
                 (self.p.types.get(inner), self.p.types.get(want))
                 && api().is_a(*need as usize, *have as usize)
@@ -783,8 +1058,116 @@ impl<'a> Checker<'a> {
 
     fn expr_to(&mut self, id: ExprId, want: TypeId) -> TExprId {
         let e = self.expr(id, Some(want));
-        self.expect(e, want);
+        self.expect_from(e, want, Some(id));
         e
+    }
+
+    /// How to turn a value into the type wanted, where one change does it:
+    /// `//` for a division of ints, `.Position` for a CFrame's place, a
+    /// case for a string that names one.
+    fn fit_help(&self, e: TExprId, from: ExprId, want: TypeId) -> Option<String> {
+        let ty = self.p.expr(e).ty;
+        let text = self.text_of(from);
+        match (self.p.types.get(ty), self.p.types.get(want)) {
+            (Ty::Number, Ty::Int) => Some(match &self.tree.expr(from).kind {
+                ExprKind::Number(n, _) if n.is_finite() => {
+                    let (low, high) = (n.floor(), n.ceil());
+                    format!(
+                        "an int has no fraction: `{}` or `{}`",
+                        crate::syntax::print::number(low, true),
+                        crate::syntax::print::number(high, true)
+                    )
+                }
+                ExprKind::Binary(tree::BinOp::Div, a, b) => format!(
+                    "`/` always gives a number; `//` divides ints into an int: `{} // {}`",
+                    self.text_of(*a),
+                    self.text_of(*b)
+                ),
+                _ => format!(
+                    "a number may have a fraction: make it whole with `math.round({text})`, `math.floor` or `math.ceil`"
+                ),
+            }),
+            (Ty::Data(have), Ty::Data(need))
+                if api().datatypes[*have as usize].name == "CFrame"
+                    && api().datatypes[*need as usize].name == "Vector3"
+                    && self.postfix(from) =>
+            {
+                Some(format!(
+                    "a CFrame's place is its `Position`: `{text}.Position`"
+                ))
+            }
+            (Ty::String, _) => {
+                let ExprKind::String(s) = &self.tree.expr(from).kind else {
+                    return None;
+                };
+                let cases = self.case_names(want)?;
+                let near = Self::nearest(s, cases.iter().map(String::as_str))
+                    .or_else(|| cases.first().cloned())?;
+                Some(format!(
+                    "a case of {} is written with a dot: `.{near}`",
+                    self.name_of(want)
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// What an empty list, map or set needs: its type, written after the
+    /// name of the `let` it starts, if it starts one.
+    fn empty_needs(&self, span: Span, ty: &str, empty: &str) -> String {
+        let what = match empty {
+            "[]" => "list",
+            "[:]" => "map",
+            _ => "set",
+        };
+        let named = match &self.naming {
+            Some((at, words)) if *at == span => words.clone(),
+            _ => match what {
+                "list" => "let names".to_string(),
+                "map" => "let scores".to_string(),
+                _ => "let seen".to_string(),
+            },
+        };
+        format!("an empty {what} needs its type: `{named}: {ty} = {empty}`")
+    }
+
+    /// A number or bool written as a string where one is wanted: `"47"`.
+    fn unquoted(&self, e: ExprId, want: TypeId) -> Option<String> {
+        let ExprKind::String(s) = &self.tree.expr(e).kind else {
+            return None;
+        };
+        let fits = match self.p.types.get(want) {
+            Ty::Int => s.parse::<i64>().is_ok(),
+            Ty::Number => s.parse::<f64>().is_ok_and(f64::is_finite),
+            Ty::Bool => s == "true" || s == "false",
+            _ => false,
+        };
+        fits.then(|| {
+            let what = self.name_of(want);
+            let a = if what == "int" { "an" } else { "a" };
+            format!("{a} {what} is written without quotes: `{s}`")
+        })
+    }
+
+    /// The case names of an enum, Rivet's or Roblox's, with no values.
+    fn case_names(&self, ty: TypeId) -> Option<Vec<String>> {
+        match self.p.types.get(ty) {
+            Ty::OwnEnum(e, _) => Some(
+                self.p.enums[*e as usize]
+                    .cases
+                    .iter()
+                    .map(|c| c.name.clone())
+                    .collect(),
+            ),
+            Ty::Enum(e) => Some(
+                api().enums[*e as usize]
+                    .items
+                    .iter()
+                    .map(|(n, _)| n.clone())
+                    .collect(),
+            ),
+            _ => None,
+        }
     }
 
     // ---- Names ----
@@ -839,13 +1222,18 @@ impl<'a> Checker<'a> {
     }
 
     /// The known name closest in spelling to a mistyped one, if any is close.
+    /// Case counts only between names equally close: `helpr` is `helper`
+    /// before `Helper`.
     fn nearest<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Option<String> {
         let limit = (wrong.chars().count() / 3).max(1);
         known
-            .map(|k| (edit_distance(&wrong.to_lowercase(), &k.to_lowercase()), k))
-            .filter(|&(d, _)| d <= limit)
+            .map(|k| {
+                let near = edit_distance(&wrong.to_lowercase(), &k.to_lowercase());
+                (near, edit_distance(wrong, k), k)
+            })
+            .filter(|&(d, _, _)| d <= limit)
             .min()
-            .map(|(_, k)| k.to_string())
+            .map(|(_, _, k)| k.to_string())
     }
 
     fn unknown_name(&mut self, name: &str, span: Span) -> TExprId {
@@ -881,6 +1269,19 @@ impl<'a> Checker<'a> {
                     "test",
                 ]),
         );
+        // What a slip already told says nothing more: a name a mistaken
+        // `use` would bring, a product's saved struct it doesn't take.
+        let fn_name = self
+            .fns
+            .iter()
+            .rev()
+            .find_map(|c| c.id)
+            .map(|f| self.p.fns[f as usize].name.clone());
+        if self.use_near.contains(&(self.cur, name.to_string()))
+            || fn_name.is_some_and(|f| self.promised.contains(&(self.cur, f, name.to_string())))
+        {
+            return self.err_expr(span);
+        }
         let mut d = Diagnostic::new(span, format!("no name `{name}` here"));
         let elsewhere = (0..self.declared.len())
             .find(|&m| m != self.cur && self.declared[m].contains_key(name));
@@ -901,6 +1302,22 @@ impl<'a> Checker<'a> {
             ));
         } else if self.in_defaults && a_let {
             d = d.help("a default is worked out before any `let`: write the value itself");
+        } else if let Some(decl) = self.below_here(name, span) {
+            let f = self.fns.iter().rev().find_map(|c| c.id);
+            d = match f {
+                Some(f) => Diagnostic::new(
+                    span,
+                    format!("`{name}` is made further down, and a function reads only the top-level names made above it"),
+                )
+                .help(format!("move `{decl}` above `fn {}`", self.p.fns[f as usize].name)),
+                None => Diagnostic::new(
+                    span,
+                    format!("`{name}` is made further down, and the top level runs in order"),
+                )
+                .help(format!("move `{decl}` above this line")),
+            };
+            self.below_reads
+                .push((self.diags.len(), name.to_string(), f));
         } else if let Some(m) = elsewhere {
             let module = &self.parts[m].module;
             d = d.help(if self.declared[m][name].1 {
@@ -915,10 +1332,77 @@ impl<'a> Checker<'a> {
                 )
             });
         } else if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            let a_type = match self.top.get(&near) {
+                Some(Binding::Struct(_) | Binding::Enum(_)) => true,
+                Some(_) => false,
+                None => api.class(&near).is_some() || api.datatype_index.contains_key(&near),
+            };
+            if a_type && near.to_lowercase() == name && name != near {
+                d = d.help(format!(
+                    "`{near}` is a type: a value of it is named first, as a function's value `{name}: {near}` or with `let {name} = ...`"
+                ));
+            } else {
+                d = d.help(format!("did you mean `{near}`?"));
+            }
         }
         self.diags.push(d);
         self.err_expr(span)
+    }
+
+    /// A top-level `let` or `var` of this file made below `at`, as its
+    /// line starts: `client let feed`.
+    fn below_here(&self, name: &str, at: Span) -> Option<String> {
+        let (made, _) = self.declared[self.cur].get(name)?;
+        if made.start <= at.start {
+            return None;
+        }
+        self.tree.top.iter().find_map(|&id| {
+            let StmtKind::Decl { decl, mods, .. } = &self.tree.stmt(id).kind else {
+                return None;
+            };
+            let word = match decl {
+                DeclKind::Let { .. } => "let",
+                DeclKind::Var { .. } => "var",
+                _ => return None,
+            };
+            let (n, s) = declared_name(decl, self.tree)?;
+            if n != name || s != *made {
+                return None;
+            }
+            let mut words: Vec<&str> = mods
+                .iter()
+                .map(|m| m.text.as_str())
+                .filter(|&w| w != "pub")
+                .collect();
+            words.push(word);
+            words.push(name);
+            Some(words.join(" "))
+        })
+    }
+
+    /// Reads of a name made further down whose function runs on the side
+    /// the name doesn't live on: that is the mistake to tell, since moving
+    /// the name up would not mend it.
+    fn below_sides(&mut self) {
+        if self.below_reads.is_empty() {
+            return;
+        }
+        let reached = reached_sides(&self.p);
+        for (i, name, f) in std::mem::take(&mut self.below_reads) {
+            let Some(f) = f else { continue };
+            let at = self.diags[i].span;
+            let m = self.module_of(at);
+            let Some(&l) = self.scope_of(m).get(&name) else {
+                continue;
+            };
+            let lives = self.p.locals[l as usize].side;
+            let here = match lives {
+                Side::Client if reached[f as usize][0] => Side::Server,
+                Side::Server if reached[f as usize][1] => Side::Client,
+                _ => continue,
+            };
+            self.diags[i] = wrong_side(&name, lives, here, at);
+        }
     }
 
     // ---- Types written in the code ----
@@ -1148,6 +1632,8 @@ impl<'a> Checker<'a> {
             ["number"] => NUMBER,
             ["string"] => STRING,
             ["bool"] => BOOL,
+            ["buffer"] => BUFFER,
+            ["any"] => ANY,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -2405,6 +2891,8 @@ impl<'a> Checker<'a> {
                 .find(|s| s.saved)
                 .map_or("Progress".to_string(), |s| s.name.clone());
             let value = kind.to_lowercase();
+            let m = self.cur;
+            self.promised.insert((m, name.clone(), value.clone()));
             self.diags.push(
                 Diagnostic::new(
                     f.name.span,
@@ -2676,6 +3164,7 @@ impl<'a> Checker<'a> {
             once: false,
             defer: false,
             scopes_at: self.scopes.len(),
+            id: Some(fid),
         });
         let want = if ret == UNIT {
             Want::Nothing
@@ -2900,7 +3389,12 @@ impl<'a> Checker<'a> {
                         let s = self.tree.expr(*e).span;
                         self.match_(*scrutinee, arms, None, false, s)
                     }
-                    _ => self.expr(*e, None),
+                    _ => {
+                        let was = self.may_be_nil.replace(self.tree.expr(*e).span);
+                        let expr = self.expr(*e, None);
+                        self.may_be_nil = was;
+                        expr
+                    }
                 };
                 self.unused(expr);
                 out.stmts.push(TStmt::Expr { expr, span });
@@ -2921,7 +3415,27 @@ impl<'a> Checker<'a> {
             } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
-                    self.planned(span, "`while let`");
+                    // `while let x = v { ... }` is `loop { if let x = v
+                    // { ... } else { break } }`.
+                    self.fns.last_mut().unwrap().loops += 1;
+                    let test = self.if_(cond, body, None, None, false, span);
+                    self.fns.last_mut().unwrap().loops -= 1;
+                    let stop = self.p.add(TExprKind::Break, NEVER, span);
+                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
+                        *els = Some(Block {
+                            stmts: vec![TStmt::Expr { expr: stop, span }],
+                            tail: None,
+                        });
+                    }
+                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
+                    out.stmts.push(TStmt::While {
+                        cond: always,
+                        body: Block {
+                            stmts: vec![TStmt::Expr { expr: test, span }],
+                            tail: None,
+                        },
+                        span,
+                    });
                     return;
                 };
                 let cond = self.expr_to(*c, BOOL);
@@ -3014,7 +3528,14 @@ impl<'a> Checker<'a> {
             return;
         }
         let client = !mods.is_empty() && mods[0].text == "client";
+        let synced = !mods.is_empty() && mods[0].text == "synced";
         match decl {
+            DeclKind::Let { .. } if synced => {
+                self.error(
+                    mods[0].span,
+                    "a synced name is the server's, sent to every client each time it changes, so it is a `var`",
+                );
+            }
             DeclKind::Let {
                 pat,
                 ty,
@@ -3086,16 +3607,21 @@ impl<'a> Checker<'a> {
                 name,
                 ty,
                 value: Some(value),
-            } => self.binding(
-                &name.text,
-                name.span,
-                *ty,
-                Some(*value),
-                true,
-                client,
-                span,
-                out,
-            ),
+            } => {
+                self.binding(
+                    &name.text,
+                    name.span,
+                    *ty,
+                    Some(*value),
+                    true,
+                    client,
+                    span,
+                    out,
+                );
+                if synced {
+                    self.synced(name, span, out);
+                }
+            }
             DeclKind::Enum { name, .. } => {
                 if !self.at_top() {
                     self.planned(name.span, "an enum inside a block");
@@ -3342,7 +3868,16 @@ impl<'a> Checker<'a> {
         let Some(value) = value else { return };
         let v = match declared {
             Some(t) => self.expr_to(value, t),
-            None => self.expr(value, None),
+            None => {
+                let at = self.tree.expr(value).span;
+                let was = self.may_be_nil.replace(at);
+                let word = if mutable { "var" } else { "let" };
+                let named = self.naming.replace((at, format!("{word} {name}")));
+                let v = self.expr(value, None);
+                self.may_be_nil = was;
+                self.naming = named;
+                v
+            }
         };
         let vty = self.p.expr(v).ty;
         let ty = match declared {
@@ -3377,6 +3912,10 @@ impl<'a> Checker<'a> {
             self.planned(s, "a function held in a name");
         }
         let local = self.new_local(name, ty, mutable, name_span);
+        if declared.is_none() {
+            let leave = self.leave_here();
+            self.made_by.insert(local, (value, leave));
+        }
         if top {
             // A name at the top level lives on the server, unless it is a
             // client's; a `let` of a plain value is copied to both sides.
@@ -3395,6 +3934,142 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `synced var round = ...`: the server's name, which every client reads
+    /// as the server last sent it. The client starts with the value as
+    /// declared, worked out on its own side; then a client remote the
+    /// checker makes here, `synced_round`, sets its copy each time the server
+    /// sends one (`crate::follow` marks each change on the server).
+    fn synced(&mut self, name: &tree::Name, span: Span, out: &mut Block) {
+        let Some(&TStmt::Let { local, value, .. }) = out.stmts.last() else {
+            return;
+        };
+        if self.p.locals[local as usize].name != name.text {
+            return;
+        }
+        let ty = self.p.locals[local as usize].ty;
+        self.p.locals[local as usize].side = Side::Both;
+        if !self.sendable_to_client(ty, &mut Vec::new()) {
+            let msg = format!(
+                "a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
+                name.text,
+                self.name_of(ty)
+            );
+            let mut d = Diagnostic::new(name.span, msg);
+            if self.has_entity(ty) {
+                d = d
+                    .help("an entity's handle means nothing on the other side: sync what it holds");
+            }
+            self.diags.push(d);
+            return;
+        }
+        if self.p.expr(value).ty == ERROR {
+            return;
+        }
+        if let Some(at) = self.not_both(value, &mut Vec::new()) {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("every client starts with `{}` as it is declared, until the server first sends it, so its value can use only what both sides have", name.text),
+                )
+                .help("start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server"),
+            );
+            return;
+        }
+        let remote = format!("synced_{}", name.text);
+        if let Some(f) = self
+            .p
+            .fns
+            .iter()
+            .find(|f| f.remote != Remote::No && f.name == remote)
+        {
+            let at = f.span;
+            self.diags.push(Diagnostic::new(
+                at,
+                format!(
+                    "`{remote}` is the remote that sends `{}`: give this one another name",
+                    name.text
+                ),
+            ));
+            return;
+        }
+        if !self.game_name(name, "synced name") {
+            return;
+        }
+        // The client's copy is set by the remote's one line, `round = value`.
+        let param = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "value".to_string(),
+            ty,
+            mutable: false,
+            span: name.span,
+            side: Side::Both,
+            made: Made::No,
+        });
+        let given = self.p.add(TExprKind::Local(param), ty, name.span);
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: remote,
+            generics: Vec::new(),
+            params: vec![param],
+            defaults: Vec::new(),
+            ret: UNIT,
+            body: Block {
+                stmts: vec![TStmt::Assign {
+                    place: Place::Local(local),
+                    value: given,
+                    span: name.span,
+                }],
+                tail: None,
+            },
+            span: name.span,
+            side: Side::Client,
+            remote: Remote::Client,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            latest: false,
+            test: None,
+        });
+        self.p.synced.push((local, fid));
+        out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// Where a synced name's first value reads what only one side has:
+    /// anything but plain values, `nil`, and structs, lists and maps made of
+    /// them, with each struct's defaults.
+    fn not_both(&self, v: TExprId, seen: &mut Vec<StructId>) -> Option<Span> {
+        let x = self.p.expr(v);
+        let ok = match &x.kind {
+            TExprKind::Nil | TExprKind::NewList(_) | TExprKind::NewMap(_) => true,
+            TExprKind::NewStruct(sid, _) => {
+                if !seen.contains(sid) {
+                    seen.push(*sid);
+                    let defaults: Vec<TExprId> = self.p.structs[*sid as usize]
+                        .fields
+                        .iter()
+                        .filter_map(|(_, _, d)| *d)
+                        .collect();
+                    for d in defaults {
+                        if let Some(at) = self.not_both(d, seen) {
+                            return Some(at);
+                        }
+                    }
+                }
+                true
+            }
+            _ => self.pure_here(v),
+        };
+        if !ok {
+            return Some(x.span);
+        }
+        for c in self.p.children(v) {
+            if let Some(at) = self.not_both(c, seen) {
+                return Some(at);
+            }
+        }
+        None
+    }
+
     /// `x as? T`: the Instance as the class, tag struct or type with
     /// children, or `nil`.
     fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
@@ -3406,6 +4081,31 @@ impl<'a> Checker<'a> {
             Some(c) => Ty::Class(c),
             None => self.p.types.get(from).clone(),
         };
+        // A value of Roblox's or a data store's, `any`, is asked what Luau type it holds.
+        if from == ANY {
+            let test = match self.p.types.get(to).clone() {
+                _ if to == INT => Some("int"),
+                _ if to == NUMBER => Some("number"),
+                _ if to == STRING => Some("string"),
+                _ if to == BOOL => Some("boolean"),
+                Ty::Map(k, v) if k == STRING && v == ANY => Some("table"),
+                Ty::List(v) if v == ANY => Some("table"),
+                Ty::Error => return self.err_expr(span),
+                _ => None,
+            };
+            let Some(test) = test else {
+                let msg = format!(
+                    "{word} from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not {}",
+                    self.name_of(to)
+                );
+                self.error(span, msg);
+                return self.err_expr(span);
+            };
+            let ty = self.p.types.optional(to);
+            return self
+                .p
+                .add(TExprKind::AsClass(v, format!("type:{test}")), ty, span);
+        }
         match (from_class, self.p.types.get(to).clone()) {
             (Ty::Class(a), Ty::Tag(sid)) => {
                 let b = self.p.types.tag_bases[&sid];
@@ -3680,16 +4380,17 @@ impl<'a> Checker<'a> {
                         (Place::Field(o, field.text.clone()), ty)
                     }
                     Ty::Optional(_) => {
-                        let msg = format!(
-                            "this may be nil ({}), so it has no `{}` to set yet",
-                            self.name_of(oty),
-                            field.text
-                        );
-                        let at = self.p.expr(o).span;
-                        self.diags.push(
-                            Diagnostic::new(at, msg)
-                                .help("handle the nil first: `let x = value ?? return`"),
-                        );
+                        if let Some((what, help)) =
+                            self.nil_note(o, Some(*obj), Some(&field.text), false)
+                        {
+                            let msg = format!(
+                                "{what} may be nil ({}), so it has no `{}` to set",
+                                self.name_of(oty),
+                                field.text
+                            );
+                            let at = self.p.expr(o).span;
+                            self.diags.push(Diagnostic::new(at, msg).help(help));
+                        }
                         return;
                     }
                     Ty::Error => return,
@@ -3728,6 +4429,26 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            ExprKind::OptField(obj, field) => {
+                let o = self.expr(*obj, None);
+                let name = match self.p.expr(o).kind {
+                    TExprKind::Local(l) => self.p.locals[l as usize].name.clone(),
+                    _ => self.name_for(*obj),
+                };
+                let fix = format!(
+                    "if let {name} = {} {{ {name}.{} = ... }}",
+                    self.text_of(*obj),
+                    field.text
+                );
+                self.diags.push(
+                    Diagnostic::new(
+                        tspan,
+                        "a field read through `?.` can't be set: there may be nothing to set it on",
+                    )
+                    .help(format!("set it where it is there: `{fix}`")),
+                );
+                return;
+            }
             _ => {
                 self.error(tspan, "this cannot be changed");
                 return;
@@ -3763,14 +4484,44 @@ impl<'a> Checker<'a> {
             let got = self.p.expr(e).ty;
             if !self.p.types.fits(got, ty) {
                 let (holds, gives) = (self.name_of(ty), self.name_of(got));
-                let d = Diagnostic::new(
-                    span,
-                    format!("this holds {holds}, and this change gives {gives}"),
-                );
+                let what = self.text_of(target);
                 let d = if ty == INT && got == NUMBER {
-                    d.help("a number written whole is an int: give it a type, as in `var x: number = 3`")
+                    let d = Diagnostic::new(
+                        span,
+                        format!("`{what}` is an int, and this change makes it a number"),
+                    );
+                    let first = match place {
+                        Place::Local(l) => self.made_by.get(&l).map(|&(v, _)| self.text_of(v)),
+                        _ => None,
+                    };
+                    let sign = match op {
+                        AssignOp::Add => "+=",
+                        AssignOp::Sub => "-=",
+                        AssignOp::Mul => "*=",
+                        AssignOp::Div => "/=",
+                        AssignOp::FloorDiv => "//=",
+                        AssignOp::Mod => "%=",
+                        AssignOp::Pow => "^=",
+                        AssignOp::Set => "=",
+                    };
+                    match first {
+                        Some(v) => d.help(format!(
+                            "`{what}` holds ints, since it starts as `{v}`, written whole: `var {what}: number = {v}` holds any number"
+                        )),
+                        None if op == AssignOp::Div => d.help(format!(
+                            "`/` always gives a number; `//=` divides it into an int: `{what} //= {}`",
+                            self.text_of(value)
+                        )),
+                        None => d.help(format!(
+                            "make the change whole: `{what} {sign} math.round({})`",
+                            self.text_of(value)
+                        )),
+                    }
                 } else {
-                    d
+                    Diagnostic::new(
+                        span,
+                        format!("`{what}` holds {holds}, and this change gives {gives}"),
+                    )
                 };
                 self.diags.push(d);
             }
@@ -3940,6 +4691,7 @@ impl<'a> Checker<'a> {
             once,
             defer: true,
             scopes_at: at,
+            id: None,
         });
         let body = self.block_stmts(&block.stmts, Want::Nothing, block.span);
         self.fns.pop();
@@ -4377,6 +5129,7 @@ impl<'a> Checker<'a> {
             once,
             defer: false,
             scopes_at: self.scopes.len(),
+            id: None,
         });
         let owner = self.owner.take();
         let b = self.block_stmts(&block.stmts, Want::Nothing, block.span);
@@ -4700,10 +5453,7 @@ impl<'a> Checker<'a> {
                     .p
                     .add(TExprKind::NewMap(Vec::new()), hint.unwrap(), span),
                 _ => {
-                    self.error(
-                        span,
-                        "an empty map needs its type: `let scores: [Player: int] = [:]`",
-                    );
+                    self.error(span, self.empty_needs(span, "[Player: int]", "[:]"));
                     self.err_expr(span)
                 }
             },
@@ -4726,7 +5476,20 @@ impl<'a> Checker<'a> {
                                     self.name_of(ty)
                                 );
                                 let at = self.p.expr(v).span;
-                                self.error(at, msg);
+                                let inner = self.p.types.strip_optional(ty);
+                                if inner != ty
+                                    && matches!(
+                                        self.p.types.get(inner),
+                                        Ty::Int | Ty::Number | Ty::String | Ty::Bool
+                                    )
+                                {
+                                    if let Some((_, help)) = self.nil_note(v, Some(*e), None, false)
+                                    {
+                                        self.diags.push(Diagnostic::new(at, msg).help(help));
+                                    }
+                                } else {
+                                    self.error(at, msg);
+                                }
                             }
                             out.push(Piece::Value(v));
                         }
@@ -5394,6 +6157,7 @@ impl<'a> Checker<'a> {
         match method.text.as_str() {
             "add" => {
                 let mut values: Vec<(u32, TExprId)> = Vec::new();
+                let mut meant: Vec<String> = Vec::new();
                 for a in args {
                     let Some(name) = &a.name else {
                         let at = self.tree.expr(a.value).span;
@@ -5412,6 +6176,7 @@ impl<'a> Checker<'a> {
                         );
                         if let Some(near) = near {
                             d = d.help(format!("did you mean `{near}`?"));
+                            meant.push(near);
                         }
                         self.diags.push(d);
                         self.expr(a.value, None);
@@ -5428,8 +6193,10 @@ impl<'a> Checker<'a> {
                     .fields
                     .iter()
                     .enumerate()
-                    .filter(|(i, (_, _, d))| {
-                        d.is_none() && !values.iter().any(|(j, _)| *j == *i as u32)
+                    .filter(|(i, (f, _, d))| {
+                        d.is_none()
+                            && !values.iter().any(|(j, _)| *j == *i as u32)
+                            && !meant.contains(f)
                     })
                     .map(|(_, (f, _, _))| f.as_str())
                     .collect();
@@ -5609,6 +6376,19 @@ impl<'a> Checker<'a> {
         );
         if let Some(near) = near {
             d = d.help(format!("did you mean `{near}`?"));
+        } else if def.children.is_some() && !def.fields.is_empty() {
+            let kids: Vec<String> = def
+                .fields
+                .iter()
+                .map(|(n, _, _)| format!("`{n}`"))
+                .collect();
+            let (last, rest) = kids.split_last().unwrap();
+            let list = if rest.is_empty() {
+                last.clone()
+            } else {
+                format!("{} and {last}", rest.join(", "))
+            };
+            d = d.help(format!("`{}` holds {list}", def.name));
         }
         self.diags.push(d);
     }
@@ -5916,18 +6696,18 @@ impl<'a> Checker<'a> {
                 );
                 self.err_expr(span)
             }
-            Ty::Optional(inner) => {
-                let msg = format!(
-                    "this may be nil ({}), so it has no `{}` yet",
-                    self.name_of(oty),
-                    field.text
-                );
-                let _ = inner;
-                let at = self.p.expr(o).span;
-                self.diags.push(
-                    Diagnostic::new(at, msg)
-                        .help("handle the nil first: `let x = value ?? return`"),
-                );
+            Ty::Optional(_) => {
+                let through = self.may_be_nil == Some(span);
+                let read = Some(field.text.as_str());
+                if let Some((what, help)) = self.nil_note(o, Some(obj), read, through) {
+                    let msg = format!(
+                        "{what} may be nil ({}), so it has no `{}`",
+                        self.name_of(oty),
+                        field.text
+                    );
+                    let at = self.p.expr(o).span;
+                    self.diags.push(Diagnostic::new(at, msg).help(help));
+                }
                 self.err_expr(span)
             }
             Ty::Error => self.err_expr(span),
@@ -5973,9 +6753,28 @@ impl<'a> Checker<'a> {
                         .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
                 }
                 let inner = self.p.types.strip_optional(vty);
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
                 let name = match &pat.kind {
                     PatKind::Name(n) if n != "_" => n.clone(),
+                    // `if let (a, b) = f()`: the tuple in a name of its own,
+                    // taken apart at the start of the block.
+                    PatKind::Tuple(_) => {
+                        self.scopes.push(HashMap::new());
+                        let whole = self.parts_local(pat_id, inner);
+                        let mut parts = Block {
+                            stmts: Vec::new(),
+                            tail: None,
+                        };
+                        let pspan = pat.span;
+                        self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
+                        let mut b = self.block(then, want);
+                        self.scopes.pop();
+                        parts.stmts.append(&mut b.stmts);
+                        b.stmts = parts.stmts;
+                        let els_b = self.else_block(els, hint, as_value);
+                        return self.finish_if(v, Some(whole), b, els_b, as_value, span);
+                    }
                     _ => {
                         self.planned(pat.span, "this pattern after `if let`");
                         return self.err_expr(span);
@@ -5988,7 +6787,23 @@ impl<'a> Checker<'a> {
                 (v, Some(l), b)
             }
         };
-        let els_b = match els {
+        let els_b = self.else_block(els, hint, as_value);
+        self.finish_if(c, bind, then_b, els_b, as_value, span)
+    }
+
+    /// The `else` of an `if`: a block, or an `if` of its own.
+    fn else_block(
+        &mut self,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+    ) -> Option<Block> {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        match els {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
@@ -6004,7 +6819,19 @@ impl<'a> Checker<'a> {
                     tail: Some(inner),
                 })
             }
-        };
+        }
+    }
+
+    /// An `if` made of its parts, given the type of a value when it is one.
+    fn finish_if(
+        &mut self,
+        c: TExprId,
+        bind: Option<LocalId>,
+        then_b: Block,
+        els_b: Option<Block>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
         let ty = if as_value {
             let tt = self.block_type(&then_b);
             let et = match &els_b {
@@ -6114,6 +6941,7 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
             B::Eq | B::Ne => {
+                let (a_tree, b_tree) = (a, b);
                 let a = self.expr(a, None);
                 let aty = self.p.expr(a).ty;
                 let b = self.expr(b, Some(aty));
@@ -6125,7 +6953,16 @@ impl<'a> Checker<'a> {
                         self.name_of(aty),
                         self.name_of(bty)
                     );
-                    self.error(span, msg);
+                    let mut d = Diagnostic::new(span, msg);
+                    if let Some(help) = self
+                        .fit_help(b, b_tree, aty)
+                        .or_else(|| self.fit_help(a, a_tree, bty))
+                        .or_else(|| self.unquoted(b_tree, aty))
+                        .or_else(|| self.unquoted(a_tree, bty))
+                    {
+                        d = d.help(help);
+                    }
+                    self.diags.push(d);
                 } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_)) {
                     self.diags.push(
                         Diagnostic::new(span, "two tuples are compared value by value")
@@ -6471,10 +7308,23 @@ impl<'a> Checker<'a> {
                         if let Some(made) = self.fields_call(&path, &forms, args, span) {
                             return made;
                         }
-                        let (args, mut ret) = self.sig_args(&path, &forms, args, span);
-                        if ret == NUMBER && self.whole_math(&path, &args) {
+                        let pattern = match (path.as_str(), args.get(1)) {
+                            ("string.match" | "string.find", Some(a)) => {
+                                match &self.tree.expr(a.value).kind {
+                                    ExprKind::String(p) => Some(p.clone()),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        let (targs, mut ret) = self.sig_args(&path, &forms, args, span);
+                        if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
                         }
+                        if path == "string.match" || path == "string.find" {
+                            ret = self.pattern_result(&path, pattern.as_deref(), args.len());
+                        }
+                        let args = targs;
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
                     Some(Space::DataType(d)) => {
@@ -7063,11 +7913,74 @@ impl<'a> Checker<'a> {
         } else {
             UNIT
         };
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let name = self.p.fns[f as usize].name.clone();
+        let plain = args.iter().all(|a| a.name.is_none());
+        // The slips a remote's sides make: the server forgets whom a client
+        // remote goes to, a client names itself to a server remote.
+        if func.remote == Remote::Client && plain && args.len() + 1 == params.len() {
+            let given: Vec<String> = args.iter().map(|a| self.text_of(a.value)).collect();
+            let given = given.join(", ");
+            let who = self.player_here(player);
+            let comma = if given.is_empty() { "" } else { ", " };
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{name}` runs on one player's client: name the player first"),
+                )
+                .help(format!(
+                    "`{name}({who}{comma}{given})`, or `{name}.all({given})` for every player"
+                )),
+            );
+            self.args_to(&params[1..], args, span);
+            return self.err_expr(span);
+        }
+        if func.remote == Remote::Server
+            && func.product.is_none()
+            && plain
+            && args.len() == params.len() + 1
+        {
+            let first = self.expr(args[0].value, None);
+            let fty = self.p.types.strip_optional(self.p.expr(first).ty);
+            if fty == player {
+                let rest: Vec<String> = args[1..].iter().map(|a| self.text_of(a.value)).collect();
+                self.diags.push(
+                    Diagnostic::new(
+                        self.p.expr(first).span,
+                        format!("a client calls `{name}` without the player: Roblox tells the server who called"),
+                    )
+                    .help(format!("`{name}({})`", rest.join(", "))),
+                );
+                self.args_to(&params, &args[1..], span);
+                return self.err_expr(span);
+            }
+        }
         let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
         let values = self.args_to(&params, args, span);
         self.p.add(TExprKind::Call(fe, values), ret, span)
+    }
+
+    /// A player in scope to name in a help: `player` if there is one.
+    fn player_here(&self, player: TypeId) -> String {
+        let mut found = None;
+        for scope in self.scopes.iter().rev() {
+            let mut names: Vec<(&String, &LocalId)> = scope.iter().collect();
+            names.sort();
+            for (n, &l) in names {
+                if self.p.locals[l as usize].ty == player {
+                    if n == "player" {
+                        return n.clone();
+                    }
+                    found.get_or_insert_with(|| n.clone());
+                }
+            }
+        }
+        found.unwrap_or_else(|| "player".to_string())
     }
 
     /// `join("Ana")`, `join("Ana", at: spot)` and `leave(ana)` in a test:
@@ -7231,6 +8144,111 @@ impl<'a> Checker<'a> {
 
     /// Checks positional values against the forms a Roblox function has, by
     /// count; gives the checked values and what the call gives back.
+    /// What `string.match` and `string.find` give, from the pattern when it is
+    /// written: each capture a `string`, or an `int` for a position capture
+    /// `()`, all `nil` when nothing matches. `match` gives the whole match
+    /// when the pattern has no capture; `find` gives where the match starts
+    /// and ends first. A pattern not written gives what any pattern gives
+    /// first: `string?`, or `(int, int)?` from `find`.
+    fn pattern_result(&mut self, path: &str, pattern: Option<&str>, given: usize) -> TypeId {
+        let find = path == "string.find";
+        // `find` with `plain` given looks for the text itself.
+        let pattern = if find && given >= 4 {
+            Some("")
+        } else {
+            pattern
+        };
+        let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
+        let mut caps: Vec<TypeId> = Vec::new();
+        // A pattern every item of which may be left out matches every text, so it never gives `nil`:
+        // `^%s*(.-)%s*$` does; held at both ends, only when a `.*` or `.-` can take the rest (`^%s*$` can't).
+        let mut all_optional = pattern.is_some() && given == 2;
+        let mut takes_any = false;
+        if let Some(p) = pattern {
+            let b = p.as_bytes();
+            let anchored = b.first() == Some(&b'^');
+            let mut i = usize::from(anchored);
+            let end = if b.len() > i && b.ends_with(b"$") && !b.ends_with(b"%$") {
+                b.len() - 1
+            } else {
+                b.len()
+            };
+            while i < end {
+                let start = i;
+                match b[i] {
+                    b'%' => {
+                        let c = b.get(i + 1).copied();
+                        // `%b()` and `%f[set]` take what follows them, and either can fail.
+                        if c == Some(b'b') {
+                            i += 4;
+                            all_optional = false;
+                            continue;
+                        }
+                        i += 2;
+                        // A frontier or a capture read again: the frontier's set follows as an item.
+                        if c == Some(b'f') || c.is_some_and(|c| c.is_ascii_digit()) {
+                            all_optional = false;
+                            continue;
+                        }
+                    }
+                    b'[' => {
+                        i += 1;
+                        if b.get(i) == Some(&b'^') {
+                            i += 1;
+                        }
+                        // A `]` first in a set is the character itself.
+                        if b.get(i) == Some(&b']') {
+                            i += 1;
+                        }
+                        while i < b.len() && b[i] != b']' {
+                            i += if b[i] == b'%' { 2 } else { 1 };
+                        }
+                        i += 1;
+                    }
+                    b'(' => {
+                        caps.push(if b.get(i + 1) == Some(&b')') {
+                            INT
+                        } else {
+                            STRING
+                        });
+                        i += 1;
+                        continue;
+                    }
+                    b')' => {
+                        i += 1;
+                        continue;
+                    }
+                    _ => i += 1,
+                }
+                match b.get(i) {
+                    Some(b'*' | b'-') if i < end => {
+                        takes_any |= b[start] == b'.';
+                        i += 1;
+                    }
+                    Some(b'?') if i < end => i += 1,
+                    _ => all_optional = false,
+                }
+            }
+            if anchored && end < b.len() && !takes_any {
+                all_optional = false;
+            }
+        }
+        if caps.is_empty() && !find {
+            caps.push(STRING);
+        }
+        parts.extend(caps);
+        let inner = if parts.len() == 1 {
+            parts[0]
+        } else {
+            self.p.types.add(Ty::Tuple(parts))
+        };
+        if all_optional {
+            inner
+        } else {
+            self.p.types.optional(inner)
+        }
+    }
+
     fn sig_args(
         &mut self,
         path: &str,
@@ -7249,7 +8267,25 @@ impl<'a> Checker<'a> {
             let required = s.params.iter().filter(|p| !p.optional).count();
             n >= required && (n <= s.params.len() || s.rest.is_some())
         };
-        let Some(sig) = forms.iter().find(fits).copied() else {
+        // Of the forms that take this many values, the first whose types the
+        // values written out fit: `BrickColor.new("Really red")` is the form
+        // that takes a name, not the one that takes a number.
+        let by_count: Vec<&Sig> = forms.iter().filter(fits).copied().collect();
+        let sig = if by_count.len() > 1 {
+            by_count
+                .iter()
+                .find(|s| {
+                    args.iter().enumerate().all(|(i, a)| {
+                        let p = s.params.get(i).map(|p| &p.ty).or(s.rest.as_ref());
+                        p.is_none_or(|p| self.written_fits(a.value, p))
+                    })
+                })
+                .copied()
+                .or(by_count.first().copied())
+        } else {
+            by_count.first().copied()
+        };
+        let Some(sig) = sig else {
             let counts: Vec<String> = forms
                 .iter()
                 .map(|s| {
@@ -7283,6 +8319,47 @@ impl<'a> Checker<'a> {
         }
         let ret = self.p.types.from_api(&sig.ret);
         (out, ret)
+    }
+
+    /// Whether a value, as far as its text shows, can be given where Roblox
+    /// takes `ty`: a written string, number, bool or list, or a local. Any
+    /// other value may be anything.
+    fn written_fits(&self, value: ExprId, ty: &roblox::ApiType) -> bool {
+        use roblox::ApiType as A;
+        let ty = match ty {
+            A::Optional(t) => t.as_ref(),
+            t => t,
+        };
+        if matches!(ty, A::Any) {
+            return true;
+        }
+        match &self.tree.expr(value).kind {
+            ExprKind::String(_) | ExprKind::Interp(_) => matches!(ty, A::String),
+            ExprKind::Number(..) => matches!(ty, A::Number | A::Int),
+            ExprKind::Bool(_) => matches!(ty, A::Bool),
+            ExprKind::List(_) => matches!(ty, A::List(_)),
+            ExprKind::Name(n) => match self.lookup(n) {
+                Some(Binding::Local(l)) => {
+                    let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
+                    match ty {
+                        A::String => have == STRING,
+                        A::Number | A::Int => have == NUMBER || have == INT,
+                        A::Bool => have == BOOL,
+                        A::Named(n) => match self.p.types.get(have) {
+                            Ty::Class(c) => api()
+                                .class_index
+                                .get(n)
+                                .is_some_and(|&want| api().is_a(*c as usize, want)),
+                            Ty::Data(d) => api().datatypes[*d as usize].name == *n,
+                            _ => true,
+                        },
+                        _ => true,
+                    }
+                }
+                _ => true,
+            },
+            _ => true,
+        }
     }
 
     /// A package's function that takes one table of fields, called with the
@@ -7328,6 +8405,9 @@ impl<'a> Checker<'a> {
         let dt = &api.datatypes[d];
         let mut given = Vec::new();
         let mut seen = HashSet::new();
+        // A misspelt field is told once, as a misspelling, not again as
+        // the field left out.
+        let mut meant = HashSet::new();
         for a in args {
             let Some(n) = a.name.as_ref() else {
                 self.error(
@@ -7356,6 +8436,7 @@ impl<'a> Checker<'a> {
                         Diagnostic::new(n.span, format!("`{path}` takes no field `{}`", n.text));
                     if let Some(near) = near {
                         diag = diag.help(format!("did you mean `{near}`?"));
+                        meant.insert(near);
                     }
                     self.diags.push(diag);
                     self.expr(a.value, None);
@@ -7367,6 +8448,7 @@ impl<'a> Checker<'a> {
             .iter()
             .filter(|(f, t)| {
                 !seen.contains(*f)
+                    && !meant.contains(*f)
                     && !matches!(t, roblox::ApiType::Optional(_) | roblox::ApiType::Any)
             })
             .map(|(f, _)| f)
@@ -7551,16 +8633,17 @@ impl<'a> Checker<'a> {
             Ty::Set(t) => self.set_method(o, t, name, args, span),
             Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
             Ty::Optional(_) => {
-                let msg = format!(
-                    "this may be nil ({}), so it has no `{}` yet",
-                    self.name_of(oty),
-                    name.text
-                );
-                let at = self.p.expr(o).span;
-                self.diags.push(
-                    Diagnostic::new(at, msg)
-                        .help("handle the nil first: `let x = value ?? return`"),
-                );
+                let call = format!("{}(...)", name.text);
+                let through = self.may_be_nil == Some(span);
+                if let Some((what, help)) = self.nil_note(o, Some(obj), Some(&call), through) {
+                    let msg = format!(
+                        "{what} may be nil ({}), so it has no `{}`",
+                        self.name_of(oty),
+                        name.text
+                    );
+                    let at = self.p.expr(o).span;
+                    self.diags.push(Diagnostic::new(at, msg).help(help));
+                }
                 self.err_expr(span)
             }
             Ty::Error => self.err_expr(span),
@@ -7665,6 +8748,8 @@ impl<'a> Checker<'a> {
         // already an error.
         let mut told = hint == Some(ERROR);
         let mut later = Vec::new();
+        // A misspelt field is told once, as a misspelling.
+        let mut meant: Vec<String> = Vec::new();
         let me = self.p.types.add(Ty::Struct(s, def.params.clone()));
         for a in args {
             if let Some(name) = &a.name {
@@ -7683,6 +8768,7 @@ impl<'a> Checker<'a> {
                 );
                 if let Some(near) = near {
                     d = d.help(format!("did you mean `{near}`?"));
+                    meant.push(near);
                 }
                 self.diags.push(d);
                 continue;
@@ -7747,7 +8833,9 @@ impl<'a> Checker<'a> {
         let missing: Vec<&str> = def
             .fields
             .iter()
-            .filter(|(n, _, d)| d.is_none() && !given.iter().any(|(g, _)| g == n))
+            .filter(|(n, _, d)| {
+                d.is_none() && !given.iter().any(|(g, _)| g == n) && !meant.contains(n)
+            })
             .map(|(n, _, _)| n.as_str())
             .collect();
         if !missing.is_empty() {
@@ -7789,10 +8877,7 @@ impl<'a> Checker<'a> {
         let elem = match want {
             Some(e) => e,
             None if items.is_empty() => {
-                self.error(
-                    span,
-                    "an empty list needs its type: `let names: [string] = []`",
-                );
+                self.error(span, self.empty_needs(span, "[string]", "[]"));
                 return self.err_expr(span);
             }
             None => {
@@ -7934,10 +9019,7 @@ impl<'a> Checker<'a> {
             matches!(&self.tree.expr(a.value).kind, ExprKind::List(items) if items.is_empty());
         if empty && want.is_none() {
             if hint != Some(ERROR) {
-                self.error(
-                    span,
-                    "an empty set needs its type: `let seen: Set[string] = Set([])`",
-                );
+                self.error(span, self.empty_needs(span, "Set[string]", "Set([])"));
             }
             return self.err_expr(span);
         }
@@ -8783,6 +9865,7 @@ impl<'a> Checker<'a> {
             once: false,
             defer: false,
             scopes_at: self.scopes.len(),
+            id: None,
         });
         let want = match declared {
             Some(UNIT) => Want::Nothing,
@@ -8819,8 +9902,12 @@ impl<'a> Checker<'a> {
         let r = match declared {
             Some(r) => {
                 if r != UNIT {
+                    let from = match body {
+                        tree::ClosureBody::Expr(e) => Some(*e),
+                        tree::ClosureBody::Block(_) => None,
+                    };
                     match b.tail {
-                        Some(t) => self.expect(t, r),
+                        Some(t) => self.expect_from(t, r, from),
                         None if self.ends_in_jump(&b) => {}
                         None => self.error(
                             span,
@@ -8866,8 +9953,13 @@ impl<'a> Checker<'a> {
     }
 
     fn pure(&self, v: TExprId) -> bool {
+        self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c))
+    }
+
+    /// Whether `v` itself, not what it reads, gives the same on each side.
+    fn pure_here(&self, v: TExprId) -> bool {
         let api = api();
-        let ok = match &self.p.expr(v).kind {
+        match &self.p.expr(v).kind {
             TExprKind::Number(_)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
@@ -8886,8 +9978,7 @@ impl<'a> Checker<'a> {
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(_)),
             _ => false,
-        };
-        ok && self.p.children(v).into_iter().all(|c| self.pure(c))
+        }
     }
 
     /// Checks that each side uses only what lives on it, and works out what
@@ -8971,22 +10062,7 @@ impl<'a> Checker<'a> {
                     TExprKind::Local(l) => {
                         let local = &p.locals[*l as usize];
                         if local.side != Side::Both && local.side != side {
-                            let help = if local.side == Side::Server {
-                                "give the client its own with `client let`, or send it in a client remote"
-                            } else {
-                                "the server hears from a client through a server remote"
-                            };
-                            errors.push(
-                                Diagnostic::new(
-                                    x.span,
-                                    format!(
-                                        "`{}` lives on {}, and this runs on {here}",
-                                        local.name,
-                                        local.side.name()
-                                    ),
-                                )
-                                .help(help),
-                            );
+                            errors.push(wrong_side(&local.name, local.side, side, x.span));
                         } else if side == Side::Client {
                             client_locals[*l as usize] = true;
                         }
@@ -9087,6 +10163,10 @@ impl<'a> Checker<'a> {
             }
         }
         self.diags.extend(errors);
+        // Each client keeps its own copy of a synced name, which its remote sets.
+        for &(l, _) in &self.p.synced {
+            client_locals[l as usize] = true;
+        }
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
     }

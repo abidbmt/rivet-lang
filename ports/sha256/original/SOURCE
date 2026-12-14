@@ -1,0 +1,1 @@
+From https://github.com/daily3014/rbx-cryptography at commit d13fd62426b9963af50ee2d0398a38b4d150bb47 (2026-12-11), unchanged, in the folders `src/` has them: Hashing/SHA2/SHA256.luau and SHA224.luau, and the three modules they require, Lazy.luau, Caches.luau and Utilities/Conversions.luau. MIT, LICENSE beside it.

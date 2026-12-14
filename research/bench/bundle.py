@@ -31,7 +31,8 @@ libraries it runs; `--small` takes comments, blank lines and indentation out of 
 the Luau Rivet writes, whose stops count its lines;
 `--keep-mount=Name` keeps every module of that mount too, for a library that reaches past what it
 loaded off Roblox. `__bundle.reset()` forgets every loaded module, for a benchmark that starts a
-library afresh many times. `--values` makes a .txt file a StringValue holding its text, as Rojo
+library afresh many times; `__bundle.preload(module, value)` gives a module a value without
+running it. `--values` makes a .txt file a StringValue holding its text, as Rojo
 does, for a library that reads one; a bundle's folder also keeps attributes set on it.
 `--instances` makes the tree real Instances on Roblox, Folders and ModuleScripts that the bundle
 runs itself, for a library that parents its own Instances to its script or asks `type` of one.
@@ -419,6 +420,8 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     out.append("-- Forgets every loaded module, so the next require runs it again, as a new server would.")
     out.append("__bundle.reset = function() table.clear(values); table.clear(loading) end")
     out.append("__bundle.require = function(t) return req(1, t) end")
+    out.append("-- Gives a module a value without running it, for a bench that swaps one part of a library.")
+    out.append("__bundle.preload = function(t, v) local i = if getmetatable(t) == Node then rawget(t, '__index_of') else byInstance[t]; values[i] = v; loading[i] = 'done' end")
     out.append("end")
     if only is not None:
         out.append(f"__only = {json.dumps(only)}")

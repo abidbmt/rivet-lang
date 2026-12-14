@@ -36,9 +36,22 @@ PRIMITIVES = {
     "double": "number",
     "number": "number",
     "string": "string",
+    "buffer": "buffer",
     "null": "()",
     "()": "()",
     "void": "()",
+}
+
+# Library functions whose number is always whole, from the docs' prose: bit32
+# "treats numbers as unsigned 32-bit integers" (bit32's description), and the
+# buffer reads each read "an 8-bit signed integer" ... "a 32-bit unsigned
+# integer", readbits "into an unsigned integer", and `len` "the size of the
+# buffer in bytes". Rivet gives an `int` where the docs say `number`.
+WHOLE_RESULTS = {
+    ("bit32", f) for f in ("arshift", "band", "bnot", "bor", "bxor", "byteswap", "countlz", "countrz",
+                           "extract", "replace", "lrotate", "lshift", "rrotate", "rshift")
+} | {
+    ("buffer", f) for f in ("len", "readbits", "readi8", "readu8", "readi16", "readu16", "readi32", "readu32")
 }
 
 # Where the docs' prose says more than their types, the signatures Rivet uses,
@@ -46,6 +59,27 @@ PRIMITIVES = {
 # class's method or a data type's method, by its owner's name. A name listed
 # more than once has a form for each count of arguments.
 OVERRIDES = {
+    # "If no match is found, the function returns `nil`" (string.match);
+    # "If no match is found, it returns `nil`" (string.find). The checker
+    # reads a written pattern and gives each capture (check.rs
+    # pattern_result); these are what any other pattern gives first.
+    ("string", "match"): [
+        "match(s: string, pattern: string, init: int = default) -> string?",
+    ],
+    ("string", "find"): [
+        "find(s: string, pattern: string, init: int = default, plain: bool = default) -> (int, int)?",
+    ],
+    # "The numbers to combine with bitwise AND" (OR, XOR; btest: "Returns
+    # whether the bitwise AND of its operands is different from zero"): the
+    # docs type the one parameter `Tuple`, any count of numbers.
+    ("bit32", "band"): ["band(...: number) -> number"],
+    ("bit32", "bor"): ["bor(...: number) -> number"],
+    ("bit32", "bxor"): ["bxor(...: number) -> number"],
+    ("bit32", "btest"): ["btest(...: number) -> bool"],
+    # "all (or the first `n`, if given) occurrences": `n` may be left out.
+    ("string", "gsub"): [
+        "gsub(s: string, pattern: string, replacement: any, n: int = default) -> (string, int)",
+    ],
     ("math", "random"): [
         # "When called without arguments, returns ... real number in the range
         # of 0 to 1"; "with an integer number m, returns ... integer in the
@@ -105,6 +139,14 @@ OVERRIDES = {
     # lose the current value" (index.md, "Metadata"). It returns "The updated
     # value of the entry in the data store with the given key and a
     # DataStoreKeyInfo instance".
+    # "Optional parameter. If set, data pages with a value less than
+    # minValue will be excluded", and the same of maxValue (the docs' own
+    # words; the dump marks neither optional). An ordered store holds whole
+    # numbers.
+    ("OrderedDataStore", "GetSortedAsync"): [
+        "GetSortedAsync(ascending: bool, pagesize: int, minValue: int = default, maxValue: int = default)"
+        " -> DataStorePages?",
+    ],
     ("GlobalDataStore", "UpdateAsync"): [
         "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?)"
         " -> (any, DataStoreKeyInfo?)",
@@ -364,7 +406,9 @@ def main():
                 m = re.fullmatch(r"Tuple<(.+)>", p.get("type") or "")
                 t = (docs_type(m.group(1)) if m else None) or "any"
                 out.append("...: " + t)
-            elif p.get("default") is not None:
+            elif p.get("default") is not None or t.endswith("?"):
+                # A value the docs type `T?` may be left out, as Luau lets a
+                # call leave out a last value that may be nil.
                 out.append(f"{name}: {t} = default")
             else:
                 out.append(f"{name}: {t}")
@@ -419,11 +463,13 @@ def main():
                 w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("functions") or []:
             short = m["name"].split(".", 1)[1]
+            whole = (lambda r: "int" if r == "number" else r) if (name, short) in WHOLE_RESULTS else (lambda r: r)
             if (name, short) in OVERRIDES:
                 for sig in OVERRIDES[(name, short)]:
-                    w(f"  static {sig}")
+                    head, ret = sig.rsplit(" -> ", 1)
+                    w(f"  static {head} -> {whole(ret)}")
             elif live(m):
-                w(f"  static {short}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                w(f"  static {short}{doc_params(m.get('parameters'))} -> {whole(doc_returns(m.get('returns')))}")
     w("")
 
     for name in sorted(doc_globals):

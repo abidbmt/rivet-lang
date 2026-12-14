@@ -1,0 +1,61 @@
+use rules.{Curio, INCOME, collection_worth, curio_name, worth}
+
+-- What a collector keeps between visits.
+pub saved struct Collector {
+    coins: int = 200
+    owned: [Curio: int] = [:]
+    bought: int = 0
+    paid: int = 0
+}
+
+pub client var note = ""
+client var notes = 0
+
+pub client remote fn tell(text: string) {
+    note = text
+    notes += 1
+    let this_note = notes
+    after(4) {
+        if notes == this_note {
+            note = ""
+        }
+    }
+}
+
+on Collector.loaded |player, collector| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Coins", Value: collector.coins)
+        IntValue(Name: "Worth", Value: collection_worth(collector.owned))
+    }
+}
+
+-- A lot won: paid for, if the coins are still there, and kept.
+pub fn pay(player: Player, curio: Curio, price: int) -> bool {
+    let collector = Collector.of(player) ?? return false
+    if collector.coins < price {
+        tell(player, "You can't pay {price} coins any more")
+        return false
+    }
+    collector.coins -= price
+    collector.owned[curio] = (collector.owned[curio] ?? 0) + 1
+    collector.bought += 1
+    collector.paid += price
+    let gain = worth(curio) - price
+    let deal = if gain > 0 { "{gain} under its worth" } else if gain < 0 { "{-gain} over its worth" } else { "at its worth" }
+    tell(player, "The {curio_name(curio)} is yours for {price}, {deal}")
+    true
+}
+
+-- Every ten seconds each collector in the hall gets a little more to spend.
+pub fn pay_allowances() {
+    spawn {
+        loop {
+            await task.wait(10)
+            for player in Players.GetPlayers() {
+                if let collector = Collector.of(player) {
+                    collector.coins += INCOME
+                }
+            }
+        }
+    }
+}

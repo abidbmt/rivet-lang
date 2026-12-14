@@ -1,0 +1,15 @@
+struct Thing {
+    n: int = 0
+}
+entity struct Mote {
+    at: number = 0
+}
+synced let a = 1
+synced var mote = Mote.add()
+synced var gravity = workspace.Gravity
+synced var things: Set[string] = Set([])
+fn inner() {
+    synced var d = 1
+}
+synced var start = Thing(n: math.random(1, 6))
+synced var fine = Thing()

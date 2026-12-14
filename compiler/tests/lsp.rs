@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use rivet::editor::json::{self, Json};
+use rivet::json::{self, Json};
 
 struct Editor {
     child: Child,
@@ -112,10 +112,10 @@ impl Editor {
         ));
         loop {
             let m = self.read();
-            if m.get("id").num() == Some(id as f64) {
-                return match m.get("error").get("message").str() {
+            if m.at("id").num() == Some(id as f64) {
+                return match m.at("error").at("message").str() {
                     Some(e) => Err(e.to_string()),
-                    None => Ok(m.get("result").clone()),
+                    None => Ok(m.at("result").clone()),
                 };
             }
             self.notes.push(m);
@@ -160,7 +160,7 @@ impl Editor {
             .iter()
             .rev()
             .find(|n| {
-                n.get("method").str() == Some("textDocument/publishDiagnostics")
+                n.at("method").str() == Some("textDocument/publishDiagnostics")
                     && n.at("params.uri").str() == Some(&uri)
             })
             .unwrap_or_else(|| panic!("no diagnostics sent for {file}"));
@@ -173,7 +173,7 @@ impl Editor {
                     n("range.start.line"),
                     n("range.start.character"),
                     n("range.end.character"),
-                    d.get("message").str().unwrap().to_string(),
+                    d.at("message").str().unwrap().to_string(),
                 )
             })
             .collect()
@@ -211,7 +211,7 @@ impl Editor {
             &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
         );
         let data: Vec<u32> = r
-            .get("data")
+            .at("data")
             .arr()
             .iter()
             .map(|n| n.num().unwrap() as u32)
@@ -346,7 +346,7 @@ fn go_to_definition_and_references_cross_files() {
         "textDocument/definition",
         &e.at("round.rivet", line, col + 2),
     );
-    assert_eq!(d.get("uri").str(), Some(e.uri("rules.rivet").as_str()));
+    assert_eq!(d.at("uri").str(), Some(e.uri("rules.rivet").as_str()));
     let (l, c) = e.find("rules.rivet", "side_name(", 0);
     assert_eq!(d.at("range.start.line").num(), Some(l as f64));
     assert_eq!(d.at("range.start.character").num(), Some(c as f64));
@@ -372,7 +372,7 @@ fn go_to_definition_and_references_cross_files() {
         .arr()
         .iter()
         .map(|r| {
-            r.get("uri")
+            r.at("uri")
                 .str()
                 .unwrap()
                 .rsplit('/')
@@ -409,15 +409,15 @@ fn go_to_definition_and_references_cross_files() {
 /// The edits a rename gives, applied: each file's new text.
 fn applied(e: &Editor, edit: &Json) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    let Json::Obj(changes) = edit.get("changes") else {
+    let Json::Obj(changes) = edit.at("changes") else {
         panic!("no changes: {edit}")
     };
     for (uri, edits) in changes {
         let file = uri.rsplit('/').next().unwrap().to_string();
         let mut text = e.text(&file);
         let offset = |text: &str, p: &Json| {
-            let line = p.get("line").num().unwrap() as usize;
-            let col = p.get("character").num().unwrap() as usize;
+            let line = p.at("line").num().unwrap() as usize;
+            let col = p.at("character").num().unwrap() as usize;
             text.split_inclusive('\n')
                 .take(line)
                 .map(str::len)
@@ -431,7 +431,7 @@ fn applied(e: &Editor, edit: &Json) -> Vec<(String, String)> {
                 offset(&text, x.at("range.start")),
                 offset(&text, x.at("range.end")),
             );
-            text.replace_range(a..b, x.get("newText").str().unwrap());
+            text.replace_range(a..b, x.at("newText").str().unwrap());
         }
         out.push((file, text));
     }
@@ -460,7 +460,7 @@ fn rename_changes_every_use_and_keeps_saves() {
         "textDocument/prepareRename",
         &e.at("rules.rivet", line, col + 1),
     );
-    assert_eq!(prep.get("placeholder").str(), Some("ORB_REACH"));
+    assert_eq!(prep.at("placeholder").str(), Some("ORB_REACH"));
     let edit = rename(&mut e, "rules.rivet", "ORB_REACH", 0, "ORB_RANGE").unwrap();
     let files = applied(&e, &edit);
     assert!(files.len() >= 2, "{files:?}");
@@ -532,7 +532,7 @@ fn rename_in_a_tag_struct_keeps_studio_attributes() {
 fn labels(r: &Json) -> Vec<String> {
     r.arr()
         .iter()
-        .map(|i| i.get("label").str().unwrap().to_string())
+        .map(|i| i.at("label").str().unwrap().to_string())
         .collect()
 }
 
@@ -680,7 +680,7 @@ fn format_puts_a_file_in_rivets_layout() {
     if messy == good {
         assert_eq!(r.arr().len(), 0);
     } else {
-        assert_eq!(r.arr()[0].get("newText").str(), Some(good.as_str()));
+        assert_eq!(r.arr()[0].at("newText").str(), Some(good.as_str()));
     }
     e.close();
 }

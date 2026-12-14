@@ -1,0 +1,46 @@
+use rules.{Curio, Rarity, rarity}
+
+pub let FLOOR = Color3.fromRGB(110, 70, 48)
+pub let WALL = Color3.fromRGB(196, 178, 150)
+pub let VELVET = Color3.fromRGB(130, 28, 40)
+pub let OAK = Color3.fromRGB(120, 82, 52)
+pub let BRASS = Color3.fromRGB(214, 170, 70)
+pub let PANEL = Color3.fromRGB(28, 24, 26)
+pub let LIGHT = Color3.fromRGB(244, 236, 220)
+pub let GOLD = Color3.fromRGB(250, 210, 100)
+pub let GREEN = Color3.fromRGB(70, 150, 80)
+pub let DIM = Color3.fromRGB(150, 140, 130)
+
+pub fn rarity_color(curio: Curio) -> Color3 {
+    match rarity(curio) {
+        Common => LIGHT
+        Rare => Color3.fromRGB(110, 170, 255)
+        Legendary => Color3.fromRGB(255, 150, 60)
+    }
+}
+
+pub fn rarity_name(r: Rarity) -> string {
+    match r {
+        Common => "Common"
+        Rare => "Rare"
+        Legendary => "Legendary"
+    }
+}
+
+-- How each curio stands on the plinth: its shape, size, colour and what it is made of.
+pub fn curio_part(curio: Curio) -> Part {
+    match curio {
+        Teacup => Part(Shape: .Cylinder, Size: Vector3(1.2, 1.6, 1.6), Color: Color3.fromRGB(245, 245, 250), Material: .SmoothPlastic)
+        Pocketwatch => Part(Shape: .Cylinder, Size: Vector3(0.4, 2, 2), Color: BRASS, Material: .Metal)
+        Snowglobe => Part(Shape: .Ball, Size: Vector3(2.2, 2.2, 2.2), Color: Color3.fromRGB(200, 230, 255), Material: .Glass, Transparency: 0.3)
+        Compass => Part(Shape: .Cylinder, Size: Vector3(0.6, 2.4, 2.4), Color: Color3.fromRGB(150, 110, 60), Material: .Wood)
+        MusicBox => Part(Size: Vector3(2.6, 1.6, 1.8), Color: Color3.fromRGB(150, 60, 70), Material: .Wood)
+        Telescope => Part(Shape: .Cylinder, Size: Vector3(4, 0.9, 0.9), Color: BRASS, Material: .Metal)
+        Hourglass => Part(Size: Vector3(1.4, 2.8, 1.4), Color: Color3.fromRGB(230, 200, 130), Material: .Glass, Transparency: 0.2)
+        Globe => Part(Shape: .Ball, Size: Vector3(2.6, 2.6, 2.6), Color: Color3.fromRGB(70, 120, 190), Material: .SmoothPlastic)
+        Lantern => Part(Size: Vector3(1.4, 2.4, 1.4), Color: Color3.fromRGB(255, 200, 90), Material: .Neon)
+        Astrolabe => Part(Shape: .Cylinder, Size: Vector3(0.5, 3, 3), Color: GOLD, Material: .Foil)
+        Crown => Part(Size: Vector3(2.4, 1.4, 2.4), Color: GOLD, Material: .Foil)
+        DragonEgg => Part(Shape: .Ball, Size: Vector3(2.4, 3.2, 2.4), Color: Color3.fromRGB(120, 230, 140), Material: .Neon)
+    }
+}

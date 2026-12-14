@@ -4,7 +4,7 @@
 -- Written by Rivet from saved.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread
 do
-	local map, files, shift = "1 0 612 20 613 21 614 22 615 23 617 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 602 11 612 20 613 21 614 22 615 23 617 0", {"saved.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.

@@ -139,7 +139,7 @@ pub enum Meaning {
 
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
@@ -534,7 +534,15 @@ impl Analysis {
         }
         if matches!(
             name,
-            "int" | "number" | "string" | "bool" | "Result" | "Set" | "Character"
+            "int"
+                | "number"
+                | "string"
+                | "bool"
+                | "buffer"
+                | "any"
+                | "Result"
+                | "Set"
+                | "Character"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
@@ -1067,7 +1075,9 @@ impl Analysis {
         };
         match want {
             Want::Type => {
-                for n in ["int", "number", "string", "bool", "Result", "Set"] {
+                for n in [
+                    "int", "number", "string", "bool", "buffer", "any", "Result", "Set",
+                ] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }
                 add(
@@ -1195,6 +1205,7 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Bool => "bool".into(),
         ApiType::Unit => "()".into(),
         ApiType::Any => "any".into(),
+        ApiType::Buffer => "buffer".into(),
         ApiType::Named(n) => n.clone(),
         ApiType::Enum(e) => format!("Enum.{e}"),
         ApiType::Optional(t) if matches!(**t, ApiType::Fn(..)) => format!("({})?", api_ty(t)),

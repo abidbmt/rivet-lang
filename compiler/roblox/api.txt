@@ -559,8 +559,8 @@ class AudioStreamReader Instance creatable
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
-  fn Peek(into: any) -> int
-  fn Read(into: any) -> int
+  fn Peek(into: [buffer]) -> int
+  fn Read(into: [buffer]) -> int
   prop Layout: Enum.AudioChannelLayout
   prop SampleFormat: Enum.AudioSampleFormat readonly
   prop SampleRate: int readonly
@@ -571,7 +571,7 @@ class AudioStreamWriter Instance creatable
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
   fn Space() -> int
-  fn Write(audioBuffer: any) -> int
+  fn Write(audioBuffer: [buffer]) -> int
   prop Layout: Enum.AudioChannelLayout
   prop SampleFormat: Enum.AudioSampleFormat readonly
   prop SampleRate: int readonly
@@ -3230,7 +3230,7 @@ class OpenCloudApiV1 Instance deprecated
 class OpenCloudService Instance service deprecated
 class OperationGraph Instance creatable
 class OrderedDataStore GlobalDataStore
-  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: any, maxValue: any) -> DataStorePages? yields
+  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: int = default, maxValue: int = default) -> DataStorePages? yields
 class OutfitPages Pages
 class OutputLink Object
 class PVAdornment GuiBase3d
@@ -10207,9 +10207,9 @@ datatype Font
   field Style: Enum.FontStyle
   field Bold: bool
 datatype InstanceHandle
-  new new(instance: Instance?) -> InstanceHandle
+  new new(instance: Instance? = default) -> InstanceHandle
   method Get() -> Instance?
-  method Wait(timeout: number?) -> Instance?
+  method Wait(timeout: number? = default) -> Instance?
 datatype NumberRange
   new new(value: number) -> NumberRange
   new new(minimum: number, maximum: number) -> NumberRange
@@ -10473,52 +10473,52 @@ datatype Vector3int16
   op Vector3int16 / number -> Vector3int16
 
 library bit32
-  static arshift(x: number, disp: number) -> number
-  static band(numbers: any) -> number
-  static bnot(x: number) -> number
-  static bor(numbers: any) -> number
-  static btest(numbers: any) -> bool
-  static bxor(numbers: any) -> number
-  static byteswap(x: number) -> number
-  static countlz(n: number) -> number
-  static countrz(n: number) -> number
-  static extract(n: number, field: number, width: number = default) -> number
-  static replace(n: number, v: number, field: number, width: number = default) -> number
-  static lrotate(x: number, disp: number) -> number
-  static lshift(x: number, disp: number) -> number
-  static rrotate(x: number, disp: number) -> number
-  static rshift(x: number, disp: number) -> number
+  static arshift(x: number, disp: number) -> int
+  static band(...: number) -> int
+  static bnot(x: number) -> int
+  static bor(...: number) -> int
+  static btest(...: number) -> bool
+  static bxor(...: number) -> int
+  static byteswap(x: number) -> int
+  static countlz(n: number) -> int
+  static countrz(n: number) -> int
+  static extract(n: number, field: number, width: number = default) -> int
+  static replace(n: number, v: number, field: number, width: number = default) -> int
+  static lrotate(x: number, disp: number) -> int
+  static lshift(x: number, disp: number) -> int
+  static rrotate(x: number, disp: number) -> int
+  static rshift(x: number, disp: number) -> int
 library buffer
-  static create(size: number) -> any
-  static fromstring(str: string) -> any
-  static tostring(b: any) -> string
-  static len(b: any) -> number
-  static readbits(b: any, bitOffset: number, bitCount: number) -> number
-  static readi8(b: any, offset: number) -> number
-  static readu8(b: any, offset: number) -> number
-  static readi16(b: any, offset: number) -> number
-  static readu16(b: any, offset: number) -> number
-  static readi32(b: any, offset: number) -> number
-  static readu32(b: any, offset: number) -> number
-  static readf32(b: any, offset: number) -> number
-  static readvectorf32x2(b: any, offset: number) -> any
-  static readvectorf32x3(b: any, offset: number) -> any
-  static readf64(b: any, offset: number) -> number
-  static writebits(b: any, bitOffset: number, bitCount: number, value: number) -> ()
-  static writei8(b: any, offset: number, value: number) -> ()
-  static writeu8(b: any, offset: number, value: number) -> ()
-  static writei16(b: any, offset: number, value: number) -> ()
-  static writeu16(b: any, offset: number, value: number) -> ()
-  static writei32(b: any, offset: number, value: number) -> ()
-  static writeu32(b: any, offset: number, value: number) -> ()
-  static writef32(b: any, offset: number, value: number) -> ()
-  static writevectorf32x2(b: any, offset: number, value: any) -> ()
-  static writevectorf32x3(b: any, offset: number, value: any) -> ()
-  static writef64(b: any, offset: number, value: number) -> ()
-  static readstring(b: any, offset: number, count: number) -> string
-  static writestring(b: any, offset: number, value: string, count: number?) -> ()
-  static copy(target: any, targetOffset: number, source: any, sourceOffset: number? = default, count: number?) -> ()
-  static fill(b: any, offset: number, value: number, count: number?) -> ()
+  static create(size: number) -> buffer
+  static fromstring(str: string) -> buffer
+  static tostring(b: buffer) -> string
+  static len(b: buffer) -> int
+  static readbits(b: buffer, bitOffset: number, bitCount: number) -> int
+  static readi8(b: buffer, offset: number) -> int
+  static readu8(b: buffer, offset: number) -> int
+  static readi16(b: buffer, offset: number) -> int
+  static readu16(b: buffer, offset: number) -> int
+  static readi32(b: buffer, offset: number) -> int
+  static readu32(b: buffer, offset: number) -> int
+  static readf32(b: buffer, offset: number) -> number
+  static readvectorf32x2(b: buffer, offset: number) -> any
+  static readvectorf32x3(b: buffer, offset: number) -> any
+  static readf64(b: buffer, offset: number) -> number
+  static writebits(b: buffer, bitOffset: number, bitCount: number, value: number) -> ()
+  static writei8(b: buffer, offset: number, value: number) -> ()
+  static writeu8(b: buffer, offset: number, value: number) -> ()
+  static writei16(b: buffer, offset: number, value: number) -> ()
+  static writeu16(b: buffer, offset: number, value: number) -> ()
+  static writei32(b: buffer, offset: number, value: number) -> ()
+  static writeu32(b: buffer, offset: number, value: number) -> ()
+  static writef32(b: buffer, offset: number, value: number) -> ()
+  static writevectorf32x2(b: buffer, offset: number, value: any) -> ()
+  static writevectorf32x3(b: buffer, offset: number, value: any) -> ()
+  static writef64(b: buffer, offset: number, value: number) -> ()
+  static readstring(b: buffer, offset: number, count: number) -> string
+  static writestring(b: buffer, offset: number, value: string, count: number? = default) -> ()
+  static copy(target: buffer, targetOffset: number, source: buffer, sourceOffset: number? = default, count: number? = default) -> ()
+  static fill(b: buffer, offset: number, value: number, count: number? = default) -> ()
 library coroutine
   static close(co: any) -> (bool, any)
   static create(f: any) -> any
@@ -10596,13 +10596,13 @@ library os
 library string
   static byte(s: string, i: number = default, j: number = default) -> int
   static char(...: any) -> string
-  static find(s: string, pattern: string, init: number = default, plain: bool = default) -> (number, number)
+  static find(s: string, pattern: string, init: int = default, plain: bool = default) -> (int, int)?
   static format(formatstring: string, ...: any) -> string
   static gmatch(s: string, pattern: string) -> any
-  static gsub(s: string, pattern: string, replacement: any, n: number) -> (string, number)
+  static gsub(s: string, pattern: string, replacement: any, n: int = default) -> (string, int)
   static len(s: string) -> int
   static lower(s: string) -> string
-  static match(s: string, pattern: string, init: number = default) -> string
+  static match(s: string, pattern: string, init: int = default) -> string?
   static pack(format: string, ...: any) -> string
   static packsize(format: string) -> number
   static rep(s: string, n: int) -> string
