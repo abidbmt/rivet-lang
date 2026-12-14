@@ -1,12 +1,14 @@
-sent 6756 bytes to place 91749230632284 in a Luau execution task
-task COMPLETE after 6 s: universes/10787179085/places/91749230632284/versions/17/luau-execution-sessions/d63b1f93-e8b5-4776-a3af-d93b3afb2745/tasks/d63b1f93-e8b5-4776-a3af-d93b3afb2745
+sent 7453 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 6 s: universes/10787179085/places/91749230632284/versions/17/luau-execution-sessions/1dd74766-c3c7-4db1-8dd0-e3338f488833/tasks/1dd74766-c3c7-4db1-8dd0-e3338f488833
 --- what the task printed ---
-Roblox 0.750.0.7502040, 10000 parts, the middle of 9 runs, in ms
-  add: tagging 10.04 / 17.04, handlers 7.31 / 16.41
-add | tag signals 17.33 | Collections 33.45
-start | tag signals 24.63 | Collections 36.15
-remove | tag signals 13.90 | Collections 29.15
-loop | tag signals 3.48 | Collections 1.52
-loop + field | tag signals 8.04 | Collections 2.54
+Roblox 0.750.0.7502040, 10000 parts, the middle of 9 runs, in ms: all, then own code + handlers
+job | tag signals | Collections
+add | 17.28 (10.09 + 6.95) | 37.67 (19.47 + 17.72)
+start | 26.47 (14.60 + 11.99) | 36.81 (22.21 + 13.63)
+remove | 13.81 (8.20 + 5.64) | 29.79 (14.46 + 15.29)
+add after a loop | 7.68 | 16.95
+loop | 3.34 | 1.40
+loop + field | 7.16 | 2.56
+a loop right after one part is tagged sees | 1 | 0
 ---
 returned: []
