@@ -44,6 +44,10 @@ pub struct Storage {
     /// Names that stand for a place in such a list: a `for`'s name, the value
     /// of `retain`'s function, by the list.
     pub items: HashMap<LocalId, LocalId>,
+    /// In a loop over an entity struct, or a function given one, a field
+    /// read nothing could have removed since uses the slot in hand
+    /// (`crate::entities`).
+    pub entity_rows: bool,
 }
 
 impl Storage {
@@ -212,6 +216,7 @@ pub fn storage(p: &Program) -> Storage {
     whole_reads(p, &parents, &mut out);
     cases_in_parts(p, &parents, &mut out);
     columns(p, &parents, &mut out);
+    out.entity_rows = true;
     out
 }
 
@@ -220,7 +225,8 @@ pub fn storage(p: &Program) -> Storage {
 fn flat_fields(p: &Program, out: &mut Storage) {
     let kept = p.kept();
     for (s, def) in p.structs.iter().enumerate() {
-        if kept[s] {
+        // An entity's fields are columns already, a value each.
+        if kept[s] || def.entity.is_some() {
             continue;
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();

@@ -1,0 +1,246 @@
+use rules.{GROUND, SKY, STAR_SPEED, GRAVITY, MOTE_SIZE, MOTE_LIFE, FADE, PULL, PULL_SPEED, TAKE, LOOSE, HIT, WELL, WELL_AT, in_shower, stars_per_second, motes_of, burst, bounce, settled, spot}
+use look.{STAR, MOTE, flash}
+use gatherer.{gather, bank, knock}
+
+-- A star on its way down.
+pub entity struct Star {
+    part: Part
+    at: Vector3
+    speed: Vector3
+    size: number
+}
+
+-- A mote of stardust, thrown out where a star lands. Walk near it and it flies to you.
+pub entity struct Mote {
+    at: Vector3
+    speed: Vector3
+    age: number = 0
+    resting: bool = false
+    dim: bool = false
+    part: Part? = nil
+}
+
+-- Who is on the meadow this step, and where: kept between steps, so a step makes no new table.
+let walkers: [Player] = []
+let spots: [Vector3] = []
+
+pub var clock = 0.0
+var owed = 0.0
+var showering = false
+
+pub client var shower = false
+
+client remote fn shower_now(now: bool) {
+    shower = now
+}
+
+-- A mote falls, bounces and comes to rest.
+pub fn drift(mote: Mote, dt: number) {
+    if mote.resting {
+        return
+    }
+    var speed = mote.speed - Vector3(0, GRAVITY * dt, 0)
+    var at = mote.at + speed * dt
+    let low = GROUND + MOTE_SIZE / 2
+    if at.Y <= low {
+        at = Vector3(at.X, low, at.Z)
+        speed = bounce(speed)
+        if settled(speed) {
+            mote.resting = true
+            speed = Vector3(0, 0, 0)
+        }
+    }
+    mote.at = at
+    mote.speed = speed
+}
+
+fn throw(at: Vector3, speed: Vector3, sky: Folder) {
+    let part = Part(
+        Name: "Mote",
+        Shape: .Ball,
+        Size: Vector3(MOTE_SIZE, MOTE_SIZE, MOTE_SIZE),
+        CFrame: CFrame(at),
+        Color: MOTE,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CastShadow: false,
+        Parent: sky,
+    )
+    Mote.add(at: at, speed: speed, part: part)
+}
+
+fn drop_star(sky: Folder) {
+    let size = 1.4 + math.random() * 1.6
+    -- One star in three falls near someone.
+    var aim = spot(math.random(), math.random())
+    if walkers.len() > 0 and math.random() < 0.35 {
+        let near = spots[math.random(1, spots.len())]
+        aim = Vector3(near.X + math.random(-6, 6), GROUND, near.Z + math.random(-6, 6))
+    }
+    let from = aim + Vector3(math.random(-70, 70), SKY, math.random(-70, 70))
+    let part = Part(
+        Name: "Star",
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(from),
+        Color: STAR,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: sky,
+    ) {
+        PointLight(Color: STAR, Range: 18, Brightness: 3)
+        ParticleEmitter(
+            Color: ColorSequence(STAR),
+            LightEmission: 1,
+            Rate: 60,
+            Lifetime: NumberRange(0.4, 0.8),
+            Speed: NumberRange(0),
+            Size: NumberSequence(size * 0.8, 0),
+        )
+    }
+    Star.add(part: part, at: from, speed: (aim - from).Unit * STAR_SPEED, size: size)
+}
+
+-- A star lands: it breaks into motes, and anyone beside it is thrown clear, dropping dust.
+fn land(at: Vector3, size: number, sky: Folder) {
+    flash(at, size * 3)
+    let n = motes_of(size)
+    for i in 1..n {
+        throw(at + Vector3(0, 1, 0), burst(i, n, 16 + math.random() * 12), sky)
+    }
+    for i in 1..walkers.len() {
+        if (spots[i] - at).Magnitude < HIT {
+            let lost = knock(walkers[i], at)
+            for j in 1..lost {
+                throw(spots[i], burst(j, lost, 22), sky)
+            }
+        }
+    }
+}
+
+fn step_stars(dt: number, sky: Folder) {
+    for star in Star {
+        star.at += star.speed * dt
+        if star.at.Y > GROUND {
+            star.part.Position = star.at
+            continue
+        }
+        let at = Vector3(star.at.X, GROUND, star.at.Z)
+        let size = star.size
+        star.part.Destroy()
+        Star.remove(star)
+        land(at, size, sky)
+    }
+}
+
+fn step_motes(dt: number) {
+    for mote in Mote {
+        mote.age += dt
+        if mote.age > MOTE_LIFE {
+            mote.part?.Destroy()
+            Mote.remove(mote)
+            continue
+        }
+        -- The nearest walker in reach pulls the mote in, and gathers it once it is close.
+        var best = 0
+        var near: number = PULL
+        if mote.age > LOOSE {
+            for i in 1..spots.len() {
+                let d = (spots[i] - mote.at).Magnitude
+                if d < near {
+                    near = d
+                    best = i
+                }
+            }
+        }
+        if best > 0 and near < TAKE {
+            gather(walkers[best])
+            mote.part?.Destroy()
+            Mote.remove(mote)
+            continue
+        }
+        let moving = best > 0 or not mote.resting
+        if best > 0 {
+            mote.speed = (spots[best] - mote.at).Unit * PULL_SPEED
+            mote.at += mote.speed * dt
+            mote.resting = false
+        } else {
+            drift(mote, dt)
+        }
+        let part = mote.part ?? continue
+        if moving {
+            part.Position = mote.at
+        }
+        if not mote.dim and mote.age > FADE {
+            mote.dim = true
+            part.Transparency = 0.6
+        }
+    }
+}
+
+-- Who is where, and dust poured into the well by anyone standing at it.
+fn find_walkers() {
+    walkers.clear()
+    spots.clear()
+    for player in Players.GetPlayers() {
+        let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? continue
+        walkers.push(player)
+        spots.push(root.Position - Vector3(0, 1.5, 0))
+        if (root.Position - WELL_AT).Magnitude < WELL {
+            bank(player)
+        }
+    }
+}
+
+pub fn run_sky() {
+    let sky = Folder(Name: "Sky", Parent: workspace)
+    on RunService.Heartbeat until sky |dt| {
+        clock += dt
+        if in_shower(clock) != showering {
+            showering = in_shower(clock)
+            shower_now.all(showering)
+        }
+        find_walkers()
+        owed += stars_per_second(clock) * dt
+        while owed >= 1 {
+            owed -= 1
+            drop_star(sky)
+        }
+        step_stars(dt, sky)
+        step_motes(dt)
+    }
+}
+
+pub fn motes_lying() -> int {
+    Mote.len()
+}
+
+test("a mote thrown up falls, bounces and comes to rest on the ground") {
+    let mote = Mote.add(at: Vector3(0, 6, 0), speed: Vector3(4, 20, 0))
+    for _ in 1..600 {
+        drift(mote, 1 / 60)
+    }
+    expect(mote.resting)
+    expect(math.abs(mote.at.Y - (GROUND + MOTE_SIZE / 2)) < 0.001)
+    expect(mote.at.X > 3)
+}
+
+test("motes are counted as they come and go") {
+    let a = Mote.add(at: Vector3(0, 1, 0), speed: Vector3(0, 0, 0))
+    let b = Mote.add(at: Vector3(5, 1, 0), speed: Vector3(0, 0, 0))
+    expect(Mote.len() == 2)
+    Mote.remove(a)
+    expect(Mote.len() == 1)
+    expect(not Mote.has(a))
+    expect(Mote.has(b))
+    var seen = 0
+    for mote in Mote {
+        seen += 1
+        expect(mote.at.X == 5)
+    }
+    expect(seen == 1)
+}

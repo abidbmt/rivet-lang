@@ -141,7 +141,9 @@ pub enum Meaning {
 }
 
 /// The words before a declaration that are names to the parser.
-const MODIFIERS: &[&str] = &["pub", "saved", "tag", "server", "client", "remote"];
+const MODIFIERS: &[&str] = &[
+    "pub", "saved", "tag", "entity", "server", "client", "remote",
+];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
@@ -245,7 +247,7 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
-                Ty::Struct(s) | Ty::Tag(s) | Ty::Kids(s) => field(*s),
+                Ty::Struct(s) | Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
                 Ty::OwnEnum(e) => case(*e),
                 _ => None,
             },
@@ -346,6 +348,16 @@ impl Analysis {
                 Kind::EnumMember,
                 format!("Enum.{}.{name}", api.enums[e].name),
             )),
+            Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
+                let n = &p.structs[s as usize].name;
+                match name {
+                    "add" => Some((Kind::Method, format!("{n}.add(field: value) -> {n}"))),
+                    "remove" => Some((Kind::Method, format!("{n}.remove(x)"))),
+                    "has" => Some((Kind::Method, format!("{n}.has(x) -> bool"))),
+                    "len" => Some((Kind::Method, format!("{n}.len() -> int"))),
+                    _ => None,
+                }
+            }
             Recv::Struct(s) => {
                 let n = &p.structs[s as usize].name;
                 match name {
@@ -761,6 +773,10 @@ impl Analysis {
                     let d = &p.structs[s as usize];
                     let word = if d.saved {
                         "saved struct".to_string()
+                    } else if d.entity == Some(crate::typed::Side::Client) {
+                        "client entity struct".to_string()
+                    } else if d.entity.is_some() {
+                        "entity struct".to_string()
                     } else if let Some(c) = d.tag {
                         format!("tag struct {}: {}", d.name, api().classes[c as usize].name)
                     } else {
@@ -837,7 +853,7 @@ impl Analysis {
         };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
-                Ty::Struct(s) => struct_fields(*s, &mut out),
+                Ty::Struct(s) | Ty::Entity(s) => struct_fields(*s, &mut out),
                 Ty::Tag(s) | Ty::Kids(s) => {
                     struct_fields(*s, &mut out);
                     if let Some(&c) = p.types.tag_bases.get(s) {
@@ -920,7 +936,9 @@ impl Analysis {
             Recv::Remote(_) => names = vec!["all".to_string()],
             Recv::Struct(s) => {
                 let d = &p.structs[s as usize];
-                names = if d.tag.is_some() {
+                names = if d.entity.is_some() {
+                    ["add", "remove", "has", "len"].map(String::from).to_vec()
+                } else if d.tag.is_some() {
                     ["add", "remove", "added", "removed"]
                         .map(String::from)
                         .to_vec()

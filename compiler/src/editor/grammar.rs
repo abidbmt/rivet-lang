@@ -9,7 +9,9 @@ use super::json::{Json, obj};
 use crate::syntax::lexer::keywords;
 
 /// The words before a declaration, which are names to the parser.
-const MODIFIERS: &[&str] = &["pub", "saved", "tag", "server", "client", "remote"];
+const MODIFIERS: &[&str] = &[
+    "pub", "saved", "tag", "entity", "server", "client", "remote",
+];
 
 pub fn textmate() -> String {
     let mut control: Vec<&str> = keywords()

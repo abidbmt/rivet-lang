@@ -1,0 +1,111 @@
+let LOW = 0.95
+let GRAVITY = 70
+let LIFE = 5
+let COUNT = 50000
+let STEPS = 300
+let RUNS = 5
+
+entity struct Mote {
+    at: Vector3
+    speed: Vector3
+    age: number = 0
+    resting: bool = false
+}
+
+var made = 0
+var gone = 0
+
+fn throw() {
+    made += 1
+    let k = made
+    Mote.add(
+        at: Vector3(k * 37 % 200 - 100, 20 + k * 13 % 40, k * 91 % 200 - 100),
+        speed: Vector3(k * 7 % 11 - 5, k * 5 % 9, k * 3 % 11 - 5),
+        age: k % 300 / 60,
+    )
+}
+
+fn drift(mote: Mote, dt: number) {
+    if mote.resting {
+        return
+    }
+    var speed = mote.speed - Vector3(0, GRAVITY * dt, 0)
+    var at = mote.at + speed * dt
+    if at.Y <= LOW {
+        at = Vector3(at.X, LOW, at.Z)
+        speed = Vector3(speed.X * 0.6, -speed.Y * 0.35, speed.Z * 0.6)
+        if speed.Magnitude < 2 {
+            mote.resting = true
+            speed = Vector3(0, 0, 0)
+        }
+    }
+    mote.at = at
+    mote.speed = speed
+}
+
+fn step(dt: number) {
+    var out = 0
+    for mote in Mote {
+        mote.age += dt
+        if mote.age > LIFE {
+            Mote.remove(mote)
+            out += 1
+            continue
+        }
+        drift(mote, dt)
+    }
+    gone += out
+    for _ in 1..out {
+        throw()
+    }
+}
+
+fn middle(times: [number]) -> number {
+    for i in 2..times.len() {
+        var j = i
+        while j > 1 and times[j - 1] > times[j] {
+            let t = times[j]
+            times[j] = times[j - 1]
+            times[j - 1] = t
+            j -= 1
+        }
+    }
+    times[(times.len() + 1) // 2]
+}
+
+let middles: [number] = []
+var worst = 0.0
+for run in 1..RUNS {
+    for mote in Mote {
+        Mote.remove(mote)
+    }
+    await task.wait()
+    made = 0
+    gone = 0
+    for _ in 1..COUNT {
+        throw()
+    }
+    await task.wait()
+    let times: [number] = []
+    for s in 1..STEPS {
+        let started = os.clock()
+        step(1 / 60)
+        times.push(os.clock() - started)
+        await task.wait()
+    }
+    -- `middle` sorts the timings, so the last is the slowest step.
+    middles.push(middle(times))
+    worst = math.max(worst, times[times.len()])
+}
+
+var ages = 0.0
+var heights = 0.0
+var resting = 0
+for mote in Mote {
+    ages += mote.age
+    heights += mote.at.Y
+    if mote.resting {
+        resting += 1
+    }
+}
+print("{math.floor(middle(middles) * 1000000 + 0.5) / 1000} ms a step, worst {math.floor(worst * 1000000 + 0.5) / 1000}, rivet: {Mote.len()} motes, {gone} gone, {resting} resting, ages {math.floor(ages + 0.5)}, heights {math.floor(heights + 0.5)}")

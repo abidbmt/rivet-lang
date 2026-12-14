@@ -123,7 +123,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
         let needs_instance = def.params.iter().any(|&l| {
             matches!(
                 p.types.get(p.locals[l as usize].ty),
-                Ty::Class(_) | Ty::Tag(_)
+                Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)
             )
         });
         if def.test.is_some()
@@ -267,7 +267,10 @@ impl Walk<'_> {
         let x = self.p.expr(e);
         let span = x.span;
         match &x.kind {
-            TExprKind::Global(name) => return self.stop(format!("`{name}`"), span),
+            // `math.pi` and `math.huge` are Luau's own.
+            TExprKind::Global(name) if !name.starts_with("math.") => {
+                return self.stop(format!("`{name}`"), span);
+            }
             TExprKind::Service(name) => return self.stop(format!("`{name}`"), span),
             TExprKind::Method(_, name, _) => {
                 return self.stop(format!("Roblox's method `{name}`"), span);
