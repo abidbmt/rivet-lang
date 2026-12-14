@@ -1132,6 +1132,40 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 16. Roblox's security guide (client-server-boundary.md, changed 2026-07-28) warns of strings sent very long to make the server work, and asks for strings a client sends to be valid UTF-8, since a data store turns away anything else: a wish written into a save would then lose the save (pain 21). Characters, not bytes, since a game's limits are in letters and an emoji is 4 bytes; `#text <= 4 * n` first, so `utf8.len` never walks a megabyte. 200 is a judgement: above any string a Rivet game sends (Lanterns' wish, 60 letters, whose own rule still tells the player), small enough that the work a string makes stays small. The cap goes in `@limit` beside `per_second` rather than an option of its own: one option holds what each player may send, and a later `@limit(items: 20)` on a list fits it. A dropped call is silent, as a failed type check is, and spends the player's `per_second` turn, since the rate limit runs first. Checked on real Roblox (tests/roblox/run.py limit): 20 é's (40 bytes) pass a cap of 20 and 21 don't; 200 and 1,000 pass and 201 and 1,001 don't; an invalid byte, a surrogate's encoding and a megabyte are dropped.
   undo:    easy: check.rs limit, luau.rs sent_check
 
+2026-12-14  A run on real Roblox sends the game's model beside the task, not inside it
+  before:  tools/roblox-run.py pastes build/rivet.rbxm into the task's script as base64
+           -- a script holds at most 4 MB, so a model past 3 MB can't run
+  after:   tools/roblox-run.py uploads build/rivet.rbxm as the task's binary input
+           local MODEL: buffer = ({...})[1].BinaryInput   -- tools/roblox-task.luau
+  why:     Open Cloud takes up to 100 MiB beside a task (Luau execution reference, stable, read 2026-12-14), and SerializationService reads the buffer as it comes. Tasks and binary inputs are 5 a minute per key owner, shared by every thread's runs, so a 429 is now waited out 15 s at a time, up to nine times, where before it gave up after 15 s. Checked on Roblox 0.750.0.7502040, 2026-12-14: all 12 projects in examples/ ran as before; a program of 80,000 numbers (a 468 KB model, 20 times harbor's 23.5 KB) and one of 700,000 (4.09 MB, past what the old script could hold) ran and printed the right totals; the tests/roblox checks, which send Luau files as the script and no model, pass as before.
+  undo:    easy: roblox-run.py binary_input, roblox-task.luau
+
+2026-12-14  `rivet publish`: the game built into the place as it is on Roblox, and uploaded through Open Cloud
+  before:  $ python3 tools/roblox-template.py ~/.cache/rivet/template
+           $ rivet place examples/keep --template ~/.cache/rivet/template
+           -- then open build/place.rbxl in Studio and publish it by hand
+  after:   $ rivet publish examples/keep 126266032320624
+           saved version 3 of place 126266032320624 (game 10787179085)
+           $ rivet publish examples/keep 126266032320624 --live --restart
+           published version 4 of place 126266032320624 (game 10787179085)
+           restarting 0 servers on older versions, with 0 players
+  why:     the plan's own example of an Open Cloud API the rivet command should use (pains 30, 35). It downloads the place as it is now (Asset Delivery), puts Rivet's folders in as `rivet place --template` does, so the owner's world and settings stay, and uploads it through Update Asset, which the place-publishing guide now names (read 2026-12-14). A saved version is the default: no live server runs it until it is published, in Studio or with `--live`. `--restart` restarts only the servers on older versions of that place (`excludeCurrentVersion`). After the upload it downloads the version back and checks Roblox kept this build's `ServerScriptService.Rivet.main`, so "saved" means saved. Each upload keeps its line maps in `build/published/<place>-<version>/`, which builds leave alone, for `rivet errors`. Rust's standard library has no HTTPS and the compiler has no dependencies, so requests go through the system's `curl` (Windows 10 1803 on, macOS, Linux), with the key from `$ROBLOX_API_KEY` passed on curl's standard input, never its command line. Checked, 2026-12-14, on "Rivet publish check" (place 126266032320624), a place made for it in the test game, never the owner's test place: hello saved as version 2 (a Luau execution task on that version required Rivet's scripts and printed 42), coin-field as version 3 (Asset Delivery gave it back with this build's scripts), then tests/roblox/oops published as version 4 and played on a live server; Update Asset gives back the same version when the place is unchanged. `tests/cloud.rs` checks the requests in order against a stand-in server.
+  undo:    easy: publish.rs, cloud.rs; the key needs universe-places:write to save, universe:publish to publish, universe:write to restart, legacy-asset:manage to download
+
+2026-12-14  `rivet errors`: a live game's errors, named by the Rivet lines of the version that ran
+  before:  -- Creator Hub's server logs, for a stop outside a thread:
+           ServerScriptService.Rivet.main:153: the server's first run stops on purpose
+  after:   $ rivet errors tests/roblox/oops
+           place 126266032320624, version 4: 2 errors on 1 server, 0 play sessions
+
+           main.rivet:24: the server's first run stops on purpose
+             1 time on the server, last at 2026-12-14T15:34:18.066Z
+             stack:
+               main.rivet:24
+  why:     pains 20 and 39. For each of the last versions published from the project (3 unless given), it lists the servers that ran it, reads their logs and the client logs of each play session on them (Observability API, read 2026-12-14; severity 3 is an error, checked on Roblox), keeps the errors, counts repeats, and names every Luau line of Rivet's modules, server or client, through the line map kept when that version was published, so a later build can't shift them. A stop in a thread already names its Rivet lines on Roblox (game 10); this covers the rest: the top level, and the stack. Server logs, not the Error Report: they come per server with the full message and stack, and the report needs each error's hash from an analytics query first. Checked on Roblox 0.750.0.7502040, 2026-12-14: tests/roblox/oops published live to the check place, a server started there, and its stop came back as `main.rivet:24`, the right line, about 3 minutes later, as Roblox's post says logs take. The client's logs and the stops that need a player are checked against `tests/cloud.rs`'s stand-in; on Roblox they wait for a player to join the check place, which needs direct joins on for it (the owner's join went to the start place).
+           Structured logs stay unused: `LogService:Error` in Roblox's server logs carries no stack trace ("a known issue", Roblox's server-logs post, read 2026-12-14) and was reported to still print inside `pcall` (platform/roblox.md). Stops keep `error()`; see "Stops grouped in the Error Report" under Start now.
+  undo:    easy: publish.rs errors; the key needs universe:read
+
 2026-12-14  Structs and enums take type parameters, as functions do (planned)
   before:  struct Request {
                done: fn(Outcome)        -- one struct per type a queue holds, or none checked

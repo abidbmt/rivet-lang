@@ -1,0 +1,3 @@
+pub fn share(coins: int, players: int) -> int {
+    coins // players
+}
