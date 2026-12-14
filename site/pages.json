@@ -805,6 +805,62 @@
           "error": "detector.rivet:47:31: error: expected Backpack, and this is Backpack?\n  47 |         make_detector(player, pack)\n     |                               ^^^^\n    help: it may be nil: handle that with `??`\n"
         }
       ]
+    },
+    {
+      "game": "gavel",
+      "title": "Game 17: Gavel",
+      "about": "An auction hall where every screen shows the same lot, bid and clock. Bid with the buttons, against the other collectors and Old Marrow, who bids up to what the curio is worth to him. The lot, the sales and the board are `synced var`s: the server sets them, and every client reads them with no remote written.",
+      "beside": [
+        {
+          "title": "A lot every screen shows",
+          "file": "auction.rivet",
+          "line": 37,
+          "note": "Three lines. Rivet makes a remote for each, sends the value after a change, sends it to each newcomer, and on the client keeps the copy and redraws every label that reads it. By hand, each value needs its remote, a send on join, a client handler, and the labels updated from it.",
+          "rivet": "pub synced var lot = Lot()\npub synced var sales: [Sale] = []\npub synced var board: [Row] = []\n",
+          "server": "local lot: {any} = {number = 0, curio = \"Teacup\", stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}\nrivet_syncs[1] = rivet_sync(function() return lot end, function(v) remote_synced_lot:FireAllClients(rivet_pack.synced_lot(v)) end, function(p, v) remote_synced_lot:FireClient(p, rivet_pack.synced_lot(v)) end)\nlocal sales: {any} = {}\nrivet_syncs[2] = rivet_sync(function() return sales end, function(v) remote_synced_sales:FireAllClients(rivet_pack.synced_sales(v)) end, function(p, v) remote_synced_sales:FireClient(p, rivet_pack.synced_sales(v)) end)\nlocal board: {any} = {}\nrivet_syncs[3] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)\n",
+          "client": "local lot: {any} = {number = 0, curio = \"Teacup\", stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}\nlocal function synced_lot(value: {any})\n\tlot = value\n\trivet_show(rivet_shows[2])\nend\nremote_synced_lot.OnClientEvent:Connect(rivet_thread(\"remote `synced_lot`\", function(...)\n\tsynced_lot(rivet_unpack.synced_lot(...))\nend, true))\nlocal sales: {any} = {}\nlocal function synced_sales(value: {any})\n\tsales = value\n\trivet_show(rivet_shows[3])\nend\nremote_synced_sales.OnClientEvent:Connect(rivet_thread(\"remote `synced_sales`\", function(...)\n\tsynced_sales(rivet_unpack.synced_sales(...))\nend, true))\nlocal board: {any} = {}\nlocal function synced_board(value: {any})\n\tboard = value\n\trivet_show(rivet_shows[4])\nend\nremote_synced_board.OnClientEvent:Connect(rivet_thread(\"remote `synced_board`\", function(...)\n\tsynced_board(rivet_unpack.synced_board(...))\nend, true))\n",
+          "by_hand": "-- ReplicatedStorage/Auction.luau, shared by both sides\nlocal Auction = {}\nAuction.LotChanged = Instance.new(\"RemoteEvent\")\nAuction.LotChanged.Name = \"LotChanged\"\nAuction.LotChanged.Parent = script\n-- ...and SalesChanged, BoardChanged the same way\nreturn Auction\n\n-- ServerScriptService/Auction.server.luau\nlocal lot = { number = 0, curio = \"Teacup\", stage = \"Waiting\", bid = 0, leader = nil, seconds = 0 }\nlocal sales = {}\nlocal board = {}\n\nPlayers.PlayerAdded:Connect(function(player)\n\tAuction.LotChanged:FireClient(player, lot)\n\tAuction.SalesChanged:FireClient(player, sales)\n\tAuction.BoardChanged:FireClient(player, board)\nend)\n\n-- StarterPlayerScripts/Screen.client.luau\nlocal lot = { number = 0, curio = \"Teacup\", stage = \"Waiting\", bid = 0, leader = nil, seconds = 0 }\nlocal sales, board = {}, {}\n\nAuction.LotChanged.OnClientEvent:Connect(function(value)\n\tif type(value) ~= \"table\" then\n\t\treturn\n\tend\n\tlot = value\n\theadline.Text = headlineText()\n\tbidLabel.Text = bidText()\n\tclock.Text = clockText()\n\tfor _, button in bidButtons do\n\t\tupdateBidButton(button)\n\tend\nend)\nAuction.SalesChanged.OnClientEvent:Connect(function(value)\n\tsales = value\n\tredrawSales()\nend)\nAuction.BoardChanged.OnClientEvent:Connect(function(value)\n\tboard = value\n\tredrawBoard()\nend)\n"
+        },
+        {
+          "title": "A bid that changes it",
+          "file": "auction.rivet",
+          "line": 47,
+          "note": "A synced value is set like any other. Each change marks it, and it goes out once, at the end of the frame, only if it differs from what was sent. By hand, every place that changes the lot has to remember to send it, and two changes in a row send twice unless the sends are gathered.",
+          "rivet": "fn place(name: string, price: int) {\n    lot.bid = price\n    lot.leader = name\n    if lot.seconds < LAST_CALL {\n        lot.seconds = LAST_CALL\n    }\n}\n",
+          "server": "local function place(name: string, price: number)\n\tlot.bid = price\n\trivet_synced(1)\n\tlot.leader = name\n\trivet_synced(1)\n\tif lot.seconds < 5 then\n\t\tlot.seconds = 5\n\t\trivet_synced(1)\n\tend\nend\n",
+          "client": null,
+          "by_hand": "local lotDirty = false\n\nlocal function sendLot()\n\tif lotDirty then\n\t\treturn\n\tend\n\tlotDirty = true\n\ttask.defer(function()\n\t\tlotDirty = false\n\t\tAuction.LotChanged:FireAllClients(lot)\n\tend)\nend\n\nlocal function place(name: string, price: number)\n\tlot.bid = price\n\tlot.leader = name\n\tif lot.seconds < LAST_CALL then\n\t\tlot.seconds = LAST_CALL\n\tend\n\tsendLot() -- forgotten here, and the screens show the old bid\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A client that sets the lot itself",
+          "file": "screen.rivet",
+          "line": 54,
+          "before": "bid(raise)",
+          "after": "lot.bid += raise",
+          "note": "In Luau the client's copy changes, its own screen shows the bid, and nobody else sees it until the server's next send puts it back.",
+          "error": "screen.rivet:54:9: error: `lot` is synced from the server to every client: a change here would be lost at its next send\n  54 |         lot.bid += raise\n     |         ^^^^^^^^^^^^^^^^\n    help: change it on the server, from a server remote\n"
+        },
+        {
+          "title": "A stage the headline forgets",
+          "file": "screen.rivet",
+          "line": 11,
+          "before": "Unsold => \"No sale: the {curio_name(lot.curio)} goes back\"",
+          "after": "",
+          "note": "In Luau an `if` chain over the stage's name falls through, and the headline goes blank when a lot goes unsold.",
+          "error": "screen.rivet:7:5: error: this `match` misses `Unsold`\n  7 |     match lot.stage {\n    |     ^^^^^^^^^^^^^^^^^\n   help: add `Unsold => ...`, or `_ => ...` for the rest\n"
+        },
+        {
+          "title": "A list of sales with no type",
+          "file": "auction.rivet",
+          "line": 38,
+          "before": "pub synced var sales: [Sale] = []",
+          "after": "pub synced var sales = []",
+          "note": "In Luau the table holds anything, and a sale missing its price shows `nil` on every screen.",
+          "error": "auction.rivet:38:24: error: an empty list needs its type: `let names: [string] = []`\n  38 | pub synced var sales = []\n     |                        ^^\nauction.rivet:38:24: error: every client starts with `sales` as it is declared, until the server first sends it, so its value can use only what both sides have\n  38 | pub synced var sales = []\n     |                        ^^\n    help: start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server\n"
+        }
+      ]
     }
   ]
 }

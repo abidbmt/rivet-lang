@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 820 11 826 16 827 87 828 88 829 90 830 91 833 90 836 94 837 95 838 94 839 99 840 100 843 101 849 100 850 101 851 105 853 106 857 107 861 108 865 109 874 110 881 111 887 110 888 113 889 114 891 115 893 117 899 118 903 119 906 120 911 122 913 123 922 117 924 108 928 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 824 11 830 16 831 87 832 88 833 90 834 91 837 90 840 94 841 95 842 94 843 99 844 100 847 101 853 100 854 101 855 105 857 106 861 107 865 108 869 109 878 110 885 111 891 110 892 113 893 114 895 115 897 117 903 118 907 119 910 120 915 122 917 123 926 117 928 108 932 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -245,11 +245,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -291,8 +295,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -379,8 +383,8 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 		table.clear(rows)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end

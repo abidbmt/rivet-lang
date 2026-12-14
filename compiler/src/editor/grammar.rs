@@ -5,12 +5,12 @@
 //! numbers, comments and operators. What a name is comes from the server. `tests/lsp.rs` checks `editors/vscode/syntaxes/rivet.tmLanguage.json`
 //! is what this writes; `RIVET_ACCEPT=1 cargo test` writes it again.
 
-use super::json::{Json, obj};
+use crate::json::{Json, obj};
 use crate::syntax::lexer::keywords;
 
 /// The words before a declaration, which are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced",
 ];
 
 pub fn textmate() -> String {
@@ -103,7 +103,7 @@ fn pretty(j: &Json, indent: usize, out: &mut String) {
             out.push_str("{\n");
             for (i, (k, v)) in kv.iter().enumerate() {
                 out.push_str(&pad(indent + 1));
-                Json::Str(k.clone()).write(out);
+                Json::Str(k.clone()).write_to(out);
                 out.push_str(": ");
                 pretty(v, indent + 1, out);
                 out.push_str(if i + 1 < kv.len() { ",\n" } else { "\n" });
@@ -111,6 +111,6 @@ fn pretty(j: &Json, indent: usize, out: &mut String) {
             out.push_str(&pad(indent));
             out.push('}');
         }
-        other => other.write(out),
+        other => other.write_to(out),
     }
 }

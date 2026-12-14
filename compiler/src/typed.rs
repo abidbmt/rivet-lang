@@ -632,6 +632,10 @@ pub enum TExprKind {
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
     Dirty(StructId, Option<TExprId>),
+    /// After a change on the server to a `synced var`, or to what it holds:
+    /// send it to every client, once the code running now is done. Made by
+    /// `crate::follow`.
+    Synced(LocalId),
     /// In a test on Roblox, what its players do (`crate::tests`): its values
     /// are the player's name and where their body stands, for `Join`; the
     /// player, then the remote's values, for the rest.
@@ -706,6 +710,9 @@ pub struct Program {
     /// index; all false for a program with no client code.
     pub client_fns: Vec<bool>,
     pub client_locals: Vec<bool>,
+    /// Each `synced var`, with the client remote the checker made for it,
+    /// which sets the client's copy.
+    pub synced: Vec<(LocalId, FnId)>,
 }
 
 impl Program {
@@ -809,6 +816,7 @@ impl Program {
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
             | TExprKind::SavedMine(_)
+            | TExprKind::Synced(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
             | TExprKind::EntityLen(_)
@@ -932,6 +940,7 @@ impl Program {
             | TExprKind::ShowItem(..)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
+            | TExprKind::Synced(_)
             | TExprKind::Play(..)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
