@@ -19,7 +19,8 @@ typed program
 typed program + storage
   │  luau.rs      Luau text, laid out for speed
   ▼  linemap.rs   for each Luau line, its Rivet line
-build/            project.rs: the build folder; standin/rojo.rs: its place and model files
+build/            project.rs: the build folder; standin/rojo.rs: its place and model files;
+                  archive.rs: the place as a Roblox Archive
 ```
 
 ## The stages
@@ -46,7 +47,7 @@ build/            project.rs: the build folder; standin/rojo.rs: its place and m
 
 **Build folder and place** (`project.rs`, `standin/`). A project is a folder with `main.rivet`. `rivet build` writes `build/`: the server's Luau as a ModuleScript, its line map, a Script that requires it when the place runs, and the stand-in's config; when any of the program runs on the client, also the client's Luau and a LocalScript that requires it, in `StarterPlayer.StarterPlayerScripts.Rivet`. `rivet place` then has Rojo 7.7.1 make `build/place.rbxl`, a whole place with a baseplate to open offline, and `build/rivet.rbxm`, the folder `Rivet` alone. In a place both scripts sit in `ServerScriptService.Rivet`. The program is a ModuleScript so that anything can start it by requiring it: the Script in a live server or Studio, and the Open Cloud task, in which scripts do not start on their own. A run on real Roblox (`tools/roblox-run.py`) sends `rivet.rbxm` inside the task, which puts it into the test place as it is, so every setting the owner made there stays: Rivet owns only its folder.
 
-With `--template <place.rbxl>`, the place is that file as it is, the owner's test place as saved (`tools/roblox-template.py`), with Rivet's two folders put in and any earlier ones replaced.
+With `--template <place.rbxl>`, the place is that file as it is, the owner's test place as saved (`tools/roblox-template.py`), with Rivet's two folders put in and any earlier ones replaced. The template may be a Roblox Archive (`archive.rs`), as Roblox saves places from mid-January 2027: the place file inside it is filled the same way and put back, with every other record and object the archive held, as `build/place.rbx`. `--archive` writes the place as an archive without one; a new archive names its objects by BLAKE3, as Studio does. `archive.rs` reads ZIP, ZIP64 included, writes STORED entries with a fixed date so the same place gives the same bytes, and checks everything the spec asks a reader to: the manifest's order, paths, and each object against its digest.
 
 **Stand-ins** (`standin/`). Rojo builds the place until Rivet writes place files itself; Lune 0.11.2 (`standin/lune.rs`) puts Rivet's folders into a template. The compiler decides the build folder and writes Rojo's config from it; nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
 

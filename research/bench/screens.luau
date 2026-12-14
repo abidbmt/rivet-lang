@@ -1089,6 +1089,27 @@ define("yaruil (@rbxts)", function()
 	}
 end)
 
+-- Rivet: screens.rivet, written by Rivet's compiler at -O1 (screens.sh). A property that reads a
+-- `var` is set again when the var changes; a `for` over a var keeps each row whose item is the same
+-- and makes a changed row again. The shop and price jobs are the same function, as in Fusion.
+define("Rivet", function()
+	local R = require(Packages.Rivet)
+	return {
+		shop = function(holder)
+			local root = R.shop(holder)
+			return function() root:Destroy() end
+		end,
+		coins = function(holder)
+			local label = R.coins_label(holder)
+			return R.set_coins, function() label:Destroy() end
+		end,
+		price = function(holder)
+			local root = R.shop(holder)
+			return R.set_price, function() root:Destroy() end
+		end,
+	}
+end)
+
 -- Checks: a library that does not do the job is named and not timed.
 -- Screens live under game, as in a game; on Roblox this is a server, where nothing is drawn.
 local holder = Instance.new("ScreenGui")

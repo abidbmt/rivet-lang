@@ -29,7 +29,13 @@ fn root() -> PathBuf {
 #[test]
 fn the_repository_is_in_the_layout() {
     let mut files = Vec::new();
-    for dir in ["examples", "tests/cases", "syntax-map/b-braces", "bench"] {
+    for dir in [
+        "examples",
+        "tests/cases",
+        "syntax-map/b-braces",
+        "bench",
+        "research/bench",
+    ] {
         rivet_files(&root().join(dir), &mut files);
     }
     let mut wrong = Vec::new();

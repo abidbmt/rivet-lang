@@ -16,6 +16,8 @@
 //!   start.client.luau          a LocalScript that runs it on each client
 //!   standin-rojo.*.project.json  the stand-in's config, written from the above
 //!   place.rbxl                 a whole place with a baseplate, from `rivet place`
+//!   place.rbx                  the place as a Roblox Archive, in place of place.rbxl,
+//!                              with `--archive` or a template that is an archive
 //!   rivet.rbxm                 the folder `Rivet` alone, from `rivet place`
 //! ```
 //!
@@ -27,6 +29,8 @@
 //! into the test place as it is, so Rivet owns only its folder there.
 
 use std::path::{Path, PathBuf};
+
+use crate::archive;
 
 use crate::optimize::Level;
 use crate::source::SourceFile;
@@ -234,16 +238,72 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
 
 /// Builds a project, then its place file and the model of its scripts. With a
 /// template, the place is the template with Rivet's folders put in, so every
-/// setting saved in it stays; without one, a plain baseplate.
+/// setting saved in it stays; without one, a plain baseplate. The template may
+/// be a place file or a Roblox Archive; with an archive, or with `archive`
+/// asked for, the place is written as `build/place.rbx`, an archive holding
+/// everything the template's archive held.
 pub fn place(
     dir: &Path,
     level: Level,
     template: Option<&Path>,
+    archive: bool,
 ) -> Result<standin::rojo::Outputs, String> {
     let built = build(dir, level)?;
-    let outputs = standin::rojo::build(&built.build)?;
+    let mut outputs = standin::rojo::build(&built.build)?;
+    let mut wrapper = None;
     if let Some(template) = template {
-        standin::lune::merge(&built.build, template, &outputs.place)?;
+        let path = template_path(template);
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let place_file = if archive::is_archive(&bytes) {
+            let read = archive::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            if read.outside() > 0 {
+                // STAND-IN: Lune reads a source kept outside the place file as
+                // empty, so it would wipe the template's own scripts.
+                return Err(format!(
+                    "{}: the archive keeps {} script source(s) outside its place file, which the stand-in that fills a template cannot read yet; use the place saved as .rbxl",
+                    path.display(),
+                    read.outside()
+                ));
+            }
+            let inner = built.build.join(if read.place_path.ends_with(".rbxlx") {
+                "template.rbxlx"
+            } else {
+                "template.rbxl"
+            });
+            std::fs::write(&inner, &read.place).map_err(|e| format!("{}: {e}", inner.display()))?;
+            wrapper = Some(read);
+            inner
+        } else {
+            path
+        };
+        standin::lune::merge(&built.build, &place_file, &outputs.place)?;
+    }
+    if archive || wrapper.is_some() {
+        let place = std::fs::read(&outputs.place).map_err(|e| e.to_string())?;
+        let wrapped = match wrapper {
+            Some(mut template) => {
+                template.place = place;
+                template
+            }
+            None => archive::Archive::new(place),
+        };
+        let out = built.build.join("place.rbx");
+        std::fs::write(&out, wrapped.write()?).map_err(|e| format!("{}: {e}", out.display()))?;
+        std::fs::remove_file(&outputs.place).map_err(|e| e.to_string())?;
+        outputs.place = out;
     }
     Ok(outputs)
+}
+
+/// The template as named, or, named without an extension, the `.rbx` or
+/// `.rbxl` beside it that `tools/roblox-template.py` wrote.
+fn template_path(template: &Path) -> PathBuf {
+    if template.exists() || template.extension().is_some() {
+        return template.to_path_buf();
+    }
+    ["rbx", "rbxl", "rbxlx"]
+        .iter()
+        .map(|ext| template.with_extension(ext))
+        .find(|p| p.exists())
+        .unwrap_or_else(|| template.to_path_buf())
 }
