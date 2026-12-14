@@ -5,7 +5,7 @@ local function import(const, goto)
 end
 local class = 1
 local export = 2
-local catch = 3
+local implements = 3
 local typeof_ = 4
 local extends = 5
 local public = 6
@@ -14,7 +14,7 @@ local open = 8
 local declare = 9
 local extern = 10
 local override = 11
-class += catch
+class += implements
 export += typeof_
 local shape = {class = class, export = export}
 print(import(shape.class, shape.export))

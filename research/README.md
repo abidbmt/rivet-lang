@@ -11,12 +11,15 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 | [saving.md](saving.md) | Every data store library in the collection, and Roblox's guide, on pains 21 to 23: session locks, retries, shapes, values; with the requests each spends in one player's session, and reliability | each at the commit scanned, 2026-12-14 |
 | [tooling.md](tooling.md) | Every tool in the collection on pains 35, 30 and 33: 59 build, sync, test, kit, format, deploy and editor tools; place builds and formatting timed on the same files, with what each made checked, and reliability | each at the commit read, 2026-12-14 |
 | [screens.md](screens.md) | Every library in the collection on pain 40: 46 UI, state and builder libraries timed on the same three jobs on Roblox, with reliability, and the other 162 projects under the pain with why each was not run | each at the commit or npm version read, 2026-12-14 |
+| [real-code.md](real-code.md) | Rivet's syntax on six files from six collected projects (research way 5): what read better, what had no form, and what Rivet's checker said | each at the commit counted, 2026-12-14 |
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
 
 [bench/](bench/README.md) times the libraries of each note on the same work, on real Roblox and off it. `scripts/reliability.py` prints a reliability table for any projects in the census, or for one folder of a larger repository; `--any-language` counts a tool in the language it is written in.
 
 [pains/](pains/README.md) ranks plan.md's 40 pains by how much code each takes and how many bug fixes each caused in the 1,046 collected projects, per kind of project (2026-12-14). Its counting scripts and their output are beside it.
+
+[forms/](forms/README.md) counts the forms real code is written in, in the same projects, per 1,000 lines of each kind of project, beside Rivet's spelling of each (research way 3, 2026-12-14).
 
 ## Checking the links
 
