@@ -158,6 +158,7 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
         p: program,
         names,
         fn_names,
+        early: HashSet::new(),
         file,
         text: String::new(),
         map: LineMap::new(&file.name),
@@ -169,6 +170,9 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
         case_consts,
         saved_names,
     };
+    // Luau's level 2 inlines local functions. Live games run at 2 already, and
+    // Studio's tests at 1 unless a script asks (decisions.md).
+    w.line("--!optimize 2");
     w.line(header);
     let mut used = Vec::new();
     for s in &body.stmts {
@@ -231,16 +235,19 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
             w.saved(s);
         }
     }
+    // A function that nothing above it names is written `local function`,
+    // which Luau can inline and calls faster. The rest are named first, so the
+    // file's functions can call each other in any order.
+    w.early = named_early(program, &body);
     let top_fns: Vec<String> = body
         .stmts
         .iter()
         .filter_map(|s| match s {
-            TStmt::Fn { f, .. } => Some(w.fn_names[*f as usize].clone()),
+            TStmt::Fn { f, .. } if w.early.contains(f) => Some(w.fn_names[*f as usize].clone()),
             _ => None,
         })
         .collect();
     if !top_fns.is_empty() {
-        // Named first, so the file's functions can call each other in any order.
         w.line(&format!("local {}", top_fns.join(", ")));
     }
     w.block(&body, &Tail::Discard);
@@ -297,6 +304,31 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
 /// event, a Roblox global, data type or enum.
+/// The top-level functions that some code above their own declaration names.
+fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
+    let mut declared = HashSet::new();
+    let mut early = HashSet::new();
+    for s in &body.stmts {
+        let own = match s {
+            TStmt::Fn { f, .. } => Some(*f),
+            _ => None,
+        };
+        p.each_expr_in_stmt(s, &mut |e| {
+            let g = match &p.expr(e).kind {
+                TExprKind::Fn(g) | TExprKind::FireAll(g, _) => *g,
+                _ => return,
+            };
+            if Some(g) != own && !declared.contains(&g) {
+                early.insert(g);
+            }
+        });
+        if let Some(f) = own {
+            declared.insert(f);
+        }
+    }
+    early
+}
+
 fn uses_roblox(p: &Program) -> bool {
     const LUAU_LIBRARIES: &[&str] = &[
         "math",
@@ -475,6 +507,8 @@ struct Writer<'a> {
     p: &'a Program,
     names: Vec<String>,
     fn_names: Vec<String>,
+    /// Top-level functions named above the line that declares them.
+    early: HashSet<FnId>,
     file: &'a SourceFile,
     text: String,
     map: LineMap,
@@ -943,7 +977,8 @@ impl Writer<'_> {
                     .map(|&l| self.names[l as usize].as_str())
                     .collect();
                 let head = format!(
-                    "function {}({})",
+                    "{}function {}({})",
+                    if self.early.contains(f) { "" } else { "local " },
                     self.fn_names[*f as usize],
                     params.join(", ")
                 );
@@ -1728,7 +1763,11 @@ impl Writer<'_> {
                     && crate::roblox::api().datatypes[*d as usize].name == "Vector3"
                     && (f == "Magnitude" || f == "Unit")
                 {
-                    let call = if f == "Magnitude" { "magnitude" } else { "normalize" };
+                    let call = if f == "Magnitude" {
+                        "magnitude"
+                    } else {
+                        "normalize"
+                    };
                     let o = self.value(*o).text;
                     return Val::atom(format!("vector.{call}({o})"));
                 }

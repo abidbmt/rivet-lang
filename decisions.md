@@ -295,4 +295,158 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   tests/cases/roblox-forms.rivet  →  .luau checked, and luau-compile --null passes at -O0 and -O1; no .out
   why:     off Roblox there is no workspace or Players; runs on real Roblox go through Open Cloud, once per game.
   undo:    easy
+
+2026-12-14  Lists: [a, b], counted from 1, and a read past either end stops
+  before:  (planned)
+  after:   let primes = [2, 3, 5, 7]
+           let spots: [Vector3] = []
+           print(primes[5])      error: no place 5 in a list of 4
+           primes.push(11)  primes.len()  primes.clear()  primes.retain(|p| p > 2)
+  why:     a game reads lists in its hottest loops, so a read gives T, not T?; the check is `list[i] or rivet_past_end(list, i)`, one test that never fires in a working game.
+  undo:    medium
+
+2026-12-14  A list cannot hold nil, and list[i] = v writes only a place that holds a value
+  before:  (planned)
+  after:   let parts: [Part?] = []     error: a list cannot hold nil, and this holds Part?
+           primes[9] = 1               error at run time: no place 9 in a list of 4
+  why:     a Luau table with a nil inside is no longer a list: # and ipairs stop early, the bug pain 6 names.
+  undo:    medium
+
+2026-12-14  Map literals: ["a": 1]
+  before:  let prices: [string: int] = [:]
+           prices["wall"] = 5
+  after:   let prices = ["wall": 5, "turret": 20]
+  why:     the same brackets as a map's type; [:] stays the empty map.
+  undo:    easy
+
+2026-12-14  A struct's fields can change, and a struct is shared
+  before:  enemy.health -= 5     error: (planned)
+  after:   let same = rare
+           same.size += 1        rare.size changes too
+  why:     a game's state is records that change every step; copying them would cost every write, and Luau tables are shared already.
+  undo:    hard after game 2
+
+2026-12-14  Enums, whose cases may hold values
+  before:  (planned)
+  after:   enum Goal {
+               Walking
+               Hitting(building: Building, next_swing: number)
+               Stunned(until: number)
+           }
+           enemy.goal = .Hitting(building, next_swing: now + SWING)
+           Goal.Stunned(until: 2)    Goal.Stunned(2)
+  why:     an enemy is in one state at a time, and its data belongs to that state (pain 4); values go in order, names optional and checked.
+  undo:    hard after game 2
+
+2026-12-14  An enum is a string, or a table when any case holds values
+  before:  (none)
+  after:   enum Kind { Turret Wall }     →  "Turret"
+           Goal.Hitting(b, 3)            →  {"Hitting", b, 3}
+           Goal.Walking                  →  Goal_Walking, one frozen {"Walking"} for the file
+  why:     strings compare in one step and read well in Studio; a case with values needs a table, and a case without shares one.
+  undo:    easy: only the Luau changes
+
+2026-12-14  == on an enum with values only compares with a case that holds none
+  before:  (none)
+  after:   if goal == .Walking { ... }
+           if goal == other { ... }       error: two Goal values are compared with `match`
+  why:     == on two cases with values would compare tables, never their values; a case without values is one shared table, so == on it is exact.
+  undo:    easy
+
+2026-12-14  match: every case covered, with bindings, guards and |
+  before:  (planned)
+  after:   match enemy.goal {
+               Walking => walk(enemy)
+               Hitting(building, next_swing) if now >= next_swing => hit(building)
+               Hitting(_, _) => {}
+               Stunned(until) => wait(until)
+           }
+           let reach = match tool { Sword => 4  Bow => 30 }
+  why:     a missed case is an error at compile time ("this `match` misses `Hitting`, `Stunned`"); the Luau is an if chain on goal[1], and reads only the values an arm uses.
+  undo:    medium
+
+2026-12-14  if let
+  before:  let age = ages["Ana"] ?? 0
+  after:   if let building = grid[key_of(enemy.position)] {
+               enemy.goal = .Hitting(building, next_swing: now + SWING)
+           }
+  why:     the common read-then-test on a map without a name left over outside; Luau: local building = grid[...] if building ~= nil then.
+  undo:    easy
+
+2026-12-14  Closures |x| x > 0, built first for retain
+  before:  (planned)
+  after:   enemies.retain(|enemy| enemy.health > 0)
+  why:     game 2 removes dead enemies every step; retain with a literal closure is written as one loop in place, no function made.
+  undo:    easy
+
+2026-12-14  Strings hold values: "Wave {wave}"
+  before:  "Wave " + wave       error: `+` joins two strings or adds two numbers, and these are string and int
+  after:   show("Wave {wave} of {WAVES.len()}, base {base_health}")
+           "\{literally}"
+  why:     Luau's own `{}` strings, which Roblox developers write already; ints, numbers, strings and bools only, so a table never prints as its address.
+  undo:    easy
+
+2026-12-14  The top level is the server's; client { } and client let are each player's
+  before:  every line ran on the server
+  after:   client let message = TextLabel(Text: "Click to build")
+           client {
+               let player = Players.LocalPlayer ?? return
+               ...
+           }
+           server fn reset() { ... }    client fn draw() { ... }
+  why:     one file holds both sides, and the compiler says when a line uses a name from the other side (pains 14 and 15); a let of a plain value is on both.
+  undo:    hard after game 2
+
+2026-12-14  server remote fn and client remote fn
+  before:  (planned)
+  after:   server remote fn build(player: Player, kind: Kind, at: Vector3) { ... }
+           build(.Turret, mouse.Hit.Position)        on a client
+           say(player, "You can't build there")      on the server
+           say.all("The base held!")
+  why:     a remote is a function call on both sides, and the server checks every value's type before the body runs, and a remote's name is checked like any function's (pains 11 and 12); RemoteEvents in ReplicatedStorage.RivetRemotes, made by the server.
+  undo:    medium
+
+2026-12-14  saved struct: a player's data, loaded on join, saved on leave, every minute and on shutdown
+  before:  (planned)
+  after:   saved struct Progress {
+               coins: int = 40
+               best_wave: int = 0
+           }
+           let progress = Progress.of(player) ?? return
+           on Progress.loaded |player, progress| { ... }
+  why:     the DataStore code every game gets wrong (pain 21): three tries on load, fields checked against their types, a record that failed to load is never saved over. No session lock yet: two servers at once can lose a minute of coins.
+  undo:    medium
+
+2026-12-14  The client's part is a second module, in StarterPlayerScripts
+  before:  ServerScriptService.Rivet.main and .start
+  after:   + StarterPlayer.StarterPlayerScripts.Rivet.client   ModuleScript
+           + StarterPlayer.StarterPlayerScripts.Rivet.start    LocalScript: require(script.Parent.client)
+  why:     the same shape as the server's, so tests and Open Cloud runs require it the same way.
+  undo:    easy
+
+2026-12-14  A Vector3's Magnitude and Unit are written with Luau's vector library
+  before:  offset.Magnitude              offset.Unit
+  after:   vector.magnitude(offset)      vector.normalize(offset)
+  why:     on Roblox 0.750 they give the same result for every value tried, zero, NaN and infinity included, and run 2.8 and 2.2 times faster (bench/wave-step/README.md).
+  undo:    easy
+
+2026-12-14  A function nothing above names is a local function
+  before:  local step, fire
+           function step(now, dt) ... end
+  after:   local function step(now, dt) ... end
+  why:     Luau inlines only local functions; the 50,000-enemy step went from 6.5 to 5.6 ms interpreted.
+  undo:    easy
+
+2026-12-14  Every module starts with --!optimize 2
+  before:  -- Written by Rivet from main.rivet at -O1. ...
+  after:   --!optimize 2
+           -- Written by Rivet from main.rivet at -O1. ...
+  why:     live games run at level 2 already, Studio's tests at 1 (platform/luau.md); this makes Studio inline and unroll as live games do.
+  undo:    easy
+
+2026-12-14  Game 2's speed bar is bench/wave-step/bar.luau
+  before:  carried/bench/wave-step/bar.luau, the old Rivet's meaning
+  after:   bench/wave-step: main.rivet, bar.luau (one list per field), bar-tables.luau (a table per enemy), one output
+  why:     the bar has to do exactly what the game's step does; it does, since all three print the same world after 60 steps.
+  undo:    easy
 ```

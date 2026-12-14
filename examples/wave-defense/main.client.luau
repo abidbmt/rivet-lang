@@ -1,17 +1,17 @@
+--!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_build = rivet_remotes:WaitForChild("build")
 local remote_say = rivet_remotes:WaitForChild("say")
-local say
 local message = Instance.new("TextLabel")
 message.Size = UDim2.new(0, 480, 0, 36)
 message.Position = UDim2.new(0.5, -240, 1, -96)
 message.BackgroundTransparency = 0.4
 message.TextScaled = true
 message.Text = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
-function say(text)
+local function say(text)
 	message.Text = text
 end
 remote_say.OnClientEvent:Connect(say)

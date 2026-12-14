@@ -1,14 +1,14 @@
+--!optimize 2
 -- Written by Rivet from enums.rivet at -O1. Edit the Rivet file, not this one.
 local Goal_Walking = table.freeze({"Walking"})
-local price, describe, size
-function price(kind)
+local function price(kind)
 	if kind == "Turret" then
 		return 20
 	else
 		return 5
 	end
 end
-function describe(goal)
+local function describe(goal)
 	local _1 = goal[1]
 	if _1 == "Walking" then
 		return "walking"
@@ -40,7 +40,7 @@ print(enemy.goal == Goal_Walking)
 enemy.health -= 6
 enemy.name = enemy.name .. " the Second"
 print(`{enemy.name} has {enemy.health} health`)
-function size(score)
+local function size(score)
 	if score == 0 then
 		return "none"
 	elseif score == 1 or score == 2 or score == 3 then

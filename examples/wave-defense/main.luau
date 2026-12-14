@@ -1,3 +1,4 @@
+--!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -162,17 +163,16 @@ end
 local Progress = rivet_saved("Progress", function()
 	return {coins = 40, best_wave = 0}
 end, {coins = "int", best_wave = "int"})
-local price, name, show, pay, key_of, build, step, fire, clear, draw, spawn_wave, end_round, step_round
 local PATH = {Vector3.new(-48, 1, -40), Vector3.new(-48, 1, 24), Vector3.new(0, 1, 24), Vector3.new(0, 1, -24), Vector3.new(48, 1, -24), Vector3.new(48, 1, 40)}
 local WAVES = {5, 8, 12, 18, 25}
-function price(kind)
+local function price(kind)
 	if kind == "Turret" then
 		return 20
 	else
 		return 5
 	end
 end
-function name(kind)
+local function name(kind)
 	if kind == "Turret" then
 		return "turret"
 	else
@@ -219,7 +219,7 @@ status.TextScaled = true
 status.TextColor3 = Color3.fromRGB(255, 255, 255)
 status.TextStrokeTransparency = 0
 status.Parent = sign
-function show(text)
+local function show(text)
 	if status.Text ~= text then
 		status.Text = text
 	end
@@ -238,7 +238,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	counters[player] = nil
 end)
-function pay(player, coins)
+local function pay(player, coins)
 	local progress = Progress.saves[player]
 	if progress == nil then
 		return
@@ -250,10 +250,10 @@ function pay(player, coins)
 	end
 	counter.Value = progress.coins
 end
-function key_of(at)
+local function key_of(at)
 	return math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
 end
-function build(player, kind, at)
+local function build(player, kind, at)
 	local progress = Progress.saves[player]
 	if progress == nil then
 		return
@@ -291,7 +291,7 @@ remote_build.OnServerEvent:Connect(function(player, kind, at)
 	end
 	build(player, kind, at)
 end)
-function step(now, dt)
+local function step(now, dt)
 	local reach = 6 * dt
 	for _, enemy in enemies do
 		local _4 = enemy.goal
@@ -330,7 +330,7 @@ function step(now, dt)
 		end
 	end
 end
-function fire(now)
+local function fire(now)
 	for _, turret in buildings do
 		if turret.kind ~= "Turret" or now < turret.next_shot then
 			continue
@@ -360,7 +360,7 @@ function fire(now)
 		end
 	end
 end
-function clear()
+local function clear()
 	for _, enemy in enemies do
 		if enemy.health <= 0 then
 			enemy.part:Destroy()
@@ -399,12 +399,12 @@ function clear()
 		end
 	end
 end
-function draw()
+local function draw()
 	for _, enemy in enemies do
 		enemy.part.CFrame = CFrame.new(enemy.position)
 	end
 end
-function spawn_wave(wave)
+local function spawn_wave(wave)
 	local back = vector.normalize((PATH[1] or rivet_past_end(PATH, 1)) - (PATH[2] or rivet_past_end(PATH, 2)))
 	for i = 1, WAVES[wave] or rivet_past_end(WAVES, wave) do
 		local position = (PATH[1] or rivet_past_end(PATH, 1)) + back * (i * 4)
@@ -421,7 +421,7 @@ function spawn_wave(wave)
 		table.insert(enemies, {part = part, position = position, next = 1, health = 20, goal = Goal_Walking})
 	end
 end
-function end_round(now, waves_held)
+local function end_round(now, waves_held)
 	for _, player in Players:GetPlayers() do
 		local progress = Progress.saves[player]
 		if progress == nil then
@@ -442,7 +442,7 @@ function end_round(now, waves_held)
 	end
 	round = {"Over", now + 10}
 end
-function step_round(now)
+local function step_round(now)
 	local _10 = round
 	local _11 = _10[1]
 	if _11 == "Lobby" then

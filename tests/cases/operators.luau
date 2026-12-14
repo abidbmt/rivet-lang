@@ -1,3 +1,4 @@
+--!optimize 2
 -- Written by Rivet from operators.rivet at -O1. Edit the Rivet file, not this one.
 print("hello Ana!")
 print(7 // 2)

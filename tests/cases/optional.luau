@@ -1,11 +1,11 @@
+--!optimize 2
 -- Written by Rivet from optional.rivet at -O1. Edit the Rivet file, not this one.
-local age_next_year
 local ages = {}
 ages["Ana"] = 9
 ages["Bo"] = 12
 print(ages["Ana"] or 0)
 print(ages["Cy"] or 0)
-function age_next_year(name)
+local function age_next_year(name)
 	local age = ages["" .. name]
 	if age == nil then
 		return -1

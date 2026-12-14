@@ -1,6 +1,6 @@
+--!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local kind_for, random_spot, add_counter, place_coin
 do
 	local _1 = Instance.new("SpawnLocation")
 	_1.Size = Vector3.new(6, 1, 6)
@@ -10,14 +10,14 @@ do
 end
 local COMMON = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
 local RARE = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
-function kind_for(roll)
+local function kind_for(roll)
 	return if roll <= 20 then RARE else COMMON
 end
-function random_spot()
+local function random_spot()
 	return Vector3.new(math.random(-48, 48), 3, math.random(-48, 48))
 end
 local counters = {}
-function add_counter(player)
+local function add_counter(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	stats.Parent = player
@@ -36,7 +36,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	counters[player] = nil
 end)
-function place_coin()
+local function place_coin()
 	local kind = kind_for(math.random(1, 100))
 	local coin = Instance.new("Part")
 	coin.Name = "Coin"

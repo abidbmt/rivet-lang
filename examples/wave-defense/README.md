@@ -1,0 +1,40 @@
+# Game 2: Wave defense
+
+Enemies walk a path toward the base, in five waves. Players spend coins on turrets, which shoot the
+first enemy in range and stun it, and on walls, which enemies stop to hit. A kill pays 2 coins and a
+wave held pays 10. Coins and the best wave are saved between visits. About 390 lines of Rivet, in
+[main.rivet](main.rivet).
+
+```sh
+cd compiler
+cargo run -- place ../examples/wave-defense     # build/place.rbxl: open it in Studio and press Play
+python3 ../tools/roblox-run.py ../examples/wave-defense 70   # 70 s on real Roblox, no players
+```
+
+Click the ground to place a turret (20 coins); press R for a wall (5 coins). The first wave comes 15
+seconds after the server starts. Saving needs a published place with Studio access to API services
+on; in an unpublished place the game says so in the output and plays without saving.
+
+The pains it removes (plan.md):
+
+4. **No real enums.** `Goal` and `Round` are enums whose cases hold their own values, and a `match`
+   that misses a case does not compile.
+6. **One table type for everything.** `enemies` is a `[Enemy]`: it cannot hold `nil`, so it never
+   has holes, and a read past its end stops with an error naming the line.
+11. **A client can send a remote anything.** `build`'s `kind` and `at` are checked on the server
+   before the body runs: a client that sends a string for `at` is turned away.
+12. **Remote names are strings.** A remote is a function: `build(.Turret, at)` on the client,
+   `say(player, text)` on the server. A typo is a compile error.
+14. **Calling the wrong side fails at run time.** `message` lives on the client; using it in the
+   server's code is a compile error.
+15. **Shared code is duplicated.** One file. `PATH`, `Kind` and `price` are written once and used on
+   both sides.
+21. **Data stores, by hand (in part).** `saved struct Progress` loads on join with retries, checks
+   every field, saves on leave, every minute and at shutdown, and never saves over a record that
+   failed to load. Not yet: a session lock, budgets.
+36. **Fast code means rewrites (in part).** The compiler writes `local function` and the vector
+   library itself. The rest of the gap to hand-written Luau is in
+   [bench/wave-step](../../bench/wave-step/README.md).
+
+Checked on real Roblox, 2026-12-14: 70 seconds in the test place ran the lobby, wave 1 and the start
+of wave 2 with no error.
