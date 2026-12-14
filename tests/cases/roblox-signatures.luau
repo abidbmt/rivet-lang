@@ -9,7 +9,7 @@ end
 local rivet_thread, rivet_heard
 
 do
-	local map, files, shift = "1 0 219 2 220 3 221 4 226 6 227 7 233 8 235 9 237 11 238 12 241 15 242 12 244 18 245 19 246 20 247 21 248 20 250 24 253 25 256 0", {"roblox-signatures.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 243 2 244 3 245 4 250 6 251 7 257 8 259 9 261 11 262 12 265 15 266 12 268 18 269 19 270 20 271 21 272 20 274 24 277 25 280 0", {"roblox-signatures.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -117,6 +117,20 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
 	function rivet_thread(
@@ -147,7 +161,11 @@ do
 
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 
@@ -175,6 +193,12 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 
 				error(text, 0)

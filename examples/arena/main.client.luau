@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 
 do
-	local map, files, shift = "1 0 445 31 446 32 447 33 448 32 449 34 450 32 451 35 452 32 453 31 455 39 456 40 457 41 458 40 459 42 460 40 461 43 462 40 463 44 464 40 465 39 467 440 468 441 469 442 470 443 471 444 472 447 473 448 474 449 475 450 476 451 477 452 478 453 479 454 480 457 482 459 483 460 486 459 490 463 491 464 494 463 496 467 497 468 499 469 507 468 509 472 511 473 517 474 523 475 527 476 528 477 529 478 535 480 536 481 542 482 552 483 558 484 561 487 562 488 563 489 570 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 469 31 470 32 471 33 472 32 473 34 474 32 475 35 476 32 477 31 479 39 480 40 481 41 482 40 483 42 484 40 485 43 486 40 487 44 488 40 489 39 491 440 492 441 493 442 494 443 495 444 496 447 497 448 498 449 499 450 500 451 501 452 502 453 503 454 504 457 506 459 507 460 510 459 514 463 515 464 518 463 520 467 521 468 523 469 531 468 533 472 535 473 541 474 547 475 551 476 552 477 553 478 559 480 560 481 566 482 576 483 582 484 585 487 586 488 587 489 594 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -115,6 +115,20 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
 	function rivet_thread(
@@ -145,7 +159,11 @@ do
 
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 
@@ -173,6 +191,12 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 
 				error(text, 0)

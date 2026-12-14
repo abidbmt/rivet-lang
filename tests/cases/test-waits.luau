@@ -5,7 +5,7 @@
 local rivet_thread, rivet_heard
 
 do
-	local map, files, shift = "1 0 182 7 183 8 184 9 185 10 187 12 188 13 189 14 191 16 192 17 193 18 194 19 197 22 201 26 202 27 203 28 206 31 209 34 210 35 212 37 213 38 216 41 217 42 218 41 220 45 221 46 222 47 223 48 227 52 228 53 231 54 232 53 233 55 234 53 235 56 236 53 237 52 239 60 240 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 206 7 207 8 208 9 209 10 211 12 212 13 213 14 215 16 216 17 217 18 218 19 221 22 225 26 226 27 227 28 230 31 233 34 234 35 236 37 237 38 240 41 241 42 242 41 244 45 245 46 246 47 247 48 251 52 252 53 255 54 256 53 257 55 258 53 259 56 260 53 261 52 263 60 264 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -113,6 +113,20 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
 	function rivet_thread(
@@ -143,7 +157,11 @@ do
 
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
-					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
 				end
 			end
 
@@ -171,6 +189,12 @@ do
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
+				end
+
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
 				end
 
 				error(text, 0)
