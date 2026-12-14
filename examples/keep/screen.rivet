@@ -29,6 +29,7 @@ client fn next_price(power: Power) -> int {
 client fn shop_row(power: Power) -> Frame {
     Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL) {
         UICorner(CornerRadius: UDim(0, 8))
+
         TextLabel(
             Text: "{power_name(power)}  {level(Hero.mine, power)}",
             Position: UDim2(0, 12, 0, 6),
@@ -39,6 +40,7 @@ client fn shop_row(power: Power) -> Frame {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: power_says(power, level(Hero.mine, power)),
             Position: UDim2(0, 12, 0, 36),
@@ -48,6 +50,7 @@ client fn shop_row(power: Power) -> Frame {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let raise = TextButton(
             Text: short(next_price(power)),
             Position: UDim2(1, -104, 0.5, -20),
@@ -59,6 +62,7 @@ client fn shop_row(power: Power) -> Frame {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
         }
+
         on raise.Activated {
             buy(power)
         }
@@ -80,10 +84,17 @@ client fn board_row(line: Line) -> TextLabel {
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Keep", ResetOnSpawn: false, Parent: gui) {
         -- The round, and the heart's health.
-        Frame(Position: UDim2(0.5, -220, 0, 12), Size: UDim2(0, 440, 0, 76), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {
+        Frame(
+            Position: UDim2(0.5, -220, 0, 12),
+            Size: UDim2(0, 440, 0, 76),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.1,
+        ) {
             UICorner(CornerRadius: UDim(0, 10))
+
             TextLabel(
                 Text: round_text(),
                 Position: UDim2(0, 12, 0, 6),
@@ -93,8 +104,14 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
-            Frame(Position: UDim2(0, 12, 1, -26), Size: UDim2(1, -24, 0, 14), BackgroundColor3: GREY) {
+
+            Frame(
+                Position: UDim2(0, 12, 1, -26),
+                Size: UDim2(1, -24, 0, 14),
+                BackgroundColor3: GREY,
+            ) {
                 UICorner(CornerRadius: UDim(0, 7))
+
                 Frame(
                     Size: UDim2(view.heart / HEART_MAX, 0, 1, 0),
                     BackgroundColor3: if view.heart * 4 > HEART_MAX { FROST } else { RED },
@@ -129,6 +146,7 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 10))
         }
+
         TextLabel(
             Text: if nova_ready { "Q: nova" } else { "Q: nova, charging" },
             Position: UDim2(0.5, 10, 1, -84),
@@ -164,9 +182,11 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on shop_button.Activated {
             shop_open = not shop_open
         }
+
         Frame(
             Visible: shop_open,
             Position: UDim2(1, -336, 0, 68),
@@ -174,6 +194,7 @@ client {
             BackgroundTransparency: 1,
         ) {
             UIListLayout(Padding: UDim(0, 8))
+
             for power in powers() {
                 shop_row(power)
             }
@@ -190,6 +211,7 @@ client {
             UICorner(CornerRadius: UDim(0, 10))
             UIPadding(PaddingTop: UDim(0, 12), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
             UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
+
             for line in board {
                 board_row(line)
             }
@@ -197,13 +219,16 @@ client {
     }
 
     let mouse = player.GetMouse() ?? return
+
     on mouse.Button1Down {
         bolt(mouse.Hit.Position)
     }
+
     on UserInputService.InputBegan |input, typing| {
         if typing {
             return
         }
+
         if input.KeyCode == .Q {
             nova()
         } else if input.KeyCode == .B {

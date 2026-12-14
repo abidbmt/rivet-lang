@@ -33,6 +33,6 @@ type-errors.rivet:21:18: error: expected int, and this is number
 type-errors.rivet:22:14: error: expected int, and this is string
   22 | print(double("two"))
      |              ^^^^^
-type-errors.rivet:24:5: error: `give` gives back int, but its last line gives no value
-  24 |     print("no value")
+type-errors.rivet:25:5: error: `give` gives back int, but its last line gives no value
+  25 |     print("no value")
      |     ^^^^^^^^^^^^^^^^^

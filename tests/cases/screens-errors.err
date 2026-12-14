@@ -9,9 +9,9 @@ screens-errors.rivet:9:9: error: an Instance's children are made all at once, so
 screens-errors.rivet:13:9: error: a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one
   13 | let x = print("x") {
      |         ^^^^^^^^^^
-screens-errors.rivet:16:1: error: an Instance's block holds its children, and is given no values
-  16 | Frame() |a| {
+screens-errors.rivet:17:1: error: an Instance's block holds its children, and is given no values
+  17 | Frame() |a| {
      | ^^^^^^^^^^^^^
-screens-errors.rivet:19:8: error: an Instance made here has the type of its class: leave out the type
-  19 | let y: Part = Part() {
+screens-errors.rivet:21:8: error: an Instance made here has the type of its class: leave out the type
+  21 | let y: Part = Part() {
      |        ^^^^

@@ -2,6 +2,7 @@ fn half(n: int) -> Result[int, string] {
     if n % 2 == 1 {
         return Err("odd")
     }
+
     Ok(n // 2)
 }
 

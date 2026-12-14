@@ -5,6 +5,7 @@
 local function import(const: number, goto: number)
 	return const * 10 + goto
 end
+
 local class: number = 1
 local export: number = 2
 local implements: number = 3

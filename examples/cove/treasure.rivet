@@ -7,6 +7,7 @@ pub type Chest = Model {
     Base: BasePart {
         Glow: PointLight
     }
+
     Lid: BasePart
     Prize: BasePart
 }
@@ -26,9 +27,11 @@ pub fn bury(at: Vector3, find: Find) {
 fn bury_somewhere() {
     var x = math.random(-190, 190)
     let z = math.random(-70, 50)
+
     if z < -30 and math.abs(x) < 24 {
         x += 50
     }
+
     bury(Vector3(x, 0, z), pick(math.random(1, 100)))
 }
 
@@ -45,9 +48,11 @@ pub fn flat(a: Vector3, b: Vector3) -> number {
 -- How far the nearest buried find is, along the sand.
 pub fn nearest(at: Vector3) -> number {
     var best = 1000.0
+
     for spot in buried {
         best = math.min(best, flat(spot.at, at))
     }
+
     best
 }
 
@@ -55,27 +60,34 @@ pub fn nearest(at: Vector3) -> number {
 pub fn dig(player: Player) -> Find? {
     let root = player.Character?.HumanoidRootPart ?? return nil
     let now = os.clock()
+
     if now - (last_dig[player] ?? -10) < 0.8 {
         return nil
     }
+
     last_dig[player] = now
     let here = root.Position
     var hit: Buried? = nil
+
     for spot in buried {
         if flat(spot.at, here) <= REACH {
             hit = spot
             break
         }
     }
+
     if let spot = hit {
         buried.retain(|b| b != spot)
         keep(player, spot.find)
         raise(spot.at, spot.find)
+
         after(BACK) {
             bury_somewhere()
         }
+
         return spot.find
     }
+
     puff(here)
     tell(player, "Only sand here")
     nil
@@ -95,8 +107,18 @@ fn puff(at: Vector3) {
         CanCollide: false,
         Parent: workspace,
     )
-    let burst = ParticleEmitter(Color: ColorSequence(SAND), Rate: 0, Speed: NumberRange(6, 10), Lifetime: NumberRange(0.4, 0.8), SpreadAngle: Vector2(60, 60), Parent: dust)
+
+    let burst = ParticleEmitter(
+        Color: ColorSequence(SAND),
+        Rate: 0,
+        Speed: NumberRange(6, 10),
+        Lifetime: NumberRange(0.4, 0.8),
+        SpreadAngle: Vector2(60, 60),
+        Parent: dust,
+    )
+
     burst.Emit(24)
+
     after(1.5) {
         dust.Destroy()
     }
@@ -105,13 +127,39 @@ fn puff(at: Vector3) {
 -- The chest comes up out of the sand, everyone near it sees it open, and it sinks back.
 fn raise(at: Vector3, find: Find) {
     let model = Model(Name: "Chest", Parent: workspace) {
-        Part(Name: "Base", Size: Vector3(3, 1.6, 2), Color: WOOD, Material: .WoodPlanks, Anchored: true, CanCollide: false) {
+        Part(
+            Name: "Base",
+            Size: Vector3(3, 1.6, 2),
+            Color: WOOD,
+            Material: .WoodPlanks,
+            Anchored: true,
+            CanCollide: false,
+        ) {
             PointLight(Name: "Glow", Color: find_color(find), Range: 10, Brightness: 0)
         }
-        Part(Name: "Lid", Size: Vector3(3, 0.6, 2), Color: BRASS, Material: .Metal, Anchored: true, CanCollide: false)
-        Part(Name: "Prize", Shape: .Ball, Size: Vector3(0.9, 0.9, 0.9), Color: find_color(find), Material: .Neon, Anchored: true, CanCollide: false)
+
+        Part(
+            Name: "Lid",
+            Size: Vector3(3, 0.6, 2),
+            Color: BRASS,
+            Material: .Metal,
+            Anchored: true,
+            CanCollide: false,
+        )
+
+        Part(
+            Name: "Prize",
+            Shape: .Ball,
+            Size: Vector3(0.9, 0.9, 0.9),
+            Color: find_color(find),
+            Material: .Neon,
+            Anchored: true,
+            CanCollide: false,
+        )
     }
+
     let chest = model as? Chest ?? return
+
     spawn until chest {
         for step in 0..16 {
             let base = CFrame(at.X, -1.6 + step * 0.15, at.Z)
@@ -120,6 +168,7 @@ fn raise(at: Vector3, find: Find) {
             chest.Prize.CFrame = base * CFrame(0, 0.4, 0)
             await task.wait(0.04)
         }
+
         unearthed.all(chest, find)
         await task.wait(7)
         chest.Destroy()
@@ -131,9 +180,16 @@ client remote fn unearthed(chest: Model, find: Find) {
     let whole = await chest as? Chest ?? return
     let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)
     whole.Base.Glow.Brightness = 3
-    BillboardGui(Size: UDim2(0, 160, 0, 40), StudsOffset: Vector3(0, 4, 0), AlwaysOnTop: true, Parent: whole.Prize) {
+
+    BillboardGui(
+        Size: UDim2(0, 160, 0, 40),
+        StudsOffset: Vector3(0, 4, 0),
+        AlwaysOnTop: true,
+        Parent: whole.Prize,
+    ) {
         TextLabel(Text: "+{worth(find)}", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: find_color(find), TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
     }
+
     for step in 1..12 {
         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)
         whole.Prize.CFrame = whole.Prize.CFrame * CFrame(0, 0.12, 0)

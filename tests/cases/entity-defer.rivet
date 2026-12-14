@@ -8,26 +8,33 @@ for k in 1..12 {
 }
 
 var log = 0
+
 for ant in Ant {
     defer {
         log += Ant.len()
     }
+
     if ant.tired {
         Ant.remove(ant)
         continue
     }
+
     ant.load += 1
 }
+
 print(log)
 print(Ant.len())
 
 var carried = 0
+
 for ant in Ant {
     if ant.load > 8 {
         Ant.remove(ant)
         continue
     }
+
     carried += ant.load
 }
+
 print(carried)
 print(Ant.len())

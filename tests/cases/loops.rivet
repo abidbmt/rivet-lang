@@ -1,42 +1,54 @@
 var total = 0
+
 for i in 1..10 {
     total += i
 }
+
 print(total)
 
 var n = 27
 var steps = 0
+
 while n != 1 {
     if n % 2 == 0 {
         n = n // 2
     } else {
         n = 3 * n + 1
     }
+
     steps += 1
 }
+
 print(steps)
 
 var found = 0
+
 loop {
     found += 7
+
     if found % 5 == 0 {
         break
     }
 }
+
 print(found)
 
 var odd = 0
+
 for i in 1..10 {
     if i % 2 == 0 {
         continue
     }
+
     odd += i
 }
+
 print(odd)
 
 for _ in 1..0 {
     print("never")
 }
+
 var x = 2.0
 x *= 3
 x /= 4

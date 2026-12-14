@@ -17,11 +17,19 @@ fn make_detector(player: Player, pack: Backpack) {
     if pack.FindFirstChild("Detector") != nil or player.Character?.FindFirstChild("Detector") != nil {
         return
     }
+
     let tool = Tool(Name: "Detector", ToolTip: "Click to dig", CanBeDropped: false, Parent: pack) {
-        let handle = Part(Name: "Handle", Size: Vector3(0.3, 0.3, 4), Color: BRASS, Material: .Metal, CanCollide: false) {
+        let handle = Part(
+            Name: "Handle",
+            Size: Vector3(0.3, 0.3, 4),
+            Color: BRASS,
+            Material: .Metal,
+            CanCollide: false,
+        ) {
             PointLight(Name: "Lamp", Color: FAR, Range: 6, Brightness: 0)
             Sound(Name: "Beep", SoundId: "rbxasset://sounds/electronicpingshort.wav", Volume: 0.35)
         }
+
         let coil = Part(
             Name: "Coil",
             Shape: .Cylinder,
@@ -32,8 +40,10 @@ fn make_detector(player: Player, pack: Backpack) {
             CanCollide: false,
             Massless: true,
         )
+
         WeldConstraint(Part0: handle, Part1: coil)
     }
+
     on tool.Activated until tool {
         let _ = dig(player)
     }
@@ -58,14 +68,17 @@ pub fn listen() {
     spawn {
         loop {
             await task.wait(0.2)
+
             for player in Players.GetPlayers() {
                 let comber = Comber.of(player) ?? continue
                 let character = player.Character ?? continue
+
                 let now = if character.FindFirstChild("Detector") != nil {
                     beeps(nearest(character.HumanoidRootPart.Position), comber.level)
                 } else {
                     0
                 }
+
                 if now != (heard[player] ?? 0) {
                     heard[player] = now
                     beep(player, now)
@@ -94,16 +107,19 @@ client {
                 await task.wait(0.1)
                 continue
             }
+
             if let detector = held() {
                 let lamp = detector.Handle.Lamp
                 lamp.Color = FAR.Lerp(NEAR, rate / 8)
                 lamp.Brightness = 5
                 detector.Handle.Beep.PlaybackSpeed = 0.9 + rate * 0.05
                 detector.Handle.Beep.Play()
+
                 after(0.07) {
                     lamp.Brightness = 0
                 }
             }
+
             await task.wait(1 / rate)
         }
     }

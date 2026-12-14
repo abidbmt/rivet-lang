@@ -243,7 +243,7 @@ fn publish_then_read_errors() {
         out,
         "place 77, version 7: 3 errors on 1 server, 1 play session\n\
          \n\
-         main.rivet:13: Ana's client stops\n  \
+         main.rivet:14: Ana's client stops\n  \
            1 time on the client, last at 2026-12-14T15:40:05Z\n\
          \n\
          rules.rivet:2: the server stops\n  \

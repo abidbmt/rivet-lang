@@ -14,6 +14,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -38,9 +39,11 @@ pub fn gather(player: Player) {
 pub fn bank(player: Player) {
     let gatherer = Gatherer.of(player) ?? return
     let dust = gatherer.carried
+
     if dust == 0 {
         return
     }
+
     gatherer.banked += dust
     gatherer.carried = 0
     gatherer.most = math.max(gatherer.most, dust)
@@ -53,11 +56,13 @@ pub fn knock(player: Player, from: Vector3) -> int {
     let gatherer = Gatherer.of(player) ?? return 0
     let lost = dropped(gatherer.carried)
     gatherer.carried -= lost
+
     if lost > 0 {
         tell(player, "A star landed beside you: {lost} dust flew from your hands")
     } else {
         tell(player, "A star landed beside you!")
     }
+
     lost
 }
 

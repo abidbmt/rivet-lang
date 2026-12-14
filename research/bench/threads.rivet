@@ -4,6 +4,7 @@ fn deep(n: int) -> int {
     if n > 2 {
         error("out of ammo")
     }
+
     n + 1
 }
 

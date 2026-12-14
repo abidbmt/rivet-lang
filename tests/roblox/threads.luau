@@ -63,7 +63,7 @@ end
 local ava = A.player(9921, "Ava")
 local ok, message = pcall(A.fire_raw, "wave", ava, packed(0))
 print(message)
-check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:48: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
+check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:54: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
 check("and the calls the server heard before it", string.find(message, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
@@ -91,7 +91,7 @@ check("a quick one is not, and a slow one is reported once", (function()
 	end
 	return n == 1
 end)())
-check("a stop in an `after` timer names its line and where it started", found("threads.rivet:37: the timer stopped", "in the `after` at threads.rivet:36") ~= nil)
+check("a stop in an `after` timer names its line and where it started", found("threads.rivet:42: the timer stopped", "in the `after` at threads.rivet:41") ~= nil)
 local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
 if remotes then
 	remotes:Destroy()

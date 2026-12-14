@@ -24,17 +24,21 @@ client remote fn show_offer(text: string) {
 @limit(per_second: 2)
 pub server remote fn offer(player: Player, buyer: Player, fruit: Fruit, count: int, asked: int) {
     let seller = Grower.of(player) ?? return
+
     if buyer == player or Grower.of(buyer) == nil {
         return
     }
+
     if count < 1 or held(seller.basket, fruit) < count {
         tell(player, "You have {fruit_name(fruit, held(seller.basket, fruit))} to offer")
         return
     }
+
     if not fair_price(asked) {
         tell(player, "A trade asks 1 to 999 coins")
         return
     }
+
     offers.retain(|o| o.buyer != buyer)
     offers.push(Offer(seller: player, buyer: buyer, fruit: fruit, count: count, asked: asked))
     show_offer(buyer, "{player.Name} offers {fruit_name(fruit, count)} for {asked} coins")
@@ -47,6 +51,7 @@ fn offer_to(buyer: Player) -> Offer? {
             return o
         }
     }
+
     nil
 }
 
@@ -62,18 +67,22 @@ pub server remote fn accept(player: Player) {
     let o = offer_to(player) ?? return
     withdraw(o)
     let seller = Grower.of(o.seller) ?? return
+
     if held(seller.basket, o.fruit) < o.count {
         tell(player, "{o.seller.Name} no longer has {fruit_name(o.fruit, o.count)}")
         return
     }
+
     if buyer.coins < o.asked {
         tell(player, "You need {o.asked} coins for that")
         return
     }
+
     if room_for(buyer.basket, o.count) < o.count {
         tell(player, "Your basket has no room for {fruit_name(o.fruit, o.count)}")
         return
     }
+
     seller.basket[o.fruit] = held(seller.basket, o.fruit) - o.count
     buyer.basket[o.fruit] = held(buyer.basket, o.fruit) + o.count
     seller.coins += o.asked
@@ -98,6 +107,7 @@ on Players.PlayerRemoving |player| {
             show_offer(o.buyer, "")
         }
     }
+
     offers.retain(|o| o.seller != player and o.buyer != player)
 }
 
@@ -141,9 +151,11 @@ test("a seller who sold the fruit since can't deliver it") {
     Grower.of(ana)!.basket = [.Plum: 2]
     Grower.of(bo)!.coins = 30
     offer(ana, bo, .Plum, 2, 12)
+
     for stall in Stall {
         sell(ana, stall)
     }
+
     expect(Grower.of(ana)!.coins == 10)
     accept(bo)
     expect(tell.last(bo) == "Ana no longer has 2 Plums")

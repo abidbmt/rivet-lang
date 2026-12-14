@@ -24,7 +24,7 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Every game, every case that reads, and the syntax map's family B and real code are in
+/// Every game, every case that reads, the checks on Roblox, the editor's game, and the syntax map's family B and real code are in
 /// `rivet fmt`'s layout already, so CI fails on a file left out of it.
 #[test]
 fn the_repository_is_in_the_layout() {
@@ -36,6 +36,8 @@ fn the_repository_is_in_the_layout() {
         "syntax-map/real",
         "bench",
         "research/bench",
+        "tests/roblox",
+        "compiler/tests/editor/game",
     ] {
         rivet_files(&root().join(dir), &mut files);
     }
@@ -57,10 +59,10 @@ fn the_repository_is_in_the_layout() {
     );
 }
 
-/// language.md's samples, built and planned, keep their tokens, and a
-/// second pass changes nothing.
+/// language.md's samples, built and planned, are in the layout: the owner
+/// reads them as the games are written.
 #[test]
-fn language_md_reaches_the_layout_in_one_pass() {
+fn language_md_is_in_the_layout() {
     let sheet = std::fs::read_to_string(root().join("language.md")).unwrap();
     let mut block = String::new();
     let mut inside = false;
@@ -72,7 +74,7 @@ fn language_md_reaches_the_layout_in_one_pass() {
             inside = false;
             if rivet::syntax::parse(&block).is_ok() {
                 let once = format(&block).unwrap();
-                assert_eq!(format(&once).unwrap(), once, "{block}");
+                assert_eq!(once, block, "not in rivet fmt's layout");
             }
         } else if inside {
             block.push_str(line);
@@ -116,6 +118,7 @@ let s = "Wave {wave+1} of {n}"
 "#;
     let tidy = r#"let coins = 40   -- start
 var speed = 2.5
+
 fn add(a: int, b: int) -> int {
     a + b
 }
@@ -124,18 +127,23 @@ fn sign(x: number) -> int {
     if x < 0 { return -1 }
     if x == 0 { 0 } else { 1 }
 }
+
 let k = Kind(value: 1, size: 2,
     color: Color3.fromRGB(255, 200, 40))
+
 let ok = coins > 2
     and not false
+
 on coin.Touched |hit| {
     let character = hit.Parent as? Model ?? return
+
     match goal {
         Walking => print(- -1)
         Hitting(b, t) if t > 2 =>
             print(b)
     }
 }
+
 use hero.{Hero, price}
 let m: [string: int] = [:]
 let s = "Wave {wave + 1} of {n}"
@@ -143,6 +151,76 @@ let s = "Wave {wave + 1} of {n}"
 "#;
     assert_eq!(format(messy).unwrap(), tidy);
     assert_eq!(format(tidy).unwrap(), tidy);
+}
+
+/// A statement or member that takes more than one line stands apart, and so
+/// does a comment of its own after code; one-line statements stay together,
+/// attributes stay on their declaration, and a `match`'s arms stay as written.
+#[test]
+fn parts_stand_apart() {
+    let packed = r#"struct Tally {
+    kills: int = 0
+    -- damage to enemies
+    hurt: int = 0
+    fn total(self) -> int {
+        self.kills + self.hurt
+    }
+}
+@limit(per_second: 4)
+server remote fn pick(player: Player, side: Side) {
+    if fighting {
+        return
+    }
+    picks[player] = side
+    show(player)
+    -- and tell the rest
+    for other in Players.GetPlayers() {
+        match side {
+            Red => {
+                tell(other)
+            }
+            Blue => {
+                tell(other)
+            }
+        }
+    }
+}
+"#;
+    let apart = r#"struct Tally {
+    kills: int = 0
+
+    -- damage to enemies
+    hurt: int = 0
+
+    fn total(self) -> int {
+        self.kills + self.hurt
+    }
+}
+
+@limit(per_second: 4)
+server remote fn pick(player: Player, side: Side) {
+    if fighting {
+        return
+    }
+
+    picks[player] = side
+    show(player)
+
+    -- and tell the rest
+    for other in Players.GetPlayers() {
+        match side {
+            Red => {
+                tell(other)
+            }
+            Blue => {
+                tell(other)
+            }
+        }
+    }
+}
+"#;
+    assert_eq!(format(packed).unwrap(), apart);
+    assert_eq!(format(apart).unwrap(), apart);
 }
 
 #[test]

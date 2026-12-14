@@ -14,12 +14,14 @@ fn area(s: Shape) -> number {
 
 fn shapes(n: int) -> number {
     var total = 0.0
+
     for i in 1..n {
         let x = i % 7
         total += area(Shape.Circle(r: x))
         total += area(Shape.Rect(w: x, h: 2))
         total += area(Shape.Empty)
     }
+
     total
 }
 

@@ -52,12 +52,15 @@ fn weight(find: Find) -> int {
 -- The find a roll of 1 to 100 buries.
 pub fn pick(roll: int) -> Find {
     var left = roll
+
     for find in finds() {
         left -= weight(find)
+
         if left <= 0 {
             return find
         }
     }
+
     Find.BottleCap
 }
 
@@ -83,9 +86,11 @@ pub fn price(level: int) -> int {
 -- Beeps a second for a find this far off: none past the range, then 1 to 8 as it gets close.
 pub fn beeps(distance: number, level: int) -> int {
     let reach = range(level)
+
     if distance >= reach {
         return 0
     }
+
     1 + math.floor(7 * (1 - distance / reach))
 }
 
@@ -103,9 +108,11 @@ pub fn title(found: int) -> string {
 
 test("every roll from 1 to 100 picks a find, and the weights add up to 100") {
     var total = 0
+
     for find in finds() {
         total += weight(find)
     }
+
     expect(total == 100)
     expect(pick(1) == .BottleCap)
     expect(pick(40) == .BottleCap)
@@ -123,13 +130,16 @@ test("a detector beeps faster as it nears a find, and not at all past its range"
     expect(beeps(0, 1) == 8)
     expect(beeps(30, 2) == 1)
     expect(beeps(59, 4) == 1)
+
     for level in 1..BEST {
         var last = 0
+
         for step in 0..60 {
             let now = beeps(60 - step, level)
             expect(now >= last)
             last = now
         }
+
         expect(last == 8)
     }
 }
@@ -139,6 +149,7 @@ test("a better detector costs more and hears further") {
         expect(price(level) > price(level - 1))
         expect(range(level) > range(level - 1))
     }
+
     expect(price(1) == 0)
 }
 

@@ -31,6 +31,7 @@ client fn pick_ready() -> bool {
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Quarry", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{short(Miner.mine.coins)} coins    {title(Miner.mine.mined)}    pick {Miner.mine.pick}",
@@ -43,6 +44,7 @@ client {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: "Bag {bag_count(Miner.mine.bag)} of {bag_size(Miner.mine.pick)}, a strike takes {power(Miner.mine.pick)}",
             Position: UDim2(0, 16, 0, 50),
@@ -53,6 +55,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         TextLabel(
             Text: "Click a rock to mine it, a cart to sell, a gate to pay toward it",
             Position: UDim2(0, 16, 0, 76),
@@ -63,6 +66,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let pick_button = TextButton(
             Text: pick_text(),
             Position: UDim2(0.5, -110, 1, -76),
@@ -74,9 +78,11 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on pick_button.Activated {
             buy_pick()
         }
+
         TextLabel(
             Text: note,
             Visible: note != "",
@@ -89,6 +95,7 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         TextLabel(
             Text: news,
             Visible: news != "",
@@ -105,27 +112,63 @@ client {
     -- Over each rock, its ore and the strikes it has left; over each gate, its toll; over each cart, its rate.
     -- They follow the parts' attributes, which the server sets.
     on Rock.added |rock| {
-        BillboardGui(Size: UDim2(0, 150, 0, 30), StudsOffset: Vector3(0, 4, 0), MaxDistance: 70, Parent: rock) {
-            TextLabel(Text: rock_text(rock), TextColor3: if rock.hits > 0 { ore_color(rock.ore) } else { GREY }, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        BillboardGui(
+            Size: UDim2(0, 150, 0, 30),
+            StudsOffset: Vector3(0, 4, 0),
+            MaxDistance: 70,
+            Parent: rock,
+        ) {
+            TextLabel(
+                Text: rock_text(rock),
+                TextColor3: if rock.hits > 0 { ore_color(rock.ore) } else { GREY },
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
+
     on Gate.added |gate| {
-        BillboardGui(Size: UDim2(0, 260, 0, 36), StudsOffset: Vector3(0, 8, 0), MaxDistance: 120, Parent: gate) {
-            TextLabel(Text: gate_text(gate), TextColor3: if gate.paid >= gate.cost { OPEN } else { GOLD }, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        BillboardGui(
+            Size: UDim2(0, 260, 0, 36),
+            StudsOffset: Vector3(0, 8, 0),
+            MaxDistance: 120,
+            Parent: gate,
+        ) {
+            TextLabel(
+                Text: gate_text(gate),
+                TextColor3: if gate.paid >= gate.cost { OPEN } else { GOLD },
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
+
     on Cart.added |cart| {
-        BillboardGui(Size: UDim2(0, 220, 0, 32), StudsOffset: Vector3(0, 4, 0), MaxDistance: 120, Parent: cart) {
+        BillboardGui(
+            Size: UDim2(0, 220, 0, 32),
+            StudsOffset: Vector3(0, 4, 0),
+            MaxDistance: 120,
+            Parent: cart,
+        ) {
             TextLabel(Text: "Sell ore: {cart.rate}%", TextColor3: GOLD, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
         }
     }
 
     let mouse = player.GetMouse() ?? return
+
     on UserInputService.InputBegan |input, typing| {
         if typing or input.UserInputType != .MouseButton1 {
             return
         }
+
         let target = mouse.Target ?? return
+
         if let rock = target as? Rock {
             strike(rock)
         } else if let gate = target as? Gate {

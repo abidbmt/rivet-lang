@@ -6,39 +6,48 @@ fn score_of(place: int) -> int {
 
 fn guard(arena: Folder, name: string) {
     let bubble = Part(Name: name, Parent: workspace)
+
     defer {
         bubble.Destroy()
         print("{name}'s bubble is gone")
     }
+
     await task.wait(5)
     print("{name} kept the bubble the whole time")
 }
 
 fn play() {
     let arena = Folder(Name: "Arena", Parent: workspace)
+
     spawn until arena {
         defer {
             print("the clock stops")
         }
+
         await guard(arena, "Ava")
     }
+
     after(1) until arena {
         defer {
             print("the timer cleans up")
         }
+
         print("a second in")
         await task.wait(10)
     }
+
     spawn until arena {
         defer {
             print("the gate shuts")
         }
+
         await task.wait(1.5)
         arena.Destroy()
         print("the gate still runs until it waits")
         await task.wait(1)
         print("never: the arena is gone")
     }
+
     print("the match is on")
 }
 
@@ -46,13 +55,16 @@ play()
 
 spawn {
     let flag = Part(Name: "Flag", Parent: workspace)
+
     defer {
         flag.Destroy()
         print("the flag is gone")
     }
+
     defer {
         print("cleaning up, last first")
     }
+
     await task.wait(2)
     print(score_of(3))
 }
@@ -61,24 +73,30 @@ spawn {
     defer {
         print("this one runs too")
     }
+
     defer {
         print(score_of(4))
     }
+
     await task.wait(3)
     error("the round broke")
 }
 
 spawn {
     let arena = Folder(Name: "Arena", Parent: workspace)
+
     spawn until arena {
         defer {
             print("the wave's cleanup runs on")
         }
+
         defer {
             print(score_of(5))
         }
+
         await task.wait(10)
     }
+
     await task.wait(4)
     arena.Destroy()
 }

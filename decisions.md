@@ -2115,3 +2115,43 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            send(obj![("code", -32601), ("kind", 3u32), ("message", msg)]);
   why:     the brief named two readers; profile.rs had a third. The one kept is the archive's: a number keeps its text, so a manifest written back reads as it was, and it checks numbers, nesting (64 deep) and repeated keys strictly. The editor's `at`, `str`, `num`, `arr`, `obj!` and `From` moved into it, and `get` stayed `Option`, with `at("k")` for the editor's chains. A lone `\ud800` now reads as U+FFFD instead of failing, as the editor's reader did, so half an emoji in a document can't stop the server. Rivet's look doesn't change.
   undo:    easy: compiler/src/json.rs
+
+2026-12-14  Parts stand apart: `rivet fmt` puts a blank line around every block and every statement that takes more than one line
+  before:  fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+               finish()
+               TextLabel(Text: "Draw your boat", Position: UDim2(0, 12, 0, 8), Size: UDim2(1, -24, 0, 26), TextScaled: true)
+           }
+  after:   fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+           
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+           
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+           
+               finish()
+           
+               TextLabel(
+                   Text: "Draw your boat",
+                   Position: UDim2(0, 12, 0, 8),
+                   Size: UDim2(1, -24, 0, 26),
+                   TextScaled: true,
+               )
+           }
+           -- the Luau Rivet writes is spaced the same way: a blank line around each `function`, `if`, `for` and `do`
+  why:     the owner, 14 December: the code is "bunched together with no empty lines in between, making it harder to read". The formatter kept the author's blank lines but added none, and every game was written with few. Now, among the statements of a block or the file, and the members of a struct, an enum or an `impl`, one that takes more than one line has a blank line before and after it, and so does a comment of its own after code; one-line statements stay together, so a run of settings still reads as one group. Line breaks are still kept as written; only blank lines are added. A `match`'s arms stay as written, since an arm is one case, not a step. Every game, case, check and language.md sample is reformatted, and every Instance line past 100 columns takes one property a line; `cargo test` fails on a file or sample out of the layout. `-(a + b)` no longer gets a space after its sign.
+  undo:    easy: compiler/src/syntax/format.rs `apart`, compiler/src/luau.rs `space_luau`

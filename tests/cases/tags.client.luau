@@ -4,69 +4,90 @@
 -- Written by Rivet from tags.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
+
 do
-	local map, files, shift = "1 0 477 76 478 77 479 78 480 79 482 81 483 79 484 84 486 85 487 86 491 87 494 88 503 87 504 90 505 91 508 92 518 91 519 94 520 96 524 97 529 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 619 82 620 83 622 85 623 86 626 89 627 86 629 92 631 93 632 94 638 96 642 97 654 96 656 100 657 101 661 102 674 101 675 105 676 108 682 109 689 0", {"tags.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
+
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
+
 			for at, line in string.gmatch(map, "(%d+) (%d+)") do
 				table.insert(starts, tonumber(at))
 				table.insert(lines, tonumber(line))
 			end
 		end
+
 		local low, high, found = 1, #starts, 0
+
 		while low <= high do
 			local mid = (low + high) // 2
+
 			if starts[mid] <= luau - shift then
 				found, low = mid, mid + 1
 			else
 				high = mid - 1
 			end
 		end
+
 		local line = lines[found]
+
 		if line == nil or line == 0 then
 			return nil
 		end
+
 		for i = #files - 1, 1, -2 do
 			if files[i + 1] < line then
 				return `{files[i]}:{line - files[i + 1]}`
 			end
 		end
+
 		return nil
 	end
+
 	local function trace(message: any): string
 		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
 			local at = chunk == source and place(tonumber(luau) :: number)
 			return if at then `{at}: ` else nil
 		end)
+
 		local out = { text }
 		local level = 2
+
 		while true do
 			local s, l, name = debug.info(level, "sln")
+
 			if s == nil then
 				break
 			end
+
 			local at = s == source and place(l)
+
 			if at then
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
+
 			level += 1
 		end
+
 		return table.concat(out, "\n")
 	end
+
 	-- The last remote calls the server heard, for a stop to name: who sent
 	-- what, in order. `how` says how to write each value: an Instance by its
 	-- place, an enum's case, a string in quotes.
 	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+
 	function rivet_heard(player: Player, name: string, how: string, ...: any)
 		local call = { os.clock(), player, name, how, table.pack(...) }
 		at = at % 12 + 1
 		heard[at] = call
 		hearing[coroutine.running()] = call
 	end
+
 	local function said(v: any, how: string): string
 		if v == nil then
 			return "nil"
@@ -79,16 +100,22 @@ do
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
 		end
+
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
+
 	local function call_text(call: { any }): string
 		local values = {}
+
 		for k = 1, call[5].n do
 			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
 		end
+
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -97,59 +124,78 @@ do
 	): (...any) -> ()
 		return function(...)
 			local t = 0
+
 			if timed then
 				if begin then
 					begin(started)
 				end
+
 				t = os.clock()
 			end
+
 			local ok, message = xpcall(f, trace, ...)
+
 			if timed then
 				local took = os.clock() - t
+
 				if finish then
 					finish()
 				end
+
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
 					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
+
 			if not ok then
 				if stopped then
 					-- A remote's client hears that it will get no value.
 					pcall(stopped, ...)
 				end
+
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
+
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
 					text ..= `, sent by {call_text(this)}`
 				end
+
 				if at > 0 then
 					text ..= "\n  the last calls the server heard, oldest first:"
 					local now = os.clock()
+
 					for k = 1, 12 do
 						local call = heard[(at + k - 1) % 12 + 1]
+
 						if call ~= nil then
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
 				end
+
 				error(text, 0)
 			end
 		end
 	end
 end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
+
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
+
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
 		rivet_owned[owner] = bag
+
 		owner.Destroying:Connect(function()
 			rivet_owned[owner] = nil
+
 			for _, connection in bag.connections do
 				connection:Disconnect()
 			end
+
 			for thread in bag.threads do
 				if not pcall(task.cancel, thread) then
 					task.defer(task.cancel, thread)
@@ -157,38 +203,51 @@ local function rivet_until<T>(item: T, owner: Instance): T
 			end
 		end)
 	end
+
 	if type(item) == "thread" then
 		bag.threads[item] = true
 	else
 		table.insert(bag.connections, item)
 	end
+
 	return item
 end
+
 local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+
 local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
+
 local function rivet_show(...: RivetSet)
 	local n = select("#", ...)
+
 	if n == 1 then
 		local set = ...
 		local list, live = set.list, set.live
+
 		for j = 1, #list do
 			local show = list[j]
+
 			if live[show] then
 				show()
 			end
 		end
+
 		return
 	end
+
 	-- What follows several of the changes runs once.
 	local ran = {}
+
 	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
+
 		for j = 1, #list do
 			local show = list[j]
+
 			if live[show] and not ran[show] then
 				ran[show] = true
 				show()
@@ -196,122 +255,158 @@ local function rivet_show(...: RivetSet)
 		end
 	end
 end
+
 local function rivet_join(sets: { RivetSet }, show: () -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
 	end
 end
+
 local function rivet_leave(sets: { RivetSet }, show: () -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
+
 			if set.dead > 16 and set.dead * 2 > #set.list then
 				local list = {}
+
 				for _, f in set.list do
 					if set.live[f] then
 						table.insert(list, f)
 					end
 				end
+
 				set.list = list
 				set.dead = 0
 			end
 		end
 	end
 end
+
 local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
 	(instance :: any)[property] = value()
+
 	local function show()
 		(instance :: any)[property] = value()
 	end
+
 	local sets = { ... }
 	rivet_join(sets, show)
+
 	local function stop()
 		rivet_leave(sets, show)
 	end
+
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
+
 	rivet_until({ Disconnect = stop }, instance)
 end
+
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
 	local made, inner = {}, {}
+
 	local function run()
 		local before = {}
+
 		for _, child in owner:GetChildren() do
 			before[child] = true
 		end
+
 		local outer = rivet_scope
 		rivet_scope = inner
 		local ok, err = pcall(body)
 		rivet_scope = outer
+
 		if not ok then
 			error(err, 0)
 		end
+
 		for _, child in owner:GetChildren() do
 			if not before[child] then
 				table.insert(made, child)
 			end
 		end
 	end
+
 	-- What it made goes, with what the blocks inside it made since.
 	local function clear()
 		for _, stop in inner do
 			stop()
 		end
+
 		table.clear(inner)
+
 		for _, child in made do
 			child:Destroy()
 		end
+
 		table.clear(made)
 	end
+
 	local function show()
 		clear()
 		run()
 	end
+
 	local function stop()
 		rivet_leave(sets, show)
 		clear()
 	end
+
 	rivet_join(sets, show)
 	run()
+
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
+
 	rivet_until({ Disconnect = stop }, owner)
 end
+
 local rivet_shows = {
 	rivet_set(), -- Rock.hits
 	rivet_set(), -- every Rock
 }
+
 local rivet_tags = game:GetService("CollectionService")
+
 local function rivet_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
 		i:SetAttribute(name, value)
 	end
+
 	i:AddTag(tag)
 	return i
 end
+
 local function rivet_as_tag(i: Instance?, tag: string, class: string): any
 	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
 		return i
 	end
+
 	return nil
 end
+
 local function rivet_tagged(tag: string, class: string): { any }
 	local out = {}
+
 	for _, i in rivet_tags:GetTagged(tag) do
 		if i:IsA(class) then
 			table.insert(out, i)
 		end
 	end
+
 	return out
 end
+
 local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	return {
 		Connect = function(_, f)
@@ -322,20 +417,26 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 					end
 				end)
 			end
+
 			local seen = setmetatable({}, { __mode = "k" })
+
 			local function run(i)
 				if i:IsA(class) and not seen[i] then
 					seen[i] = true
 					f(i)
 				end
 			end
+
 			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 				seen[i] = nil
 			end)
+
 			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+
 			for _, i in rivet_tags:GetTagged(tag) do
 				task.spawn(run, i)
 			end
+
 			return {
 				Disconnect = function()
 					came:Disconnect()
@@ -345,22 +446,28 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 		end,
 	}
 end
+
 local function rivet_watch_tag(tag: string, class: string, attribute: string?, set: any)
 	local seen = setmetatable({}, { __mode = "k" })
+
 	local function watch(i: Instance)
 		if not i:IsA(class) then
 			return
 		end
+
 		if attribute == nil then
 			rivet_show(set)
 		elseif not seen[i] then
 			seen[i] = true
+
 			i:GetAttributeChangedSignal(attribute):Connect(function()
 				rivet_show(set)
 			end)
 		end
 	end
+
 	rivet_tags:GetInstanceAddedSignal(tag):Connect(watch)
+
 	if attribute == nil then
 		rivet_tags:GetInstanceRemovedSignal(tag):Connect(watch)
 	else
@@ -369,33 +476,44 @@ local function rivet_watch_tag(tag: string, class: string, attribute: string?, s
 		end
 	end
 end
+
 rivet_watch_tag("Rock", "BasePart", "hits", rivet_shows[1])
 rivet_watch_tag("Rock", "BasePart", nil, rivet_shows[2])
+
 local function rivet_Rock_hits(i: Instance): any
 	local v = i:GetAttribute("hits")
 	if v == nil then v = i:GetAttribute("hp") end
+
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
 		return v
 	end
+
 	return 3
 end
+
 local function rivet_await_Rock_vein(i: Instance): any
 	local v = i:GetAttribute("vein")
+
 	if typeof(v) == "InstanceHandle" then
 		v = v:Wait()
+
 		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Rock") then
 			return v
 		end
 	end
+
 	return nil
 end
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
+
 	for i = 2, #kids, 2 do
 		local c = x:FindFirstChild(kids[i])
 		local kind = kids[i + 1]
+
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
 				return nil
@@ -404,62 +522,83 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			return nil
 		end
 	end
+
 	return x
 end
+
 local function rivet_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
+
 	if not x:IsA(kind[1]) then
 		return `{x:GetFullName()} is not a {kind[1]}`
 	end
+
 	for i = 2, #kind, 2 do
 		local c = x:FindFirstChild(kind[i])
+
 		if c == nil then
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
+
 		local m = rivet_lacks(c, kind[i + 1])
+
 		if m ~= nil then
 			return m
 		end
 	end
+
 	return nil
 end
+
 local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
+
 	local function look(): Instance?
 		local c = if name == nil then x else x:FindFirstChild(name)
+
 		if c == nil then
 			return nil
 		elseif type(kind) == "string" then
 			return if c:IsA(kind) then c else nil
 		end
+
 		return rivet_as_kids(c, kind)
 	end
+
 	local found = look()
+
 	if found ~= nil then
 		return found
 	end
+
 	local me, done = coroutine.running(), false
+
 	local function finish(v: Instance?)
 		if not done then
 			done = true
+
 			if coroutine.status(me) == "suspended" then
 				task.spawn(me, v)
 			end
 		end
 	end
+
 	local added = x.DescendantAdded:Connect(function()
 		local c = look()
+
 		if c ~= nil then
 			finish(c)
 		end
 	end)
+
 	local gone = x.Destroying:Connect(function()
 		finish(nil)
 	end)
+
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
@@ -467,63 +606,84 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
+
 	local v = coroutine.yield()
 	added:Disconnect()
 	gone:Disconnect()
 	return v
 end
+
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_hit = rivet_remotes:WaitForChild("hit")
+
 @native local function count()
 	local n: number = 0
+
 	for _, _ in rivet_tagged("Rock", "BasePart") do
 		n += 1
 	end
+
 	return n
 end
+
 do
 	local function _1()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "tags.rivet:86")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "tags.rivet:94")
+
 		if gui == nil then
 			return
 		end
+
 		local screengui = Instance.new("ScreenGui")
 		screengui.Name = "Rocks"
+
 		do
 			do
 				local _2 = Instance.new("TextLabel")
+
 				local function _3()
 					return `{count()} rocks`
 				end
+
 				rivet_follow(_2, "Text", _3, rivet_shows[2])
 				_2.Parent = screengui
 			end
 		end
+
 		screengui.Parent = gui
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:90", function(rock)
+
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:100", function(rock)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 100, 0, 30)
+
 			do
 				do
 					local _4 = Instance.new("TextLabel")
+
 					local function _5()
 						return `{rivet_Rock_hits(rock)} left`
 					end
+
 					rivet_follow(_4, "Text", _5, rivet_shows[1])
 					_4.Size = UDim2.new(1, 0, 1, 0)
 					_4.Parent = billboardgui
 				end
 			end
+
 			billboardgui.Parent = rock
 			remote_hit:FireServer(rock)
 			local vein = rivet_await_Rock_vein(rock)
+
 			if vein == nil then
 				return
 			end
+
 			print(`{rock.Name} runs on to {vein.Name}`)
 		end))
 	end
+
 	_1()
 end
+
 return nil

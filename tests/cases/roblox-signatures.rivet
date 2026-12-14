@@ -7,9 +7,11 @@ fn place_crate() -> Part? {
     let crate = template.Clone() ?? return nil
     crate.Position = spots[random.NextInteger(1, spots.len())]
     crate.Parent = workspace
+
     on crate.GetPropertyChangedSignal("Position") until crate {
         print("{crate.Name} moved to {crate.Position.Y}")
     }
+
     crate
 }
 

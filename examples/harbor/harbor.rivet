@@ -4,22 +4,65 @@ use market.{wants, wanted, chest}
 
 pub fn build_harbor() {
     Lighting.ClockTime = 17.6
+
     let harbor = Folder(Name: "Harbor", Parent: workspace) {
-        Part(Name: "Sea", Size: Vector3(240, 1, 160), CFrame: CFrame(0, 0, -92), Color: SEA, Material: .Glass, Transparency: 0.2, Anchored: true)
-        Part(Name: "Beach", Size: Vector3(240, 0.8, 90), CFrame: CFrame(0, 0.4, 33), Color: SAND, Material: .Sand, Anchored: true)
-        Part(Name: "Pier", Size: Vector3(10, 1, 74), CFrame: CFrame(0, 2.5, -45), Color: WOOD, Material: .WoodPlanks, Anchored: true)
-        Part(Name: "Steps", Size: Vector3(10, 1, 8), CFrame: CFrame(0, 1.5, -5), Color: WOOD, Material: .WoodPlanks, Anchored: true)
+        Part(
+            Name: "Sea",
+            Size: Vector3(240, 1, 160),
+            CFrame: CFrame(0, 0, -92),
+            Color: SEA,
+            Material: .Glass,
+            Transparency: 0.2,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Beach",
+            Size: Vector3(240, 0.8, 90),
+            CFrame: CFrame(0, 0.4, 33),
+            Color: SAND,
+            Material: .Sand,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Pier",
+            Size: Vector3(10, 1, 74),
+            CFrame: CFrame(0, 2.5, -45),
+            Color: WOOD,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Steps",
+            Size: Vector3(10, 1, 8),
+            CFrame: CFrame(0, 1.5, -5),
+            Color: WOOD,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
     }
+
     for i in 0..7 {
         post(Vector3(-5.5, 0, -12 - i * 10), harbor)
         post(Vector3(5.5, 0, -12 - i * 10), harbor)
     }
+
     stall(harbor)
     chest_box(harbor)
 }
 
 fn post(at: Vector3, harbor: Folder) {
-    Part(Name: "Post", Size: Vector3(1, 7, 1), CFrame: CFrame(at + Vector3(0, 2, 0)), Color: WOOD, Anchored: true, Parent: harbor)
+    Part(
+        Name: "Post",
+        Size: Vector3(1, 7, 1),
+        CFrame: CFrame(at + Vector3(0, 2, 0)),
+        Color: WOOD,
+        Anchored: true,
+        Parent: harbor,
+    )
+
     Part(
         Name: "Lamp",
         Shape: .Ball,
@@ -37,13 +80,62 @@ fn post(at: Vector3, harbor: Folder) {
 
 -- The market stall, with a board of today's prices.
 fn stall(harbor: Folder) {
-    Part(Name: "Counter", Size: Vector3(14, 3.5, 4), CFrame: CFrame(STALL + Vector3(0, 2.5, 0)), Color: WOOD, Material: .WoodPlanks, Anchored: true, Parent: harbor)
-    Part(Name: "Awning", Size: Vector3(16, 0.6, 8), CFrame: CFrame(STALL + Vector3(0, 9, 1)), Color: AWNING, Material: .Fabric, Anchored: true, Parent: harbor)
-    Part(Name: "Pole", Size: Vector3(0.6, 8, 0.6), CFrame: CFrame(STALL + Vector3(-7, 5, 4)), Color: WOOD, Anchored: true, Parent: harbor)
-    Part(Name: "Pole", Size: Vector3(0.6, 8, 0.6), CFrame: CFrame(STALL + Vector3(7, 5, 4)), Color: WOOD, Anchored: true, Parent: harbor)
-    Part(Name: "Board", Size: Vector3(12, 8, 0.4), CFrame: CFrame(STALL + Vector3(0, 9, -3)), Color: PANEL, Anchored: true, Parent: harbor) {
+    Part(
+        Name: "Counter",
+        Size: Vector3(14, 3.5, 4),
+        CFrame: CFrame(STALL + Vector3(0, 2.5, 0)),
+        Color: WOOD,
+        Material: .WoodPlanks,
+        Anchored: true,
+        Parent: harbor,
+    )
+
+    Part(
+        Name: "Awning",
+        Size: Vector3(16, 0.6, 8),
+        CFrame: CFrame(STALL + Vector3(0, 9, 1)),
+        Color: AWNING,
+        Material: .Fabric,
+        Anchored: true,
+        Parent: harbor,
+    )
+
+    Part(
+        Name: "Pole",
+        Size: Vector3(0.6, 8, 0.6),
+        CFrame: CFrame(STALL + Vector3(-7, 5, 4)),
+        Color: WOOD,
+        Anchored: true,
+        Parent: harbor,
+    )
+
+    Part(
+        Name: "Pole",
+        Size: Vector3(0.6, 8, 0.6),
+        CFrame: CFrame(STALL + Vector3(7, 5, 4)),
+        Color: WOOD,
+        Anchored: true,
+        Parent: harbor,
+    )
+
+    Part(
+        Name: "Board",
+        Size: Vector3(12, 8, 0.4),
+        CFrame: CFrame(STALL + Vector3(0, 9, -3)),
+        Color: PANEL,
+        Anchored: true,
+        Parent: harbor,
+    ) {
         SurfaceGui(Face: .Back, CanvasSize: Vector2(480, 320)) {
-            TextLabel(Text: "Market: coins a kilogram", Size: UDim2(1, 0, 0, 40), BackgroundTransparency: 1, TextColor3: GOLD, TextScaled: true, Font: .BuilderSansBold)
+            TextLabel(
+                Text: "Market: coins a kilogram",
+                Size: UDim2(1, 0, 0, 40),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
             for i in 1..fishes().len() {
                 price_row(fishes()[i], i)
             }
@@ -66,7 +158,15 @@ fn price_row(fish: Fish, i: int) -> TextLabel {
 
 -- The harbor chest: a tenth of every sale, shared out among everyone fishing.
 fn chest_box(harbor: Folder) {
-    Part(Name: "Chest", Size: Vector3(3, 2, 2), CFrame: CFrame(CHEST), Color: Color3.fromRGB(150, 100, 50), Material: .Wood, Anchored: true, Parent: harbor) {
+    Part(
+        Name: "Chest",
+        Size: Vector3(3, 2, 2),
+        CFrame: CFrame(CHEST),
+        Color: Color3.fromRGB(150, 100, 50),
+        Material: .Wood,
+        Anchored: true,
+        Parent: harbor,
+    ) {
         BillboardGui(Size: UDim2(0, 220, 0, 50), StudsOffset: Vector3(0, 3, 0), MaxDistance: 120) {
             TextLabel(Text: "Harbor chest: {chest} coins", Size: UDim2(1, 0, 0.6, 0), BackgroundTransparency: 1, TextColor3: GOLD, TextScaled: true, Font: .BuilderSansBold)
             TextLabel(Text: "shared every {SPLIT_EVERY} s among anglers", Position: UDim2(0, 0, 0.6, 0), Size: UDim2(1, 0, 0.4, 0), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true)

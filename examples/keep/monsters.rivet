@@ -74,12 +74,14 @@ fn color(kind: Kind) -> Color3 {
 
 -- The heart stands in the middle; monsters come from four gates.
 pub let HEART_MAX = 400
+
 pub let GATES = [
     Vector3(0, 0, -76),
     Vector3(76, 0, 0),
     Vector3(0, 0, 76),
     Vector3(-76, 0, 0),
 ]
+
 let REACH = 8
 
 pub struct Monster {
@@ -103,6 +105,7 @@ pub var scores: [Player: Score] = [:]
 pub fn spawn_monster(kind: Kind, gate: int) {
     let tall = size(kind).Y
     let at = GATES[gate] + Vector3(math.random(-8, 8), tall / 2, math.random(-8, 8))
+
     let part = Part(
         Name: kind_name(kind),
         Size: size(kind),
@@ -113,8 +116,18 @@ pub fn spawn_monster(kind: Kind, gate: int) {
         CanCollide: false,
         Parent: workspace,
     ) {
-        Part(Name: "Eye", Shape: .Ball, Size: Vector3(1, 1, 1), Color: EMBER, Material: .Neon, Anchored: true, CanCollide: false, CFrame: CFrame(at + Vector3(0, tall / 4, -size(kind).Z / 2)))
+        Part(
+            Name: "Eye",
+            Shape: .Ball,
+            Size: Vector3(1, 1, 1),
+            Color: EMBER,
+            Material: .Neon,
+            Anchored: true,
+            CanCollide: false,
+            CFrame: CFrame(at + Vector3(0, tall / 4, -size(kind).Z / 2)),
+        )
     }
+
     monsters.push(Monster(kind: kind, part: part, position: at, health: toughness(kind)))
 }
 
@@ -122,15 +135,19 @@ pub fn hurt(monster: Monster, damage: number, by: Player) {
     if monster.health <= 0 {
         return
     }
+
     monster.health -= damage
+
     if monster.health > 0 {
         return
     }
+
     flash(monster.position, EMBER, size(monster.kind).Y)
     let hero = Hero.of(by) ?? return
     let coins = reward(monster.kind)
     hero.coins += coins
     hero.kills += 1
+
     if let score = scores[by] {
         score.kills += 1
         score.coins += coins
@@ -143,33 +160,40 @@ pub fn clear_monsters() {
     for monster in monsters {
         monster.part.Destroy()
     }
+
     monsters.clear()
 }
 
 -- Each step every monster walks to the heart, and bites it once a second when it gets there.
 on RunService.Heartbeat |dt| {
     let now = os.clock()
+
     for monster in monsters {
         if monster.health <= 0 {
             continue
         }
+
         let flat = Vector3(-monster.position.X, 0, -monster.position.Z)
         let away = flat.Magnitude
+
         if away > REACH {
             monster.position += flat.Unit * math.min(speed(monster.kind) * dt, away - REACH)
             monster.part.CFrame = CFrame.lookAt(monster.position, monster.position + flat)
         } else if now >= monster.next_bite and heart > 0 {
             monster.next_bite = now + 1
             heart -= bite(monster.kind)
+
             if heart < 0 {
                 heart = 0
             }
         }
     }
+
     for monster in monsters {
         if monster.health <= 0 {
             monster.part.Destroy()
         }
     }
+
     monsters.retain(|monster| monster.health > 0)
 }

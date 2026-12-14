@@ -5,6 +5,7 @@
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
 local part = Instance.new("Part")
 part.Size = Vector3.new(2, 4, 6)
 local model = Instance.new("Model")

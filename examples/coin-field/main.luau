@@ -4,69 +4,90 @@
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
+
 do
-	local map, files, shift = "1 0 142 5 144 6 145 7 146 8 147 9 148 5 149 18 150 19 151 22 152 23 153 22 154 26 155 27 156 26 157 30 158 32 159 33 162 34 168 37 169 38 171 40 172 41 174 44 175 45 177 48 178 49 179 50 181 51 182 52 183 53 184 54 185 55 186 56 187 57 188 58 189 59 190 61 191 62 192 63 195 64 202 65 206 66 210 67 211 68 212 69 213 70 214 71 215 72 216 73 220 78 221 79 223 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 183 5 185 6 186 7 187 8 188 9 189 5 191 18 192 19 194 22 195 23 196 22 198 26 199 27 200 26 202 30 204 32 205 33 208 34 215 37 216 38 219 41 220 42 223 45 224 46 227 49 228 50 229 52 231 53 232 54 233 55 234 56 235 57 236 58 237 59 238 60 239 61 240 64 242 66 243 67 247 68 257 69 263 70 269 71 270 72 271 73 273 75 274 76 275 77 276 78 281 83 282 84 285 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
+
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
+
 			for at, line in string.gmatch(map, "(%d+) (%d+)") do
 				table.insert(starts, tonumber(at))
 				table.insert(lines, tonumber(line))
 			end
 		end
+
 		local low, high, found = 1, #starts, 0
+
 		while low <= high do
 			local mid = (low + high) // 2
+
 			if starts[mid] <= luau - shift then
 				found, low = mid, mid + 1
 			else
 				high = mid - 1
 			end
 		end
+
 		local line = lines[found]
+
 		if line == nil or line == 0 then
 			return nil
 		end
+
 		for i = #files - 1, 1, -2 do
 			if files[i + 1] < line then
 				return `{files[i]}:{line - files[i + 1]}`
 			end
 		end
+
 		return nil
 	end
+
 	local function trace(message: any): string
 		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
 			local at = chunk == source and place(tonumber(luau) :: number)
 			return if at then `{at}: ` else nil
 		end)
+
 		local out = { text }
 		local level = 2
+
 		while true do
 			local s, l, name = debug.info(level, "sln")
+
 			if s == nil then
 				break
 			end
+
 			local at = s == source and place(l)
+
 			if at then
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
+
 			level += 1
 		end
+
 		return table.concat(out, "\n")
 	end
+
 	-- The last remote calls the server heard, for a stop to name: who sent
 	-- what, in order. `how` says how to write each value: an Instance by its
 	-- place, an enum's case, a string in quotes.
 	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+
 	function rivet_heard(player: Player, name: string, how: string, ...: any)
 		local call = { os.clock(), player, name, how, table.pack(...) }
 		at = at % 12 + 1
 		heard[at] = call
 		hearing[coroutine.running()] = call
 	end
+
 	local function said(v: any, how: string): string
 		if v == nil then
 			return "nil"
@@ -79,16 +100,22 @@ do
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
 		end
+
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
+
 	local function call_text(call: { any }): string
 		local values = {}
+
 		for k = 1, call[5].n do
 			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
 		end
+
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -97,48 +124,62 @@ do
 	): (...any) -> ()
 		return function(...)
 			local t = 0
+
 			if timed then
 				if begin then
 					begin(started)
 				end
+
 				t = os.clock()
 			end
+
 			local ok, message = xpcall(f, trace, ...)
+
 			if timed then
 				local took = os.clock() - t
+
 				if finish then
 					finish()
 				end
+
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
 					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
 				end
 			end
+
 			if not ok then
 				if stopped then
 					-- A remote's client hears that it will get no value.
 					pcall(stopped, ...)
 				end
+
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
+
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
 					text ..= `, sent by {call_text(this)}`
 				end
+
 				if at > 0 then
 					text ..= "\n  the last calls the server heard, oldest first:"
 					local now = os.clock()
+
 					for k = 1, 12 do
 						local call = heard[(at + k - 1) % 12 + 1]
+
 						if call ~= nil then
 							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
 						end
 					end
 				end
+
 				error(text, 0)
 			end
 		end
 	end
 end
+
 do
 	local _1 = Instance.new("SpawnLocation")
 	_1.Size = Vector3.new(6, 1, 6)
@@ -146,15 +187,20 @@ do
 	_1.Anchored = true
 	_1.Parent = workspace
 end
+
 local COMMON: {any} = {value = 1, size = 2.5, color = Color3.fromRGB(255, 200, 40)}
 local RARE: {any} = {value = 5, size = 4, color = Color3.fromRGB(230, 40, 40)}
+
 local function kind_for(roll: number)
 	return if roll <= 20 then RARE else COMMON
 end
+
 local function random_spot()
 	return Vector3.new(math.random(-48, 48), 3, math.random(-48, 48))
 end
+
 local counters: {any} = {}
+
 local function add_counter(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -165,15 +211,19 @@ local function add_counter(player)
 	_2.Parent = stats
 	counters[player] = _2
 end
+
 Players.PlayerAdded:Connect(rivet_thread("`on` at main.rivet:37", function(player)
 	add_counter(player)
 end, true))
+
 for _, player in Players:GetPlayers() do
 	add_counter(player)
 end
-Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:44", function(player)
+
+Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:45", function(player)
 	counters[player] = nil
 end, true))
+
 local function place_coin()
 	local kind: {any} = kind_for(math.random(1, 100))
 	local kind_size: number = kind.size
@@ -188,36 +238,48 @@ local function place_coin()
 	coin.Position = random_spot()
 	coin.Parent = workspace
 	local taken: boolean = false
-	coin.Touched:Connect(rivet_thread("`on` at main.rivet:62", function(hit)
+
+	coin.Touched:Connect(rivet_thread("`on` at main.rivet:66", function(hit)
 		if taken then
 			return
 		end
+
 		local character = hit.Parent
+
 		if character ~= nil and not character:IsA("Model") then
 			character = nil
 		end
+
 		if character == nil then
 			return
 		end
+
 		local player = Players:GetPlayerFromCharacter(character)
+
 		if player == nil then
 			return
 		end
+
 		local counter = counters[player]
+
 		if counter == nil then
 			return
 		end
+
 		taken = true
 		counter.Value += kind.value
 		coin.Parent = nil
-		task.delay(5, rivet_thread("`after` at main.rivet:70", function()
+
+		task.delay(5, rivet_thread("`after` at main.rivet:75", function()
 			coin.Position = random_spot()
 			coin.Parent = workspace
 			taken = false
 		end, true))
 	end, true))
 end
+
 for _ = 1, 30 do
 	place_coin()
 end
+
 return nil

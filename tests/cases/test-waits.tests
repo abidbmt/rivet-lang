@@ -3,13 +3,13 @@ ok    a timer runs once its time has passed
 ok    a cooldown reads the test's clock
 ok    a wait gives the time that passed
 FAIL  a stop in a thread fails the test and names the thread
-      stopped with an error: test-waits.rivet:95: no place 1 in a list of 0
-        in the `spawn` at test-waits.rivet:92
+      stopped with an error: test-waits.rivet:101: no place 1 in a list of 0
+        in the `spawn` at test-waits.rivet:98
 FAIL  a failed expect in a timer names the timer
-      test-waits.rivet:103: expect(phase == .Over)
+      test-waits.rivet:110: expect(phase == .Over)
         left:  .Lobby
         right: .Over
-        in the `after` at test-waits.rivet:102
+        in the `after` at test-waits.rivet:109
 FAIL  a test that waits forever stops after a day
       stopped with an error: the test waited past a day of game time
 7 tests: 4 passed, 3 failed

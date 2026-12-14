@@ -44,6 +44,7 @@ client fn rod_ready() -> bool {
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Harbor", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{short(Angler.mine.coins)} coins    {title(Angler.mine.landed)}    rod {Angler.mine.rod}",
@@ -56,6 +57,7 @@ client {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: "Bucket {Angler.mine.bucket.len()} of {bucket_size(Angler.mine.rod)}, heaviest {heaviest()}. Best ever: {record()}",
             Position: UDim2(0, 16, 0, 50),
@@ -66,6 +68,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         TextLabel(
             Text: "Click the sea to cast, and click again when the float dips. Sell at the stall on the beach",
             Position: UDim2(0, 16, 0, 76),
@@ -78,8 +81,14 @@ client {
         )
 
         -- The journal: every fish found, top right.
-        Frame(Position: UDim2(1, -220, 0, 16), Size: UDim2(0, 204, 0, 230), BackgroundColor3: PANEL, BackgroundTransparency: 0.2) {
+        Frame(
+            Position: UDim2(1, -220, 0, 16),
+            Size: UDim2(0, 204, 0, 230),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+        ) {
             UICorner(CornerRadius: UDim(0, 10))
+
             TextLabel(
                 Text: "Journal: {count(fishes(), |f| (Angler.mine.caught[f] ?? 0) > 0)} of {fishes().len()}",
                 Position: UDim2(0, 10, 0, 6),
@@ -89,19 +98,33 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             for i in 1..fishes().len() {
                 journal_row(fishes()[i], i)
             }
         }
 
         -- Selling and a better rod, bottom middle.
-        Frame(Position: UDim2(0.5, -200, 1, -76), Size: UDim2(0, 400, 0, 56), BackgroundTransparency: 1) {
-            let sell_button = TextButton(Text: "Sell bucket", Size: UDim2(0.5, -8, 1, 0), BackgroundColor3: GOLD, TextColor3: PANEL, TextScaled: true, Font: .BuilderSansBold) {
+        Frame(
+            Position: UDim2(0.5, -200, 1, -76),
+            Size: UDim2(0, 400, 0, 56),
+            BackgroundTransparency: 1,
+        ) {
+            let sell_button = TextButton(
+                Text: "Sell bucket",
+                Size: UDim2(0.5, -8, 1, 0),
+                BackgroundColor3: GOLD,
+                TextColor3: PANEL,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on sell_button.Activated {
                 sell()
             }
+
             let rod_button = TextButton(
                 Text: rod_text(),
                 Position: UDim2(0.5, 4, 0, 0),
@@ -113,6 +136,7 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on rod_button.Activated {
                 buy_rod()
             }
@@ -131,11 +155,14 @@ client {
             UICorner(CornerRadius: UDim(0, 8))
         }
     }
+
     let mouse = player.GetMouse() ?? return
+
     on UserInputService.InputBegan |input, typing| {
         if typing {
             return
         }
+
         if input.UserInputType == .MouseButton1 or input.KeyCode == .E {
             cast(mouse.Hit.Position)
         }
