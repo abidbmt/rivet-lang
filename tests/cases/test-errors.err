@@ -2,19 +2,19 @@ test-errors.rivet:2:5: error: `expect` goes in a `test`
   2 |     expect(true)
     |     ^^^^^^^^^^^^
    help: to stop the game when something is wrong, use `error("...")`
-test-errors.rivet:4:1: error: a `test` takes its name, written out
-  4 | test(name) {
+test-errors.rivet:5:1: error: a `test` takes its name, written out
+  5 | test(name) {
     | ^^^^^^^^^^^^
    help: `test("a kill gives one point") { ... }`
-test-errors.rivet:8:12: error: `expect` takes a bool, what the test expects to be true, and this is int
-  8 |     expect(1)
-    |            ^
-test-errors.rivet:10:1: error: the game already has a test named "twice"
-  10 | test("twice") {
+test-errors.rivet:10:12: error: `expect` takes a bool, what the test expects to be true, and this is int
+  10 |     expect(1)
+     |            ^
+test-errors.rivet:13:1: error: the game already has a test named "twice"
+  13 | test("twice") {
      | ^^^^^^^^^^^^^^^
-test-errors.rivet:12:1: error: a `test` needs a name that says what it checks
-  12 | test("") {
+test-errors.rivet:16:1: error: a `test` needs a name that says what it checks
+  16 | test("") {
      | ^^^^^^^^^^
-test-errors.rivet:15:5: error: a `test` goes at the top level of a file
-  15 |     test("inside") {
+test-errors.rivet:20:5: error: a `test` goes at the top level of a file
+  20 |     test("inside") {
      |     ^^^^^^^^^^^^^^^^

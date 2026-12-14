@@ -15,33 +15,45 @@ castRemote.OnServerEvent:Connect(function(player, ability, at)
 	-- At most 6 calls a second for each player.
 	local now = os.clock()
 	local window = calls[player]
+
 	if window == nil or now - window.at >= 1 then
 		window = { at = now, count = 0 }
 		calls[player] = window
 	end
+
 	window.count += 1
+
 	if window.count > 6 then
 		return
 	end
+
 	if type(ability) ~= "string" or not ABILITIES[ability] then
 		return
 	end
+
 	if typeof(at) ~= "Vector3" or at ~= at then
 		return
 	end
+
 	local fighter = fighters[player]
+
 	if fighter == nil then
 		return
 	end
+
 	local body = bodyOf(player)
+
 	if body == nil then
 		return
 	end
+
 	if now < (fighter.ready[ability] or 0) then
 		return
 	end
+
 	fighter.ready[ability] = now + cooldown(ability)
 	cooledRemote:FireClient(player, ability, cooldown(ability))
+
 	if ability == "Sword" then
 		swing(player, body)
 	elseif ability == "Fireball" then

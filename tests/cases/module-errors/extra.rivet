@@ -1,7 +1,9 @@
 use shop.{price}
+
 -- A struct already in shop.rivet, and a remote too.
 struct Bag {
     weight: number = 1
 }
+
 server remote fn sell(player: Player) {}
 pub let from_extra = price(2)

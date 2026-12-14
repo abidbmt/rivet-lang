@@ -14,10 +14,12 @@ second.next = first
 fn step(dt: number) {
     for spark in Spark {
         spark.life -= 1
+
         if spark.life <= 0 {
             Spark.remove(spark)
             continue
         }
+
         spark.at += spark.speed * dt
     }
 }
@@ -32,17 +34,21 @@ print(second.next == first)
 for spark in Spark {
     let _ = Spark.add(at: spark.at + 100)
 }
+
 print(Spark.len())
 
 -- A loop that removes another thing: the removed one is not visited, and
 -- what read it before stays read.
 var seen = 0
+
 for spark in Spark {
     seen += 1
+
     if spark == first {
         Spark.remove(second)
     }
 }
+
 print(seen)
 print(Spark.has(second))
 
@@ -55,6 +61,7 @@ print(kept.len())
 
 -- Pairs.
 var close = 0
+
 for a in Spark {
     for b in Spark {
         if a != b and math.abs(a.at - b.at) < 150 {
@@ -62,29 +69,36 @@ for a in Spark {
         }
     }
 }
+
 print(close)
 
 -- A function given a thing reads it through its handle.
 fn older(s: Spark) -> bool {
     s.life < 2
 }
+
 var old = 0
+
 for spark in Spark {
     if older(spark) {
         old += 1
     }
 }
+
 print(old)
 
 for _ in Spark {
     seen += 1
 }
+
 print(seen)
 step(1)
 step(1)
 print(Spark.len())
+
 -- A function given one removed stops where it reads it.
 fn moved(s: Spark) -> number {
     s.at + s.speed
 }
+
 print(moved(first))

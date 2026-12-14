@@ -71,6 +71,7 @@ pub fn chance(fish: Fish, rod: int) -> number {
         Swordfish => 1
         Moonfish => 0.2
     }
+
     base * (1 + (rod - 1) * rarity(fish) / 4)
 }
 
@@ -126,6 +127,7 @@ pub fn share(chest: int, people: int) -> Share {
     if people == 0 {
         return Share(each: 0, left: chest)
     }
+
     Share(each: chest // people, left: chest % people)
 }
 
@@ -152,9 +154,11 @@ pub fn bucket_size(rod: int) -> int {
 -- What the next rod costs.
 pub fn rod_price(rod: int) -> int {
     var p = 60
+
     for _ in 3..rod {
         p = p * 5 // 2
     }
+
     p
 }
 
@@ -173,19 +177,25 @@ pub fn title(caught: int) -> string {
 -- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1.
 pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
     var all = 0.0
+
     for item in items {
         all += chance(item)
     }
+
     var left = roll * all
+
     for item in items {
         left -= chance(item)
+
         if left < 0 {
             return item
         }
     }
+
     if items.len() == 0 {
         return nil
     }
+
     items[items.len()]
 }
 
@@ -193,31 +203,38 @@ pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
 pub fn best[T](items: [T], score: fn(T) -> number) -> T? {
     var top: T? = nil
     var high = 0.0
+
     for item in items {
         let s = score(item)
+
         if top == nil or s > high {
             top = item
             high = s
         }
     }
+
     top
 }
 
 pub fn total[T](items: [T], value: fn(T) -> int) -> int {
     var sum = 0
+
     for item in items {
         sum += value(item)
     }
+
     sum
 }
 
 pub fn count[T](items: [T], keep: fn(T) -> bool) -> int {
     var n = 0
+
     for item in items {
         if keep(item) {
             n += 1
         }
     }
+
     n
 }
 

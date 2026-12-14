@@ -9,6 +9,7 @@ A data store holds JSON, which has no Vector3, Color3 or enum. Rivet knows every
 
 ```luau
 local SEEDS = { Carrot = true, Pumpkin = true, Sunflower = true }
+
 local TEMPLATE = {
 	coins = 10,
 	seeds = { Carrot = 5 },
@@ -22,21 +23,26 @@ local function isNumbers(t, n: number): boolean
 	if type(t) ~= "table" then
 		return false
 	end
+
 	for i = 1, n do
 		if type(t[i]) ~= "number" or t[i] ~= t[i] then
 			return false
 		end
 	end
+
 	return true
 end
 
 local function encode(garden)
 	local plants = {}
+
 	for _, plant in garden.plants do
 		local s = plant.spot
 		table.insert(plants, { seed = plant.seed, spot = { s.X, s.Y, s.Z }, planted = plant.planted })
 	end
+
 	local c = garden.color
+
 	return {
 		coins = garden.coins,
 		seeds = garden.seeds,
@@ -56,6 +62,7 @@ local function decode(data)
 		harvested = if type(data.harvested) == "number" then data.harvested else 0,
 		color = Color3.fromRGB(110, 75, 45),
 	}
+
 	if type(data.seeds) == "table" then
 		for seed, count in data.seeds do
 			if SEEDS[seed] and type(count) == "number" then
@@ -63,6 +70,7 @@ local function decode(data)
 			end
 		end
 	end
+
 	if type(data.plants) == "table" then
 		for _, p in data.plants do
 			if type(p) == "table" and SEEDS[p.seed] and isNumbers(p.spot, 3) and type(p.planted) == "number" then
@@ -70,11 +78,14 @@ local function decode(data)
 			end
 		end
 	end
+
 	if isNumbers(data.color, 3) then
 		garden.color = Color3.fromRGB(data.color[1], data.color[2], data.color[3])
 	end
+
 	return garden
 end
+
 -- ... and the session lock, retries and saves around them, as in game 4.
 ```
 

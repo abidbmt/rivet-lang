@@ -22,6 +22,7 @@ struct Mark {
 
 server remote fn launch(player: Player, design: Design) {
     print("launch {design.fittings.len()}")
+
     for f in design.fittings {
         match f {
             Sail(height) => print("sail {height}")
@@ -34,6 +35,7 @@ server remote fn launch(player: Player, design: Design) {
 @limit(per_second: 2, marks: 500)
 server remote fn mark(player: Player, marks: [Mark], tags: [string: int], first: Fitting?) {
     print("marks {marks.len()}")
+
     if first == .Lantern {
         print("lantern first")
     }

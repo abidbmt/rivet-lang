@@ -6,14 +6,17 @@ client fn press_button(button: Instance) {
     if button.GetAttribute("ButtonPressed") as? bool ?? false {
         return
     }
+
     button.SetAttribute("Activatable", false)
     button.SetAttribute("ButtonPressed", true)
     print("  pressed {button.Name}")
+
     spawn until button {
         defer {
             button.SetAttribute("ButtonPressed", false)
             button.SetAttribute("Activatable", true)
         }
+
         await task.wait(DURATION)
     }
 }

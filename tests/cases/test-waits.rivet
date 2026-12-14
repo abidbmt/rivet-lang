@@ -3,6 +3,7 @@ enum Phase {
     Playing
     Over
 }
+
 var phase = Phase.Lobby
 var seconds_left = 0
 var heard: [string] = []
@@ -11,11 +12,13 @@ var last_hit = -100.0
 fn start_round(length: int) {
     phase = .Playing
     seconds_left = length
+
     spawn {
         while seconds_left > 0 {
             await task.wait(1)
             seconds_left -= 1
         }
+
         phase = .Over
     }
 }
@@ -24,14 +27,17 @@ fn ring_later() {
     after(2.5) {
         heard.push("ring")
     }
+
     heard.push("now")
 }
 
 fn can_hit() -> bool {
     let now = os.clock()
+
     if now - last_hit < 1 {
         return false
     }
+
     last_hit = now
     true
 }
@@ -94,6 +100,7 @@ test("a stop in a thread fails the test and names the thread") {
         let none: [int] = []
         print(none[1])
     }
+
     await task.wait(5)
     print("never reached")
 }
@@ -102,6 +109,7 @@ test("a failed expect in a timer names the timer") {
     after(1) {
         expect(phase == .Over)
     }
+
     await task.wait(2)
 }
 

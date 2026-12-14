@@ -50,9 +50,11 @@ pub fn price(power: Power, level: int) -> int {
         Nova => 30
         Haste => 25
     }
+
     for _ in 3..level {
         p = p * 3 // 2
     }
+
     p
 }
 
@@ -75,6 +77,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -87,10 +90,12 @@ pub server remote fn buy(player: Player, power: Power) {
     let hero = Hero.of(player) ?? return
     let now = level(hero, power)
     let cost = price(power, now + 1)
+
     if hero.coins < cost {
         tell(player, "{power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}")
         return
     }
+
     hero.coins -= cost
     hero.levels[power] = now + 1
     tell(player, "{power_name(power)} {now + 1}: {power_says(power, now + 1)}")

@@ -13,11 +13,13 @@ let (missing, missing_info) = await store.GetAsync(key)
 print("missing: {missing == nil} {shown(missing_info)}")
 
 var first_info = "unseen"
+
 let (coins, info) = await store.UpdateAsync(key, |old, info| {
     first_info = shown(info)
     let had: int = old ?? 0
     (had + 10, [1234], ["tag": "fire"])
 })
+
 let now: int = coins
 print("updated: {now} {shown(info)}, the transform saw {first_info}")
 
@@ -25,6 +27,7 @@ let (kept, kept_info) = await store.UpdateAsync(key, |old, info| {
     let had: int = old
     (had + 5, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
 })
+
 let kept_coins: int = kept
 print("kept: {kept_coins} {shown(kept_info)}")
 
@@ -32,6 +35,7 @@ let (cleared, cleared_info) = await store.UpdateAsync(key, |old, info| {
     let had: int = old
     (had + 1, [], [:])
 })
+
 let cleared_coins: int = cleared
 print("cleared: {cleared_coins} {shown(cleared_info)}")
 
@@ -56,6 +60,7 @@ let (score, score_info) = await board.UpdateAsync(key, |old, info| {
     let had: int = old ?? 0
     (had + 3, [], [:])
 })
+
 let points: int = score
 print("board: {points} {shown(score_info)}")
 let (next, _) = await board.IncrementAsync(key, 2)

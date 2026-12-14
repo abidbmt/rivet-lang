@@ -2,26 +2,26 @@ inner-function-errors.rivet:2:5: error: no name `early` here
   2 |     early()
     |     ^^^^^
    help: `early` is made further down: a function inside a block is called after it
-inner-function-errors.rivet:6:8: error: a generic function inside a block is planned, not built yet
-  6 |     fn pick[T](a: T) -> T {
+inner-function-errors.rivet:8:8: error: a generic function inside a block is planned, not built yet
+  8 |     fn pick[T](a: T) -> T {
     |        ^^^^
    help: language.md lists what is built and what is planned
-inner-function-errors.rivet:9:13: error: a default value in a function inside a block is planned, not built yet
-  9 |     fn grow(by: int = 2) -> int {
-    |             ^^
-   help: language.md lists what is built and what is planned
-inner-function-errors.rivet:12:13: error: `n` needs a type: `n: int`
-  12 |     fn half(n) -> int {
+inner-function-errors.rivet:12:13: error: a default value in a function inside a block is planned, not built yet
+  12 |     fn grow(by: int = 2) -> int {
+     |             ^^
+    help: language.md lists what is built and what is planned
+inner-function-errors.rivet:16:13: error: `n` needs a type: `n: int`
+  16 |     fn half(n) -> int {
      |             ^
-inner-function-errors.rivet:16:9: error: expected int, and this is string
-  16 |         "seven"
+inner-function-errors.rivet:21:9: error: expected int, and this is string
+  21 |         "seven"
      |         ^^^^^^^
-inner-function-errors.rivet:19:9: error: expected int, and this is ()
-  19 |         print(2)
+inner-function-errors.rivet:25:9: error: expected int, and this is ()
+  25 |         print(2)
      |         ^^^^^^^^
-inner-function-errors.rivet:21:5: error: this takes 0 values, and is given 1
-  21 |     early(by: 3)
+inner-function-errors.rivet:28:5: error: this takes 0 values, and is given 1
+  28 |     early(by: 3)
      |     ^^^^^^^^^^^^
-inner-function-errors.rivet:21:11: error: a function value's values have no names: give them in order
-  21 |     early(by: 3)
+inner-function-errors.rivet:28:11: error: a function value's values have no names: give them in order
+  28 |     early(by: 3)
      |           ^^

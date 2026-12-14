@@ -162,11 +162,13 @@ struct Mitigation {
     threshold: number
     value: number
 }
+
 struct Passed {
     threshold: number
     damageMarker: number
     value: number
 }
+
 -- note for the future: THIS MUST BE IN ORDER (INDEX WISE) BY ORDER OF THRESHOLDS FROM GREATEST TO LEAST!!!!
 let thresholds = [
     Mitigation(threshold: 1.0, value: 0.0 / 3),
@@ -177,6 +179,7 @@ let thresholds = [
 
 fn getThresholdForRatio(ratio: number) -> number {
     var currThreshold: number? = nil
+
     for mitigationData in thresholds {
         if currThreshold == nil or ratio <= mitigationData.threshold {
             currThreshold = mitigationData.threshold
@@ -184,6 +187,7 @@ fn getThresholdForRatio(ratio: number) -> number {
             break
         }
     }
+
     currThreshold ?? 0
 }
 
@@ -193,9 +197,11 @@ fn getNextThreshold(threshold: number) -> number? {
             if i + 1 > thresholds.len() {
                 return nil
             }
+
             return thresholds[i + 1].threshold
         }
     }
+
     nil
 }
 
@@ -206,6 +212,7 @@ fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBein
     let damageRatioThreshold = getThresholdForRatio(damageRatio)
 
     let thresholdsPassed: [Passed] = []
+
     for mitigationData in thresholds {
         if mitigationData.threshold <= startRatioThreshold and mitigationData.threshold >= damageRatioThreshold {
             thresholdsPassed.push(Passed(threshold: mitigationData.threshold, damageMarker: mitigationData.threshold * maxHealth, value: mitigationData.value))
@@ -216,8 +223,10 @@ fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBein
     var vitRemaining = vit
 
     var i = thresholdsPassed.len()
+
     while i >= 1 {
         let mitigationData = thresholdsPassed[i]
+
         if vitRemaining > 0 {
             let healthInThisThreshold = if i == thresholdsPassed.len() {
                 -- this is processed first since we're doing it reverse order
@@ -228,12 +237,15 @@ fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBein
             } else {
                 mitigationData.threshold * maxHealth - (getNextThreshold(mitigationData.threshold) ?? 0) * maxHealth
             }
+
             let vitConsumed = math.clamp(healthInThisThreshold / mitigationData.value, 0, vitRemaining)
             vitRemaining -= vitConsumed
             damageMitigation += vitConsumed * mitigationData.value
         }
+
         i -= 1
     }
+
     damageMitigation
 }
 
@@ -251,6 +263,7 @@ fn manifestOf(player: Player) -> Hitbox? {
 
 fn playerStats(data: PlayerData) -> Fighter {
     let stats = data.stats
+
     Fighter(
         level: data.level,
         str: stats.str,
@@ -267,6 +280,7 @@ fn playerStats(data: PlayerData) -> Fighter {
 
 fn monsterStats(hitbox: Hitbox) -> Fighter {
     let data = getMonsterData(hitbox)
+
     Fighter(
         level: hitbox.level!.Value,
         dex: data?.dex ?? 0,
@@ -281,6 +295,7 @@ fn monsterStats(hitbox: Hitbox) -> Fighter {
 fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: number, damageType: string?, isCritical: bool, damageData: any) {
     var killedMonster: MonsterData? = nil
     var killedPlayer: Player? = nil
+
     if serverHitbox.entityType.Value == "monster" {
         killedMonster = getMonsterData(serverHitbox)
     } else if serverHitbox.entityType.Value == "character" {
@@ -290,6 +305,7 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
     let killer = killer ?? return
 
     var sourcePlayer: Player? = nil
+
     if killer.entityType.Value == "character" {
         sourcePlayer = playerOf(killer)
     }
@@ -297,11 +313,13 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
     var sendNotification = true
 
     let notable = if let m = killedMonster { m.boss or m.resilient or m.giant or m.superGiant or m.gigaGiant } else { false }
+
     if killedPlayer == nil and not notable {
         return
     }
 
     var possibleVerbs = ["defeated", "felled", "purged", "vanquished", "ended", "wiped", "finished"]
+
     if damage >= serverHitbox.maxHealth.Value * 0.5 {
         possibleVerbs = ["absolutely obliterated", "completely demolished", "undeniably destroyed", "OOF`d"]
     } else if damageType == "magical" {
@@ -317,12 +335,14 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
     }
 
     var killerName = "???"
+
     if killer.entityType.Value == "character" {
         killerName = killer.Parent!.Name
     } else if killer.entityType.Value == "monster" {
         killerName = killer.Name
         let monster = getMonsterData(killer) ?? return
         killerName = monster.specialName ?? killerName
+
         if monster.gigaGiant {
             killerName = "Colossal {killerName}"
         } else if monster.superGiant {
@@ -337,10 +357,12 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
     }
 
     var killedName = ""
+
     if let p = killedPlayer {
         killedName = p.Name
     } else if let m = killedMonster {
         killedName = m.specialName ?? serverHitbox.Name
+
         if m.gigaGiant {
             killedName = "Colossal {killedName}"
         } else if m.superGiant {
@@ -370,8 +392,10 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
     ))
 
     let killed = killedPlayer ?? return
+
     if sendNotification and killer.entityType.Value == "character" {
         network.playerKilledByPlayer.Fire(killed, sourcePlayer, damageData)
+
         if game.PlaceId == 2103419922 {
             -- level up on kill (Fight to survive!)
             let killedData = getPlayerData(killed)
@@ -380,8 +404,10 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
             let playerData = getPlayerData(source) ?? return
             let expForNextLevel = getEXPToNextLevel(playerData.level)
             playerData.incrementPlayerData("exp", expForNextLevel + 1)
+
             if playerData.level == 10 {
                 let _ = catch await BadgeService.AwardBadgeAsync(User.fromId(source.UserId), 2124528259)
+
                 network.signal_alertChatMessage.FireAllClients(ChatMessage(
                     Text: "{source.Name} is in purgatory.",
                     Font: Enum.Font.SourceSansBold,
@@ -389,15 +415,19 @@ fn processEntityKillingBlow(serverHitbox: Hitbox, killer: Hitbox?, damage: numbe
                 ))
             } else if playerData.level == 100 {
                 let _ = catch await BadgeService.AwardBadgeAsync(User.fromId(source.UserId), 2124528261)
+
                 network.signal_alertChatMessage.FireAllClients(ChatMessage(
                     Text: "{source.Name} is ALIVE!",
                     Font: Enum.Font.SourceSansBold,
                     Color: Color3.fromRGB(150, 255, 30),
                 ))
+
                 source.Kick("YOU ARE ALIVE!")
             }
+
             playerData.incrementPlayerData("gold", gold)
         }
+
         network.signal_playerKilledByPlayer.FireAllClients(killed, sourcePlayer, damageData, verb)
     }
 }
@@ -513,15 +543,19 @@ let arrowMultiHitCache: [string: [BasePart: int]] = [:]
 fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePosition: Vector3, sourceType: string, abilityId: int?, attack: string?, sourceTag: string?, guid: string?) {
     let playerData = getPlayerData(player) ?? return
     var sourceId: any = attack
+
     if let id = abilityId {
         sourceId = id
     }
+
     let stats = playerData.stats
     let character = manifestOf(player) ?? return
     let collection = workspace.FindFirstChild("entityManifestCollection") ?? return
+
     if not serverHitbox.IsDescendantOf(collection) {
         return
     }
+
     -- can this person even attack the target...?
     if sourceType != "monster" and not canPlayerDamageTarget(player, serverHitbox) {
         return
@@ -530,6 +564,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     if serverHitbox.isDamageImmune?.Value ?? false {
         return
     }
+
     var damageData: DamageData? = nil
     var attackerStats: Fighter? = nil
     var defenderStats: Fighter? = nil
@@ -541,8 +576,10 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
 
     if sourceType == "ability" or sourceType == "equipment" {
         isPlayerAttacker = true
+
         if sourceType == "ability" {
             let id = abilityId ?? return
+
             -- if guid is valid then player casted ability properly
             if let abilityDamageGUIDData = validateAbilityGUID(player, id, guid) {
                 print("2")
@@ -551,18 +588,22 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 attackerStats = playerStats(playerData)
 
                 var targetLevel = 0
+
                 if isServerHitboxPlayer {
                     if let targetPlayer = playerOf(serverHitbox) {
                         if let targetPlayerData = getPlayerData(targetPlayer) {
                             defenderStats = playerStats(targetPlayerData)
                         }
+
                         targetLevel = (targetPlayer as? VesteriaPlayer)!.level.Value
                     }
                 } else {
                     targetLevel = serverHitbox.level!.Value
                     defenderStats = monsterStats(serverHitbox)
                 }
+
                 abilityDamageMulti = 1
+
                 -- note: this stuff does literally nothing with the dmg changes
                 let baseDamage = calculatePlayerDamage(player, targetLevel, isServerHitboxPlayer)
                 let abilityDamage = math.ceil(baseDamage * abilityDamageMulti)
@@ -574,6 +615,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
 
                         if let maxHitLockout = security.maxHitLockout {
                             var sumHits = 0
+
                             for v in abilityDamageGUIDData.previousEntityHits {
                                 sumHits += v.hitData.len()
                             }
@@ -587,6 +629,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                         if let projectileSpeed = abilityBaseData.projectileSpeed {
                             if let origin = security.projectileOrigin {
                                 var posDiff = 0.0
+
                                 if origin == "character" {
                                     posDiff = (adjustServerHitboxPosition - character.Position).Magnitude
                                 }
@@ -625,6 +668,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 var DAMAGE_TYPE_OVERRIDE: string? = nil
 
                 var passesSecurityCheck = false
+
                 if weaponBaseData.equipmentType == "bow" {
                     let arrows = arrowsShotByPlayers[player] ?? []
                     let playerPositionAtDamageRequestTime = character.Position
@@ -632,8 +676,10 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
 
                     for i in 1..arrows.len() {
                         let arrowData = arrows[i]
+
                         if isArrowDataUsableForDamageRequest(arrowData, playerPositionAtDamageRequestTime, targetPositionAtDamageRequestTime) {
                             passesSecurityCheck = true
+
                             if not arrowData.canAOE {
                                 if arrowData.piercesRemaining <= 0 {
                                     arrows.remove(i)
@@ -666,6 +712,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                     }
                 } else {
                     var manifest = weaponManfiestFolder?.FindFirstChild("manifest") as? BasePart
+
                     if manifest == nil {
                         if let container = weaponManfiestFolder?.FindFirstChild("container") {
                             if let hand = (container.FindFirstChild("RightHand") ?? container.FindFirstChild("LeftHand")) as? Model {
@@ -673,6 +720,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                             }
                         }
                     }
+
                     if let m = manifest {
                         let diameter = math.max(m.Size.X, m.Size.Y, m.Size.Z) + 6 -- add 6 to pad for laggy players
                         let adjusted_position = projection_Box(serverHitbox.CFrame, serverHitbox.Size, character.Position)
@@ -683,6 +731,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                         }
                     }
                 }
+
                 if passesSecurityCheck {
                     let EQUIPMENT_DAMAGE_TYPE = DAMAGE_TYPE_OVERRIDE ?? "physical"
 
@@ -730,6 +779,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             )
         }
     }
+
     let damageData = damageData ?? return
     let attackerStats = attackerStats!
     let defenderStats = defenderStats!
@@ -748,6 +798,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     -- stuff for monsters idk --
     if sourceType == "monster" {
         var monsterDamage: (number, string, string)? = nil
+
         if let process = monsterLookup[serverHitbox.Name]?.processDamageRequest {
             monsterDamage = process(attack, damageData.damage)
         }
@@ -773,6 +824,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             }
         }
     }
+
     damageData.position = damagePosition
 
     -- ranged damage bonus?
@@ -783,8 +835,10 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             }
         }
     }
+
     -- CRIT!
     let crit = attackerStats.criticalStrikeChance ?? 0
+
     if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {
         damageData.damage *= CRIT_DAMAGE_MULTIPLIER
         damageData.isCritical = true
@@ -822,12 +876,14 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             damageData.damage *= 1.4
         }
     }
+
     -- PARRY
     if damageData.category != nil {
         let targetPlayer = if sourceType == "monster" { player } else { playerOf(serverHitbox) }
 
         if let target = targetPlayer {
             let active = manifestOf(target)?.activeAbilityExecutionData?.Value ?? ""
+
             if let id = safeJSONDecode(active) {
                 if id == 8 {
                     if damageData.category == "direct" or damageData.category == "projectile" {
@@ -866,6 +922,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {
         if active {
             let perkData = perkLookup[perkName]!
+
             if let onDamageGiven = perkData.onDamageGiven {
                 onDamageGiven(sourceManifest, sourceType, sourceId, targetManifest, damageData)
             }
@@ -877,6 +934,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             }
         }
     }
+
     if let multi = attackerData?.stats?.damageGivenMulti {
         damageData.damage *= multi
     }
@@ -915,6 +973,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                     arrowMultiHitCache.remove(arrowGuid)
                 }
             }
+
             let hits = arrowMultiHitCache[arrowGuid]!
             hits[targetManifest] = (hits[targetManifest] ?? 0) + 1
 
@@ -922,6 +981,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             damageData.damage *= loss
         }
     }
+
     -- ranger's stance damage implementation
     if damageData.equipmentType == "bow" and sourceTag == "ranger stance" {
         let guid = getEntityGUIDByEntityManifest(character)
@@ -933,10 +993,12 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             }
         }
     }
+
     -- fire out on the event system to let other things modify the damage at will
     damageData.target = serverHitbox
     network.events.Fire("playerWillDealDamage", player, damageData)
     var successfullyDealtDamage = false
+
     if sourceType == "monster" {
         -- monster is damaging player
         successfullyDealtDamage = await playerDamageRequest_server(nil, character, damageData)
@@ -953,6 +1015,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
     if not successfullyDealtDamage {
         return
     }
+
     if sourceType == "ability" {
         network.abilityDealtDamageToEntity.Fire(player, sourceId, guid, serverHitbox, sourceTag)
     }
@@ -966,9 +1029,11 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 if stats.vit >= 30 {
                     healAmt = 25
                 }
+
                 if stats.vit >= 70 {
                     healAmt = 40
                 }
+
                 if stats.vit >= 120 {
                     healAmt = 100
                 }
@@ -986,7 +1051,9 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                     ))
                 }
             }
+
             let class = playerData.class
+
             if class == "Warrior" or class == "Knight" or class == "Paladin" or class == "Berserker" {
                 var healAmt = 0
                 var manaAmt = 0
@@ -995,9 +1062,11 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 if stats.vit >= 30 {
                     healAmt = 2
                 }
+
                 if stats.vit >= 70 {
                     healAmt = 4
                 }
+
                 if stats.vit >= 120 {
                     healAmt = 6
                 }
@@ -1005,9 +1074,11 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 if stats.int >= 30 {
                     manaAmt = 1
                 }
+
                 if stats.int >= 70 {
                     manaAmt = 2
                 }
+
                 if stats.int >= 150 {
                     manaAmt = 3
                 }
@@ -1015,6 +1086,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
                 if stats.dex >= 50 {
                     stamAmt = 0.5
                 }
+
                 if stats.dex >= 120 {
                     stamAmt = 1
                 }
@@ -1042,11 +1114,14 @@ on network.playerRequest_damageEntity.OnServerEvent |player, hitbox, position, s
     let target = part as? Hitbox ?? return
     let at = position as? Vector3 ?? return
     let kind = sourceType as? string ?? return
+
     if kind == "monster" {
         return
     }
+
     await playerRequest_damageEntity(player, target, at, kind, sourceId as? int, nil, sourceTag as? string, guid as? string)
 }
+
 on network.playerRequest_damageEntity_server.Event |who, hitbox, position, sourceType, sourceId| {
     let player = who as? Player ?? return
     let part = hitbox as? BasePart ?? return
@@ -1085,6 +1160,7 @@ fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: strin
             -- compare: minTimeForStrike2ToGetToStrike1
             let strikes = timing ?? return true
             let start = strikes["strike1"]!.slashPeriodStart
+
             return isWithinBounds(
                 since,
                 start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
@@ -1094,6 +1170,7 @@ fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: strin
         } else if current.state == "strike3" {
             let strikes = timing ?? return true
             let stop = strikes["strike3"]!.stopDamageSequence
+
             return isWithinBounds(
                 since,
                 stop - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
@@ -1106,6 +1183,7 @@ fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: strin
             -- compare: minTimeForStrike1ToGetToStrike2
             let strikes = timing ?? return true
             let start = strikes["strike2"]!.slashPeriodStart
+
             return isWithinBounds(
                 since,
                 start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
@@ -1129,6 +1207,7 @@ fn playerHasArrowToShoot(player: Player) -> int? {
     let playerData = getPlayerData(player)!
 
     var equipmentData: (int, int)? = nil
+
     for slot in playerData.equipment {
         if slot.position == ARROW_POSITION {
             equipmentData = (slot.position, slot.id)
@@ -1136,11 +1215,13 @@ fn playerHasArrowToShoot(player: Player) -> int? {
     }
 
     let (_, id) = equipmentData ?? return nil
+
     for inventorySlotData in playerData.inventory {
         if inventorySlotData.id == id and inventorySlotData.stacks >= 1 {
             return id
         }
     }
+
     nil
 }
 
@@ -1156,6 +1237,7 @@ fn getChargeTimeMultiplierFromChargeTime(chargeTime: number) -> number {
         chargeTime_b = bowPullBackTime
         multiplier_b = bowMaxChargeDamageMultiplier
     }
+
     let m = (multiplier_b - multiplier_a) / (chargeTime_b - chargeTime_a)
     let b = multiplier_a - m * chargeTime_a
 
@@ -1173,22 +1255,28 @@ fn shotOf(executionData: [string: any]) -> Shot? {
 }
 
 let playerBowAnimationStateData: [Player: AnimationState] = [:]
+
 fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animationName: string, executionData: [string: any]) {
     let character = manifestOf(player) ?? return
 
     if not isDamageAnimationSequence(animationSequence) and animationSequence != "bowAnimations" {
         return
     }
+
     let equipmentData = getPlayerEquipmentDataByEquipmentPosition(player, WEAPON_POSITION) ?? return
     let itemBaseData = itemLookup[equipmentData.id]!
+
     if itemBaseData.category != "equipment" {
         return
     }
+
     let weaponType = itemBaseData.equipmentType ?? ""
+
     if weaponType != "bow" {
         if isPlayerDamageAnimationStateTransitionValid(player, weaponType, animationSequence, animationName) {
             playerDamageAnimationState[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
         }
+
         return
     }
 
@@ -1196,6 +1284,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
         playerBowAnimationStateData.remove(player)
         return
     }
+
     if animationName == "stretching_bow" {
         playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: workspace.DistributedGameTime)
     } else if animationName == "firing_bow_stance" {
@@ -1218,9 +1307,11 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
         if executionData["canceled"] as? bool ?? false {
             return
         }
+
         if playerBowAnimationStateData[player]?.state != "stretching_bow" {
             return
         }
+
         let playerData = getPlayerData(player)!
         let stats = playerData.stats
 
@@ -1233,6 +1324,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
         if timeElapsed < minBowChargeTime {
             return
         }
+
         let playerCurrentPosition = character.Position
 
         playerBowAnimationStateData.remove(player)
@@ -1244,6 +1336,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
         let maxNumArrows = calculateNumArrowsFromDex(stats.dex)
 
         var arrowsOwned = 0
+
         for inventorySlotData in getPlayerData(player)?.inventory ?? [] {
             if inventorySlotData.id == 87 {
                 arrowsOwned = inventorySlotData.stacks
@@ -1265,6 +1358,7 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
             warn("failed to take arrow(s) from player!")
             return
         }
+
         let shot = shotOf(executionData) ?? return
         let arrows = arrowsShotByPlayers[player] ?? []
         arrowsShotByPlayers[player] = arrows
@@ -1308,6 +1402,7 @@ fn onPlayerRemoving(player: Player) {
 on network.entityKillingBlow.Event |hitbox, killer, damageData| {
     let target = (hitbox as? BasePart) as? Hitbox ?? return
     let data = damageData as? [string: any] ?? return
+
     await processEntityKillingBlow(
         target,
         (killer as? BasePart) as? Hitbox,
@@ -1370,6 +1465,7 @@ pub fn init() {
                 }
 
                 let chain = if name == "strike1" { "slash2PeriodStart" } else { "slash1PeriodStart" }
+
                 validationTable[name] = Strike(
                     animationLength: animationTrack.Length,
                     startDamageSequence: animationTrack.GetTimeOfKeyframe("startDamageSequence"),

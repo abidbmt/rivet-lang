@@ -28,9 +28,11 @@ server remote fn burst(player: Player, count: int) {
 
 server remote fn names(player: Player, count: int) {
     let list: [string] = []
+
     for k in 1..count {
         list.push("player {k}")
     }
+
     show_names(player, list)
 }
 

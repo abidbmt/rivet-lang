@@ -5,6 +5,7 @@ use detector.{rate}
 
 client fn shop_text() -> string {
     let level = Comber.mine.level
+
     if level >= BEST {
         "Best detector"
     } else {
@@ -25,6 +26,7 @@ client fn bar(i: int) -> Frame {
 
 client fn journal_row(index: int) -> TextLabel {
     let find = finds()[index]
+
     TextLabel(
         Text: "{find_name(find)}  {Comber.mine.finds[find] ?? 0}",
         Position: UDim2(0, 0, 0, (index - 1) * 22),
@@ -40,6 +42,7 @@ client fn journal_row(index: int) -> TextLabel {
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
+
     ScreenGui(Name: "Cove", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Comber.mine.coins} coins    {Comber.mine.found} found",
@@ -52,6 +55,7 @@ client {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: "{title(Comber.mine.found)}    detector {Comber.mine.level}, hears {range(Comber.mine.level)} studs",
             Position: UDim2(0, 16, 0, 50),
@@ -62,6 +66,7 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let shop = TextButton(
             Text: shop_text(),
             Position: UDim2(0, 16, 0, 80),
@@ -73,19 +78,31 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on shop.Activated {
             upgrade()
         }
-        Frame(Position: UDim2(0, 16, 0, 126), Size: UDim2(0, 200, 0, 110), BackgroundTransparency: 1) {
+
+        Frame(
+            Position: UDim2(0, 16, 0, 126),
+            Size: UDim2(0, 200, 0, 110),
+            BackgroundTransparency: 1,
+        ) {
             for i in 1..finds().len() {
                 journal_row(i)
             }
         }
-        Frame(Position: UDim2(0.5, -104, 1, -150), Size: UDim2(0, 208, 0, 30), BackgroundTransparency: 1) {
+
+        Frame(
+            Position: UDim2(0.5, -104, 1, -150),
+            Size: UDim2(0, 208, 0, 30),
+            BackgroundTransparency: 1,
+        ) {
             for i in 1..8 {
                 bar(i)
             }
         }
+
         TextLabel(
             Text: "Hold the detector (1) and walk: it beeps faster near treasure. Click to dig.",
             Position: UDim2(0.5, -300, 1, -112),
@@ -95,6 +112,7 @@ client {
             TextStrokeTransparency: 0.6,
             TextScaled: true,
         )
+
         TextLabel(
             Text: note,
             Visible: note != "",

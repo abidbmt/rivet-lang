@@ -3,60 +3,79 @@ var ran = 0
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }
+
 on RunService.Heartbeat |dt| {
     ran += 1
 }

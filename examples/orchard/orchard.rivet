@@ -23,6 +23,7 @@ on Tree.added |tree| {
 pub fn regrow(tree: Tree) {
     tree.ripe = false
     paint(tree)
+
     after(REGROW) until tree {
         tree.ripe = true
         paint(tree)
@@ -31,27 +32,82 @@ pub fn regrow(tree: Tree) {
 
 pub fn plant_orchard() {
     Lighting.ClockTime = 16.5
+
     let orchard = Folder(Name: "Orchard", Parent: workspace) {
-        Part(Name: "Meadow", Size: Vector3(120, 1, 120), CFrame: CFrame(0, 0.5, 0), Color: GRASS, Material: .Grass, Anchored: true)
-        Part(Name: "Path", Size: Vector3(8, 1.1, 120), CFrame: CFrame(0, 0.55, 0), Color: PATH, Material: .Ground, Anchored: true)
+        Part(
+            Name: "Meadow",
+            Size: Vector3(120, 1, 120),
+            CFrame: CFrame(0, 0.5, 0),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Path",
+            Size: Vector3(8, 1.1, 120),
+            CFrame: CFrame(0, 0.55, 0),
+            Color: PATH,
+            Material: .Ground,
+            Anchored: true,
+        )
     }
+
     -- Three rows on each side of the path: apples near the stall, plums at the far end.
     let rows = [Fruit.Apple, Fruit.Pear, Fruit.Plum]
+
     for row in 1..3 {
         let fruit = rows[row]
+
         for i in 0..3 {
             let z = -40 + row * 24 + 0.0
             tree(Vector3(-18 - i * 12, 0, z), fruit, orchard)
             tree(Vector3(18 + i * 12, 0, z), fruit, orchard)
         }
     }
-    let counter = Part(Name: "Stall", Size: Vector3(12, 4, 4), CFrame: CFrame(0, 3, -50), Color: WOOD, Material: .WoodPlanks, Anchored: true, Parent: orchard)
-    Part(Name: "Awning", Size: Vector3(14, 1, 7), CFrame: CFrame(0, 10, -51), Color: AWNING, Material: .Fabric, Anchored: true, Parent: orchard)
+
+    let counter = Part(
+        Name: "Stall",
+        Size: Vector3(12, 4, 4),
+        CFrame: CFrame(0, 3, -50),
+        Color: WOOD,
+        Material: .WoodPlanks,
+        Anchored: true,
+        Parent: orchard,
+    )
+
+    Part(
+        Name: "Awning",
+        Size: Vector3(14, 1, 7),
+        CFrame: CFrame(0, 10, -51),
+        Color: AWNING,
+        Material: .Fabric,
+        Anchored: true,
+        Parent: orchard,
+    )
+
     Stall.add(counter)
 }
 
 fn tree(at: Vector3, fruit: Fruit, orchard: Folder) {
-    Part(Name: "Trunk", Size: Vector3(1.6, 8, 1.6), CFrame: CFrame(at + Vector3(0, 5, 0)), Color: BARK, Material: .Wood, Anchored: true, Parent: orchard)
-    let crown = Part(Name: "Tree", Shape: .Ball, Size: Vector3(8, 8, 8), CFrame: CFrame(at + Vector3(0, 11, 0)), Anchored: true, Parent: orchard)
+    Part(
+        Name: "Trunk",
+        Size: Vector3(1.6, 8, 1.6),
+        CFrame: CFrame(at + Vector3(0, 5, 0)),
+        Color: BARK,
+        Material: .Wood,
+        Anchored: true,
+        Parent: orchard,
+    )
+
+    let crown = Part(
+        Name: "Tree",
+        Shape: .Ball,
+        Size: Vector3(8, 8, 8),
+        CFrame: CFrame(at + Vector3(0, 11, 0)),
+        Anchored: true,
+        Parent: orchard,
+    )
+
     Tree.add(crown, fruit: fruit)
 }

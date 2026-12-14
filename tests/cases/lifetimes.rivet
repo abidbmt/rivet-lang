@@ -9,18 +9,22 @@ fn countdown(from: int) {
 fn round(number: int) {
     let arena = Folder(Name: "Round {number}", Parent: workspace)
     var frames = 0
+
     on RunService.Heartbeat until arena |dt| {
         frames += 1
     }
+
     after(30) until arena {
         print("too late")
     }
+
     spawn until arena {
         loop {
             await task.wait(0.5)
             print("ticking")
         }
     }
+
     await countdown(3)
     arena.Destroy()
     print("round {number} took {frames} frames")
@@ -31,4 +35,5 @@ spawn {
         await round(n)
     }
 }
+
 print("started")

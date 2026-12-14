@@ -33,11 +33,13 @@ impl Priced for Item {
 
 fn cheapest[T: Priced](items: [T]) -> T? {
     var best: T? = nil
+
     for item in items {
         if best == nil or item.price() < best!.price() {
             best = item
         }
     }
+
     best
 }
 
@@ -48,6 +50,7 @@ enum LoadError {
 
 fn read_save(store: DataStore, id: PlayerId) -> Result[[string: int], LoadError] {
     let raw = try store.GetAsync("player_{id}")
+
     match raw {
         nil => Ok([:])
         n is number => Ok(["coins": n as int])
@@ -59,6 +62,7 @@ fn read_save(store: DataStore, id: PlayerId) -> Result[[string: int], LoadError]
 @native
 fn spread(count: int, radius: number = 10) -> [Vector3] {
     let step = 2 * math.pi / count
+
     (1..count).map(|i| {
         let angle = i * step
         Vector3(math.cos(angle) * radius, 0, math.sin(angle) * radius)
@@ -83,17 +87,21 @@ fn counts() {
     let (who, age) = pair
 
     var total = 0
+
     for (name, age) in ages {
         total += age
     }
+
     for i in 1..names.len() {
         print("{i}: {names[i]}, {ages[names[i]] ?? 0} years")
     }
 
     var tries = 0
+
     while tries < 3 and not seen.has(who) {
         tries += 1
     }
+
     loop {
         tries -= 1
         if tries <= 0 { break }
@@ -103,10 +111,12 @@ fn counts() {
     let left = total % 2
     let squared = total ^ 2
     let tall = age >= 10 and not (who == "Cy")
+
     let note = """
         {who} is {age}.
         Half the total is {half}.
         """
+
     let shout = |text: string| -> string { text.upper() + "!" }
     print(shout(note), half, left, squared, tall)
 }

@@ -42,10 +42,15 @@ client fn beacon_bar(side: Side, x: number) -> Frame {
     Frame(Position: UDim2(x, 12, 0, 46), Size: UDim2(0.5, -24, 0, 34), BackgroundTransparency: 1) {
         Frame(Size: UDim2(1, 0, 0, 14), BackgroundColor3: GREY) {
             UICorner(CornerRadius: UDim(0, 7))
-            Frame(Size: UDim2(beacon_hp(side) / BEACON_MAX, 0, 1, 0), BackgroundColor3: side_color(side)) {
+
+            Frame(
+                Size: UDim2(beacon_hp(side) / BEACON_MAX, 0, 1, 0),
+                BackgroundColor3: side_color(side),
+            ) {
                 UICorner(CornerRadius: UDim(0, 7))
             }
         }
+
         TextLabel(
             Text: "{side_name(side)} {beacon_hp(side)}   {relay_marks(side)}   {kills(side)} kills",
             Position: UDim2(0, 0, 0, 17),
@@ -66,12 +71,15 @@ client fn weapon_text() -> string {
 client fn owned_text() -> string {
     var text = ""
     var key = 1
+
     for weapon in weapons() {
         if Fighter.mine.guns[weapon] != nil {
             text = text + "{key} {weapon_name(weapon)}   "
         }
+
         key += 1
     }
+
     text
 }
 
@@ -102,11 +110,13 @@ client fn row_label(row: Row, order: int) -> TextLabel {
 
 client fn rows_of(list: [Row], side: Side) -> [Row] {
     let out: [Row] = []
+
     for row in list {
         if row.side == side {
             out.push(row)
         }
     }
+
     out
 }
 
@@ -127,6 +137,7 @@ client fn result_list(side: Side, x: number) -> Frame {
     Frame(Position: UDim2(x, 8, 0, 44), Size: UDim2(0.5, -16, 1, -52), BackgroundTransparency: 1) {
         UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
         side_title(side)
+
         for row in rows_of(results.rows, side) {
             row_label(row, 1)
         }
@@ -137,6 +148,7 @@ client fn board_list(side: Side, x: number) -> Frame {
     Frame(Position: UDim2(x, 8, 0, 44), Size: UDim2(0.5, -16, 1, -52), BackgroundTransparency: 1) {
         UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
         side_title(side)
+
         for row in rows_of(board, side) {
             row_label(row, 1)
         }
@@ -150,10 +162,17 @@ client fn feed_text(line: Line) -> string {
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Beacons", ResetOnSpawn: false, Parent: gui) {
         -- The match's clock, and each beacon's health.
-        Frame(Position: UDim2(0.5, -260, 0, 12), Size: UDim2(0, 520, 0, 88), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {
+        Frame(
+            Position: UDim2(0.5, -260, 0, 12),
+            Size: UDim2(0, 520, 0, 88),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.1,
+        ) {
             UICorner(CornerRadius: UDim(0, 10))
+
             TextLabel(
                 Text: round_text(),
                 Position: UDim2(0, 12, 0, 6),
@@ -163,6 +182,7 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             beacon_bar(.Red, 0)
             beacon_bar(.Blue, 0.5)
         }
@@ -194,8 +214,13 @@ client {
         )
 
         -- The kill feed, right.
-        Frame(Position: UDim2(1, -336, 0, 70), Size: UDim2(0, 320, 0, 160), BackgroundTransparency: 1) {
+        Frame(
+            Position: UDim2(1, -336, 0, 70),
+            Size: UDim2(0, 320, 0, 160),
+            BackgroundTransparency: 1,
+        ) {
             UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
+
             for line in feed {
                 TextLabel(
                     Text: feed_text(line),
@@ -209,11 +234,21 @@ client {
         }
 
         -- Health, bottom left.
-        Frame(Visible: mine != nil, Position: UDim2(0, 16, 1, -60), Size: UDim2(0, 260, 0, 40), BackgroundColor3: PANEL) {
+        Frame(
+            Visible: mine != nil,
+            Position: UDim2(0, 16, 1, -60),
+            Size: UDim2(0, 260, 0, 40),
+            BackgroundColor3: PANEL,
+        ) {
             UICorner(CornerRadius: UDim(0, 8))
-            Frame(Size: UDim2(math.max(0, health / max_health), 0, 1, 0), BackgroundColor3: if health > max_health / 3 { GREEN } else { RED }) {
+
+            Frame(
+                Size: UDim2(math.max(0, health / max_health), 0, 1, 0),
+                BackgroundColor3: if health > max_health / 3 { GREEN } else { RED },
+            ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             TextLabel(
                 Text: "{math.ceil(health)}",
                 Size: UDim2(1, 0, 1, 0),
@@ -225,7 +260,12 @@ client {
         }
 
         -- What you hold and what charges, bottom middle.
-        Frame(Visible: mine != nil, Position: UDim2(0.5, -240, 1, -96), Size: UDim2(0, 480, 0, 84), BackgroundTransparency: 1) {
+        Frame(
+            Visible: mine != nil,
+            Position: UDim2(0.5, -240, 1, -96),
+            Size: UDim2(0, 480, 0, 84),
+            BackgroundTransparency: 1,
+        ) {
             TextLabel(
                 Text: weapon_text(),
                 Size: UDim2(0.5, -6, 0, 52),
@@ -236,6 +276,7 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 10))
             }
+
             TextLabel(
                 Text: if ability_ready { "Q: {ability_name(Fighter.mine.ability)}" } else { "Q: {ability_name(Fighter.mine.ability)}, charging" },
                 Position: UDim2(0.5, 6, 0, 0),
@@ -247,6 +288,7 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 10))
             }
+
             TextLabel(
                 Text: owned_text(),
                 Position: UDim2(0, 0, 0, 58),
@@ -278,6 +320,7 @@ client {
             BackgroundTransparency: 0.1,
         ) {
             UICorner(CornerRadius: UDim(0, 12))
+
             TextLabel(
                 Text: "Pick a side",
                 Position: UDim2(0, 12, 0, 8),
@@ -287,6 +330,7 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             let red = TextButton(
                 Text: "Red  {view.red_players}",
                 Position: UDim2(0, 12, 0, 46),
@@ -299,9 +343,11 @@ client {
                 UICorner(CornerRadius: UDim(0, 8))
                 UIStroke(Color: RED, Thickness: 2)
             }
+
             on red.Activated {
                 pick(.Red)
             }
+
             let any = TextButton(
                 Text: "Any",
                 Position: UDim2(0.33, 4, 0, 46),
@@ -314,9 +360,11 @@ client {
                 UICorner(CornerRadius: UDim(0, 8))
                 UIStroke(Color: GREY, Thickness: 2)
             }
+
             on any.Activated {
                 pick_any()
             }
+
             let blue = TextButton(
                 Text: "Blue  {view.blue_players}",
                 Position: UDim2(0.67, 4, 0, 46),
@@ -329,9 +377,11 @@ client {
                 UICorner(CornerRadius: UDim(0, 8))
                 UIStroke(Color: BLUE, Thickness: 2)
             }
+
             on blue.Activated {
                 pick(.Blue)
             }
+
             let ready_button = TextButton(
                 Text: if is_ready { "Ready!" } else { "Ready?" },
                 Position: UDim2(0, 12, 0, 104),
@@ -343,9 +393,11 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on ready_button.Activated {
                 set_ready(not is_ready)
             }
+
             TextLabel(
                 Text: lobby_text(),
                 Position: UDim2(0, 12, 0, 156),
@@ -365,6 +417,7 @@ client {
             BackgroundTransparency: 0.05,
         ) {
             UICorner(CornerRadius: UDim(0, 12))
+
             TextLabel(
                 Text: if let side = results.winner { "{side_name(side)} wins" } else { "A draw" },
                 Position: UDim2(0, 12, 0, 8),
@@ -374,6 +427,7 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             TextLabel(
                 Text: "Best player: {results.best}",
                 Position: UDim2(0, 12, 0, 46),
@@ -382,7 +436,12 @@ client {
                 TextColor3: GOLD,
                 TextScaled: true,
             )
-            Frame(Position: UDim2(0, 0, 0, 40), Size: UDim2(1, 0, 1, -40), BackgroundTransparency: 1) {
+
+            Frame(
+                Position: UDim2(0, 0, 0, 40),
+                Size: UDim2(1, 0, 1, -40),
+                BackgroundTransparency: 1,
+            ) {
                 result_list(.Red, 0)
                 result_list(.Blue, 0.5)
             }
@@ -397,6 +456,7 @@ client {
             BackgroundTransparency: 0.1,
         ) {
             UICorner(CornerRadius: UDim(0, 12))
+
             TextLabel(
                 Text: "Takedowns / falls, damage to players, damage to beacons and relays",
                 Position: UDim2(0, 12, 0, 8),
@@ -405,6 +465,7 @@ client {
                 TextColor3: LIGHT,
                 TextScaled: true,
             )
+
             board_list(.Red, 0)
             board_list(.Blue, 0.5)
         }
@@ -412,7 +473,12 @@ client {
 
     -- Over each beacon and relay, what is left of it.
     on Beacon.added |beacon| {
-        BillboardGui(Size: UDim2(0, 200, 0, 44), StudsOffset: Vector3(0, 9, 0), AlwaysOnTop: true, Parent: beacon) {
+        BillboardGui(
+            Size: UDim2(0, 200, 0, 44),
+            StudsOffset: Vector3(0, 9, 0),
+            AlwaysOnTop: true,
+            Parent: beacon,
+        ) {
             TextLabel(
                 Text: if beacon.hp > 0 { "{beacon.hp} / {BEACON_MAX}" } else { "broken" },
                 Size: UDim2(1, 0, 1, 0),
@@ -424,8 +490,14 @@ client {
             )
         }
     }
+
     on Relay.added |relay| {
-        BillboardGui(Size: UDim2(0, 120, 0, 28), StudsOffset: Vector3(0, 6, 0), MaxDistance: 150, Parent: relay) {
+        BillboardGui(
+            Size: UDim2(0, 120, 0, 28),
+            StudsOffset: Vector3(0, 6, 0),
+            MaxDistance: 150,
+            Parent: relay,
+        ) {
             TextLabel(
                 Text: if relay.hp > 0 { "relay {relay.hp}" } else { "relay down" },
                 Size: UDim2(1, 0, 1, 0),
@@ -444,22 +516,27 @@ client {
         let humanoid = character.Humanoid
         health = humanoid.Health
         max_health = humanoid.MaxHealth
+
         on humanoid.HealthChanged |now| {
             health = now
         }
     }
 
     let mouse = player.GetMouse() ?? return
+
     on mouse.Button1Down {
         if mine != nil and not shop_open {
             fire(mouse.Hit.Position)
         }
     }
+
     on UserInputService.InputBegan |input, typing| {
         if typing {
             return
         }
+
         let key = input.KeyCode
+
         if key == .Q or key == .E {
             use_ability()
         } else if key == .B {

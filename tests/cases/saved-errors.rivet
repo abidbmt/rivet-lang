@@ -2,31 +2,41 @@ enum Goal {
     Walking
     Hitting(target: Part)
 }
+
 struct Holder {
     part: Part
 }
+
 struct Loose {
     @was(old)
     count: int = 0
 }
+
 saved struct Bad {
     part: Part? = nil
     goal: Goal = .Walking
     spots: [Vector3: int] = [:]
     holder: Holder? = nil
     size: UDim2 = UDim2(0, 0, 0, 0)
+
     @was(gold)
     coins: int = 0
+
     gold: int = 0
+
     @was(1)
     other: int = 0
+
     @renamed(x)
     third: int = 0
+
     count: int
 }
+
 saved struct Inner {
     n: int = 0
 }
+
 saved struct Outer {
     inner: Inner? = nil
 }

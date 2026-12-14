@@ -28,6 +28,7 @@ fn finish() {
         reward(player)
         print("{player.Name} has {coins_of(player)} coins, on {side_name(other(.Red))}")
     }
+
     for rock in Rock {
         strike(rock)
     }
@@ -37,12 +38,15 @@ pub fn run_round() {
     seconds = 90
     var left = seconds * 1.0
     let fight = Folder(Name: "Fight", Parent: workspace)
+
     while seconds > 0 {
         let dt = await task.wait(0.1)
         left -= dt
         seconds = math.floor(math.max(0, left) + 0.99)
     }
+
     fight.Destroy()
+
     if not same(view, RoundView()) and ORB_REACH > 0 {
         finish()
     }

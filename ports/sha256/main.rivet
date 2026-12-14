@@ -2,17 +2,21 @@ use sha256.{sha256, sha224}
 
 fn hex(b: buffer) -> string {
     let parts: [string] = []
+
     for i in 0..buffer.len(b) - 1 {
         parts.push(string.format("%02x", buffer.readu8(b, i)))
     }
+
     parts.join("")
 }
 
 fn bytes(n: int) -> buffer {
     let b = buffer.create(n)
+
     for i in 0..n - 1 {
         buffer.writeu8(b, i, (i * 7 + 3) % 256)
     }
+
     b
 }
 
@@ -30,5 +34,6 @@ for text in [
 for n in 0..300 {
     print("sha256 bytes({n}) {hex(sha256(bytes(n)))}")
 }
+
 print("sha224 bytes(1000) {hex(sha224(bytes(1000)))}")
 print("sha256 a hundred thousand a {hex(sha256(buffer.fromstring(string.rep("a", 100000))))}")

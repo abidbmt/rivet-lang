@@ -81,9 +81,11 @@ pub fn fitting_cost(fitting: Fitting) -> int {
 
 pub fn cost(design: Design) -> int {
     var sum = hull_cost(design.hull)
+
     for fitting in design.fittings {
         sum += fitting_cost(fitting)
     }
+
     sum
 }
 
@@ -92,6 +94,7 @@ pub fn check(design: Design, coins: int) -> Result[int, string] {
     if design.fittings.len() > slots(design.hull) {
         return Err("A {hull_name(design.hull)} holds {slots(design.hull)} fittings")
     }
+
     for fitting in design.fittings {
         match fitting {
             Sail(height) if height < 1 or height > TALLEST => return Err("A sail is 1 to {TALLEST} high")
@@ -99,15 +102,19 @@ pub fn check(design: Design, coins: int) -> Result[int, string] {
             _ => {}
         }
     }
+
     if let name = design.name {
         if string.len(name) == 0 or utf8.len(name) > NAME {
             return Err("A name is 1 to {NAME} letters")
         }
     }
+
     let price = cost(design)
+
     if price > coins {
         return Err("This boat costs {price} coins and you have {coins}")
     }
+
     Ok(price)
 }
 
@@ -115,6 +122,7 @@ pub fn check(design: Design, coins: int) -> Result[int, string] {
 -- whatever it does, and every fitting weighs the hull down a little.
 pub fn speed(design: Design, wind: int) -> number {
     var push = hull_speed(design.hull)
+
     for fitting in design.fittings {
         match fitting {
             Sail(height) => push += 1.5 * height * wind
@@ -122,6 +130,7 @@ pub fn speed(design: Design, wind: int) -> number {
             _ => {}
         }
     }
+
     push / (1 + 0.1 * design.fittings.len())
 }
 
@@ -147,9 +156,11 @@ pub fn wind_name(wind: int) -> string {
 -- The list without its last item.
 pub fn without_last[T](list: [T]) -> [T] {
     var kept: [T] = []
+
     for i in 1..list.len() - 1 {
         kept.push(list[i])
     }
+
     kept
 }
 

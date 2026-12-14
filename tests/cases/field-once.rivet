@@ -2,18 +2,24 @@ struct Kind {
     value: int
     size: number = 2.5
 }
+
 let kind = Kind(valeu: 3)
+
 entity struct Mote {
     at: Vector3
     speed: number
 }
+
 Mote.add(at: Vector3(0, 0, 0), sped: 2)
+
 type Chest = Model {
     Base: BasePart {
         Glow: PointLight
     }
 }
+
 fn shine(chest: Chest) {
     chest.Base.Light.Brightness = 3
 }
+
 synced var sales = []

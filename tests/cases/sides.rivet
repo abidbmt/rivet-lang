@@ -1,40 +1,50 @@
 var score = 0
 let LIMIT = 10
 let spawn = Vector3(0, 5, 0)
+
 saved struct Progress {
     coins: int = 0
 }
+
 client let label = TextLabel(Text: "")
+
 fn shared_add() -> int {
     score + LIMIT
 }
+
 client fn show() {
     label.Text = "{score}"
     print(spawn.Y)
 }
+
 server fn reset() {
     score = 0
     label.Text = ""
 }
+
 server remote fn ask(player: Player, n: int) {
     score += n
     tell(player, "ok")
 }
+
 client remote fn tell(text: string) {
     label.Text = text
     ask(1)
     tell.all("again")
     reset()
 }
+
 client {
     print(shared_add())
     let p = Progress.of(Players.LocalPlayer ?? return)
     show()
 }
+
 ask(2)
 tell.all("hi")
 
 saved struct Score {
     points: int = 0
 }
+
 let points = Score.mine.points

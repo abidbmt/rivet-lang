@@ -5,20 +5,25 @@
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
 local function cell(x: number)
 	return x // 10 + 1
 end
+
 local function key(x: number, z: number)
 	return cell(x) * 100 + cell(z)
 end
+
 local function spots(x: number)
 	if x > 100 then
 		return 0
 	end
+
 	local _1 = cell(x) + cell(x * 2)
 	if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 	return _1
 end
+
 local _2 = cell(35) * 10 + cell(5)
 if _2 * 0 ~= 0 then rivet_whole("math.floor") end
 print(_2)
