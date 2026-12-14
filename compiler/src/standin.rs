@@ -219,6 +219,37 @@ fn kind(ty: &ApiType) -> char {
     }
 }
 
+/// Runs a Luau file on the stand-in as a Luau execution task runs on a real
+/// server, and gives what it printed.
+pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!(
+        "rivet-standin-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let names = GLOBALS.join(", ");
+    let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let task = format!(
+        "local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {text}\nend)\n",
+        values.join(", ")
+    );
+    let result = std::fs::write(dir.join("server.luau"), SERVER)
+        .and_then(|()| std::fs::write(dir.join("data.luau"), data(text)))
+        .and_then(|()| std::fs::write(dir.join("task.luau"), task))
+        .map_err(|e| e.to_string())
+        .and_then(|()| {
+            Command::new(luau)
+                .arg("task.luau")
+                .current_dir(&dir)
+                .output()
+                .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
+        });
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = result?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+}
+
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Runs each test of a module of tests on Roblox (`luau::write_roblox_tests`)
@@ -307,6 +338,9 @@ fn outcome(name: &str, text: &str) -> Outcome {
     };
     let (passed, why) = match result.split_once('\n') {
         None if result == "ok" => (true, String::new()),
+        // A warning Roblox printed after the outcome, such as a data
+        // store's queue, doesn't change it.
+        Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
         Some(("error", why)) => (false, format!("stopped with an error: {why}")),
         _ => (false, result.clone()),

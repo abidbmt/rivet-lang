@@ -475,3 +475,49 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
     assert!(ran >= 2, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+/// The stand-in server gives the answers Roblox gave to the same questions
+/// (`tests/standin/probe.luau`; `python3 tests/standin/check.py` asks Roblox
+/// again and writes them to `probe.roblox`).
+#[test]
+fn the_stand_in_answers_as_roblox_did() {
+    let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
+    let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
+    let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
+    // Where an error was raised names a different file on each side.
+    let answers: Vec<String> = out
+        .lines()
+        .map(|line| match line.split_once(" = ") {
+            Some((q, a)) => {
+                let a = match a.split_once(": ") {
+                    Some((at, rest))
+                        if at.rsplit_once(':').is_some_and(|(_, n)| {
+                            !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+                        }) =>
+                    {
+                        rest
+                    }
+                    _ => a,
+                };
+                format!("{q} = {a}")
+            }
+            None => line.to_string(),
+        })
+        .collect();
+    let differ: Vec<String> = roblox
+        .lines()
+        .zip(
+            answers
+                .iter()
+                .map(String::as_str)
+                .chain(std::iter::repeat("(nothing)")),
+        )
+        .filter(|(r, s)| r != s)
+        .map(|(r, s)| format!("Roblox:   {r}\nstand-in: {s}"))
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the stand-in answers otherwise than Roblox did:\n{}",
+        differ.join("\n")
+    );
+}

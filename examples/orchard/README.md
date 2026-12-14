@@ -23,8 +23,8 @@ files:
 
 ```sh
 cd compiler
-cargo run -- test ../examples/orchard            # the five off Roblox; the seven others say why they need it
-cargo run -- test ../examples/orchard --roblox   # all twelve, the seven on a real server each
+cargo run -- test ../examples/orchard            # all twelve off Roblox, the seven that reach it on the stand-in server
+cargo run -- test ../examples/orchard --roblox   # and those seven on a real server each too
 cargo run -- place ../examples/orchard           # build/place.rbxl: open it in Studio and press Play
 ```
 

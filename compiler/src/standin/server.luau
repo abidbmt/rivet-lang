@@ -10,7 +10,7 @@
 -- service not written here, an event Roblox fires that this server never
 -- would (a touch, a death), and where a loose part is, since Roblox's
 -- physics moves it. The facts copied here were read on Roblox 0.750 through
--- Open Cloud on 2026-12-14 (tests/roblox/standin.luau checks them again).
+-- Open Cloud on 2026-12-14 (`tests/roblox/standin.py` asks both the same questions).
 --
 -- Its clock counts frames of 16,667 µs; a wait moves it on at once. Events are
 -- deferred, as on the test place: a handler runs once the thread that fired
@@ -59,6 +59,15 @@ local function gap(what: string): never
 			return `the stand-in server {what}`
 		end,
 	}), 0)
+end
+
+-- An error Roblox gives, at the line of the test's task that caused it.
+local function fail(message: string): never
+	local level = 2
+	while debug.info(level, "s") == own_source do
+		level += 1
+	end
+	error(message, level)
 end
 
 -- A value of any kind that says it's a gap when used.
@@ -360,29 +369,36 @@ local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 		f32(g), f32(h), f32(i),
 	}, CF)
 end
+-- Rotations are worked out in 32-bit floats, a step at a time, as Roblox's are.
 local function rot_x(t)
-	local c, s = math.cos(t), math.sin(t)
+	t = f32(t)
+	local c, s = f32(math.cos(t)), f32(math.sin(t))
 	return 1, 0, 0, 0, c, -s, 0, s, c
 end
 local function rot_y(t)
-	local c, s = math.cos(t), math.sin(t)
+	t = f32(t)
+	local c, s = f32(math.cos(t)), f32(math.sin(t))
 	return c, 0, s, 0, 1, 0, -s, 0, c
 end
 local function rot_z(t)
-	local c, s = math.cos(t), math.sin(t)
+	t = f32(t)
+	local c, s = f32(math.cos(t)), f32(math.sin(t))
 	return c, -s, 0, s, c, 0, 0, 0, 1
+end
+local function dot3(a, b, c, d, e, f)
+	return f32(f32(f32(a * b) + f32(c * d)) + f32(e * f))
 end
 local function mat_mul(a, b)
 	return {
-		a[1] * b[1] + a[2] * b[4] + a[3] * b[7],
-		a[1] * b[2] + a[2] * b[5] + a[3] * b[8],
-		a[1] * b[3] + a[2] * b[6] + a[3] * b[9],
-		a[4] * b[1] + a[5] * b[4] + a[6] * b[7],
-		a[4] * b[2] + a[5] * b[5] + a[6] * b[8],
-		a[4] * b[3] + a[5] * b[6] + a[6] * b[9],
-		a[7] * b[1] + a[8] * b[4] + a[9] * b[7],
-		a[7] * b[2] + a[8] * b[5] + a[9] * b[8],
-		a[7] * b[3] + a[8] * b[6] + a[9] * b[9],
+		dot3(a[1], b[1], a[2], b[4], a[3], b[7]),
+		dot3(a[1], b[2], a[2], b[5], a[3], b[8]),
+		dot3(a[1], b[3], a[2], b[6], a[3], b[9]),
+		dot3(a[4], b[1], a[5], b[4], a[6], b[7]),
+		dot3(a[4], b[2], a[5], b[5], a[6], b[8]),
+		dot3(a[4], b[3], a[5], b[6], a[6], b[9]),
+		dot3(a[7], b[1], a[8], b[4], a[9], b[7]),
+		dot3(a[7], b[2], a[8], b[5], a[9], b[8]),
+		dot3(a[7], b[3], a[8], b[6], a[9], b[9]),
 	}
 end
 local function from_mat(x, y, z, m)
@@ -393,24 +409,23 @@ local function rot_of(c)
 end
 local function apply(c, v: vector): vector
 	return vector.create(
-		c[4] * v.x + c[5] * v.y + c[6] * v.z + c[1],
-		c[7] * v.x + c[8] * v.y + c[9] * v.z + c[2],
-		c[10] * v.x + c[11] * v.y + c[12] * v.z + c[3]
+		f32(dot3(c[4], v.x, c[5], v.y, c[6], v.z) + c[1]),
+		f32(dot3(c[7], v.x, c[8], v.y, c[9], v.z) + c[2]),
+		f32(dot3(c[10], v.x, c[11], v.y, c[12], v.z) + c[3])
 	)
 end
 local function turn(c, v: vector): vector
 	return vector.create(
-		c[4] * v.x + c[5] * v.y + c[6] * v.z,
-		c[7] * v.x + c[8] * v.y + c[9] * v.z,
-		c[10] * v.x + c[11] * v.y + c[12] * v.z
+		dot3(c[4], v.x, c[5], v.y, c[6], v.z),
+		dot3(c[7], v.x, c[8], v.y, c[9], v.z),
+		dot3(c[10], v.x, c[11], v.y, c[12], v.z)
 	)
 end
 local function inverse(c)
 	local r = { c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12] }
-	local p = vector.create(c[1], c[2], c[3])
-	local x = -(r[1] * p.x + r[2] * p.y + r[3] * p.z)
-	local y = -(r[4] * p.x + r[5] * p.y + r[6] * p.z)
-	local z = -(r[7] * p.x + r[8] * p.y + r[9] * p.z)
+	local x = -dot3(r[1], c[1], r[2], c[2], r[3], c[3])
+	local y = -dot3(r[4], c[1], r[5], c[2], r[6], c[3])
+	local z = -dot3(r[7], c[1], r[8], c[2], r[9], c[3])
 	return from_mat(x, y, z, r)
 end
 local function look_at(at: vector, target: vector, up: vector?)
@@ -431,7 +446,7 @@ local function orientation(c): vector
 	local ry = math.atan2(c[6], c[12])
 	local rz = math.atan2(c[7], c[8])
 	local function deg(r)
-		return math.round(math.deg(r) * 1000) / 1000
+		return math.round(math.deg(r) * 1000) / 1000 + 0
 	end
 	return vector.create(deg(rx), deg(ry), deg(rz))
 end
@@ -678,7 +693,9 @@ local palette = {
 }
 local bricks = {}
 for _, p in palette do
-	local b = setmetatable({ Name = p[1], Number = p[2], Color = Color3.fromRGB(p[3], p[4], p[5]) }, BC)
+	-- A palette colour is its bytes times 1/255, in 32 bits.
+	local step = f32(1 / 255)
+	local b = setmetatable({ Name = p[1], Number = p[2], Color = color(p[3] * step, p[4] * step, p[5] * step) }, BC)
 	bricks[p[1]] = b
 	bricks[p[2]] = b
 end
@@ -1017,7 +1034,7 @@ local defaults = {
 	["BasePart.Color"] = function()
 		return Color3.fromRGB(163, 162, 165)
 	end,
-	["Part.Size"] = vector.create(4, 1, 2),
+	["Part.Size"] = vector.create(4, 1.2, 2),
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
@@ -1036,15 +1053,6 @@ local defaults = {
 	["NumberValue.Value"] = 0,
 	["StringValue.Value"] = "",
 	["BoolValue.Value"] = false,
-	["Lighting.ClockTime"] = 14.5,
-	["Lighting.Brightness"] = 4,
-	["Lighting.Ambient"] = function()
-		return Color3.fromRGB(70, 70, 70)
-	end,
-	["Lighting.OutdoorAmbient"] = function()
-		return Color3.fromRGB(70, 70, 70)
-	end,
-	["Lighting.FogEnd"] = 100000,
 	["Team.TeamColor"] = function()
 		return bricks.White
 	end,
@@ -1152,9 +1160,8 @@ end
 local function set_parent(i, parent)
 	local r = rec[i]
 	if r.locked then
-		error(
-			`The Parent property of {r.props.Name} is locked, current parent: NULL, new parent {if parent then rec[parent].props.Name else "NULL"}`,
-			3
+		fail(
+			`The Parent property of {r.props.Name} is locked, current parent: NULL, new parent {if parent then rec[parent].props.Name else "NULL"}`
 		)
 	end
 	if parent == r.parent then
@@ -1164,7 +1171,7 @@ local function set_parent(i, parent)
 		local p = parent
 		while p ~= nil do
 			if p == i then
-				error(`Attempt to set {full_name(i)} as its own parent`, 3)
+				fail(`Attempt to set {full_name(i)} as its own parent`)
 			end
 			p = rec[p].parent
 		end
@@ -1288,7 +1295,7 @@ local function set(i, r, key: string, v: any)
 	elseif key == "Name" then
 		v = tostring(v)
 	elseif key == "ClassName" then
-		error("Unable to assign property ClassName. Property is read only", 3)
+		fail("Unable to assign property ClassName. Property is read only")
 	end
 	if is_a(c, "BasePart") then
 		local at = r.props.CFrame or CFrame.identity
@@ -1323,13 +1330,16 @@ local function set(i, r, key: string, v: any)
 	end
 end
 
--- The methods this server has, for whichever class Roblox gives them to.
+-- The methods this server has, for whichever class Roblox gives them to, and
+-- those a class has its own way.
 local methods = {}
+local class_methods = {}
+local add_tag, remove_tag
 
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
 	if c == nil or not (c.creatable or any_class) then
-		error(`Unable to create an Instance of type "{class_name}"`, 2)
+		fail(`Unable to create an Instance of type "{class_name}"`)
 	end
 	local i = newproxy(true)
 	local meta = getmetatable(i)
@@ -1356,6 +1366,12 @@ instance_meta.__index = function(i, key)
 	if kind == "p" or key == "Name" or key == "Parent" or key == "ClassName" then
 		return get(i, r, key)
 	elseif kind == "m" then
+		for _, n in c.chain do
+			local own = class_methods[n]
+			if own and own[key] then
+				return own[key]
+			end
+		end
 		local m = methods[key]
 		if m == nil then
 			gap(`has no \`{c.name}:{key}\``)
@@ -1374,7 +1390,7 @@ instance_meta.__index = function(i, key)
 			return k
 		end
 	end
-	error(`{key} is not a valid member of {c.name} "{full_name(i)}"`, 2)
+	fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
 end
 instance_meta.__newindex = function(i, key, v)
 	local r = rec[i]
@@ -1384,7 +1400,7 @@ instance_meta.__newindex = function(i, key, v)
 	elseif kind == "c" then
 		r.props[key] = v
 	else
-		error(`{key} is not a valid member of {r.class.name} "{full_name(i)}"`, 2)
+		fail(`{key} is not a valid member of {r.class.name} "{full_name(i)}"`)
 	end
 end
 instance_meta.__tostring = function(i)
@@ -1550,8 +1566,8 @@ function methods.GetAttributes(i)
 end
 function methods.SetAttribute(i, name: string, v: any)
 	local t = roblox_typeof(v)
-	if t == "Instance" or t == "table" or t == "function" or t == "thread" then
-		error(`{t} is not a supported attribute type`, 2)
+	if t == "table" or t == "function" or t == "thread" then
+		fail(`{t} is not a supported attribute type`)
 	end
 	local r = rec[i]
 	if r.attrs[name] == v then
@@ -1572,33 +1588,16 @@ end
 function methods.GetPropertyChangedSignal(i, name: string)
 	local r = rec[i]
 	if r.class.kind[name] ~= "p" and name ~= "Name" and name ~= "Parent" then
-		error(`{name} is not a valid property name.`, 2)
+		fail(`{name} is not a valid property name.`)
 	end
 	r.prop_signals[name] = r.prop_signals[name] or signal(name)
 	return r.prop_signals[name]
 end
 function methods.AddTag(i, tag: string)
-	local r = rec[i]
-	if r.tags[tag] then
-		return
-	end
-	r.tags[tag] = true
-	tags[tag] = tags[tag] or {}
-	tags[tag][i] = true
-	if in_game(i) and tag_added[tag] then
-		tag_added[tag].fire(i)
-	end
+	add_tag(i, tag)
 end
 function methods.RemoveTag(i, tag: string)
-	local r = rec[i]
-	if not r.tags[tag] then
-		return
-	end
-	r.tags[tag] = nil
-	tags[tag][i] = nil
-	if in_game(i) and tag_removed[tag] then
-		tag_removed[tag].fire(i)
-	end
+	remove_tag(i, tag)
 end
 function methods.HasTag(i, tag: string)
 	return rec[i].tags[tag] == true
@@ -1662,7 +1661,7 @@ function methods.GetService(_, name: string)
 	end
 	local c = class(name)
 	if c == nil or not c.service then
-		error(`'{name}' is not a valid Service name`, 2)
+		fail(`'{name}' is not a valid Service name`)
 	end
 	s = new_instance_service(name)
 	return s
@@ -1715,28 +1714,65 @@ function methods.IsEdit()
 end
 
 -- CollectionService
-function methods.GetTagged(_, tag: string)
-	local out = {}
-	for i in tags[tag] or {} do
-		if in_game(i) then
-			table.insert(out, i)
+add_tag = function(i, tag: string)
+	local r = rec[i]
+	if r.tags[tag] then
+		return
+	end
+	r.tags[tag] = true
+	tags[tag] = tags[tag] or {}
+	tags[tag][i] = true
+	if in_game(i) and tag_added[tag] then
+		tag_added[tag].fire(i)
+	end
+end
+remove_tag = function(i, tag: string)
+	local r = rec[i]
+	if not r.tags[tag] then
+		return
+	end
+	r.tags[tag] = nil
+	tags[tag][i] = nil
+	if in_game(i) and tag_removed[tag] then
+		tag_removed[tag].fire(i)
+	end
+end
+class_methods.CollectionService = {
+	AddTag = function(_, i, tag)
+		add_tag(i, tag)
+	end,
+	RemoveTag = function(_, i, tag)
+		remove_tag(i, tag)
+	end,
+	HasTag = function(_, i, tag)
+		return rec[i].tags[tag] == true
+	end,
+	GetTags = function(_, i)
+		return methods.GetTags(i)
+	end,
+	GetTagged = function(_, tag: string)
+		local out = {}
+		for i in tags[tag] or {} do
+			if in_game(i) then
+				table.insert(out, i)
+			end
 		end
-	end
-	return out
-end
-function methods.GetInstanceAddedSignal(_, tag: string)
-	return tag_signal(tag_added, tag)
-end
-function methods.GetInstanceRemovedSignal(_, tag: string)
-	return tag_signal(tag_removed, tag)
-end
-function methods.GetAllTags()
-	local out = {}
-	for tag in tags do
-		table.insert(out, tag)
-	end
-	return out
-end
+		return out
+	end,
+	GetInstanceAddedSignal = function(_, tag: string)
+		return tag_signal(tag_added, tag)
+	end,
+	GetInstanceRemovedSignal = function(_, tag: string)
+		return tag_signal(tag_removed, tag)
+	end,
+	GetAllTags = function()
+		local out = {}
+		for tag in tags do
+			table.insert(out, tag)
+		end
+		return out
+	end,
+}
 
 -- Debris
 function methods.AddItem(_, i, seconds: number?)

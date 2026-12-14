@@ -35,10 +35,14 @@ usage:
   rivet remove [<project>] <name>   take a package out of the game
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
-                                    run the program's tests off Roblox, each on its own;
+                                    run the program's tests off Roblox, each on its own,
+                                    those that reach Roblox on Rivet's stand-in server;
                                     with --coverage, list the lines no test ran; with
-                                    --roblox, also the tests that reach Roblox, each on a
-                                    real server of the test place through Open Cloud
+                                    --roblox, the tests that reach Roblox on a real server
+                                    of the test place too, through Open Cloud, where the
+                                    stand-in must give the same outcome
+  rivet standin <file.luau>         run Luau on Rivet's stand-in server, as a Luau execution
+                                    task runs on a real one
   rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
                                     where the time went, by Rivet's names and lines: of a
                                     Script Profiler export (.json) from Studio, or of a
@@ -91,6 +95,10 @@ fn main() -> ExitCode {
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
+        ["standin", file] => std::fs::read_to_string(file)
+            .map_err(|e| format!("{file}: {e}"))
+            .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
+            .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
