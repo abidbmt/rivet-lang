@@ -510,4 +510,12 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   (rivet, tables, bar) ×9
   why:     the machine is shared, and a busy spell slowed whichever form ran in it; taking turns spreads it over all three.
   undo:    easy
+
+2026-12-14  @limit(per_second: n) before a server remote
+  before:  (planned)
+  after:   @limit(per_second: 6)
+           server remote fn cast(player: Player, ability: Ability, at: Vector3) { ... }
+           -- Luau: if not remote_cast_limit(player) then return end, before the checks
+  why:     the rate limit every game writes by hand (pain 16). Each player gets a bucket of n calls, at least one, that refills at n a second; a call when it is empty is dropped silently, before the values are checked, and the bucket goes when the player leaves. `per_second` is a number written out, so `0.5` is one call every two seconds.
+  undo:    easy
 ```

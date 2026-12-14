@@ -1,0 +1,24 @@
+enum Ability {
+    Sword
+    Heal
+}
+
+@limit(per_second: 4)
+server remote fn cast(player: Player, ability: Ability, at: Vector3) {
+    print("{player.Name} casts at {at.X}")
+}
+
+@limit(per_second: 0.5)
+server remote fn report(player: Player, text: string) {
+    print(text)
+}
+
+server remote fn free(player: Player) {
+    print(player.Name)
+}
+
+client {
+    cast(.Heal, Vector3(1, 2, 3))
+    report("hello")
+    free()
+}

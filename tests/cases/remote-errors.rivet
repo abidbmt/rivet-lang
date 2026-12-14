@@ -23,3 +23,20 @@ saved struct Progress {
 fn not_on_top() {
     client let x = 1
 }
+@limit(per_second: 4)
+client remote fn limited_client(text: string) {
+    print(text)
+}
+@limit(per_second: 0)
+server remote fn never(player: Player) {
+    print(1)
+}
+@limit(4)
+server remote fn unnamed(player: Player) {
+    print(2)
+}
+@limit(per_second: 2)
+@limit(per_second: 3)
+server remote fn twice(player: Player) {
+    print(3)
+}

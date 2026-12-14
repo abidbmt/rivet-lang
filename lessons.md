@@ -28,3 +28,4 @@ Rivet was started in October 2026 (`rivet-old`), restarted on 12 November (`abid
 - A cloud session can push only its own branch: pushing a git tag is refused (HTTP 403, 2026-12-02).
 - A Claude.ai artifact or doc link may not be readable from another project, so anything a thread must read lives in the repository.
 - The repository's git objects are SHA-256, so commit ids are 64 characters and `actions/checkout` cannot fetch it ("couldn't find remote ref"); CI clones the branch by name instead (2026-12-13).
+- A Humanoid whose HumanoidRootPart is anchored never dies on Roblox 0.750: `TakeDamage` takes its `Health` below 0 and `Died` never fires (checked through Open Cloud, 2026-12-14). The arena's dummies are cleared by the game when their health reaches 0.

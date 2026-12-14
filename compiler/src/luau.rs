@@ -133,8 +133,14 @@ pub fn write_side(
             s.name.clone()
         })
         .collect();
+    for &f in &remotes {
+        if program.fns[f as usize].limit.is_some() {
+            reserved.insert(format!("remote_{}_limit", program.fns[f as usize].name));
+        }
+    }
     for n in [
         "rivet_past_end",
+        "rivet_limit",
         "rivet_saved",
         "rivet_saved_start",
         "rivet_remotes",
@@ -619,6 +625,22 @@ impl Writer<'_> {
                 self.line(&format!("{n}.Parent = rivet_remotes"));
             }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
+            let limited: Vec<(String, f64)> = remotes
+                .iter()
+                .filter_map(|&f| {
+                    let n = self.remote_names[f as usize].clone().unwrap();
+                    self.p.fns[f as usize].limit.map(|l| (n, l))
+                })
+                .collect();
+            if !limited.is_empty() {
+                self.lines(crate::runtime::LIMIT);
+            }
+            for (n, per_second) in limited {
+                self.line(&format!(
+                    "local {n}_limit = rivet_limit({})",
+                    number(per_second)
+                ));
+            }
         } else {
             self.line(
                 "local rivet_remotes = game:GetService(\"ReplicatedStorage\"):WaitForChild(\"RivetRemotes\")",
@@ -1625,6 +1647,14 @@ impl Writer<'_> {
                     params.join(", ")
                 ));
                 self.indent += 1;
+                if func.limit.is_some() {
+                    // Too many calls are dropped before anything else runs.
+                    self.line(&format!("if not {remote}_limit({}) then", params[0]));
+                    self.indent += 1;
+                    self.line("return");
+                    self.indent -= 1;
+                    self.line("end");
+                }
                 for (&l, n) in func.params.iter().zip(&params).skip(1) {
                     let test = self.check(self.p.locals[l as usize].ty, n);
                     self.line(&format!("if not ({test}) then"));

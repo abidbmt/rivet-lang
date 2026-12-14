@@ -71,4 +71,4 @@ Rojo: `cargo install rojo --version 7.7.1 --locked`. Bison, for the grammar test
 
 ## What comes next
 
-Game 3. On game 2's speed check Rivet now writes the bar's code and runs as fast (bench/wave-step/README.md). Left over from it: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.
+Game 4, the lobby that runs matches. On game 2's speed check Rivet now writes the bar's code and runs as fast (bench/wave-step/README.md). Left over from it: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.
