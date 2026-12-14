@@ -40,3 +40,19 @@ server remote fn unnamed(player: Player) {
 server remote fn twice(player: Player) {
     print(3)
 }
+@limit(per_second: 2, nme: 20)
+server remote fn misnamed(player: Player, name: string) {
+    print(name)
+}
+@limit(count: 5, name: 0, per_second: 1, per_second: 2)
+server remote fn wrong_caps(player: Player, count: int, name: string) {
+    print(name)
+}
+@limit(name: 20.5)
+server remote fn half(player: Player, name: string) {
+    print(name)
+}
+@limit()
+server remote fn empty(player: Player) {
+    print(4)
+}

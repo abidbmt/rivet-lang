@@ -17,8 +17,14 @@ server remote fn free(player: Player) {
     print(player.Name)
 }
 
+@limit(name: 20, motto: 1000)
+server remote fn rename(player: Player, name: string, motto: string?, title: string?) {
+    print(name)
+}
+
 client {
     cast(.Heal, Vector3(1, 2, 3))
     report("hello")
     free()
+    rename("Ana", "Onward", nil)
 }

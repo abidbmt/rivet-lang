@@ -60,6 +60,9 @@ const LUAU_GLOBALS_USED: &[&str] = &[
     "typeof",
     "type",
     "vector",
+    "utf8",
+    "buffer",
+    "bit32",
     "os",
     "pcall",
     "tostring",
@@ -1554,6 +1557,21 @@ impl Writer<'_> {
         }
     }
 
+    /// The test a value a client sent must pass: its type's, and for a
+    /// string, valid UTF-8 of at most `cap` characters. A character takes at
+    /// most 4 bytes, so `utf8.len` never walks more than `4 * cap` of them.
+    fn sent_check(&self, ty: crate::types::TypeId, v: &str, cap: u32) -> String {
+        match self.p.types.get(ty) {
+            Ty::String => format!(
+                "type({v}) == \"string\" and #{v} <= {} and (utf8.len({v}) or {}) <= {cap}",
+                cap as u64 * 4,
+                cap as u64 + 1
+            ),
+            Ty::Optional(t) => format!("{v} == nil or {}", self.sent_check(*t, v, cap)),
+            _ => self.check(ty, v),
+        }
+    }
+
     /// How a stop writes a value a remote was sent: `i` an Instance by its
     /// place, `e` an enum's case, `s` a string in quotes, `v` as it is.
     fn said_how(&self, ty: crate::types::TypeId) -> char {
@@ -2672,7 +2690,12 @@ impl Writer<'_> {
                     self.line("end");
                 }
                 for (&l, n) in func.params.iter().zip(&params).skip(1) {
-                    let test = self.check(self.p.locals[l as usize].ty, n);
+                    let cap = func
+                        .caps
+                        .iter()
+                        .find(|c| c.0 == l)
+                        .map_or(crate::typed::STRING_CAP, |c| c.1);
+                    let test = self.sent_check(self.p.locals[l as usize].ty, n, cap);
                     self.line(&format!("if not ({test}) then"));
                     self.indent += 1;
                     self.line("return");

@@ -24,5 +24,15 @@ echo "== native, --codegen -O2"
 $L --codegen -O2 "$T/$name.luau"
 if [ -n "$ROBLOX" ]; then
   echo "== on Roblox, a Luau execution task"
-  python3 "$root/tools/roblox-run.py" "$T/$name.luau" | grep ' | '
+  file="$T/$name.luau"
+  # Roblox runs a script of at most 1,048,576 bytes. A larger bundle keeps only the modules a run
+  # off Roblox loaded, without comments; the run off Roblox above was of the whole bundle.
+  if [ "$(wc -c < "$file")" -gt 1048576 ]; then
+    python3 "$here/bundle.py" --record "$T/$name.record.luau" "$here/$name.luau" $specs
+    $L -O2 "$T/$name.record.luau" | grep '^bundle-load' > "$T/$name.loads"
+    python3 "$here/bundle.py" --small --keep="$T/$name.loads" "$T/$name.roblox.luau" "$here/$name.luau" $specs
+    file="$T/$name.roblox.luau"
+    echo "(only the $(wc -l < "$T/$name.loads") modules it loads, $(wc -c < "$file") bytes)"
+  fi
+  python3 "$root/tools/roblox-run.py" "$file" | grep ' | '
 fi

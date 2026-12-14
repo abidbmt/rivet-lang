@@ -15,7 +15,9 @@ if __standin then
 		if t then return t end
 		local mt = realtype(v) == "table" and getmetatable(v)
 		if realtype(mt) == "table" and rawget(mt, "__type") then return rawget(mt, "__type") end
-		return realtypeof(v)
+		local t = realtypeof(v)
+		if t == "vector" then return "Vector3" end -- Vector3.new below makes Luau vectors
+		return t
 	end
 	-- Roblox's objects are userdata, and some libraries ask `type(x) == "table"` to tell a list
 	-- from one object; the stand-in's objects are tables, so `type` says userdata for them.
