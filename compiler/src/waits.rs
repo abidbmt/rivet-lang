@@ -24,6 +24,7 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         waits: &waits,
         diags: Vec::new(),
         children: false,
+        defer: false,
         entities: None,
     };
     c.block(&p.body, false);
@@ -107,9 +108,10 @@ fn stmt_waits(p: &Program, waits: &[bool], s: &TStmt) -> bool {
         return true;
     }
     match s {
-        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
-            block_waits(p, waits, body)
-        }
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => block_waits(p, waits, body),
         _ => false,
     }
 }
@@ -137,12 +139,19 @@ fn expr_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
     }
 }
 
+/// A wait in a `defer`'s block.
+const DEFER_WAITS: &str = "a `defer` can't wait: it may run as `until` ends its thread, and that cleanup can't be held up";
+const DEFER_WAITS_HELP: &str =
+    "wait before the `defer`, or start a `spawn { }` in it for what has to wait";
+
 struct Check<'a> {
     p: &'a Program,
     waits: &'a [bool],
     diags: Vec<Diagnostic>,
     /// Among an Instance's children, which are made at once.
     children: bool,
+    /// In a `defer`'s block, which may run as `until` ends its thread.
+    defer: bool,
     /// Inside a `for x in Mote` over an entity struct, which can't wait.
     entities: Option<StructId>,
 }
@@ -172,15 +181,22 @@ impl Check<'_> {
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(body, in_closure)
             }
+            TStmt::Defer { body, .. } => {
+                let was = std::mem::replace(&mut self.defer, true);
+                self.block(body, in_closure);
+                self.defer = was;
+            }
             // These run on threads of their own, where waiting is fine.
             TStmt::On { body, .. }
             | TStmt::After { body, .. }
             | TStmt::Spawn { body, .. }
             | TStmt::Client { body, .. } => {
                 let was = std::mem::replace(&mut self.children, false);
+                let in_defer = std::mem::replace(&mut self.defer, false);
                 let in_loop = self.entities.take();
                 self.block(body, false);
                 self.children = was;
+                self.defer = in_defer;
                 self.entities = in_loop;
             }
             // Checked once, from the program's list of functions.
@@ -218,6 +234,9 @@ impl Check<'_> {
                     )
                     .help("write a named `fn`, or wait outside the `|...|`"),
                 );
+            } else if self.defer {
+                self.diags
+                    .push(Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP));
             } else if let Some(sid) = self.entities {
                 let name = &p.structs[sid as usize].name;
                 self.diags.push(
@@ -266,6 +285,8 @@ impl Check<'_> {
                 d.help(
                     "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
                 )
+            } else if self.defer {
+                Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP)
             } else {
                 d
             };
