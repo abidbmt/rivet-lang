@@ -1,27 +1,44 @@
-//! STAND-IN: Rojo turns the build folder into a place file, until Rivet writes
-//! place files itself. Pinned to Rojo 7.7.1, the first that saves Roblox's
-//! `Content` properties (platform/log.md, 2026-11-04).
+//! STAND-IN: Rojo turns the build folder into Roblox files, until Rivet writes
+//! them itself. Pinned to Rojo 7.7.1, the first that saves Roblox's `Content`
+//! properties (platform/log.md, 2026-11-04). It makes two:
+//!
+//! - `place.rbxl`, a whole place with a baseplate, to open offline in Studio;
+//! - `rivet.rbxm`, Rivet's scripts alone, as the folder `Rivet`. A run on real
+//!   Roblox puts this into the test place as it is, so the owner's settings
+//!   stay (decisions.md, 2026-12-13).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::project::Layout;
 
 pub const VERSION: &str = "7.7.1";
-pub const CONFIG: &str = "standin-rojo.project.json";
+pub const PLACE_CONFIG: &str = "standin-rojo.place.project.json";
+pub const MODEL_CONFIG: &str = "standin-rojo.model.project.json";
 pub const INSTALL: &str = "cargo install rojo --version 7.7.1 --locked";
 
-/// Writes the Rojo project file for a build folder's layout.
-pub fn write_config(build: &Path, layout: &Layout) -> std::io::Result<()> {
-    let mut entries = Vec::new();
-    for s in &layout.scripts {
-        let path = s.path.replace('\\', "/");
-        entries.push(format!(
-            "        {}: {{ \"$path\": {} }}",
-            json_string(&s.name),
-            json_string(&path)
-        ));
-    }
+/// The files Rojo makes from one build folder.
+pub struct Outputs {
+    pub place: PathBuf,
+    pub model: PathBuf,
+}
+
+/// Writes the two Rojo project files for a build folder's layout.
+pub fn write_configs(build: &Path, layout: &Layout) -> std::io::Result<()> {
+    let scripts = |indent: &str| -> String {
+        layout
+            .scripts
+            .iter()
+            .map(|s| {
+                format!(
+                    "{indent}{}: {{ \"$path\": {} }}",
+                    json_string(&s.name),
+                    json_string(&s.path.replace('\\', "/"))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",\n")
+    };
     let workspace = if layout.baseplate {
         concat!(
             "    \"Workspace\": {\n",
@@ -35,33 +52,48 @@ pub fn write_config(build: &Path, layout: &Layout) -> std::io::Result<()> {
     } else {
         ""
     };
-    let text = format!(
+    let place = format!(
         "{{\n  \"name\": {},\n  \"tree\": {{\n    \"$className\": \"DataModel\",\n{}    \"ServerScriptService\": {{\n      \"$className\": \"ServerScriptService\",\n      \"Rivet\": {{\n        \"$className\": \"Folder\",\n{}\n      }}\n    }}\n  }}\n}}\n",
         json_string(&layout.name),
         workspace,
-        entries.join(",\n")
+        scripts("        ")
     );
-    std::fs::write(build.join(CONFIG), text)
+    let model = format!(
+        "{{\n  \"name\": \"Rivet\",\n  \"tree\": {{\n    \"$className\": \"Folder\",\n{}\n  }}\n}}\n",
+        scripts("    ")
+    );
+    std::fs::write(build.join(PLACE_CONFIG), place)?;
+    std::fs::write(build.join(MODEL_CONFIG), model)
 }
 
-/// Runs Rojo on the build folder and gives the place file's path.
-pub fn build_place(build: &Path) -> Result<std::path::PathBuf, String> {
-    let place = build.join("place.rbxl");
-    let out = Command::new("rojo")
-        .arg("build")
-        .arg(build.join(CONFIG))
-        .arg("--output")
-        .arg(&place)
-        .output()
-        .map_err(|e| format!("could not run Rojo, the stand-in that builds places ({e}). Install it with: {INSTALL}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "Rojo, the stand-in that builds places, failed:\n{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        ));
+/// Runs Rojo on the build folder: the place file and the model of Rivet's scripts.
+pub fn build(build: &Path) -> Result<Outputs, String> {
+    let outputs = Outputs {
+        place: build.join("place.rbxl"),
+        model: build.join("rivet.rbxm"),
+    };
+    for (config, output) in [
+        (PLACE_CONFIG, &outputs.place),
+        (MODEL_CONFIG, &outputs.model),
+    ] {
+        let out = Command::new("rojo")
+            .arg("build")
+            .arg(build.join(config))
+            .arg("--output")
+            .arg(output)
+            .output()
+            .map_err(|e| {
+                format!("could not run Rojo, the stand-in that builds places ({e}). Install it with: {INSTALL}")
+            })?;
+        if !out.status.success() {
+            return Err(format!(
+                "Rojo, the stand-in that builds places, failed:\n{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
     }
-    Ok(place)
+    Ok(outputs)
 }
 
 fn json_string(s: &str) -> String {

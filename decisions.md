@@ -198,6 +198,13 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     a return type reads to its end, like every other type; parentheses group a type.
   undo:    easy
 
+2026-12-13  Real Roblox runs put Rivet's scripts into the test place as it is
+  before:  roblox-run.py uploads build/place.rbxl as a new saved version, then runs it
+  after:   roblox-run.py sends build/rivet.rbxm inside a Luau execution task, which
+           puts the folder Rivet into ServerScriptService and requires main
+  why:     an uploaded place replaces every setting the owner made in Studio; Rivet owns only its folder.
+  undo:    easy
+
 2026-12-14  Roblox's names and types come from Roblox's own API dump and docs
   before:  no Roblox names; any field read compiled
   after:   compiler/roblox/api.txt, written by tools/roblox-api.py from Studio 0.750's API dump and Creator Hub docs

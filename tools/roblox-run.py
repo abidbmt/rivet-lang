@@ -4,14 +4,16 @@
     cargo run --manifest-path compiler/Cargo.toml -- place examples/hello
     python3 tools/roblox-run.py examples/hello
 
-It uploads <project>/build/place.rbxl to the test place as a saved version (not
-published, so players never see it), runs tools/roblox-task.luau in that version
-as a Luau execution task, and prints what the task printed, with Luau's line
-numbers turned into Rivet's through the line map. The same text is written to
-<project>/build/roblox.out. Exits 0 only when the task finished without error.
+It runs tools/roblox-task.luau as a Luau execution task in the test place as it
+is, with <project>/build/rivet.rbxm inside the script. The task puts Rivet's
+scripts into the place and requires the program. Nothing is uploaded or saved,
+so every setting the owner made in the place stays. It prints what the task
+printed, with Luau's line numbers turned into Rivet's through the line map, and
+writes the same text to <project>/build/roblox.out. Exits 0 only when the task
+finished without error.
 
 Needs:
-- The Open Cloud key in $ROBLOX_API_KEY, with universe-places:write and
+- The Open Cloud key in $ROBLOX_API_KEY, with
   universe.place.luau-execution-session:read,write on the test place. Where the
   environment adds the key to requests itself, as a network secret for
   apis.roblox.com, the variable can be left unset.
@@ -20,8 +22,9 @@ Needs:
 
 API reference, read 2026-12-13:
 https://create.roblox.com/docs/cloud/reference/features/luau-execution
-https://create.roblox.com/docs/cloud/reference/features/places
+https://create.roblox.com/docs/reference/engine/classes/SerializationService
 """
+import base64
 import json
 import os
 import re
@@ -57,8 +60,7 @@ def request(method, url, body=None, content_type=None):
             hint = ""
             if err.code in (401, 403):
                 hint = ("\nThe key is missing, wrong, expired or lacks a permission: it needs "
-                        "universe-places:write and universe.place.luau-execution-session:read,write "
-                        "on the test place.")
+                        "universe.place.luau-execution-session:read,write on the test place.")
             sys.exit(f"{method} {url} answered {err.code}: {text}{hint}")
         except urllib.error.URLError as err:
             if attempt < 4:
@@ -100,12 +102,12 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     build = os.path.join(sys.argv[1], "build")
-    with open(os.path.join(build, "place.rbxl"), "rb") as f:
-        place_file = f.read()
+    with open(os.path.join(build, "rivet.rbxm"), "rb") as f:
+        model = f.read()
     with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
         line_map = json.load(f)
     with open(os.path.join(TOOLS, "roblox-task.luau"), encoding="utf-8") as f:
-        script = f.read()
+        script = f.read().replace("{{RIVET_MODEL_BASE64}}", base64.b64encode(model).decode("ascii"))
     universe, place = place_ids()
 
     out = []
@@ -114,21 +116,13 @@ def main():
         print(line, flush=True)
         out.append(line)
 
-    uploaded = request(
-        "POST",
-        f"{API}/universes/v1/{universe}/places/{place}/versions?versionType=Saved",
-        place_file,
-        "application/octet-stream",
-    )
-    version = uploaded["versionNumber"]
-    say(f"uploaded {len(place_file)} bytes as version {version} of place {place} (saved, not published)")
-
     task = request(
         "POST",
-        f"{API}/cloud/v2/universes/{universe}/places/{place}/versions/{version}/luau-execution-session-tasks",
+        f"{API}/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks",
         json.dumps({"script": script, "timeout": "120s"}).encode("utf-8"),
         "application/json",
     )
+    say(f"sent Rivet's scripts ({len(model)} bytes) to place {place} in a Luau execution task")
     path = task["path"]
     started = time.time()
     while task.get("state") not in DONE:
