@@ -84,17 +84,28 @@ fn tests(dir: &Path, level: Level, luau: &Path) -> String {
         Ok(f) => f,
         Err(e) => return e,
     };
-    let module = match crate::compile_tests(&file, level) {
-        Ok(Some(m)) => m,
+    let plan = match crate::plan_tests(&file, level, false) {
+        Ok(Some(p)) => p,
         Ok(None) => return String::new(),
         Err(d) => return crate::diag::render_all(&d, &file),
     };
-    match crate::tests::run(&module, luau) {
-        Ok(outcomes) if outcomes.iter().all(|o| o.passed) => {
-            format!("tests: all {} passed\n", outcomes.len())
-        }
-        Ok(outcomes) => crate::tests::report(&outcomes),
-        Err(e) => format!("tests not run: {e}\n"),
+    let off = match &plan.off {
+        Some(module) => match crate::tests::run(module, luau) {
+            Ok(o) => o,
+            Err(e) => return format!("tests not run: {e}\n"),
+        },
+        None => Vec::new(),
+    };
+    let on_roblox = plan.reach.roblox.len();
+    let also = if on_roblox > 0 {
+        format!(", and {on_roblox} on Roblox with `rivet test --roblox`")
+    } else {
+        String::new()
+    };
+    if off.iter().all(|o| o.passed) {
+        format!("tests: all {} passed{also}\n", off.len())
+    } else {
+        crate::tests::report(&off)
     }
 }
 

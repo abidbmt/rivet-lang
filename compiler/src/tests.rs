@@ -382,9 +382,16 @@ pub fn merge(
     let mut out = Vec::new();
     for (f, def) in p.fns.iter().enumerate() {
         let Some(name) = &def.test else { continue };
-        let why = r.roblox.iter().find(|(g, _)| *g as usize == f).map(|(_, w)| w);
+        let why = r
+            .roblox
+            .iter()
+            .find(|(g, _)| *g as usize == f)
+            .map(|(_, w)| w);
         let ran = match (why, roblox.as_mut()) {
-            (None, _) => off.iter().position(|o| &o.name == name).map(|i| off.remove(i)),
+            (None, _) => off
+                .iter()
+                .position(|o| &o.name == name)
+                .map(|i| off.remove(i)),
             (Some(_), Some(list)) => list
                 .iter()
                 .position(|o| &o.name == name)
@@ -656,8 +663,8 @@ pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
     for dir in start.ancestors() {
         let path = dir.join("tools").join("roblox-test-place.json");
         if let Ok(text) = std::fs::read_to_string(&path) {
-            let json = crate::json::Json::parse(&text)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let json =
+                crate::json::Json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
             let u = crate::cloud::number(json.get("universe"));
             let p = crate::cloud::number(json.get("place"));
             if let (Some(u), Some(p)) = (u, p) {
@@ -666,9 +673,11 @@ pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
             return Err(format!("{} names no universe and place", path.display()));
         }
     }
-    Err("no test place: set $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID, or write \
+    Err(
+        "no test place: set $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID, or write \
          tools/roblox-test-place.json as {\"universe\": ..., \"place\": ...}"
-        .into())
+            .into(),
+    )
 }
 
 /// The longest a test on Roblox may run, in seconds; the task itself stops
@@ -739,7 +748,10 @@ fn run_task(
     const SCOPE: &str = "universe.place.luau-execution-session:write";
     let body = Json::Obj(vec![
         ("script".into(), Json::Str(task_script(module, i))),
-        ("timeout".into(), Json::Str(format!("{}s", ROBLOX_LIMIT + 30))),
+        (
+            "timeout".into(),
+            Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
+        ),
     ]);
     let task = call(
         "POST",
@@ -756,7 +768,9 @@ fn run_task(
     let mut task = task;
     while !matches!(state.as_str(), "COMPLETE" | "FAILED" | "CANCELLED") {
         if started.elapsed().as_secs() > u64::from(ROBLOX_LIMIT) + 120 {
-            return Err(format!("the task for \"{name}\" is still {state} after 6 minutes: {path}"));
+            return Err(format!(
+                "the task for \"{name}\" is still {state} after 6 minutes: {path}"
+            ));
         }
         std::thread::sleep(std::time::Duration::from_secs(2));
         task = call("GET", &format!("/cloud/v2/{path}"), &Body::None, SCOPE)?;
@@ -811,7 +825,10 @@ fn run_task(
                 .to_string();
             (
                 printed.clone(),
-                format!("error\nthe task {state}: {}", module.map.translate(&err, "TaskScript")),
+                format!(
+                    "error\nthe task {state}: {}",
+                    module.map.translate(&err, "TaskScript")
+                ),
             )
         }
     };
@@ -823,10 +840,7 @@ fn run_task(
     };
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
-    let before: Vec<&str> = before
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .collect();
+    let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
     if !passed && !before.is_empty() {
         detail.push_str("\nit printed:\n");
         detail.push_str(&before.join("\n"));

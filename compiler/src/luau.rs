@@ -1742,13 +1742,26 @@ impl Writer<'_> {
             self.text.push('\t');
         }
         // A statement that starts with `(`, such as `(x or error(...)).f =
-        // v`, would read as a call of the line before.
-        if text.starts_with('(') {
+        // v`, would read as a call of the line before, so a `;` ends that
+        // line; first in a block, there is none to end.
+        if text.starts_with('(') && self.after_statement() {
             self.text.push(';');
         }
         self.text.push_str(text);
         self.text.push('\n');
         self.map.push(self.at);
+    }
+
+    /// Whether the last line of code, skipping comments, is at this line's
+    /// indent or deeper, so this line follows a statement rather than opens
+    /// a block.
+    fn after_statement(&self) -> bool {
+        let done = self.text.trim_end_matches('\t');
+        done.lines()
+            .rev()
+            .map(|l| (l.len() - l.trim_start_matches('\t').len(), l.trim()))
+            .find(|(_, l)| !l.is_empty() && !l.starts_with("--"))
+            .is_some_and(|(tabs, _)| tabs >= self.indent)
     }
 
     fn rivet_line(&self, e: TExprId) -> u32 {
@@ -4295,7 +4308,8 @@ impl Writer<'_> {
                 all.extend(args);
                 let vs = self.values(&all);
                 let mut it = vs.into_iter();
-                let stand_in = matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
+                let stand_in =
+                    matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
                 let o = it.next().unwrap().at(P_ATOM);
                 let args: Vec<String> = it
                     .zip(args.iter())

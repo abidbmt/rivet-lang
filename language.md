@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 12 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 13 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -655,7 +655,7 @@ fn name_of(id: User) -> Result[string, string] {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, is a compile error at the test, naming the path to it.
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on Roblox instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -689,6 +689,21 @@ test("a round counts down to 0") {
 }
 ```
 
+A test that reaches Roblox runs on a real Roblox server with `rivet test --roblox`, each on a fresh server of the test place, through Open Cloud; without `--roblox` it is listed as `skip`, with the path to what it reaches. There the whole program runs first, as the game does, and its clock is Roblox's. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it.
+
+```rivet
+test("a wave reaches every player, and coins stay after leaving") {
+    let ana = await join("Ana")
+    let bo = await join("Bo", at: Vector3(10, 0, 0))
+    wave(ana)
+    expect(show_text.last(bo) == "Ana waves")
+    pay(ana, 5)
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Garden.of(back)!.coins == 45)
+}
+```
+
 ```text
 $ rivet test examples/beacons
 ok    a newcomer joins the smaller side
@@ -697,6 +712,26 @@ FAIL  an orb hits hardest up close
         left:  13
         right: 14
 2 tests: 1 passed, 1 failed
+```
+
+```text
+$ rivet test examples/orchard
+ok    a pie takes three apples, two pears and a plum
+...
+skip  a full basket takes no more
+      runs on Roblox, with --roblox: it reaches the tag struct `Tree` at picking.rivet:56, by way of `ripe_tree`
+skip  a trade moves the fruit and the coins once, however often it is accepted
+      runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+...
+12 tests: 5 passed, 0 failed, 7 on Roblox not run
+
+$ rivet test examples/orchard --roblox
+ok    a pie takes three apples, two pears and a plum
+...
+ok    a full basket takes no more, on Roblox
+ok    a trade moves the fruit and the coins once, however often it is accepted, on Roblox
+...
+12 tests: 12 passed, 0 failed
 ```
 
 `--coverage` adds the lines no test ran, among every function a test could call:

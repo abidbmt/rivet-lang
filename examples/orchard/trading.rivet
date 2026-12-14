@@ -120,7 +120,7 @@ test("a trade moves the fruit and the coins once, however often it is accepted")
     expect(tell.last(ana) == "Bo paid 12 coins for 2 Plums")
 }
 
-test("an offer leaves with its seller, and her fruit stays hers") {
+test("an offer leaves with its seller, and the fruit stays theirs") {
     let ana = await join("Ana")
     let bo = await join("Bo")
     Grower.of(ana)!.basket = [.Plum: 2]

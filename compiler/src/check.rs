@@ -5023,11 +5023,16 @@ impl<'a> Checker<'a> {
                 .map(|&l| self.p.locals[l as usize].ty)
                 .collect();
             if params.is_empty() {
-                self.error(span, "a test calls a server remote as a player, and this one takes none");
+                self.error(
+                    span,
+                    "a test calls a server remote as a player, and this one takes none",
+                );
                 return self.err_expr(span);
             }
             let values = self.args_to(&params, args, span);
-            return self.p.add(TExprKind::Play(Play::Call(f), values), UNIT, span);
+            return self
+                .p
+                .add(TExprKind::Play(Play::Call(f), values), UNIT, span);
         }
         let mut params: Vec<TypeId> = func
             .params
@@ -5131,7 +5136,8 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let ty = self.p.types.optional(params[0]);
-        self.p.add(TExprKind::Play(Play::Last(f), vec![p]), ty, span)
+        self.p
+            .add(TExprKind::Play(Play::Last(f), vec![p]), ty, span)
     }
 
     fn builtin(&mut self, b: Builtin, args: &[Arg], span: Span) -> TExprId {

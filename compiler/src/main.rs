@@ -403,17 +403,13 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
         };
         let on = match (&plan.roblox, roblox) {
             (Some((module, names)), true) => {
-                let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
+                let dir = if path.is_dir() {
+                    path
+                } else {
+                    path.parent().unwrap_or(path)
+                };
                 let place = rivet::tests::test_place(dir)
                     .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
-                if let Ok(dir) = std::env::var("RIVET_TASK_DUMP") {
-                    for i in 0..names.len() {
-                        let _ = std::fs::write(
-                            Path::new(&dir).join(format!("task{}.luau", i + 1)),
-                            rivet::tests::task_script(module, i),
-                        );
-                    }
-                }
                 Some(rivet::tests::run_on_roblox(module, names, place)?)
             }
             (None, true) => Some(Vec::new()),
