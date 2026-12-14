@@ -808,7 +808,7 @@ fn saved_enum(a: &Analysis, e: u32) -> bool {
     let kept = p.kept();
     fn holds(p: &crate::typed::Program, t: u32, e: u32) -> bool {
         match p.types.get(t) {
-            Ty::OwnEnum(x) => *x == e,
+            Ty::OwnEnum(x, _) => *x == e,
             Ty::Optional(t) | Ty::List(t) => holds(p, *t, e),
             Ty::Map(k, v) => holds(p, *k, e) || holds(p, *v, e),
             _ => false,

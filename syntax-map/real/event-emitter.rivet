@@ -22,7 +22,7 @@ pub struct EventEmitter[T] {
         if let event = self.events[name] {
             return event
         }
-        let event = Event()
+        let event: Event[T] = Event()
         self.events[name] = event
         event
     }
@@ -56,7 +56,7 @@ pub struct EventEmitter[T] {
     fn fire(self, name: string, value: T) {
         let event = self.event(name)
         -- What listens is taken before anything is called; a listener added meanwhile is for the next time.
-        for (id, call) in event.listeners.clone() {
+        for (id, call) in event.listeners {
             -- A listener called before this one can have disconnected it.
             if event.listeners[id] != nil {
                 spawn {

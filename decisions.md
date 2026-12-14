@@ -1691,6 +1691,57 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 2026-12-14: Server Authority "forces you to handle it accordingly". Streaming, prediction and rollback, and deferred signals change how a game must be written, so turning it on is the game's choice, not Rivet's. rivet.toml already holds what the game asks of its build (its packages since step 10), so the setting sits beside them, where `rivet place` reads it; a line in the Rivet code would make a place setting look like game code. `authority = "automatic"` or no `[place]` leaves the template as it is; anything else under `[place]` is an error naming what it has. Quarry keeps it on, since its check passed under it on real Roblox; `tests/roblox/run.py --server-authority` now builds the saved version as Quarry's place. The tag struct limits (64 fields, 50-character names and string defaults) stay for every game: the owner's template has Next Generation Replication on whatever the authority mode.
   undo:    easy: project.rs place_settings; packages/mod.rs read_manifest
 
+2026-12-14  Methods: a struct's functions go inside it, `self` first, and are plain local functions in the Luau
+  before:  fn worth(coin: Coin, bonus: int) -> int {          -- beside the struct, named for it by hand
+               if coin.spent { 0 } else { coin.value + bonus }
+           }
+           print(worth(token, 2))
+  after:   struct Token {
+               value: int
+               spent: bool = false
+
+               fn worth(self, bonus: int) -> int {
+                   if self.spent { 0 } else { self.value + bonus }
+               }
+
+               fn gold() -> Token {                          -- no `self`: called on the name, `Token.gold()`
+                   Token(value: 10)
+               }
+           }
+           print(token.worth(2))
+           -- Luau: local function Token_worth(self: {any}, bonus: number) ... end
+           --       print(Token_worth(token, 2))
+  why:     `function C:m()` is 7.5 per 1,000 lines of Luau and 37.8 in roblox-ts, in half and four fifths of projects (research/forms/counts.md), and three of the six real files met it first (research/real-code.md). A method is a local function named `Struct_method`, called directly: no metatable, no `:`, no lookup through `__index`. Luau inlines only local functions, at -O2 (platform/luau.md, "Only local functions … can be inlined"), and a struct stays a plain table, so saved structs and the storage passes see what they saw before. A function with no `self` is called on the struct's name, as `Instance.new` is in Roblox. `self` is the method's first value, untyped, and nowhere else. A method and a field can't share a name; a field that holds a function is called the same way, `door.opened("back")`. Not built: methods of enums, tag and entity structs, generic methods, and a method's attributes (`@native`); each says it is planned.
+  undo:    easy: check.rs method_signature, struct_method, struct_fn; luau.rs names `.` as `_`
+
+2026-12-14  Generic structs and enums: `Signal[T]`, `Outcome[T]`, one Luau shape for every type
+  before:  struct IntSignal { listeners: [fn(int)] = [] }    -- one struct per type it holds
+           struct StringSignal { listeners: [fn(string)] = [] }
+  after:   struct Signal[T] {
+               listeners: [fn(T)] = []
+               fn fire(self, value: T) { for listener in self.listeners { listener(value) } }
+           }
+           let clicks: Signal[int] = Signal()               -- the type it should have says T
+           let saved = Outcome.Done(5)                        -- or its values do: Outcome[int]
+           let lost: Outcome[string] = .Failed("busy")
+  why:     three of the six real files need one (Lapis's Throttle, UpsideEngine's EventEmitter, luau_scheduler's group), and `f<T>` is 3.6 per 1,000 lines of Luau and 11.7 of roblox-ts. The types are erased: every `Signal[...]` is the same table and its methods the same function, as generic functions already are, so nothing is copied per type and the Luau is what a person writes. A struct's types come from the type the place wants (`let x: Box[int] = ...`, a list's item, a function's value) or from its values; when neither says, the error names where to write it. A type parameter is never optional or a Result, the rule generic functions keep, since a list of them would have holes. `Box` named without its types is an error that writes `Box[int]`. `Set[T]` stays planned and says so.
+  undo:    easy: types.rs Struct and OwnEnum args; check.rs ty, new_struct, new_case, of_args
+
+2026-12-14  `for (key, value) in map`, over the map as it was when the loop began
+  before:  for (_, info) in chests { }                       -- error: `for` over a map is planned
+           for (id, call) in event.listeners.clone() { }     -- a copy by hand, so a listener removed meanwhile can't upset the loop
+  after:   for (name, age) in ages {
+               print("{name}: {age}")
+           }
+           -- Luau: for name: string, age: number in ages do
+           for (id, score) in scores {
+               scores[id + 10] = score * 2                     -- a key set in the loop
+           }
+           -- Luau: for id: number, score: number in table.clone(scores) do
+           for (id, call) in event.listeners { }
+  why:     a loop reading key and value is 5.0 per 1,000 lines (research/forms/counts.md), and two of the six real files met it. Luau iterates a table as Lua 5.1's `next` does, and Lua 5.1's manual says "The behavior of `next` is undefined if, during the traversal, you assign any value to a non-existent field in the table" (lua.org/manual/5.1, `next`, read 2026-12-14); Luau's iteration RFC adds only that the order is unspecified. So Rivet's loop goes over the map as it was when it began. That is Luau's own loop when nothing in it may set or remove a key of a map of that type (the effects pass), and `table.clone` of it when something may, so a loop that counts pays nothing and a loop that changes the map can't skip or repeat. The names are a pair, `(key, value)`, `_` for either; `for x in map` is an error that writes the pair. No set order, as in Luau. event-emitter.rivet loses its `.clone()`.
+  undo:    easy: check.rs for_map; luau.rs TStmt::Each with a key
+
 2026-12-14  `@latest` sends a client remote unreliably, and the newest call still arrives
   before:  client remote fn show_round(round: RoundView) { view = round }
            -- Luau, the server: a RemoteEvent, four calls a second, each kept and sent in order
