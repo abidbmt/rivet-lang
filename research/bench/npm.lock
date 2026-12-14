@@ -37,9 +37,11 @@
 @rbxts/modded-charm 1.0.2
 @rbxts/must 1.0.5
 @rbxts/neomake 1.0.2
+@rbxts/net 3.0.10
 @rbxts/objecat 1.1.1
 @rbxts/object-utils 1.0.4
 @rbxts/observer 0.1.4
+@rbxts/omeganet 1.0.1
 @rbxts/oxalate 0.1.4
 @rbxts/phantom 0.7.0
 @rbxts/porcupine 1.0.0
@@ -68,10 +70,12 @@
 @rbxts/t 3.2.1
 @rbxts/table-authenticator 1.0.2
 @rbxts/tester 0.1.0
+@rbxts/tether 1.4.21
 @rbxts/trash 1.0.10
 @rbxts/ty 1.0.1
 @rbxts/valibot 0.1.0
 @rbxts/value-holders 1.0.7
+@rbxts/wispr 1.0.37
 @rbxts/yaruil 0.1.2-alpha
 @rbxts/z 0.0.1
 @rbxts/zest 0.1.0

@@ -32,6 +32,7 @@ sh research/bench/testing-runtest.sh >> research/bench/testing.out   # the same 
 sh research/bench/testing-rivet.sh >> research/bench/testing.out   # the same in `rivet test`
 ROBLOX=1 sh research/bench/run.sh mocks > research/bench/mocks.out   # stand-ins for data stores and memory stores, on Roblox too
 python3 tools/roblox-run.py research/bench/testing-probe.luau > research/bench/testing-probe.out   # what Roblox refuses
+ROBLOX=1 sh research/bench/ratelimits.sh > research/bench/ratelimits.out   # rate limits: every limiter on the same calls, timed on Roblox too
 ```
 
 | File | What it is |
@@ -65,6 +66,7 @@ python3 tools/roblox-run.py research/bench/testing-probe.luau > research/bench/t
 | `testing-rivet.sh`, `testing-rivet/` | the six as Rivet tests, and `rivet test` timed on programs of 1, 50 and 200 tests |
 | `mocks.luau` | 16 checks of what Roblox's data stores do, by their documentation, on every stand-in for them, and 5 on the memory store stand-in |
 | `testing-probe.luau` | `loadstring`, `debug.loadmodule` and `HttpService:JSONEncode` asked of Roblox in a Luau execution task |
+| `ratelimits.luau`, `ratelimits.sh` | every rate limiter that runs alone, set to 4 calls a second per player, on five traces in virtual time, then a check timed with the real clock; Rivet's is the function `ratelimits.rivet` compiles to |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, and one Wally package). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
@@ -87,3 +89,5 @@ Runtimes, editors and packages are timed off Roblox too ([editors-packages-runti
 Types and checks ([types-and-checks.md](../types-and-checks.md)). The runtime checkers run like the other libraries, off Roblox and on it. Their bundle is 1.5 MB, past Roblox's limit, so `run.sh` sends Roblox only the 487 modules the run off Roblox loaded, without comments (759 KB); every checker's verdicts came out the same in both places. The stand-in's `typeof` now says `Vector3` for its vectors, as Roblox does, since checkers test for that name. class-validator's decorators are plain functions of a class and a field name, so the bench calls them on two class tables, with Flamework's `Reflect` (`@flamework/core` 1.3.2) holding what they record. The solver and generics checks are not timed per library: they run luau-lsp and luau-analyze on files, and the times printed are for all the files at once.
 
 Testing ([testing.md](../testing.md)). Each framework runs in a Luau process or Roblox task of its own, since some change the environment their tests run in, and a few keep every test they were ever given: `testing.luau` times those first and divides each run by the tests it held. A framework's failure message counts as naming the line when the first line number in it is a line of the benchmark, where the check was written. `stand-in-data.luau` now steps aside on Roblox, so `mocks.luau` can ask it for `HttpService:JSONEncode` off Roblox and get Roblox's own on it.
+
+Rate limits ([remotes.md](../remotes.md)). Off Roblox the traces run in virtual time: `os.clock` reads the stand-in's clock while they run, and a frame is 1/64 s so every time is exact in binary; libraries timed by `task.delay` or Heartbeat move with the same clock. The traces need Players that join and leave, which a Luau execution task cannot make, so they run off Roblox only; on Roblox only the check is timed, with a table standing for each player. rbx-net makes a folder beside its own module when it loads, which a bundle's folders cannot hold, so `ratelimits.sh` mounts an empty one there.
