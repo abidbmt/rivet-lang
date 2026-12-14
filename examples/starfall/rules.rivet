@@ -1,0 +1,136 @@
+-- The meadow's rules, on plain values, so the tests below run them off Roblox.
+
+pub let GROUND = 0.5         -- the top of the meadow
+pub let SKY = 170            -- how high stars start
+pub let RADIUS = 66          -- the meadow's reach from its middle
+pub let WELL_AT = Vector3(0, 0.5, -26)
+pub let WELL = 8             -- stand this near the well to bank your dust
+pub let STAR_SPEED = 85      -- studs a second a star falls
+pub let GRAVITY = 70
+pub let MOTE_SIZE = 0.9
+pub let MOTE_LIFE = 30       -- seconds a mote lies before it goes out
+pub let FADE = 22            -- and when it starts to dim
+pub let PULL = 11            -- motes fly to a player this near
+pub let PULL_SPEED = 38
+pub let TAKE = 2.6           -- and are gathered this near
+pub let LOOSE = 0.6          -- seconds a thrown mote flies before anyone can catch it
+pub let HIT = 9              -- a landing star knocks down players this near
+pub let SHOWER_EVERY = 100   -- seconds from one star shower to the next
+pub let SHOWER_LASTS = 20
+
+-- Is the night in a shower, `t` seconds after it began?
+pub fn in_shower(t: number) -> bool {
+    t % SHOWER_EVERY >= SHOWER_EVERY - SHOWER_LASTS
+}
+
+-- Stars a second: more as the night goes on, four times as many in a shower.
+pub fn stars_per_second(t: number) -> number {
+    let base = math.min(0.5 + t / 400, 1.5)
+    if in_shower(t) { base * 4 } else { base }
+}
+
+-- How many motes a star breaks into: more for a bigger star.
+pub fn motes_of(size: number) -> int {
+    math.round(6 + size * 6)
+}
+
+-- The way the i-th of n motes flies out of a landing star: a ring, thrown up.
+pub fn burst(i: int, n: int, up: number) -> Vector3 {
+    let turn = i / n * math.pi * 2
+    Vector3(math.cos(turn) * 16, up, math.sin(turn) * 16)
+}
+
+-- A mote that hits the ground bounces up with a third of its speed, and slides less.
+pub fn bounce(speed: Vector3) -> Vector3 {
+    Vector3(speed.X * 0.6, -speed.Y * 0.35, speed.Z * 0.6)
+}
+
+pub fn settled(speed: Vector3) -> bool {
+    speed.Magnitude < 2
+}
+
+-- A star landing beside you knocks a third of the dust out of your hands.
+pub fn dropped(carried: int) -> int {
+    carried // 3
+}
+
+-- A point on the meadow, from two numbers between 0 and 1.
+pub fn spot(a: number, b: number) -> Vector3 {
+    let reach = math.sqrt(a) * (RADIUS - 4)
+    let turn = b * math.pi * 2
+    Vector3(math.cos(turn) * reach, GROUND, math.sin(turn) * reach)
+}
+
+-- What the dust you have banked makes you.
+pub fn title(banked: int) -> string {
+    if banked >= 5000 {
+        "Keeper of the Sky"
+    } else if banked >= 1500 {
+        "Star Shepherd"
+    } else if banked >= 400 {
+        "Dust Gatherer"
+    } else if banked >= 60 {
+        "Night Walker"
+    } else {
+        "Stargazer"
+    }
+}
+
+pub fn short(n: int) -> string {
+    if n >= 10000 { "{n // 1000}k" } else { "{n}" }
+}
+
+test("a shower comes in the last fifth of every hundred seconds") {
+    expect(not in_shower(10))
+    expect(in_shower(85))
+    expect(not in_shower(101))
+    expect(in_shower(199))
+}
+
+test("stars come faster as the night goes on, and four times as fast in a shower") {
+    expect(stars_per_second(0) == 0.5)
+    expect(stars_per_second(200) == 1)
+    expect(stars_per_second(2000) == 1.5)
+    expect(stars_per_second(90) == (0.5 + 90 / 400) * 4)
+}
+
+test("a bigger star breaks into more motes") {
+    expect(motes_of(1) == 12)
+    expect(motes_of(3) == 24)
+}
+
+test("a burst throws its motes around a ring") {
+    let first = burst(4, 4, 20)
+    expect(first.Y == 20)
+    expect(math.abs(first.X - 16) < 0.001)
+    expect(math.abs(burst(2, 4, 20).X + 16) < 0.001)
+}
+
+test("a bounce keeps a third of the speed up, and a slow mote settles") {
+    let b = bounce(Vector3(10, -30, 0))
+    expect(b.Y == 10.5)
+    expect(b.X == 6)
+    expect(not settled(b))
+    expect(settled(Vector3(1, 0.5, 0)))
+}
+
+test("a knock drops a third of what you carry") {
+    expect(dropped(0) == 0)
+    expect(dropped(10) == 3)
+    expect(dropped(31) == 10)
+}
+
+test("every spot is on the meadow") {
+    for i in 0..20 {
+        let p = spot(i / 20, (i * 7 % 20) / 20)
+        expect(Vector3(p.X, 0, p.Z).Magnitude <= RADIUS)
+        expect(p.Y == GROUND)
+    }
+}
+
+test("titles grow with the dust banked") {
+    expect(title(0) == "Stargazer")
+    expect(title(60) == "Night Walker")
+    expect(title(1499) == "Dust Gatherer")
+    expect(title(9000) == "Keeper of the Sky")
+}

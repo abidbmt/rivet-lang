@@ -1,0 +1,20 @@
+entity-sides.rivet:10:11: error: `Mote`s live on the server, and this runs on the client
+  10 |     print(Mote.len())
+     |           ^^^^^^^^^^
+    help: make the client its own with `client entity struct`, or send what it needs in a client remote
+entity-sides.rivet:15:18: error: `Glint`s live on each player's client, and this runs on the server
+  15 |     for glint in Glint {
+     |                  ^^^^^
+    help: the server tells a client through a client remote
+entity-sides.rivet:16:15: error: `Glint`s live on each player's client, and this runs on the server
+  16 |         print(glint.life)
+     |               ^^^^^
+    help: the server tells a client through a client remote
+entity-sides.rivet:20:5: error: `Mote`s live on the server, and this runs on the client
+  20 |     mote.age
+     |     ^^^^
+    help: make the client its own with `client entity struct`, or send what it needs in a client remote
+entity-sides.rivet:24:18: error: `Mote`s live on the server, and this runs on the client
+  24 |     print(age_of(one))
+     |                  ^^^
+    help: make the client its own with `client entity struct`, or send what it needs in a client remote

@@ -279,7 +279,10 @@ impl Walk<'_> {
             TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
             TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package) =>
                 {}
-            TExprKind::Global(name) => return self.stop(format!("`{name}`"), span),
+            // `math.pi` and `math.huge` are Luau's own.
+            TExprKind::Global(name) if !name.starts_with("math.") => {
+                return self.stop(format!("`{name}`"), span);
+            }
             TExprKind::Service(name) => return self.stop(format!("`{name}`"), span),
             TExprKind::Method(_, name, _) => {
                 return self.stop(format!("Roblox's method `{name}`"), span);

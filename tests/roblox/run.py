@@ -10,9 +10,11 @@
     python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
-    python3 tests/roblox/run.py hedge     # game 12 played by a test player, chased by the gardener
+    python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes as entities
+    python3 tests/roblox/run.py hedge     # game 13 played by a test player, chased by the gardener
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
+    python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -40,9 +42,11 @@ CHECKS = {
     "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
     "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
+    "starfall": ("examples/starfall/main.rivet", "Gatherer", ["one"]),
     "hedge": ("examples/hedge/main.rivet", "Keeper", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
+    "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""

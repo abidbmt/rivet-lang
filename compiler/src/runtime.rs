@@ -878,6 +878,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
+			end
+		end
+	end)
 	game:BindToClose(function()
 		for _, saved in kinds do
 			for player, session in saved.sessions do
@@ -1335,3 +1345,43 @@ else
 	end
 end
 return nil"#;
+
+/// An `entity struct`'s things: one table, `e`, with a column per field,
+/// `e.at[slot]`, and in its first slots `e[1]` the slots ever used, `e[2]`
+/// how many things there are, `e[3]` the slots free again, `e[4]` each
+/// slot's count of things it has held, `e[5]` each slot's handle (`false`
+/// once removed), `e[6]` the struct's name and `e[7]` its columns' names. A
+/// thing keeps its slot. Its handle is the slot plus 2^24 times that count,
+/// so a handle is never given twice, and a handle of one removed never
+/// matches its slot's again. Removing clears the slot's fields and frees it.
+pub const ENTITIES: &str = r#"local function rivet_entity(name: string, keys: { string }): any
+	local e: any = { 0, 0, {}, {}, {}, name, keys }
+	for _, k in keys do
+		e[k] = {}
+	end
+	return e
+end
+local function rivet_remove(e: any, h: number)
+	local s = h % 16777216
+	local ids = e[5]
+	if ids[s] ~= h then
+		return
+	end
+	ids[s] = false
+	e[2] -= 1
+	local free = e[3]
+	free[#free + 1] = s
+	for _, k in e[7] do
+		e[k][s] = nil
+	end
+end
+local function rivet_has(e: any, h: number): boolean
+	return e[5][h % 16777216] == h
+end
+local function rivet_slot(e: any, h: number, ...): number
+	local s = h % 16777216
+	if e[5][s] == h then
+		return s
+	end
+	error(`this {e[6]} was removed`, 2)
+end"#;

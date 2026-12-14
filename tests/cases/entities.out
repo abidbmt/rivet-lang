@@ -1,0 +1,19 @@
+3
+2
+false
+13
+true
+5
+4
+false
+first
+2
+10
+0
+8
+3
+entities.rivet:88: this Spark was removed
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_slot
+entities.rivet:88

@@ -1,0 +1,30 @@
+entity struct Mote {
+    at: Vector3
+    age: number = 0
+}
+client entity struct Glint {
+    life: number = 1
+}
+saved struct Bag {
+    held: Mote? = nil
+}
+let made = Mote(at: Vector3(0, 0, 0))
+let half = Mote.add(age: 2)
+let wrong = Mote.add(at: Vector3(0, 0, 0), size: 2)
+let one = Mote.add(at: Vector3(0, 0, 0))
+print(Mote.count())
+let all = Mote
+one.size = 3
+for mote in Mote {
+    await task.wait(1)
+    mote.age += 1
+}
+for mote in Mote {
+    spawn {
+        await task.wait(1)
+        mote.age += 1
+    }
+}
+server remote fn grab(player: Player, mote: Mote) {
+    Mote.remove(mote)
+}

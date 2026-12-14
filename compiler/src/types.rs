@@ -42,6 +42,9 @@ pub enum Ty {
     /// with its fields kept as the Instance's attributes. It fits wherever
     /// its base class does.
     Tag(StructId),
+    /// An `entity struct`: a handle to one of its things, whose fields live
+    /// in one column each. In Luau it is a whole number, never reused.
+    Entity(StructId),
     /// A Roblox data type such as `Vector3`, by its index in the API.
     Data(u32),
     /// A Roblox enum such as `Enum.PartType`, by its index in the API.
@@ -242,7 +245,7 @@ impl Types {
             Ty::Struct(s) => self.struct_names[*s as usize].clone(),
             Ty::OwnEnum(e) => self.enum_names[*e as usize].clone(),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
-            Ty::Tag(s) => self.struct_names[*s as usize].clone(),
+            Ty::Tag(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
             Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),

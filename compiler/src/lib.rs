@@ -14,6 +14,7 @@ pub mod dev;
 pub mod diag;
 pub mod editor;
 pub mod effects;
+pub mod entities;
 pub mod follow;
 pub mod json;
 pub mod linemap;

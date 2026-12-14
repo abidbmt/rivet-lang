@@ -63,6 +63,7 @@ pub enum Tok {
     SelfKw,
     Await,
     Try,
+    Catch,
     // Brackets.
     LParen,
     RParen,
@@ -142,6 +143,7 @@ const KEYWORDS: &[(&str, Tok)] = &[
     ("self", Tok::SelfKw),
     ("await", Tok::Await),
     ("try", Tok::Try),
+    ("catch", Tok::Catch),
 ];
 
 /// Rivet's reserved words, which no name may be.
@@ -193,6 +195,7 @@ impl Tok {
             Tok::SelfKw => "SELF",
             Tok::Await => "AWAIT",
             Tok::Try => "TRY",
+            Tok::Catch => "CATCH",
             Tok::LParen => "LPAREN",
             Tok::RParen => "RPAREN",
             Tok::LBracket => "LBRACKET",

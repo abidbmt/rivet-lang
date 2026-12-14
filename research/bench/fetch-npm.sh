@@ -12,7 +12,7 @@ REPOS=${REPOS:-/tmp/rc/repos}
 lock="$here/npm.lock"
 touch "$lock"
 mkdir -p "$REPOS/npm"
-for p in $(grep -o 'npm/[a-z0-9-]*' "$here/mounts.txt" | sort -u | sed 's|npm/||'); do
+for p in $(grep -o 'npm/[a-z0-9_-]*' "$here/mounts.txt" | sort -u | sed 's|npm/||'); do
   [ -d "$REPOS/npm/$p" ] && continue
   case "$p" in
     roblox-ts) full=roblox-ts ;;
