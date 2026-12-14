@@ -1,0 +1,41 @@
+// Runs VS Code itself, with this extension, on a copy of game 8, Beacons, and
+// does what the owner would: open a file, type a mistake, look. The checks are
+// in suite.js. Needs a display: on a server, `xvfb-run -a npm test`.
+//
+// RIVET_BIN names the rivet command to use; by default the compiler's debug
+// build, `compiler/target/debug/rivet`.
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { runTests } = require("@vscode/test-electron");
+
+async function main() {
+  const repo = path.resolve(__dirname, "../../..");
+  const bin = process.env.RIVET_BIN || path.join(repo, "compiler/target/debug/rivet");
+  if (!fs.existsSync(bin)) throw new Error(`no rivet command at ${bin}: cargo build first, or set RIVET_BIN`);
+  const game = fs.mkdtempSync(path.join(os.tmpdir(), "rivet-vscode-"));
+  for (const f of fs.readdirSync(path.join(repo, "examples/beacons"))) {
+    if (f.endsWith(".rivet")) fs.copyFileSync(path.join(repo, "examples/beacons", f), path.join(game, f));
+  }
+  fs.mkdirSync(path.join(game, ".vscode"));
+  fs.writeFileSync(
+    path.join(game, ".vscode/settings.json"),
+    JSON.stringify({ "rivet.path": bin, "editor.formatOnSave": false }, null, 2),
+  );
+  try {
+    await runTests({
+      version: process.env.VSCODE_VERSION || "stable",
+      extensionDevelopmentPath: path.resolve(__dirname, ".."),
+      extensionTestsPath: path.resolve(__dirname, "suite.js"),
+      launchArgs: [game, "--disable-extensions", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes"],
+    });
+  } finally {
+    fs.rmSync(game, { recursive: true, force: true });
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

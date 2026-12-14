@@ -1,0 +1,88 @@
+{
+  "name": "rivet",
+  "displayName": "Rivet",
+  "description": "Rivet, the language for Roblox games: colours, errors as you type, completion, go to definition and rename, from Rivet's own compiler.",
+  "version": "0.1.0",
+  "publisher": "rivet-lang",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abidbmt/rivet-lang"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "rivet",
+        "aliases": [
+          "Rivet"
+        ],
+        "extensions": [
+          ".rivet"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rivet",
+        "scopeName": "source.rivet",
+        "path": "./syntaxes/rivet.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.rivet.codeblock",
+        "path": "./syntaxes/rivet.markdown.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.rivet": "rivet"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Rivet",
+      "properties": {
+        "rivet.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The `rivet` command to run as the language server. Empty: the one inside the extension, then `rivet` on the PATH."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[rivet]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.formatOnSave": true
+      }
+    },
+    "commands": [
+      {
+        "command": "rivet.restart",
+        "title": "Rivet: Restart the language server"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js",
+    "test": "npm run build && node test/run.js",
+    "package": "npm run build && vsce package --no-dependencies --out rivet.vsix"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2"
+  }
+}

@@ -108,17 +108,60 @@ pub struct Built {
 /// last. Every `.rivet` file in the folder is part of the game. A file is a
 /// module named by its path: `shared/look.rivet` is `use shared.look.{...}`.
 pub fn load(dir: &Path) -> Result<SourceFile, String> {
+    load_with(dir, &std::collections::HashMap::new()).map_err(|e| e.render())
+}
+
+/// Why a project's files could not be read as one source.
+#[derive(Debug)]
+pub enum LoadError {
+    /// A folder or file could not be read.
+    Io(String),
+    /// A mistake in one file, by its path in the project, with its text.
+    At {
+        file: String,
+        text: String,
+        diag: crate::diag::Diagnostic,
+    },
+}
+
+impl LoadError {
+    pub fn render(&self) -> String {
+        match self {
+            LoadError::Io(e) => e.clone(),
+            LoadError::At { file, text, diag } => {
+                diag.render(&SourceFile::new(file.clone(), text.clone()))
+            }
+        }
+    }
+}
+
+/// `load`, with the text of some files given instead of read from disk, by
+/// their path in the project: the editor's unsaved files.
+pub fn load_with(
+    dir: &Path,
+    given: &std::collections::HashMap<String, String>,
+) -> Result<SourceFile, LoadError> {
     let mut all = Vec::new();
-    rivet_files(dir, dir, &mut all)?;
+    rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
+    for name in given.keys() {
+        if !all.contains(name) {
+            all.push(name.clone());
+        }
+    }
     all.sort();
     if !all.iter().any(|n| n == "main.rivet") {
-        return Err(format!("{}: no main.rivet", dir.display()));
+        return Err(LoadError::Io(format!("{}: no main.rivet", dir.display())));
     }
     let mut texts: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for name in &all {
-        let path = dir.join(name);
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = match given.get(name) {
+            Some(t) => t.clone(),
+            None => {
+                let path = dir.join(name);
+                std::fs::read_to_string(&path)
+                    .map_err(|e| LoadError::Io(format!("{}: {e}", path.display())))?
+            }
+        };
         texts.insert(name.clone(), text);
     }
     // Depth first, main.rivet last: a file goes in once every file it uses
@@ -167,14 +210,18 @@ fn visit(
     texts: &std::collections::HashMap<String, String>,
     order: &mut Vec<String>,
     open: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), LoadError> {
     if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
         return Ok(());
     }
     open.push(name.to_string());
     let text = &texts[name];
-    let file = SourceFile::new(name, text.clone());
-    let tree = crate::syntax::parse(text).map_err(|d| d.render(&file))?;
+    let at = |diag| LoadError::At {
+        file: name.to_string(),
+        text: text.clone(),
+        diag,
+    };
+    let tree = crate::syntax::parse(text).map_err(at)?;
     for &id in &tree.top {
         if let crate::syntax::tree::StmtKind::Decl {
             decl: crate::syntax::tree::DeclKind::Use { path, .. },
@@ -185,20 +232,20 @@ fn visit(
             let used = format!("{}.rivet", used.join("/"));
             if !texts.contains_key(&used) {
                 let span = path[0].span.to(path[path.len() - 1].span);
-                return Err(crate::diag::Diagnostic::new(
+                return Err(at(crate::diag::Diagnostic::new(
                     span,
                     format!("no file `{used}` in this project"),
-                )
-                .render(&file));
+                )));
             }
             if used == "main.rivet" {
                 let span = path[0].span;
-                return Err(crate::diag::Diagnostic::new(
+                return Err(at(crate::diag::Diagnostic::new(
                     span,
                     "main.rivet runs last, after every file, so no file can use it",
                 )
-                .help("move what this file needs from main.rivet into a file of its own")
-                .render(&file));
+                .help(
+                    "move what this file needs from main.rivet into a file of its own",
+                )));
             }
             visit(&used, texts, order, open)?;
         }
