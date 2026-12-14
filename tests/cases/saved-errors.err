@@ -1,0 +1,43 @@
+saved-errors.rivet:9:5: error: `@was` names a saved field's old name, and nothing saves this struct
+  9 |     @was(old)
+    |     ^^^^^^^^^
+   help: use it in a `saved struct`, or in a struct a saved field holds
+saved-errors.rivet:13:5: error: a data store can't keep `part`: it holds Part
+  13 |     part: Part? = nil
+     |     ^^^^
+    help: an Instance can't be saved: save what makes it, such as its position
+saved-errors.rivet:14:5: error: a data store can't keep `goal`, which is Goal
+  14 |     goal: Goal = .Walking
+     |     ^^^^
+    help: an enum whose cases hold values is planned for saving
+saved-errors.rivet:15:5: error: a data store can't keep `spots`, which is [Vector3: int]
+  15 |     spots: [Vector3: int] = [:]
+     |     ^^^^^
+    help: a saved map's keys are ints, strings or an enum's cases
+saved-errors.rivet:16:5: error: a data store can't keep `holder`: it holds Part
+  16 |     holder: Holder? = nil
+     |     ^^^^^^
+    help: an Instance can't be saved: save what makes it, such as its position
+saved-errors.rivet:17:5: error: a data store can't keep `size`, which is UDim2
+  17 |     size: UDim2 = UDim2(0, 0, 0, 0)
+     |     ^^^^
+    help: a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
+saved-errors.rivet:18:5: error: `gold` is already a name in this struct, so a load can't tell which it means
+  18 |     @was(gold)
+     |     ^^^^^^^^^^
+saved-errors.rivet:21:5: error: `@was` takes the field's old name
+  21 |     @was(1)
+     |     ^^^^^^^
+    help: `@was(coins)`
+saved-errors.rivet:23:5: error: a field has no `@renamed`
+  23 |     @renamed(x)
+     |     ^^^^^^^^^^^
+    help: a saved field can say its old name: `@was(coins)`
+saved-errors.rivet:25:5: error: `count` needs a default: a new player starts with it
+  25 |     count: int
+     |     ^^^^^
+    help: `count: int = 0`
+saved-errors.rivet:31:5: error: a data store can't keep `inner`: it holds Inner
+  31 |     inner: Inner? = nil
+     |     ^^^^^
+    help: a saved struct is kept on its own, one for each player

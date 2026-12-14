@@ -257,6 +257,7 @@ pub struct Method {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Member {
     Field {
+        attrs: Vec<Attr>,
         name: Name,
         ty: TypeId,
         default: Option<ExprId>,
@@ -844,8 +845,15 @@ impl Tree {
                 self.sx_list(out, supers, |t, o, &s| t.sx_type(o, s));
                 out.push(' ');
                 self.sx_list(out, members, |t, o, m| match m {
-                    Member::Field { name, ty, default } => {
-                        let _ = write!(o, "({} ", name.text);
+                    Member::Field {
+                        attrs,
+                        name,
+                        ty,
+                        default,
+                    } => {
+                        o.push('(');
+                        t.sx_attrs_mods(o, attrs, &[]);
+                        let _ = write!(o, "{} ", name.text);
                         t.sx_type(o, *ty);
                         o.push(' ');
                         t.sx_opt(o, default, |t, o, &d| t.sx_expr(o, d));

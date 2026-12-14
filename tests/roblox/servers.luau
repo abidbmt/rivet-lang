@@ -1,0 +1,122 @@
+-- A stand-in server for one copy of a program: its own Players, with test
+-- players that are tables, and its own Instance, whose RemoteEvents the test
+-- fires itself. Other Instances are real, behind a table that turns test
+-- players back into a real Folder wherever one is set as a Parent.
+local RealInstance = Instance
+local proxies = setmetatable({}, { __mode = "k" })
+local function unwrap(v)
+	if type(v) == "table" then
+		return proxies[v] or v.root or v
+	end
+	return v
+end
+local function wrap(inst)
+	local proxy = setmetatable({}, {
+		__index = function(_, k)
+			local v = inst[k]
+			if type(v) == "function" then
+				return function(_, ...)
+					local args = table.pack(...)
+					for i = 1, args.n do
+						args[i] = unwrap(args[i])
+					end
+					return v(inst, table.unpack(args, 1, args.n))
+				end
+			end
+			return v
+		end,
+		__newindex = function(_, k, v)
+			inst[k] = unwrap(v)
+		end,
+	})
+	proxies[proxy] = inst
+	return proxy
+end
+
+local function server()
+	local added, removing, players, closers, remotes = {}, {}, {}, {}, {}
+	local Players = {
+		PlayerAdded = { Connect = function(_, f) table.insert(added, f) end },
+		PlayerRemoving = { Connect = function(_, f) table.insert(removing, f) end },
+		GetPlayers = function() return table.clone(players) end,
+	}
+	local s = {}
+	s.game = setmetatable({
+		GetService = function(_, name)
+			if name == "Players" then
+				return Players
+			end
+			return real:GetService(name)
+		end,
+		BindToClose = function(_, f) table.insert(closers, f) end,
+	}, { __index = function(_, k) return real[k] end })
+	s.Instance = {
+		new = function(class)
+			if class ~= "RemoteEvent" then
+				return wrap(RealInstance.new(class))
+			end
+			local r = { handlers = {}, sent = {} }
+			r.OnServerEvent = { Connect = function(_, f) table.insert(r.handlers, f) end }
+			function r.FireClient(_, p, ...)
+				table.insert(r.sent, { p, ... })
+			end
+			function r.FireAllClients(_, ...)
+				table.insert(r.sent, { false, ... })
+			end
+			table.insert(remotes, r)
+			return r
+		end,
+	}
+	function s.player(id, name)
+		local root = RealInstance.new("Folder")
+		root.Name = name
+		local p = { UserId = id, Name = name, Parent = nil, Character = nil, root = root }
+		function p.FindFirstChild(_, n)
+			return root:FindFirstChild(n)
+		end
+		return p
+	end
+	function s.join(p)
+		p.Parent = Players
+		table.insert(players, p)
+		for _, f in added do
+			task.spawn(f, p)
+		end
+	end
+	function s.leave(p)
+		table.remove(players, table.find(players, p))
+		for _, f in removing do
+			f(p)
+		end
+		p.Parent = nil
+	end
+	function s.close()
+		for _, f in closers do
+			f()
+		end
+	end
+	-- A client calls a server remote.
+	function s.fire(name, p, ...)
+		for _, r in remotes do
+			if r.Name == name then
+				for _, f in r.handlers do
+					f(p, ...)
+				end
+			end
+		end
+	end
+	-- The last text a client remote named `name` sent to p.
+	function s.last(name, p)
+		for _, r in remotes do
+			if r.Name == name then
+				for i = #r.sent, 1, -1 do
+					if r.sent[i][1] == p then
+						return r.sent[i][2]
+					end
+				end
+			end
+		end
+		return nil
+	end
+	return s
+end

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Checks on real Roblox that need players or two servers.
+
+    python3 tests/roblox/run.py saving    # saved structs: loads, saves, locks, old names
+    python3 tests/roblox/run.py garden    # game 5 played by a test player
+
+Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
+Luau goes, as the body of `program(game, Instance, expose)`: the file passes
+its own `game`, with Players standing in for real ones, and its own
+`Instance`, which hands back the RemoteEvents for the test to fire. The
+program's saved struct is passed to `expose`. Each part runs as a Luau
+execution task through tools/roblox-run.py. Exits 1 if a check failed.
+"""
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+CHECKS = {
+    "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two"]),
+    "garden": ("examples/garden/main.rivet", "Garden", ["one"]),
+}
+
+name = sys.argv[1] if len(sys.argv) > 1 else ""
+if name not in CHECKS:
+    sys.exit(f"usage: run.py {'|'.join(CHECKS)}")
+program, saved, parts = CHECKS[name]
+luau = subprocess.run(
+    ["cargo", "run", "-q", "--", "luau", os.path.join(ROOT, program)],
+    cwd=os.path.join(ROOT, "compiler"), check=True, capture_output=True, text=True,
+).stdout
+# The server's part, up to the line a ModuleScript ends with.
+luau = luau[: luau.index("\nreturn nil\n")]
+start = f"rivet_saved_start({{{saved}}})"
+luau = luau.replace(start, f"expose({saved})\n{start}")
+harness = open(os.path.join(HERE, f"{name}.luau")).read()
+prelude = open(os.path.join(HERE, "servers.luau")).read()
+failed = False
+for part in parts:
+    path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
+    text = harness.replace("{{SERVERS}}", prelude).replace("{{PART}}", part)
+    with open(path, "w") as f:
+        f.write(text.replace("{{PROGRAM}}", luau))
+    out = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "tools/roblox-run.py"), path],
+        capture_output=True, text=True,
+    )
+    print(out.stdout + out.stderr)
+    if out.returncode != 0 or "all passed" not in out.stdout:
+        failed = True
+sys.exit(1 if failed else 0)

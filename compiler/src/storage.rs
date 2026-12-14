@@ -218,8 +218,9 @@ pub fn storage(p: &Program) -> Storage {
 /// Every struct field holding an enum whose cases have values keeps them in
 /// the struct's own fields.
 fn flat_fields(p: &Program, out: &mut Storage) {
+    let kept = p.kept();
     for (s, def) in p.structs.iter().enumerate() {
-        if def.saved {
+        if kept[s] {
             continue;
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
@@ -326,6 +327,7 @@ fn read_in_parts(p: &Program, storage: &Storage, e: TExprId, parent: Parent) -> 
 /// Which top-level lists of structs can be kept one list per field.
 fn columns(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
     let analysis = Analysis::new(p);
+    let kept = p.kept();
     // Every reference to each local, by local.
     let mut refs: HashMap<LocalId, Vec<TExprId>> = HashMap::new();
     for (&e, ps) in parents {
@@ -372,7 +374,7 @@ fn columns(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Stora
         let sid = *sid;
         let def = &p.structs[sid as usize];
         if p.locals[l as usize].mutable
-            || def.saved
+            || kept[sid as usize]
             || !def.fields.iter().any(|(_, t, _)| never_nil(p, *t))
             || !matches!(&p.expr(*value).kind, TExprKind::NewList(items) if items.is_empty())
         {

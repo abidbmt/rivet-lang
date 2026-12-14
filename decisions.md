@@ -567,3 +567,36 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   Stunned(ends: number)       ball.ends
   why:     a soft word clashes with the words before a declaration (`server remote fn`): bison finds a conflict after `NAME NAME`. Luau reserves `until` too, so Roblox programmers never name anything that. Games 2 and 3, the tests and the speed check are renamed.
   undo:    easy
+
+2026-12-14  Session locks, retries and staggered saves for every saved struct
+  before:  saved struct Progress { coins: int = 40 }   -- the same; Luau: GetAsync on join, UpdateAsync that overwrites
+  after:   saved struct Progress { coins: int = 40 }   -- no change to the Rivet
+           -- Luau: one UpdateAsync on join reads the save and puts this server's lock in the key's metadata;
+           --       every save checks the lock is still its own in the same UpdateAsync, and the last one lets it go
+  why:     pain 21: two servers holding one player's save lose progress and dupe items. Every library in the collection and Roblox's own guide agree on the shape (research/saving.md): lock and read in one UpdateAsync, check the lock on every write, keep it fresh with the autosave, take over a lock nobody keeps. The lock lives in the key's metadata, as in Roblox's guide, so the value stays the player's plain fields and every save games 1 to 4 made still loads. A join waits for another server to let go and takes over after 30 s (ProfileStore's 40 s, Roblox's guide has no number); a lock no save has touched for 180 s, three missed autosaves, is taken at once. Retries back off 1, 2 and 4 s with up to a second at random, stop on codes no retry mends, and one player's saves run one at a time, in order. Each player's first autosave comes at a random time in the minute, as Roblox's guide asks. Budgets are not polled: since April 2026 limits are per experience and overages are billed rather than failed (platform/roblox.md). Checked on real Roblox with two servers in one task (tests/roblox/run.py saving): the second waits, loads once the first lets go, takes over after 31 s, and the first's late save is refused.
+  undo:    easy: compiler/src/runtime.rs SAVED
+
+2026-12-14  A saved field holds lists, maps, enums, Vector3, CFrame, Color3 and structs of these
+  before:  error: a saved field holds an int, a number, a string or a bool, and `plants` is [Plant]
+  after:   struct Plant {
+               seed: Seed
+               spot: Vector3
+               planted: int
+           }
+           saved struct Garden {
+               seeds: [Seed: int] = [.Carrot: 5]
+               plants: [Plant] = []
+               color: Color3 = Color3.fromRGB(110, 75, 45)
+           }
+           -- saved as JSON: {"seeds": {"Carrot": 5}, "plants": [{"seed": "Carrot", "spot": [4, 0, 4], "planted": 1797221000}], "color": [0.43, 0.29, 0.18]}
+  why:     pain 23. No library in the collection converts a Vector3 (research/saving.md); DocumentService only refuses one. The compiler knows every field's type, so it writes each struct's shape once and the runtime turns values to JSON and back by it: a Vector3 or Color3 is three numbers, a CFrame twelve, an enum's case its name (so reordering cases breaks nothing), an int-keyed map's keys strings. A load checks every value against its shape: a list item or map entry that doesn't fit is left out, a field that doesn't fit takes its default. A save leaves out a NaN, an infinity or a string that is not UTF-8 and keeps what was saved before, with a warning. An Instance is a compile error that says to save what makes it. `SerializationService:SerializeValue` would do part of this, but it is Pending for game scripts in release 750.
+  undo:    easy
+
+2026-12-14  `@was(old)` loads a renamed saved field from its old name
+  before:  saved struct Progress { coins: int = 0 }      -- renamed from `gold`: every player's gold is lost, silently
+  after:   saved struct Progress {
+               @was(gold)
+               coins: int = 0
+           }
+  why:     pain 22. A field that is added takes its default and one that is removed is kept in the save, so only a rename or a change of type loses data; a rename is one line. Lapis and DocumentService number versions and run migration functions on untyped tables; the rest fill missing keys from a template (research/saving.md). `@was` names the old field where the new one is, with no version to bump, and the save is cleaned up on the next write. Keys the struct doesn't know are kept, so an older server running beside a newer one during an update never erases what the newer one added. A change of type, `@was(gold, |old: number| old // 1)`, is planned.
+  undo:    easy

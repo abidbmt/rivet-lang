@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 4 are written in these forms.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together. Games 1 to 5 are written in these forms.
 
 ### Lines
 
@@ -339,19 +339,28 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Its fields are ints, numbers, strings or bools, each with a default. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Progress.of(player)` gives it once loaded.
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Garden.of(player)` gives it once loaded.
+
+While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
 ```rivet
-saved struct Progress {
+struct Plant {
+    seed: Tool
+    spot: Vector3
+}
+saved struct Garden {
+    @was(gold)
     coins: int = 40
     best_wave: int = 0
+    plants: [Plant] = []
+    seeds: [Tool: int] = [.Sword: 1]
 }
-on Progress.loaded |player, progress| {
-    print(progress.coins)
+on Garden.loaded |player, garden| {
+    print(garden.coins)
 }
 fn pay(player: Player, amount: int) {
-    let progress = Progress.of(player) ?? return
-    progress.coins += amount
+    let garden = Garden.of(player) ?? return
+    garden.coins += amount
 }
 ```
 
@@ -527,11 +536,11 @@ server remote fn buy(player: Player, item: Item, count: int) -> bool {
 client let coins_shown = State(0)
 ```
 
-Saved data with versions, entities and tags:
+A saved field whose type changed, read through a function from its old value; entities and tags:
 
 ```rivet
-@version(2)
 saved struct Progress {
+    @was(gold, |old: number| old // 1)
     coins: int = 0
 }
 entity struct Enemy {
