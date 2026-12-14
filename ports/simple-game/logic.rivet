@@ -1,5 +1,11 @@
 use coins.{spawn_coin}
-use outside.{shop_init, apply_upgrades, spawn_trees}
+use "@game/ServerScriptService/Modules/ShopManager" as shop {
+    fn init()
+    fn applyUpgrades(player: Player, character: Model)
+}
+use "@game/ServerScriptService/Modules/EnvironmentManager" as environment {
+    fn spawnTrees()
+}
 
 struct Saved {
     coins: int
@@ -32,13 +38,13 @@ fn player_added(player: Player) {
         player.SetAttribute("SpeedPurchases", new["SpeedPurchases"] as? int ?? 0)
         player.SetAttribute("JumpPurchases", new["JumpPurchases"] as? int ?? 0)
     }
-    on player.CharacterAdded |_| {
-        apply_upgrades(player)
+    on player.CharacterAdded |character| {
+        shop.applyUpgrades(player, character)
     }
 }
 
 pub fn init() {
-    shop_init()
+    shop.init()
     Part(
         Name: "Baseplate",
         Size: Vector3(100, 1, 100),
@@ -56,7 +62,7 @@ pub fn init() {
         Parent: workspace,
     )
     spawn {
-        spawn_trees()
+        environment.spawnTrees()
     }
     on Players.PlayerAdded until workspace |player| {
         await player_added(player)

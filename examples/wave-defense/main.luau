@@ -1057,8 +1057,8 @@ end
 	end
 end
 @native local function spawn_wave(wave: number)
-	local PATH_item_: vector = PATH[1] or rivet_past_end(PATH, 1)
-	local back: vector = vector.normalize(PATH_item_ - (PATH[2] or rivet_past_end(PATH, 2)))
+	local PATH_item_: vector = PATH[1]
+	local back: vector = vector.normalize(PATH_item_ - PATH[2])
 	for i = 1, WAVES[wave] or rivet_past_end(WAVES, wave) do
 		local position: vector = PATH_item_ + back * (i * 4)
 		local part = Instance.new("Part")

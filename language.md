@@ -99,6 +99,13 @@ let trimmed: string = string.match(line, "^%s*(.-)%s*$")
 let (first, last) = string.find(line, "%d+") ?? (0, 0)
 ```
 
+`int.parse(text)` reads a whole number from text, and gives `nil` when the text holds none, or one past 9,007,199,254,740,991 either way, where whole numbers stop being exact. `number.parse(text)` reads any number, and gives `nil` for an infinity or NaN. Both read what Luau's `tonumber` does: spaces around the number, `0x1F`, `1e3`.
+
+```rivet
+let typed_id = int.parse("123") ?? 0
+let typed_speed = number.parse(" 2.5 ") ?? 1.0
+```
+
 ### Functions
 
 The last line of a block is its value; `return` leaves early. A line at the top level runs in order, so it can only call functions declared above it. Functions call each other in any order.
@@ -169,7 +176,7 @@ fn none[T]() -> [T] {
 let nothing: [string] = none()
 ```
 
-A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. `if let (a, b) = ...` takes one apart when it is there. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, and `var (a, b) = ...` into names that can change; `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. `if let (a, b) = ...` takes one apart when it is there. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
 
 ```rivet
 fn low_high(items: [int]) -> (int, int) {
@@ -182,6 +189,8 @@ fn low_high(items: [int]) -> (int, int) {
     (low, high)
 }
 let (low, high) = low_high([4, 9, 2])
+var (least, most_seen) = low_high([1, 7])
+least -= 1
 let pair: (int, string) = (1, "one")
 let (_, word) = pair
 for (who, points) in [("Ana", 3), ("Bo", 5)] {
@@ -199,10 +208,11 @@ if let (row, name) = seat(2) {
 }
 ```
 
-A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
+A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time. It can read a `let` of its file whose value is written out, such as `let RINGS = 8`, and no other name. A function value's parameters have no defaults and its values no names, and neither has a remote's.
 
 ```rivet
-fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+let RADIUS = 10
+fn spread(count: int, radius: number = RADIUS, label: string = "ring") -> string {
     "{label}: {count} at {radius}"
 }
 let ring = spread(8)
@@ -251,12 +261,13 @@ for _ in 1..3 {
 
 ### Structs
 
-A struct is made with its fields named, in any order. A field with a default can be left out.
+A struct is made with its fields named, in any order. A field with a default can be left out. A default is worked out each time a struct is made, and reads a `let` whose value is written out, as a function's does.
 
 ```rivet
+let BASE_SIZE = 2.5
 struct Kind {
     value: int
-    size: number = 2.5
+    size: number = BASE_SIZE
     color: Color3
 }
 let common = Kind(value: 1, color: Color3.fromRGB(255, 200, 40))
@@ -264,12 +275,15 @@ let rare = Kind(value: 5, size: 4, color: Color3.fromRGB(230, 40, 40))
 print(common.size + rare.value)
 ```
 
-A struct's fields can change. A struct is shared, as a map is: every name for it sees the change.
+A struct's fields can change. A struct is shared, as a map is: every name for it sees the change. `copy()` makes a new struct with the same field values; a list, map or struct in a field is still the one both share. A saved struct can't be copied.
 
 ```rivet
 let same = rare
 same.size += 1
 print(rare.size)
+let spare = rare.copy()
+spare.size = 1
+print(rare.size - spare.size)
 ```
 
 A struct's functions go inside it. One whose first value is `self` is a method, called on a struct: `token.worth(2)`. One with no `self` is called on the struct's name: `Token.gold()`.
@@ -308,9 +322,28 @@ clicks.listeners.push(|n| print(n))
 clicks.fire(2)
 ```
 
+`for` walks a struct that has `fn next(self) -> T?`: it calls `next` for each value, until `next` gives `nil`. Each `for` goes on from where the struct is, so a walk that ended gives no more.
+
+```rivet
+struct Countdown {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+        self.left -= 1
+        self.left + 1
+    }
+}
+for n in Countdown(left: 3) {
+    print(n)
+}
+```
+
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items.
 
 ```rivet
 let primes = [2, 3, 5, 7]
@@ -325,6 +358,8 @@ for p in primes {
 primes.retain(|p| p > 2)
 print(primes.len())
 let first = primes.remove(1)
+let kept = primes.copy()
+kept.push(11)
 let names = ["Ana", "Bo"]
 print(names.join(", "))
 spots.clear()
@@ -379,7 +414,7 @@ let lost: Outcome[string] = .Failed("busy")
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -391,7 +426,9 @@ ages["Bo"] = 4
 for (name, age) in ages {
     print("{name}: {age}")
 }
+let before = ages.copy()
 ages.clear()
+print(before.len())
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
@@ -410,7 +447,7 @@ if let age = ages["Ana"] {
 
 ### Sets
 
-`Set[T]` holds each value once, in no set order. `Set(list)` makes one of a list's values; `Set([])` makes an empty one, whose type comes from where it goes. `add` puts a value in, `remove` takes one out, `has` asks whether it holds one, `len` counts them one by one, and `clear` empties it. `for x in set` goes over each value, over the set as it was when the loop began. A set cannot hold `nil`. In the Luau it is the table people write, `{[value] = true}`.
+`Set[T]` holds each value once, in no set order. `Set(list)` makes one of a list's values; `Set([])` makes an empty one, whose type comes from where it goes. `add` puts a value in, `remove` takes one out, `has` asks whether it holds one, `len` counts them one by one, `copy()` makes a new set of the same values, and `clear` empties it. `for x in set` goes over each value, over the set as it was when the loop began. A set cannot hold `nil`. In the Luau it is the table people write, `{[value] = true}`.
 
 ```rivet
 let visited: Set[string] = Set(["spawn"])
@@ -424,7 +461,9 @@ for room in visited {
 }
 let colours = Set(["red", "blue", "red"])
 print(colours.len())
+let seen = visited.copy()
 visited.clear()
+print(seen.len())
 ```
 
 ### Roblox
@@ -1000,6 +1039,19 @@ let path: [astar.Node] = astar.AStar(grid: grid).findPath(1, 1, 8, 8) ?? []
 print(path.len())
 ```
 
+A Luau module already in the place is used by its path from `@game/`, with what the game uses of it written out after: each function with its types, and each value. Calls are checked against them. When the game starts, it stops if the module is missing or has no function of one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
+
+```rivet
+use "@game/ServerScriptService/Modules/ShopManager" as shop {
+    fn init()
+    fn applyUpgrades(player: Player, character: Model)
+    let VERSION: string
+}
+
+shop.init()
+print(shop.VERSION)
+```
+
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
 
 ```rivet
@@ -1260,7 +1312,7 @@ let on_hit: (fn(Part) -> ())? = nil
 
 ### Modules
 
-`use` alone, with the file's name before each name it uses, and a Luau module:
+`use` alone, with the file's name before each name it uses, and a Luau module of the place read with its own types, once Rivet reads the place:
 
 ```rivet
 use shared.coins

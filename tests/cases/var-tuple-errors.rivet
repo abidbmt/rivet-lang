@@ -1,0 +1,6 @@
+fn f() {
+    let (c, d) = (1, 2)
+    c = 4
+    print(c + d)
+}
+f()

@@ -125,22 +125,6 @@ pub struct State {
     -- Set by the server from outside the step.
     pushing: number = 0
     move_state: int = 0
-
-    fn copy(self) -> State {
-        State(
-            pos: self.pos,
-            vel: self.vel,
-            push_dir: self.push_dir,
-            jump: self.jump,
-            angle: self.angle,
-            target_angle: self.target_angle,
-            step_up: self.step_up,
-            in_air: self.in_air,
-            jump_thrust: self.jump_thrust,
-            pushing: self.pushing,
-            move_state: self.move_state,
-        )
-    }
 }
 
 -- Roblox's Humanoid, near enough.
@@ -162,26 +146,6 @@ pub struct Constants {
     crash_land: Crashland = .FullBhopForward
     push_speed: number = 16
     step_size: number = 2.2
-
-    fn copy(self) -> Constants {
-        Constants(
-            max_speed: self.max_speed,
-            air_speed: self.air_speed,
-            accel: self.accel,
-            air_accel: self.air_accel,
-            jump_punch: self.jump_punch,
-            turn_speed_frac: self.turn_speed_frac,
-            run_friction: self.run_friction,
-            brake_friction: self.brake_friction,
-            max_ground_slope: self.max_ground_slope,
-            jump_thrust_power: self.jump_thrust_power,
-            jump_thrust_decay: self.jump_thrust_decay,
-            gravity: self.gravity,
-            crash_land: self.crash_land,
-            push_speed: self.push_speed,
-            step_size: self.step_size,
-        )
-    }
 }
 
 pub struct Command {
@@ -448,8 +412,7 @@ pub struct Simulation {
         }
 
         -- The move once along the ground, and once a step higher.
-        let (walk_pos, moved_vel, hit_something) = self.project_velocity(state.pos, state.vel, cmd.delta_time)
-        var walk_vel = moved_vel
+        var (walk_pos, walk_vel, hit_something) = self.project_velocity(state.pos, state.vel, cmd.delta_time)
         if on_ground == nil and hit_something {
             if let ground = self.do_ground_check(walk_pos) {
                 walk_vel = self.crash_land(walk_vel, ground)

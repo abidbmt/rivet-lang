@@ -1,0 +1,33 @@
+place-module-errors.rivet:4:1: error: a Luau module of the place is named by its path from `@game/`
+  4 | use "ServerScriptService/Shop" as a {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: as in `use "@game/ReplicatedStorage/Modules/Shop" as shop { fn init() }`
+place-module-errors.rivet:7:18: error: `math` is already a library of Luau's or Roblox's
+  7 | use "@game/X" as math {
+    |                  ^^^^
+   help: name this module another way, after `as`
+place-module-errors.rivet:10:1: error: say what the game uses of `shop`
+  10 | use "@game/Y" as shop
+     | ^^^^^^^^^^^^^^^^^^^^^
+    help: in a block after it: `use "@game/Y" as shop { fn init() }`
+place-module-errors.rivet:12:15: error: a Luau module takes and gives Luau's own values, and State is Rivet's
+  12 |     fn bad(s: State) -> Set[int]
+     |               ^^^^^
+    help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
+place-module-errors.rivet:12:25: error: a Luau module takes and gives Luau's own values, and Set[int] is Rivet's
+  12 |     fn bad(s: State) -> Set[int]
+     |                         ^^^^^^^^
+    help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
+place-module-errors.rivet:13:15: error: a function of a Luau module has no body here: its body is the module's
+  13 |     fn body() {
+     |               ^
+    help: write what it takes and gives: `fn body(...) -> ...`
+place-module-errors.rivet:16:16: error: `x` needs its type
+  16 |     fn untyped(x)
+     |                ^
+place-module-errors.rivet:18:3: error: `z` has no `nothing`
+  18 | z.nothing()
+     |   ^^^^^^^
+place-module-errors.rivet:19:6: error: `shop` has no `f`
+  19 | shop.f()
+     |      ^

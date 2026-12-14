@@ -20,6 +20,7 @@ pub mod json;
 pub mod linemap;
 pub mod lists;
 pub mod luau;
+pub mod modules;
 pub mod names;
 pub mod optimize;
 pub mod packages;
@@ -59,7 +60,7 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    roblox::with(file.packages.as_deref(), || compile_sides_now(file, level))
+    roblox::with(file.api().as_deref(), || compile_sides_now(file, level))
 }
 
 fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
@@ -119,7 +120,7 @@ pub fn plan_tests(
     level: Level,
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    roblox::with(file.packages.as_deref(), || {
+    roblox::with(file.api().as_deref(), || {
         plan_tests_now(file, level, coverage)
     })
 }

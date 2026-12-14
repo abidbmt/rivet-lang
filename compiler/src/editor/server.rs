@@ -201,7 +201,7 @@ impl Server {
             .to_string();
         let packages = self
             .find(&uri)
-            .and_then(|(_, a, _)| a.file.packages.clone());
+            .and_then(|(_, a, _)| a.file.api());
         let result = crate::roblox::with(packages.as_deref(), || match method.as_str() {
             "initialize" => Ok(capabilities()),
             "shutdown" => Ok(Json::Null),
@@ -344,7 +344,7 @@ impl Server {
         let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
         match self.load(key, None) {
             Ok((file, uris)) => {
-                let packages = file.packages.clone();
+                let packages = file.api();
                 let a = crate::roblox::with(packages.as_deref(), || analysis::analyze(file, None));
                 for d in &a.diags {
                     let part = a.part_of(d.span.start);

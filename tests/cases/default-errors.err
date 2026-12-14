@@ -1,7 +1,7 @@
 default-errors.rivet:6:19: error: no name `size` here
   6 | fn grow(by: int = size) -> int {
     |                   ^^^^
-   help: a default is worked out before any `let`: write the value itself
+   help: a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself
 default-errors.rivet:10:23: error: expected int, and this is string
   10 | fn wrong(times: int = "twice") -> int {
      |                       ^^^^^^^

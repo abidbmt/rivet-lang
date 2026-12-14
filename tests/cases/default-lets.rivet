@@ -1,0 +1,13 @@
+struct World {
+    max_id: int = HI_COMPONENT_ID
+    speed: number = SPEED * 2
+    label: string = NAME + "!"
+}
+let HI_COMPONENT_ID = 256
+let SPEED: number = 16
+let NAME = "jecs"
+fn spread(count: int = HI_COMPONENT_ID) -> int {
+    count
+}
+let w = World()
+print("{w.max_id} {w.speed} {w.label} {spread()}")

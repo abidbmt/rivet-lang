@@ -26,6 +26,37 @@ pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): 
 	return n
 end"#;
 
+/// A Luau module of the place, `use "@game/..." as shop { fn init() }`: it
+/// must hold each function the game says it has, which is checked once, as
+/// the game starts.
+pub const LUAU_MODULE: &str = r##"local function rivet_luau_module(module: any, path: string, ...: string): any
+	for i = 1, select("#", ...) do
+		local name = select(i, ...)
+		if type(module) ~= "table" or type(module[name]) ~= "function" then
+			error(`{path} has no function {name}`, 0)
+		end
+	end
+	return module
+end"##;
+
+/// `int.parse(text)`: a whole number an int holds exactly, within ±(2^53 - 1).
+pub const INT_PARSE: &str = r#"local function rivet_int_parse(text: string): number?
+	local n = tonumber(text)
+	if n ~= nil and n % 1 == 0 and math.abs(n) <= 9007199254740991 then
+		return n
+	end
+	return nil
+end"#;
+
+/// `number.parse(text)`: a number, neither an infinity nor NaN.
+pub const NUMBER_PARSE: &str = r#"local function rivet_number_parse(text: string): number?
+	local n = tonumber(text)
+	if n ~= nil and n - n == 0 then
+		return n
+	end
+	return nil
+end"#;
+
 /// `Set(list)` of a list not written out: each of its values once.
 pub const SET_OF: &str = r#"local function rivet_set_of(list: { any }): { [any]: true }
 	local set = {}

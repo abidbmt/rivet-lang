@@ -28,14 +28,6 @@ fn with_sign(magnitude: int, negative: bool) -> int {
     if negative and magnitude != 0 { -magnitude } else { magnitude }
 }
 
-fn digits_of(text: string) -> int {
-    var value = 0
-    for i in 1..string.len(text) {
-        value = value * 10 + (string.byte(text, i) - 48)
-    }
-    value
-}
-
 fn parse_scaled(text: string, decimals: int, label: string) -> Result[int, string] {
     let (sign, whole, dot, fraction) = string.match(text, "^([+-]?)(%d+)(%.?)(%d*)$")
         ?? return fail("invalid {label} \"{text}\"")
@@ -45,10 +37,8 @@ fn parse_scaled(text: string, decimals: int, label: string) -> Result[int, strin
     if string.len(fraction) > decimals {
         return fail("{label} \"{text}\" has more than {decimals} decimals")
     }
-    let magnitude = digits_of(whole + fraction + string.rep("0", decimals - string.len(fraction)))
-    if magnitude > MAX_SAFE {
-        return fail("{label} \"{text}\" is too large to be represented exactly")
-    }
+    let magnitude = int.parse(whole + fraction + string.rep("0", decimals - string.len(fraction)))
+        ?? return fail("{label} \"{text}\" is too large to be represented exactly")
     Ok(with_sign(magnitude, sign == "-"))
 }
 

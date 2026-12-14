@@ -4,11 +4,11 @@ Real Roblox code, written by others under a license, written again in Rivet. Eac
 
 | Port | What it is | Rivet | Original |
 |---|---|---|---|
-| [decimal](decimal/README.md) | Exact money in whole cents, rates and percents | 123 lines | 131 |
+| [decimal](decimal/README.md) | Exact money in whole cents, rates and percents | 114 lines | 131 |
 | [sha256](sha256/README.md) | SHA-256 from rbx-cryptography | 102 | 241, and 375 it requires |
-| [chickynoid](chickynoid/README.md) | Chickynoid's movement step | 427, and 106 for its world | 567 |
-| [jecs](jecs/README.md) | jecs's archetype table and query walk | 252 | a piece of its 7,224 |
-| [simple-game](simple-game/README.md) | Simple Roblox Game's server: coins, saves, a leaderboard | 241, and 11 standing in for two modules | 277 |
+| [chickynoid](chickynoid/README.md) | Chickynoid's movement step | 392, and 106 for its world | 567 |
+| [jecs](jecs/README.md) | jecs's archetype table and query walk | 253 | a piece of its 7,224 |
+| [simple-game](simple-game/README.md) | Simple Roblox Game's server: coins, saves, a leaderboard | 240, using the game's two Luau modules | 277 |
 
 Lines are lines of code, without blanks and comments, without each port's `main.rivet`, which drives it.
 

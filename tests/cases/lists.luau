@@ -7,9 +7,9 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local primes: {any} = {2, 3, 5, 7}
 print(#primes)
-print((primes[1] or rivet_past_end(primes, 1)) + (primes[4] or rivet_past_end(primes, 4)))
+print(primes[1] + primes[4])
 local speeds: {any} = {1, 2.5}
-print(speeds[2] or rivet_past_end(speeds, 2))
+print(speeds[2])
 local total: number = 0
 for _, p: number in primes do
 	total += p
@@ -40,9 +40,7 @@ end
 print(#names)
 print(names[1] or rivet_past_end(names, 1))
 local flags: {any} = {true, false}
-local _3 = flags[2]
-if _3 == nil then rivet_past_end(flags, 2) end
-print(_3)
+print(flags[2])
 local i: number = 0
 local squares: {any} = {}
 while i < 5 do
@@ -50,16 +48,16 @@ while i < 5 do
 	table.insert(squares, i * i)
 end
 do
-	local _4 = 0
-	for _5 = 1, #squares do
-		local n = squares[_5]
+	local _3 = 0
+	for _4 = 1, #squares do
+		local n = squares[_4]
 		if n % 2 == 1 then
-			_4 += 1
-			squares[_4] = n
+			_3 += 1
+			squares[_3] = n
 		end
 	end
-	for _5 = #squares, _4 + 1, -1 do
-		squares[_5] = nil
+	for _4 = #squares, _3 + 1, -1 do
+		squares[_4] = nil
 	end
 end
 for _, n: number in squares do
@@ -69,16 +67,16 @@ local function keep_big(n: number)
 	return n > 4
 end
 do
-	local _6 = 0
-	for _7 = 1, #squares do
-		local _8 = squares[_7]
-		if keep_big(_8) then
-			_6 += 1
-			squares[_6] = _8
+	local _5 = 0
+	for _6 = 1, #squares do
+		local _7 = squares[_6]
+		if keep_big(_7) then
+			_5 += 1
+			squares[_5] = _7
 		end
 	end
-	for _7 = #squares, _6 + 1, -1 do
-		squares[_7] = nil
+	for _6 = #squares, _5 + 1, -1 do
+		squares[_6] = nil
 	end
 end
 print(#squares)

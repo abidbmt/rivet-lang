@@ -1,0 +1,20 @@
+saved struct Progress {
+    coins: int = 0
+}
+struct Box {
+    size: int = 1
+
+    fn copy(self) -> Box {
+        Box(size: self.size)
+    }
+}
+struct Crate {
+    size: int = 1
+}
+on Players.PlayerAdded |player| {
+    let kept = Progress.of(player) ?? return
+    let twin = kept.copy()
+}
+let c = Crate()
+let d = c.copy(2)
+let e = c.cpy()

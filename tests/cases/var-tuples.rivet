@@ -1,0 +1,15 @@
+fn low_high(items: [int]) -> (int, int) {
+    (1, 9)
+}
+var (low, high) = low_high([4, 9, 2])
+low += 1
+high = high * 2
+print("{low} {high}")
+fn f() {
+    var (a, b) = (2, "x")
+    a += 3
+    b = b + "y"
+    print("{a} {b}")
+    let (c, d) = (1, 2)
+}
+f()

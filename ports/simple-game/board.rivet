@@ -23,15 +23,6 @@ fn board_ui(board: Part, face: Enum.NormalId) {
     lists.push(list)
 }
 
--- A user's id, from the key it was saved under.
-fn digits(text: string) -> int {
-    var value = 0
-    for i in 1..string.len(text) {
-        value = value * 10 + (string.byte(text, i) - 48)
-    }
-    value
-}
-
 fn update_board() {
     let found = catch await board_store.GetSortedAsync(false, 20) ?? return
     let page = found ?? return
@@ -46,7 +37,7 @@ fn update_board() {
     let top = page.GetCurrentPage() as? [any] ?? none
     for rank in 1..top.len() {
         let entry = top[rank] as? [string: any] ?? continue
-        let user_id = digits(entry["key"] as? string ?? "")
+        let user_id = int.parse(entry["key"] as? string ?? "") ?? 0
         let coins = entry["value"] as? int ?? 0
         let username = match catch await Players.GetNameFromUserIdAsync(User.fromId(user_id)) {
             Ok(name) => name

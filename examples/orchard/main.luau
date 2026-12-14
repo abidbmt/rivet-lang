@@ -1331,7 +1331,7 @@ end
 	orchard.Parent = workspace
 	local rows: {any} = {"Apple", "Pear", "Plum"}
 	for row = 1, 3 do
-		local fruit: string = rows[row] or rivet_past_end(rows, row)
+		local fruit: string = rows[row]
 		for i = 0, 3 do
 			local z: number = -40 + row * 24 + 0
 			tree(Vector3.new(-18 - i * 12, 0, z), fruit, orchard)

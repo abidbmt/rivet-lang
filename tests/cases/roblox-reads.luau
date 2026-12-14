@@ -184,7 +184,7 @@ end
 	do
 		local towers_size: {number} = towers.size
 		for t = 1, #towers_size do
-			print(((spots[1] or rivet_past_end(spots, 1)) + (spots[2] or rivet_past_end(spots, 2)) * towers_size[t]).X)
+			print((spots[1] + spots[2] * towers_size[t]).X)
 		end
 	end
 end
@@ -193,7 +193,7 @@ end
 		local towers_size: {number} = towers.size
 		for t = 1, #towers_size do
 			local found = workspace:WaitForChild("Base", 5)
-			print(((spots[1] or rivet_past_end(spots, 1)) + (spots[2] or rivet_past_end(spots, 2)) * towers_size[t]).X)
+			print((spots[1] + spots[2] * towers_size[t]).X)
 		end
 	end
 end

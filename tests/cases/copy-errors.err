@@ -1,0 +1,14 @@
+copy-errors.rivet:7:8: error: every struct has `copy()`, a new `Box` with the same field values
+  7 |     fn copy(self) -> Box {
+    |        ^^^^
+   help: name this method another way
+copy-errors.rivet:16:16: error: `Progress` can't be copied: a saved struct is each player's own, and a copy would be saved nowhere
+  16 |     let twin = kept.copy()
+     |                ^^^^^^^^^^^
+copy-errors.rivet:19:9: error: `copy` takes no values: `state.copy()`
+  19 | let d = c.copy(2)
+     |         ^^^^^^^^^
+copy-errors.rivet:20:11: error: `Crate` has no method `cpy`
+  20 | let e = c.cpy()
+     |           ^^^
+    help: did you mean `copy`?

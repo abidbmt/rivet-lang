@@ -2,7 +2,7 @@ fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
     return "{label} {count} {radius}"
 }
 
-let size = 4
+let size = string.len("four")
 fn grow(by: int = size) -> int {
     return by
 }
