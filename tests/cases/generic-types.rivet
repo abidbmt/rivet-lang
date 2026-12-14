@@ -47,6 +47,7 @@ struct Queue[T] {
         for job in self.jobs {
             job.done(.Done(value))
         }
+
         self.jobs.clear()
     }
 }
@@ -55,6 +56,7 @@ fn first[T](list: [T]) -> Outcome[T] {
     if list.len() == 0 {
         return .Failed("empty")
     }
+
     Outcome.Done(list[1])
 }
 
@@ -81,9 +83,11 @@ let word = Box.of("x")
 print("{word.get()}! {word.label}")
 let boxes: [Box[int]] = [Box.of(1), Box.of(2)]
 var sum = 0
+
 for b in boxes {
     sum += b.get()
 }
+
 print(sum)
 
 print(show(first([4, 5])))
@@ -91,6 +95,7 @@ let none: [int] = []
 print(show(first(none)))
 print(show(.Waiting))
 let later: Outcome[string] = .Waiting
+
 match later {
     Waiting => print("still waiting")
     _ => print("other")

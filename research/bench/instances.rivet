@@ -16,11 +16,13 @@ type Body = Model {
 
 fn red_range(turrets: [Turret]) -> number {
     var sum = 0.0
+
     for t in turrets {
         if t.armed and t.team == "red" {
             sum += t.range
         }
     }
+
     sum
 }
 
@@ -59,14 +61,17 @@ fn bodies(models: [Model]) -> (int, int, number) {
     var whole = 0
     var heads = 0
     var health = 0.0
+
     for m in models {
         let body = m as? Body ?? continue
         whole += 1
         health += body.Humanoid.Health
+
         if body.Head != nil {
             heads += 1
         }
     }
+
     (whole, heads, health)
 }
 

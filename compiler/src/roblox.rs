@@ -404,7 +404,17 @@ fn parse(text: &str) -> Result<Api, String> {
                     }
                     "event" => {
                         let (name, sig) = name_and_sig(&format!("{rest} -> ()")).map_err(fail)?;
-                        (name, Member::Event(sig.params))
+                        // Any count of values after the named ones, as
+                        // `BindableEvent.Event` gives: a last `...`.
+                        let mut params = sig.params;
+                        if let Some(ty) = sig.rest {
+                            params.push(Param {
+                                name: "...".to_string(),
+                                ty,
+                                optional: true,
+                            });
+                        }
+                        (name, Member::Event(params))
                     }
                     _ => return Err(fail(format!("unknown member `{word}`"))),
                 };

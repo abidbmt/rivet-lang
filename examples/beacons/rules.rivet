@@ -125,9 +125,11 @@ pub fn damage(weapon: Weapon, level: int, flown: number) -> int {
     let g = gun(weapon)
     let full = g.damage * (1 + (level - 1) * 0.12)
     let near = g.reach / 3
+
     if g.drops or flown <= near {
         return math.round(full)
     }
+
     let past = math.min(1, (flown - near) / (g.reach - near))
     math.round(full * (1 - past / 2))
 }
@@ -137,6 +139,7 @@ pub fn blast(full: int, d: number, radius: number) -> int {
     if d > radius {
         return 0
     }
+
     math.round(full * (1 - d / radius / 2))
 }
 
@@ -202,11 +205,13 @@ pub fn blocked(at: Vector3, boxes: [Cover]) -> bool {
     if at.Y < 0 {
         return true
     }
+
     for box in boxes {
         if inside(at, box) {
             return true
         }
     }
+
     false
 }
 
@@ -215,9 +220,11 @@ pub fn pick_side(wants: Side?, red: int, blue: int) -> Side {
     if wants == Side.Red and red <= blue {
         return .Red
     }
+
     if wants == Side.Blue and blue <= red {
         return .Blue
     }
+
     if blue < red { .Blue } else { .Red }
 }
 
@@ -263,9 +270,11 @@ pub fn winner(red: int, blue: int, red_kills: int, blue_kills: int) -> Side? {
     if red != blue {
         return if red > blue { .Red } else { .Blue }
     }
+
     if red_kills != blue_kills {
         return if red_kills > blue_kills { .Red } else { .Blue }
     }
+
     nil
 }
 
@@ -358,11 +367,13 @@ test("a lobbed shell comes down where it was aimed") {
     var at = from
     var speed = lob(from, to, gun(.Mortar).speed, gun(.Mortar).reach)
     var t = 0.0
+
     while at.Y > 0 and t < 10 {
         at = fly(at, speed, 1 / 60)
         speed = fall(speed, 1 / 60, true)
         t += 1 / 60
     }
+
     expect((Vector3(at.X, 0, at.Z) - to).Magnitude < 2.5)
 }
 

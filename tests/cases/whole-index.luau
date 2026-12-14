@@ -5,12 +5,15 @@
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
 local function cell(x: number)
 	return x // 10 + 1
 end
+
 local row: {any} = {10, 20, 30}
 local _1 = cell(15)
 print(row[_1] or rivet_past_end(row, _1))

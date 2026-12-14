@@ -1,47 +1,60 @@
 let sign = Part(Name: "Sign", Anchored: true, Parent: workspace)
+
 fn paint(red: bool) {
     sign.Color = if red { Color3.fromRGB(200, 40, 40) } else { Color3.fromRGB(40, 40, 200) }
 }
+
 fn price(level: int) -> int {
     level * 10
 }
+
 saved struct Wallet {
     coins: int = 0
 }
+
 client remote fn tell(text: string) {
     print(text)
 }
+
 @limit(per_second: 1)
 server remote fn buy(player: Player, level: int) {
     let wallet = Wallet.of(player) ?? return
+
     if wallet.coins < price(level) {
         tell(player, "{price(level)} coins")
         return
     }
+
     wallet.coins -= price(level)
     tell(player, "bought level {level}")
 }
+
 @latest
 client remote fn show_coins(coins: int) {
     print("{coins} coins")
 }
+
 server remote fn find(player: Player) {
     let wallet = Wallet.of(player) ?? return
     wallet.coins += 25
     show_coins(player, wallet.coins)
 }
+
 on Wallet.loaded |player, wallet| {
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Coins", Value: wallet.coins)
     }
 }
+
 test("prices") {
     expect(price(2) == 20)
 }
+
 test("paints the sign") {
     paint(true)
     expect(sign.Color == Color3.fromRGB(200, 40, 40))
 }
+
 test("a buyer pays once a second, and keeps what is left") {
     let ana = await join("Ana", at: Vector3(0, 5, 0))
     find(ana)
@@ -54,6 +67,7 @@ test("a buyer pays once a second, and keeps what is left") {
     expect(Wallet.of(back)!.coins == 5)
     expect(back.FindFirstChild("leaderstats") != nil)
 }
+
 test("a player sees the newest count") {
     let bo = await join("Bo")
     find(bo)

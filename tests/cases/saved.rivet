@@ -2,21 +2,25 @@ enum Seed {
     Carrot
     Pumpkin
 }
+
 struct Plant {
     seed: Seed
     spot: Vector3
     planted: number = 0
     turned: CFrame = CFrame(0, 0, 0)
 }
+
 saved struct Garden {
     @was(coins)
     gold: int = 20
+
     seeds: [Seed: int] = [.Carrot: 3]
     plants: [Plant] = []
     notes: [int: string] = [:]
     best: number? = nil
     color: Color3 = Color3.fromRGB(90, 160, 60)
 }
+
 on Garden.loaded |player, garden| {
     garden.plants.push(Plant(seed: .Pumpkin, spot: Vector3(1, 2, 3)))
     garden.gold += garden.seeds[.Carrot] ?? 0

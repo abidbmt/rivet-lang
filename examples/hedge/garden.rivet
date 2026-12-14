@@ -9,23 +9,42 @@ pub let GATE = Cell(x: MIDDLE, y: SIZE + 3)
 pub fn build_garden(open: [bool]) -> Folder {
     Lighting.ClockTime = 18.4
     Lighting.Brightness = 1.2
+
     let garden = Folder(Name: "Garden", Parent: workspace) {
-        Part(Name: "Lawn", Size: Vector3(150, 1, 170), CFrame: CFrame(0, -0.5, 10), Color: LAWN, Material: .Grass, Anchored: true)
-        SpawnLocation(Size: Vector3(8, 1, 8), CFrame: CFrame(spot_of(GATE, 0.5)), Anchored: true, Neutral: true)
+        Part(
+            Name: "Lawn",
+            Size: Vector3(150, 1, 170),
+            CFrame: CFrame(0, -0.5, 10),
+            Color: LAWN,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Size: Vector3(8, 1, 8),
+            CFrame: CFrame(spot_of(GATE, 0.5)),
+            Anchored: true,
+            Neutral: true,
+        )
     }
+
     for y in 0..SIZE + 1 {
         for x in 0..SIZE + 1 {
             let ring = x == 0 or y == 0 or x == SIZE + 1 or y == SIZE + 1
             let gate = x == MIDDLE and y == SIZE + 1
+
             if ring and not gate or not ring and not is_open(open, x, y) {
                 hedge(Cell(x: x, y: y), garden)
             }
         }
     }
+
     fountain(garden)
+
     for cell in dead_ends(open) {
         firefly(cell, garden)
     }
+
     garden
 }
 
@@ -44,7 +63,18 @@ fn hedge(cell: Cell, garden: Folder) {
 -- Walk into the fountain's water to set the jar's fireflies free.
 fn fountain(garden: Folder) {
     let at = spot_of(Cell(x: MIDDLE, y: MIDDLE), 0)
-    Part(Name: "Basin", Shape: .Cylinder, Size: Vector3(1.6, 14, 14), CFrame: CFrame(at + Vector3(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color: STONE, Material: .Marble, Anchored: true, Parent: garden)
+
+    Part(
+        Name: "Basin",
+        Shape: .Cylinder,
+        Size: Vector3(1.6, 14, 14),
+        CFrame: CFrame(at + Vector3(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+        Color: STONE,
+        Material: .Marble,
+        Anchored: true,
+        Parent: garden,
+    )
+
     let water = Part(
         Name: "Fountain",
         Shape: .Cylinder,
@@ -59,6 +89,7 @@ fn fountain(garden: Folder) {
     ) {
         PointLight(Color: WATER, Range: 16, Brightness: 1)
     }
+
     on water.Touched |hit| {
         let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
         bank(player)
@@ -80,13 +111,17 @@ fn firefly(cell: Cell, garden: Folder) {
     ) {
         PointLight(Color: FIREFLY, Range: 12, Brightness: 2)
     }
+
     on fly.Touched |hit| {
         let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
+
         if not catch_firefly(player) {
             return
         }
+
         fly.Transparency = 1
         fly.CanTouch = false
+
         after(FIREFLY_BACK) {
             fly.Transparency = 0
             fly.CanTouch = true

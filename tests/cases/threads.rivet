@@ -6,9 +6,11 @@ fn score_of(place: int) -> int {
 
 spawn {
     let flag = Part(Name: "Flag", Anchored: true, Parent: workspace)
+
     defer {
         flag.Destroy()
     }
+
     await task.wait(1)
     print(score_of(3))
 }
@@ -17,14 +19,17 @@ let arena = Folder(Name: "Arena", Parent: workspace)
 
 spawn until arena {
     let bubble = Part(Name: "Bubble", Anchored: true, Parent: workspace)
+
     defer {
         bubble.Destroy()
         print("the bubble is gone")
     }
+
     defer {
         print("the cleanup starts")
         print(score_of(5))
     }
+
     await task.wait(30)
     print("never: the arena goes first")
 }
@@ -45,13 +50,16 @@ server remote fn wave(player: Player, times: int) {
     defer {
         print("{player.Name} put a hand down")
     }
+
     print("{player.Name} waves {10 // times}")
 }
 
 server remote fn crunch(player: Player, count: int) {
     var sum = 0
+
     for i in 1..count {
         sum += i % 7
     }
+
     print("{player.Name} crunched {sum}")
 }

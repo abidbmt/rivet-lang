@@ -57,15 +57,18 @@ fn size(score: int) -> string {
         _ => "many"
     }
 }
+
 print(size(0) + " " + size(2) + " " + size(30))
 
 var count = 0
+
 for goal in [Goal.Walking, .Stunned(ends: 1), .Walking] {
     match goal {
         Walking => count += 1
         _ => {}
     }
 }
+
 print(count)
 
 let maybe: [string: int] = ["a": 1]

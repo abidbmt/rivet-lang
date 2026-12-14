@@ -18,9 +18,11 @@ let GOLD = Color3.fromRGB(240, 200, 60)
 -- A function's own names are new on each call: what calls it follows none of them.
 fn stars(n: int) -> string {
     var s = ""
+
     for _ in 1..n {
         s += "*"
     }
+
     s
 }
 
@@ -28,16 +30,20 @@ fn stars(n: int) -> string {
 var round = 1
 var names: [string] = []
 var open = true
+
 let sign = SurfaceGui(Name: "Sign", Parent: workspace) {
     TextLabel(Name: "Round", Text: "Round {round}", Size: UDim2(1, 0, 1, 0))
     TextLabel(Name: "Stars", Text: stars(round))
+
     if open {
         TextLabel(Name: "Count", Text: "{names.len()} names")
+
         for name in names {
             StringValue(Name: name, Value: "{name}!")
         }
     }
 }
+
 round += 1
 
 -- A row that reads its item's field only in a property keeps the row when
@@ -49,9 +55,11 @@ struct Ware {
 }
 
 var wares = [Ware(name: "hat", price: 5, stock: 2), Ware(name: "cap", price: 3, stock: 1)]
+
 let stall = Folder(Name: "Stall", Parent: workspace) {
     for ware in wares {
         StringValue(Name: ware.name, Value: "{ware.name}: {ware.price}")
+
         if ware.stock == 0 {
             BoolValue(Name: "{ware.name} sold out")
         }
@@ -105,20 +113,26 @@ client fn row(entry: Entry) -> Frame {
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: coins_text(), TextColor3: GOLD)
+
         let shop = TextButton(Text: "Shop", BackgroundColor3: if tab == .Shop { GOLD } else { Color3.new(0, 0, 0) }) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on shop.Activated {
             tab = .Shop
             earn()
         }
+
         Frame(Visible: tab == .Board) {
             UIListLayout()
+
             for entry in board {
                 row(entry)
             }
+
             if board.len() == 0 {
                 TextLabel(Text: "Nobody yet")
             }

@@ -59,22 +59,27 @@ fn same(a: RoundView, b: RoundView) -> bool {
 -- Which monsters a wave sends: more each wave, runners from wave 3, brutes from wave 5, a boss every fifth.
 fn wave_kinds(wave: int) -> [Kind] {
     let kinds: [Kind] = []
+
     for _ in 1..4 + wave * 2 {
         kinds.push(.Grunt)
     }
+
     if wave >= 3 {
         for _ in 1..wave {
             kinds.push(.Runner)
         }
     }
+
     if wave >= 5 {
         for _ in 1..wave // 2 {
             kinds.push(.Brute)
         }
     }
+
     if wave % 5 == 0 {
         kinds.push(.Boss)
     }
+
     kinds
 }
 
@@ -83,18 +88,22 @@ fn count_down(from: int) {
         seconds = from + 1 - s
         await task.wait(1)
     }
+
     seconds = 0
 }
 
 -- The round's board: everyone here, most kills first.
 fn lines() -> [Line] {
     let all: [Line] = []
+
     for player in Players.GetPlayers() {
         let score = scores[player] ?? Score()
         all.push(Line(rank: 0, name: player.DisplayName, kills: score.kills, coins: score.coins))
     }
+
     for i in 2..all.len() {
         var j = i
+
         while j > 1 and all[j - 1].kills < all[j].kills {
             let held = all[j]
             all[j] = all[j - 1]
@@ -102,19 +111,24 @@ fn lines() -> [Line] {
             j -= 1
         }
     }
+
     for i in 1..all.len() {
         all[i].rank = i
     }
+
     all
 }
 
 fn finish(won: bool) {
     stage = if won { .Won } else { .Lost }
+
     for player in Players.GetPlayers() {
         let hero = Hero.of(player) ?? continue
+
         if wave > hero.best_wave {
             hero.best_wave = wave
         }
+
         if won {
             hero.wins += 1
             hero.coins += WIN_COINS
@@ -123,34 +137,42 @@ fn finish(won: bool) {
             tell(player, "The heart fell on wave {wave}")
         }
     }
+
     show_board.all(lines())
 }
 
 fn play_round() {
     heart = HEART_MAX
     scores = [:]
+
     for w in 1..WAVES {
         wave = w
         stage = .Fighting
         let kinds = wave_kinds(w)
+
         for i in 1..kinds.len() {
             spawn_monster(kinds[i], (i - 1) % 4 + 1)
             await task.wait(if w < 5 { 0.6 } else { 0.35 })
+
             if heart <= 0 {
                 break
             }
         }
+
         while monsters.len() > 0 and heart > 0 {
             await task.wait(0.25)
         }
+
         if heart <= 0 {
             break
         }
+
         if w < WAVES {
             stage = .Resting
             await count_down(REST)
         }
     }
+
     finish(heart > 0)
     clear_monsters()
     await task.wait(10)
@@ -161,9 +183,11 @@ pub fn run_rounds() {
     loop {
         stage = .Waiting
         wave = 0
+
         while Players.GetPlayers().len() == 0 {
             await task.wait(1)
         }
+
         stage = .Starting
         await count_down(COUNTDOWN)
         await play_round()
@@ -177,6 +201,7 @@ spawn {
     loop {
         await task.wait(0.25)
         let round = now_view()
+
         if not same(round, sent) {
             sent = round
             show_round.all(round)

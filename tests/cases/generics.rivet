@@ -5,37 +5,47 @@ struct Catch {
 
 fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
     var total = 0.0
+
     for item in items {
         total += chance(item)
     }
+
     var left = roll * total
+
     for item in items {
         left -= chance(item)
+
         if left < 0 {
             return item
         }
     }
+
     nil
 }
 
 fn best[T](items: [T], score: fn(T) -> number) -> T? {
     var top: T? = nil
     var high = 0.0
+
     for item in items {
         let s = score(item)
+
         if top == nil or s > high {
             top = item
             high = s
         }
     }
+
     top
 }
 
 fn total[T](items: [T], value: fn(T) -> int) -> int {
     var sum = 0
+
     for item in items {
         sum += value(item)
     }
+
     sum
 }
 

@@ -32,6 +32,7 @@ fn misuse(door: Door) {
 
 fn lost(label: TextLabel) {
     let door = label as? Door
+
     on Door.added |d| {
         print(d.cost)
     }

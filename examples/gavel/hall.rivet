@@ -9,36 +9,153 @@ pub fn build_hall() -> (Folder, Part) {
     Lighting.Brightness = 1.2
     Lighting.Ambient = Color3.fromRGB(90, 70, 60)
     Lighting.OutdoorAmbient = Color3.fromRGB(110, 90, 80)
+
     let hall = Folder(Name: "Hall", Parent: workspace) {
-        Part(Name: "Floor", Size: Vector3(90, 2, 90), CFrame: CFrame(0, -1, 0), Color: FLOOR, Material: .WoodPlanks, Anchored: true)
-        Part(Name: "Back", Size: Vector3(90, 30, 2), CFrame: CFrame(0, 15, -45), Color: WALL, Material: .Plaster, Anchored: true)
-        Part(Name: "Front", Size: Vector3(90, 30, 2), CFrame: CFrame(0, 15, 45), Color: WALL, Material: .Plaster, Anchored: true)
-        Part(Name: "Left", Size: Vector3(2, 30, 90), CFrame: CFrame(-45, 15, 0), Color: WALL, Material: .Plaster, Anchored: true)
-        Part(Name: "Right", Size: Vector3(2, 30, 90), CFrame: CFrame(45, 15, 0), Color: WALL, Material: .Plaster, Anchored: true)
-        Part(Name: "Stage", Size: Vector3(40, 2, 16), CFrame: CFrame(0, 1, -34), Color: OAK, Material: .WoodPlanks, Anchored: true)
-        Part(Name: "Curtain", Size: Vector3(40, 26, 1), CFrame: CFrame(0, 15, -43.5), Color: VELVET, Material: .Fabric, Anchored: true)
-        Part(Name: "Plinth", Size: Vector3(4, PLINTH.Y - 2, 4), CFrame: CFrame(PLINTH.X, (PLINTH.Y + 2) / 2, PLINTH.Z), Color: VELVET, Material: .Fabric, Anchored: true)
-        Part(Name: "Rim", Size: Vector3(4.6, 0.3, 4.6), CFrame: CFrame(PLINTH - Vector3(0, 0.15, 0)), Color: BRASS, Material: .Metal, Anchored: true)
-        Part(Name: "Lectern", Size: Vector3(4, 4, 2.5), CFrame: CFrame(10, 4, -32), Color: OAK, Material: .Wood, Anchored: true)
-        Part(Name: "Block", Shape: .Cylinder, Size: Vector3(0.4, 1.6, 1.6), CFrame: CFrame(10, 6.2, -32) * CFrame.Angles(0, 0, math.rad(90)), Color: FLOOR, Material: .Wood, Anchored: true)
-        Part(Name: "Light", Size: Vector3(1, 1, 1), CFrame: CFrame(0, 20, -24), Transparency: 1, Anchored: true, CanCollide: false) {
+        Part(
+            Name: "Floor",
+            Size: Vector3(90, 2, 90),
+            CFrame: CFrame(0, -1, 0),
+            Color: FLOOR,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Back",
+            Size: Vector3(90, 30, 2),
+            CFrame: CFrame(0, 15, -45),
+            Color: WALL,
+            Material: .Plaster,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Front",
+            Size: Vector3(90, 30, 2),
+            CFrame: CFrame(0, 15, 45),
+            Color: WALL,
+            Material: .Plaster,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Left",
+            Size: Vector3(2, 30, 90),
+            CFrame: CFrame(-45, 15, 0),
+            Color: WALL,
+            Material: .Plaster,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Right",
+            Size: Vector3(2, 30, 90),
+            CFrame: CFrame(45, 15, 0),
+            Color: WALL,
+            Material: .Plaster,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Stage",
+            Size: Vector3(40, 2, 16),
+            CFrame: CFrame(0, 1, -34),
+            Color: OAK,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Curtain",
+            Size: Vector3(40, 26, 1),
+            CFrame: CFrame(0, 15, -43.5),
+            Color: VELVET,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Plinth",
+            Size: Vector3(4, PLINTH.Y - 2, 4),
+            CFrame: CFrame(PLINTH.X, (PLINTH.Y + 2) / 2, PLINTH.Z),
+            Color: VELVET,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Rim",
+            Size: Vector3(4.6, 0.3, 4.6),
+            CFrame: CFrame(PLINTH - Vector3(0, 0.15, 0)),
+            Color: BRASS,
+            Material: .Metal,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Lectern",
+            Size: Vector3(4, 4, 2.5),
+            CFrame: CFrame(10, 4, -32),
+            Color: OAK,
+            Material: .Wood,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Block",
+            Shape: .Cylinder,
+            Size: Vector3(0.4, 1.6, 1.6),
+            CFrame: CFrame(10, 6.2, -32) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: FLOOR,
+            Material: .Wood,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Light",
+            Size: Vector3(1, 1, 1),
+            CFrame: CFrame(0, 20, -24),
+            Transparency: 1,
+            Anchored: true,
+            CanCollide: false,
+        ) {
             SpotLight(Color: GOLD, Brightness: 6, Range: 30, Angle: 40, Face: .Bottom)
         }
-        SpawnLocation(Size: Vector3(8, 1, 8), CFrame: CFrame(0, 0.5, 30), Color: OAK, Material: .WoodPlanks, Anchored: true, Neutral: true)
+
+        SpawnLocation(
+            Size: Vector3(8, 1, 8),
+            CFrame: CFrame(0, 0.5, 30),
+            Color: OAK,
+            Material: .WoodPlanks,
+            Anchored: true,
+            Neutral: true,
+        )
     }
+
     for row in 0..3 {
         for seat in 0..7 {
             if seat == 3 or seat == 4 {
                 continue
             }
+
             chair(Vector3(-21 + seat * 6, 0, -8 + row * 7), hall)
         }
     }
+
     for x in [-30, 30] {
-        Part(Name: "Lamp", Size: Vector3(1, 1, 1), CFrame: CFrame(x, 18, 0), Color: GOLD, Material: .Neon, Anchored: true, Parent: hall) {
+        Part(
+            Name: "Lamp",
+            Size: Vector3(1, 1, 1),
+            CFrame: CFrame(x, 18, 0),
+            Color: GOLD,
+            Material: .Neon,
+            Anchored: true,
+            Parent: hall,
+        ) {
             PointLight(Color: GOLD, Brightness: 2, Range: 40)
         }
     }
+
     let gavel = Part(
         Name: "Gavel",
         Shape: .Cylinder,
@@ -50,13 +167,37 @@ pub fn build_hall() -> (Folder, Part) {
         CanCollide: false,
         Parent: hall,
     )
+
     (hall, gavel)
 }
 
 fn chair(at: Vector3, hall: Folder) {
     Model(Name: "Chair", Parent: hall) {
-        Part(Name: "Seat", Size: Vector3(3, 0.6, 3), CFrame: CFrame(at + Vector3(0, 1.6, 0)), Color: VELVET, Material: .Fabric, Anchored: true)
-        Part(Name: "Back", Size: Vector3(3, 3, 0.5), CFrame: CFrame(at + Vector3(0, 3.2, 1.3)), Color: VELVET, Material: .Fabric, Anchored: true)
-        Part(Name: "Legs", Size: Vector3(2.6, 1.3, 2.6), CFrame: CFrame(at + Vector3(0, 0.65, 0)), Color: OAK, Material: .Wood, Anchored: true)
+        Part(
+            Name: "Seat",
+            Size: Vector3(3, 0.6, 3),
+            CFrame: CFrame(at + Vector3(0, 1.6, 0)),
+            Color: VELVET,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Back",
+            Size: Vector3(3, 3, 0.5),
+            CFrame: CFrame(at + Vector3(0, 3.2, 1.3)),
+            Color: VELVET,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Legs",
+            Size: Vector3(2.6, 1.3, 2.6),
+            CFrame: CFrame(at + Vector3(0, 0.65, 0)),
+            Color: OAK,
+            Material: .Wood,
+            Anchored: true,
+        )
     }
 }

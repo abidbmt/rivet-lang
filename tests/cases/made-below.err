@@ -1,0 +1,24 @@
+made-below.rivet:2:5: error: `coins` is made further down, and a function reads only the top-level names made above it
+  2 |     coins + bonus
+    |     ^^^^^
+   help: move `let coins` above `fn total`
+made-below.rivet:2:13: error: `bonus` is made further down, and a function reads only the top-level names made above it
+  2 |     coins + bonus
+    |             ^^^^^
+   help: move `let bonus` above `fn total`
+made-below.rivet:6:5: error: `feed` lives on the client, and this runs on the server
+  6 |     feed.Text = "Healed"
+    |     ^^^^
+   help: the server changes what a client has through a `client remote fn`, which runs there
+made-below.rivet:10:5: error: `feed` lives on the client, and this runs on the server
+  10 |     feed.Text = "Hi"
+     |     ^^^^
+    help: the server changes what a client has through a `client remote fn`, which runs there
+made-below.rivet:18:11: error: `scores` lives on the server, and this runs on the client
+  18 |     print(scores.len())
+     |           ^^^^^^
+    help: give the client its own with `client let`, or send it in a client remote
+made-below.rivet:21:7: error: `later` is made further down, and the top level runs in order
+  21 | print(later)
+     |       ^^^^^
+    help: move `let later` above this line

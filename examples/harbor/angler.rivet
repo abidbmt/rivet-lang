@@ -17,6 +17,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(5) {
         if notes == this_note {
             note = ""
@@ -27,15 +28,19 @@ pub client remote fn tell(text: string) {
 @limit(per_second: 2)
 pub server remote fn buy_rod(player: Player) {
     let angler = Angler.of(player) ?? return
+
     if angler.rod >= MAX_ROD {
         tell(player, "Your rod is the best on the coast")
         return
     }
+
     let price = rod_price(angler.rod + 1)
+
     if angler.coins < price {
         tell(player, "The next rod costs {price} coins")
         return
     }
+
     angler.coins -= price
     angler.rod += 1
     tell(player, "A new rod: fish bite sooner, hold longer, and rarer ones find you")

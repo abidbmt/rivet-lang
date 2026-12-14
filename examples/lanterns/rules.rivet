@@ -36,18 +36,23 @@ pub enum LightError {
 -- A wish as it will fly, once the meadow's rules allow it.
 pub fn check_wish(text: string, sparks: int, since_last: number) -> Result[string, WishError] {
     let wish = string.match(text, "^%s*(.-)%s*$")
+
     if wish == "" {
         return Err(.Empty)
     }
+
     if string.len(wish) > WISH_LIMIT {
         return Err(.TooLong)
     }
+
     if sparks < LANTERN_COST {
         return Err(.TooPoor)
     }
+
     if since_last < WAIT {
         return Err(.TooSoon)
     }
+
     Ok(wish)
 }
 
@@ -92,9 +97,11 @@ pub fn buy_hue(hue: Hue, owned: bool, sparks: int, released: int) -> Result[int,
     if owned {
         return Ok(0)
     }
+
     if released < hue_needs(hue) {
         return Err(.Locked)
     }
+
     let price = hue_price(hue)
     if sparks < price { Err(.TooPoor) } else { Ok(price) }
 }
@@ -110,6 +117,7 @@ pub fn may_light(owner: int, by: int, already: bool) -> Result[(), LightError] {
     if owner == by {
         return Err(.Own)
     }
+
     if already { Err(.Already) } else { Ok() }
 }
 
@@ -137,6 +145,7 @@ pub fn glow_title(lit: int) -> string {
 pub fn drift(from: Vector3, age: number, seed: int) -> Vector3 {
     let reach = math.min(age * 0.6, SWAY)
     let turn = age * 0.5 + seed
+
     Vector3(
         from.X + math.cos(turn) * reach,
         from.Y + 4 + age * RISE,
@@ -196,6 +205,7 @@ test("titles grow with light") {
 test("a lantern climbs, and sways no wider than its path allows") {
     let from = Vector3(10, 5, 0)
     var last = from.Y
+
     for t in 1..60 {
         let at = drift(from, t, 3)
         expect(at.Y > last)

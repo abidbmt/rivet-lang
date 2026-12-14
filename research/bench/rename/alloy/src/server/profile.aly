@@ -1,0 +1,23 @@
+import { Serialize, Deserialize } from '@alloy/std/serde'
+
+local DataStoreService = game:GetService('DataStoreService')
+local store = DataStoreService:GetDataStore('profiles')
+
+@derive(Serialize, Deserialize)
+export struct Profile
+  coins: number = 0
+  level: number = 1
+end
+
+export function load(userId: number) -> Profile
+  local saved = store:GetAsync(tostring(userId))
+  return Profile.from_table(saved or {})
+end
+
+export function save(userId: number, profile: Profile)
+  store:SetAsync(tostring(userId), profile:to_table())
+end
+
+export function reward(profile: Profile, amount: number)
+  profile.coins += amount
+end

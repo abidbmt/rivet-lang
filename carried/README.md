@@ -15,7 +15,7 @@ Copied once on 13 December 2026 from `abidbmt/rivet` at commit `bced0d00`, as pl
 - `tools/build-luau.sh` and `tools/luau-version` moved to the top-level `tools/` on 13 December 2026, when the new compiler's tests started using them.
 - Game 2's bar is the top-level [bench/wave-step/](../bench/wave-step/README.md), written on 14 December 2026 for the new game's step; `bench/wave-step/` here stays as the old record.
 - `platform/` moved to the top-level [platform/](../platform/README.md) on 13 December 2026, with the watch's steps rewritten for the new repository as `platform/watch.md`, and `tools/platform-age.py` with it.
-- decimal, jecs, rbx-cryptography (as `sha256`) and Chickynoid moved to the top-level [ports/](../ports/README.md) on 14 December 2026, written in this Rivet, with their originals and expected output; their old harnesses, benches and old Rivet were dropped.
+- decimal, jecs, rbx-cryptography (as `sha256`) and Chickynoid moved to the top-level [ports/](../ports/README.md) on 14 December 2026, written in this Rivet, with their originals and expected output; their old harnesses, benches and old Rivet were dropped. simple-game followed the same day.
 
 ## Left out on purpose
 

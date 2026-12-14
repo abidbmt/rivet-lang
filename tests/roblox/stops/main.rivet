@@ -1,0 +1,24 @@
+SpawnLocation(
+    Size: Vector3(6, 1, 6),
+    Position: Vector3(0, 0.5, 0),
+    Anchored: true,
+    Parent: workspace,
+)
+
+server remote fn share(player: Player, players: int) {
+    print(10 // players)
+}
+
+client {
+    after(3) {
+        share(0)
+    }
+
+    after(5) {
+        share(1)
+    }
+
+    after(7) {
+        share(0)
+    }
+}

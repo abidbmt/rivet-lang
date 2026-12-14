@@ -39,9 +39,11 @@ pub fn goal_says(goal: Goal) -> string {
 -- An orb's damage: full for the first stretch, then less, down to half at its reach.
 pub fn orb_damage(level: int, flown: number) -> int {
     let full = 10 + level * 3
+
     if flown <= FULL_REACH {
         return full
     }
+
     let past = math.min(1, (flown - FULL_REACH) / (ORB_REACH - FULL_REACH))
     math.floor(full * (1 - past / 2) + 0.5)
 }
@@ -53,9 +55,11 @@ pub fn fire_wait(level: int) -> number {
 
 pub fn price(level: int) -> int {
     var p = 30
+
     for _ in 3..level {
         p = p * 3 // 2
     }
+
     p
 }
 

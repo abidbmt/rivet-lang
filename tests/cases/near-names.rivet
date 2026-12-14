@@ -1,0 +1,19 @@
+enum Helper {
+    Gear
+    Engine
+}
+
+struct Fighter {
+    coins: int = 0
+}
+
+fn gives(helper: Helper) -> int {
+    match helpr {
+        Gear => 1
+        Engine => 5
+    }
+}
+
+fn pay(player: Player) {
+    fighter.coins += 1
+}

@@ -33,6 +33,7 @@ pub fn flash(at: Vector3, color: Color3, size: number) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.2) {
         part.Destroy()
     }

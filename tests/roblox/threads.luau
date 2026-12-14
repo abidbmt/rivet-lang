@@ -4,8 +4,11 @@
 -- runs however it ends, a stop or `until` included. tests/roblox/run.py
 -- builds tests/cases/threads.rivet and runs it.
 local real = game
-local seen = {}
+local seen, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
+	if kind == Enum.MessageType.MessageError then
+		table.insert(errors, message)
+	end
 	if
 		kind == Enum.MessageType.MessageError
 		or kind == Enum.MessageType.MessageWarning
@@ -62,9 +65,14 @@ end
 
 local ava = A.player(9921, "Ava")
 local ok, message = pcall(A.fire_raw, "wave", ava, packed(0))
-print(message)
-check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:48: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
-check("and the calls the server heard before it", string.find(message, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
+task.wait()
+-- The error is the stop's first line, which the Error Report counts by; all
+-- of it is the warning just before.
+local whole = seen[found("threads.rivet:54: an int // by 0\n") or 0] or ""
+print(whole)
+check("a stop in a remote is its first line alone", not ok and message == "threads.rivet:54: an int // by 0")
+check("and all of it, before, names its line and the remote", string.find(whole, "^threads%.rivet:54: an int // by 0\n") ~= nil and string.find(whole, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
+check("and the calls the server heard before it", string.find(whole, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
 task.wait(3)
@@ -91,7 +99,16 @@ check("a quick one is not, and a slow one is reported once", (function()
 	end
 	return n == 1
 end)())
-check("a stop in an `after` timer names its line and where it started", found("threads.rivet:37: the timer stopped", "in the `after` at threads.rivet:36") ~= nil)
+check("a stop in an `after` timer names its line and where it started", found("threads.rivet:42: the timer stopped", "in the `after` at threads.rivet:41") ~= nil)
+check("and its error, which the Error Report counts by, is its first line alone", (function()
+	-- Roblox writes the error's stack after it in the Output, not in it.
+	for _, e in errors do
+		if (string.match(e, "^(.-)\n    Stack Begin") or e) == "threads.rivet:42: the timer stopped" then
+			return true
+		end
+	end
+	return false
+end)())
 local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
 if remotes then
 	remotes:Destroy()

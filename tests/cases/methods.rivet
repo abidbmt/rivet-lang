@@ -14,6 +14,7 @@ struct Coin {
         if self.worth(1) < least {
             return false
         }
+
         self.take()
         true
     }
@@ -39,11 +40,13 @@ print(coin.worth(2))
 
 let coins = [Coin(value: 1), Coin(value: 4), Coin.gold()]
 var kept = 0
+
 for c in coins {
     if c.take_if(3) {
         kept += c.value
     }
 }
+
 print(kept)
 print("{coins[1].taken} {coins[2].taken} {coins[3].taken}")
 

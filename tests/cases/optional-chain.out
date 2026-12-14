@@ -3,7 +3,7 @@
 7
 2
 2
-optional-chain.rivet:14: `x` is nil
+optional-chain.rivet:16: `x` is nil
 stacktrace:
 [C] function error
-optional-chain.rivet:14
+optional-chain.rivet:16

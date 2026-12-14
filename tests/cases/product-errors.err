@@ -2,10 +2,10 @@ product-errors.rivet:6:18: error: a product's values are the player who paid, an
   6 | server remote fn no_save(player: Player) {
     |                  ^^^^^^^
    help: `server remote fn no_save(player: Player, wallet: Wallet)`
-product-errors.rivet:11:18: error: the product `waits` waits, and a product can't
-  11 | server remote fn waits(player: Player, wallet: Wallet) {
-     |                  ^^^^^
-    help: its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`
+product-errors.rivet:12:5: error: `waits` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
+  12 |     await task.wait(1)
+     |     ^^^^^^^^^^^^^^^^^^
+    help: wait in a `spawn { }`, which runs on after the save
 product-errors.rivet:17:1: error: a product takes no `@limit`
   17 | @limit(per_second: 2)
      | ^^^^^^^^^^^^^^^^^^^^^

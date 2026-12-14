@@ -31,45 +31,57 @@ fn axis_of(v: Vector3, axis: int) -> number {
 
 pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
     let data = Hit(start_pos: start_pos, end_pos: end_pos)
+
     if (start_pos - end_pos).Magnitude > 1000 {
         return data
     }
+
     let d = end_pos - start_pos
     let len = d.Magnitude
+
     for i in 1..boxes.len() {
         let b = boxes[i]
         data.checks += 1
+
         if inside(start_pos, b) {
             data.start_solid = true
+
             if inside(end_pos, b) {
                 data.all_solid = true
                 data.fraction = 0
                 data.end_pos = start_pos
                 return data
             }
+
             continue
         }
+
         var enter = -math.huge
         var exit = math.huge
         var face = 0
         var normal = Vector3(0, 0, 0)
         var miss = false
+
         for axis in 1..3 {
             let s = axis_of(start_pos, axis)
             let v = axis_of(d, axis)
             let lo = axis_of(b.lo, axis)
             let hi = axis_of(b.hi, axis)
+
             if v == 0 {
                 if s <= lo or s >= hi {
                     miss = true
                     break
                 }
+
                 continue
             }
+
             var t0 = (lo - s) / v
             var t1 = (hi - s) / v
             var f = axis * 2 - 1
             var n = -1
+
             if t0 > t1 {
                 let swap = t0
                 t0 = t1
@@ -77,18 +89,22 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
                 f = axis * 2
                 n = 1
             }
+
             if t0 > enter {
                 enter = t0
                 face = f
                 normal = Vector3(if axis == 1 { n } else { 0 }, if axis == 2 { n } else { 0 }, if axis == 3 { n } else { 0 })
             }
+
             if t1 < exit {
                 exit = t1
             }
         }
+
         if not miss and enter < exit and enter >= 0 and enter < 1 {
             let back = if len > 0 { EPSILON / len } else { 0 }
             let fraction = math.max(0, enter - back)
+
             if fraction < data.fraction {
                 data.fraction = fraction
                 data.normal = normal
@@ -97,6 +113,7 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
             }
         }
     }
+
     data
 }
 

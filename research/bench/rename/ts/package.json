@@ -1,0 +1,9 @@
+{
+	"name": "rivet-research-rename",
+	"private": true,
+	"dependencies": {
+		"@rbxts/compiler-types": "3.0.0-types.0",
+		"@rbxts/types": "1.0.965",
+		"typescript": "5.5.3"
+	}
+}

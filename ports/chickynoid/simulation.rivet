@@ -7,12 +7,15 @@ let THETA = math.pi * 2
 
 fn angle_abs(angle: number) -> number {
     var a = angle
+
     while a < 0 {
         a += THETA
     }
+
     while a > THETA {
         a -= THETA
     }
+
     a
 }
 
@@ -41,9 +44,11 @@ fn friction(val: number, fric: number, delta_time: number) -> number {
 
 fn velocity_friction(vel: Vector3, fric: number, delta_time: number) -> Vector3 {
     let speed = friction(vel.Magnitude, fric, delta_time)
+
     if speed < 0.001 {
         return Vector3(0, 0, 0)
     }
+
     vel.Unit * speed
 }
 
@@ -53,54 +58,69 @@ fn flat_vec(vec: Vector3) -> Vector3 {
 
 fn ground_accelerate(wish_dir: Vector3, wish_speed: number, accel: number, start: Vector3, dt: number) -> Vector3 {
     var velocity = start
+
     if velocity.Magnitude > wish_speed {
         velocity = velocity.Unit * wish_speed
     }
+
     let push_dir = wish_dir * wish_speed - velocity
     let push_len = push_dir.Magnitude
     var can_push = accel * dt * wish_speed
+
     if can_push > push_len {
         can_push = push_len
     }
+
     if can_push < 0.00001 {
         return velocity
     }
+
     velocity + push_dir.Unit * can_push
 }
 
 fn accelerate(wish_dir: Vector3, wish_speed: number, accel: number, start: Vector3, dt: number) -> Vector3 {
     let speed = start.Magnitude
     let add_speed = wish_speed - start.Dot(wish_dir)
+
     if add_speed <= 0 {
         return start
     }
+
     var accel_speed = accel * dt * wish_speed
+
     if accel_speed > add_speed {
         accel_speed = add_speed
     }
+
     let velocity = start + wish_dir * accel_speed
+
     -- Already over the top speed: no faster, or strafing would add speed.
     if speed > wish_speed and velocity.Magnitude > speed {
         return velocity.Unit * speed
     }
+
     velocity
 }
 
 fn cap_velocity(velocity: Vector3, max_speed: number) -> Vector3 {
     let mag = math.min(velocity.Magnitude, max_speed)
+
     if mag > 0.01 {
         return velocity.Unit * mag
     }
+
     Vector3(0, 0, 0)
 }
 
 fn clip_velocity(input: Vector3, normal: Vector3, overbounce: number) -> Vector3 {
     var backoff = input.Dot(normal)
+
     if backoff < 0 {
         backoff *= overbounce
     } else {
         backoff /= overbounce
     }
+
     Vector3(input.X - normal.X * backoff, input.Y - normal.Y * backoff, input.Z - normal.Z * backoff)
 }
 
@@ -122,6 +142,7 @@ pub struct State {
     step_up: number = 0
     in_air: number = 0
     jump_thrust: number = 0
+
     -- Set by the server from outside the step.
     pushing: number = 0
     move_state: int = 0
@@ -149,10 +170,12 @@ pub struct Constants {
     air_speed: number = 16
     accel: number = 40
     air_accel: number = 10
+
     -- Just enough to climb a block 7 studs high.
     jump_punch: number = 60
     turn_speed_frac: number = 8
     run_friction: number = 0.01
+
     -- Lower brakes harder; never 0.
     brake_friction: number = 0.02
     max_ground_slope: number = 0.05
@@ -203,6 +226,7 @@ pub struct Simulation {
     state: State = State()
     constants: Constants = Constants()
     character_data: CharacterData = CharacterData()
+
     -- Where the character stood at the start of the step.
     last_ground: Hit? = nil
 
@@ -214,6 +238,7 @@ pub struct Simulation {
         } else {
             warn("No such updateState: {self.state.move_state}")
         }
+
         self.state.step_up = friction(self.state.step_up, 0.05, cmd.delta_time)
         self.do_pushing_timer(cmd)
         self.character_data.pos = self.state.pos
@@ -228,17 +253,21 @@ pub struct Simulation {
             CappedBhop => cap_velocity(Vector3(vel.X, 0, vel.Z), self.constants.max_speed)
             CappedBhopForward => {
                 let flat = Vector3(ground.normal.X, 0, ground.normal.Z).Unit
+
                 -- Hop on only where the slope faces the way the character does.
                 if player_angle_to_vec(self.state.angle).Dot(flat) < 0 {
                     return cap_velocity(Vector3(vel.X, 0, vel.Z), self.constants.max_speed)
                 }
+
                 Vector3(0, 0, 0)
             }
             FullBhopForward => {
                 let flat = Vector3(ground.normal.X, 0, ground.normal.Z).Unit
+
                 if player_angle_to_vec(self.state.angle).Dot(flat) < 0 {
                     return vel
                 }
+
                 Vector3(0, 0, 0)
             }
             Stop => Vector3(0, 0, 0)
@@ -253,34 +282,42 @@ pub struct Simulation {
         let (moved, new_vel, _) = self.project_velocity(head_hit.end_pos, flat_vec(vel), delta_time)
         let new_pos = sweep(moved, moved - step_vec).end_pos
         let ground = self.do_ground_check(new_pos) ?? return nil
+
         if ground.normal.Y < self.constants.max_ground_slope or ground.start_solid {
             return nil
         }
+
         (self.state.pos.Y - new_pos.Y, new_pos, new_vel)
     }
 
     -- Stays on the ground down every stair, instead of falling.
     fn do_step_down(self, pos: Vector3) -> (Vector3, number)? {
         let hit = sweep(pos, pos - Vector3(0, self.constants.step_size, 0))
+
         if not hit.start_solid and hit.fraction < 1 and hit.normal.Y >= self.constants.max_ground_slope {
             let delta = pos.Y - hit.end_pos.Y
+
             if delta > 0.001 {
                 return (hit.end_pos, delta)
             }
         }
+
         nil
     }
 
     fn do_ground_check(self, pos: Vector3) -> Hit? {
         let results = sweep(pos + Vector3(0, 0.1, 0), pos + Vector3(0, -0.1, 0))
+
         if results.all_solid or results.start_solid {
             -- Stuck: in the air, as far as the step knows.
             results.fraction = 1
             return results
         }
+
         if results.fraction < 1 {
             return results
         }
+
         nil
     }
 
@@ -290,30 +327,39 @@ pub struct Simulation {
         var hit_something = false
         let planes: Set[int] = Set([])
         var time_left = delta_time
+
         for _ in 0..3 {
             if move_vel.Magnitude < 0.001 {
                 break
             }
+
             if move_vel.Dot(start_vel) < 0 {
                 -- Pushed back the way it came: stop.
                 move_vel = Vector3(0, 0, 0)
                 break
             }
+
             let result = sweep(move_pos, move_pos + move_vel * time_left)
+
             if result.fraction > 0 {
                 move_pos = result.end_pos
             }
+
             if result.fraction == 1 {
                 break
             }
+
             if result.fraction < 1 {
                 hit_something = true
             }
+
             if result.all_solid {
                 move_vel = Vector3(0, 0, 0)
                 break
             }
+
             time_left -= time_left * result.fraction
+
             if not planes.has(result.plane_num) {
                 planes.add(result.plane_num)
                 move_vel = clip_velocity(move_vel, result.normal, 1.0)
@@ -324,6 +370,7 @@ pub struct Simulation {
                 break
             }
         }
+
         (move_pos, move_vel, hit_something)
     }
 
@@ -331,19 +378,25 @@ pub struct Simulation {
         var move_pos = start_pos
         var move_dir = Vector3(0, -1, 0)
         let result = sweep(move_pos, move_pos + move_dir)
+
         if result.fraction > 0 {
             move_pos = result.end_pos
         }
+
         if result.fraction == 1 {
             return false
         }
+
         if result.all_solid {
             return true
         }
+
         move_dir = clip_velocity(move_dir, result.normal, 1.0)
+
         if move_dir.Magnitude < 0.001 {
             return true
         }
+
         sweep(move_pos, move_pos + move_dir).fraction == 0
     }
 
@@ -360,8 +413,10 @@ pub struct Simulation {
         if RunService.IsClient() {
             return
         }
+
         if self.state.pushing > 0 {
             self.state.pushing -= cmd.delta_time
+
             if self.state.pushing < 0 {
                 self.state.pushing = 0
             }
@@ -383,10 +438,12 @@ pub struct Simulation {
                 }
             }
         }
+
         let started_on_ground = on_ground != nil
         self.last_ground = on_ground
 
         var wish_dir: Vector3? = nil
+
         if cmd.x != 0 or cmd.z != 0 {
             wish_dir = Vector3(cmd.x, 0, cmd.z).Unit
             state.push_dir = Vector2(cmd.x, cmd.z)
@@ -395,9 +452,11 @@ pub struct Simulation {
         }
 
         var flat_vel = flat_vec(state.vel)
+
         if let wish = wish_dir {
             if on_ground != nil {
                 flat_vel = ground_accelerate(wish, constants.max_speed, constants.accel, flat_vel, cmd.delta_time)
+
                 if state.pushing > 0 {
                     self.character_data.play_animation("Push", false)
                 } else {
@@ -410,16 +469,20 @@ pub struct Simulation {
             flat_vel = velocity_friction(flat_vel, constants.brake_friction, cmd.delta_time)
             self.character_data.play_animation("Idle", false)
         }
+
         state.vel = Vector3(flat_vel.X, state.vel.Y, flat_vel.Z)
 
         if state.jump > 0 {
             state.jump -= cmd.delta_time
+
             if state.jump < 0 {
                 state.jump = 0
             }
         }
+
         if on_ground != nil and cmd.y > 0 and state.jump <= 0 {
             state.vel = Vector3(state.vel.X, constants.jump_punch, state.vel.Z)
+
             -- A jump waits a little before the next, as up a staircase.
             state.jump = 0.2
             state.jump_thrust = constants.jump_thrust_power
@@ -428,18 +491,22 @@ pub struct Simulation {
 
         if on_ground == nil {
             state.in_air = math.min(state.in_air + cmd.delta_time, 10)
+
             if cmd.y > 0 {
                 if state.jump_thrust > 0 {
                     state.vel += Vector3(0, state.jump_thrust * cmd.delta_time, 0)
                     state.jump_thrust = friction(state.jump_thrust, constants.jump_thrust_decay, cmd.delta_time)
                 }
+
                 if state.jump_thrust < 0.001 {
                     state.jump_thrust = 0
                 }
             } else {
                 state.jump_thrust = 0
             }
+
             state.vel += Vector3(0, constants.gravity * cmd.delta_time, 0)
+
             if state.vel.Y <= 0.01 and state.in_air > 0.5 {
                 self.character_data.play_animation("Fall", false)
             }
@@ -450,12 +517,15 @@ pub struct Simulation {
         -- The move once along the ground, and once a step higher.
         let (walk_pos, moved_vel, hit_something) = self.project_velocity(state.pos, state.vel, cmd.delta_time)
         var walk_vel = moved_vel
+
         if on_ground == nil and hit_something {
             if let ground = self.do_ground_check(walk_pos) {
                 walk_vel = self.crash_land(walk_vel, ground)
             }
         }
+
         var stepped = false
+
         if on_ground != nil and hit_something and state.jump == 0 {
             if let (step_up, pos, vel) = self.do_step_up(state.pos, state.vel, cmd.delta_time) {
                 state.step_up += step_up
@@ -464,6 +534,7 @@ pub struct Simulation {
                 stepped = true
             }
         }
+
         if not stepped {
             state.pos = walk_pos
             state.vel = walk_vel

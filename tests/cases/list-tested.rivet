@@ -1,6 +1,7 @@
 let xs: [number] = []
 let ys: [number] = []
 let names: [string] = []
+
 for i in 1..5 {
     xs.push(i * 10)
     ys.push(i * 100)
@@ -20,6 +21,7 @@ print(names[2])
 
 -- A list that gets shorter is tested each time: the second read stops.
 let short: [int] = [1, 2, 3]
+
 fn twice(i: int) -> int {
     let a = short[i]
     short.retain(|v| v < 2)

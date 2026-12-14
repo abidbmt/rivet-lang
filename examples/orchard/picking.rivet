@@ -12,18 +12,23 @@ pub fn near(player: Player, part: BasePart) -> bool {
 @limit(per_second: 4)
 pub server remote fn pick(player: Player, tree: Tree) {
     let grower = Grower.of(player) ?? return
+
     if not tree.ripe {
         return
     }
+
     if not near(player, tree) {
         tell(player, "Walk up to the tree to pick it")
         return
     }
+
     let count = room_for(grower.basket, crop(tree.fruit))
+
     if count == 0 {
         tell(player, "Your basket is full: sell at the stall")
         return
     }
+
     grower.basket[tree.fruit] = held(grower.basket, tree.fruit) + count
     grower.picked += count
     tell(player, "+{fruit_name(tree.fruit, count)}")
@@ -34,14 +39,17 @@ pub server remote fn pick(player: Player, tree: Tree) {
 @limit(per_second: 2)
 pub server remote fn sell(player: Player, stall: Stall) {
     let grower = Grower.of(player) ?? return
+
     if not near(player, stall) {
         tell(player, "Walk up to the stall to sell")
         return
     }
+
     if basket_count(grower.basket) == 0 {
         tell(player, "Your basket is empty: click a ripe tree to pick it")
         return
     }
+
     let pies = pies_in(grower.basket)
     let coins = sale(grower.basket)
     grower.coins += coins
@@ -58,6 +66,7 @@ fn ripe_tree(fruit: Fruit) -> Tree? {
             return tree
         }
     }
+
     nil
 }
 
@@ -65,6 +74,7 @@ fn the_stall() -> Stall? {
     for stall in Stall {
         return stall
     }
+
     nil
 }
 

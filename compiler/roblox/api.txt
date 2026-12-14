@@ -26,7 +26,7 @@ class ActivityHistoryEventService Instance service
 class Actor Model creatable
   fn BindToMessage(topic: string, function: any) -> RBXScriptConnection
   fn BindToMessageParallel(topic: string, function: any) -> RBXScriptConnection
-  fn SendMessage(topic: string, message: any) -> ()
+  fn SendMessage(topic: string, ...: any) -> ()
 class AdGui SurfaceGuiBase creatable
   prop AdShape: Enum.AdShape
   prop EnableVideoAds: bool
@@ -918,11 +918,11 @@ class BillboardGui LayerCollector creatable
 class BinaryStringValue ValueBase creatable
   event Changed(value: any)
 class BindableEvent Instance creatable
-  event Event(arguments: any)
-  fn Fire(arguments: any) -> ()
+  event Event(...: any)
+  fn Fire(...: any) -> ()
 class BindableFunction Instance creatable
-  callback OnInvoke(arguments: any) -> any
-  fn Invoke(arguments: any) -> any yields
+  callback OnInvoke(...: any) -> any
+  fn Invoke(...: any) -> any yields
 class BlockMesh BevelMesh creatable
 class BloomEffect PostEffect creatable
   prop Intensity: number
@@ -1121,7 +1121,7 @@ class Chat Instance service
   fn Chat(partOrCharacter: Instance, message: string, color: Enum.ChatColor = default) -> ()
   fn FilterStringAsync(stringToFilter: string, playerFrom: Player, playerTo: Player) -> string yields
   fn FilterStringForBroadcast(stringToFilter: string, playerFrom: Player) -> string yields
-  fn InvokeChatCallback(callbackType: Enum.ChatCallbackType, callbackArguments: any) -> any
+  fn InvokeChatCallback(callbackType: Enum.ChatCallbackType, ...: any) -> any
   fn RegisterChatCallback(callbackType: Enum.ChatCallbackType, callbackFunction: any) -> ()
   fn SetBubbleChatSettings(settings: any) -> ()
   prop BubbleChatEnabled: bool
@@ -1297,9 +1297,9 @@ class ContentProvider Instance service
 class ContextActionService Instance service
   event LocalToolEquipped(toolEquipped: Instance)
   event LocalToolUnequipped(toolUnequipped: Instance)
-  fn BindAction(actionName: string, functionToBind: any, createTouchButton: bool, inputTypes: any) -> ()
-  fn BindActionAtPriority(actionName: string, functionToBind: any, createTouchButton: bool, priorityLevel: int, inputTypes: any) -> ()
-  fn BindActivate(userInputTypeForActivation: Enum.UserInputType, keyCodesForActivation: any) -> ()
+  fn BindAction(actionName: string, functionToBind: any, createTouchButton: bool, ...: any) -> ()
+  fn BindActionAtPriority(actionName: string, functionToBind: any, createTouchButton: bool, priorityLevel: int, ...: any) -> ()
+  fn BindActivate(userInputTypeForActivation: Enum.UserInputType, ...: any) -> ()
   fn GetAllBoundActionInfo() -> any
   fn GetBoundActionInfo(actionName: string) -> any
   fn GetButton(actionName: string) -> Instance? yields
@@ -1710,7 +1710,7 @@ class EditableImage Object
 class EditableMesh Object
   fn AddBone(boneProperties: any) -> int
   fn AddColor(color: Color3, alpha: number) -> int
-  fn AddFace(vertexIds: any) -> int
+  fn AddFace(...: any) -> int
   fn AddNormal(normal: any) -> int
   fn AddTriangle(vertexId0: int, vertexId1: int, vertexId2: int) -> int
   fn AddUV(uv: Vector2) -> int
@@ -1826,9 +1826,9 @@ class EulerRotationCurve Instance creatable
 class EventIngestService Instance service
 class ExampleV2Service Instance service
 class ExecutedRemoteCommand Object
-  event ReceivedUpdate(args: any)
-  fn RunMoreCode(code: string, args: any) -> ()
-  fn SendUpdate(args: any) -> ()
+  event ReceivedUpdate(...: any)
+  fn RunMoreCode(code: string, ...: any) -> ()
+  fn SendUpdate(...: any) -> ()
   fn Stop() -> ()
 class ExperienceAuthService Instance service
 class ExperienceInviteOptions Instance creatable
@@ -2278,7 +2278,7 @@ class HapticService Instance service
   fn GetMotor(inputType: Enum.UserInputType, vibrationMotor: Enum.VibrationMotor) -> any
   fn IsMotorSupported(inputType: Enum.UserInputType, vibrationMotor: Enum.VibrationMotor) -> bool
   fn IsVibrationSupported(inputType: Enum.UserInputType) -> bool
-  fn SetMotor(inputType: Enum.UserInputType, vibrationMotor: Enum.VibrationMotor, vibrationValues: any) -> ()
+  fn SetMotor(inputType: Enum.UserInputType, vibrationMotor: Enum.VibrationMotor, ...: any) -> ()
 class HarmonyService Instance service
 class Hat Accoutrement creatable deprecated
 class HeapProfilerService Instance service
@@ -2737,7 +2737,7 @@ class Instance Object
   fn FindFirstDescendant(name: string) -> Instance?
   fn GetActor() -> Actor?
   fn GetAttribute(attribute: string) -> any
-  fn GetAttributeChangedSignal(attribute: string) -> RBXScriptSignal
+  fn GetAttributeChangedSignal(attribute: string) -> event()
   fn GetAttributes() -> any
   fn GetChildren() -> [Instance]
   fn GetDescendants() -> [Instance]
@@ -3230,7 +3230,7 @@ class OpenCloudApiV1 Instance deprecated
 class OpenCloudService Instance service deprecated
 class OperationGraph Instance creatable
 class OrderedDataStore GlobalDataStore
-  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: any, maxValue: any) -> DataStorePages? yields
+  fn GetSortedAsync(ascending: bool, pagesize: int, minValue: int = default, maxValue: int = default) -> DataStorePages? yields
 class OutfitPages Pages
 class OutputLink Object
 class PVAdornment GuiBase3d
@@ -3966,20 +3966,20 @@ class RemoteCommandService Instance service
   fn GetExecutingPlayer() -> Player?
   fn GetReceivedUpdateSignal() -> RBXScriptSignal
   fn GetStoppingSignal() -> RBXScriptSignal
-  fn SendUpdate(args: any) -> ()
+  fn SendUpdate(...: any) -> ()
 class RemoteCursorService Instance service
 class RemoteDebuggerServer Instance service
 class RemoteEvent BaseRemoteEvent creatable
-  event OnClientEvent(arguments: any)
-  event OnServerEvent(player: Player, arguments: any)
-  fn FireAllClients(arguments: any) -> ()
-  fn FireClient(player: Player, arguments: any) -> ()
-  fn FireServer(arguments: any) -> ()
+  event OnClientEvent(...: any)
+  event OnServerEvent(player: Player, ...: any)
+  fn FireAllClients(...: any) -> ()
+  fn FireClient(player: Player, ...: any) -> ()
+  fn FireServer(...: any) -> ()
 class RemoteFunction Instance creatable
-  callback OnClientInvoke(arguments: any) -> any
-  callback OnServerInvoke(player: Player, arguments: any) -> any
-  fn InvokeClient(player: Player, arguments: any) -> any yields
-  fn InvokeServer(arguments: any) -> any yields
+  callback OnClientInvoke(...: any) -> any
+  callback OnServerInvoke(player: Player, ...: any) -> any
+  fn InvokeClient(player: Player, ...: any) -> any yields
+  fn InvokeServer(...: any) -> any yields
 class RenderSettings Instance service
 class RenderingTest Instance creatable
   event TestFramesCountdownAboutToStart()
@@ -4404,7 +4404,7 @@ class SoundService Instance service
   fn GetMixerTime() -> number
   fn PlayLocalSound(sound: Instance) -> ()
   fn SetInputDevice(nameOrInstance: any, guidOrPin: string) -> ()
-  fn SetListener(listenerType: Enum.ListenerType, listener: any) -> ()
+  fn SetListener(listenerType: Enum.ListenerType, ...: any) -> ()
   prop AcousticSimulationEnabled: bool
   prop AmbientReverb: Enum.ReverbType
   prop CharacterSoundsUseNewApi: Enum.RolloutState readonly
@@ -5299,11 +5299,11 @@ class UniversalConstraint Constraint creatable
   prop Radius: number
   prop Restitution: number
 class UnreliableRemoteEvent BaseRemoteEvent creatable
-  event OnClientEvent(arguments: any)
-  event OnServerEvent(player: Player, arguments: any)
-  fn FireAllClients(arguments: any) -> ()
-  fn FireClient(player: Player, arguments: any) -> ()
-  fn FireServer(arguments: any) -> ()
+  event OnClientEvent(...: any)
+  event OnServerEvent(player: Player, ...: any)
+  fn FireAllClients(...: any) -> ()
+  fn FireClient(player: Player, ...: any) -> ()
+  fn FireServer(...: any) -> ()
 class UnvalidatedAssetService Instance service
 class UserGameSettings Instance service
   event FullscreenChanged(isFullscreen: bool)

@@ -11,6 +11,7 @@ type-errors.rivet:12:9: error: `Kind` has no field `sise`
 type-errors.rivet:13:14: error: expected int, and this is number
   13 | print(double(2.5))
      |              ^^^
+    help: an int has no fraction: `2` or `3`
 type-errors.rivet:15:1: error: `n` is a `let`, which never changes
   15 | n = 6
      | ^
@@ -30,9 +31,10 @@ type-errors.rivet:19:1: error: `break` needs a loop around it
 type-errors.rivet:21:18: error: expected int, and this is number
   21 | let whole: int = half
      |                  ^^^^
+    help: a number may have a fraction: make it whole with `math.round(half)`, `math.floor` or `math.ceil`
 type-errors.rivet:22:14: error: expected int, and this is string
   22 | print(double("two"))
      |              ^^^^^
-type-errors.rivet:24:5: error: `give` gives back int, but its last line gives no value
-  24 |     print("no value")
+type-errors.rivet:25:5: error: `give` gives back int, but its last line gives no value
+  25 |     print("no value")
      |     ^^^^^^^^^^^^^^^^^

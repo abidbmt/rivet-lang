@@ -1,30 +1,30 @@
-generic-errors.rivet:5:5: error: `+` does not work on T and int
-  5 |     x + 1
+generic-errors.rivet:6:5: error: `+` does not work on T and int
+  6 |     x + 1
     |     ^^^^^
-generic-errors.rivet:7:13: error: `T` is already a type parameter here
-  7 | fn twice[T, T](x: T) -> T {
+generic-errors.rivet:9:13: error: `T` is already a type parameter here
+  9 | fn twice[T, T](x: T) -> T {
     |             ^
-generic-errors.rivet:10:9: error: `Part` is already a type; a type parameter takes a name of its own
-  10 | fn part[Part](x: Part) -> Part {
+generic-errors.rivet:13:9: error: `Part` is already a type; a type parameter takes a name of its own
+  13 | fn part[Part](x: Part) -> Part {
      |         ^^^^
-generic-errors.rivet:19:17: error: `T` is int from an earlier value, and this is string
-  19 | let a = pair(1, "x")
+generic-errors.rivet:25:17: error: `T` is int from an earlier value, and this is string
+  25 | let a = pair(1, "x")
      |                 ^^^
-generic-errors.rivet:20:9: error: `none` can't tell what `T` is here
-  20 | let b = none()
+generic-errors.rivet:26:9: error: `none` can't tell what `T` is here
+  26 | let b = none()
      |         ^^^^^^
     help: give a value whose type says, or put the call where its type is known: `let x: [int] = ...`
-generic-errors.rivet:21:9: error: `first` is generic, so it is called, not held
-  21 | let c = first
+generic-errors.rivet:27:9: error: `first` is generic, so it is called, not held
+  27 | let c = first
      |         ^^^^^
     help: `|x| first(x)` holds a call of it
-generic-errors.rivet:22:14: error: expected int, and this is nil
-  22 | let d = pair(nil, 3)
+generic-errors.rivet:28:14: error: expected int, and this is nil
+  28 | let d = pair(nil, 3)
      |              ^^^
-generic-errors.rivet:23:16: error: expected [int], and this is [number]
-  23 | let e: [int] = pair(1, 2.5)
+generic-errors.rivet:29:16: error: expected [int], and this is [number]
+  29 | let e: [int] = pair(1, 2.5)
      |                ^^^^^^^^^^^^
-generic-errors.rivet:24:14: error: a bound on a type parameter, `T: Priced` is planned, not built yet
-  24 | fn priced[T: Priced](x: T) -> T {
+generic-errors.rivet:31:14: error: a bound on a type parameter, `T: Priced` is planned, not built yet
+  31 | fn priced[T: Priced](x: T) -> T {
      |              ^^^^^^
     help: language.md lists what is built and what is planned

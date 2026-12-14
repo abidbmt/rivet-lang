@@ -1,19 +1,26 @@
 var turn = 0
+
 fn next_score() -> (string, int)? {
     turn += 1
+
     if turn > 2 {
         return nil
     }
+
     ("Ana", turn)
 }
+
 while let (who, points) = next_score() {
     print("{who}: {points}")
 }
+
 let m: [string: (int, int)] = [:]
 m["a"] = (1, 2)
+
 if let (x, y) = m["a"] {
     print("{x} {y}")
 }
+
 if let (x, _) = m["b"] {
     print("{x}")
 } else {

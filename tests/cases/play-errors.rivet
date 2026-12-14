@@ -1,35 +1,44 @@
 saved struct Wallet {
     coins: int = 0
 }
+
 client remote fn tell(text: string, times: int) {
     print(text)
 }
+
 client remote fn note(text: string) {
     print(text)
 }
+
 @product(1234)
 server remote fn coins(player: Player, wallet: Wallet) {
     wallet.coins += 100
 }
+
 server remote fn ping(player: Player) {
     print(player.Name)
 }
+
 fn helper() {
     let p = join("Ana")
 }
+
 test("joins without waiting") {
     let ana = join("Ana")
     ping(ana)
 }
+
 test("reads a remote of two values") {
     let ana = await join("Ana")
     let t = tell.last(ana)
     let n: int? = note.last(ana)
 }
+
 test("buys a product") {
     let ana = await join("Ana")
     coins(ana)
 }
+
 test("leaves wrongly") {
     await leave("Ana")
     let bo = await join("Bo", near: Vector3(0, 0, 0))

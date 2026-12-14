@@ -25,9 +25,11 @@ test("a Rivet package with packages of its own") {
     expect(share(10, 4) == 2.5)
     let c = counter()
     var total = 0
+
     c.Connect(|v| {
         total += v
     })
+
     c.Fire(5)
     c.Fire(6)
     expect(total == 11)
@@ -37,18 +39,22 @@ test("every package on a real server") {
     let part = Part(Name: "Kit", Parent: workspace)
     let touched: signal.Signal[Part] = signal.new()
     var seen = ""
+
     touched.Connect(|p| {
         seen = p.Name
     })
+
     touched.Fire(part)
     expect(seen == "Kit")
     expect(numbers.lerp(0, part.Size.X, 0.5) == part.Size.X / 2)
     expect(share(9, 2) == 4.5)
     let c = counter()
     var total = 0
+
     c.Connect(|v| {
         total += v
     })
+
     c.Fire(9)
     expect(total == 9)
 }

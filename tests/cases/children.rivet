@@ -3,12 +3,15 @@ type Chest = Model {
     Controller: AnimationController {
         Animator: Animator
     }
+
     Open: Animation
     Glow: BasePart?
+
     Lock: BasePart? {
         Sparks: ParticleEmitter?
     }
 }
+
 pub type Body = Model {
     Humanoid: Humanoid
     HumanoidRootPart: BasePart
@@ -18,9 +21,11 @@ fn open(found: Instance) {
     let chest = found as? Chest ?? return
     let track = chest.Controller.Animator.LoadAnimation(chest.Open)
     track.Play()
+
     if let glow = chest.Glow {
         glow.Transparency = 1
     }
+
     chest.Lock?.Sparks?.Emit(10)
     print(chest.Name)
 }
@@ -32,6 +37,7 @@ fn near(player: Player, at: Vector3) -> bool {
 
 on workspace.ChildAdded |child| {
     open(child)
+
     for player in Players.GetPlayers() {
         if near(player, Vector3(0, 0, 0)) {
             print(player.Name)

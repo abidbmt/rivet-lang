@@ -1737,6 +1737,16 @@ remove_tag = function(i, tag: string)
 		tag_removed[tag].fire(i)
 	end
 end
+-- A structured warning, written with its values filled in, as Roblox's
+-- Output and server logs show it.
+class_methods.LogService = {
+	Warn = function(_, template: string, context: { [string]: any }?)
+		print("[warning] " .. string.gsub(template, "{([%w_]+)}", function(k)
+			local v = context and context[k]
+			return if v == nil then nil else tostring(v)
+		end))
+	end,
+}
 class_methods.CollectionService = {
 	AddTag = function(_, i, tag)
 		add_tag(i, tag)

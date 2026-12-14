@@ -534,7 +534,15 @@ impl Analysis {
         }
         if matches!(
             name,
-            "int" | "number" | "string" | "bool" | "Result" | "Set" | "Character"
+            "int"
+                | "number"
+                | "string"
+                | "bool"
+                | "buffer"
+                | "any"
+                | "Result"
+                | "Set"
+                | "Character"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
@@ -1067,7 +1075,9 @@ impl Analysis {
         };
         match want {
             Want::Type => {
-                for n in ["int", "number", "string", "bool", "Result", "Set"] {
+                for n in [
+                    "int", "number", "string", "bool", "buffer", "any", "Result", "Set",
+                ] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }
                 add(
