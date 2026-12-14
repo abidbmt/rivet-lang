@@ -8,13 +8,13 @@ The answer first:
 
 - **Of 15 runtime type checkers, none refuses all nine wrong payloads.** Each met the same remote payload, `{ id: number, name: string, items: { { kind: string, count: number } }, pos: Vector3 }`, and nine wrong copies of it, in 17 forms (t and tf have two each). Six forms refuse 8 of 9, as many as the check written by hand: t, t's `strictInterface`, t's fork in KashTheKing's library, typed, z and valibot. Of the 17, 9 let a list with a hole through, 8 a `NaN` id, 16 an infinite id, and 2 a left-out field: tf's `Matches` and roblox-schema. Typer checks no fields at all.
 - **Only typed refuses an infinite number.** Rivet's own remote check already does: an `int` is checked with `id // 1 == id and id * 0 == 0`, which refuses `NaN` and both infinities.
-- **On Roblox, a check written out costs 0.72 µs on this payload; the libraries cost 1.3 to 29 µs.** z 1.3, boba 1.5, t 1.7, valibot 4.7, typed 8.7, roblox-schema 9.5, rotype 18, class-validator 29. Guard, whose pieces the game puts together by hand, 0.96. roblox-schema and tf's `Matches` walk the value's keys instead of the type's fields, so a field the value lacks is never looked at.
+- **On Roblox, a check written out costs 0.39 µs on this payload; the libraries cost 0.94 to 42 µs.** z 0.94, boba 1.2, t 1.5, valibot 6.0, typed 11.5, roblox-schema 14, rotype 29, class-validator 42. Guard, whose pieces the game puts together by hand, 0.83. roblox-schema and tf's `Matches` walk the value's keys instead of the type's fields, so a field the value lacks is never looked at.
 - **A helper for a missing value costs 3 to 10 times `x or 0` on Roblox.** `counts[name] or 0` takes 0.024 µs; StrictMap 0.08, fp-source's Option 0.10, the Option types of RbxUtil, util.luau, rust-classes and oxalate 0.21 to 0.24. They make a new table for each value they wrap. Rivet's `counts[name] ?? 0` is written as `counts[name] or 0`.
 - **A stop for a missing value names the line that asked in 2 of 8.** The check by hand and util.luau's `expect` name the caller's line; RbxUtil, rust-classes, oxalate, fp-source, StrictMap and Must name a line inside the library. Rivet's `counts[name]!` names the Rivet line that asked.
 - **Luau's two solvers disagree on 218 of 713 strict files.** luau-lsp 1.71.0 with Roblox's types checked 2,240 real files with the old solver and with the new one. In 131 strict files only the old one reports an error on some line; in 136 only the new one does. The new one took 1.8 times as long.
 - **Type functions work in the new solver only, and a big one gives up.** The old solver reads none of typeforge's type functions (`Unknown type 'typeforge.Partial'`). With the new one, `make("Part")` typed through ClassNameTypePairs' 1,800 classes says `Code is too complex to typecheck!` beside the right answer. `none<<string>>()` works in both.
 
-How it was measured. Each runtime library runs from its own code at the version read, bundled with the job into one Luau file ([bench/README.md](bench/README.md)), off Roblox and as a Luau execution task on the test place. Nothing is saved there. Times are medians of 9 runs, per call. Off Roblox `typeof` is a Luau function in the stand-in, so only the Roblox column says what a game pays. Every verdict was the same off Roblox and on it.
+How it was measured. Each runtime library runs from its own code at the version read, bundled with the job into one Luau file ([bench/README.md](bench/README.md)), off Roblox and as a Luau execution task on the test place. Nothing is saved there. Times are medians of 9 runs, per call. Off Roblox `typeof` is a Luau function in the stand-in, so only the Roblox column says what a game pays. Every verdict was the same off Roblox and on it. The checkers' Roblox times were run again on 2026-12-14, after the bench stopped slowing every `type` and `typeof` call on Roblox too ([bench/README.md](bench/README.md#type-and-typeof-on-roblox)): the check by hand went from 0.72 to 0.39 µs, and z, boba and tf's `Matches`, which lean on `typeof`, from 1.29, 1.45 and 1.79 to 0.94, 1.19 and 1.13. The rest came out up to 1.6 times slower, as every bench did on Roblox's servers that afternoon; of them only Issa and tf's `Cast`, 0.08 µs apart before, changed places. The missing-value helpers did not move against each other, so their times stand.
 
 ## Runtime type checkers (pains 3 and 11)
 
@@ -22,24 +22,24 @@ The job is the payload a client sends with a remote, checked before the server u
 
 | Checker | Refused, of 9 | Let through | Extra field | Valid, µs | Wrong count, µs |
 |---|---|---|---|---|---|
-| By hand (the bar) | 8 | infinite id | kept | 0.72 | 0.71 |
-| t 3.2.1 (osyrisrblx) | 8 | infinite id | kept | 1.73 | 1.94 |
-| t, `strictInterface` | 8 | infinite id | refused | 1.97 | 2.08 |
-| t (KashTheKing's fork) | 8 | infinite id | kept | 1.72 | 1.99 |
-| typed | 8 | hole | kept | 8.66 | 9.70 |
-| z (@rbxts) | 8 | infinite id | kept | 1.29 | 1.49 |
-| valibot (@rbxts) | 8 | infinite id | kept | 4.70 | 6.32 |
-| tf, `Cast` | 7 | infinite id, hole | kept | 3.99 | 3.33 |
-| Guard (red-blox) | 7 | infinite id, map | kept | 0.96 | 8.92 |
-| ty (@rbxts), with a list check by hand | 7 | NaN, infinite id | kept | 9.05 | 10.59 |
-| class-validator (@rbxts) | 7 | NaN, infinite id | refused | 28.75 | 27.70 |
-| Issa | 6 | NaN, infinite id, hole | kept | 4.07 | 8.12 |
-| boba | 6 | NaN, infinite id, hole | kept | 1.45 | 5.93 |
-| tf, `Matches` | 6 | **field left out**, infinite id, hole | refused | 1.79 | 1.41 |
-| ty (LibOpen) | 6 | NaN, infinite id, hole | kept | 4.68 | 4.07 |
-| rotype (@rbxts) | 5 | NaN, infinite id, hole, map | kept | 18.34 | 19.12 |
-| roblox-schema | 4 | **field left out**, NaN, infinite id, hole, map | kept | 9.51 | 11.72 |
-| Typer | 1 | all but "not a table" | kept | 0.17 | 0.18 |
+| By hand (the bar) | 8 | infinite id | kept | 0.39 | 0.44 |
+| t 3.2.1 (osyrisrblx) | 8 | infinite id | kept | 1.49 | 2.16 |
+| t, `strictInterface` | 8 | infinite id | refused | 1.83 | 2.44 |
+| t (KashTheKing's fork) | 8 | infinite id | kept | 1.59 | 2.12 |
+| typed | 8 | hole | kept | 11.54 | 14.07 |
+| z (@rbxts) | 8 | infinite id | kept | 0.94 | 1.51 |
+| valibot (@rbxts) | 8 | infinite id | kept | 5.96 | 8.92 |
+| tf, `Cast` | 7 | infinite id, hole | kept | 4.79 | 4.29 |
+| Guard (red-blox) | 7 | infinite id, map | kept | 0.83 | 11.86 |
+| ty (@rbxts), with a list check by hand | 7 | NaN, infinite id | kept | 13.19 | 16.57 |
+| class-validator (@rbxts) | 7 | NaN, infinite id | refused | 42.39 | 44.76 |
+| Issa | 6 | NaN, infinite id, hole | kept | 4.28 | 9.79 |
+| boba | 6 | NaN, infinite id, hole | kept | 1.19 | 8.56 |
+| tf, `Matches` | 6 | **field left out**, infinite id, hole | refused | 1.13 | 0.90 |
+| ty (LibOpen) | 6 | NaN, infinite id, hole | kept | 5.16 | 4.58 |
+| rotype (@rbxts) | 5 | NaN, infinite id, hole, map | kept | 28.73 | 30.92 |
+| roblox-schema | 4 | **field left out**, NaN, infinite id, hole, map | kept | 13.96 | 20.06 |
+| Typer | 1 | all but "not a table" | kept | 0.18 | 0.23 |
 
 The nine: not a table; `name` a number; `name` left out; `id` `NaN`; `id` infinite; `items[3].count` a string; `items` with a hole at 2; `items` a map; `pos` a table with X, Y and Z.
 
@@ -62,7 +62,7 @@ What each says for the string `count`, on Roblox:
 | Guard | `assertion failed!` |
 | tf `Matches` | `false`, nothing else |
 
-Speed runs at 2,000 calls a run. A wrong payload costs more where the library builds its message by throwing and catching (Guard 0.96 to 8.92 µs, boba 1.45 to 5.93, Issa 4.07 to 8.12).
+Speed runs at 2,000 calls a run. A wrong payload costs more where the library builds its message by throwing and catching (Guard 0.83 to 11.86 µs, boba 1.19 to 8.56, Issa 4.28 to 9.79).
 
 ### How each is written
 

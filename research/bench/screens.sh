@@ -43,7 +43,7 @@ python3 "$here/bundle.py" --record "$T/record.luau" "$here/screens.luau" $specs
     Vinum) extra=--keep-mount=Vinum ;;
     *) extra= ;;
   esac
-  python3 "$here/bundle.py" --small --keep="$T/loads" $extra --only="$only" "$T/one.luau" "$here/screens.luau" $specs
+  python3 "$here/bundle.py" --roblox --small --keep="$T/loads" $extra --only="$only" "$T/one.luau" "$here/screens.luau" $specs
   size=$(wc -c < "$T/one.luau")
   if [ "$size" -gt 1048576 ]; then echo "screens | $name | too large for Roblox: $size bytes"; continue; fi
   # Open Cloud answers 429 when tasks come too fast: wait and send again, four times at most

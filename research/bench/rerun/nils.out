@@ -1,0 +1,130 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== interpreted, -O2
+a count or 0 | by hand | right
+must be there | by hand | right
+a typo | by hand | stops, names the bench's line: no count for swrod
+a count or 0 | Option (RbxUtil) | right
+must be there | Option (RbxUtil) | right
+a typo | Option (RbxUtil) | stops, names the library's line: no count for swrod
+a count or 0 | Option (util.luau) | right
+must be there | Option (util.luau) | right
+a typo | Option (util.luau) | stops, names the bench's line: no count for swrod
+a count or 0 | Option (rust-classes) | right
+must be there | Option (rust-classes) | right
+a typo | Option (rust-classes) | stops, names the library's line: no count for swrod
+a count or 0 | Option (oxalate) | right
+must be there | Option (oxalate) | right
+a typo | Option (oxalate) | stops, names the library's line: no count for swrod
+a count or 0 | Option (fp-source) | right
+must be there | Option (fp-source) | right
+a typo | Option (fp-source) | stops, names the library's line: no count for swrod
+a count or 0 | Maybe (LibOpen) | right
+a count or 0 | DefaultMap (default-map) | right
+a count or 0 | StrictMap | right
+must be there | StrictMap | right
+a typo | StrictMap | stops, names the library's line: Attempt to index missing value for key: swrod
+must be there | must (roblox-Must) | right
+a typo | must (roblox-Must) | stops, names the library's line: no count for swrod
+a count or 0, per name | by hand | 0.047 us
+a count or 0, per name | Option (RbxUtil) | 0.326 us
+a count or 0, per name | Option (util.luau) | 0.366 us
+a count or 0, per name | Option (rust-classes) | 0.351 us
+a count or 0, per name | Option (oxalate) | 0.383 us
+a count or 0, per name | Option (fp-source) | 0.157 us
+a count or 0, per name | Maybe (LibOpen) | 0.177 us
+a count or 0, per name | DefaultMap (default-map) | 0.191 us
+a count or 0, per name | StrictMap | 0.135 us
+must be there | by hand | 0.026 us
+must be there | Option (RbxUtil) | 0.342 us
+must be there | Option (util.luau) | 0.468 us
+must be there | Option (rust-classes) | 0.315 us
+must be there | Option (oxalate) | 0.345 us
+must be there | Option (fp-source) | 0.200 us
+must be there | StrictMap | 0.061 us
+must be there | must (roblox-Must) | 0.098 us
+== native, --codegen -O2
+a count or 0 | by hand | right
+must be there | by hand | right
+a typo | by hand | stops, names the bench's line: no count for swrod
+a count or 0 | Option (RbxUtil) | right
+must be there | Option (RbxUtil) | right
+a typo | Option (RbxUtil) | stops, names the library's line: no count for swrod
+a count or 0 | Option (util.luau) | right
+must be there | Option (util.luau) | right
+a typo | Option (util.luau) | stops, names the bench's line: no count for swrod
+a count or 0 | Option (rust-classes) | right
+must be there | Option (rust-classes) | right
+a typo | Option (rust-classes) | stops, names the library's line: no count for swrod
+a count or 0 | Option (oxalate) | right
+must be there | Option (oxalate) | right
+a typo | Option (oxalate) | stops, names the library's line: no count for swrod
+a count or 0 | Option (fp-source) | right
+must be there | Option (fp-source) | right
+a typo | Option (fp-source) | stops, names the library's line: no count for swrod
+a count or 0 | Maybe (LibOpen) | right
+a count or 0 | DefaultMap (default-map) | right
+a count or 0 | StrictMap | right
+must be there | StrictMap | right
+a typo | StrictMap | stops, names the library's line: Attempt to index missing value for key: swrod
+must be there | must (roblox-Must) | right
+a typo | must (roblox-Must) | stops, names the library's line: no count for swrod
+a count or 0, per name | by hand | 0.032 us
+a count or 0, per name | Option (RbxUtil) | 0.251 us
+a count or 0, per name | Option (util.luau) | 0.315 us
+a count or 0, per name | Option (rust-classes) | 0.235 us
+a count or 0, per name | Option (oxalate) | 0.273 us
+a count or 0, per name | Option (fp-source) | 0.077 us
+a count or 0, per name | Maybe (LibOpen) | 0.098 us
+a count or 0, per name | DefaultMap (default-map) | 0.113 us
+a count or 0, per name | StrictMap | 0.079 us
+must be there | by hand | 0.019 us
+must be there | Option (RbxUtil) | 0.240 us
+must be there | Option (util.luau) | 0.381 us
+must be there | Option (rust-classes) | 0.245 us
+must be there | Option (oxalate) | 0.265 us
+must be there | Option (fp-source) | 0.165 us
+must be there | StrictMap | 0.036 us
+must be there | must (roblox-Must) | 0.088 us
+== on Roblox, a Luau execution task
+a count or 0 | by hand | right
+must be there | by hand | right
+a typo | by hand | stops, names the bench's line: no count for swrod
+a count or 0 | Option (RbxUtil) | right
+must be there | Option (RbxUtil) | right
+a typo | Option (RbxUtil) | stops, names the library's line: no count for swrod
+a count or 0 | Option (util.luau) | right
+must be there | Option (util.luau) | right
+a typo | Option (util.luau) | stops, names the bench's line: no count for swrod
+a count or 0 | Option (rust-classes) | right
+must be there | Option (rust-classes) | right
+a typo | Option (rust-classes) | stops, names the library's line: no count for swrod
+a count or 0 | Option (oxalate) | right
+must be there | Option (oxalate) | right
+a typo | Option (oxalate) | stops, names the library's line: no count for swrod
+a count or 0 | Option (fp-source) | right
+must be there | Option (fp-source) | right
+a typo | Option (fp-source) | stops, names the library's line: no count for swrod
+a count or 0 | Maybe (LibOpen) | right
+a count or 0 | DefaultMap (default-map) | right
+a count or 0 | StrictMap | right
+must be there | StrictMap | right
+a typo | StrictMap | stops, names the library's line: Attempt to index missing value for key: swrod
+must be there | must (roblox-Must) | right
+a typo | must (roblox-Must) | stops, names the library's line: no count for swrod
+a count or 0, per name | by hand | 0.034 us
+a count or 0, per name | Option (RbxUtil) | 0.288 us
+a count or 0, per name | Option (util.luau) | 0.294 us
+a count or 0, per name | Option (rust-classes) | 0.306 us
+a count or 0, per name | Option (oxalate) | 0.337 us
+a count or 0, per name | Option (fp-source) | 0.134 us
+a count or 0, per name | Maybe (LibOpen) | 0.145 us
+a count or 0, per name | DefaultMap (default-map) | 0.151 us
+a count or 0, per name | StrictMap | 0.103 us
+must be there | by hand | 0.035 us
+must be there | Option (RbxUtil) | 0.425 us
+must be there | Option (util.luau) | 0.561 us
+must be there | Option (rust-classes) | 0.376 us
+must be there | Option (oxalate) | 0.401 us
+must be there | Option (fp-source) | 0.281 us
+must be there | StrictMap | 0.065 us
+must be there | must (roblox-Must) | 0.127 us

@@ -66,7 +66,7 @@ $L -O2 "$T/all.luau" -a "" names | while read -r name; do
     @rbxts/knit) extra=--keep-mount=node_modules/@rbxts/knit ;;
     *) extra= ;;
   esac
-  python3 "$here/bundle.py" --values --small --keep="$T/loads" $extra --only="$name" "$T/one.luau" "$here/frameworks.luau" $specs
+  python3 "$here/bundle.py" --roblox --values --small --keep="$T/loads" $extra --only="$name" "$T/one.luau" "$here/frameworks.luau" $specs
   size=$(wc -c < "$T/one.luau")
   if [ "$size" -gt 1048576 ]; then echo "all | $name | too large for Roblox: $size bytes"; continue; fi
   # Open Cloud answers 429 when tasks come too fast: wait and send again, four times at most

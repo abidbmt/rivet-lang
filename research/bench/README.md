@@ -34,6 +34,12 @@ ROBLOX=1 sh research/bench/run.sh mocks > research/bench/mocks.out   # stand-ins
 python3 tools/roblox-run.py research/bench/testing-probe.luau > research/bench/testing-probe.out   # what Roblox refuses
 ROBLOX=1 sh research/bench/ratelimits.sh > research/bench/ratelimits.out   # rate limits: every limiter on the same calls, timed on Roblox too
 ROBLOX=1 sh research/bench/frameworks.sh > research/bench/frameworks.out   # frameworks: every one on five traces, and Rivet's; one task on Roblox per framework
+ROBLOX=1 sh research/bench/cases.sh > research/bench/cases.out   # enums: every library on the same shapes, its checks and its stops; Rivet's `match`
+ROBLOX=1 sh research/bench/results.sh > research/bench/results.out   # errors as values: every Result library, and Rivet's `Result`, `try` and `??`
+ROBLOX=1 sh research/bench/logs.sh > research/bench/logs.out   # loggers: what each writes for an error and a debug line, and the cost
+ROBLOX=1 sh research/bench/threads.sh > research/bench/threads.out   # a stop in a thread: what the game is told, in every library that starts one, and Rivet's `spawn`
+ROBLOX=1 sh research/bench/classes.sh > research/bench/classes.out   # classes: a gun in every class library, two mistakes, and Rivet's struct
+ROBLOX=1 sh research/bench/fastcalls.sh > research/bench/fastcalls.out   # a `type` and `typeof` call, with and without the stand-in's assignments
 ```
 
 | File | What it is |
@@ -69,6 +75,13 @@ ROBLOX=1 sh research/bench/frameworks.sh > research/bench/frameworks.out   # fra
 | `testing-probe.luau` | `loadstring`, `debug.loadmodule` and `HttpService:JSONEncode` asked of Roblox in a Luau execution task |
 | `ratelimits.luau`, `ratelimits.sh` | every rate limiter that runs alone, set to 4 calls a second per player, on five traces in virtual time, then a check timed with the real clock; Rivet's is the function `ratelimits.rivet` compiles to |
 | `frameworks.luau`, `frameworks.sh`, `frameworks-rivet/` | every framework that starts a game's modules, on the same modules and five traces, off Roblox and one task each on Roblox; the same traces as Rivet programs; `nevermore-loader.luau` is a STAND-IN for the loader each Nevermore package finds beside it |
+| `cases.luau`, `cases.rivet`, `cases.sh` | a shape of three cases made and matched by every enum and pattern library, with a case left out and a case misspelled; `cases.rivet` is the same in Rivet, and its two mistakes are compiled to show what the compiler says |
+| `results.luau`, `results.rivet`, `results.sh` | buying with too few coins through every Result library: a failure passed up, a failure unwrapped, a Result nobody looks at; Rivet's is the program `results.rivet` compiles to |
+| `logs.luau`, `logs.sh` | every logger set up as its README sets it up on a live server: what it writes for a failed buy and a debug line, whether it stops the code, and what each costs |
+| `threads.luau`, `threads.rivet`, `threads.sh` | a stop two calls deep in a thread, started by every library that starts threads and by Rivet's `spawn`: what the game's error handlers are told and where; then the cost of a thread that ends at once |
+| `classes.luau`, `classes.rivet`, `classes.sh` | a gun made, fired and reloaded through every class library and Rivet's struct, with `.` for `:` and a misspelled field |
+| `checks-luau/`, `checks-ts/`, `checks-ts.sh` | what the type checkers say before a game runs: `checks-luau/` for luau-analyze with both solvers, `checks-ts/` for TypeScript 5.5.3 with roblox-ts's settings and the packages pinned in its `package.json` |
+| `fastcalls.luau`, `fastcalls.sh` | a `type` and `typeof` pair timed in a file that assigns neither and in one that assigns both where it never runs |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, and one Wally package). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
@@ -79,6 +92,12 @@ What the numbers mean. Only the Roblox column says what a game pays: there, Inst
 Checks before timing. A library that does not do the job is not timed: `cleanup.luau` first runs each bag once and fails it if a part is left or a handler still runs when the event fires. The stand-in's objects answer `type()` with `userdata`, as Roblox's do, since some libraries tell a list from one object that way.
 
 One trap, found on 2026-12-14: on Roblox, connecting to the `Event` of a `BindableEvent` that nothing holds any more is two and a half times cheaper than to a live one (262 µs against 704 µs for 1,000 connections by hand), since the Instance is gone. The benchmarks keep every Instance they connect to.
+
+### `type` and `typeof` on Roblox
+
+Found on 2026-12-14: Luau compiles a call to a built-in function, such as `type`, `typeof` or `Vector3.new`, as a fast call only when the file assigns nothing to that name, anywhere, even in code that never runs. The stand-in assigns `type`, `typeof`, `task`, `os`, `debug` and more inside `if __standin then`, and every bundle carried the stand-in to Roblox too. So until then every `type` and `typeof` call in a library ran as a plain call on Roblox: a pair took 0.127 µs there, against 0.036 µs in a file that assigns neither, 0.045 µs more a call ([fastcalls.out](fastcalls.out)). `bundle.py --roblox` now leaves the stand-in's `if __standin then` blocks out, and every script builds what it sends Roblox with it. Off Roblox the stand-in must still replace `typeof`, so there the calls stay slow, and only the Roblox column says what a game pays.
+
+Every timed bench ran again on Roblox that afternoon with the fix. Every row came out slower than in the first run, 1.1 to 2.0 times, as Roblox's servers ran that afternoon, so only a row that fell against the rest of its bench shows what the fix took away. Two benches had such rows and took the new run: [validators](validators.out) (the check by hand 0.72 → 0.39 µs; z, boba and tf's `Matches` by a fifth to a third) and [ratelimits](ratelimits.out) (charliekendle's networking 3.5 → 2.7 µs). In the others, cleanup, promises, nils, packing, testing, screens and frameworks, no row fell against the rest by more than rows that call neither function did, so their first run stands; the second is in [rerun/](rerun/).
 
 Saving is counted, not timed ([saving.md](../saving.md)). A data store library's cost is its requests, so `saving.luau` drives each library through one player's session in virtual time and counts what reaches the stand-in data store, MemoryStore and MessagingService. Each request takes 0.1 s there. Time moves in steps of half a second, with a `Heartbeat` each step; `task.wait` and `task.delay` wait at least a frame and `task.wait` returns the time waited, as on Roblox, since some libraries pace their autosaves by it. It runs off Roblox only: on Roblox it would write the test place's real data stores.
 

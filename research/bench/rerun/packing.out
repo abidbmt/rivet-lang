@@ -1,0 +1,139 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== interpreted, -O2
+bytes | by hand, widths picked | round 6 | board 79
+bytes | by hand, every int kept | round 6 | board 78
+bytes | Squash | round 6 | board 78
+bytes | zucchini | round 6 | board 78
+bytes | Pack | round 33 | board 248
+bytes | Sera | round 33 | board 247
+bytes | Pancakes | round 11 | board 78
+bytes | msgpack-luau | round 46 | board 257
+bytes | Scrivener | round 6 | board 78
+bytes | VoidSentryUltimate | round 6 | board 87
+bytes | ByteWorks | round 6 | board 78
+bytes | VoidSentry2 | round 33 | board 248
+bytes | VoidSentry | round 33 | board 248
+bytes | flamework-binary-serializer | round 33 | board 266
+bytes | BufferUtil | round 33 | board 263
+packing, the round packed and unpacked | by hand, widths picked | 0.210 us
+packing, the round packed and unpacked | by hand, every int kept | 0.804 us
+packing, the round packed and unpacked | Squash | 3.278 us
+packing, the round packed and unpacked | zucchini | 3.426 us
+packing, the round packed and unpacked | Pack | 3.879 us
+packing, the round packed and unpacked | Sera | 1.184 us
+packing, the round packed and unpacked | Pancakes | 6.382 us
+packing, the round packed and unpacked | msgpack-luau | 7.084 us
+packing, the round packed and unpacked | Scrivener | 1.473 us
+packing, the round packed and unpacked | VoidSentryUltimate | 1.554 us
+packing, the round packed and unpacked | ByteWorks | 1.942 us
+packing, the round packed and unpacked | VoidSentry2 | 2.426 us
+packing, the round packed and unpacked | VoidSentry | 2.569 us
+packing, the round packed and unpacked | flamework-binary-serializer | 1.717 us
+packing, the round packed and unpacked | BufferUtil | 2.490 us
+packing, the board of 8 packed and unpacked | by hand, widths picked | 2.873 us
+packing, the board of 8 packed and unpacked | by hand, every int kept | 5.607 us
+packing, the board of 8 packed and unpacked | Squash | 21.202 us
+packing, the board of 8 packed and unpacked | zucchini | 20.845 us
+packing, the board of 8 packed and unpacked | Pack | 14.312 us
+packing, the board of 8 packed and unpacked | Sera | 6.955 us
+packing, the board of 8 packed and unpacked | Pancakes | 17.430 us
+packing, the board of 8 packed and unpacked | msgpack-luau | 43.793 us
+packing, the board of 8 packed and unpacked | Scrivener | 10.444 us
+packing, the board of 8 packed and unpacked | VoidSentryUltimate | 5.205 us
+packing, the board of 8 packed and unpacked | ByteWorks | 13.926 us
+packing, the board of 8 packed and unpacked | VoidSentry2 | 13.189 us
+packing, the board of 8 packed and unpacked | VoidSentry | 10.668 us
+packing, the board of 8 packed and unpacked | flamework-binary-serializer | 9.205 us
+packing, the board of 8 packed and unpacked | BufferUtil | 11.410 us
+== native, --codegen -O2
+bytes | by hand, widths picked | round 6 | board 79
+bytes | by hand, every int kept | round 6 | board 78
+bytes | Squash | round 6 | board 78
+bytes | zucchini | round 6 | board 78
+bytes | Pack | round 33 | board 248
+bytes | Sera | round 33 | board 247
+bytes | Pancakes | round 11 | board 78
+bytes | msgpack-luau | round 46 | board 257
+bytes | Scrivener | round 6 | board 78
+bytes | VoidSentryUltimate | round 6 | board 87
+bytes | ByteWorks | round 6 | board 78
+bytes | VoidSentry2 | round 33 | board 248
+bytes | VoidSentry | round 33 | board 248
+bytes | flamework-binary-serializer | round 33 | board 266
+bytes | BufferUtil | round 33 | board 263
+packing, the round packed and unpacked | by hand, widths picked | 0.227 us
+packing, the round packed and unpacked | by hand, every int kept | 0.774 us
+packing, the round packed and unpacked | Squash | 2.959 us
+packing, the round packed and unpacked | zucchini | 3.212 us
+packing, the round packed and unpacked | Pack | 3.773 us
+packing, the round packed and unpacked | Sera | 1.150 us
+packing, the round packed and unpacked | Pancakes | 5.917 us
+packing, the round packed and unpacked | msgpack-luau | 6.695 us
+packing, the round packed and unpacked | Scrivener | 1.496 us
+packing, the round packed and unpacked | VoidSentryUltimate | 1.308 us
+packing, the round packed and unpacked | ByteWorks | 1.819 us
+packing, the round packed and unpacked | VoidSentry2 | 1.581 us
+packing, the round packed and unpacked | VoidSentry | 2.297 us
+packing, the round packed and unpacked | flamework-binary-serializer | 1.345 us
+packing, the round packed and unpacked | BufferUtil | 2.371 us
+packing, the board of 8 packed and unpacked | by hand, widths picked | 3.359 us
+packing, the board of 8 packed and unpacked | by hand, every int kept | 6.580 us
+packing, the board of 8 packed and unpacked | Squash | 20.639 us
+packing, the board of 8 packed and unpacked | zucchini | 19.547 us
+packing, the board of 8 packed and unpacked | Pack | 12.885 us
+packing, the board of 8 packed and unpacked | Sera | 5.863 us
+packing, the board of 8 packed and unpacked | Pancakes | 16.408 us
+packing, the board of 8 packed and unpacked | msgpack-luau | 39.513 us
+packing, the board of 8 packed and unpacked | Scrivener | 10.190 us
+packing, the board of 8 packed and unpacked | VoidSentryUltimate | 3.673 us
+packing, the board of 8 packed and unpacked | ByteWorks | 13.040 us
+packing, the board of 8 packed and unpacked | VoidSentry2 | 9.631 us
+packing, the board of 8 packed and unpacked | VoidSentry | 10.084 us
+packing, the board of 8 packed and unpacked | flamework-binary-serializer | 8.723 us
+packing, the board of 8 packed and unpacked | BufferUtil | 11.385 us
+== on Roblox, a Luau execution task per library
+bytes | by hand, widths picked | round 6 | board 79
+bytes | by hand, every int kept | round 6 | board 78
+packing, the round packed and unpacked | by hand, widths picked | 0.340 us
+packing, the round packed and unpacked | by hand, every int kept | 0.845 us
+packing, the board of 8 packed and unpacked | by hand, widths picked | 2.876 us
+packing, the board of 8 packed and unpacked | by hand, every int kept | 6.788 us
+bytes | Squash | round 6 | board 78
+packing, the round packed and unpacked | Squash | 3.697 us
+packing, the board of 8 packed and unpacked | Squash | 23.872 us
+bytes | zucchini | round 6 | board 78
+packing, the round packed and unpacked | zucchini | 3.584 us
+packing, the board of 8 packed and unpacked | zucchini | 24.111 us
+bytes | Pack | round 33 | board 248
+packing, the round packed and unpacked | Pack | 3.936 us
+packing, the board of 8 packed and unpacked | Pack | 13.603 us
+bytes | Sera | round 33 | board 247
+packing, the round packed and unpacked | Sera | 1.203 us
+packing, the board of 8 packed and unpacked | Sera | 7.137 us
+bytes | Pancakes | round 11 | board 78
+packing, the round packed and unpacked | Pancakes | 5.171 us
+packing, the board of 8 packed and unpacked | Pancakes | 19.971 us
+bytes | msgpack-luau | round 46 | board 257
+packing, the round packed and unpacked | msgpack-luau | 5.150 us
+packing, the board of 8 packed and unpacked | msgpack-luau | 33.706 us
+bytes | Scrivener | round 6 | board 78
+packing, the round packed and unpacked | Scrivener | 1.854 us
+packing, the board of 8 packed and unpacked | Scrivener | 11.310 us
+bytes | VoidSentryUltimate | round 6 | board 87
+packing, the round packed and unpacked | VoidSentryUltimate | 1.359 us
+packing, the board of 8 packed and unpacked | VoidSentryUltimate | 6.502 us
+bytes | ByteWorks | round 6 | board 78
+packing, the round packed and unpacked | ByteWorks | 2.265 us
+packing, the board of 8 packed and unpacked | ByteWorks | 16.002 us
+bytes | VoidSentry2 | round 33 | board 248
+packing, the round packed and unpacked | VoidSentry2 | 2.419 us
+packing, the board of 8 packed and unpacked | VoidSentry2 | 12.847 us
+bytes | VoidSentry | round 33 | board 248
+packing, the round packed and unpacked | VoidSentry | 2.405 us
+packing, the board of 8 packed and unpacked | VoidSentry | 12.284 us
+bytes | flamework-binary-serializer | round 33 | board 266
+packing, the round packed and unpacked | flamework-binary-serializer | 1.641 us
+packing, the board of 8 packed and unpacked | flamework-binary-serializer | 9.066 us
+bytes | BufferUtil | round 33 | board 263
+packing, the round packed and unpacked | BufferUtil | 2.237 us
+packing, the board of 8 packed and unpacked | BufferUtil | 12.940 us
