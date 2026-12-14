@@ -1,11 +1,16 @@
 -- A stop in each kind of thread Rivet starts, a `spawn` block, an `after`
 -- timer and a remote, is reported with the Rivet lines it passed through and
--- where the thread started, by the program itself. tests/roblox/run.py builds
--- tests/cases/threads.rivet and runs it.
+-- where the thread started, by the program itself; what a thread deferred
+-- runs however it ends, a stop or `until` included. tests/roblox/run.py
+-- builds tests/cases/threads.rivet and runs it.
 local real = game
 local seen = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
-	if kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning then
+	if
+		kind == Enum.MessageType.MessageError
+		or kind == Enum.MessageType.MessageWarning
+		or kind == Enum.MessageType.MessageOutput
+	then
 		table.insert(seen, message)
 	end
 end)
@@ -26,8 +31,9 @@ local function check(what, ok)
 	end
 	print((if ok then "ok    " else "FAIL  ") .. what)
 end
-local function found(...)
-	for _, message in seen do
+-- The first message that holds every part, by its place among those seen.
+local function found(...): number?
+	for at, message in seen do
 		local all = true
 		for _, part in { ... } do
 			if not string.find(message, part, 1, true) then
@@ -35,10 +41,10 @@ local function found(...)
 			end
 		end
 		if all then
-			return true
+			return at
 		end
 	end
-	return false
+	return nil
 end
 
 -- The program has no client to pack what it sends, so an int is packed here
@@ -57,7 +63,7 @@ end
 local ava = A.player(9921, "Ava")
 local ok, message = pcall(A.fire_raw, "wave", ava, packed(0))
 print(message)
-check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:21: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
+check("a stop in a remote names its line and the remote", not ok and string.find(message, "^threads%.rivet:48: an int // by 0\n") ~= nil and string.find(message, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
 check("and the calls the server heard before it", string.find(message, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
@@ -66,8 +72,16 @@ listening:Disconnect()
 for _, m in seen do
 	print(m)
 end
-check("a stop in a `spawn` block names its lines and where it started", found("threads.rivet:4: no place 3 in a list of 2", "in the `spawn` at threads.rivet:7"))
-check("a remote that runs past 4 ms is reported as slow, naming it", found("slow: the remote `crunch` ran ", " ms in one go (a frame has 16.7 ms)"))
+check("a remote that stops runs its `defer` first", found("Ava put a hand down") ~= nil)
+check("a stop in a `spawn` block names its lines and where it started", found("threads.rivet:4: no place 3 in a list of 2", "in the `spawn` at threads.rivet:7") ~= nil)
+check("and the part it made is gone, by its `defer`", workspace:FindFirstChild("Flag") == nil)
+local starts, gone = found("the cleanup starts"), found("the bubble is gone")
+local stopped = found("threads.rivet:4: no place 5 in a list of 2", "in a `defer`, run as `until` ended its thread")
+check("`until` ends a thread mid-wait, and its `defer`s run, last first", starts ~= nil and gone ~= nil and starts < gone)
+check("so the part it made outside its owner is gone", workspace:FindFirstChild("Bubble") == nil)
+check("a `defer` that stops is shown on its own, after the rest ran", stopped ~= nil and gone ~= nil and gone < stopped)
+check("and the thread never went on", found("never: the arena goes first") == nil)
+check("a remote that runs past 4 ms is reported as slow, naming it", found("slow: the remote `crunch` ran ", " ms in one go (a frame has 16.7 ms)") ~= nil)
 check("a quick one is not, and a slow one is reported once", (function()
 	local n = 0
 	for _, m in seen do
@@ -77,7 +91,7 @@ check("a quick one is not, and a slow one is reported once", (function()
 	end
 	return n == 1
 end)())
-check("a stop in an `after` timer names its line and where it started", found("threads.rivet:13: the timer stopped", "in the `after` at threads.rivet:12"))
+check("a stop in an `after` timer names its line and where it started", found("threads.rivet:37: the timer stopped", "in the `after` at threads.rivet:36") ~= nil)
 local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
 if remotes then
 	remotes:Destroy()

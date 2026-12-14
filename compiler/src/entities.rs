@@ -225,6 +225,16 @@ impl Walk<'_> {
                     st
                 }
             }
+            // Runs where its block ends, or at a jump out of it: as though
+            // now, so nothing after it uses the slot if it may remove.
+            TStmt::Defer { body, .. } => {
+                self.later(body);
+                if self.a.block(self.p, body).removes(self.sid) {
+                    gone(st)
+                } else {
+                    st
+                }
+            }
             TStmt::Fn { .. } | TStmt::Client { .. } => st,
         }
     }

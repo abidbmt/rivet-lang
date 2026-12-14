@@ -191,6 +191,7 @@ do
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then
 					text ..= `, sent by {call_text(this)}`
 				end
+				-- RIVET_UNWIND
 				if at > 0 then
 					text ..= "\n  the last calls the server heard, oldest first:"
 					local now = os.clock()
@@ -206,6 +207,81 @@ do
 		end
 	end
 end"#;
+
+/// `defer { ... }`: `rivet_defer` puts the block on the running thread's
+/// list as it is reached, and `rivet_done` runs it where its block ends, with
+/// any left above it (by a call that stopped inside a `try`'s `pcall`), last
+/// first. What a thread leaves on its list when it stops, or when `until`
+/// ends it, `rivet_unwind` runs (THREADS, with `defer`).
+pub const DEFER: &str = r#"local rivet_pending = setmetatable({}, { __mode = "k" })
+local function rivet_defer(f: () -> ()): () -> ()
+	local co = coroutine.running()
+	local list = rivet_pending[co]
+	if list == nil then
+		rivet_pending[co] = { f }
+	else
+		table.insert(list, f)
+	end
+	return f
+end
+local function rivet_done(f: () -> ())
+	local list = rivet_pending[coroutine.running()]
+	while true do
+		local g = table.remove(list)
+		g()
+		if g == f then
+			return
+		end
+	end
+end"#;
+
+/// The part of THREADS a module with `defer` adds: each `defer` a thread
+/// has begun runs when it stops, last first, every one even if one stops
+/// too, before the stop is raised.
+const UNWIND: &str = r#"	-- What a thread left to clean up when it stopped or `until` ended it:
+	-- each `defer` it reached, last first. Their stops, as text, or nil.
+	function rivet_unwind(thread: thread): string?
+		local list = rivet_pending[thread]
+		if list == nil then
+			return nil
+		end
+		rivet_pending[thread] = nil
+		local failed
+		for i = #list, 1, -1 do
+			local ok, message = xpcall(list[i], trace)
+			if not ok then
+				failed = if failed then `{failed}\n{message}` else message
+			end
+		end
+		return failed
+	end
+"#;
+
+const UNWIND_STOP: &str = r#"				local failed = rivet_unwind(coroutine.running())
+				if failed then
+					text ..= `\nthen, cleaning up: {failed}`
+				end
+"#;
+
+/// THREADS, with `defer`'s part when the module writes one.
+pub fn threads(defer: bool) -> String {
+    let marker = "\t\t\t\t-- RIVET_UNWIND\n";
+    if !defer {
+        return THREADS.replace(marker, "");
+    }
+    THREADS
+        .replacen(
+            "local rivet_thread, rivet_heard\n",
+            "local rivet_thread, rivet_heard, rivet_unwind\n",
+            1,
+        )
+        .replacen(
+            "\tlocal slow, begin, finish",
+            &format!("{UNWIND}\tlocal slow, begin, finish"),
+            1,
+        )
+        .replace(marker, UNWIND_STOP)
+}
 
 /// `until owner` on a handler, timer or `spawn` block: when the owner is
 /// destroyed, the handler is disconnected and the thread cancelled. Each owner
@@ -238,6 +314,56 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end"#;
+
+/// What `until` does to its threads when their owner goes, in a module
+/// with `defer`: they end last started, first ended. A thread that waits runs
+/// what it deferred, then ends; one that is running destroyed its own owner,
+/// and ends when it next waits. A `defer` that stops is reported on a thread
+/// of its own, so the others still run.
+const END: &str = r#"local rivet_started = 0
+local function rivet_end(thread: thread)
+	local status = coroutine.status(thread)
+	if status == "suspended" then
+		task.cancel(thread)
+		local failed = rivet_unwind(thread)
+		if failed then
+			task.spawn(error, `{failed}\n  in a \`defer\`, run as \`until\` ended its thread`, 0)
+		end
+	elseif status ~= "dead" then
+		task.defer(rivet_end, thread)
+	end
+end
+"#;
+
+/// UNTIL; in a module with `defer` and threads, threads end through
+/// `rivet_end`, in an order every run keeps.
+pub fn until(defer: bool) -> String {
+    if !defer {
+        return UNTIL.to_string();
+    }
+    let cancel = "\t\t\tfor thread in bag.threads do
+\t\t\t\tif not pcall(task.cancel, thread) then
+\t\t\t\t\ttask.defer(task.cancel, thread)
+\t\t\t\tend
+\t\t\tend";
+    let end = "\t\t\tlocal ending = {}
+\t\t\tfor thread, n in bag.threads do
+\t\t\t\ttable.insert(ending, { n, thread })
+\t\t\tend
+\t\t\ttable.sort(ending, function(a, b)
+\t\t\t\treturn a[1] > b[1]
+\t\t\tend)
+\t\t\tfor _, t in ending do
+\t\t\t\trivet_end(t[2])
+\t\t\tend";
+    let out = format!("{END}{UNTIL}").replacen(cancel, end, 1).replacen(
+        "\t\tbag.threads[item] = true",
+        "\t\trivet_started += 1\n\t\tbag.threads[item] = rivet_started",
+        1,
+    );
+    debug_assert!(out.contains("rivet_end(t[2])") && out.contains("= rivet_started"));
+    out
+}
 
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.

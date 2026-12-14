@@ -1445,6 +1445,53 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 28: no stand-in acts like Roblox (research/testing.md: the best data store stand-in gets 11 of 16 checks), so a test on Roblox is the one that tells the truth, and Open Cloud runs one without Studio. Each test gets a fresh server (a Luau execution task), so tests can't leak into each other; Roblox allows 5 tasks a minute per key owner, so 5 run at once and a 429 waits. Roblox can't make a Player from a script ("lacking capability WritePlayer"), so a test player is a table the program's Players, remotes and saves accept, with a Folder for its children; values given to Roblox are swapped for it. Which tests run there is inferred from what they reach, the path the old error named, so nothing marks them: attributes can't stand before a `test`, and a mark would only repeat what the compiler knows. `join`, `leave` and `.last` exist only in tests, so the game's forms don't change. A stop anywhere on that server fails the test with its Rivet line. Not built: one task for all tests, each given a fresh copy of the program inside it. It would start one server instead of seven, but the server's Players, workspace and data stores are shared, so one test's handlers and parts would meet the next's.
   undo:    medium: tests.rs run_on_roblox, runtime.rs PLAY, luau.rs write_roblox_tests, check.rs play
 
+2026-12-14  `defer { }` runs its block when the block it is in ends, however it ends
+  before:  spawn until arena {
+               let bubble = ForceField(Parent: character)
+               await task.wait(10)
+               bubble.Destroy()          -- never runs when the arena goes first, or a line above stops
+           }
+           -- Luau: a Trove made in the thread, `trove:Add(bubble)`, `trove:Destroy()` at the end, and a
+           -- second bag for `until`, since task.cancel runs nothing of the thread's
+  after:   spawn until arena {
+               let bubble = ForceField(Parent: character)
+               defer {
+                   bubble.Destroy()
+               }
+               await task.wait(10)
+           }
+           -- Luau: local _1 = rivet_defer(function() bubble:Destroy() end) ... rivet_done(_1)
+  why:     pains 18 and 20. `until` ends a thread from outside, and Roblox's task.cancel runs nothing of it, so what the thread made before its wait stayed; a stop left it too. The cleanup now sits where the thing is made, as with `until`, and runs at the block's end, at a `return`, `break`, `continue`, `?? return` or `try` that leaves it, at a stop, or when `until` ends the thread; several run last first, Fusion's and Scythe's order and the one things are made in (research/cleanup-and-waits.md). The block, not the function, as in Swift and Zig: in Go and Alloy (research/alloy.md: "The scope is the function, not the block") a `defer` in a loop runs only when the function ends, and a thread that loops forever (`spawn { loop { ... } }`, game 4's lobby) would pile them up and never run one. A value given back is worked out before the cleanup, and the cleanup reads names as they are when it runs, as in Swift. The bags (Maid, Janitor, Trove) need an object passed around and say nothing at the line; Alloy's `defer` and `using` are scoped to the function and tie nothing to an owner. The syntax map's game forms already wrote it this way (syntax-map/b-braces/game-forms.rivet, `shield`).
+  undo:    easy: check.rs defer, luau.rs Frame, runtime.rs DEFER
+
+2026-12-14  A `defer` can't wait, nothing in it leaves it, and it is never straight in the top level
+  before:  -- (planned)
+  after:   error: a `defer` can't wait: it may run as `until` ends its thread, and that cleanup can't be held up
+             help: wait before the `defer`, or start a `spawn { }` in it for what has to wait
+           error: `return` can't leave a `defer`: it runs every line, so all of it cleans up
+           error: a `defer` here runs as soon as the file's top level has run, while the game goes on
+  why:     it catches mistakes early. A cleanup that waits would hold up the thread that ends it, `until`'s `Destroying` handler, and every cleanup after it; one that leaves skips its own rest. The top level and a `client` block end at start-up while the game goes on, so a `defer` there would clean up at once. Among an Instance's children it would run each time they are made again: an error too.
+  undo:    easy: check.rs defer, leaves_defer; waits.rs DEFER_WAITS
+
+2026-12-14  Rivet runs a thread's `defer`s itself, at a stop and at `until`; coroutine.finally is not used
+  before:  -- a stop: rivet_thread's xpcall reports it, then raises it again; `until`: task.cancel, nothing more
+  after:   -- each thread's list of what it deferred (rivet_pending); rivet_thread runs what is left
+           -- before it raises the stop, `rivet_end` before task.cancel; an owner's threads end last
+           -- started, first ended
+           defer-threads.rivet:68: the round broke
+             at defer-threads.rivet:68
+             in the `spawn` at defer-threads.rivet:60
+           then, cleaning up: defer-threads.rivet:4: no place 4 in a list of 2
+             at defer-threads.rivet:4                      -- a `defer` that stops too
+  why:     the brief asked for coroutine.finally where it is smaller or faster than the wrapper; it is neither. On Roblox 0.750.0.7502040 (checked 2026-12-14 through Open Cloud, bench/threads/), a thread with a finally callback that stops has its stop printed twice, once with an empty stack, and an error a callback raises is printed beside the thread's, never instead of it, so a report through finally would always print twice; reading the dead thread's stack from the callback works. Off Roblox, Luau 0.750's command line runs no callback for its script's thread. A callback costs a closure and a call each run: bench/threads/wrap.luau, µs a handler run on its own thread, on Roblox 0.750.0.7502040 (wrap.roblox.out): bare 1.83, xpcall 1.92, finally 4.33, one `defer` 2.52; off Roblox, interpreted and native (wrap.out): bare 0.32 and 0.18, xpcall 0.40 and 0.22, finally 0.70 and 0.38, one `defer` 0.77 and 0.41. And Rivet ends a waiting thread only through `until`, which can run its cleanup itself. So xpcall stays, and a `defer` costs only where it is written. Threads `until` ends together end in a fixed order, the last started first, as `defer`s do: the bag was a weak table walked in hash order, which no effect could see until a thread ran cleanup (hard limit 1). Not covered: a stop in the lines that start the game, outside any thread, which ends the game.
+  undo:    medium: runtime.rs DEFER, threads, until; luau.rs uses_defer
+
+2026-12-14  A Roblox case test that needs only a clock, `task` and Instances runs off Roblox on a stand-in
+  before:  tests/cases/threads.rivet beside threads.luau: compiled only; its threads run only through tests/roblox/run.py
+  after:   tests/cases/defer-threads.rivet beside .luau and .out: run on tests/stand-in.luau at -O0 and -O1, in CI
+  why:     hard limit 1 for what a thread does when it stops or `until` ends it: every level must print the same, and only a run shows it. The stand-in is 113 lines of Luau, `task` on a clock it moves and Instances with `Destroying`, and the program sits on its own lines inside it, so the line map holds. It is not Roblox: each such case runs on real Roblox too (`python3 tests/roblox/run.py threads`). It is for case tests only; `rivet test` and its waits are the brief "Tests off Roblox".
+  undo:    easy: tests/stand-in.luau, compiler/tests/cases.rs
+
 2026-12-14  A remote's values go packed into one buffer when that sends fewer bytes
   before:  client remote fn show_round(round: RoundView) { view = round }   -- Rivet: the same after
            -- Luau, the server: the table goes as it is, its keys with every call (92 bytes)
