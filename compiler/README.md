@@ -19,8 +19,8 @@ typed program
 typed program + storage
   │  luau.rs      Luau text, laid out for speed
   ▼  linemap.rs   for each Luau line, its Rivet line
-build/            project.rs: the build folder; standin/rojo.rs: its place and model files;
-                  archive.rs: the place as a Roblox Archive
+build/            project.rs: the build folder; place/: its place and model files, read and
+                  written; archive.rs: the place as a Roblox Archive
 ```
 
 ## The stages
@@ -45,11 +45,13 @@ build/            project.rs: the build folder; standin/rojo.rs: its place and m
 
 **Tests** (`tests.rs`). A `test("name") { ... }` is a function the game never calls: both sides' modules leave it out. `tests::reach` walks each test's body, through every function it calls and the value of every top-level name it reads, and turns away anything only Roblox has (a service, `workspace`, a new Instance or a property of one, a remote, a player's saved struct, Roblox's enums, a call outside Luau's own libraries such as `task.wait`), at the test's line with the path to it. `luau::write_tests` writes a module of the tests and only what they reach, with a stand-in for `Vector3.new` and `rivet_expect` (`runtime::TESTS`) and a runner at the end (`runtime::TEST_RUNNER`): given no value it lists the tests' names; given a number it runs that test in a `pcall` and prints how it went. `tests::run` starts one Luau for the list and one for each test, so every test begins from the program as declared, and turns Luau's lines into Rivet's through the line map. `expect(a == b)` on values a failure can show is checked as `Builtin::ExpectCmp`, which keeps the two sides out of the optimizer's folding, so the report is the same at every level.
 
-**Build folder and place** (`project.rs`, `standin/`). A project is a folder with `main.rivet`. `rivet build` writes `build/`: the server's Luau as a ModuleScript, its line map, a Script that requires it when the place runs, and the stand-in's config; when any of the program runs on the client, also the client's Luau and a LocalScript that requires it, in `StarterPlayer.StarterPlayerScripts.Rivet`. `rivet place` then has Rojo 7.7.1 make `build/place.rbxl`, a whole place with a baseplate to open offline, and `build/rivet.rbxm`, the folder `Rivet` alone. In a place both scripts sit in `ServerScriptService.Rivet`. The program is a ModuleScript so that anything can start it by requiring it: the Script in a live server or Studio, and the Open Cloud task, in which scripts do not start on their own. A run on real Roblox (`tools/roblox-run.py`) sends `rivet.rbxm` inside the task, which puts it into the test place as it is, so every setting the owner made there stays: Rivet owns only its folder.
+**Build folder and place** (`project.rs`). A project is a folder with `main.rivet`. `rivet build` writes `build/`: the server's Luau and its line map in `luau/`, and the scripts of the place twice over: as Studio's Script Sync names files, in `studio/server/` (`main.luau`, a ModuleScript, and `start.legacy.luau`, a Script that requires it when the place runs) and, when any of the program runs on the client, `studio/client/` (`client.luau` and `start.local.luau`, a LocalScript). A build rewrites only the files whose text changed and removes anything else in the folder. `rivet place` then makes `build/place.rbxl`, a whole place with a baseplate to open offline, and `build/rivet.rbxm`, the folder `Rivet` alone. In a place the server's scripts sit in `ServerScriptService.Rivet` and the client's in `StarterPlayer.StarterPlayerScripts.Rivet`. The program is a ModuleScript so that anything can start it by requiring it: the Script in a live server or Studio, and the Open Cloud task, in which scripts do not start on their own. A run on real Roblox (`tools/roblox-run.py`) sends `rivet.rbxm` inside the task, which puts it into the test place as it is, so every setting the owner made there stays: Rivet owns only its folder.
 
-With `--template <place.rbxl>`, the place is that file as it is, the owner's test place as saved (`tools/roblox-template.py`), with Rivet's two folders put in and any earlier ones replaced. The template may be a Roblox Archive (`archive.rs`), as Roblox saves places from mid-January 2027: the place file inside it is filled the same way and put back, with every other record and object the archive held, as `build/place.rbx`. `--archive` writes the place as an archive without one; a new archive names its objects by BLAKE3, as Studio does. `archive.rs` reads ZIP, ZIP64 included, writes STORED entries with a fixed date so the same place gives the same bytes, and checks everything the spec asks a reader to: the manifest's order, paths, and each object against its digest.
+With `--template <place.rbxl>`, the place is that file as it is, the owner's test place as saved (`tools/roblox-template.py`), with Rivet's two folders put in and any earlier ones taken out (`project::put_folders`). The template may be a Roblox Archive (`archive.rs`), as Roblox saves places from mid-January 2027: the place file inside it is filled the same way and put back, with every other record and object the archive held, as `build/place.rbx`. `--archive` writes the place as an archive without one; a new archive names its objects by BLAKE3, as Studio does. `archive.rs` reads ZIP, ZIP64 included, writes STORED entries with a fixed date so the same place gives the same bytes, and checks everything the spec asks a reader to: the manifest's order, paths, and each object against its digest.
 
-**Stand-ins** (`standin/`). Rojo builds the place until Rivet writes place files itself; Lune 0.11.2 (`standin/lune.rs`) puts Rivet's folders into a template. The compiler decides the build folder and writes Rojo's config from it; nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
+**Place files** (`place/`). Roblox's binary format, read and written with no tool besides the compiler: a header, then chunks, one `INST` per class, one `PROP` per class and property holding a column of values, `PRNT` for the tree (`binary.rs`, from rbx-dom's description of the format). `Dom` is the tree: instances with their class and properties by the name the file uses, children, and properties that point at instances by index. Every type the format has is read into a `Value` and written back bit for bit, so a template keeps everything Studio saved, type 0x82 (a source kept outside the place, in an archive) included. Chunks are read raw, LZ4 or Zstandard (`lz4.rs`, `zstd.rs`, from the formats' own specifications: Studio saves with Zstandard) and written with LZ4. A property only some instances of a class set is written for the rest with Roblox's default (`Value::plain_for`). `tests/place.rs` round-trips every type, reads 6 Zstandard frames written by the zstd library (and any folder of more), and checks that the scripts in `studio/` are the scripts in the place.
+
+**`rivet dev`** (`dev.rs`). Builds and tests, then again whenever a `.rivet` file in the project changes, by looking at the files' times and sizes four times a second. Studio's Script Sync (released 2026-06-17, platform/roblox.md) does the rest: each Rivet folder in the place, synced once with its `build/studio/` folder, takes each change as it is written. A build that fails writes nothing, so Studio keeps the last good one. `tests/place.rs` runs `rivet dev` as the owner does: a save, a mistake and its fix.
 
 ## Laid out for speed
 
@@ -64,14 +66,15 @@ cd compiler && cargo test                                 # every case, at every
 cargo run -- test ../examples/beacons                    # a program's tests, off Roblox
 cargo run -- run ../examples/hello/main.rivet             # run off Roblox, on Luau
 cargo run -- luau ../examples/hello/main.rivet -O0        # the Luau it writes
-cargo run -- place ../examples/hello                      # build/place.rbxl and rivet.rbxm, through Rojo
+cargo run -- dev ../examples/beacons                     # build and test on every save; Studio syncs build/studio/
+cargo run -- place ../examples/hello                      # build/place.rbxl and rivet.rbxm
 cargo run -- fmt ../examples/lanterns                    # put files in the layout; --check only says
 cargo run -- tree ../syntax-map/b-braces/coin-field.rivet # the syntax tree
 cargo run -- tokens ../examples/hello/main.rivet          # tokens, as the grammar names them
 python3 ../tools/roblox-run.py ../examples/hello          # run it on real Roblox
 ```
 
-Rojo: `cargo install rojo --version 7.7.1 --locked`. Bison, for the grammar test: `apt-get install bison` (3.8).
+Bison, for the grammar test: `apt-get install bison` (3.8).
 
 ## Tests
 

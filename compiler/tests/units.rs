@@ -163,25 +163,16 @@ fn roblox_api_reads() {
 /// at y = 0 with game 1's coins inside it.
 #[test]
 fn baseplate_top_is_at_zero() {
-    use rivet::project::Layout;
-    use rivet::standin::rojo::{PLACE_CONFIG, write_configs};
-    let dir = std::env::temp_dir().join(format!("rivet-baseplate-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let layout = Layout {
-        name: "place".into(),
-        scripts: vec![],
-        client_scripts: vec![],
-        baseplate: true,
+    use rivet::place::{Dom, Value};
+    let dom = Dom::read(&rivet::project::baseplate().write().unwrap()).unwrap();
+    let ws = dom.child_of_class(None, "Workspace").unwrap();
+    let part = &dom.instances[dom.child(Some(ws), "Baseplate").unwrap()];
+    assert_eq!(part.get("size"), Some(&Value::Vector3([2048., 16., 2048.])));
+    let Some(Value::CFrame { pos, .. }) = part.get("CFrame") else {
+        panic!("no CFrame")
     };
-    write_configs(&dir, &layout).unwrap();
-    let config = std::fs::read_to_string(dir.join(PLACE_CONFIG)).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
-    assert!(
-        config.contains("\"Size\": [2048, 16, 2048]")
-            && config.contains("\"CFrame\": [0, -8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]"),
-        "{config}"
-    );
-    assert!(!config.contains("\"Position\""), "{config}");
+    assert_eq!(pos, &[0., -8., 0.]);
+    assert!(part.get("Position").is_none());
 }
 
 #[test]

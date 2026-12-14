@@ -50,12 +50,6 @@ jobs:
             fi
           done
 
-      - name: Rojo 7.7.1 (stand-in)
-        run: |
-          curl -fsSL -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip
-          mkdir -p "$HOME/.local/bin" && unzip -oq /tmp/rojo.zip -d "$HOME/.local/bin" && chmod +x "$HOME/.local/bin/rojo"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
       - name: Every example builds into a place and a model
         run: |
           for p in examples/*/; do

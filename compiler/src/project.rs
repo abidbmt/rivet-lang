@@ -8,17 +8,19 @@
 //!
 //! ```text
 //! build/
-//!   luau/main.luau             the server's Luau, a ModuleScript
-//!   luau/main.luau.map         its line map
-//!   start.server.luau          a Script that runs main when the place runs
-//!   luau/client.luau           the client's Luau, when there is a client part
-//!   luau/client.luau.map       its line map
-//!   start.client.luau          a LocalScript that runs it on each client
-//!   standin-rojo.*.project.json  the stand-in's config, written from the above
-//!   place.rbxl                 a whole place with a baseplate, from `rivet place`
-//!   place.rbx                  the place as a Roblox Archive, in place of place.rbxl,
-//!                              with `--archive` or a template that is an archive
-//!   rivet.rbxm                 the folder `Rivet` alone, from `rivet place`
+//!   luau/main.luau               the server's Luau
+//!   luau/main.luau.map           its line map
+//!   luau/client.luau             the client's Luau, when there is a client part
+//!   luau/client.luau.map         its line map
+//!   studio/server/main.luau          ServerScriptService.Rivet, as Studio's
+//!   studio/server/start.legacy.luau  Script Sync names its files: a
+//!   studio/client/client.luau        ModuleScript, a Script, and in
+//!   studio/client/start.local.luau   StarterPlayerScripts.Rivet a LocalScript
+//!   place.rbxl                   a whole place, from `rivet place`
+//!   place.rbx                    the place as a Roblox Archive, in place of
+//!                                place.rbxl, with `--archive` or a template
+//!                                that is an archive
+//!   rivet.rbxm                   the folder `Rivet` alone, from `rivet place`
 //! ```
 //!
 //! In a place, the server's two live in `ServerScriptService.Rivet`, and the
@@ -27,34 +29,60 @@
 //! the place runs in Studio or a live server, and the Open Cloud task, in which
 //! scripts do not start on their own. A run on real Roblox puts `rivet.rbxm`
 //! into the test place as it is, so Rivet owns only its folder there.
+//!
+//! A build rewrites only the files whose text changed, so Studio, syncing the
+//! two `studio/` folders, sees a change only where there is one.
 
 use std::path::{Path, PathBuf};
 
 use crate::archive;
 
 use crate::optimize::Level;
+use crate::place::{Dom, Instance, Value};
 use crate::source::SourceFile;
-use crate::standin;
 
-/// What goes into the place, read by the stand-in that builds it.
+/// What goes into the place: Rivet's two folders.
 pub struct Layout {
     pub name: String,
     pub scripts: Vec<Script>,
     /// Scripts in `StarterPlayer.StarterPlayerScripts.Rivet`, which Roblox
     /// copies to each player's client; empty when no code runs there.
     pub client_scripts: Vec<Script>,
-    /// A plain baseplate in Workspace, so the place can be played in Studio
-    /// before a game gives it a world of its own.
-    pub baseplate: bool,
 }
 
-/// One script in `ServerScriptService.Rivet`.
+/// One script in a Rivet folder.
 pub struct Script {
     /// Its name in the place.
     pub name: String,
-    /// Its file, relative to the build folder. `.server.luau` makes a Script,
-    /// `.luau` a ModuleScript.
-    pub path: String,
+    pub kind: ScriptKind,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum ScriptKind {
+    Module,
+    /// A Script, run when the place runs, with the Legacy run context.
+    Server,
+    Local,
+}
+
+impl ScriptKind {
+    fn class(self) -> &'static str {
+        match self {
+            ScriptKind::Module => "ModuleScript",
+            ScriptKind::Server => "Script",
+            ScriptKind::Local => "LocalScript",
+        }
+    }
+    /// The file name Studio's Script Sync gives a script of this kind
+    /// (create.roblox.com/docs/scripting/sync, updated 2026-12-11).
+    fn file(self, name: &str) -> String {
+        match self {
+            ScriptKind::Module => format!("{name}.luau"),
+            ScriptKind::Server => format!("{name}.legacy.luau"),
+            ScriptKind::Local => format!("{name}.local.luau"),
+        }
+    }
 }
 
 pub const START_SCRIPT: &str =
@@ -62,9 +90,15 @@ pub const START_SCRIPT: &str =
 
 pub const CLIENT_START_SCRIPT: &str = "-- Written by Rivet: runs the client's part on each player's client.\nrequire(script.Parent.client)\n";
 
+/// The folders Studio syncs, inside the build folder.
+pub const STUDIO_SERVER: &str = "studio/server";
+pub const STUDIO_CLIENT: &str = "studio/client";
+
 pub struct Built {
     pub build: PathBuf,
     pub layout: Layout,
+    /// The build folder's files that changed, by their path in it.
+    pub changed: Vec<String>,
 }
 
 /// A project's files as one source, in the order they run: each file after
@@ -173,7 +207,7 @@ fn visit(
 }
 
 /// Compiles a project into its build folder. On a mistake, the errors as the
-/// `rivet` command prints them.
+/// `rivet` command prints them, and the build folder as it was.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let dir = dir
         .canonicalize()
@@ -188,52 +222,228 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
     let luau = sides.server;
 
-    let build = dir.join("build");
-    // The build folder is written whole each time, so nothing stale survives.
-    if build.exists() {
-        std::fs::remove_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
-    }
-    let write = |rel: &str, text: &str| -> Result<(), String> {
-        let path = build.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
-    };
-    write("luau/main.luau", &luau.text)?;
-    write("luau/main.luau.map", &luau.map.to_json())?;
-    write("start.server.luau", START_SCRIPT)?;
+    let scripts = vec![
+        Script {
+            name: "main".into(),
+            kind: ScriptKind::Module,
+            source: luau.text.clone(),
+        },
+        Script {
+            name: "start".into(),
+            kind: ScriptKind::Server,
+            source: START_SCRIPT.into(),
+        },
+    ];
+    let mut files: Vec<(String, String)> = vec![
+        ("luau/main.luau".into(), luau.text.clone()),
+        ("luau/main.luau.map".into(), luau.map.to_json()),
+    ];
     let mut client_scripts = Vec::new();
     if let Some(client) = &sides.client {
-        write("luau/client.luau", &client.text)?;
-        write("luau/client.luau.map", &client.map.to_json())?;
-        write("start.client.luau", CLIENT_START_SCRIPT)?;
+        files.push(("luau/client.luau".into(), client.text.clone()));
+        files.push(("luau/client.luau.map".into(), client.map.to_json()));
         client_scripts = vec![
             Script {
                 name: "client".into(),
-                path: "luau/client.luau".into(),
+                kind: ScriptKind::Module,
+                source: client.text.clone(),
             },
             Script {
                 name: "start".into(),
-                path: "start.client.luau".into(),
+                kind: ScriptKind::Local,
+                source: CLIENT_START_SCRIPT.into(),
             },
         ];
     }
+    for (folder, list) in [(STUDIO_SERVER, &scripts), (STUDIO_CLIENT, &client_scripts)] {
+        for s in list {
+            files.push((
+                format!("{folder}/{}", s.kind.file(&s.name)),
+                s.source.clone(),
+            ));
+        }
+    }
+    let build = dir.join("build");
+    let changed = write_folder(&build, &files)?;
     let layout = Layout {
         name,
-        scripts: vec![
-            Script {
-                name: "main".into(),
-                path: "luau/main.luau".into(),
-            },
-            Script {
-                name: "start".into(),
-                path: "start.server.luau".into(),
-            },
-        ],
+        scripts,
         client_scripts,
-        baseplate: true,
     };
-    standin::rojo::write_configs(&build, &layout).map_err(|e| e.to_string())?;
-    Ok(Built { build, layout })
+    Ok(Built {
+        build,
+        layout,
+        changed,
+    })
+}
+
+/// Makes `folder` hold exactly `files`: each written only when its text
+/// changed, and anything else in the folder removed. Gives the paths that
+/// changed, written or removed.
+fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let mut changed = Vec::new();
+    for (rel, text) in files {
+        let path = folder.join(rel);
+        if std::fs::read(&path).is_ok_and(|old| old == text.as_bytes()) {
+            continue;
+        }
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| io(&path, e))?;
+        std::fs::write(&path, text).map_err(|e| io(&path, e))?;
+        changed.push(rel.clone());
+    }
+    // Anything else goes, so nothing stale survives.
+    fn sweep(
+        root: &Path,
+        at: &Path,
+        keep: &std::collections::HashSet<PathBuf>,
+        changed: &mut Vec<String>,
+    ) -> std::io::Result<bool> {
+        let mut empty = true;
+        for entry in std::fs::read_dir(at)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                if sweep(root, &path, keep, changed)? {
+                    std::fs::remove_dir(&path)?;
+                } else {
+                    empty = false;
+                }
+            } else if keep.contains(&path) {
+                empty = false;
+            } else {
+                std::fs::remove_file(&path)?;
+                let rel = path.strip_prefix(root).unwrap_or(&path);
+                changed.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+        Ok(empty)
+    }
+    let keep = files.iter().map(|(rel, _)| folder.join(rel)).collect();
+    sweep(folder, folder, &keep, &mut changed).map_err(|e| io(folder, e))?;
+    Ok(changed)
+}
+
+/// The files `rivet place` makes from one build folder.
+pub struct Outputs {
+    pub place: PathBuf,
+    pub model: PathBuf,
+}
+
+/// A Rivet folder of scripts, as instances.
+fn folder(dom: &mut Dom, scripts: &[Script], parent: Option<usize>) -> usize {
+    let f = dom.add(Instance::new("Folder", "Rivet"), parent);
+    for s in scripts {
+        let mut inst = Instance::new(s.kind.class(), &s.name);
+        if s.kind == ScriptKind::Server {
+            // Enum.RunContext.Legacy.
+            inst.set("RunContext", Value::Enum(0));
+        }
+        inst.set("Source", Value::String(s.source.as_bytes().to_vec()));
+        dom.add(inst, Some(f));
+    }
+    f
+}
+
+/// A place with nothing but a baseplate, for a game with no template.
+pub fn baseplate() -> Dom {
+    let mut dom = Dom::default();
+    let workspace = dom.service("Workspace");
+    dom.instances[workspace].set("NeedsPivotMigration", Value::Bool(false));
+    let mut part = Instance::new("Part", "Baseplate");
+    part.set("Anchored", Value::Bool(true));
+    part.set("Locked", Value::Bool(true));
+    // A place file puts a part where its CFrame says: Position does not
+    // load (BasePart.Position, CanLoad false in Studio 0.750's API dump).
+    // Size is saved as `size`. The top is at y = 0.
+    part.set("size", Value::Vector3([2048., 16., 2048.]));
+    part.set(
+        "CFrame",
+        Value::CFrame {
+            rot: [1., 0., 0., 0., 1., 0., 0., 0., 1.],
+            id: 2,
+            pos: [0., -8., 0.],
+        },
+    );
+    dom.add(part, Some(workspace));
+    dom
+}
+
+/// Puts Rivet's folders into a place: any `Rivet` folder already in
+/// `ServerScriptService` or `StarterPlayer.StarterPlayerScripts` goes first,
+/// so a place saved from an earlier build works too; everything else in the
+/// place stays as it is.
+pub fn put_folders(dom: &mut Dom, layout: &Layout) {
+    let sss = dom.service("ServerScriptService");
+    while let Some(old) = dom.child(Some(sss), "Rivet") {
+        dom.remove(old);
+    }
+    // StarterPlayerScripts is made only when the client has scripts to go in.
+    let player = match dom.child_of_class(None, "StarterPlayer") {
+        Some(p) => Some(p),
+        None if !layout.client_scripts.is_empty() => Some(dom.service("StarterPlayer")),
+        None => None,
+    };
+    let mut scripts = player.and_then(|p| dom.child_of_class(Some(p), "StarterPlayerScripts"));
+    if let Some(s) = scripts {
+        while let Some(old) = dom.child(Some(s), "Rivet") {
+            dom.remove(old);
+        }
+    }
+    folder(dom, &layout.scripts, Some(sss));
+    if !layout.client_scripts.is_empty() {
+        let player = player.unwrap();
+        let scripts = *scripts.get_or_insert_with(|| {
+            dom.add(
+                Instance::new("StarterPlayerScripts", "StarterPlayerScripts"),
+                Some(player),
+            )
+        });
+        folder(dom, &layout.client_scripts, Some(scripts));
+    }
+}
+
+/// Puts each script source an archive keeps outside its place file back
+/// into the place, from the archive's object it names. Roblox writes a
+/// property's values as one column of one type, so Rivet's own scripts, whose
+/// sources are text, and the template's must agree; text is what a place
+/// saved as `.rbxl` holds. A kept-outside value is a 1, the object's 16-byte
+/// digest, then its length as a u64 (the owner's test place, saved from
+/// Studio as an archive, 2026-12-14).
+pub fn inline_sources(
+    dom: &mut Dom,
+    object: impl Fn(&str) -> Option<Vec<u8>>,
+) -> Result<(), String> {
+    for inst in dom.instances.iter_mut() {
+        if !matches!(
+            inst.class.as_str(),
+            "Script" | "LocalScript" | "ModuleScript"
+        ) {
+            continue;
+        }
+        let name = inst.name();
+        for (prop, v) in inst.props.iter_mut() {
+            if let Value::Stored(bytes) = v {
+                if bytes.len() != 25 || bytes[0] != 1 {
+                    return Err(format!(
+                        "{name}.{prop} is kept outside the place in a way Rivet does not know"
+                    ));
+                }
+                let digest = archive::hex(&bytes[1..17]);
+                let len = u64::from_le_bytes(bytes[17..25].try_into().unwrap()) as usize;
+                let text = object(&digest).ok_or_else(|| {
+                    format!("{name}.{prop} names object {digest}, which the archive does not hold")
+                })?;
+                if text.len() != len {
+                    return Err(format!(
+                        "{name}.{prop}: object {digest} holds {} bytes, not {len}",
+                        text.len()
+                    ));
+                }
+                *v = Value::String(text);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Builds a project, then its place file and the model of its scripts. With a
@@ -241,45 +451,47 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
 /// setting saved in it stays; without one, a plain baseplate. The template may
 /// be a place file or a Roblox Archive; with an archive, or with `archive`
 /// asked for, the place is written as `build/place.rbx`, an archive holding
-/// everything the template's archive held.
+/// everything the template's archive held, and the place inside it holds
+/// every script's source as text (`inline_sources`).
 pub fn place(
     dir: &Path,
     level: Level,
     template: Option<&Path>,
     archive: bool,
-) -> Result<standin::rojo::Outputs, String> {
+) -> Result<Outputs, String> {
     let built = build(dir, level)?;
-    let mut outputs = standin::rojo::build(&built.build)?;
+    let mut outputs = Outputs {
+        place: built.build.join("place.rbxl"),
+        model: built.build.join("rivet.rbxm"),
+    };
+    let mut model = Dom::default();
+    folder(&mut model, &built.layout.scripts, None);
     let mut wrapper = None;
-    if let Some(template) = template {
-        let path = template_path(template);
-        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let place_file = if archive::is_archive(&bytes) {
-            let read = archive::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-            if read.outside() > 0 {
-                // STAND-IN: Lune reads a source kept outside the place file as
-                // empty, so it would wipe the template's own scripts.
-                return Err(format!(
-                    "{}: the archive keeps {} script source(s) outside its place file, which the stand-in that fills a template cannot read yet; use the place saved as .rbxl",
-                    path.display(),
-                    read.outside()
-                ));
-            }
-            let inner = built.build.join(if read.place_path.ends_with(".rbxlx") {
-                "template.rbxlx"
+    let mut place = match template {
+        Some(t) => {
+            let path = template_path(t);
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            if archive::is_archive(&bytes) {
+                let read = archive::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+                let mut dom =
+                    Dom::read(&read.place).map_err(|e| format!("{}: {e}", path.display()))?;
+                inline_sources(&mut dom, |digest| read.object(digest).map(<[u8]>::to_vec))
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                wrapper = Some(read);
+                dom
             } else {
-                "template.rbxl"
-            });
-            std::fs::write(&inner, &read.place).map_err(|e| format!("{}: {e}", inner.display()))?;
-            wrapper = Some(read);
-            inner
-        } else {
-            path
-        };
-        standin::lune::merge(&built.build, &place_file, &outputs.place)?;
-    }
+                Dom::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?
+            }
+        }
+        None => baseplate(),
+    };
+    put_folders(&mut place, &built.layout);
+    let place = place.write()?;
+    let model = model.write()?;
+    let write = |path: &Path, bytes: &[u8]| {
+        std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    };
     if archive || wrapper.is_some() {
-        let place = std::fs::read(&outputs.place).map_err(|e| e.to_string())?;
         let wrapped = match wrapper {
             Some(mut template) => {
                 template.place = place;
@@ -287,11 +499,12 @@ pub fn place(
             }
             None => archive::Archive::new(place),
         };
-        let out = built.build.join("place.rbx");
-        std::fs::write(&out, wrapped.write()?).map_err(|e| format!("{}: {e}", out.display()))?;
-        std::fs::remove_file(&outputs.place).map_err(|e| e.to_string())?;
-        outputs.place = out;
+        outputs.place = built.build.join("place.rbx");
+        write(&outputs.place, &wrapped.write()?)?;
+    } else {
+        write(&outputs.place, &place)?;
     }
+    write(&outputs.model, &model)?;
     Ok(outputs)
 }
 
