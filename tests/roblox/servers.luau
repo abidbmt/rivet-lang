@@ -37,7 +37,7 @@ local function wrap(inst, fakes)
 end
 
 local function server()
-	local added, removing, players, closers, remotes = {}, {}, {}, {}, {}
+	local added, removing, players, closers, remotes, notices = {}, {}, {}, {}, {}, {}
 	local Players = {
 		PlayerAdded = { Connect = function(_, f) table.insert(added, f) end },
 		PlayerRemoving = { Connect = function(_, f) table.insert(removing, f) end },
@@ -60,6 +60,8 @@ local function server()
 			return real:GetService(name)
 		end,
 		BindToClose = function(_, f) table.insert(closers, f) end,
+		-- No script can fire Roblox's restart notice; `s.notice` stands in.
+		ServerRestartScheduled = { Connect = function(_, f) table.insert(notices, f) end },
 	}, { __index = function(_, k) return real[k] end })
 	s.Instance = {
 		new = function(class)
@@ -103,6 +105,11 @@ local function server()
 			f(p)
 		end
 		p.Parent = nil
+	end
+	function s.notice(at, source, attributes)
+		for _, f in notices do
+			f(at, source, attributes)
+		end
 	end
 	function s.close()
 		for _, f in closers do

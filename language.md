@@ -414,7 +414,7 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute and when the server shuts down. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
@@ -436,6 +436,9 @@ on Garden.loaded |player, garden| {
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
+}
+on game.ServerRestartScheduled |at, source, attributes| {
+    print("this server restarts in {at.UnixTimestamp - DateTime.now().UnixTimestamp} s")
 }
 ```
 

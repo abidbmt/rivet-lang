@@ -3,7 +3,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 866 16 867 19 868 20 869 21 870 22 872 24 873 22 874 28 875 29 876 30 877 31 880 32 890 33 899 34 901 35 910 36 913 37 927 31 928 41 930 43 931 44 934 43 941 47 942 48 945 47 949 51 950 52 954 53 956 54 960 51 964 99 965 100 967 0", {"screens.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 876 16 877 19 878 20 879 21 880 22 882 24 883 22 884 28 885 29 886 30 887 31 890 32 900 33 909 34 911 35 920 36 923 37 937 31 938 41 940 43 941 44 944 43 951 47 952 48 955 47 959 51 960 52 964 53 966 54 970 51 974 99 975 100 977 0", {"screens.rivet", 0}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -842,6 +842,16 @@ local function rivet_saved_start(kinds: { any })
 			saved.sessions[player] = nil
 			if session ~= nil then
 				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
 			end
 		end
 	end)

@@ -991,3 +991,16 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            tests: all 9 passed
   why:     step 8 and pains 30, 33 and 35. Of the ways into an open Studio, Script Sync (Roblox's own, released 2026-06-17) is the only one with nothing to install: every sync tool in research/tooling.md needs a plugin, the Open Cloud instances API writes the cloud place under Team Create rather than the open session, and Studio's MCP server needs a client running beside it. Script Sync carries only scripts and folders, pain 33's complaint, but that is all Rivet puts in a place: a Rivet game makes its world in code, and the owner's world stays in the template. So the build writes each Rivet folder as Script Sync names files (`main.luau` a ModuleScript, `start.legacy.luau` a Script with the Legacy run context as before, `start.local.luau` a LocalScript), writes only the files whose text changed, and leaves them alone on a mistake, so Studio keeps the last good build. Setup is once per place, since Studio remembers a sync. `tests/place.rs` runs `rivet dev` as the owner would, edit, mistake and fix, and checks that the synced files hold exactly the scripts `rivet place` puts in the place; Studio itself can't run here, so the owner tries it. This replaces research/tooling.md's "sync stays the owner's choice": no plugin is needed, and the build folder is no longer a Rojo project.
   undo:    easy: dev.rs, project.rs write_folder
+
+2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
+  before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
+           -- nothing happens until BindToClose, which has 30 seconds for every player's save
+  after:   -- Rivet's saving writes every player's save at once, keeping each lock, as the notice comes
+           on game.ServerRestartScheduled |at, source, attributes| {
+               let left = at.UnixTimestamp - DateTime.now().UnixTimestamp
+               if source == Enum.CloseReason.RobloxMaintenance {
+                   print("Roblox restarts this server in {left} s")
+               }
+           }
+  why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`) with the notice stood in, since no script can fire it.
+  undo:    easy: runtime.rs SAVED, the ServerRestartScheduled connection
