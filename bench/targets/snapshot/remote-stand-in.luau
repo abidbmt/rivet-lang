@@ -164,8 +164,9 @@ local rivet_bench_run_service = setmetatable({
 	IsRunning = function() return true end,
 	IsStudio = function() return false end,
 }, { __index = game:GetService("RunService") })
+local rivet_bench_game = game
 local game = setmetatable({
-	GetService = function(self, name: string)
+	GetService = function(_, name: string)
 		if name == "ReplicatedStorage" then
 			return rivet_bench_storage
 		elseif name == "Players" then
@@ -173,9 +174,20 @@ local game = setmetatable({
 		elseif name == "RunService" then
 			return rivet_bench_run_service
 		end
-		return (getmetatable(self) :: any).outer:GetService(name)
+		return rivet_bench_game:GetService(name)
 	end,
-}, { outer = game })
+}, {
+	-- Everything else is the game's own, such as DescendantAdded, which some libraries watch.
+	__index = function(_, key: string)
+		local value = rivet_bench_game[key]
+		if type(value) == "function" then
+			return function(_, ...)
+				return value(rivet_bench_game, ...)
+			end
+		end
+		return value
+	end,
+})
 -- The players join once every part has loaded.
 local function rivet_bench_join()
 	for _, f in rivet_bench_players.PlayerAdded.handlers do
