@@ -27,15 +27,18 @@ pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
 
     fn update_window() {
         let count = props.item_count
+
         if count <= 0 {
             first = 1
             last = 0
             return
         }
+
         let y = math.max(scroll_y, 0)
         let height = math.max(viewport, 1)
         let top = math.max(1, math.floor(y / stride) - OVERSCAN + 1)
         let bottom = math.min(count, math.ceil((y + height) / stride) + OVERSCAN)
+
         if top != first or bottom != last {
             first = top
             last = bottom
@@ -51,6 +54,7 @@ pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
         on_scroll: |y| {
             scroll_y = y
             update_window()
+
             if let on_scroll = props.on_scroll {
                 on_scroll(y)
             }
@@ -72,25 +76,32 @@ pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
             }
         }
     }
+
     list.Name = "VirtualList"
 
     fn sync_viewport() {
         let height = list.AbsoluteSize.Y
+
         if height > 1 {
             viewport = height
         }
+
         update_window()
     }
 
     on list.GetPropertyChangedSignal("AbsoluteSize") until list {
         sync_viewport()
     }
+
     update_window()
+
     after(0) {
         sync_viewport()
     }
+
     after(0.05) {
         sync_viewport()
     }
+
     list
 }

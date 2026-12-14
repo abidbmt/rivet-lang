@@ -20,6 +20,7 @@ server fn on_join(player: Player) {
     let progress = await Progress.load(player) ?? Progress()
     let stats = Folder(Name: "leaderstats", Parent: player)
     IntValue(Name: "Coins", Value: progress.coins, Parent: stats)
+
     on player.CharacterAdded |character| {
         apply_boosts(character.Humanoid, progress)
     }
@@ -30,9 +31,11 @@ server fn on_join(player: Player) {
 server remote fn buy(player: Player, item: Item, count: int) -> bool {
     let progress = Progress.of(player) ?? return false
     let cost = price_of(item) * count
+
     if progress.coins < cost {
         return false
     }
+
     progress.coins -= cost
     true
 }
@@ -86,8 +89,10 @@ server fn autosave() {
 
 server fn shield(character: Model) {
     let bubble = ForceField(Parent: character)
+
     defer {
         bubble.Destroy()
     }
+
     await sleep(10)
 }

@@ -15,6 +15,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -25,15 +26,19 @@ pub client remote fn tell(text: string) {
 @limit(per_second: 2)
 pub server remote fn buy_pick(player: Player) {
     let miner = Miner.of(player) ?? return
+
     if miner.pick >= MAX_PICK {
         tell(player, "Your pick is the best in the quarry")
         return
     }
+
     let price = pick_price(miner.pick)
+
     if miner.coins < price {
         tell(player, "The next pick costs {price} coins")
         return
     }
+
     miner.coins -= price
     miner.pick += 1
     tell(player, "A new pick: every strike hits harder, and your bag holds more")

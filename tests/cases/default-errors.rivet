@@ -3,6 +3,7 @@ fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
 }
 
 let size = string.len("four")
+
 fn grow(by: int = size) -> int {
     return by
 }
@@ -17,6 +18,7 @@ print(spread(8, 2, radius: 3))
 print(spread(8, label: "x", radius: 2))
 print(spread(8, 1, "a", "b"))
 print(spread(radius: 2))
+
 fn twice(step: fn(int) -> int) -> int {
     return step(by: 2)
 }

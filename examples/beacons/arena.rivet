@@ -31,8 +31,19 @@ on Players.PlayerRemoving |player| {
     sides.remove(player)
 }
 
-pub let red_team = Team(Name: "Red", TeamColor: BrickColor.Red(), AutoAssignable: false, Parent: Teams)
-pub let blue_team = Team(Name: "Blue", TeamColor: BrickColor.Blue(), AutoAssignable: false, Parent: Teams)
+pub let red_team = Team(
+    Name: "Red",
+    TeamColor: BrickColor.Red(),
+    AutoAssignable: false,
+    Parent: Teams,
+)
+
+pub let blue_team = Team(
+    Name: "Blue",
+    TeamColor: BrickColor.Blue(),
+    AutoAssignable: false,
+    Parent: Teams,
+)
 
 pub fn team_of(side: Side) -> Team {
     match side {
@@ -51,11 +62,13 @@ pub fn spawn_at(side: Side) -> Vector3 {
 
 pub fn count(side: Side) -> int {
     var n = 0
+
     for player in Players.GetPlayers() {
         if sides[player] == side {
             n += 1
         }
     }
+
     n
 }
 
@@ -65,6 +78,7 @@ pub fn beacon_of(side: Side) -> Beacon? {
             return beacon
         }
     }
+
     nil
 }
 
@@ -74,17 +88,20 @@ pub fn beacon_hp(side: Side) -> int {
 
 pub fn relays_up(side: Side) -> int {
     var n = 0
+
     for relay in Relay {
         if relay.side == side and relay.hp > 0 {
             n += 1
         }
     }
+
     n
 }
 
 -- A beacon or relay glows while it stands, and its light goes out when it falls.
 on Beacon.added |beacon| {
     let color = side_color(beacon.side)
+
     Part(
         Name: "Core",
         Shape: .Ball,
@@ -98,11 +115,23 @@ on Beacon.added |beacon| {
         CanQuery: false,
         Parent: beacon,
     )
-    PointLight(Color: color, Range: 32, Brightness: if beacon.hp > 0 { 3 } else { 0 }, Parent: beacon)
+
+    PointLight(
+        Color: color,
+        Range: 32,
+        Brightness: if beacon.hp > 0 { 3 } else { 0 },
+        Parent: beacon,
+    )
 }
 
 on Relay.added |relay| {
-    PointLight(Color: side_color(relay.side), Range: 16, Brightness: if relay.hp > 0 { 2 } else { 0 }, Parent: relay)
+    PointLight(
+        Color: side_color(relay.side),
+        Range: 16,
+        Brightness: if relay.hp > 0 { 2 } else { 0 },
+        Parent: relay,
+    )
+
     relay.Transparency = 0.1
 }
 
@@ -118,6 +147,7 @@ fn beacon(side: Side) {
         Anchored: true,
         Parent: workspace,
     )
+
     Beacon.add(part, side: side, hp: BEACON_MAX)
 }
 
@@ -131,6 +161,7 @@ fn relay(side: Side, z: number) {
         Anchored: true,
         Parent: workspace,
     )
+
     Relay.add(part, side: side, hp: RELAY_MAX)
 }
 
@@ -145,6 +176,7 @@ fn base(side: Side) {
         Anchored: true,
         Parent: workspace,
     )
+
     SpawnLocation(
         Name: "{side_name(side)}Spawn",
         Size: Vector3(10, 1, 10),
@@ -156,6 +188,7 @@ fn base(side: Side) {
         Anchored: true,
         Parent: workspace,
     )
+
     beacon(side)
     relay(side, -36)
     relay(side, 36)
@@ -164,6 +197,7 @@ fn base(side: Side) {
 -- The field, its cover, the two bases, and the lobby above.
 pub fn build_arena() {
     Players.RespawnTime = 5
+
     Part(
         Name: "Field",
         Size: Vector3(320, 2, 170),
@@ -173,6 +207,7 @@ pub fn build_arena() {
         Anchored: true,
         Parent: workspace,
     )
+
     for box in covers() {
         Part(
             Name: "Cover",
@@ -184,8 +219,10 @@ pub fn build_arena() {
             Parent: workspace,
         )
     }
+
     base(.Red)
     base(.Blue)
+
     Part(
         Name: "Lobby",
         Size: Vector3(60, 2, 60),
@@ -208,6 +245,7 @@ pub fn build_arena() {
             )
         }
     }
+
     SpawnLocation(
         Name: "LobbySpawn",
         Size: Vector3(12, 1, 12),
@@ -224,6 +262,7 @@ pub fn mend_field() {
     for beacon in Beacon {
         beacon.hp = BEACON_MAX
     }
+
     for relay in Relay {
         relay.hp = RELAY_MAX
         relay.Transparency = 0.1

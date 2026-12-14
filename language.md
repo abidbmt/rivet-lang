@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 17 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 17 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, the line breaks as written, and a blank line before and after each statement or member that takes more than one line, and before a comment that follows code. One-line statements stay together as written; a blank line the author put in stays, and a run of them becomes one.
 
 ### Lines
 
@@ -15,6 +15,7 @@ A line is a statement. A line continues when it ends in an operator, a comma or 
 ```rivet
 let total = 1 +
     2
+
 let ok = total > 2
     and not false     -- a comment runs to the end of the line
 ```
@@ -71,6 +72,7 @@ let most: int = math.max(coins, 10)
 ```rivet
 print(share)
 print(full)
+
 if coins < 0 {
     error("out of coins")
 }
@@ -114,12 +116,15 @@ The last line of a block is its value; `return` leaves early. A line at the top 
 fn add(a: int, b: int) -> int {
     a + b
 }
+
 fn sign(x: number) -> int {
     if x < 0 {
         return -1
     }
+
     if x == 0 { 0 } else { 1 }
 }
+
 let doubled = add(2, 3) * 2
 ```
 
@@ -128,11 +133,14 @@ A function value is written `|x| ...`, and its type `fn(T) -> U`. A function giv
 ```rivet
 fn sum_of(items: [int], value: fn(int) -> int) -> int {
     var sum = 0
+
     for item in items {
         sum += value(item)
     }
+
     sum
 }
+
 let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
 ```
@@ -142,14 +150,17 @@ A `fn` inside a block is a function value in a name, as Luau's `local function`:
 ```rivet
 fn tally(items: [int]) -> int {
     var total = 0
+
     fn keep(n: int) {
         if n > 0 {
             total += n
         }
     }
+
     for item in items {
         keep(item)
     }
+
     total
 }
 ```
@@ -160,19 +171,24 @@ A generic function names its type parameters in `[ ]`. Each call learns them fro
 fn best[T](items: [T], score: fn(T) -> number) -> T? {
     var top: T? = nil
     var high = 0.0
+
     for item in items {
         if top == nil or score(item) > high {
             top = item
             high = score(item)
         }
     }
+
     top
 }
+
 let biggest = best([3, 9, 4], |n| n) ?? 0
 let longest = best(["a", "abc"], |s| string.len(s)) ?? ""
+
 fn none[T]() -> [T] {
     []
 }
+
 let nothing: [string] = none()
 ```
 
@@ -182,27 +198,35 @@ A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ..
 fn low_high(items: [int]) -> (int, int) {
     var low = items[1]
     var high = items[1]
+
     for n in items {
         low = math.min(low, n)
         high = math.max(high, n)
     }
+
     (low, high)
 }
+
 let (low, high) = low_high([4, 9, 2])
 var (least, most_seen) = low_high([1, 7])
 least -= 1
 let pair: (int, string) = (1, "one")
 let (_, word) = pair
+
 for (who, points) in [("Ana", 3), ("Bo", 5)] {
     print("{who}: {points}")
 }
+
 fn seat(row: int) -> (int, string)? {
     if row < 1 {
         return nil
     }
+
     (row, "row {row}")
 }
+
 let (at, label) = seat(3) ?? (0, "none")
+
 if let (row, name) = seat(2) {
     print("{name}: {row}")
 }
@@ -212,9 +236,11 @@ A parameter can have a default, which a call leaves out. A call gives its values
 
 ```rivet
 let RADIUS = 10
+
 fn spread(count: int, radius: number = RADIUS, label: string = "ring") -> string {
     "{label}: {count} at {radius}"
 }
+
 let ring = spread(8)
 let wide = spread(8, radius: 20)
 let stars = spread(8, label: "star")
@@ -232,28 +258,36 @@ if coins > 10 {
 } else {
     print("none")
 }
+
 let coin_name = if coins > 30 { "RareCoin" } else { "Coin" }
+
 while score < 100 {
     score += 1
 }
+
 fn next_turn() -> (string, int)? {
     if score > 120 {
         return nil
     }
+
     score += 10
     ("Ana", score)
 }
+
 while let (who, points) = next_turn() {
     print("{who}: {points}")
 }
+
 loop {
     score -= 7
     if score < 0 { break }
 }
+
 for i in 1..10 {
     if i % 2 == 0 { continue }
     print(i)
 }
+
 for _ in 1..3 {
     print("again")
 }
@@ -265,11 +299,13 @@ A struct is made with its fields named, in any order. A field with a default can
 
 ```rivet
 let BASE_SIZE = 2.5
+
 struct Kind {
     value: int
     size: number = BASE_SIZE
     color: Color3
 }
+
 let common = Kind(value: 1, color: Color3.fromRGB(255, 200, 40))
 let rare = Kind(value: 5, size: 4, color: Color3.fromRGB(230, 40, 40))
 print(common.size + rare.value)
@@ -301,6 +337,7 @@ struct Token {
         Token(value: 10)
     }
 }
+
 let token = Token.gold()
 print(token.worth(2))
 ```
@@ -317,6 +354,7 @@ struct Signal[T] {
         }
     }
 }
+
 let clicks: Signal[int] = Signal()
 clicks.listeners.push(|n| print(n))
 clicks.fire(2)
@@ -332,10 +370,12 @@ struct Countdown {
         if self.left == 0 {
             return nil
         }
+
         self.left -= 1
         self.left + 1
     }
 }
+
 for n in Countdown(left: 3) {
     print(n)
 }
@@ -352,9 +392,11 @@ spots.push(Vector3(0, 1, 0))
 print(primes[2])
 primes[1] = 1
 var sum = 0
+
 for p in primes {
     sum += p
 }
+
 primes.retain(|p| p > 2)
 print(primes.len())
 let first = primes.remove(1)
@@ -375,39 +417,48 @@ enum Tool {
     Sword
     Bow
 }
+
 struct Wall {
     health: number = 40
 }
+
 enum Goal {
     Walking
     Hitting(wall: Wall, next_swing: number)
     Stunned(ends: number)
 }
+
 let wall = Wall()
 var goal = Goal.Hitting(wall, next_swing: 3)
 goal = .Walking
+
 if goal == .Walking {
     goal = Goal.Stunned(ends: 2)
 }
+
 match goal {
     Walking => print("walking")
     Hitting(target, next_swing) if next_swing > 2 => print(target.health)
     Hitting(_, _) => print("waiting")
     Stunned(ends) => print(ends)
 }
+
 let reach = match Tool.Bow {
     Sword => 4
     Bow => 30
 }
+
 let size = match score {
     0 => "none"
     10 | 20 | 30 => "round"
     _ => "other"
 }
+
 enum Outcome[T] {
     Done(value: T)
     Failed(error: string)
 }
+
 let saved = Outcome.Done(5)
 let lost: Outcome[string] = .Failed("busy")
 ```
@@ -423,21 +474,26 @@ print(ages["Ana"] ?? 0)
 ages.remove("Ana")
 print(ages.len())
 ages["Bo"] = 4
+
 for (name, age) in ages {
     print("{name}: {age}")
 }
+
 let before = ages.copy()
 ages.clear()
 print(before.len())
 var best: Part? = nil
+
 fn age_next_year(name: string) -> int {
     let age = ages[name] ?? return -1
     age + 1
 }
+
 for name in ["Ana", "Bo"] {
     let age = ages[name] ?? continue
     print(age)
 }
+
 if let age = ages["Ana"] {
     print(age)
 } else {
@@ -456,9 +512,11 @@ visited.add("cave")
 visited.remove("spawn")
 print(visited.has("cave"))
 print(visited.len())
+
 for room in visited {
     print(room)
 }
+
 let colours = Set(["red", "blue", "red"])
 print(colours.len())
 let seen = visited.copy()
@@ -479,13 +537,16 @@ let coin = Part(
     Position: Vector3(0, 3, 0),
     Parent: workspace,
 )
+
 let up = Vector3(0, 1, 0)
 coin.Position += up * 2
 coin.Color = Color3.fromRGB(255, 200, 40)
 let spot = Vector3(math.random(-48, 48), 3, math.random(-48, 48))
+
 for player in Players.GetPlayers() {
     print(player.Name)
 }
+
 let found = workspace.FindFirstChild("Coin")
 let model = found as? Model
 let is_part = found is BasePart
@@ -494,6 +555,7 @@ let head = model?.FindFirstChild("Head") as? BasePart
 let at = head?.Position ?? coin.Position
 head?.Destroy()
 let sure = model!
+
 if let copy = coin.Clone() {
     copy.Parent = workspace
 }
@@ -501,15 +563,22 @@ if let copy = coin.Clone() {
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
-Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character.
+Roblox's own children are typed. `player.Character` is a `Character`, what Roblox makes every player's character hold: a `Humanoid`, a `HumanoidRootPart` and a `Head?`. A read looks at them as `as?` does, so it is `nil` while there is no character or one of them is missing. A player's `PlayerGui` and `Backpack` are children marked `?`: Roblox puts the first in when the player joins, and makes a new `Backpack` for each new character. A game whose characters are its own, with no `Humanoid`, reads `player.Character as? Model`: the character as it is.
 
 ```rivet
 fn root_of(player: Player) -> Vector3? {
     let character = player.Character ?? return nil
+
     if character.Humanoid.Health <= 0 {
         return nil
     }
+
     character.Head?.Position ?? character.HumanoidRootPart.Position
+}
+
+fn hitbox_of(player: Player) -> BasePart? {
+    let body = player.Character as? Model ?? return nil
+    body.PrimaryPart
 }
 ```
 
@@ -520,16 +589,20 @@ type Chest = Model {
     Controller: AnimationController {
         Animator: Animator
     }
+
     Open: Animation
+
     Glow: BasePart? {
         Sparks: ParticleEmitter?
     }
 }
+
 on workspace.ChildAdded |child| {
     let chest = child as? Chest ?? return
     let track = chest.Controller.Animator.LoadAnimation(chest.Open)
     track.Play()
     chest.Glow?.Sparks?.Emit(10)
+
     if let glow = chest.Glow {
         glow.Transparency = 1
     }
@@ -538,7 +611,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
 
 ```rivet
 on coin.Touched |hit| {
@@ -546,16 +619,33 @@ on coin.Touched |hit| {
     let player = Players.GetPlayerFromCharacter(character) ?? return
     print(player.Name)
     coin.Parent = nil
+
     after(5) {
         coin.Parent = workspace
     }
 }
+
 on Players.PlayerAdded |player| {
     print(player.Name)
 }
+
 on coin.GetPropertyChangedSignal("Position") {
     print(coin.Position.Y)
 }
+
+on coin.GetAttributeChangedSignal("Value") {
+    print(coin.GetAttribute("Value") as? int ?? 0)
+}
+
+let hits = BindableEvent(Name: "Hits", Parent: workspace)
+
+on hits.Event |who, at| {
+    let player = who as? Player ?? return
+    let spot = at as? Vector3 ?? Vector3(0, 0, 0)
+    print("{player.Name} at {spot.X}")
+}
+
+hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
 ```
 
 ### Waiting and lifetimes
@@ -569,8 +659,10 @@ type Lamp = Model {
     Bulb: BasePart {
         Light: PointLight
     }
+
     Shade: BasePart?
 }
+
 on Players.PlayerAdded |player| {
     on player.CharacterAdded |body| {
         let character = await body as? Character ?? return
@@ -578,6 +670,7 @@ on Players.PlayerAdded |player| {
         print("{pack.Name} for {character.Name}, at {character.Humanoid.WalkSpeed} studs a second")
     }
 }
+
 on workspace.ChildAdded |child| {
     let lamp = await child as? Lamp ?? return
     lamp.Bulb.Light.Enabled = true
@@ -610,6 +703,8 @@ digging.rivet:7: the body is gone
     Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
 ```
 
+On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; all of it is the warning just before. `rivet errors` shows them as one, with the last stop's calls.
+
 A handler, timer, `spawn` block or remote that can't wait is timed: a run past 4 ms is reported as a warning, once in 30 seconds, and shows in the MicroProfiler under the same name:
 
 ```text
@@ -633,19 +728,24 @@ $ rivet profile examples/wave-defense wave-defense.json
 ```rivet
 fn match_of(seconds: int) {
     let arena = Folder(Name: "Arena", Parent: workspace)
+
     on RunService.Heartbeat until arena |dt| {
         print(dt)
     }
+
     after(30) until arena {
         print("never, if the match ends first")
     }
+
     spawn until arena {
         await task.wait(1)
         print("a second in")
     }
+
     await task.wait(seconds)
     arena.Destroy()
 }
+
 spawn {
     await match_of(60)
 }
@@ -657,9 +757,11 @@ spawn {
 fn shield(character: Model, arena: Folder) {
     spawn until arena {
         let bubble = ForceField(Parent: character)
+
         defer {
             bubble.Destroy()
         }
+
         await task.wait(10)
     }
 }
@@ -682,43 +784,53 @@ A `server remote fn` is called from a client without its first value, the player
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
+
 server remote fn place_wall(player: Player, at: Vector3) {
     show_text(player, "placed at {at.X}")
     show_text.all("{player.Name} built a wall")
 }
+
 client remote fn show_text(text: string) {
     label.Text = text
 }
+
 @latest
 client remote fn show_clock(seconds: int) {
     label.Text = "{seconds} s"
 }
+
 @limit(per_second: 4)
 server remote fn wave(player: Player) {
     show_text.all("{player.Name} waves")
     show_clock.all(30)
 }
+
 @limit(per_second: 1, text: 500)
 server remote fn shout(player: Player, text: string) {
     show_text.all("{player.Name}: {text}")
 }
+
 enum Piece {
     Wall(height: int)
     Door(color: Color3)
     Torch
 }
+
 struct Plan {
     name: string?
     pieces: [Piece]
 }
+
 @limit(per_second: 1, pieces: 50)
 server remote fn build(player: Player, plan: Plan, pieces: [Piece]) {
     show_text(player, "{plan.pieces.len() + pieces.len()} pieces")
 }
+
 client {
     let me = Players.LocalPlayer ?? return
     print(me.Name)
     build(Plan(name: "Hut", pieces: [.Wall(height: 3), .Torch]), [.Door(color: Color3(1, 0, 0))])
+
     on UserInputService.InputBegan |input, typing| {
         if not typing {
             place_wall(Vector3(0, 0, 0))
@@ -734,10 +846,12 @@ enum Opening {
     Rewarded
     Wait(seconds: int)
 }
+
 @limit(per_second: 4)
 server remote fn open_chest(player: Player, name: string) -> Opening {
     if name == "gold" { Opening.Rewarded } else { Opening.Wait(5) }
 }
+
 client fn open(name: string) {
     match await open_chest(name) {
         Rewarded => print("opened")
@@ -754,22 +868,28 @@ struct Lot {
     bid: int = 0
     leader: string? = nil
 }
+
 synced var lot = Lot()
 synced var sales: [string] = []
+
 @limit(per_second: 4)
 server remote fn raise(player: Player, by: int) {
     lot.bid += by
     lot.leader = player.Name
 }
+
 fn sell() {
     sales.push("{lot.name} for {lot.bid}")
     lot = Lot(name: "a brass key")
 }
+
 client {
     let me = Players.LocalPlayer ?? return
     let gui = await me.PlayerGui ?? return
+
     ScreenGui(Name: "Lot", Parent: gui) {
         TextLabel(Text: "{lot.name}: {lot.bid} by {lot.leader ?? "nobody"}")
+
         for sale in sales {
             TextLabel(Text: sale)
         }
@@ -788,20 +908,25 @@ struct Plant {
     seed: Tool
     spot: Vector3
 }
+
 saved struct Garden {
     @was(gold)
     coins: int = 40
+
     best_wave: int = 0
     plants: [Plant] = []
     seeds: [Tool: int] = [.Sword: 1]
 }
+
 on Garden.loaded |player, garden| {
     print(garden.coins)
 }
+
 fn pay(player: Player, amount: int) {
     let garden = Garden.of(player) ?? return
     garden.coins += amount
 }
+
 on game.ServerRestartScheduled |at, source, attributes| {
     print("this server restarts in {at.UnixTimestamp - DateTime.now().UnixTimestamp} s")
 }
@@ -814,6 +939,7 @@ on game.ServerRestartScheduled |at, source, attributes| {
 server remote fn seed_pack(player: Player, garden: Garden) {
     garden.coins += 250
 }
+
 client {
     seed_pack()
 }
@@ -823,24 +949,30 @@ Roblox's data stores can be called by hand too, typed as Roblox's docs say. `Get
 
 ```rivet
 let store = DataStoreService.GetDataStore("Coins")!
+
 let (coins, info) = await store.UpdateAsync("player-1", |old, info| {
     let had: int = old ?? 0
     (had + 10, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
 })
+
 let (saved, _) = await store.GetAsync("player-1")
 let now: int = saved ?? 0
 ```
 
-`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again. A save written by an older game, or an attribute, is read so.
+`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, an item of one of Roblox's enums, a list `[any]` or a table `[string: any]`, whose values are `any` again, an Instance of a class, or one of Roblox's data types such as `Vector3`. A save written by an older game, an attribute, or what a Luau module sends, is read so.
 
 ```rivet
 let (old, _) = await store.GetAsync("player-2")
+
 if let coins = old as? int {
     print("an old save: {coins}")
 } else if let fields = old as? [string: any] {
     print("a new save: {fields["coins"] as? int ?? 0}")
 }
+
 let speed = workspace.GetAttribute("Speed") as? number ?? 16
+let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
+let spot = workspace.GetAttribute("Spot") as? Vector3
 ```
 
 ### Tags and attributes
@@ -851,34 +983,43 @@ A `tag struct` names a Roblox class: any Instance of that class with the struct'
 tag struct Spinner: BasePart {
     @was(rate)
     speed: number = 90
+
     turns: int = 0
     hub: Part?
 }
+
 let wheel = Spinner.add(Part(Name: "Wheel", Anchored: true, Parent: workspace), speed: 120)
 wheel.turns += 1
 wheel.CFrame *= CFrame.Angles(0, math.rad(wheel.speed), 0)
 wheel.hub = Part(Name: "Hub", Anchored: true, Parent: workspace)
+
 if let hub = wheel.hub {
     print("{wheel.Name} turns around {hub.Name}")
 }
+
 on Spinner.added |spinner| {
     print("{spinner.Name} turns at {spinner.speed}")
 }
+
 for spinner in Spinner {
     spinner.speed *= 2
 }
+
 on workspace.ChildAdded |child| {
     let spinner = child as? Spinner ?? return
     Spinner.remove(spinner)
 }
+
 server remote fn slow_down(player: Player, spinner: Spinner) {
     spinner.speed /= 2
 }
+
 client {
     on Spinner.added |spinner| {
         BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: spinner) {
             TextLabel(Text: "{spinner.turns} turns", Size: UDim2(1, 0, 1, 0))
         }
+
         let hub = await spinner.hub ?? return
         print("{spinner.Name} turns around {hub.Name}")
     }
@@ -895,22 +1036,29 @@ entity struct Spark {
     speed: Vector3 = Vector3(0, 10, 0)
     age: number = 0
 }
+
 client entity struct Glow {
     life: number = 1
 }
+
 let spark = Spark.add(at: Vector3(0, 5, 0))
 spark.age += 1
+
 on RunService.Heartbeat |dt| {
     for one in Spark {
         one.age += dt
+
         if one.age > 3 {
             Spark.remove(one)
             continue
         }
+
         one.at += one.speed * dt
     }
 }
+
 print("{Spark.len()} sparks, the first still here: {Spark.has(spark)}")
+
 client {
     let glow = Glow.add()
     glow.life -= 0.5
@@ -925,58 +1073,75 @@ A property follows what its value reads, through the functions it calls: when a 
 
 ```rivet
 var round = 1
+
 SurfaceGui(Name: "Round", Parent: workspace) {
     TextLabel(Text: "Round {round}")
 }
+
 round += 1
 
 client var picked = Tool.Sword
 client var names: [string] = []
+
 client remote fn show_names(list: [string]) {
     names = list
 }
+
 client fn name_row(name: string) -> Frame {
     Frame(Size: UDim2(1, 0, 0, 30)) {
         TextLabel(Text: name)
     }
 }
+
 client {
     let me = Players.LocalPlayer ?? return
     let gui = await me.PlayerGui ?? return
+
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: "{Garden.mine.coins} coins")
+
         let bow = TextButton(Text: "Bow", Visible: picked != .Bow) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on bow.Activated {
             picked = .Bow
         }
+
         Frame(Visible: names.len() > 0) {
             UIListLayout()
+
             for name in names {
                 name_row(name)
             }
         }
+
         if names.len() == 0 {
             TextLabel(Text: "Nobody yet")
         }
     }
 }
+
 on Players.PlayerAdded |player| {
     show_names(player, ["Ana", "Bo"])
 }
+
 client fn card(title: string) -> Frame {
     Frame(Size: UDim2(0, 200, 0, 100)) {
         TextLabel(Text: title)
     }
 }
+
 client fn pages(count: int) -> Frame {
     var page = 1
+
     card("Pages") {
         for i in page..math.min(page + 2, count) {
             TextLabel(Text: "page {i}")
         }
+
         let next = TextButton(Text: "Next")
+
         on next.Activated {
             page = math.min(page + 1, count)
         }
@@ -994,15 +1159,18 @@ pub enum Gem {
     Ruby
     Opal
 }
+
 pub fn gem_price(gem: Gem) -> int {
     match gem {
         Ruby => 40
         Opal => rarity() * 10
     }
 }
+
 fn rarity() -> int {
     3
 }
+
 pub var gems_sold = 0
 ```
 
@@ -1032,9 +1200,11 @@ A Luau package is used whole: `use astar`, then `astar.name`, in each file that 
 use astar
 
 let grid = astar.Grid(width: 8, height: 8, blockProbability: 0)
+
 if let wall = grid.getNode(2, 2) {
     wall.walkable = false
 }
+
 let path: [astar.Node] = astar.AStar(grid: grid).findPath(1, 1, 8, 8) ?? []
 print(path.len())
 ```
@@ -1057,6 +1227,7 @@ A Rivet package is a folder with `lib.rivet`, used as files of the game are: `us
 ```rivet
 -- packages/shapes/lib.rivet
 use geo.{times}
+
 pub fn area(w: int, h: int) -> int {
     times(w, h)
 }
@@ -1084,23 +1255,29 @@ enum BuyError {
     Locked
     TooPoor
 }
+
 fn buy(coins: int, price: int) -> Result[int, BuyError] {
     if price > coins {
         return Err(.TooPoor)
     }
+
     Ok(coins - price)
 }
+
 fn buy_two(coins: int) -> Result[int, BuyError] {
     let left = try buy(coins, 10)
     buy(left, 10)
 }
+
 match buy_two(25) {
     Ok(left) => print("left: {left}")
     Err(TooPoor) => print("too poor")
     Err(Locked) => print("locked")
 }
+
 let after = buy(5, 10) ?? 0
 let _ = buy(5, 10)
+
 fn name_of(id: User) -> Result[string, string] {
     Ok(try await Players.GetNameFromUserIdAsync(id))
 }
@@ -1115,6 +1292,7 @@ fn save_coins(store: DataStore, key: string, coins: int) {
         Err(message) => warn("not saved: {message}")
     }
 }
+
 fn shown_name(id: User) -> string {
     catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 }
@@ -1128,6 +1306,7 @@ fn shown_name(id: User) -> string {
 fn pick_side(red: int, blue: int) -> Tool {
     if blue < red { .Bow } else { .Sword }
 }
+
 test("a newcomer joins the smaller side") {
     expect(pick_side(3, 2) == .Bow)
     expect(pick_side(2, 2) == .Sword)
@@ -1138,8 +1317,10 @@ A test can wait. It runs on a clock of its own: `await task.wait(30)` moves the 
 
 ```rivet
 var round_left = 0
+
 fn start_round(seconds: int) {
     round_left = seconds
+
     spawn {
         while round_left > 0 {
             await task.wait(1)
@@ -1147,6 +1328,7 @@ fn start_round(seconds: int) {
         }
     }
 }
+
 test("a round counts down to 0") {
     start_round(60)
     await task.wait(30.5)
@@ -1231,6 +1413,7 @@ let poem = """
     first line
     second line, {coins}
     """
+
 let steps = 1..10
 ```
 
@@ -1253,9 +1436,11 @@ let next = queue.pop() ?? break
 ```rivet
 let double = |x: int| x * 2
 let shout = |text: string| -> string { text.upper() + "!" }
+
 fn first[T](items: [T]) -> T? {
     items[1]
 }
+
 let one = first[int]([1, 2])
 ```
 
@@ -1268,6 +1453,7 @@ let size = match score {
     1..9 => "few"
     n is number => "other"
 }
+
 {
     let temp = 5
     print(temp)
@@ -1288,17 +1474,21 @@ enum Gear {
         }
     }
 }
+
 trait Priced {
     fn price(self) -> int
 }
+
 impl Priced for Item {
     fn price(self) -> int {
         10
     }
 }
+
 fn cheapest[T: Priced](items: [T]) -> T? {
     nil
 }
+
 type PlayerId = int
 ```
 
@@ -1328,6 +1518,7 @@ Timers and passed blocks:
 every(60) {
     autosave()
 }
+
 every_frame |dt| {
     step(dt)
 }

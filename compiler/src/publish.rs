@@ -197,6 +197,9 @@ pub fn publish(
 
 /// One error, as many times as it happened.
 struct Seen {
+    /// The error's message and stack, which repeats are counted by.
+    key: String,
+    /// The same with the rest of its last stop, when it had one.
     text: String,
     side: &'static str,
     times: u64,
@@ -313,45 +316,55 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         let server = read_map(&folder.join("main.luau.map"));
         let client = read_map(&folder.join("client.luau.map"));
         let mut seen: Vec<Seen> = Vec::new();
-        let mut add = |entry: &Json, side: &'static str| {
-            if !is_error(entry) {
-                return;
-            }
-            let message = entry.get_str("message").unwrap_or("");
-            let stack = entry.get_str("stackTrace").unwrap_or("");
-            let mut text = translate(message, server.as_ref(), client.as_ref());
-            let stack = translate(stack, server.as_ref(), client.as_ref());
-            // The stack's Rivet lines; Roblox's own frames, Rivet's start
-            // script and the "Stack Begin" and "Stack End" around them add
-            // nothing a Rivet game can change.
-            let frames: Vec<&str> = stack
-                .lines()
-                .map(str::trim)
-                .filter(|l| l.contains(".rivet:"))
-                .collect();
-            if !frames.is_empty() {
-                text.push_str("\n  stack:\n");
-                for line in frames {
-                    text.push_str(&format!("    {line}\n"));
+        let mut add = |log: &[Json], side: &'static str| {
+            let mut rests = stop_rests(log);
+            for entry in log.iter().filter(|e| is_error(e)) {
+                let message = entry.get_str("message").unwrap_or("");
+                let stack = entry.get_str("stackTrace").unwrap_or("");
+                let when = entry
+                    .get_str("messageTimestampMs")
+                    .unwrap_or("")
+                    .to_string();
+                let mut key = translate(message, server.as_ref(), client.as_ref());
+                let stack = translate(stack, server.as_ref(), client.as_ref());
+                // The stack's Rivet lines; Roblox's own frames, Rivet's start
+                // script and the "Stack Begin" and "Stack End" around them add
+                // nothing a Rivet game can change.
+                let frames: Vec<&str> = stack
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| l.contains(".rivet:"))
+                    .collect();
+                let rest = take_rest(&mut rests, message, &when);
+                let mut text = key.clone();
+                if let Some(rest) = rest {
+                    text.push('\n');
+                    text.push_str(rest.trim_end());
                 }
-            }
-            let when = entry
-                .get_str("messageTimestampMs")
-                .unwrap_or("")
-                .to_string();
-            match seen.iter_mut().find(|s| s.text == text && s.side == side) {
-                Some(s) => {
-                    s.times += 1;
-                    if when > s.last {
-                        s.last = when;
+                if !frames.is_empty() {
+                    let mut lines = String::from("\n  stack:\n");
+                    for line in frames {
+                        lines.push_str(&format!("    {line}\n"));
                     }
+                    key.push_str(&lines);
+                    text.push_str(&lines);
                 }
-                None => seen.push(Seen {
-                    text,
-                    side,
-                    times: 1,
-                    last: when,
-                }),
+                match seen.iter_mut().find(|s| s.key == key && s.side == side) {
+                    Some(s) => {
+                        s.times += 1;
+                        if when >= s.last {
+                            s.last = when;
+                            s.text = text;
+                        }
+                    }
+                    None => seen.push(Seen {
+                        key,
+                        text,
+                        side,
+                        times: 1,
+                        last: when,
+                    }),
+                }
             }
         };
 
@@ -366,14 +379,13 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
             let Some(job) = s.get_str("jobId") else {
                 continue;
             };
-            for entry in pages(
+            let log = pages(
                 &format!(
                     "/server-management/v1/universes/{universe}/places/{place}/versions/{version}/game-servers/{job}/logs"
                 ),
                 "gameServerLogs",
-            )? {
-                add(&entry, "server");
-            }
+            )?;
+            add(&log, "server");
         }
         // Every play session on this version, and its client's logs.
         let sessions = cloud::call(
@@ -394,14 +406,13 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
             let (Some(job), Some(id)) = (s.get_str("jobId"), s.get_str("playSessionId")) else {
                 continue;
             };
-            for entry in pages(
+            let log = pages(
                 &format!(
                     "/server-management/v1/universes/{universe}/places/{place}/game-servers/{job}/client-sessions/{id}/logs"
                 ),
                 "clientLogs",
-            )? {
-                add(&entry, "client");
-            }
+            )?;
+            add(&log, "client");
         }
         let count: u64 = seen.iter().map(|s| s.times).sum();
         report.push_str(&format!(
@@ -438,6 +449,87 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         report.push('\n');
     }
     Ok(report)
+}
+
+/// A thread's stop on Roblox is two entries: a warning with all of it, its
+/// first line and then the rest, written by `LogService:Warn("{stop}\n{more}")`,
+/// and just after it the error, the first line alone, which the Error Report
+/// counts by its text (runtime.rs, THREADS). These are the warnings of one log
+/// that can be such a rest: their first line, their time and the rest.
+fn stop_rests(log: &[Json]) -> Vec<(String, String, String)> {
+    let mut out = Vec::new();
+    for entry in log {
+        let warning = match entry.get("severity") {
+            Some(Json::Num(n)) => n == "2",
+            Some(Json::Str(s)) => s.contains("Warning") || s == "2",
+            _ => false,
+        };
+        if !warning {
+            continue;
+        }
+        let when = entry
+            .get_str("messageTimestampMs")
+            .unwrap_or("")
+            .to_string();
+        let message = entry.get_str("message").unwrap_or("");
+        // The message as written, or its template with the values beside it.
+        let (first, rest) = match message.split_once('\n') {
+            Some((first, rest)) if message != "{stop}\n{more}" => (first, rest),
+            _ => {
+                // Roblox gives the values as JSON text in `context`.
+                let parsed = entry.get_str("context").and_then(|c| Json::parse(c).ok());
+                match parsed
+                    .as_ref()
+                    .and_then(find_context)
+                    .or_else(|| find_context(entry))
+                {
+                    Some((first, rest)) => {
+                        out.push((first.to_string(), when, rest.to_string()));
+                        continue;
+                    }
+                    None => continue,
+                }
+            }
+        };
+        out.push((first.to_string(), when, rest.to_string()));
+    }
+    out
+}
+
+/// The values of a structured warning, wherever the log puts them: an object
+/// with the strings `stop` and `more`.
+fn find_context(v: &Json) -> Option<(&str, &str)> {
+    match v {
+        Json::Obj(fields) => match (v.get_str("stop"), v.get_str("more")) {
+            (Some(stop), Some(more)) => Some((stop, more)),
+            _ => fields.iter().find_map(|(_, f)| find_context(f)),
+        },
+        Json::Arr(items) => items.iter().find_map(find_context),
+        _ => None,
+    }
+}
+
+/// The rest of the stop whose error is `message` at `when`: the warning with
+/// the same first line, the latest not after it, which is then taken.
+fn take_rest(
+    rests: &mut Vec<(String, String, String)>,
+    message: &str,
+    when: &str,
+) -> Option<String> {
+    let best = rests
+        .iter()
+        .enumerate()
+        .filter(|(_, (first, at, _))| first == message && at.as_str() <= when)
+        .max_by(|a, b| a.1.1.cmp(&b.1.1))
+        .or_else(|| {
+            rests
+                .iter()
+                .enumerate()
+                .filter(|(_, (first, _, _))| first == message)
+                .min_by(|a, b| a.1.1.cmp(&b.1.1))
+        })
+        .map(|(i, _)| i)?;
+    Some(rests.remove(best).2)
 }
 
 fn plural(n: u64, what: &str) -> String {

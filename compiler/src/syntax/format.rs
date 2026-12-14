@@ -8,18 +8,41 @@
 //! the top of a block or the end of the file. A comment keeps its line; one
 //! after code keeps its column while the code still fits before it.
 //!
+//! Parts stand apart: among the statements of a block or the file, and the
+//! members of a struct, an enum or an `impl`, one that takes more than one
+//! line has a blank line before and after it, and so does a comment on its
+//! own line that follows code. One-line statements stay together as written.
+//! A `match`'s arms are left as written.
+//!
 //! The text is read again afterwards: its tokens must be the same, in the same
 //! order, with the same line ends, or nothing is written.
 
+use std::collections::HashSet;
+
 use super::lexer::{Tok, Token, lex};
+use super::tree::ExprKind;
 use crate::diag::Diagnostic;
 use crate::source::Span;
 
 /// The file in its layout, or why it can't be read.
 pub fn format(text: &str) -> Result<String, Diagnostic> {
     let tokens = lex(text)?;
-    super::parse(text)?;
-    let out = Layout::new(text, &tokens).run();
+    let tree = super::parse(text)?;
+    // The `{` of each `match`: its arms are not parts.
+    let arms = tree
+        .exprs
+        .iter()
+        .filter_map(|e| match e.kind {
+            ExprKind::Match { scrutinee, .. } => {
+                let after = tree.exprs[scrutinee as usize].span.end;
+                tokens
+                    .iter()
+                    .position(|t| t.span.start >= after && matches!(t.tok, Tok::LBrace))
+            }
+            _ => None,
+        })
+        .collect();
+    let out = Layout::new(text, &tokens).run(&arms);
     let again = lex(&out).map_err(|_| broke())?;
     let same =
         tokens.len() == again.len() && tokens.iter().zip(&again).all(|(a, b)| a.tok == b.tok);
@@ -149,7 +172,10 @@ impl<'a> Layout<'a> {
             Tok::Comma | Tok::RParen | Tok::RBracket | Tok::QDot | Tok::Question => return false,
             Tok::Bang | Tok::Colon | Tok::DotDot => return false,
             Tok::Dot => return !ends_value(a),
-            Tok::LParen | Tok::LBracket => return !callable(a),
+            // `-(a + b)`: a sign, not a subtraction.
+            Tok::LParen | Tok::LBracket => {
+                return !callable(a) && !(matches!(a, Tok::Minus) && self.unary(i));
+            }
             _ => {}
         }
         match a {
@@ -165,9 +191,10 @@ impl<'a> Layout<'a> {
         i == 0 || !ends_value(&self.toks[i - 1].tok)
     }
 
-    fn run(mut self) -> String {
+    fn run(mut self, arms: &HashSet<usize>) -> String {
         let toks = self.toks;
         let n = toks.len();
+        let apart = self.apart(arms);
         let mut open: Vec<Open> = Vec::new();
         // The last token of code written, and the indent of its line.
         let mut prev: Option<usize> = None;
@@ -194,6 +221,11 @@ impl<'a> Layout<'a> {
                 continue;
             }
             let line = tline[i];
+            // A part that stands apart: a blank line before it, or before the
+            // comments above it.
+            if apart.contains(&i) {
+                blank = blank.max(1);
+            }
             // Comments and blank lines between the last line and this one.
             for l in self.line_of(line_end.min(self.text.len()))..line {
                 if self.starts[l] < line_end {
@@ -318,6 +350,118 @@ impl<'a> Layout<'a> {
             }
         }
         self.out
+    }
+
+    /// The first token of each part that has a blank line before it: a
+    /// statement or member that takes more than one line, or follows one, or
+    /// has a comment of its own above it, and is not the first in its block.
+    fn apart(&self, arms: &HashSet<usize>) -> HashSet<usize> {
+        struct Frame {
+            /// A block of parts: the file, or a `{ }` other than a `match`'s
+            /// or a `use`'s.
+            parts: bool,
+            /// The last line of the part before, and whether it took more than one.
+            last: Option<(usize, bool)>,
+            /// The last token of the part being read.
+            until: Option<usize>,
+        }
+        let toks = self.toks;
+        let line = |k: usize| self.line_of(toks[k].span.start as usize);
+        let end_line = |k: usize| {
+            let s = toks[k].span;
+            self.line_of((s.end as usize).saturating_sub(1).max(s.start as usize))
+        };
+        let mut out = HashSet::new();
+        let mut frames = vec![Frame {
+            parts: true,
+            last: None,
+            until: None,
+        }];
+        let mut at_start = true;
+        for k in 0..toks.len() {
+            let t = &toks[k].tok;
+            if matches!(t, Tok::Eof) {
+                break;
+            }
+            if matches!(t, Tok::Newline) {
+                at_start = true;
+                continue;
+            }
+            let frame = frames.last_mut().unwrap();
+            if at_start
+                && frame.parts
+                && frame.until.is_none_or(|u| k > u)
+                && !is_close(t)
+                && !matches!(t, Tok::Else)
+            {
+                let last = self.part_end(k);
+                let multi = end_line(last) > line(k);
+                if let Some((before, was_multi)) = frame.last {
+                    let commented = (before + 1..line(k))
+                        .any(|l| self.line_text(l).trim_start().starts_with("--"));
+                    if was_multi || multi || commented {
+                        out.insert(k);
+                    }
+                }
+                frame.last = Some((end_line(last), multi));
+                frame.until = Some(last);
+            }
+            at_start = false;
+            if is_open(t) {
+                let tight =
+                    matches!(t, Tok::LBrace) && k > 0 && matches!(toks[k - 1].tok, Tok::Dot);
+                frames.push(Frame {
+                    parts: matches!(t, Tok::LBrace) && !tight && !arms.contains(&k),
+                    last: None,
+                    until: None,
+                });
+                at_start = true;
+            } else if is_close(t) && frames.len() > 1 {
+                frames.pop();
+            }
+        }
+        out
+    }
+
+    /// The last token of the part that starts at token `k`: up to the end of
+    /// its statement, through the blocks it opens, and past the attributes
+    /// above a declaration.
+    fn part_end(&self, k: usize) -> usize {
+        let toks = self.toks;
+        let mut depth = 0usize;
+        let mut last = k;
+        let mut attrs = matches!(toks[k].tok, Tok::At);
+        let mut j = k;
+        while j < toks.len() {
+            let t = &toks[j].tok;
+            match t {
+                Tok::Eof => break,
+                Tok::Newline if depth == 0 => {
+                    let next = toks.get(j + 1).map(|t| &t.tok);
+                    if attrs && matches!(next, Some(Tok::At)) {
+                        // another attribute
+                    } else if attrs {
+                        attrs = false;
+                    } else {
+                        break;
+                    }
+                }
+                Tok::Newline => {}
+                _ if is_open(t) => depth += 1,
+                _ if is_close(t) => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                _ => {}
+            }
+            if !matches!(t, Tok::Newline) {
+                last = j;
+            }
+            j += 1;
+        }
+        last
     }
 
     /// Whether a space goes between tokens `a` and `b`, with only line ends

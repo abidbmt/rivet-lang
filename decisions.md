@@ -2245,6 +2245,100 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the brief from the game pages (PR 86): five slips got a help that didn't fit. A nil is handled best where the `let` made it, so the help names that line's own code with the leave that fits there: `?? continue` in a loop, `?? return` with the value the function gives back (`false`, `nil`, `0`, `""`), `!` in a test, inline for a chain, `if let` where nothing can leave, `?.` when the read is a `let`'s whole value or a line's call, and a name for a chain that is set. Each name is told once, where it is first read, since the fix is in one place (orchard's slip went from 4 errors to 1, starfall's and quarry's from 2). A top-level name a function reads from further down says so, or says it lives on the other side when the function runs there, since moving it up wouldn't mend that. `did you mean` weighs case only between names equally close, and a lowercase name that is a type's says the type needs a value. Slips found on the same pages got the same treatment: `/` where an int goes offers `//`, a fraction `math.round`, a CFrame where a Vector3 goes `.Position`, a string that names an enum case `.Iron`, `"47"` compared with an int `47`, a client remote called without its player or a server remote with one names the call written right, and a misspelt field, a mistaken `use` or a product's missing saved struct no longer adds an error for each read after it. `??` with `continue` and `break` was built and is now in language.md. No change to how Rivet looks.
   undo:    easy: check.rs `nil_note`, `fit_help`, `below_sides`, `remote_call`; waits.rs `first_wait`
 
+2026-12-14  A stop on Roblox is its first line as the error, and the rest a structured warning just before it
+  before:  -- Luau, every stop in a thread:
+           error(`{message}\n  in the {started}, sent by Ana (1): share(0)\n  the last calls the server heard, ...`, 0)
+           -- Error Report: one error per stop, since its text holds who sent what and "3.1 s before"
+  after:   -- Luau, on Roblox (LogService:Warn there); off Roblox unchanged:
+           logs:Warn("{stop}\n{more}", { stop = first, more = rest })   -- the whole stop, counted by its template
+           error(first, 0)                                               -- "main.rivet:9: an int // by 0", counted by its text
+           logs:Warn("slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms })
+           -- $ rivet errors tests/roblox/stops
+           -- main.rivet:9: an int // by 0
+           --   2 times on the server, last at ...
+           --   in the remote `share`, sent by Ana (1): share(0)
+           --   the last calls the server heard, oldest first: ...
+  why:     pains 39 and 20. The Error Report counts an error by a hash of its message (Error Reporting guide, read 2026-12-14: "Each distinct error is identified by a message hash"; groups are regex rules on the message), so a stop whose text names players, values and seconds is a new error every time. Checked on the test game's Error Report through Open Cloud (`ErrorCount` by `MessageHash`, `log-details`): warnings are counted too, and Roblox already writes `<Player>` for a player's name in a client's error, but not the rest. Structured logs are counted by template, and on Roblox 0.750 (Luau execution task, 2026-12-14) `LogService:Warn(template, context)` prints the filled-in text, through MessageOut too. So the error a thread raises is its first line, its Rivet place and message, and the rest goes just before it as one structured warning whose template never changes. Roblox's own stack stays on the error. Not `LogService:Error`: its server logs have no stack trace (a known issue, server-logs post), and `error` keeps it. The slow-thread warning is structured too, so its milliseconds don't split it. `rivet errors` joins each stop with the warning before it that has the same first line, from the rendered text or from a `stop`/`more` context, counts repeats by the error and its stack, and shows the last stop's rest. Off Roblox there is no `LogService:Warn`, so stops in `rivet run` and the case tests are whole, and no expected output changed. Checked: `tests/roblox/run.py threads` and `quarry` on real Roblox, which now read the whole stop from the warning and check the error is the first line alone; `tests/cloud.rs` with two stops of different calls and a template with its context. Checked live, 2026-12-14, Roblox 0.750: Luau execution tasks never reached the Error Report in 30 minutes, so `tests/roblox/stops`, whose remote stops twice with different calls heard, was published live to the check place and the owner joined it once. The Error Report (`ErrorCount` by `MessageHash`, then `log-details`) shows `main.rivet:9: an int // by 0` as one error counted 2, and the warning as one entry, `{stop}\n{more}`, counted 2. The server log gives the warning's text filled in, with `messageTemplate` and `context` (JSON text) beside it, and `rivet errors tests/roblox/stops` printed the stop once, "2 times on the server", with the last stop's three calls.
+           Rivet's stand-in server (`compiler/src/standin/`, from main since) gets `LogService:Warn`, filling in the template as Roblox does, so tests that reach Roblox still run off it.
+  undo:    easy: runtime.rs THREADS (`logs`), publish.rs (`stop_rests`, `take_rest`)
+
+2026-12-14  An attribute's Roblox enum item, and its change, read from Rivet
+  before:  let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- error: `as?` from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not Enum.KeyCode
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+           -- error: `on` needs an event, such as `part.Touched`, and this is RBXScriptSignal
+  after:   let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- Luau: if not (typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode) then key = nil end
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+  why:     WTH's activation (ports/wth-activation) keeps a part's key in an attribute and switches a part on and off when its `Activatable` attribute changes. An attribute holds an EnumItem as well as the values `as?` already asked for, so `as?` asks its enum too. GetAttributeChangedSignal fires with no values, as GetPropertyChangedSignal does (its docs: "similar to GetPropertyChangedSignal() but for attributes"), so tools/roblox-api.py types it `event()` and `on` takes it. Both were what the port needed and small.
+  undo:    easy: check.rs `as_opt`; luau.rs `class_test`, `class_test_fails`; the override in tools/roblox-api.py
+
+2026-12-14  A port that can't print what its original prints says what it prints instead
+  before:  every port prints expected.out
+  after:   ports/wth-activation/port.out: expected.out with KeyPad pressed, five lines more
+           -- original:  if not gameProcessed and inputObject == activation.ActivationKeyCode(instance) then
+           -- Rivet:     error: InputObject and Enum.KeyCode? are never equal
+           -- port:      if not processed and input.KeyCode == activation_key_code(instance) {
+  why:     the original compares an `InputObject` with an `Enum.KeyCode`, which are never equal, so its KeyCode way of switching on never works. Rivet refuses the line, so the port must write what it means. `compiler/tests/ports.rs` checks a port against `port.out` where there is one, the original still against `expected.out`, and fails if the two are the same; the port's README names each line that differs. The old harness had the same, `apart:`.
+  undo:    easy: compiler/tests/ports.rs `port_out`
+
+2026-12-14  Rivet beside a game's Luau: Roblox's calls of any count, `as?` an Instance from `any`, a game's own characters
+  before:  network.log.Fire("monster hit", manifest, health)     -- error: `BindableEvent.Fire` takes 1 values, and is given 3
+           on remote.OnServerEvent |player, hitbox, at| { }      -- error: this event gives 1 value
+           let part = hitbox as? BasePart                        -- error: `as?` from `any` gives an int, a number, ...
+           let body = player.Character as? Model                 -- nil in Vesteria: its characters have no Humanoid
+  after:   network.log.Fire("monster hit", manifest, health)
+           on network.playerRequest_damageEntity.OnServerEvent |player, hitbox, position, sourceType, sourceId, sourceTag, guid| {
+               let target = (hitbox as? BasePart) as? Hitbox ?? return
+               let at = position as? Vector3 ?? return
+           }
+           let body = player.Character as? Model ?? return nil
+           -- Luau: if not (typeof(part) == "Instance" and part:IsA("BasePart")) then part = nil end
+           --       if typeof(at) ~= "Vector3" then at = nil end
+           --       local body = player.Character  if body ~= nil and not body:IsA("Model") then body = nil end
+  why:     Vesteria's damage manager is one module of a Luau game: its hits come in on a RemoteEvent and BindableEvents that Vesteria's network module made, with six values, and it sends on others. Roblox's API dump types those values `Tuple`, which tools/roblox-api.py wrote as one `any`; now a last `Tuple` is `...: any`, so `Fire`, `FireAllClients`, `Invoke` take values as written and `Event`, `OnServerEvent` give each name an `any`. What arrives is asked with `as?`, which from `any` now gives an Instance of a class (`typeof` "Instance", then `IsA`) or a Roblox data type (`typeof`). `player.Character` stays Roblox's rig, but `player.Character as? Model` reads the model as it is, since a game with its own characters has no `Humanoid`; children.rivet's `as? Body` loses a check it made twice. A Rivet game's own remotes stay `server remote fn`, checked whole; these are for the edge with Luau.
+  undo:    easy: tools/roblox-api.py `params` (then api.txt again); roblox.rs `event`; types.rs `Signal`; check.rs `on`, `as_opt`; luau.rs `class_test`
+
+2026-12-14  Parts stand apart: `rivet fmt` puts a blank line around every block and every statement that takes more than one line
+  before:  fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+               finish()
+               TextLabel(Text: "Draw your boat", Position: UDim2(0, 12, 0, 8), Size: UDim2(1, -24, 0, 26), TextScaled: true)
+           }
+  after:   fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+           
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+           
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+           
+               finish()
+           
+               TextLabel(
+                   Text: "Draw your boat",
+                   Position: UDim2(0, 12, 0, 8),
+                   Size: UDim2(1, -24, 0, 26),
+                   TextScaled: true,
+               )
+           }
+           -- the Luau Rivet writes is spaced the same way: a blank line around each `function`, `if`, `for` and `do`
+  why:     the owner, 14 December: the code is "bunched together with no empty lines in between, making it harder to read". The formatter kept the author's blank lines but added none, and every game was written with few. Now, among the statements of a block or the file, and the members of a struct, an enum or an `impl`, one that takes more than one line has a blank line before and after it, and so does a comment of its own after code; one-line statements stay together, so a run of settings still reads as one group. Line breaks are still kept as written; only blank lines are added. A `match`'s arms stay as written, since an arm is one case, not a step. Every game, case, check and language.md sample is reformatted, and every Instance line past 100 columns takes one property a line; `cargo test` fails on a file or sample out of the layout. `-(a + b)` no longer gets a space after its sign.
+  undo:    easy: compiler/src/syntax/format.rs `apart`, compiler/src/luau.rs `space_luau`
+
 2026-12-14  `var (a, b) = ...` takes a tuple apart into names that can change
   before:  let (moved_pos, moved_vel, hit_something) = self.project_velocity(state.pos, flat_vel, delta)
            var walk_vel = moved_vel                       -- Chickynoid's port, to change one part

@@ -6,17 +6,22 @@ local function rivet_nonzero(n: number, op: string, ...): number
 	if n == 0 then
 		error(`an int {op} by 0`, 2)
 	end
+
 	return n
 end
+
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
 local function share(pot: number, people: number)
 	return pot // (if people == 0 then rivet_nonzero(0, "//") else people)
 end
+
 local function left(pot: number, people: number)
 	return pot % (if people == 0 then rivet_nonzero(0, "%") else people)
 end
+
 local coins: number = 100
 coins //= 3
 print(coins)

@@ -52,7 +52,18 @@ on Players.PlayerRemoving |player| {
 
 pub fn launch(weapon: Weapon, side: Side, by: Player, level: int, at: Vector3, speed: Vector3, turret: bool) {
     next_id += 1
-    shots.push(Shot(id: next_id, weapon: weapon, side: side, by: by, level: level, at: at, speed: speed, turret: turret))
+
+    shots.push(Shot(
+        id: next_id,
+        weapon: weapon,
+        side: side,
+        by: by,
+        level: level,
+        at: at,
+        speed: speed,
+        turret: turret,
+    ))
+
     flew.push(Flight(id: next_id, weapon: weapon, side: side, at: at, speed: speed))
 }
 
@@ -69,37 +80,46 @@ fn burst(shot: Shot, radius: number) {
     let enemy = other(shot.side)
     let full = power(shot)
     let walls = math.round(full * gun(shot.weapon).walls)
+
     for beacon in Beacon {
         if beacon.side == enemy {
             let d = math.max(0, (beacon.Position - shot.at).Magnitude - beacon.Size.X / 2)
             let hit = blast(walls, d, radius)
+
             if hit > 0 {
                 hit_beacon(beacon, hit, shot.by)
             }
         }
     }
+
     for relay in Relay {
         if relay.side == enemy {
             let hit = blast(walls, (relay.Position - shot.at).Magnitude, radius)
+
             if hit > 0 {
                 hit_relay(relay, hit, shot.by)
             }
         }
     }
+
     for turret in Turret {
         if turret.side == enemy {
             let hit = blast(walls, (turret.Position - shot.at).Magnitude, radius)
+
             if hit > 0 {
                 turret.hp -= hit
             }
         }
     }
+
     for player in Players.GetPlayers() {
         if sides[player] != enemy {
             continue
         }
+
         let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
         let hit = blast(full, (at - shot.at).Magnitude, radius)
+
         if hit > 0 {
             hurt(player, hit, shot.by, with(shot), shot.side)
         }
@@ -109,10 +129,17 @@ fn burst(shot: Shot, radius: number) {
 fn land(shot: Shot) {
     shot.done = true
     let radius = gun(shot.weapon).splash
+
     if radius > 0 and not shot.turret {
         burst(shot, radius)
     }
-    landed.push(Landing(id: shot.id, at: shot.at, blast: if shot.turret { 0 } else { radius }, side: shot.side))
+
+    landed.push(Landing(
+        id: shot.id,
+        at: shot.at,
+        blast: if shot.turret { 0 } else { radius },
+        side: shot.side,
+    ))
 }
 
 -- What a shot hit, if anything: the enemy's beacon, relays, turrets, then players.
@@ -120,48 +147,60 @@ fn strike(shot: Shot) {
     let g = gun(shot.weapon)
     let enemy = other(shot.side)
     let walls = math.round(power(shot) * g.walls)
+
     for beacon in Beacon {
         if beacon.side == enemy and (beacon.Position - shot.at).Magnitude < beacon.Size.X / 2 + 1 {
             if g.splash == 0 {
                 hit_beacon(beacon, walls, shot.by)
             }
+
             land(shot)
             return
         }
     }
+
     for relay in Relay {
         if relay.side == enemy and relay.hp > 0 and (relay.Position - shot.at).Magnitude < 4 {
             if g.splash == 0 {
                 hit_relay(relay, walls, shot.by)
             }
+
             land(shot)
             return
         }
     }
+
     for turret in Turret {
         if turret.side == enemy and (turret.Position - shot.at).Magnitude < 3 {
             if g.splash == 0 {
                 turret.hp -= walls
             }
+
             land(shot)
             return
         }
     }
+
     for player in Players.GetPlayers() {
         if sides[player] != enemy or shot.last == player {
             continue
         }
+
         let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
+
         if (at - shot.at).Magnitude < HIT {
             if g.splash > 0 {
                 land(shot)
                 return
             }
+
             hurt(player, power(shot), shot.by, with(shot), shot.side)
+
             if not g.pierces {
                 land(shot)
                 return
             }
+
             shot.last = player
         }
     }
@@ -174,17 +213,21 @@ pub fn step_shots(dt: number) {
         shot.at = fly(shot.at, shot.speed, dt)
         shot.flown += shot.speed.Magnitude * dt
         shot.speed = fall(shot.speed, dt, g.drops)
+
         if shielded(shot.at, shot.side) or blocked(shot.at, COVER) or shot.flown > g.reach {
             land(shot)
         } else {
             strike(shot)
         }
     }
+
     shots.retain(|shot| not shot.done)
+
     if flew.len() > 0 {
         shots_flew.all(flew)
         flew = []
     }
+
     if landed.len() > 0 {
         shots_landed.all(landed)
         landed = []
@@ -199,7 +242,9 @@ pub fn clear_shots() {
     for shot in shots {
         landed.push(Landing(id: shot.id, at: shot.at, blast: 0, side: shot.side))
     }
+
     shots.clear()
+
     if landed.len() > 0 {
         shots_landed.all(landed)
         landed = []
@@ -231,6 +276,7 @@ client remote fn shots_flew(list: [Flight]) {
             CastShadow: false,
             Parent: workspace,
         )
+
         drawn[f.id] = Drawn(part: part, speed: f.speed, drops: gun(f.weapon).drops)
         ids.push(f.id)
     }
@@ -242,12 +288,14 @@ client remote fn shots_landed(list: [Landing]) {
             d.part.Destroy()
             drawn.remove(l.id)
         }
+
         if l.blast > 0 {
             flash(l.at, side_color(l.side), l.blast * 2)
         } else {
             flash(l.at, GOLD, 2.5)
         }
     }
+
     ids.retain(|id| drawn[id] != nil)
 }
 
@@ -265,6 +313,7 @@ client fn flash(at: Vector3, color: Color3, size: number) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.2) {
         part.Destroy()
     }

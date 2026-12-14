@@ -16,6 +16,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -34,9 +35,11 @@ on Keeper.loaded |player, keeper| {
 pub fn show(player: Player) {
     let keeper = Keeper.of(player) ?? return
     let stats = player.FindFirstChild("leaderstats") ?? return
+
     if let wins = stats.FindFirstChild("Wins") as? IntValue {
         wins.Value = keeper.wins
     }
+
     if let coins = stats.FindFirstChild("Coins") as? IntValue {
         coins.Value = keeper.coins
     }

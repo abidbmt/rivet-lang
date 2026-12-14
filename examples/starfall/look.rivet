@@ -27,6 +27,7 @@ pub fn flash(at: Vector3, size: number) {
     ) {
         PointLight(Color: STAR, Range: 30, Brightness: 4)
     }
+
     after(0.35) {
         part.Destroy()
     }

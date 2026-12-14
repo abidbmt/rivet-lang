@@ -6,30 +6,30 @@ defer-errors.rivet:11:17: error: `break` can't leave a `defer`: it runs every li
   11 |                 break
      |                 ^^^^^
     help: put the lines to skip inside an `if`
-defer-errors.rivet:13:13: error: `continue` can't leave a `defer`: it runs every line, so all of it cleans up
-  13 |             continue
+defer-errors.rivet:14:13: error: `continue` can't leave a `defer`: it runs every line, so all of it cleans up
+  14 |             continue
      |             ^^^^^^^^
     help: put the lines to skip inside an `if`
-defer-errors.rivet:17:9: error: `return` can't leave a `defer`: it runs every line, so all of it cleans up
-  17 |         return 3
+defer-errors.rivet:19:9: error: `return` can't leave a `defer`: it runs every line, so all of it cleans up
+  19 |         return 3
      |         ^^^^^^^^
     help: put the lines to skip inside an `if`
-defer-errors.rivet:24:17: error: `try` can't leave a `defer`: it runs every line, so all of it cleans up
-  24 |         let n = try Ok(3)
+defer-errors.rivet:27:17: error: `try` can't leave a `defer`: it runs every line, so all of it cleans up
+  27 |         let n = try Ok(3)
      |                 ^^^^^^^^^
     help: `match` the Result here, or work it out before the `defer`
-defer-errors.rivet:29:1: error: a `defer` here runs as soon as the file's top level has run, while the game goes on
-  29 | defer {
+defer-errors.rivet:33:1: error: a `defer` here runs as soon as the file's top level has run, while the game goes on
+  33 | defer {
      | ^^^^^^^
     help: put it in the block whose end it cleans up after: a function, a handler, a timer or a `spawn` block
-defer-errors.rivet:34:5: error: a `defer` here runs as soon as a `client` block has run, while the game goes on
-  34 |     defer {
+defer-errors.rivet:38:5: error: a `defer` here runs as soon as a `client` block has run, while the game goes on
+  38 |     defer {
      |     ^^^^^^^
     help: put it in the block whose end it cleans up after: a function, a handler, a timer or a `spawn` block
-defer-errors.rivet:40:5: error: a `defer` goes among lines that run, not an Instance's children
-  40 |     defer {
+defer-errors.rivet:44:5: error: a `defer` goes among lines that run, not an Instance's children
+  44 |     defer {
      |     ^^^^^^^
     help: put it in the function or handler that makes the Instance
-defer-errors.rivet:46:5: error: `defer` gives its block no values
-  46 |     defer |x| {
+defer-errors.rivet:50:5: error: `defer` gives its block no values
+  50 |     defer |x| {
      |     ^^^^^^^^^^^

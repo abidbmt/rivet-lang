@@ -12,13 +12,17 @@ local ORES = { Stone = true, Copper = true, Iron = true, Silver = true, Gold = t
 
 local function paint(rock: BasePart)
 	local ore = rock:GetAttribute("ore")
+
 	if type(ore) ~= "string" or not ORES[ore] then
 		ore = "Stone"
 	end
+
 	local hits = rock:GetAttribute("hits")
+
 	if type(hits) ~= "number" then
 		hits = 3
 	end
+
 	rock.Color = oreColor(ore)
 	rock.Material = if ore == "Crystal" then Enum.Material.Neon elseif ore == "Stone" then Enum.Material.Slate else Enum.Material.Pebble
 	rock.Transparency = if hits > 0 then 0 else 0.8
@@ -34,10 +38,12 @@ rivet: quarry.rivet "pub fn regrow(rock: Rock)"
 ```luau
 local function regrow(rock: BasePart)
 	paint(rock)
+
 	task.delay(REGROW, function()
 		if rock.Parent == nil or not rock:HasTag("Rock") then
 			return
 		end
+
 		local zone = rock:GetAttribute("zone")
 		local ore = grow(if type(zone) == "number" then zone else 1, math.random())
 		rock:SetAttribute("ore", ore)

@@ -22,6 +22,7 @@ pub struct EventEmitter[T] {
         if let event = self.events[name] {
             return event
         }
+
         let event: Event[T] = Event()
         self.events[name] = event
         event
@@ -30,6 +31,7 @@ pub struct EventEmitter[T] {
     -- Calls the function each time the event fires.
     fn listen(self, name: string, callback: fn(T)) -> Connection[T] {
         let event = self.event(name)
+
         -- Never the id of a listener that is gone: its connection can still be disconnected, and that would remove
         -- the listener that took its place.
         event.last_id += 1
@@ -42,12 +44,14 @@ pub struct EventEmitter[T] {
     fn once(self, name: string, callback: fn(T)) -> Connection[T] {
         let event = self.event(name)
         var id = 0
+
         let connection = self.listen(name, |value| {
             -- Forgotten before it is called: a listener that takes its time would be called again by the events
             -- fired meanwhile.
             event.listeners.remove(id)
             callback(value)
         })
+
         id = connection.id
         connection
     }
@@ -55,6 +59,7 @@ pub struct EventEmitter[T] {
     -- Fires the event: every listener there now, each on its own thread.
     fn fire(self, name: string, value: T) {
         let event = self.event(name)
+
         -- What listens is taken before anything is called; a listener added meanwhile is for the next time.
         for (id, call) in event.listeners {
             -- A listener called before this one can have disconnected it.

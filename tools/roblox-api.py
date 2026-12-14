@@ -111,6 +111,13 @@ OVERRIDES = {
     ("Object", "GetPropertyChangedSignal"): [
         "GetPropertyChangedSignal(property: string) -> event()",
     ],
+    # "This method returns an event that behaves exactly like the Changed
+    # event, except that it only fires when the specific given attribute
+    # changes; effectively it is similar to GetPropertyChangedSignal() but for
+    # attributes."
+    ("Instance", "GetAttributeChangedSignal"): [
+        "GetAttributeChangedSignal(attribute: string) -> event()",
+    ],
     # Data stores. A key's value is whatever was saved, `any`; its info is a
     # DataStoreKeyInfo, nil for a key that isn't there and always nil in an
     # OrderedDataStore: "Ordered data stores don't support versioning and
@@ -302,6 +309,10 @@ def main():
                 if dt is not None and dt.rstrip("?") == t.rstrip("?") or (dt or "").startswith("["):
                     t = dt
             name = p["Name"]
+            # The dump's `Tuple`, always last, is any count of values, as
+            # `BindableEvent:Fire(...)` takes and its `Event` gives.
+            if p["Type"] == {"Category": "Group", "Name": "Tuple"} and i == len(ps) - 1:
+                name, t = "...", "any"
             if name == "...":
                 out.append("...: " + t)
             elif "Default" in p:

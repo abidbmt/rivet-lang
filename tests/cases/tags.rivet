@@ -5,8 +5,10 @@ enum Ore {
 
 tag struct Rock: BasePart {
     ore: Ore = .Stone
+
     @was(hp)
     hits: int = 3
+
     glow: Color3? = nil
     vein: Rock?
     cart: Model? = nil
@@ -23,6 +25,7 @@ fn make(at: Vector3) -> Rock {
 
 fn strike(rock: Rock) {
     rock.hits -= 1
+
     if rock.hits <= 0 {
         rock.Transparency = 0.5
         rock.glow = Color3.fromRGB(255, 200, 40)
@@ -35,15 +38,18 @@ fn first_rock() -> Rock? {
     for rock in Rock {
         return rock
     }
+
     nil
 }
 
 -- An Instance in a field: set, read back (nil once it is gone), and cleared.
 fn link(rock: Rock, next: Rock) {
     rock.vein = next
+
     if let vein = rock.vein {
         print("{rock.Name} runs on to {vein.Name}")
     }
+
     rock.cart = workspace.FindFirstChild("Cart") as? Model
     rock.cart = nil
 }
@@ -75,23 +81,29 @@ server remote fn hit(player: Player, rock: Rock) {
 
 client fn count() -> int {
     var n = 0
+
     for _ in Rock {
         n += 1
     }
+
     n
 }
 
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Rocks", Parent: gui) {
         TextLabel(Text: "{count()} rocks")
     }
+
     on Rock.added |rock| {
         BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: rock) {
             TextLabel(Text: "{rock.hits} left", Size: UDim2(1, 0, 1, 0))
         }
+
         hit(rock)
+
         -- waits until the next rock along the vein is on this client
         let vein = await rock.vein ?? return
         print("{rock.Name} runs on to {vein.Name}")

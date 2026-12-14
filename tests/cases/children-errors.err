@@ -8,38 +8,38 @@ children-errors.rivet:5:5: error: `Open` is already a child
 children-errors.rivet:6:12: error: a child is an Instance: a Roblox class or a type with children, not int
   6 |     Count: int
     |            ^^^
-children-errors.rivet:7:10: error: a child with children is a Roblox class and what it holds
-  7 |     Lid: Vector3 {
+children-errors.rivet:8:10: error: a child with children is a Roblox class and what it holds
+  8 |     Lid: Vector3 {
     |          ^^^^^^^
    help: `Controller: AnimationController { Animator: Animator }`
-children-errors.rivet:11:13: error: a type with children is a Roblox class and what it holds
-  11 | type Flat = Vector3 {
+children-errors.rivet:13:13: error: a type with children is a Roblox class and what it holds
+  13 | type Flat = Vector3 {
      |             ^^^^^^^
     help: `type Chest = Model { Glow: BasePart? }`
-children-errors.rivet:14:1: error: `type` is planned, not built yet
-  14 | type Alias = int
+children-errors.rivet:17:1: error: `type` is planned, not built yet
+  17 | type Alias = int
      | ^^^^^^^^^^^^^^^^
     help: language.md lists what is built and what is planned
-children-errors.rivet:18:11: error: `Chest` has no child `Glwo`, and Model has no `Glwo`
-  18 |     chest.Glwo?.Destroy()
+children-errors.rivet:21:11: error: `Chest` has no child `Glwo`, and Model has no `Glwo`
+  21 |     chest.Glwo?.Destroy()
      |           ^^^^
     help: did you mean `Glow`?
-children-errors.rivet:19:11: error: `Glow` is a child, reached by its name
-  19 |     chest.Glow = nil
+children-errors.rivet:22:11: error: `Glow` is a child, reached by its name
+  22 |     chest.Glow = nil
      |           ^^^^
     help: to move an Instance, set its `Parent`
-children-errors.rivet:20:11: error: `Open` is a child, not a method
-  20 |     chest.Open()
+children-errors.rivet:23:11: error: `Open` is a child, not a method
+  23 |     chest.Open()
      |           ^^^^
-children-errors.rivet:21:22: error: expected Part, and this is BasePart?
-  21 |     let held: Part = chest.Glow
+children-errors.rivet:24:22: error: expected Part, and this is BasePart?
+  24 |     let held: Part = chest.Glow
      |                      ^^^^^^^^^^
     help: it may be another kind of BasePart: check with `as? Part`, as in `x as? Part ?? return`
-children-errors.rivet:23:17: error: `Chest` has no child `Nme`, and Model has no `Nme`
-  23 |     print(chest.Nme)
+children-errors.rivet:26:17: error: `Chest` has no child `Nme`, and Model has no `Nme`
+  26 |     print(chest.Nme)
      |                 ^^^
     help: did you mean `Name`?
-children-errors.rivet:26:10: error: a type inside a block is planned, not built yet
-  26 |     type Box = Model {
+children-errors.rivet:30:10: error: a type inside a block is planned, not built yet
+  30 |     type Box = Model {
      |          ^^^
     help: language.md lists what is built and what is planned

@@ -1,11 +1,13 @@
 let ARENA = 60              -- the arena's radius, in studs
 let WALL = 6
+
 let DUMMY_SPOTS = [
     Vector3(24, 1, 0),
     Vector3(-24, 1, 0),
     Vector3(0, 1, 24),
     Vector3(0, 1, -24),
 ]
+
 let DUMMY_SPEED = 8         -- studs a second
 let DUMMY_SIGHT = 40        -- how far a dummy sees a player
 let DUMMY_REACH = 4
@@ -62,8 +64,10 @@ Part(
     Anchored: true,
     Parent: workspace,
 )
+
 for i in 1..24 {
     let angle = i * math.pi / 12
+
     Part(
         Name: "Wall",
         Size: Vector3(2, WALL, ARENA * math.pi / 12 + 1),
@@ -75,6 +79,7 @@ for i in 1..24 {
         Parent: workspace,
     )
 }
+
 SpawnLocation(
     Size: Vector3(8, 1, 8),
     Position: Vector3(0, 1.5, 0),
@@ -85,6 +90,7 @@ SpawnLocation(
 -- The backpack: one tool for each ability, given to every player at each spawn.
 fn give(ability: Ability, handle: Color3) {
     let tool = Tool(Name: label(ability), CanBeDropped: false)
+
     Part(
         Name: "Handle",
         Size: Vector3(0.6, 0.6, 2),
@@ -94,8 +100,10 @@ fn give(ability: Ability, handle: Color3) {
         Massless: true,
         Parent: tool,
     )
+
     tool.Parent = StarterPack
 }
+
 give(.Sword, Color3.fromRGB(220, 220, 240))
 give(.Fireball, Color3.fromRGB(255, 120, 30))
 give(.Heal, Color3.fromRGB(80, 230, 120))
@@ -117,9 +125,11 @@ fn join(player: Player) {
 on Players.PlayerAdded |player| {
     join(player)
 }
+
 for player in Players.GetPlayers() {
     join(player)
 }
+
 on Players.PlayerRemoving |player| {
     fighters.remove(player)
 }
@@ -146,24 +156,34 @@ fn body_of(player: Player) -> Body? {
     let character = player.Character ?? return nil
     let humanoid = character.Humanoid
     let root = character.HumanoidRootPart
+
     if humanoid.Health <= 0 {
         return nil
     }
+
     Body(name: player.Name, humanoid: humanoid, root: root, player: player)
 }
 
 fn bodies() -> [Body] {
     let found: [Body] = []
+
     for player in Players.GetPlayers() {
         if let body = body_of(player) {
             found.push(body)
         }
     }
+
     for dummy in dummies {
         if dummy.humanoid.Health > 0 {
-            found.push(Body(name: "a dummy", humanoid: dummy.humanoid, root: dummy.root, player: nil))
+            found.push(Body(
+                name: "a dummy",
+                humanoid: dummy.humanoid,
+                root: dummy.root,
+                player: nil,
+            ))
         }
     }
+
     found
 }
 
@@ -171,10 +191,13 @@ fn hurt(body: Body, amount: number, by: Player?) {
     if body.humanoid.Health <= 0 {
         return
     }
+
     body.humanoid.TakeDamage(amount)
+
     if body.humanoid.Health > 0 {
         return
     }
+
     let killer = by ?? return
     let fighter = fighters[killer] ?? return
     fighter.kills.Value += 1
@@ -194,6 +217,7 @@ fn flash(at: Vector3, color: Color3, size: number) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.15) {
         part.Destroy()
     }
@@ -202,6 +226,7 @@ fn flash(at: Vector3, color: Color3, size: number) {
 -- Training dummies walk to the nearest player and hit them.
 fn spawn_dummy(home: Vector3) {
     let model = Model(Name: "Dummy")
+
     let root = Part(
         Name: "HumanoidRootPart",
         Size: Vector3(2, 4, 1),
@@ -210,6 +235,7 @@ fn spawn_dummy(home: Vector3) {
         Anchored: true,
         Parent: model,
     )
+
     let head = Part(
         Name: "Head",
         Size: Vector3(1.4, 1.4, 1.4),
@@ -217,6 +243,7 @@ fn spawn_dummy(home: Vector3) {
         Color: Color3.fromRGB(230, 200, 150),
         Parent: model,
     )
+
     WeldConstraint(Part0: root, Part1: head, Parent: root)
     let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false, Parent: model)
     model.PrimaryPart = root
@@ -230,28 +257,35 @@ for spot in DUMMY_SPOTS {
 
 fn step_dummies(now: number, dt: number) {
     let players: [Body] = []
+
     for player in Players.GetPlayers() {
         if let body = body_of(player) {
             players.push(body)
         }
     }
+
     for dummy in dummies {
         if dummy.humanoid.Health <= 0 {
             continue
         }
+
         let at = dummy.root.Position
         var nearest: Body? = nil
         var distance: number = DUMMY_SIGHT
+
         for body in players {
             let d = (body.root.Position - at).Magnitude
+
             if d < distance {
                 nearest = body
                 distance = d
             }
         }
+
         let target = nearest ?? continue
         let offset = target.root.Position - at
         let flat = Vector3(offset.X, 0, offset.Z)
+
         if flat.Magnitude > DUMMY_REACH {
             let next = at + flat.Unit * math.min(DUMMY_SPEED * dt, flat.Magnitude - DUMMY_REACH)
             dummy.root.CFrame = CFrame.lookAt(next, next + flat)
@@ -268,13 +302,16 @@ fn clear_dummies() {
         if dummy.humanoid.Health > 0 {
             continue
         }
+
         flash(dummy.root.Position, Color3.fromRGB(120, 120, 120), 5)
         dummy.model.Destroy()
         let home = dummy.home
+
         after(DUMMY_BACK) {
             spawn_dummy(home)
         }
     }
+
     dummies.retain(|dummy| dummy.humanoid.Health > 0)
 }
 
@@ -291,25 +328,32 @@ let fireballs: [Fireball] = []
 
 fn swing(player: Player, body: Body) {
     let front = body.root.CFrame.LookVector
+
     for other in bodies() {
         if other.humanoid == body.humanoid {
             continue
         }
+
         let offset = other.root.Position - body.root.Position
+
         if offset.Magnitude <= SWORD_REACH and offset.Unit.Dot(front) > 0.3 {
             hurt(other, SWORD_HIT, player)
         }
     }
+
     flash(body.root.Position + front * 4, Color3.fromRGB(230, 230, 255), 4)
 }
 
 fn throw(player: Player, body: Body, at: Vector3) {
     let from = body.root.Position + Vector3(0, 1, 0)
     let aim = at - from
+
     if aim.Magnitude < 0.5 {
         return
     }
+
     let start = from + aim.Unit * 3
+
     let part = Part(
         Name: "Fireball",
         Shape: .Ball,
@@ -322,6 +366,7 @@ fn throw(player: Player, body: Body, at: Vector3) {
         CanQuery: false,
         Parent: workspace,
     )
+
     fireballs.push(Fireball(
         part: part,
         position: start,
@@ -341,11 +386,14 @@ server remote fn cast(player: Player, ability: Ability, at: Vector3) {
     let fighter = fighters[player] ?? return
     let body = body_of(player) ?? return
     let now = os.clock()
+
     if now < (fighter.ready[ability] ?? 0) {
         return
     }
+
     fighter.ready[ability] = now + cooldown(ability)
     cooled(player, ability, cooldown(ability))
+
     match ability {
         Sword => swing(player, body)
         Fireball => throw(player, body, at)
@@ -355,13 +403,16 @@ server remote fn cast(player: Player, ability: Ability, at: Vector3) {
 
 fn step_fireballs(now: number, dt: number) {
     let targets = bodies()
+
     for ball in fireballs {
         ball.position += ball.velocity * dt
         ball.part.CFrame = CFrame(ball.position)
+
         for body in targets {
             if body.player == ball.owner {
                 continue
             }
+
             if (body.root.Position - ball.position).Magnitude <= FIREBALL_SIZE {
                 hurt(body, FIREBALL_HIT, ball.owner)
                 flash(ball.position, Color3.fromRGB(255, 160, 40), 7)
@@ -369,10 +420,12 @@ fn step_fireballs(now: number, dt: number) {
                 break
             }
         }
+
         if now >= ball.ends {
             ball.part.Destroy()
         }
     }
+
     fireballs.retain(|ball| now < ball.ends)
 }
 
@@ -390,6 +443,7 @@ client let bar = TextLabel(
     BackgroundTransparency: 0.4,
     TextScaled: true,
 )
+
 client let feed = TextLabel(
     Size: UDim2(0, 360, 0, 28),
     Position: UDim2(0.5, -180, 0, 12),
@@ -399,6 +453,7 @@ client let feed = TextLabel(
     TextStrokeTransparency: 0,
     Text: "Pick a tool with 1, 2 or 3, then click to use it",
 )
+
 client let ready_at: [Ability: number] = [:]
 
 client remote fn cooled(ability: Ability, seconds: number) {
@@ -421,12 +476,14 @@ client {
     bar.Parent = screen
     feed.Parent = screen
     let mouse = player.GetMouse() ?? return
+
     on mouse.Button1Down {
         let character = player.Character ?? return
         let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
         let ability = ability_named(tool.Name) ?? return
         cast(ability, mouse.Hit.Position)
     }
+
     on RunService.RenderStepped |dt| {
         let now = os.clock()
         bar.Text = "{waiting(.Sword, now)}    {waiting(.Fireball, now)}    {waiting(.Heal, now)}"

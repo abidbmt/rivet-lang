@@ -1,0 +1,172 @@
+  warn: invalid monster, Ogre
+  warn: invalid monster, Spider
+  warn: invalid monster, Goblin
+0.5:
+  fire playerAnimationReplicated: Ann, swordAnimations, strike1, {}
+0.6:
+  Ann hits Goblin (equipment nil nil nil)
+  fire events: playerWillDealDamage, Ann, {category=direct damage=27 damageTime=1600000000 damageType=physical equipmentType=sword position=(5, 0, 0) sourceEntityGUID=guid-Ann sourcePlayerId=1 sourceType=equipment target=Goblin}
+  fire log: monster hit, Goblin, 173
+  fire log: setNonSerializeDataValue, Ann, lastTimeInCombat, 0.6
+0.8:
+  fire playerAnimationReplicated: Ann, swordAnimations, strike2, {}
+1.1:
+  fire playerAnimationReplicated: Ann, swordAnimations, strike3, {}
+1.2:
+  Ann hits Goblin (equipment nil nil nil)
+  fire events: playerWillDealDamage, Ann, {category=direct damage=75.6 damageTime=1600000001 damageType=physical equipmentType=sword position=(5, 0, 0) sourceEntityGUID=guid-Ann sourcePlayerId=1 sourceType=equipment target=Goblin}
+  fire log: monster hit, Goblin, 97.4
+  fire log: setNonSerializeDataValue, Ann, lastTimeInCombat, 1.2
+1.3:
+  fire playerAnimationReplicated: Ann, swordAnimations, strike2, {}
+1.5:
+  fire playerRequest_damageEntity_server: Ann, Goblin, (0, 0, 0), monster, slash
+  fire events: playerWillDealDamage, Ann, {category=direct damage=13.40625 damageType=physical position=(0, 0, 0) sourceEntityGUID=guid-Goblin sourceId=slash sourceType=monster target=Goblin}
+  fire events: playerWillTakeDamage, Ann, {category=direct damage=13.40625 damageType=physical position=(0, 0, 0) sourceEntityGUID=guid-Goblin sourceId=slash sourceType=monster target=Goblin}
+  fire events: entityWillDealDamage, nil, AnnRoot, {category=direct damage=13.40625 damageType=physical position=(0, 0, 0) sourceEntityGUID=guid-Goblin sourceId=slash sourceType=monster target=Goblin}
+  to all: signal_damage: AnnRoot, {category=direct damage=13.40625 damageType=physical position=(0, 0, 0) sourceEntityGUID=guid-Goblin sourceId=slash sourceType=monster target=Goblin}
+  fire log: setNonSerializeDataValue, Ann, lastTimeInCombat, 1.5
+1.7:
+  fire playerRequest_damageEntity_server: Ann, Spider, (0, 0, 0), monster, spit
+  fire events: playerWillDealDamage, Ann, {category=projectile damage=10.63125 damageType=magical position=(0, 0, 0) sourceEntityGUID=guid-Spider sourceId=spit sourceType=monster target=Spider}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=10.63125 damageType=magical position=(0, 0, 0) sourceEntityGUID=guid-Spider sourceId=spit sourceType=monster target=Spider}
+  fire events: entityWillDealDamage, nil, AnnRoot, {category=projectile damage=10.63125 damageType=magical position=(0, 0, 0) sourceEntityGUID=guid-Spider sourceId=spit sourceType=monster target=Spider}
+  to all: signal_damage: AnnRoot, {category=projectile damage=10.63125 damageType=magical position=(0, 0, 0) sourceEntityGUID=guid-Spider sourceId=spit sourceType=monster target=Spider}
+  fire log: setNonSerializeDataValue, Ann, lastTimeInCombat, 1.7
+2.0:
+  fire playerAnimationReplicated: Bo, bowAnimations, stretching_bow, {}
+3.0:
+  fire playerAnimationReplicated: Bo, bowAnimations, firing_bow, {bowChargeTime=1 canceled=false cast-origin=(30, 0, 0) mouse-world-position=(40, 0, 0)}
+  fire events: playerWillUseArrow, Bo, {needsArrow=true}
+  fire log: trade, Bo, 87, 3
+3.2:
+  Bo hits Spider (equipment nil nil bo-shot-1)
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=32.90625 damageTime=1600000003 damageType=magical equipmentType=bow position=(40, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=Spider}
+  fire log: monster hit, Spider, 27.09375
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 3.2
+3.3:
+  Bo hits Spider (equipment nil ranger stance bo-shot-1)
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=20.56640625 damageTime=1600000003 damageType=magical equipmentType=bow position=(40, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=Spider}
+  fire log: monster hit, Spider, 6.52734375
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 3.3
+3.4:
+  Bo hits Spider (equipment nil ranger stance bo-shot-2)
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=41.1328125 damageTime=1600000003 damageType=magical equipmentType=bow position=(40, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=Spider}
+  fire log: monster hit, Spider, -34.60546875
+  fire entityKillingBlow: Spider, BoRoot, {category=projectile damage=41.1328125 damageTime=1600000003 damageType=magical equipmentType=bow position=(40, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=Spider}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 3.4
+  to all: signal_alertChatMessage: {Color=rgb(0, 255, 170) Font=Enum.Font.SourceSansBold Text=☠ Giant Spider was OOF`d by Bo ☠}
+4.0:
+  Cy hits BoRoot (ability 9 fireball cy-fire-1)
+2
+  to all: signal_damageModificationByActiveAbility: Bo, 17, {category=projectile damage=22.4 damageTime=1600000004 damageType=magical isDamageDirect=false position=(30, 0, 0) sourceEntityGUID=guid-Cy sourceId=9 sourcePlayerId=3 sourceType=ability supressed=true}, CyRoot
+  fire log: thorns, CyRoot, BoRoot
+  fire events: playerWillDealDamage, Cy, {category=projectile damage=27.94176 damageTime=1600000004 damageType=magical isDamageDirect=false position=(30, 0, 0) sourceEntityGUID=guid-Cy sourceId=9 sourcePlayerId=3 sourceType=ability supressed=true target=BoRoot}
+  fire events: playerWillTakeDamage, Bo, {category=projectile damage=13.97088 damageTime=1600000004 damageType=magical isDamageDirect=false position=(30, 0, 0) sourceEntityGUID=guid-Cy sourceId=9 sourcePlayerId=3 sourceType=ability supressed=true target=BoRoot}
+  fire events: entityWillDealDamage, Cy, BoRoot, {category=projectile damage=13.97088 damageTime=1600000004 damageType=magical isDamageDirect=false position=(30, 0, 0) sourceEntityGUID=guid-Cy sourceId=9 sourcePlayerId=3 sourceType=ability supressed=true target=BoRoot}
+  to all: signal_damage: BoRoot, {category=projectile damage=13.97088 damageTime=1600000004 damageType=magical isDamageDirect=false position=(30, 0, 0) sourceEntityGUID=guid-Cy sourceId=9 sourcePlayerId=3 sourceType=ability supressed=true target=BoRoot}
+  fire abilityDealtDamageToEntity: Cy, 9, cy-fire-1, BoRoot, fireball
+  fire log: setNonSerializeDataValue, Cy, lastTimeInCombat, 4
+4.3:
+  Cy hits BoRoot (ability 9 fireball cy-fire-2)
+2
+  warn: Cy, Fireball, projectile hit way too fast
+4.5:
+  Ann hits Goblin (ability 5 spin ann-whirl-1)
+2
+  fire events: playerWillDealDamage, Ann, {category=direct damage=32.4 damageTime=1600000004 damageType=physical isDamageDirect=false position=(5, 0, 0) sourceEntityGUID=guid-Ann sourceId=5 sourcePlayerId=1 sourceType=ability target=Goblin}
+  fire log: monster hit, Goblin, 65
+  fire abilityDealtDamageToEntity: Ann, 5, ann-whirl-1, Goblin, spin
+  fire log: setNonSerializeDataValue, Ann, lastTimeInCombat, 4.5
+4.6:
+  Ann hits Goblin (ability 5 spin ann-whirl-2)
+2
+  warn: Ann, Whirlwind, hit maxHitLockout
+4.7:
+  Ann hits Goblin (ability 5 kick ann-whirl-1)
+2
+  warn: FAILED TO PASS VALID SOURCE-TAG
+4.8:
+  Ann hits CyRoot (equipment nil nil nil)
+4.9:
+  Ann hits Goblin (ability 5 spin nope)
+5.0:
+  Cy hits Goblin (equipment nil magic-ball nil)
+5.1:
+  Cy hits Goblin (equipment nil nil nil)
+  fire events: playerWillDealDamage, Cy, {category=direct damage=46.2825 damageTime=1600000005 damageType=physical equipmentType=staff position=(5, 0, 0) sourceEntityGUID=guid-Cy sourcePlayerId=3 sourceType=equipment target=Goblin}
+  fire log: monster hit, Goblin, 18.7175
+  fire log: setNonSerializeDataValue, Cy, lastTimeInCombat, 5.1
+5.5:
+  fire playerRequest_damageEntity_server: Bo, Ogre, (30, 0, 0), monster, smash
+  to all: replicatePlayerAnimationSequence: Bo, emoteAnimations, block
+  to all: signal_damageModificationByActiveAbility: Bo, 17, {category=direct damage=2.3625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true}, BoRoot
+  fire log: thorns, Ogre, BoRoot
+  fire events: playerWillDealDamage, Bo, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire events: playerWillTakeDamage, Bo, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire events: entityWillDealDamage, nil, BoRoot, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  to all: signal_damage: BoRoot, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 5.5
+5.6:
+  fire playerRequest_damageEntity_server: Bo, Ogre, (30, 0, 0), monster, smash
+  to all: replicatePlayerAnimationSequence: Bo, emoteAnimations, block
+  to all: signal_damageModificationByActiveAbility: Bo, 17, {category=direct damage=2.3625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true}, BoRoot
+  fire log: thorns, Ogre, BoRoot
+  fire events: playerWillDealDamage, Bo, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire events: playerWillTakeDamage, Bo, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire events: entityWillDealDamage, nil, BoRoot, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  to all: signal_damage: BoRoot, {category=direct damage=2.12625 damageType=physical position=(30, 0, 0) sourceEntityGUID=guid-Ogre sourceId=smash sourceType=monster supressed=true target=Ogre}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 5.6
+6.0:
+  Bo hits AnnRoot (equipment nil nil bo-shot-3)
+  Bo hits AnnRoot (equipment nil nil bo-shot-4)
+  Bo hits AnnRoot (equipment nil nil bo-shot-5)
+  Bo hits AnnRoot (equipment nil nil bo-shot-6)
+  Bo hits AnnRoot (equipment nil nil bo-shot-7)
+  Bo hits AnnRoot (equipment nil nil bo-shot-8)
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+  fire events: playerWillDealDamage, Bo, {category=projectile damage=29.25 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: playerWillTakeDamage, Ann, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire events: entityWillDealDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_alertChatMessage: {Color=rgb(255, 130, 100) Font=Enum.Font.SourceSansBold Text=☠ Ann was vaporized by Bo ☠}
+  fire playerKilledByPlayer: Ann, Bo, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  fire log: incrementPlayerData, Bo, exp, 365
+  badge 2124528259 to 2
+  to all: signal_alertChatMessage: {Color=rgb(200, 200, 100) Font=Enum.Font.SourceSansBold Text=Bo is in purgatory.}
+  fire log: incrementPlayerData, Bo, gold, 1250
+  to all: signal_playerKilledByPlayer: Ann, Bo, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}, vaporized
+  fire events: entityDiedTakingDamage, Bo, AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: signal_damage: AnnRoot, {category=projectile damage=14.625 damageTime=1600000006 damageType=magical equipmentType=bow position=(0, 0, 0) sourceEntityGUID=guid-Bo sourcePlayerId=2 sourceType=equipment target=AnnRoot}
+  to all: effects_requestEffect: bloodHeal, {player=Bo playerManifest=BoRoot target=AnnRoot}
+  fire log: setNonSerializeDataValue, Bo, lastTimeInCombat, 6
+7.0:
+  Bo hits AnnRoot (equipment nil nil bo-shot-9)
+8.1:
+  Bo hits Spider (equipment nil nil bo-shot-10)
+8.5:
+  Bo leaves
+end: Ann -11.7875, Bo 90, Cy 80, Goblin 18.7175, Spider -34.60546875, Ogre 500

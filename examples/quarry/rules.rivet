@@ -101,29 +101,36 @@ pub fn chance(zone: int, ore: Ore) -> number {
 -- The ore a rock in a zone grows, from a roll between 0 and 1.
 pub fn grow(zone: int, roll: number) -> Ore {
     var left = roll * total(ores(), |o| chance(zone, o))
+
     for ore in ores() {
         left -= chance(zone, ore)
+
         if left < 0 {
             return ore
         }
     }
+
     Ore.Stone
 }
 
 -- What a bag of ore sells for at a cart paying `rate` in hundredths.
 pub fn sale(bag: [Ore: int], rate: int) -> int {
     var coins = 0
+
     for ore in ores() {
         coins += (bag[ore] ?? 0) * worth(ore)
     }
+
     coins * rate // 100
 }
 
 pub fn bag_count(bag: [Ore: int]) -> int {
     var n = 0
+
     for ore in ores() {
         n += bag[ore] ?? 0
     }
+
     n
 }
 
@@ -148,9 +155,11 @@ pub fn title(mined: int) -> string {
 
 pub fn total[T](items: [T], score: fn(T) -> number) -> number {
     var sum = 0.0
+
     for item in items {
         sum += score(item)
     }
+
     sum
 }
 

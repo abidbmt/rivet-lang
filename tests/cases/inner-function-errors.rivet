@@ -1,23 +1,30 @@
 fn outer() -> int {
     early()
+
     fn early() {
         print(1)
     }
+
     fn pick[T](a: T) -> T {
         a
     }
+
     fn grow(by: int = 2) -> int {
         by
     }
+
     fn half(n) -> int {
         n
     }
+
     fn wrong() -> int {
         "seven"
     }
+
     fn none() -> int {
         print(2)
     }
+
     early(by: 3)
     0
 }

@@ -14,6 +14,7 @@ local function share(chest: number, people: number): Share
 	if people == 0 then
 		return { each = 0, left = chest }
 	end
+
 	return { each = chest // people, left = chest % people }
 end
 ```
@@ -27,13 +28,16 @@ The types are learned at each call: `best(bucket, |c| c.weight)` gives a `Catch?
 local function best<T>(items: { T }, score: (T) -> number): T?
 	local top: T? = nil
 	local high = 0
+
 	for _, item in items do
 		local s = score(item)
+
 		if top == nil or s > high then
 			top = item
 			high = s
 		end
 	end
+
 	return top
 end
 ```

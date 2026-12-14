@@ -2,12 +2,16 @@ saved struct Record {
     rounds: int = 0
     warned: int = 0
 }
+
 var restart_in: number = -1
+
 on game.ServerRestartScheduled |at, source, attributes| {
     restart_in = at.UnixTimestamp - DateTime.now().UnixTimestamp
+
     if source == Enum.CloseReason.RobloxMaintenance {
         print("Roblox restarts this server in {restart_in} s")
     }
+
     for player in Players.GetPlayers() {
         let record = Record.of(player) ?? continue
         record.warned += 1

@@ -4,9 +4,11 @@ use "@game/ServerScriptService/Modules/ShopManager" as shop {
     fn price(item: string) -> int?
     let VERSION: string
 }
+
 shop.init()
 print(shop.VERSION)
 let cost = shop.price("speed") ?? 0
+
 on Players.PlayerAdded |player| {
     on player.CharacterAdded |character| {
         shop.applyUpgrades(player, character)

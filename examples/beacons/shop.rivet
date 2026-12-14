@@ -20,8 +20,13 @@ client fn weapon_cost(weapon: Weapon) -> int {
 }
 
 client fn weapon_row(weapon: Weapon, order: int) -> Frame {
-    Frame(Size: UDim2(1, 0, 0, 58), LayoutOrder: order, BackgroundColor3: if Fighter.mine.weapon == weapon { DARK } else { PANEL }) {
+    Frame(
+        Size: UDim2(1, 0, 0, 58),
+        LayoutOrder: order,
+        BackgroundColor3: if Fighter.mine.weapon == weapon { DARK } else { PANEL },
+    ) {
         UICorner(CornerRadius: UDim(0, 8))
+
         TextLabel(
             Text: "{order}  {weapon_name(weapon)}{if let level = Fighter.mine.guns[weapon] { "  level {level}" } else { "" }}",
             Position: UDim2(0, 10, 0, 4),
@@ -32,6 +37,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: weapon_says(weapon),
             Position: UDim2(0, 10, 0, 32),
@@ -41,6 +47,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let take = TextButton(
             Text: if Fighter.mine.weapon == weapon { "In hand" } else { "Hold" },
             Visible: Fighter.mine.guns[weapon] != nil,
@@ -52,9 +59,11 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
         }
+
         on take.Activated {
             hold(weapon)
         }
+
         let buy = TextButton(
             Text: weapon_button(weapon),
             Position: UDim2(1, -148, 0.5, -20),
@@ -66,6 +75,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
         }
+
         on buy.Activated {
             buy_weapon(weapon)
         }
@@ -74,8 +84,14 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
 
 client fn ability_row(ability: Ability, order: int) -> Frame {
     let owned = Fighter.mine.powers[ability] == true
-    Frame(Size: UDim2(1, 0, 0, 58), LayoutOrder: order, BackgroundColor3: if Fighter.mine.ability == ability { DARK } else { PANEL }) {
+
+    Frame(
+        Size: UDim2(1, 0, 0, 58),
+        LayoutOrder: order,
+        BackgroundColor3: if Fighter.mine.ability == ability { DARK } else { PANEL },
+    ) {
         UICorner(CornerRadius: UDim(0, 8))
+
         TextLabel(
             Text: ability_name(ability),
             Position: UDim2(0, 10, 0, 4),
@@ -86,6 +102,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: ability_says(ability),
             Position: UDim2(0, 10, 0, 32),
@@ -95,6 +112,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
             TextScaled: true,
             TextXAlignment: .Left,
         )
+
         let take = TextButton(
             Text: if Fighter.mine.ability == ability { "On Q" } else if owned { "Use on Q" } else { "{ability_price(ability)}" },
             Position: UDim2(1, -148, 0.5, -20),
@@ -106,6 +124,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
         }
+
         on take.Activated {
             buy_ability(ability)
         }
@@ -115,6 +134,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
+
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         let toggle = TextButton(
             Text: if shop_open { "Close (B)" } else { "Shop (B)" },
@@ -127,9 +147,11 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
+
         on toggle.Activated {
             shop_open = not shop_open
         }
+
         Frame(
             Visible: shop_open,
             Position: UDim2(0.5, -320, 0.5, -250),
@@ -138,8 +160,16 @@ client {
             BackgroundTransparency: 0.05,
         ) {
             UICorner(CornerRadius: UDim(0, 12))
-            UIPadding(PaddingTop: UDim(0, 10), PaddingBottom: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+            UIPadding(
+                PaddingTop: UDim(0, 10),
+                PaddingBottom: UDim(0, 10),
+                PaddingLeft: UDim(0, 10),
+                PaddingRight: UDim(0, 10),
+            )
+
             UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
+
             TextLabel(
                 Text: "Shop: {Fighter.mine.coins} coins",
                 Size: UDim2(1, 0, 0, 30),
@@ -149,12 +179,15 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
+
             for i in 1..4 {
                 weapon_row(weapons()[i], i)
             }
+
             for i in 1..4 {
                 ability_row(abilities()[i], 10 + i)
             }
+
             let pack = TextButton(
                 Text: "{PACK_COINS} coins for Robux",
                 Size: UDim2(1, 0, 0, 44),
@@ -166,6 +199,7 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on pack.Activated {
                 coin_pack()
             }

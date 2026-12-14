@@ -1,9 +1,11 @@
 fn share(pot: int, people: int) -> int {
     pot // people
 }
+
 fn left(pot: int, people: int) -> int {
     pot % people
 }
+
 var coins = 100
 coins //= 3
 print(coins)

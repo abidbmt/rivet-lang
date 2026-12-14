@@ -10,6 +10,7 @@ pub saved struct Fighter {
 pub fn reward(player: Player) {
     let fighter = Fighter.of(player) ?? return
     fighter.coins += KILL_COINS
+
     if fighter.level < MAX_LEVEL {
         fighter.level += 1
     }

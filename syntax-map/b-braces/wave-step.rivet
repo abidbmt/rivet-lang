@@ -32,6 +32,7 @@ fn building_at(position: Vector3) -> Building? {
 
 fn step(now: number, dt: number) {
     let reach = SPEED * dt
+
     for enemy in Enemy {
         match enemy.goal {
             Walking => {
@@ -40,11 +41,14 @@ fn step(now: number, dt: number) {
                     enemy.remove()
                     continue
                 }
+
                 if let building = building_at(enemy.position) {
                     enemy.goal = .Hitting(building, next_swing: now + SWING)
                     continue
                 }
+
                 let offset = PATH[enemy.next] - enemy.position
+
                 if offset.Magnitude <= reach {
                     enemy.position = PATH[enemy.next]
                     enemy.next += 1
@@ -54,6 +58,7 @@ fn step(now: number, dt: number) {
             }
             Hitting(building, next_swing) if now >= next_swing => {
                 building.health -= DAMAGE
+
                 enemy.goal = if building.health > 0 {
                     .Hitting(building, next_swing: now + SWING)
                 } else {

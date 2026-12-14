@@ -10,6 +10,7 @@ rivet: fighter.rivet "@product(3485522871)"
 ```luau
 local MarketplaceService = game:GetService("MarketplaceService")
 local COIN_PACK = 3485522871
+
 -- Profiles: the ProfileStore sessions of game 4, with two more helpers written by hand:
 -- waitFor (a session, waiting up to some seconds) and saveNow (a save that waits for its answer).
 
@@ -17,29 +18,39 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	if receipt.ProductId ~= COIN_PACK then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+
 	if player == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+
 	-- A purchase made outside the game can come before the save has loaded.
 	local profile = Profiles.waitFor(player, 60)
+
 	if profile == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+
 	local data = profile.Data
+
 	if table.find(data.receipts, receipt.PurchaseId) then
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
+
 	data.coins += PACK_COINS
 	data.packs += 1
 	table.insert(data.receipts, receipt.PurchaseId)
+
 	if #data.receipts > 100 then
 		table.remove(data.receipts, 1)
 	end
+
 	-- Granted only once the save went through, or the player could lose it.
 	if not Profiles.saveNow(profile) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+
 	tellRemote:FireClient(player, `Thank you! +{PACK_COINS} coins`)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end

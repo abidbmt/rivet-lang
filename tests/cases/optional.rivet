@@ -8,6 +8,7 @@ fn age_next_year(name: string) -> int {
     let age = ages["" + name] ?? return -1
     age + 1
 }
+
 print(age_next_year("Bo"))
 print(age_next_year("Dee"))
 ages.remove("Bo")

@@ -23,6 +23,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -35,26 +36,33 @@ pub client remote fn tell(text: string) {
 pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
     let name = weapon_name(weapon)
+
     if let level = fighter.guns[weapon] {
         if level >= MAX_LEVEL {
             tell(player, "Your {name} is at its best")
             return
         }
+
         let cost = upgrade_price(level + 1)
+
         if fighter.coins < cost {
             tell(player, "{name} {level + 1}: {cost} coins, and you have {fighter.coins}")
             return
         }
+
         fighter.coins -= cost
         fighter.guns[weapon] = level + 1
         tell(player, "{name} {level + 1}: every shot hits harder")
         return
     }
+
     let cost = weapon_price(weapon)
+
     if fighter.coins < cost {
         tell(player, "The {name}: {cost} coins, and you have {fighter.coins}")
         return
     }
+
     fighter.coins -= cost
     fighter.guns[weapon] = 1
     fighter.weapon = weapon
@@ -65,16 +73,20 @@ pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
 pub server remote fn buy_ability(player: Player, ability: Ability) {
     let fighter = Fighter.of(player) ?? return
     let name = ability_name(ability)
+
     if fighter.powers[ability] == true {
         fighter.ability = ability
         tell(player, "{name} is ready on Q")
         return
     }
+
     let cost = ability_price(ability)
+
     if fighter.coins < cost {
         tell(player, "{name}: {cost} coins, and you have {fighter.coins}")
         return
     }
+
     fighter.coins -= cost
     fighter.powers[ability] = true
     fighter.ability = ability
@@ -85,10 +97,12 @@ pub server remote fn buy_ability(player: Player, ability: Ability) {
 @limit(per_second: 6)
 pub server remote fn hold(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
+
     if fighter.guns[weapon] == nil {
         tell(player, "Buy the {weapon_name(weapon)} in the shop (B) first")
         return
     }
+
     fighter.weapon = weapon
 }
 

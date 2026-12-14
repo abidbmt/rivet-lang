@@ -2,12 +2,14 @@ enum Goal {
     Walking
     Hitting(at: int, power: number)
 }
+
 struct State {
     pos: number = 5
     jump: number = 0
     goal: Goal = .Walking
     tags: [string] = []
 }
+
 let a = State()
 a.goal = .Hitting(1, power: 4)
 let b = a.copy()
@@ -15,10 +17,12 @@ b.jump = 3
 b.pos = 9
 b.tags.push("shared")
 print("{a.jump} {b.jump} {a.pos} {b.pos} {a.tags.len()}")
+
 match b.goal {
     Walking => print("walking")
     Hitting(at, power) => print("{at} {power}")
 }
+
 let xs = [1, 2, 3]
 let ys = xs.copy()
 ys.push(4)

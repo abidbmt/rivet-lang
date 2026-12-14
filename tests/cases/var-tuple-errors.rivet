@@ -3,4 +3,5 @@ fn f() {
     c = 4
     print(c + d)
 }
+
 f()

@@ -1,9 +1,11 @@
 let START = [1, 2]
 let ROLL = math.random(1, 6)
 var LIVES = 3
+
 struct World {
     items: [int] = START
     roll: int = ROLL
     lives: int = LIVES
 }
+
 print(World().roll)

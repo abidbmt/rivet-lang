@@ -47,14 +47,17 @@ fn has(list: [Player], player: Player) -> bool {
             return true
         }
     }
+
     false
 }
 
 fn names(list: [Player]) -> [string] {
     let out: [string] = []
+
     for p in list {
         out.push(p.DisplayName)
     }
+
     out
 }
 
@@ -76,20 +79,24 @@ pub fn light(player: Player, seconds: number) {
 pub fn begin(list: [Player]) {
     let waiting = ready_players
     ready_players = []
+
     for p in waiting {
         if not has(list, p) {
             ready_players.push(p)
         }
     }
+
     players = list
     round.playing = names(players)
     round.out = []
     round.ready = names(ready_players)
+
     for p in players {
         if let keeper = Keeper.of(p) {
             keeper.rounds += 1
         }
     }
+
     light(players[math.random(1, players.len())], math.random(FUSE_SHORTEST, FUSE_LONGEST))
 }
 
@@ -98,22 +105,28 @@ fn maybe_start() {
     if round.stage != .Waiting or ready_players.len() < 2 {
         return
     }
+
     waits += 1
     let this_wait = waits
     round.stage = .Starting
     round.seconds = COUNTDOWN
+
     spawn {
         while round.seconds > 0 {
             await task.wait(1)
+
             if waits != this_wait {
                 return
             }
+
             if ready_players.len() < 2 {
                 round.stage = .Waiting
                 return
             }
+
             round.seconds -= 1
         }
+
         begin(ready_players)
     }
 }
@@ -125,11 +138,13 @@ pub server remote fn ready(player: Player) {
         tell(player, "You're in this round")
         return
     }
+
     if has(ready_players, player) {
         ready_players.retain(|p| p != player)
         round.ready = names(ready_players)
         return
     }
+
     ready_players.push(player)
     round.ready = names(ready_players)
     maybe_start()
@@ -139,13 +154,16 @@ pub server remote fn ready(player: Player) {
 fn others(player: Player) -> [Near] {
     let from = root_of(player)
     let near: [Near] = []
+
     for p in players {
         if p == player {
             continue
         }
+
         let studs = if let a = from { if let b = root_of(p) { (b - a).Magnitude } else { 1000000.0 } } else { 1000000.0 }
         near.push(Near(name: p.DisplayName, studs: studs))
     }
+
     near
 }
 
@@ -155,6 +173,7 @@ fn player_named(name: string) -> Player? {
             return p
         }
     }
+
     nil
 }
 
@@ -165,7 +184,9 @@ pub server remote fn pass(player: Player) {
         tell(player, "Only the one holding the cinder can pass it")
         return
     }
+
     let to = pass_to(others(player), gave?.DisplayName)
+
     match to {
         To(name) => {
             let next = player_named(name) ?? return
@@ -184,13 +205,16 @@ fn win(player: Player) {
     round.holder = nil
     round.flaring = false
     holder = nil
+
     if let keeper = Keeper.of(player) {
         keeper.coins += WON
         keeper.wins += 1
         show(player)
     }
+
     tell.all(headline())
     players = []
+
     pause(CHEERS, || {
         round.stage = .Waiting
         round.playing = []
@@ -203,14 +227,18 @@ fn pause(seconds: int, then: fn() -> ()) {
     waits += 1
     let this_wait = waits
     round.seconds = seconds
+
     spawn {
         while round.seconds > 0 {
             await task.wait(1)
+
             if waits != this_wait {
                 return
             }
+
             round.seconds -= 1
         }
+
         then()
     }
 }
@@ -224,10 +252,13 @@ fn flare() {
     round.out.push(singed.DisplayName)
     round.holder = nil
     round.flaring = false
+
     if let keeper = Keeper.of(singed) {
         keeper.singed += 1
     }
+
     tell(singed, "The cinder flared in your hands!")
+
     for p in players {
         if let keeper = Keeper.of(p) {
             keeper.coins += SURVIVED
@@ -235,11 +266,14 @@ fn flare() {
             show(p)
         }
     }
+
     if players.len() == 1 {
         win(players[1])
         return
     }
+
     round.stage = .Flared(singed: singed.DisplayName)
+
     pause(BREATHER, || {
         if players.len() >= 2 {
             light(players[math.random(1, players.len())], math.random(FUSE_SHORTEST, FUSE_LONGEST))
@@ -251,25 +285,31 @@ fn flare() {
 fn leaving(player: Player) {
     ready_players.retain(|p| p != player)
     round.ready = names(ready_players)
+
     if not has(players, player) {
         return
     }
+
     let near = others(player)
     players.retain(|p| p != player)
     round.playing = names(players)
+
     if players.len() == 1 {
         win(players[1])
         return
     }
+
     if players.len() == 0 {
         round.stage = .Waiting
         return
     }
+
     if holder == player {
         match pass_to(near, nil) {
             To(name) => holder = player_named(name)
             _ => holder = players[math.random(1, players.len())]
         }
+
         gave = nil
         round.holder = holder?.DisplayName
     }
@@ -285,10 +325,12 @@ pub fn burn(cinder: Part) {
         if round.stage == .Burning {
             fuse -= dt
             round.flaring = fuse <= FLARING
+
             if fuse <= 0 {
                 flare()
             }
         }
+
         let over = if let h = holder { root_of(h) } else { nil }
         cinder.Position = if let at = over { at + Vector3(0, 4, 0) } else { BRAZIER }
     }

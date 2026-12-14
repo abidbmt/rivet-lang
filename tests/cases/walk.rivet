@@ -6,31 +6,39 @@ struct Count {
         if self.at >= self.to {
             return nil
         }
+
         self.at += 1
         self.at
     }
 }
+
 struct Pairs[T] {
     items: [T]
     at: int = 0
 
     fn next(self) -> (int, T)? {
         self.at += 1
+
         if self.at > self.items.len() {
             return nil
         }
+
         (self.at, self.items[self.at])
     }
 }
+
 for n in Count(to: 5) {
     if n == 2 { continue }
     if n == 4 { break }
     print(n)
 }
+
 let walk = Pairs(items: ["a", "b", "c"])
+
 for (i, s) in walk {
     print("{i} {s}")
 }
+
 for (i, s) in walk {
     print("again {i} {s}")
 }

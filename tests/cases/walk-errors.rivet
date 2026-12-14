@@ -1,6 +1,7 @@
 struct Plain {
     x: int = 0
 }
+
 struct Wrong {
     x: int = 0
 
@@ -8,12 +9,15 @@ struct Wrong {
         nil
     }
 }
+
 for n in Plain() {
     print(n)
 }
+
 for n in Wrong() {
     print(n)
 }
+
 for n in 5 {
     print(n)
 }

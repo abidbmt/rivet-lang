@@ -36,6 +36,7 @@ on Rock.added |rock| {
 -- A broken rock grows back as a fresh one of its zone.
 pub fn regrow(rock: Rock) {
     paint(rock)
+
     after(REGROW) until rock {
         let ore = grow(rock.zone, math.random())
         rock.ore = ore
@@ -58,53 +59,119 @@ pub fn swing_open(gate: Gate) {
 
 pub fn build_quarry() {
     Lighting.ClockTime = 15.5
+
     let quarry = Folder(Name: "Quarry", Parent: workspace) {
-        Part(Name: "Pit", Size: Vector3(88, 1, 70), CFrame: CFrame(0, 0.5, -15), Color: DUST, Material: .Ground, Anchored: true)
-        Part(Name: "Deep", Size: Vector3(88, 1, 48), CFrame: CFrame(0, 0.5, 46), Color: SLATE, Material: .Slate, Anchored: true)
-        Part(Name: "Heart", Size: Vector3(88, 1, 40), CFrame: CFrame(0, 0.5, 90), Color: DEEP, Material: .Basalt, Anchored: true)
+        Part(
+            Name: "Pit",
+            Size: Vector3(88, 1, 70),
+            CFrame: CFrame(0, 0.5, -15),
+            Color: DUST,
+            Material: .Ground,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Deep",
+            Size: Vector3(88, 1, 48),
+            CFrame: CFrame(0, 0.5, 46),
+            Color: SLATE,
+            Material: .Slate,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Heart",
+            Size: Vector3(88, 1, 40),
+            CFrame: CFrame(0, 0.5, 90),
+            Color: DEEP,
+            Material: .Basalt,
+            Anchored: true,
+        )
     }
+
     -- Cliffs around the Deep and the Heart, with a gate into each.
     wall(Vector3(-44, 0, 67), Vector3(4, 24, 90), quarry)
     wall(Vector3(44, 0, 67), Vector3(4, 24, 90), quarry)
     wall(Vector3(0, 0, 112), Vector3(92, 24, 4), quarry)
+
     for z in [22, 70] {
         wall(Vector3(-25, 0, z), Vector3(38, 24, 4), quarry)
         wall(Vector3(25, 0, z), Vector3(38, 24, 4), quarry)
         wall(Vector3(0, 16, z), Vector3(12, 8, 4), quarry)
     }
+
     let iron = gate(Vector3(0, 6, 22), "Iron Gate", 300, quarry)
     let crystal = gate(Vector3(0, 6, 70), "Crystal Gate", 1500, quarry)
+
     for i in 0..14 {
         rock(Vector3(-36 + (i % 5) * 18, 0, -42 + (i // 5) * 22), 1, nil, quarry)
     }
+
     for i in 0..7 {
         rock(Vector3(-33 + (i % 4) * 22, 0, 34 + (i // 4) * 22), 2, iron, quarry)
     }
+
     for i in 0..4 {
         rock(Vector3(-32 + i * 14, 0, 92), 3, crystal, quarry)
     }
+
     cart(Vector3(-30, 0, 8), 100, quarry)
     cart(Vector3(30, 0, 100), 150, quarry)
 }
 
 fn wall(at: Vector3, size: Vector3, quarry: Folder) {
-    Part(Name: "Cliff", Size: size, CFrame: CFrame(at + Vector3(0, size.Y / 2, 0)), Color: CLIFF, Material: .Rock, Anchored: true, Parent: quarry)
+    Part(
+        Name: "Cliff",
+        Size: size,
+        CFrame: CFrame(at + Vector3(0, size.Y / 2, 0)),
+        Color: CLIFF,
+        Material: .Rock,
+        Anchored: true,
+        Parent: quarry,
+    )
 }
 
 fn gate(at: Vector3, label: string, cost: int, quarry: Folder) -> Gate {
-    let part = Part(Name: label, Size: Vector3(12, 12, 2), CFrame: CFrame(at), Color: IRON_GATE, Material: .DiamondPlate, Anchored: true, Parent: quarry)
+    let part = Part(
+        Name: label,
+        Size: Vector3(12, 12, 2),
+        CFrame: CFrame(at),
+        Color: IRON_GATE,
+        Material: .DiamondPlate,
+        Anchored: true,
+        Parent: quarry,
+    )
+
     Gate.add(part, label: label, cost: cost)
 }
 
 fn rock(at: Vector3, zone: int, behind: Gate?, quarry: Folder) {
     let spot = at + Vector3(math.random(-4, 4), 2, math.random(-4, 4))
     let size = 3.5 + zone * 0.8
-    let part = Part(Name: "Rock", Shape: .Ball, Size: Vector3(size, size, size), CFrame: CFrame(spot), Anchored: true, Parent: quarry)
+
+    let part = Part(
+        Name: "Rock",
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(spot),
+        Anchored: true,
+        Parent: quarry,
+    )
+
     let ore = grow(zone, math.random())
     Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)
 }
 
 fn cart(at: Vector3, rate: int, quarry: Folder) {
-    let part = Part(Name: "Cart", Size: Vector3(6, 4, 4), CFrame: CFrame(at + Vector3(0, 3, 0)), Color: WOOD, Material: .WoodPlanks, Anchored: true, Parent: quarry)
+    let part = Part(
+        Name: "Cart",
+        Size: Vector3(6, 4, 4),
+        CFrame: CFrame(at + Vector3(0, 3, 0)),
+        Color: WOOD,
+        Material: .WoodPlanks,
+        Anchored: true,
+        Parent: quarry,
+    )
+
     Cart.add(part, rate: rate)
 }

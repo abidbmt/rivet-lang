@@ -1,3 +1,3 @@
-as-any-refused.rivet:1:9: error: `as?` from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not Vector3
-  1 | let p = workspace.GetAttribute("x") as? Vector3
-    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+as-any-refused.rivet:1:9: error: `as?` from `any` gives an int, a number, a string, a bool, an item of a Roblox enum, an `[any]`, a `[string: any]`, an Instance of a class or one of Roblox's data types, not [int]
+  1 | let p = workspace.GetAttribute("x") as? [int]
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

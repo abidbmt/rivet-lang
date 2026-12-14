@@ -1,19 +1,26 @@
 struct State {
     x: int = 0
 }
+
 use "ServerScriptService/Shop" as a {
     fn f()
 }
+
 use "@game/X" as math {
     fn f()
 }
+
 use "@game/Y" as shop
+
 use "@game/Z" as z {
     fn bad(s: State) -> Set[int]
+
     fn body() {
         print(1)
     }
+
     fn untyped(x)
 }
+
 z.nothing()
 shop.f()

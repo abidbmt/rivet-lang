@@ -23,6 +23,7 @@ pub fn fruit_name(fruit: Fruit, count: int) -> string {
         Pear => "Pear"
         Plum => "Plum"
     }
+
     if count == 1 { "1 {one}" } else { "{count} {one}s" }
 }
 
@@ -59,18 +60,22 @@ pub fn held(basket: [Fruit: int], fruit: Fruit) -> int {
 
 pub fn basket_count(basket: [Fruit: int]) -> int {
     var n = 0
+
     for fruit in fruits() {
         n += held(basket, fruit)
     }
+
     n
 }
 
 -- How many pies a basket bakes.
 pub fn pies_in(basket: [Fruit: int]) -> int {
     var pies = BASKET
+
     for fruit in fruits() {
         pies = math.min(pies, held(basket, fruit) // needs(fruit))
     }
+
     pies
 }
 
@@ -78,9 +83,11 @@ pub fn pies_in(basket: [Fruit: int]) -> int {
 pub fn sale(basket: [Fruit: int]) -> int {
     let pies = pies_in(basket)
     var coins = pies * PIE
+
     for fruit in fruits() {
         coins += (held(basket, fruit) - pies * needs(fruit)) * price(fruit)
     }
+
     coins
 }
 

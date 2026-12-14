@@ -2,6 +2,7 @@ fn buy(coins: number, price: number) -> Result[number, string] {
     if price > coins {
         return Err("need more coins")
     }
+
     Ok(coins - price)
 }
 
@@ -12,9 +13,11 @@ fn buy_two(coins: number, a: number, b: number) -> Result[number, string] {
 
 fn spend(n: int, b: number) -> number {
     var total = 0.0
+
     for i in 1..n {
         total += buy_two(10, 3, b) ?? 0
     }
+
     total
 }
 

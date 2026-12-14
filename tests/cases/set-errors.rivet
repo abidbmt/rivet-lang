@@ -6,12 +6,15 @@ d.add(1)
 d.push("y")
 d.has()
 print(d[1])
+
 for (k, v) in d {
     print(k)
 }
+
 let e = Set([1], [2])
 let f: Set[int, int] = Set([1])
 d["y"] = true
+
 saved struct Progress {
     badges: Set[string] = Set([])
 }

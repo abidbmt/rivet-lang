@@ -14,6 +14,7 @@ fn check_safe(value: int, label: string) -> Result[int, string] {
     if math.abs(value) > MAX_SAFE {
         return fail("{label} is not an exact integer inside ±{MAX_SAFE}")
     }
+
     Ok(value)
 }
 
@@ -21,6 +22,7 @@ fn check_exact(value: int) -> Result[int, string] {
     if value > MAX_SAFE {
         return fail("result is too large to be computed exactly")
     }
+
     Ok(value)
 }
 
@@ -31,14 +33,18 @@ fn with_sign(magnitude: int, negative: bool) -> int {
 fn parse_scaled(text: string, decimals: int, label: string) -> Result[int, string] {
     let (sign, whole, dot, fraction) = string.match(text, "^([+-]?)(%d+)(%.?)(%d*)$")
         ?? return fail("invalid {label} \"{text}\"")
+
     if dot != "" and fraction == "" {
         return fail("invalid {label} \"{text}\"")
     }
+
     if string.len(fraction) > decimals {
         return fail("{label} \"{text}\" has more than {decimals} decimals")
     }
+
     let magnitude = int.parse(whole + fraction + string.rep("0", decimals - string.len(fraction)))
         ?? return fail("{label} \"{text}\" is too large to be represented exactly")
+
     Ok(with_sign(magnitude, sign == "-"))
 }
 
@@ -107,20 +113,25 @@ pub fn subtract(left: int, right: int) -> Result[int, string] {
 pub fn compare(left: int, right: int) -> Result[int, string] {
     try check_safe(left, "amount")
     try check_safe(right, "amount")
+
     if left < right {
         return Ok(-1)
     }
+
     if left > right {
         return Ok(1)
     }
+
     Ok(0)
 }
 
 pub fn sum(amounts: [int]) -> Result[int, string] {
     var total = 0
+
     for amount in amounts {
         total = try add(total, amount)
     }
+
     Ok(total)
 }
 

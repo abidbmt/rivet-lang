@@ -22,31 +22,39 @@ fn command(frame: int) -> Command {
     if frame <= 60 {
         return Command(x: 0, y: 0, z: 0, delta_time: DT)
     }
+
     if frame <= 240 {
         return Command(x: 1, y: 0, z: 0, delta_time: DT)
     }
+
     if frame <= 300 {
         return Command(x: 1, y: 0, z: 1, delta_time: DT)
     }
+
     if frame <= 330 {
         return Command(x: -1, y: 1, z: 0, delta_time: DT)
     }
+
     if frame <= 480 {
         let y = if frame >= 436 and frame <= 440 { 1 } else { 0 }
         return Command(x: -1, y: y, z: 0, delta_time: DT)
     }
+
     if frame <= 600 {
         return Command(x: 0, y: 0, z: -1, delta_time: DT, shift_lock: 1, fa: Vector3(50, 0, 50))
     }
+
     if frame <= 700 {
         return Command(x: -1, y: 0, z: 0, delta_time: DT)
     }
+
     if frame % 15 == 1 {
         let r = next_random()
         held_x = if r < 0.33 { -1 } else if r < 0.66 { 0 } else { 1 }
         held_z = math.floor(next_random() * 3) - 1
         held_y = if next_random() < 0.2 { 1 } else { 0 }
     }
+
     Command(x: held_x, y: held_y, z: held_z, delta_time: DT)
 }
 
@@ -61,32 +69,40 @@ fn v(p: Vector3) -> string {
 let sim = Simulation(user_id: 1)
 var saved: Saved? = nil
 var saved_seed = 0
+
 for frame in 1..900 {
     if frame == 150 {
         sim.state.pushing = 1
     }
+
     sim.process_command(command(frame))
+
     if frame == 430 {
         saved = sim.write_state()
         saved_seed = seed
     }
+
     if frame == 460 {
         -- The client's replay: back to the saved state, and the same 30 steps again.
         let pos = sim.state.pos
         let vel = sim.state.vel
         sim.read_state(saved!)
         seed = saved_seed
+
         for again in 431..460 {
             sim.process_command(command(again))
         }
+
         let same = if sim.state.pos == pos and sim.state.vel == vel { "same" } else { "differs" }
         print("replayed 431 to 460: {same}")
     }
+
     if frame % 10 == 0 {
         let s = sim.state
         let cd = sim.character_data
         print("{frame} pos {v(s.pos)} vel {v(s.vel)} angle {f(s.angle)} up {f(s.step_up)} air {f(s.in_air)} {cd.anim} {cd.plays}")
     }
 }
+
 let s = sim.state
 print(string.format("end %.17g %.17g %.17g %.17g", s.pos.X, s.pos.Y, s.pos.Z, s.angle))

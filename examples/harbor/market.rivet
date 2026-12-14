@@ -15,6 +15,7 @@ fn move_market() {
     for fish in fishes() {
         wants[fish] = drift(want(fish), math.random())
     }
+
     wanted = pick(fishes(), |f| if f == wanted { 0 } else { 1 }, math.random()) ?? .Cod
     wants[wanted] = 180
 }
@@ -26,9 +27,11 @@ fn share_chest() {
     let fishing = count(anglers, |p| now - (last_cast[p] ?? -1000) < SPLIT_EVERY)
     let parts = share(chest, fishing)
     chest = parts.left
+
     if parts.each == 0 {
         return
     }
+
     for player in anglers {
         if now - (last_cast[player] ?? -1000) < SPLIT_EVERY {
             let angler = Angler.of(player) ?? continue
@@ -42,14 +45,17 @@ fn share_chest() {
 pub server remote fn sell(player: Player) {
     let angler = Angler.of(player) ?? return
     let root = player.Character?.HumanoidRootPart ?? return
+
     if (root.Position - STALL).Magnitude > SELL_REACH {
         tell(player, "Walk to the market stall on the beach to sell")
         return
     }
+
     if angler.bucket.len() == 0 {
         tell(player, "Your bucket is empty")
         return
     }
+
     let sale = total(angler.bucket, |c| worth(c, want(c.fish)))
     let cut = tax(sale)
     angler.coins += sale - cut
@@ -64,12 +70,14 @@ on Players.PlayerRemoving |player| {
 
 pub fn open_market() {
     move_market()
+
     spawn {
         loop {
             await task.wait(MARKET_EVERY)
             move_market()
         }
     }
+
     spawn {
         loop {
             await task.wait(SPLIT_EVERY)

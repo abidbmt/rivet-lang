@@ -21,27 +21,36 @@ local calls: { [Player]: { at: number, count: number } } = {}
 Remotes.Buy.OnServerEvent:Connect(function(player, power)
 	local clock = os.clock()
 	local window = calls[player]
+
 	if window == nil or clock - window.at >= 1 then
 		window = { at = clock, count = 0 }
 		calls[player] = window
 	end
+
 	window.count += 1
+
 	if window.count > 6 then
 		return
 	end
+
 	if type(power) ~= "string" or not POWERS[power] then
 		return
 	end
+
 	local hero = Profiles.dataOf(player)
+
 	if hero == nil then
 		return
 	end
+
 	local now = hero.levels[power] or 1
 	local cost = Shared.price(power, now + 1)
+
 	if hero.coins < cost then
 		Remotes.Tell:FireClient(player, `{Shared.powerName(power)} {now + 1}: {Look.short(cost)} coins, and you have {Look.short(hero.coins)}`)
 		return
 	end
+
 	hero.coins -= cost
 	hero.levels[power] = now + 1
 	Remotes.Hero:FireClient(player, { coins = hero.coins, levels = hero.levels }) -- the client's copy, by hand

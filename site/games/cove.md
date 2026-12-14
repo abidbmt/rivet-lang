@@ -12,17 +12,22 @@ unearthedRemote.OnClientEvent:Connect(function(chest: Instance?, find: string)
 	if chest == nil or not chest:IsA("Model") then
 		return
 	end
+
 	-- The model can arrive before its parts: wait for each, but not forever.
 	local base = chest:WaitForChild("Base", 5)
 	local lid = chest:WaitForChild("Lid", 5)
 	local prize = chest:WaitForChild("Prize", 5)
+
 	if not (base and base:IsA("BasePart") and lid and lid:IsA("BasePart") and prize and prize:IsA("BasePart")) then
 		return
 	end
+
 	local glow = base:WaitForChild("Glow", 5)
+
 	if not (glow and glow:IsA("PointLight")) then
 		return
 	end
+
 	local hinge = base.CFrame * CFrame.new(0, 0.8, 1)
 	glow.Brightness = 3
 	local sign = Instance.new("BillboardGui")
@@ -39,6 +44,7 @@ unearthedRemote.OnClientEvent:Connect(function(chest: Instance?, find: string)
 	label.Font = Enum.Font.BuilderSansBold
 	label.Parent = sign
 	sign.Parent = prize
+
 	for step = 1, 12 do
 		lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)
 		prize.CFrame = prize.CFrame * CFrame.new(0, 0.12, 0)

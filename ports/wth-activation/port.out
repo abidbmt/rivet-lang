@@ -1,0 +1,101 @@
+  + ProximityPrompt ActivationProximityPrompt in Workspace.Tower.PromptPad
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.MaxActivationDistance = 12
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.Enabled = true
+  Workspace.Tower.ClickTroll.ActivationClickDetector renamed ActivationClickDetector_FAKE
+  + ClickDetector ActivationClickDetector in Workspace.Tower.ClickTroll
+  Workspace.Tower.ClickKept.ActivationClickDetector.MaxActivationDistance = 20
+[0] the game has started, 21 connections held
+[1] touches
+  (Brick touches TouchPad)
+  (LeftFoot touches TouchPad)
+  Workspace.Tower.TouchPad.Activatable = false
+  Workspace.Tower.TouchPad.ButtonPressed = true
+  pressed TouchPad
+  (LeftFoot touches TouchPlain)
+  (LeftFoot touches TouchModel)
+  (a model: no Touched)
+[1.5] prompts
+  prompt reach 12
+  (Bo triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
+  (Ana triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
+  Workspace.Tower.PromptPad.Activatable = false
+  - Workspace.Tower.PromptPad.ActivationProximityPrompt
+  Workspace.Tower.PromptPad.ButtonPressed = true
+  pressed PromptPad
+  (Ana triggers ActivationProximityPrompt)
+  (Ana triggers Workspace.Tower.Holder.PromptSelf)
+  Workspace.Tower.Holder.PromptSelf.Activatable = false
+  Workspace.Tower.Holder.PromptSelf.ButtonPressed = true
+  pressed PromptSelf
+[2] clicks and keys
+  (Bo clicks Workspace.Tower.ClickTroll.ActivationClickDetector, reach inf)
+  (Ana clicks Workspace.Tower.ClickTroll.ActivationClickDetector, reach inf)
+  Workspace.Tower.ClickTroll.Activatable = false
+  - Workspace.Tower.ClickTroll.ActivationClickDetector
+  Workspace.Tower.ClickTroll.ButtonPressed = true
+  pressed ClickTroll
+  (Ana clicks Workspace.Tower.ClickKept.ActivationClickDetector, reach 20)
+  Workspace.Tower.ClickKept.Activatable = false
+  Workspace.Tower.ClickKept.ButtonPressed = true
+  pressed ClickKept
+  (no detector)
+  (no detector)
+  (key Enum.KeyCode.E, processed true)
+  (key Enum.KeyCode.E, processed false)
+  Workspace.Tower.KeyPad.Activatable = false
+  Workspace.Tower.KeyPad.ButtonPressed = true
+  pressed KeyPad
+  (key Enum.KeyCode.Q, processed false)
+[2.5] Off is switched on
+  Workspace.Tower.Off.Activatable = true
+  + ClickDetector ActivationClickDetector in Workspace.Tower.Off
+  (Ana clicks Workspace.Tower.Off.ActivationClickDetector, reach inf)
+  Workspace.Tower.Off.Activatable = false
+  - Workspace.Tower.Off.ActivationClickDetector
+  Workspace.Tower.Off.ButtonPressed = true
+  pressed Off
+  Workspace.Tower.TouchPad.ButtonPressed = false
+  Workspace.Tower.TouchPad.Activatable = true
+  Workspace.Tower.PromptPad.ButtonPressed = false
+  Workspace.Tower.PromptPad.Activatable = true
+  + ProximityPrompt ActivationProximityPrompt in Workspace.Tower.PromptPad
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.MaxActivationDistance = 12
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.Enabled = true
+  Workspace.Tower.Holder.PromptSelf.ButtonPressed = false
+  Workspace.Tower.Holder.PromptSelf.Activatable = true
+  Workspace.Tower.ClickTroll.ButtonPressed = false
+  Workspace.Tower.ClickTroll.Activatable = true
+  + ClickDetector ActivationClickDetector in Workspace.Tower.ClickTroll
+  Workspace.Tower.ClickKept.ButtonPressed = false
+  Workspace.Tower.ClickKept.Activatable = true
+  Workspace.Tower.ClickKept.ActivationClickDetector.MaxActivationDistance = 20
+  Workspace.Tower.KeyPad.ButtonPressed = false
+  Workspace.Tower.KeyPad.Activatable = true
+  Workspace.Tower.Off.ButtonPressed = false
+  Workspace.Tower.Off.Activatable = true
+  + ClickDetector ActivationClickDetector in Workspace.Tower.Off
+[5] every press is over
+  (LeftFoot touches TouchPad)
+  Workspace.Tower.TouchPad.Activatable = false
+  Workspace.Tower.TouchPad.ButtonPressed = true
+  pressed TouchPad
+  (Ana triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
+  Workspace.Tower.PromptPad.Activatable = false
+  - Workspace.Tower.PromptPad.ActivationProximityPrompt
+  Workspace.Tower.PromptPad.ButtonPressed = true
+  pressed PromptPad
+  20 connections held
+[6] PromptPad is destroyed while pressed
+  - Workspace.Tower.PromptPad
+  Workspace.Tower.PromptPad.ButtonPressed = false
+  Workspace.Tower.PromptPad.Activatable = true
+  19 connections held
+  Workspace.Tower.TouchPad.ButtonPressed = false
+  Workspace.Tower.TouchPad.Activatable = true
+[9] the end
+  20 connections held
+  TouchPad: Activatable true, ButtonPressed false
+  PromptPad: Activatable true, ButtonPressed false
+  ClickTroll: Activatable true, ButtonPressed false
+  ClickKept: Activatable true, ButtonPressed false
+  Off: Activatable true, ButtonPressed false
