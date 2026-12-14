@@ -1,0 +1,22 @@
+let scores = [3, 5]
+
+fn score_of(place: int) -> int {
+    scores[place]
+}
+
+spawn {
+    await task.wait(1)
+    print(score_of(3))
+}
+
+after(2) {
+    error("the timer stopped")
+}
+
+on Players.PlayerAdded |player| {
+    print(player.Name)
+}
+
+server remote fn wave(player: Player, times: int) {
+    print("{player.Name} waves {10 // times}")
+}

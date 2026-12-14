@@ -2,6 +2,69 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local rivet_thread
+do
+	local map, files, shift = "1 0 531 1 532 2 533 3 534 5 535 6 536 7 537 8 538 9 539 12 540 13 541 12 542 49 543 50 544 49 545 53 546 54 547 55 548 54 549 56 550 54 551 57 552 54 553 53 554 61 555 62 556 63 557 62 558 64 559 62 560 65 561 62 562 61 563 69 564 70 565 69 566 73 567 74 568 73 569 81 570 82 571 81 572 86 573 87 575 88 576 87 577 89 578 87 579 90 580 87 581 92 582 93 584 95 585 93 586 106 587 107 588 106 589 110 590 111 591 113 592 114 594 115 595 116 596 117 597 118 598 119 603 113 604 375 605 377 606 378 608 379 609 380 613 377 614 467 615 468 616 470 617 471 620 470 621 474 622 475 625 474 626 627 627 629 628 630 630 631 631 630 632 632 633 630 634 633 635 630 636 634 637 630 638 635 639 630 640 636 641 630 642 629 643 640 644 641 645 640 646 644 647 645 648 644 649 649 650 650 654 651 659 652 661 653 665 654 666 655 667 656 668 657 669 658 670 659 671 660 672 652 674 662 676 663 680 664 681 665 682 666 683 667 684 668 685 669 686 662 688 671 689 672 693 673 694 674 695 675 699 676 700 677 701 678 702 679 703 680 709 671 710 682 711 683 714 650 715 683 716 689 717 690 719 691 720 692 721 693 722 694 723 695 724 696 725 690 727 700 729 701 733 702 740 703 744 705 750 706 755 707 757 708 761 709 762 710 763 711 764 712 765 713 766 714 767 707 769 716 774 717 779 718 780 719 784 720 788 721 789 722 795 718 797 716 799 705 800 728 802 729 806 730 807 731 808 732 809 733 810 734 811 735 812 736 813 737 814 728 816 741 817 742 818 743 819 744 820 745 821 746 822 747 823 748 824 749 825 750 831 741 832 752 833 753 837 754 838 755 839 756 843 757 844 758 845 759 846 760 847 761 853 752 854 764 856 765 860 766 864 767 865 768 866 769 867 770 868 771 869 772 870 764 872 776 873 777 877 778 878 779 879 780 880 781 881 782 882 783 883 784 884 785 890 776 891 787 892 788 895 790 896 791 900 792 901 793 902 794 903 795 904 796 909 797 911 798 915 790 916 803 917 804 921 805 922 806 923 807 924 808 925 809 926 810 931 811 938 812 944 813 947 814 953 803 955 703 956 819 960 820 961 821 963 823 964 824 965 825 967 827 968 828 970 830 977 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 432, "screen.rivet", 620, "main.rivet", 833}, debug.info(1, "l") - 7
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_owned = setmetatable({}, { __mode = "k" })
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
@@ -530,36 +593,36 @@ local function tell(text)
 	rivet_show(rivet_shows[1])
 	notes += 1
 	local this_note = notes
-	task.delay(4, function()
+	task.delay(4, rivet_thread("`after` at hero.rivet:78", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
 		end
-	end)
+	end))
 end
-remote_tell.OnClientEvent:Connect(tell)
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell))
 local nova_ready = true
 local function nova_cooled(seconds)
 	nova_ready = false
 	rivet_show(rivet_shows[3])
-	task.delay(seconds, function()
+	task.delay(seconds, rivet_thread("`after` at powers.rivet:61", function()
 		nova_ready = true
 		rivet_show(rivet_shows[3])
-	end)
+	end))
 end
-remote_nova_cooled.OnClientEvent:Connect(nova_cooled)
+remote_nova_cooled.OnClientEvent:Connect(rivet_thread("remote `nova_cooled`", nova_cooled))
 local view = {stage = "Waiting", wave = 0, heart = 0, left = 0, seconds = 0}
 local board = {}
 local function show_round(round)
 	view = round
 	rivet_show(rivet_shows[4])
 end
-remote_show_round.OnClientEvent:Connect(show_round)
+remote_show_round.OnClientEvent:Connect(rivet_thread("remote `show_round`", show_round))
 local function show_board(lines_)
 	board = lines_
 	rivet_show(rivet_shows[5])
 end
-remote_show_board.OnClientEvent:Connect(show_board)
+remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board))
 local shop_open = false
 local function round_text()
 	local _1 = view.stage
@@ -644,9 +707,9 @@ local function shop_row(power)
 			end
 		end
 		raise.Parent = frame
-		raise.Activated:Connect(function()
+		raise.Activated:Connect(rivet_thread("`on` at screen.rivet:62", function()
 			remote_buy:FireServer(power)
-		end)
+		end))
 	end
 	return frame
 end
@@ -825,10 +888,10 @@ do
 				end
 			end
 			shop_button.Parent = screengui
-			shop_button.Activated:Connect(function()
+			shop_button.Activated:Connect(rivet_thread("`on` at screen.rivet:167", function()
 				shop_open = not shop_open
 				rivet_show(rivet_shows[6])
-			end)
+			end))
 			local frame____ = Instance.new("Frame")
 			local function _30()
 				return shop_open
@@ -894,10 +957,10 @@ do
 		if mouse == nil then
 			return
 		end
-		mouse.Button1Down:Connect(function()
+		mouse.Button1Down:Connect(rivet_thread("`on` at screen.rivet:200", function()
 			remote_bolt:FireServer(mouse.Hit.Position)
-		end)
-		UserInputService.InputBegan:Connect(function(input, typing)
+		end))
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:203", function(input, typing)
 			if typing then
 				return
 			end
@@ -907,7 +970,7 @@ do
 				shop_open = not shop_open
 				rivet_show(rivet_shows[6])
 			end
-		end)
+		end))
 	end
 	_11()
 end

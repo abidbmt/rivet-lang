@@ -1,0 +1,6 @@
+sent 4416 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 2 s: universes/10787179085/places/91749230632284/versions/14/luau-execution-sessions/bf519deb-e93b-474e-b313-ec375d77a66a/tasks/bf519deb-e93b-474e-b313-ec375d77a66a
+--- what the task printed ---
+3.366 ms a step, bar:   health 863800, walked 306532.7215870321, shot 24.333333333333343, base -18640
+---
+returned: ["finished"]

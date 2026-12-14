@@ -4,6 +4,69 @@ local Players = game:GetService("Players")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+local rivet_thread
+do
+	local map, files, shift = "1 0 754 13 755 14 756 13 757 17 758 18 759 19 760 18 761 20 762 18 763 21 764 18 765 22 766 18 767 17 768 27 769 28 770 29 771 28 772 30 773 28 774 31 775 28 776 32 777 28 778 27 779 36 780 37 781 38 782 37 783 39 784 37 785 40 786 37 787 41 788 37 789 36 790 46 791 47 792 48 793 49 795 51 796 49 797 55 798 56 799 57 800 58 802 60 803 58 804 71 805 72 806 73 808 74 810 76 811 74 812 79 813 80 814 79 815 94 816 95 817 96 818 97 819 98 820 99 821 122 822 124 823 125 827 126 829 127 832 128 835 131 836 133 838 132 844 136 845 138 849 139 850 140 851 141 853 142 854 143 856 145 858 146 860 147 862 137 871 150 872 152 876 153 877 154 879 155 880 156 882 158 884 159 886 160 888 151 894 164 895 165 896 166 897 167 901 168 903 170 904 171 905 172 906 173 907 174 911 175 914 176 917 179 918 180 919 181 920 182 923 185 924 182 925 189 927 190 928 191 929 192 930 193 931 194 932 195 933 196 934 189 935 198 937 199 938 200 939 201 940 202 941 198 942 204 943 205 944 206 945 207 946 208 947 209 948 210 949 212 950 213 953 214 954 215 956 217 961 218 963 219 967 220 968 221 969 222 970 223 971 224 972 218 975 217 977 204 978 230 979 231 980 232 981 233 982 234 983 235 987 236 988 237 990 238 993 239 995 240 998 242 999 243 1000 244 1004 250 1005 251 1007 252 1008 253 1009 254 1011 256 1012 257 1013 258 1015 259 1018 260 1021 263 1023 264 1026 265 1036 264 1038 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 local rivet_owned = setmetatable({}, { __mode = "k" })
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
@@ -772,12 +835,12 @@ end
 local function strike(player)
 	strike_for(player)
 end
-remote_strike.OnServerEvent:Connect(function(player)
+remote_strike.OnServerEvent:Connect(rivet_thread("remote `strike`", function(player)
 	if not remote_strike_limit(player) then
 		return
 	end
 	strike(player)
-end)
+end))
 local function hire(player, helper)
 	local workshop = Workshop.saves[player]
 	if workshop == nil then
@@ -796,7 +859,7 @@ local function hire(player, helper)
 	rivet_dirty(Workshop, workshop)
 	remote_tell:FireClient(player, `Hired: {helper_name(helper)}, +{gives(helper)} gears a second`)
 end
-remote_hire.OnServerEvent:Connect(function(player, helper)
+remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", function(player, helper)
 	if not remote_hire_limit(player) then
 		return
 	end
@@ -804,7 +867,7 @@ remote_hire.OnServerEvent:Connect(function(player, helper)
 		return
 	end
 	hire(player, helper)
-end)
+end))
 local function sharpen(player)
 	local workshop = Workshop.saves[player]
 	if workshop == nil then
@@ -822,12 +885,12 @@ local function sharpen(player)
 	rivet_dirty(Workshop, workshop)
 	remote_tell:FireClient(player, `Sharper: each strike makes {workshop.hammer} gears`)
 end
-remote_sharpen.OnServerEvent:Connect(function(player)
+remote_sharpen.OnServerEvent:Connect(rivet_thread("remote `sharpen`", function(player)
 	if not remote_sharpen_limit(player) then
 		return
 	end
 	sharpen(player)
-end)
+end))
 local function ranking()
 	local all = {}
 	for _, player in Players:GetPlayers() do
@@ -887,9 +950,9 @@ do
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 24
 	click.Parent = part
-	click.MouseClick:Connect(function(player)
+	click.MouseClick:Connect(rivet_thread("`on` at main.rivet:214", function(player)
 		strike_for(player)
-	end)
+	end))
 	local billboardgui = Instance.new("BillboardGui")
 	billboardgui.Size = UDim2.new(0, 320, 0, 60)
 	billboardgui.StudsOffset = Vector3.new(0, 5, 0)
@@ -912,7 +975,7 @@ do
 	billboardgui.Parent = part
 end
 part.Parent = workspace
-task.spawn(function()
+task.spawn(rivet_thread("`spawn` at main.rivet:230", function()
 	local ticks = 0
 	while true do
 		task.wait(1)
@@ -937,8 +1000,8 @@ task.spawn(function()
 			remote_show_board:FireAllClients(ranking())
 		end
 	end
-end)
-Workshop.loaded:Connect(function(player, workshop)
+end))
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:250", function(player, workshop)
 	local workshop_seen = workshop.seen
 	if workshop_seen > 0 then
 		local away = os.time() - workshop_seen
@@ -971,6 +1034,6 @@ Workshop.loaded:Connect(function(player, workshop)
 		end
 	end
 	folder.Parent = player
-end)
+end))
 rivet_saved_start({Workshop})
 return nil

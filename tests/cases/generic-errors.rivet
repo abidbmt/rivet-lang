@@ -1,0 +1,26 @@
+fn first[T](items: [T]) -> T? {
+    items[1]
+}
+fn plus[T](x: T) -> T {
+    x + 1
+}
+fn twice[T, T](x: T) -> T {
+    x
+}
+fn part[Part](x: Part) -> Part {
+    x
+}
+fn pair[T](a: T, b: T) -> [T] {
+    [a, b]
+}
+fn none[T]() -> [T] {
+    []
+}
+let a = pair(1, "x")
+let b = none()
+let c = first
+let d = pair(nil, 3)
+let e: [int] = pair(1, 2.5)
+fn priced[T: Priced](x: T) -> T {
+    x
+}

@@ -1,6 +1,69 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+local rivet_thread
+do
+	local map, files, shift = "1 0 67 5 69 6 70 7 71 8 72 9 73 5 74 18 75 19 76 22 77 23 78 22 79 26 80 27 81 26 82 30 83 32 84 33 87 34 93 37 94 38 96 40 97 41 99 44 100 45 102 48 103 49 104 50 106 51 107 52 108 53 109 54 110 55 111 56 112 57 113 58 114 59 115 61 116 62 117 63 120 64 127 65 131 66 135 67 136 68 137 69 138 70 139 71 140 72 141 73 145 78 146 79 148 0", {"main.rivet", 0}, debug.info(1, "l") - 6
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end
 do
 	local _1 = Instance.new("SpawnLocation")
 	_1.Size = Vector3.new(6, 1, 6)
@@ -27,15 +90,15 @@ local function add_counter(player)
 	_2.Parent = stats
 	counters[player] = _2
 end
-Players.PlayerAdded:Connect(function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at main.rivet:37", function(player)
 	add_counter(player)
-end)
+end))
 for _, player in Players:GetPlayers() do
 	add_counter(player)
 end
-Players.PlayerRemoving:Connect(function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:44", function(player)
 	counters[player] = nil
-end)
+end))
 local function place_coin()
 	local kind = kind_for(math.random(1, 100))
 	local kind_size = kind.size
@@ -50,7 +113,7 @@ local function place_coin()
 	coin.Position = random_spot()
 	coin.Parent = workspace
 	local taken = false
-	coin.Touched:Connect(function(hit)
+	coin.Touched:Connect(rivet_thread("`on` at main.rivet:62", function(hit)
 		if taken then
 			return
 		end
@@ -72,12 +135,12 @@ local function place_coin()
 		taken = true
 		counter.Value += kind.value
 		coin.Parent = nil
-		task.delay(5, function()
+		task.delay(5, rivet_thread("`after` at main.rivet:70", function()
 			coin.Position = random_spot()
 			coin.Parent = workspace
 			taken = false
-		end)
-	end)
+		end))
+	end))
 end
 for _ = 1, 30 do
 	place_coin()

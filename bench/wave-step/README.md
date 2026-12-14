@@ -15,6 +15,18 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 10
+
+Game 10's check, after whole ints, generic functions and threads that name their Rivet lines. The
+step changed in one place: `key_of` and `build` test their `math.floor` sums for an infinity or NaN.
+A test after each `math.floor` first cost a third (4.46 ms against the bar's 3.25 interpreted, 1.64
+against 1.07 native), since `key_of` was no longer inlined; one test per sum costs about 2%. Off
+Roblox ([bench-game10.out](bench-game10.out), middle of nine runs, taking turns): Rivet 3.63 ms
+against the bar's 3.42 interpreted, 1.09 against 1.16 native; the bar with a table per enemy 4.00 and
+2.08. Twelve more turns of game 9's step, game 10's and the bar: 3.37, 3.43 and 3.27 ms. On Roblox
+0.750, taking turns: Rivet 3.47 and 3.46 ms, the bar 3.50 and 3.37. Rivet stays level with the bar on
+Roblox and native, and hard limit 3 holds.
+
 ## Results, 2026-12-14, game 9
 
 Game 9's check, after Results, `try`, `?.`, `!` and `rivet fmt` (the step uses none of them). The

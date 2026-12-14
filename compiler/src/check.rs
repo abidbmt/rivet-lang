@@ -47,6 +47,7 @@ pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
         turned_away: Vec::new(),
         in_test: false,
         pinned: HashMap::new(),
+        type_params: HashMap::new(),
     };
     c.declared_names();
     c.declare_top();
@@ -190,6 +191,8 @@ struct Checker<'a> {
     /// Tree expressions already checked, read as this instead: the value
     /// before `?.`, as the local it is held in.
     pinned: HashMap<ExprId, TExprId>,
+    /// The type parameters of the generic function being checked, by name.
+    type_params: HashMap<String, TypeId>,
 }
 
 /// The words before a declaration, without a first `pub`, and where that was.
@@ -787,6 +790,18 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// Whether a name already names a type: Rivet's own, a struct or enum of
+    /// the game, or Roblox's.
+    fn named_type_exists(&self, name: &str) -> bool {
+        matches!(name, "int" | "number" | "string" | "bool" | "Result")
+            || matches!(
+                self.top.get(name),
+                Some(Binding::Struct(_) | Binding::Enum(_))
+            )
+            || api().class(name).is_some()
+            || api().datatype_index.contains_key(name)
+    }
+
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
         let api = api();
         match names {
@@ -794,6 +809,7 @@ impl<'a> Checker<'a> {
             ["number"] => NUMBER,
             ["string"] => STRING,
             ["bool"] => BOOL,
+            [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
                     Some(Binding::Struct(s)) => return self.p.types.add(Ty::Struct(*s)),
@@ -1199,9 +1215,34 @@ impl<'a> Checker<'a> {
 
     /// A function's parameters and result, before its body is checked.
     fn fn_signature(&mut self, f: &tree::FnDecl, side: Side, remote: Remote) -> Option<FnId> {
-        if !f.generics.is_empty() {
-            self.planned(f.name.span, "a generic function");
-            return None;
+        let mut generics = Vec::new();
+        self.type_params.clear();
+        for g in &f.generics {
+            if let Some(b) = g.bounds.first() {
+                let s = self.tree.ty(*b).span;
+                self.planned(s, "a bound on a type parameter, `T: Priced`");
+            }
+            if self.type_params.contains_key(&g.name.text) {
+                let msg = format!("`{}` is already a type parameter here", g.name.text);
+                self.error(g.name.span, msg);
+                continue;
+            }
+            if self.named_type_exists(&g.name.text) {
+                let msg = format!(
+                    "`{}` is already a type; a type parameter takes a name of its own",
+                    g.name.text
+                );
+                self.error(g.name.span, msg);
+            }
+            let t = self.p.types.param(&g.name.text);
+            self.type_params.insert(g.name.text.clone(), t);
+            generics.push(t);
+        }
+        if !generics.is_empty() && remote != Remote::No {
+            self.error(
+                f.name.span,
+                "a remote can't be generic: Roblox sends it values of types named in full",
+            );
         }
         let mut params = Vec::new();
         for p in &f.params {
@@ -1234,12 +1275,14 @@ impl<'a> Checker<'a> {
             params.push(id);
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
+        self.type_params.clear();
         if remote != Remote::No {
             self.remote_signature(f, remote, &params, ret);
         }
         let fid = self.p.fns.len() as FnId;
         self.p.fns.push(Function {
             name: f.name.text.clone(),
+            generics,
             params,
             ret,
             body: Block::default(),
@@ -1408,6 +1451,11 @@ impl<'a> Checker<'a> {
     fn fn_body(&mut self, fid: FnId, body: &tree::Block) {
         let f = &self.p.fns[fid as usize];
         let (params, ret) = (f.params.clone(), f.ret);
+        self.type_params = f
+            .generics
+            .iter()
+            .map(|&t| (self.p.types.name(t), t))
+            .collect();
         self.scopes.push(HashMap::new());
         for &l in &params {
             let name = self.p.locals[l as usize].name.clone();
@@ -1455,6 +1503,7 @@ impl<'a> Checker<'a> {
         }
         self.fns.pop();
         self.scopes.pop();
+        self.type_params.clear();
         self.p.fns[fid as usize].body = b;
     }
 
@@ -2192,6 +2241,7 @@ impl<'a> Checker<'a> {
         let fid = self.p.fns.len() as FnId;
         self.p.fns.push(Function {
             name: "test".to_string(),
+            generics: Vec::new(),
             params: Vec::new(),
             ret: UNIT,
             body: Block::default(),
@@ -2874,6 +2924,16 @@ impl<'a> Checker<'a> {
             Some(Binding::Local(l)) => {
                 let ty = self.p.locals[l as usize].ty;
                 return self.p.add(TExprKind::Local(l), ty, span);
+            }
+            Some(Binding::Fn(f)) if !self.p.fns[f as usize].generics.is_empty() => {
+                self.diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("`{name}` is generic, so it is called, not held"),
+                    )
+                    .help(format!("`|x| {name}(x)` holds a call of it")),
+                );
+                return self.err_expr(span);
             }
             Some(Binding::Fn(f)) => {
                 let f_ = &self.p.fns[f as usize];
@@ -3616,6 +3676,15 @@ impl<'a> Checker<'a> {
         let (ta, tb) = (self.p.types.get(aty).clone(), self.p.types.get(bty).clone());
         let ty = match (&ta, &tb) {
             (Ty::Int, Ty::Int) if matches!(op, B::Add | B::Sub | B::Mul | B::FloorDiv | B::Mod) => {
+                if matches!(op, B::FloorDiv | B::Mod)
+                    && matches!(self.p.expr(b).kind, TExprKind::Number(n) if n == 0.0)
+                {
+                    let s = self.p.expr(b).span;
+                    self.diags.push(
+                        Diagnostic::new(s, format!("an int `{}` by 0 has no answer", op.symbol()))
+                            .help("an int is always a whole number; `/` gives a number, and inf for 0"),
+                    );
+                }
                 Some(INT)
             }
             (Ty::Int | Ty::Number, Ty::Int | Ty::Number) => Some(NUMBER),
@@ -3796,7 +3865,10 @@ impl<'a> Checker<'a> {
                             return self.field(*obj, method, span);
                         }
                         let path = format!("{}.{}", lib.name, method.text);
-                        let (args, ret) = self.sig_args(&path, &forms, args, span);
+                        let (args, mut ret) = self.sig_args(&path, &forms, args, span);
+                        if ret == NUMBER && self.whole_math(&path, &args) {
+                            ret = INT;
+                        }
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
                     Some(Space::DataType(d)) => {
@@ -3840,6 +3912,12 @@ impl<'a> Checker<'a> {
             }
             _ => {}
         }
+        if let ExprKind::Name(name) = &c.kind
+            && let Some(Binding::Fn(f)) = self.lookup(name)
+            && !self.p.fns[f as usize].generics.is_empty()
+        {
+            return self.generic_call(f, callee, args, hint, span);
+        }
         let f = self.expr(callee, None);
         let fty = self.p.expr(f).ty;
         match self.p.types.get(fty).clone() {
@@ -3871,6 +3949,157 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
         }
+    }
+
+    /// Whether a `math` function gives a whole number here: `math.round`
+    /// always, and `max`, `min`, `abs`, `clamp` and `sign` when every value
+    /// given is an int.
+    fn whole_math(&self, path: &str, args: &[TExprId]) -> bool {
+        match path {
+            "math.round" => true,
+            "math.max" | "math.min" | "math.abs" | "math.clamp" | "math.sign" => {
+                !args.is_empty() && args.iter().all(|&a| self.p.expr(a).ty == INT)
+            }
+            _ => false,
+        }
+    }
+
+    /// A call of a generic function. Its type parameters are learned from
+    /// the values given, in order, then from the type the call must have;
+    /// a function value given (`|c| c.weight`) is checked last, once the
+    /// types it is given are known, and may teach the type it gives back.
+    fn generic_call(
+        &mut self,
+        f: FnId,
+        callee: ExprId,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
+            self.planned(a.span, "a named value in a call to a Rivet function");
+        }
+        let func = &self.p.fns[f as usize];
+        let (fname, generics, ret) = (func.name.clone(), func.generics.clone(), func.ret);
+        let params: Vec<TypeId> = func
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        if args.len() != params.len() {
+            let msg = format!(
+                "`{fname}` takes {} value{}, and is given {}",
+                params.len(),
+                if params.len() == 1 { "" } else { "s" },
+                args.len()
+            );
+            self.error(span, msg);
+        }
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut values: Vec<Option<TExprId>> = vec![None; args.len()];
+        let mut told = vec![false; args.len()];
+        let closure =
+            |this: &Self, a: &Arg| matches!(this.tree.expr(a.value).kind, ExprKind::Closure { .. });
+        // Values first, then calls of generic functions, which may need to
+        // know their type, then function values, so `|c| c.weight` knows `c`.
+        let rank = |this: &Self, a: &Arg| match &this.tree.expr(a.value).kind {
+            ExprKind::Closure { .. } => 2,
+            ExprKind::Call(c, _) => match &this.tree.expr(*c).kind {
+                ExprKind::Name(n) => match this.lookup(n) {
+                    Some(Binding::Fn(g)) if !this.p.fns[g as usize].generics.is_empty() => 1,
+                    _ => 0,
+                },
+                _ => 0,
+            },
+            _ => 0,
+        };
+        let mut order: Vec<usize> = (0..args.len()).collect();
+        order.sort_by_key(|&i| rank(self, &args[i]));
+        for i in order {
+            let a = &args[i];
+            let Some(&want) = params.get(i) else {
+                values[i] = Some(self.expr(a.value, None));
+                continue;
+            };
+            let known = self.p.types.subst(want, &found);
+            let hint = if self.p.types.has_param(known) && !closure(self, a) {
+                None
+            } else {
+                Some(known)
+            };
+            let v = self.expr(a.value, hint);
+            let have = self.p.expr(v).ty;
+            if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
+                let s = self.p.expr(v).span;
+                let msg = format!(
+                    "`{}` is {} from an earlier value, and this is {}",
+                    self.name_of(t),
+                    self.name_of(before),
+                    self.name_of(now)
+                );
+                self.error(s, msg);
+                told[i] = true;
+            }
+            values[i] = Some(v);
+        }
+        if let Some(h) = hint {
+            let _ = self.p.types.learn(ret, h, &mut found);
+        }
+        let mut ok = true;
+        for &t in &generics {
+            match found.get(&t).copied() {
+                None => {
+                    ok = false;
+                    let msg = format!("`{fname}` can't tell what `{}` is here", self.name_of(t));
+                    self.diags.push(Diagnostic::new(span, msg).help(
+                        "give a value whose type says, or put the call where its type is known: `let x: [int] = ...`",
+                    ));
+                }
+                Some(u) if self.p.types.is_optional(u) && u != ERROR && u != crate::types::ANY => {
+                    ok = false;
+                    let msg = format!(
+                        "`{}` would be {}, and a type parameter stands for a value that is never nil",
+                        self.name_of(t),
+                        self.name_of(u)
+                    );
+                    self.error(span, msg);
+                }
+                Some(u) if matches!(self.p.types.get(u), Ty::Result(..)) => {
+                    ok = false;
+                    let msg = format!(
+                        "`{}` would be {}, and a type parameter can't stand for a Result",
+                        self.name_of(t),
+                        self.name_of(u)
+                    );
+                    self.error(span, msg);
+                }
+                Some(_) => {}
+            }
+        }
+        let mut out = Vec::new();
+        for (i, v) in values.into_iter().enumerate() {
+            let v = v.unwrap();
+            if let Some(&want) = params.get(i) {
+                let want = self.p.types.subst(want, &found);
+                if ok && !told[i] {
+                    self.expect(v, want);
+                }
+            }
+            out.push(v);
+        }
+        let param_tys: Vec<TypeId> = params
+            .iter()
+            .map(|&t| self.p.types.subst(t, &found))
+            .collect();
+        let ret = if ok {
+            self.p.types.subst(ret, &found)
+        } else {
+            ERROR
+        };
+        let fty = self.p.types.add(Ty::Fn(param_tys, ret));
+        let cspan = self.tree.expr(callee).span;
+        let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
+        self.p.add(TExprKind::Call(fe, out), ret, span)
     }
 
     /// Values in order against a list of types, by count.

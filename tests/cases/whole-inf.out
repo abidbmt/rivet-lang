@@ -1,0 +1,6 @@
+3010
+whole-inf.rivet:2: math.floor or math.round of an infinity or NaN, which no int can hold
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_whole
+whole-inf.rivet:2

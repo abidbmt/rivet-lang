@@ -853,3 +853,47 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            $ rivet fmt --check examples/lanterns   -- says which files are not, and changes nothing
   why:     pain 30. As gofmt: one layout, no settings, inside the one command. It sets the spacing and the indent (four spaces, one level per open bracket, one more on a line that continues), keeps where lines break, keeps one blank line at most, and keeps a comment's column where the code fits. It reads the file's tokens again after and changes nothing if they differ, so it can't change what a program means. Breaking long lines is left out: where a line breaks says something, and a layout that moves code about makes diffs hard to read. Every Rivet file in the repository and every sample in language.md is in the layout, and cargo test keeps it so.
   undo:    easy: syntax/format.rs
+
+2026-12-14  Game 10 is Harbor, and it brings ints that stay whole, generic functions, and stops that name their Rivet lines
+  before:  -- games 1 to 9 touch no pain on whole numbers, generic code or errors in threads
+  after:   examples/harbor: a fishing pier at dusk; fish sold at a market that moves, a tenth of each sale to a chest shared among anglers
+  why:     the highest-ranked pains no game has touched (research/pains/ranking.md): 7, one number type (14th overall); 10, generic code is awkward (15th); 20, an error in a spawned thread is lost (19th). 33 (8th), 34 (10th) and 32 (13th) rank above them, but need Studio, a registry or an editor, which no game exercises, as game 9 found; they wait for the tools step. A harbor has all three in its plain work: coins split among players and cut by a tax, weights rounded to prices, one weighted pick for fish and for the market's wanted fish, the heaviest catch and a bucket's worth, and two market threads that run for as long as the server does.
+  undo:    easy: it is one example
+
+2026-12-14  An int is always whole: `//` and `%` by 0 stop, and a number becomes an int only through floor, ceil or round
+  before:  let each = chest // people         -- Luau: inf when people is 0, and inf is no int
+           let price = math.round(w * 5)      -- a number: `coins += price` was an error
+           let left: int = math.max(0, coins - price)   -- a number too: an error
+  after:   let each = chest // people         -- people 0: stops, "rules.rivet:129: an int // by 0"
+           let price: int = math.round(w * 5) -- an int; stops if w * 5 is inf or NaN
+           let left: int = math.max(0, coins - price)   -- an int, since both are
+           let x = 7 // 0                     -- error: an int `//` by 0 has no answer
+  why:     pain 7. Luau's integer type was withdrawn in 0.747 (platform/luau.md), so Rivet's `int` is a float the checker keeps whole; the holes were the two operators that give inf or NaN on whole values, and the functions that turn a number into an int. A stop at the line beats a NaN found in a save weeks later (the save leaves NaN out, so the coins quietly fall back). A divisor written as a number other than 0 costs nothing; a local or field is tested in place, `(if b == 0 then rivet_nonzero(0, "//") else b)`, and anything else goes through `rivet_nonzero`, which takes `...` so Luau never inlines it and the stop names the caller's line. A floor, ceil or round is tested once per sum it is in, not per call: inf or NaN anywhere in `+ - * // %` leaves the sum inf or NaN, so `math.floor(x) * 1000 + math.floor(z)` is held and tested once. A test per call cost the 50,000-enemy step a third (4.46 against the bar's 3.25 ms) by keeping Luau from inlining `key_of`; once per sum, it runs 3.47 and 3.46 ms against the bar's 3.50 and 3.37 on Roblox. `math.max`, `min`, `abs`, `clamp` and `sign` on ints, and `math.round` always, give an int, which removes the `math.floor` people write only to get the type back (pain 7's detector counts exactly those). Not checked: `+`, `-` and `*` past 2^53, which would cost every add in the hot loops; that is 9 quadrillion coins.
+  undo:    easy: check.rs whole_math, luau.rs checked_division, whole_chain
+
+2026-12-14  Generic functions: `fn best[T](items: [T], score: fn(T) -> number) -> T?`, learned at each call
+  before:  fn heaviest(bucket: [Catch]) -> Catch? { ... }       -- one copy per type, or Luau's `best<T>` and
+           fn priciest(fish: [Fish]) -> Fish? { ... }          -- `best<<T>>(...)` where it can't tell
+  after:   fn best[T](items: [T], score: fn(T) -> number) -> T? { ... }
+           let top = best(angler.bucket, |c| c.weight)
+           let wanted = pick(fishes(), |f| if f == wanted { 0 } else { 1 }, math.random())
+           let nothing: [string] = none()                      -- learned from where the value goes
+  why:     pain 10. The planned form, built: `[ ]` after the name, as for `Result[T, E]` and the syntax map's generics, so `<` stays a comparison (Luau's `f<<T>>()` is the warning). Each call learns its types from the values given, in order, then from calls of other generic functions, then from function values, so `|c| c.weight` knows `c` without a type written; then from the type the call must have. The same parameter met twice takes the type both fit (`pair(1, 2.5)` is `[number]`). A type parameter stands for a type that is never nil and never a Result, which keeps `T?` and a list of `T` sound. Inside, a `T` is passed, kept and compared with `==`; anything more needs bounds, `T: Priced`, which stay planned with traits. Luau has one function for all types, as it would by hand. `first[int](...)`, types written at the call, stays planned: no game needed it.
+  undo:    medium: types.rs learn/subst, check.rs generic_call
+
+2026-12-14  A function value given to a named function is counted where it is given
+  before:  error: `Text` follows `Catch.weight`, so it is worked out again each time that changes, and working it out must change nothing
+           -- any call of a function value counted as "anything may change"
+  after:   TextLabel(Text: "heaviest {best(Angler.mine.bucket, |c| c.weight)?.weight ?? 0} kg")   -- follows the bucket
+  why:     with generic functions, screens call helpers that take functions. A call through a named function's parameter changes only what the values given to it change, and those are written at each call (a `|x| ...`, or a function named there), so the screen check reads them there. A call through anything else, such as a struct's field, still counts as anything. The optimizer's effects stay as careful as before.
+  undo:    easy: follow.rs is_fn_param
+
+2026-12-14  A stop in a thread names its Rivet lines and where the thread started, on Roblox itself
+  before:  ServerScriptService.Rivet.main:1129: attempt to perform arithmetic (div) on nil
+           -- in Studio's output; only tools/roblox-run.py turned Luau lines into Rivet's
+  after:   rules.rivet:129: an int // by 0
+             at rules.rivet:129, in share
+             at market.rivet:27, in share_chest
+             in the `spawn` at market.rivet:73
+  why:     pain 20: "easy to lose, and hard to trace". Every thread Rivet starts, a handler, a timer, a `spawn` block or a remote, runs through `rivet_thread`, an `xpcall` whose handler reads the Luau stack and turns each of the module's lines into its Rivet line through a copy of the line map the module carries (one string, the Luau line where each Rivet line starts), then raises the stop again, so Roblox still shows it as the thread's error, red, in Studio and in the game's error report. The thread's start is a string written at compile time. Nothing new to write: the game code is the same. The cost is one `xpcall` per handler call and a few KB per module; the 50,000-enemy step runs in one handler call a frame. Roblox's own trace beside it still names the Luau line, where Rivet raises it again. Tried and dropped: `ScriptContext.Error`, which sees every error with no per-call cost, but prints each stop twice and cannot know where a thread started. `let job = spawn { ... }` with `await job` giving the stop back to whoever waits stays unbuilt: no game has needed to wait for a thread it started.
+  undo:    easy: runtime.rs THREADS, luau.rs started

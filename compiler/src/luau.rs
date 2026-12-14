@@ -277,6 +277,9 @@ fn write_with(
     }
     for n in [
         "rivet_past_end",
+        "rivet_nonzero",
+        "rivet_thread",
+        "rivet_whole",
         "rivet_limit",
         "rivet_saved",
         "rivet_saved_start",
@@ -392,6 +395,7 @@ fn write_with(
         row_each: false,
         spilled: spill.locals.clone(),
         testing,
+        covered: HashSet::new(),
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
@@ -417,6 +421,18 @@ fn write_with(
         || has_list_write(program, &body);
     if past_end {
         w.lines(crate::runtime::PAST_END);
+    }
+    // Every thread this side starts reports a stop with its Rivet lines.
+    let threads = !testing && uses_threads(program, &body, side);
+    if threads {
+        let line = w.text.lines().count() + 3;
+        w.lines(&crate::runtime::THREADS.replace("RIVET_LINE", &line.to_string()));
+    }
+    if used.iter().any(|&e| checked_division(program, e)) {
+        w.lines(crate::runtime::NONZERO);
+    }
+    if used.iter().any(|&e| whole_call(program, e)) {
+        w.lines(crate::runtime::WHOLE);
     }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
@@ -620,11 +636,77 @@ fn write_with(
     }
     // A ModuleScript must give exactly one value.
     w.line("return nil");
+    let mut text = w.text;
+    if threads {
+        text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
+        text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
+    }
     Luau {
-        text: w.text,
+        text,
         map: w.map,
         roblox: uses_roblox(program) || side == Side::Client,
     }
+}
+
+/// The line map as `rivet_thread` reads it: a Luau line, then the Rivet line
+/// from there on, at each change, as one string.
+fn thread_map(map: &LineMap) -> String {
+    let mut out = String::from("\"");
+    let mut last = None;
+    for (i, &line) in map.lines.iter().enumerate() {
+        if last != Some(line) {
+            if last.is_some() {
+                out.push(' ');
+            }
+            out.push_str(&format!("{} {line}", i + 1));
+            last = Some(line);
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Each file, with the lines before it, as a Luau list.
+fn thread_files(map: &LineMap, file: &SourceFile) -> String {
+    let mut parts = Vec::new();
+    if map.files.is_empty() {
+        let mut n = String::new();
+        string(&mut n, &file.name);
+        parts.push(format!("{n}, 0"));
+    } else {
+        for (name, before) in &map.files {
+            let mut n = String::new();
+            string(&mut n, name);
+            parts.push(format!("{n}, {before}"));
+        }
+    }
+    format!("{{{}}}", parts.join(", "))
+}
+
+/// Whether a side starts a thread of its own: a handler, a timer, a `spawn`
+/// block or a remote it hears.
+fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
+    let mut blocks = crate::effects::blocks_within(p, body);
+    for s in &body.stmts {
+        if let TStmt::Fn { f, .. } = s {
+            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
+        }
+    }
+    let starts = blocks.iter().any(|b| {
+        b.stmts.iter().any(|s| {
+            matches!(
+                s,
+                TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. }
+            )
+        })
+    });
+    starts
+        || p.fns.iter().any(|f| {
+            matches!(
+                (f.remote, side),
+                (Remote::Server, Side::Server) | (Remote::Client, Side::Client)
+            )
+        })
 }
 
 /// Whether a side's code says `until` anywhere: on a handler, timer or
@@ -706,6 +788,65 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
         }
     }
     early
+}
+
+/// An int's `//` or `%` whose right side may be 0: written through
+/// `rivet_nonzero`, since an int is always a whole number.
+fn checked_division(p: &Program, e: TExprId) -> bool {
+    match &p.expr(e).kind {
+        TExprKind::Binary(BinOp::FloorDiv | BinOp::Mod, _, b) => {
+            p.expr(e).ty == crate::types::INT
+                && !matches!(p.expr(*b).kind, TExprKind::Number(n) if n != 0.0)
+        }
+        _ => false,
+    }
+}
+
+/// `math.floor`, `ceil` or `round` of a number, which gives an int: written
+/// through `rivet_whole`, which stops on an infinity or NaN.
+fn whole_call(p: &Program, e: TExprId) -> bool {
+    match &p.expr(e).kind {
+        TExprKind::Static(path, args) => {
+            matches!(path.as_str(), "math.floor" | "math.ceil" | "math.round")
+                && args.len() == 1
+                && p.expr(args[0]).ty != crate::types::INT
+        }
+        _ => false,
+    }
+}
+
+/// An int's arithmetic over `math.floor`, `ceil` or `round` calls, as the
+/// calls it reaches through `+ - * // %` and `-`, and the sums between. An
+/// infinity or NaN in any of them leaves the result one too, so the whole sum
+/// is tested once instead of each call: a test per call costs the hot loops.
+fn whole_chain(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+    let x = p.expr(e);
+    if x.ty != crate::types::INT {
+        return;
+    }
+    match &x.kind {
+        TExprKind::Binary(
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::FloorDiv | BinOp::Mod,
+            a,
+            b,
+        ) => {
+            let before = out.len();
+            whole_chain(p, *a, out);
+            whole_chain(p, *b, out);
+            if out.len() > before {
+                out.push(e);
+            }
+        }
+        TExprKind::Neg(a) => {
+            let before = out.len();
+            whole_chain(p, *a, out);
+            if out.len() > before {
+                out.push(e);
+            }
+        }
+        TExprKind::Static(..) if whole_call(p, e) => out.push(e),
+        _ => {}
+    }
 }
 
 fn uses_roblox(p: &Program) -> bool {
@@ -963,6 +1104,9 @@ struct Writer<'a> {
     spilled: HashSet<LocalId>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// `math.floor` calls and sums of them inside a sum being written,
+    /// which that sum's one test covers (`whole_chain`).
+    covered: HashSet<TExprId>,
 }
 
 impl Writer<'_> {
@@ -1676,6 +1820,40 @@ impl Writer<'_> {
 
     // ---- What needs statements ----
 
+    /// An int sum over `math.floor` calls not inside another such sum.
+    fn whole_root(&self, e: TExprId) -> bool {
+        let mut chain = Vec::new();
+        whole_chain(self.p, e, &mut chain);
+        !chain.is_empty()
+    }
+
+    /// The sum `e` over the calls in `chain`, held and tested once: an
+    /// infinity or NaN from any call stops, naming the calls.
+    fn whole_sum(&mut self, e: TExprId, chain: Vec<TExprId>) -> Val {
+        let mut paths: Vec<&str> = Vec::new();
+        for &c in &chain {
+            if let TExprKind::Static(path, _) = &self.p.expr(c).kind
+                && !paths.contains(&path.as_str())
+            {
+                paths.push(path);
+            }
+        }
+        let paths = paths.join(" or ");
+        for &c in &chain {
+            self.covered.insert(c);
+        }
+        let v = self.value(e);
+        for &c in &chain {
+            self.covered.remove(&c);
+        }
+        let t = self.temp();
+        self.line(&format!("local {t} = {}", v.text));
+        self.line(&format!(
+            "if {t} * 0 ~= 0 then rivet_whole(\"{paths}\") end"
+        ));
+        Val::atom(t)
+    }
+
     /// Whether writing `e` takes statements before the line that uses it.
     fn needs_stmts(&self, e: TExprId) -> bool {
         let x = self.p.expr(e);
@@ -1708,6 +1886,12 @@ impl Writer<'_> {
                     || self.needs_stmts(*i)
             }
             TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
+            TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
+            TExprKind::Binary(..) | TExprKind::Neg(_)
+                if !self.covered.contains(&e) && self.whole_root(e) =>
+            {
+                true
+            }
             TExprKind::Coalesce(..) if self.or_form(e) => false,
             TExprKind::Coalesce(a, b) => {
                 !self.stable(*a)
@@ -1758,6 +1942,9 @@ impl Writer<'_> {
             _ => return None,
         };
         if self.needs_stmts(*rhs) {
+            return None;
+        }
+        if checked_division(self.p, value) {
             return None;
         }
         let same = match (place, &self.p.expr(*current).kind) {
@@ -2092,8 +2279,13 @@ impl Writer<'_> {
                     .iter()
                     .map(|&l| self.names[l as usize].as_str())
                     .collect();
-                let head = format!("{}:Connect(function({})", s.at(P_ATOM), params.join(", "));
-                self.handler_body(&head, body, owner, "end)");
+                let started = self.started("`on`");
+                let head = format!(
+                    "{}:Connect(rivet_thread({started}, function({})",
+                    s.at(P_ATOM),
+                    params.join(", ")
+                );
+                self.handler_body(&head, body, owner, "end))");
             }
             TStmt::After {
                 delay, until, body, ..
@@ -2102,23 +2294,34 @@ impl Writer<'_> {
                     self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
                 let owner = until.map(|_| vs.pop().unwrap());
                 let d = vs.pop().unwrap();
-                let head = format!("task.delay({}, function()", d.text);
-                self.handler_body(&head, body, owner, "end)");
+                let started = self.started("`after`");
+                let head = format!("task.delay({}, rivet_thread({started}, function()", d.text);
+                self.handler_body(&head, body, owner, "end))");
             }
-            TStmt::Spawn { until, body, .. } => match until {
-                None => self.handler_body("task.spawn(function()", body, None, "end)"),
+            TStmt::Spawn { until, body, .. } => {
+                let started = self.started("`spawn`");
+                match until {
+                    None => self.handler_body(
+                        &format!("task.spawn(rivet_thread({started}, function()"),
+                        body,
+                        None,
+                        "end))",
+                    ),
 
-                // The thread is made and handed to its owner before it starts,
-                // so a block that destroys the owner at once still ends.
-                Some(u) => {
-                    let owner = self.value(*u);
-                    self.line("task.spawn(rivet_until(coroutine.create(function()");
-                    self.indent += 1;
-                    self.block(body, &Tail::Discard);
-                    self.indent -= 1;
-                    self.line(&format!("end), {}))", owner.text));
+                    // The thread is made and handed to its owner before it starts,
+                    // so a block that destroys the owner at once still ends.
+                    Some(u) => {
+                        let owner = self.value(*u);
+                        self.line(&format!(
+                            "task.spawn(rivet_until(coroutine.create(rivet_thread({started}, function()"
+                        ));
+                        self.indent += 1;
+                        self.block(body, &Tail::Discard);
+                        self.indent -= 1;
+                        self.line(&format!("end)), {}))", owner.text));
+                    }
                 }
-            },
+            }
         }
     }
 
@@ -2137,6 +2340,14 @@ impl Writer<'_> {
             Some(o) => self.line(&format!("{close}, {})", o.text)),
             None => self.line(close),
         }
+    }
+
+    /// Where a thread starts, as a Luau string for `rivet_thread`: `what`
+    /// and the Rivet place, such as "`spawn` at market.rivet:8".
+    fn started(&self, what: &str) -> String {
+        let mut out = String::new();
+        string(&mut out, &format!("{what} at {}", self.map.place(self.at)));
+        out
     }
 
     /// A value that is read twice: as it is when it is stable, else in a
@@ -2159,6 +2370,8 @@ impl Writer<'_> {
             return;
         };
         let name = self.fn_names[f as usize].clone();
+        // The handler's lines are the remote's own, for the line map.
+        self.at = self.file.text_line(func.span.start);
         match (func.remote, self.side) {
             (Remote::Server, Side::Server) => {
                 let params: Vec<String> = func
@@ -2166,8 +2379,10 @@ impl Writer<'_> {
                     .iter()
                     .map(|&l| self.names[l as usize].clone())
                     .collect();
+                let mut started = String::new();
+                string(&mut started, &format!("remote `{}`", func.name));
                 self.line(&format!(
-                    "{remote}.OnServerEvent:Connect(function({})",
+                    "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({})",
                     params.join(", ")
                 ));
                 self.indent += 1;
@@ -2189,10 +2404,14 @@ impl Writer<'_> {
                 }
                 self.line(&format!("{name}({})", params.join(", ")));
                 self.indent -= 1;
-                self.line("end)");
+                self.line("end))");
             }
             (Remote::Client, Side::Client) => {
-                self.line(&format!("{remote}.OnClientEvent:Connect({name})"));
+                let mut started = String::new();
+                string(&mut started, &format!("remote `{}`", func.name));
+                self.line(&format!(
+                    "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}))"
+                ));
             }
             _ => {}
         }
@@ -2596,7 +2815,13 @@ impl Writer<'_> {
         match self.p.types.get(ty) {
             Ty::Optional(t) => self.table_like(*t),
             Ty::OwnEnum(e) => self.p.enums[*e as usize].has_data(),
-            Ty::Struct(_) | Ty::List(_) | Ty::Map(..) | Ty::Tuple(_) | Ty::Any | Ty::Error => true,
+            Ty::Struct(_)
+            | Ty::List(_)
+            | Ty::Map(..)
+            | Ty::Tuple(_)
+            | Ty::Any
+            | Ty::Error
+            | Ty::Param(_) => true,
             Ty::Result(t, _) => self.table_like(*t),
             _ => false,
         }
@@ -3078,6 +3303,17 @@ impl Writer<'_> {
     /// Writes `e` as a Luau expression, writing first any statements it needs.
     fn value(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
+        if matches!(
+            x.kind,
+            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Static(..)
+        ) && !self.covered.contains(&e)
+        {
+            let mut chain = Vec::new();
+            whole_chain(self.p, e, &mut chain);
+            if !chain.is_empty() {
+                return self.whole_sum(e, chain);
+            }
+        }
         match &x.kind {
             // Only a mark, taken off after checking.
             TExprKind::Await(a) => self.value(*a),
@@ -3184,7 +3420,19 @@ impl Writer<'_> {
                 let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
                 let mut vs = vs.into_iter();
-                let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
+                let (va, mut vb) = (vs.next().unwrap(), vs.next().unwrap());
+                if checked_division(self.p, e) {
+                    // An int is whole: `//` or `%` by 0 stops, naming the line.
+                    // A divisor read twice for free is tested in place.
+                    vb = if self.stable(*b) {
+                        let b = vb.at(P_CMP + 1);
+                        Val::atom(format!(
+                            "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
+                        ))
+                    } else {
+                        Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
+                    };
+                }
                 // Left-associative, but for `..` and `^`, which Luau reads from
                 // the right: then the left side needs the parentheses.
                 let (la, lb) = match op {

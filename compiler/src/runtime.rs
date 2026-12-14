@@ -8,6 +8,94 @@ pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: nu
 	error(`no place {i} in a list of {#list}`, 2)
 end"#;
 
+/// An int's `//` or `%` by a value that may be 0: Luau would give an
+/// infinity or NaN, which no int can be.
+pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string, ...): number
+	if n == 0 then
+		error(`an int {op} by 0`, 2)
+	end
+	return n
+end"#;
+
+/// `math.floor`, `ceil` and `round` give an int, so an infinity or NaN
+/// stops where it would become one. The writer tests the value in place and
+/// calls this only to stop.
+pub const WHOLE: &str = r#"local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end"#;
+
+/// Every thread Rivet starts, a handler, a timer, a `spawn` block or a
+/// remote, runs through `rivet_thread`: a stop in it is reported with the
+/// Rivet lines it passed through and where the thread was started, then
+/// raised again, so Roblox shows it as the thread's error. The module carries
+/// its own line map for this: `RIVET_MAP` becomes pairs of a Luau line and
+/// the Rivet line from there on (0: Rivet's own Luau), and `RIVET_FILES` each
+/// file with the lines before it. `RIVET_LINE` is the map's own line, so a
+/// module that is run inside another script still finds its lines.
+pub const THREADS: &str = r#"local rivet_thread
+do
+	local map, files, shift = "RIVET_MAP", RIVET_FILES, debug.info(1, "l") - RIVET_LINE
+	local source = debug.info(1, "s")
+	local starts, lines
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+		local low, high, found = 1, #starts, 0
+		while low <= high do
+			local mid = (low + high) // 2
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+		local line = lines[found]
+		if line == nil or line == 0 then
+			return nil
+		end
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+		return nil
+	end
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+		local out = { text }
+		local level = 2
+		while true do
+			local s, l, name = debug.info(level, "sln")
+			if s == nil then
+				break
+			end
+			local at = s == source and place(l)
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+			level += 1
+		end
+		return table.concat(out, "\n")
+	end
+	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+		return function(...)
+			local ok, message = xpcall(f, trace, ...)
+			if not ok then
+				error(`{message}\n  in the {started}`, 0)
+			end
+		end
+	end
+end"#;
+
 /// `until owner` on a handler, timer or `spawn` block: when the owner is
 /// destroyed, the handler is disconnected and the thread cancelled. Each owner
 /// has one bag and one `Destroying` handler, which Roblox removes with it.
