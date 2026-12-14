@@ -1,0 +1,48 @@
+saved struct Grower {
+    coins: int = 0
+}
+fn root_of(player: Player) -> BasePart? {
+    let character = player.Character ?? return nil
+    character.HumanoidRootPart
+}
+fn fallen(player: Player) -> bool {
+    let root = root_of(player)
+    if root.Position.Y < -50 {
+        return true
+    }
+    root.Position.Y < -40
+}
+fn height(player: Player) -> number? {
+    let root = root_of(player)
+    root.Position.Y
+}
+fn anchor_all() {
+    for player in Players.GetPlayers() {
+        let root = root_of(player)
+        root.Anchored = true
+    }
+}
+fn label(player: Player) -> string {
+    let name = player.Character?.Name
+    "{name} is here"
+}
+fn hide(part: Part?) {
+    part.Transparency = 1
+}
+var best: Part? = nil
+fn shine() {
+    best.Material = .Neon
+}
+on Players.PlayerAdded |player| {
+    let head = player.Character.Head
+    player.Character.Humanoid.WalkSpeed = 20
+    let spot = workspace.FindFirstChild("Spot") as? Part
+    spot?.Transparency = 1
+}
+let found = workspace.FindFirstChild("Start") as? Part
+print(found.Name)
+test("a grower starts with no coins") {
+    let ana = await join("Ana")
+    let grower = Grower.of(ana)
+    expect(grower.coins == 0)
+}

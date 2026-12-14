@@ -1,0 +1,44 @@
+nil-help.rivet:10:8: error: `root` may be nil (BasePart?), so it has no `Position`
+  10 |     if root.Position.Y < -50 {
+     |        ^^^^
+    help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`
+nil-help.rivet:17:5: error: `root` may be nil (BasePart?), so it has no `Position`
+  17 |     root.Position.Y
+     |     ^^^^
+    help: handle the nil where `root` is made: `let root = root_of(player) ?? return nil`
+nil-help.rivet:22:9: error: `root` may be nil (BasePart?), so it has no `Anchored` to set
+  22 |         root.Anchored = true
+     |         ^^^^
+    help: handle the nil where `root` is made: `let root = root_of(player) ?? continue`
+nil-help.rivet:27:7: error: a `{value}` in a string is a number, a string or a bool, and this is string?
+  27 |     "{name} is here"
+     |       ^^^^
+    help: handle the nil where `name` is made: `let name = player.Character?.Name ?? return ""`
+nil-help.rivet:30:5: error: `part` may be nil (Part?), so it has no `Transparency` to set
+  30 |     part.Transparency = 1
+     |     ^^^^
+    help: handle the nil first: `let part = part ?? return`
+nil-help.rivet:34:5: error: `best` may be nil (Part?), so it has no `Material` to set
+  34 |     best.Material = .Neon
+     |     ^^^^
+    help: handle the nil first: `if let best = best { ... }`
+nil-help.rivet:37:16: error: `player.Character` may be nil (Character?), so it has no `Head`
+  37 |     let head = player.Character.Head
+     |                ^^^^^^^^^^^^^^^^
+    help: read through the nil with `?.`: `player.Character?.Head`
+nil-help.rivet:38:5: error: `player.Character` may be nil (Character?), so it has no `Humanoid`
+  38 |     player.Character.Humanoid.WalkSpeed = 20
+     |     ^^^^^^^^^^^^^^^^
+    help: handle the nil first: `let character = player.Character ?? return`
+nil-help.rivet:40:5: error: a field read through `?.` can't be set: there may be nothing to set it on
+  40 |     spot?.Transparency = 1
+     |     ^^^^^^^^^^^^^^^^^^
+    help: set it where it is there: `if let spot = spot { spot.Transparency = ... }`
+nil-help.rivet:43:7: error: `found` may be nil (Part?), so it has no `Name`
+  43 | print(found.Name)
+     |       ^^^^^
+    help: handle the nil where `found` is made: `if let found = workspace.FindFirstChild("Start") as? Part { ... }`
+nil-help.rivet:47:12: error: `grower` may be nil (Grower?), so it has no `coins`
+  47 |     expect(grower.coins == 0)
+     |            ^^^^^^
+    help: handle the nil where `grower` is made: `let grower = Grower.of(ana)!`

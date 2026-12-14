@@ -1,4 +1,4 @@
-list-errors.rivet:1:13: error: an empty list needs its type: `let names: [string] = []`
+list-errors.rivet:1:13: error: an empty list needs its type: `let empty: [string] = []`
   1 | let empty = []
     |             ^^
 list-errors.rivet:2:12: error: a list cannot hold nil, and this holds Part?

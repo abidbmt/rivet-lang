@@ -33,7 +33,7 @@
           "before": "let player = Players.GetPlayerFromCharacter(character) ?? return",
           "after": "let player = Players.GetPlayerFromCharacter(character)",
           "note": "In Luau, a part that is no one's character gives `nil`, and `counters[nil]` reads nothing without a word.",
-          "error": "main.rivet:66:32: error: expected Player, and this is Player?\n  66 |         let counter = counters[player] ?? return\n     |                                ^^^^^^\n    help: it may be nil: handle that with `??`\n"
+          "error": "main.rivet:66:32: error: expected Player, and this is Player?\n  66 |         let counter = counters[player] ?? return\n     |                                ^^^^^^\n    help: handle the nil where `player` is made: `let player = Players.GetPlayerFromCharacter(character) ?? return`\n"
         },
         {
           "title": "A typo in a field",
@@ -89,7 +89,7 @@
           "before": "build(.Turret, mouse.Hit.Position)",
           "after": "build(.Turret, mouse.Hit)",
           "note": "In Luau, the server gets a CFrame where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.",
-          "error": "main.rivet:388:28: error: expected Vector3, and this is CFrame\n  388 |             build(.Turret, mouse.Hit)\n      |                            ^^^^^^^^^\n"
+          "error": "main.rivet:388:28: error: expected Vector3, and this is CFrame\n  388 |             build(.Turret, mouse.Hit)\n      |                            ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
         },
         {
           "title": "Server code called from the client",
@@ -136,7 +136,7 @@
           "before": "cooled(player, ability, cooldown(ability))",
           "after": "cooled(ability, cooldown(ability))",
           "note": "In Luau, `FireClient(ability, ...)` stops with \"FireClient: player argument must be a Player object\" the first time anyone casts.",
-          "error": "main.rivet:348:5: error: this takes 3 values, and is given 2\n  348 |     cooled(ability, cooldown(ability))\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nmain.rivet:348:12: error: expected Player, and this is Ability\n  348 |     cooled(ability, cooldown(ability))\n      |            ^^^^^^^\nmain.rivet:348:21: error: expected Ability, and this is number\n  348 |     cooled(ability, cooldown(ability))\n      |                     ^^^^^^^^^^^^^^^^^\n"
+          "error": "main.rivet:348:5: error: `cooled` runs on one player's client: name the player first\n  348 |     cooled(ability, cooldown(ability))\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: `cooled(player, ability, cooldown(ability))`, or `cooled.all(ability, cooldown(ability))` for every player\n"
         },
         {
           "title": "The client's screen used on the server",
@@ -145,7 +145,7 @@
           "before": "flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)",
           "after": "feed.Text = \"Healed\"",
           "note": "In Luau, the server's script has no `feed`: it is a global that reads `nil`, and the heal stops there.",
-          "error": "main.rivet:336:5: error: no name `feed` here\n  336 |     feed.Text = \"Healed\"\n      |     ^^^^\n"
+          "error": "main.rivet:336:5: error: `feed` lives on the client, and this runs on the server\n  336 |     feed.Text = \"Healed\"\n      |     ^^^^\n     help: the server changes what a client has through a `client remote fn`, which runs there\n"
         },
         {
           "title": "A player where a body is wanted",
@@ -201,7 +201,7 @@
           "before": "let root = root_of(player) ?? return false",
           "after": "let root = root_of(player)",
           "note": "In Luau, a player who left or died mid-match makes `root.Position` stop the match loop, and the lobby's clock with it.",
-          "error": "main.rivet:204:8: error: this may be nil (BasePart?), so it has no `Position` yet\n  204 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil first: `let x = value ?? return`\n"
+          "error": "main.rivet:204:8: error: `root` may be nil (BasePart?), so it has no `Position`\n  204 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`\n"
         },
         {
           "title": "A message to one player, with no player named",
@@ -210,7 +210,7 @@
           "before": "status.all(\"Next match in {left}\")",
           "after": "status(\"Next match in {left}\")",
           "note": "In Luau, `FireClient` with a string where the player goes stops the lobby's clock the first time it ticks.",
-          "error": "main.rivet:221:13: error: this takes 2 values, and is given 1\n  221 |             status(\"Next match in {left}\")\n      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nmain.rivet:221:20: error: expected Player, and this is string\n  221 |             status(\"Next match in {left}\")\n      |                    ^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "main.rivet:221:13: error: `status` runs on one player's client: name the player first\n  221 |             status(\"Next match in {left}\")\n      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: `status(player, \"Next match in {left}\")`, or `status.all(\"Next match in {left}\")` for every player\n"
         }
       ]
     },
@@ -256,7 +256,7 @@
           "before": "garden.coins += worth(plant.seed)",
           "after": "garden.coins += worth(plant.seed) * 1.5",
           "note": "In Luau, coins become 7.5, and the half coin is saved and shown with no word.",
-          "error": "main.rivet:183:5: error: this holds int, and this change gives number\n  183 |     garden.coins += worth(plant.seed) * 1.5\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a number written whole is an int: give it a type, as in `var x: number = 3`\n"
+          "error": "main.rivet:183:5: error: `garden.coins` is an int, and this change makes it a number\n  183 |     garden.coins += worth(plant.seed) * 1.5\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: make the change whole: `garden.coins += math.round(worth(plant.seed) * 1.5)`\n"
         }
       ]
     },
@@ -293,7 +293,7 @@
           "before": "Text: \"+{gives(helper)} gears a second\",",
           "after": "Text: \"+{gives(helpr)} gears a second\",",
           "note": "In Luau, `helpr` is a global that reads `nil`, and the shop stops when it is first drawn.",
-          "error": "main.rivet:300:28: error: no name `helpr` here\n  300 |             Text: \"+{gives(helpr)} gears a second\",\n      |                            ^^^^^\n     help: did you mean `Helper`?\n"
+          "error": "main.rivet:300:28: error: no name `helpr` here\n  300 |             Text: \"+{gives(helpr)} gears a second\",\n      |                            ^^^^^\n     help: did you mean `helper`?\n"
         },
         {
           "title": "A helper's name sent where a helper is wanted",
@@ -330,7 +330,7 @@
           "before": "use monsters.{GATES, HEART_MAX, heart}",
           "after": "use monsters.{GATES, HEART_MAX, hearts}",
           "note": "In Luau, `Monsters.hearts` is `nil`, and the heart's colour stops the script when it is first drawn.",
-          "error": "main.rivet:2:33: error: monsters.rivet has no `hearts`\n  2 | use monsters.{GATES, HEART_MAX, hearts}\n    |                                 ^^^^^^\n   help: did you mean `heart`?\nmain.rivet:24:24: error: no name `heart` here\n  24 |     Color: heart_color(heart),\n     |                        ^^^^^\n    help: `heart` is in monsters.rivet: `use monsters.{heart}`\nmain.rivet:26:22: error: no name `heart` here\n  26 |     Transparency: if heart > 0 { 0.1 } else { 0.8 },\n     |                      ^^^^^\n    help: `heart` is in monsters.rivet: `use monsters.{heart}`\nmain.rivet:30:35: error: no name `heart` here\n  30 |     PointLight(Color: heart_color(heart), Range: 30, Brightness: 2)\n     |                                   ^^^^^\n    help: `heart` is in monsters.rivet: `use monsters.{heart}`\nmain.rivet:33:27: error: no name `heart` here\n  33 |             Text: \"{short(heart)} / {HEART_MAX}\",\n     |                           ^^^^^\n    help: `heart` is in monsters.rivet: `use monsters.{heart}`\n"
+          "error": "main.rivet:2:33: error: monsters.rivet has no `hearts`\n  2 | use monsters.{GATES, HEART_MAX, hearts}\n    |                                 ^^^^^^\n   help: did you mean `heart`?\n"
         },
         {
           "title": "A function another file uses, made private",
@@ -386,7 +386,7 @@
           "before": "expect(pick_side(.Blue, 0, 0) == .Blue)",
           "after": "expect(pick_side(.Blue, 0, 0) == \"Blue\")",
           "note": "In Luau, if sides are tables or numbers, the test fails with nothing pointing at the comparison; if they are strings, a typo such as `\"blue\"` fails the same way.",
-          "error": "rules.rivet:293:12: error: Side and string are never equal\n  293 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "rules.rivet:293:12: error: Side and string are never equal\n  293 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a case of Side is written with a dot: `.Blue`\n"
         },
         {
           "title": "A purchase with nowhere to record it",
@@ -395,7 +395,7 @@
           "before": "pub server remote fn coin_pack(player: Player, fighter: Fighter) {",
           "after": "pub server remote fn coin_pack(player: Player) {",
           "note": "In Luau, a grant that isn't saved with its purchase id is given again when Roblox retries the receipt, or lost when the server stops.",
-          "error": "fighter.rivet:97:22: error: a product's values are the player who paid, and their saved struct, which records the purchase\n  97 | pub server remote fn coin_pack(player: Player) {\n     |                      ^^^^^^^^^\n    help: `server remote fn coin_pack(player: Player, fighter: Fighter)`\nfighter.rivet:98:5: error: no name `fighter` here\n  98 |     fighter.coins += PACK_COINS\n     |     ^^^^^^^\n    help: did you mean `Fighter`?\nfighter.rivet:99:5: error: no name `fighter` here\n  99 |     fighter.packs += 1\n     |     ^^^^^^^\n    help: did you mean `Fighter`?\n"
+          "error": "fighter.rivet:97:22: error: a product's values are the player who paid, and their saved struct, which records the purchase\n  97 | pub server remote fn coin_pack(player: Player) {\n     |                      ^^^^^^^^^\n    help: `server remote fn coin_pack(player: Player, fighter: Fighter)`\n"
         },
         {
           "title": "A wait between the grant and the save",
@@ -404,7 +404,7 @@
           "before": "fighter.packs += 1",
           "after": "await task.wait(1)",
           "note": "In Luau, a player who leaves during the wait can be charged with nothing saved.",
-          "error": "fighter.rivet:97:22: error: the product `coin_pack` waits, and a product can't\n  97 | pub server remote fn coin_pack(player: Player, fighter: Fighter) {\n     |                      ^^^^^^^^^\n    help: its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`\n"
+          "error": "fighter.rivet:99:5: error: `coin_pack` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once\n  99 |     await task.wait(1)\n     |     ^^^^^^^^^^^^^^^^^^\n    help: wait in a `spawn { }`, which runs on after the save\n"
         }
       ]
     },
@@ -451,7 +451,7 @@
           "before": "let head = player.Character?.Head",
           "after": "let head = player.Character.Head",
           "note": "In Luau, a player who is respawning has no character, and the lantern never launches.",
-          "error": "lanterns.rivet:63:24: error: this may be nil (Character?), so it has no `Head` yet\n  63 |             let head = player.Character.Head\n     |                        ^^^^^^^^^^^^^^^^\n    help: handle the nil first: `let x = value ?? return`\n"
+          "error": "lanterns.rivet:63:24: error: `player.Character` may be nil (Character?), so it has no `Head`\n  63 |             let head = player.Character.Head\n     |                        ^^^^^^^^^^^^^^^^\n    help: read through the nil with `?.`: `player.Character?.Head`\n"
         },
         {
           "title": "An error with no message",
@@ -498,7 +498,7 @@
           "before": "Share(each: chest // people, left: chest % people)",
           "after": "Share(each: chest / people, left: chest % people)",
           "note": "In Luau, 100 coins for 3 people pays 33.333 each, saved and shown that way.",
-          "error": "rules.rivet:129:17: error: expected int, and this is number\n  129 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n"
+          "error": "rules.rivet:129:17: error: expected int, and this is number\n  129 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n     help: `/` always gives a number; `//` divides ints into an int: `chest // people`\n"
         },
         {
           "title": "A weight added up as coins",
@@ -507,7 +507,7 @@
           "before": "let sale = total(angler.bucket, |c| worth(c, want(c.fish)))",
           "after": "let sale = total(angler.bucket, |c| c.weight)",
           "note": "In Luau, the sale pays kilograms as coins, 12.75 of them, and nothing says so.",
-          "error": "market.rivet:53:41: error: expected int, and this is number\n  53 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n"
+          "error": "market.rivet:53:41: error: expected int, and this is number\n  53 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n    help: a number may have a fraction: make it whole with `math.round(c.weight)`, `math.floor` or `math.ceil`\n"
         },
         {
           "title": "A typo in a field, inside a closure",
@@ -563,7 +563,7 @@
           "before": "Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)",
           "after": "Rock.add(part, ore: \"Iorn\", hits: toughness(ore), zone: zone, behind: behind)",
           "note": "In Luau, the attribute holds \"Iorn\", and the rock is painted and priced as something no one checks.",
-          "error": "quarry.rivet:104:25: error: expected Ore, and this is string\n  104 |     Rock.add(part, ore: \"Iorn\", hits: toughness(ore), zone: zone, behind: behind)\n      |                         ^^^^^^\n"
+          "error": "quarry.rivet:104:25: error: expected Ore, and this is string\n  104 |     Rock.add(part, ore: \"Iorn\", hits: toughness(ore), zone: zone, behind: behind)\n      |                         ^^^^^^\n     help: a case of Ore is written with a dot: `.Iron`\n"
         },
         {
           "title": "A gate that may not be there",
@@ -572,7 +572,7 @@
           "before": "let gate = rock.behind ?? return nil",
           "after": "let gate = rock.behind",
           "note": "In Luau, a rock in the open quarry has no gate, and `gate.paid` stops the strike.",
-          "error": "quarry.rivet:50:8: error: this may be nil (Gate?), so it has no `paid` yet\n  50 |     if gate.paid < gate.cost { gate } else { nil }\n     |        ^^^^\n    help: handle the nil first: `let x = value ?? return`\nquarry.rivet:50:20: error: this may be nil (Gate?), so it has no `cost` yet\n  50 |     if gate.paid < gate.cost { gate } else { nil }\n     |                    ^^^^\n    help: handle the nil first: `let x = value ?? return`\n"
+          "error": "quarry.rivet:50:8: error: `gate` may be nil (Gate?), so it has no `paid`\n  50 |     if gate.paid < gate.cost { gate } else { nil }\n     |        ^^^^\n    help: handle the nil where `gate` is made: `let gate = rock.behind ?? return nil`\n"
         }
       ]
     },
@@ -618,7 +618,7 @@
           "before": "let part = mote.part ?? continue",
           "after": "let part = mote.part",
           "note": "In Luau, a mote past the limit of parts has none, and `part.Position` stops the step for everyone.",
-          "error": "sky.rivet:176:13: error: this may be nil (Part?), so it has no `Position` to set yet\n  176 |             part.Position = mote.at\n      |             ^^^^\n     help: handle the nil first: `let x = value ?? return`\nsky.rivet:180:13: error: this may be nil (Part?), so it has no `Transparency` to set yet\n  180 |             part.Transparency = 0.6\n      |             ^^^^\n     help: handle the nil first: `let x = value ?? return`\n"
+          "error": "sky.rivet:176:13: error: `part` may be nil (Part?), so it has no `Position` to set\n  176 |             part.Position = mote.at\n      |             ^^^^\n     help: handle the nil where `part` is made: `let part = mote.part ?? continue`\n"
         }
       ]
     },
@@ -646,7 +646,7 @@
           "before": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)",
           "after": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)",
           "note": "In Luau, the package reads `props.blockProbability` as `nil`; what that does is up to the package's code.",
-          "error": "rules.rivet:104:16: error: `astar.Grid` needs `blockProbability`\n  104 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nrules.rivet:104:54: error: `astar.Grid` takes no field `blockProbabilty`\n  104 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
+          "error": "rules.rivet:104:54: error: `astar.Grid` takes no field `blockProbabilty`\n  104 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
         },
         {
           "title": "A node the package may not have",
@@ -655,7 +655,7 @@
           "before": "let node = grid.getNode(x, y) ?? continue",
           "after": "let node = grid.getNode(x, y)",
           "note": "In Luau, the package's `getNode` gives `Node | nil`, and only luau-lsp in strict mode says so, in the editor.",
-          "error": "rules.rivet:108:13: error: this may be nil (astar.Node?), so it has no `walkable` to set yet\n  108 |             node.walkable = open[index(x, y)]\n      |             ^^^^\n     help: handle the nil first: `let x = value ?? return`\n"
+          "error": "rules.rivet:108:13: error: `node` may be nil (astar.Node?), so it has no `walkable` to set\n  108 |             node.walkable = open[index(x, y)]\n      |             ^^^^\n     help: handle the nil where `node` is made: `let node = grid.getNode(x, y) ?? continue`\n"
         },
         {
           "title": "The wrong type for a package's field",
@@ -692,7 +692,7 @@
           "before": "let grower = Grower.of(cy)!",
           "after": "let grower = Grower.of(cy)",
           "note": "In Luau, a test that reads a save not yet loaded stops with \"attempt to index nil\", far from the line that forgot to wait for it.",
-          "error": "picking.rivet:100:5: error: this may be nil (Grower?), so it has no `basket` to set yet\n  100 |     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]\n      |     ^^^^^^\n     help: handle the nil first: `let x = value ?? return`\npicking.rivet:103:12: error: this may be nil (Grower?), so it has no `coins` yet\n  103 |     expect(grower.coins == 47)\n      |            ^^^^^^\n     help: handle the nil first: `let x = value ?? return`\npicking.rivet:104:12: error: this may be nil (Grower?), so it has no `pies` yet\n  104 |     expect(grower.pies == 1)\n      |            ^^^^^^\n     help: handle the nil first: `let x = value ?? return`\npicking.rivet:105:25: error: this may be nil (Grower?), so it has no `basket` yet\n  105 |     expect(basket_count(grower.basket) == 0)\n      |                         ^^^^^^\n     help: handle the nil first: `let x = value ?? return`\n"
+          "error": "picking.rivet:100:5: error: `grower` may be nil (Grower?), so it has no `basket` to set\n  100 |     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]\n      |     ^^^^^^\n     help: handle the nil where `grower` is made: `let grower = Grower.of(cy)!`\n"
         },
         {
           "title": "A join that doesn't wait",
@@ -710,7 +710,7 @@
           "before": "expect(grower.coins == 47)",
           "after": "expect(grower.coins == \"47\")",
           "note": "In Luau, the test fails, and the report says only that `47` is not `\"47\"`.",
-          "error": "picking.rivet:103:12: error: int and string are never equal\n  103 |     expect(grower.coins == \"47\")\n      |            ^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "picking.rivet:103:12: error: int and string are never equal\n  103 |     expect(grower.coins == \"47\")\n      |            ^^^^^^^^^^^^^^^^^^^^\n     help: an int is written without quotes: `47`\n"
         }
       ]
     },
@@ -747,7 +747,7 @@
           "before": "let name = design.name ?? \"{player.Name}'s {hull_name(design.hull)}\"",
           "after": "let name = design.name",
           "note": "In Luau, an unnamed boat is named `nil`, and the dock's sign stops the launch.",
-          "error": "race.rivet:58:43: error: expected string, and this is string?\n  58 |             let boat = build_boat(design, name, lane)\n     |                                           ^^^^\n    help: it may be nil: handle that with `??`\nrace.rivet:59:66: error: expected string, and this is string?\n  59 |             entries.push(Entry(player: player, boat: boat, name: name, lane: lane, speed: speed(design, wind)))\n     |                                                                  ^^^^\n    help: it may be nil: handle that with `??`\nrace.rivet:60:28: error: a `{value}` in a string is a number, a string or a bool, and this is string?\n  60 |             tell(player, \"{name} waits in lane {lane}, for {price} coins\")\n     |                            ^^^^\n"
+          "error": "race.rivet:58:43: error: expected string, and this is string?\n  58 |             let boat = build_boat(design, name, lane)\n     |                                           ^^^^\n    help: handle the nil where `name` is made: `let name = design.name ?? return`\n"
         },
         {
           "title": "The design sent with the player",
@@ -756,7 +756,7 @@
           "before": "launch(Design(name: named(name.Text), hull: hull, fittings: fittings))",
           "after": "launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))",
           "note": "In Luau, `FireServer(player, design)` sends the player as the design, and the server's check drops every launch with no word.",
-          "error": "screen.rivet:160:17: error: this takes 1 value, and is given 2\n  160 |                 launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))\n      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nscreen.rivet:160:24: error: expected Design, and this is Player?\n  160 |                 launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))\n      |                        ^^^^^^^^^^^^^^^^^^^\n"
+          "error": "screen.rivet:160:24: error: a client calls `launch` without the player: Roblox tells the server who called\n  160 |                 launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))\n      |                        ^^^^^^^^^^^^^^^^^^^\n     help: `launch(Design(name: named(name.Text), hull: hull, fittings: fittings))`\n"
         }
       ]
     },
@@ -784,7 +784,7 @@
           "before": "whole.Base.Glow.Brightness = 3",
           "after": "whole.Base.Light.Brightness = 3",
           "note": "In Luau, `Base.Light` stops the client's handler with \"Light is not a valid member of Part\", only when a chest is dug up.",
-          "error": "treasure.rivet:133:16: error: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  133 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n"
+          "error": "treasure.rivet:133:16: error: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  133 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n     help: `Chest.Base` holds `Glow`\n"
         },
         {
           "title": "A child that may be missing",
@@ -793,7 +793,7 @@
           "before": "Lid: BasePart",
           "after": "Lid: BasePart?",
           "note": "In Luau, nothing tells the code a child might not be there until a player sees the error.",
-          "error": "treasure.rivet:119:13: error: this may be nil (BasePart?), so it has no `CFrame` to set yet\n  119 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let x = value ?? return`\ntreasure.rivet:138:9: error: this may be nil (BasePart?), so it has no `CFrame` to set yet\n  138 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let x = value ?? return`\n"
+          "error": "treasure.rivet:119:13: error: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  119 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:138:9: error: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  138 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
         },
         {
           "title": "A backpack read as always there",
@@ -802,7 +802,7 @@
           "before": "let pack = await player.Backpack ?? return",
           "after": "let pack = player.Backpack",
           "note": "In Luau, `player.Backpack` is a child that comes after the player does, and reading it too early stops the script.",
-          "error": "detector.rivet:47:31: error: expected Backpack, and this is Backpack?\n  47 |         make_detector(player, pack)\n     |                               ^^^^\n    help: it may be nil: handle that with `??`\n"
+          "error": "detector.rivet:47:31: error: expected Backpack, and this is Backpack?\n  47 |         make_detector(player, pack)\n     |                               ^^^^\n    help: handle the nil where `pack` is made: `let pack = player.Backpack ?? return`\n"
         }
       ]
     },
@@ -858,7 +858,7 @@
           "before": "pub synced var sales: [Sale] = []",
           "after": "pub synced var sales = []",
           "note": "In Luau the table holds anything, and a sale missing its price shows `nil` on every screen.",
-          "error": "auction.rivet:38:24: error: an empty list needs its type: `let names: [string] = []`\n  38 | pub synced var sales = []\n     |                        ^^\nauction.rivet:38:24: error: every client starts with `sales` as it is declared, until the server first sends it, so its value can use only what both sides have\n  38 | pub synced var sales = []\n     |                        ^^\n    help: start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server\n"
+          "error": "auction.rivet:38:24: error: an empty list needs its type: `var sales: [string] = []`\n  38 | pub synced var sales = []\n     |                        ^^\n"
         }
       ]
     }
