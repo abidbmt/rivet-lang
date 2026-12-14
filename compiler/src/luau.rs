@@ -4438,9 +4438,10 @@ impl Writer<'_> {
             .is_some_and(|k| self.tested.iter().any(|f| f.contains(&k)))
     }
 
-    /// `math.abs(x) > 500` as `x > 500 or x < -500`, with `x` held in a
+    /// `math.abs(x) > 500` as `-500 > x or x > 500`, with `x` held in a
     /// local first: two compares cost less than the call, interpreted (the
-    /// swarm's step 1.16 to 1.11 ms). Only a compare with a number written
+    /// swarm's step 1.27 to 1.14 ms), and a little more native (0.24 to
+    /// 0.26). Only a compare with a number written
     /// out, and only as an `if`'s whole test, where a line may go before it.
     /// The same for NaN, which every compare calls false.
     fn abs_test(&mut self, cond: TExprId) -> Option<String> {
@@ -4471,11 +4472,13 @@ impl Writer<'_> {
             ),
             _ => return None,
         };
-        let (hi, lo, join) = match op {
-            BinOp::Gt => (">", "<", "or"),
-            BinOp::Ge => (">=", "<=", "or"),
-            BinOp::Lt => ("<", ">", "and"),
-            BinOp::Le => ("<=", ">=", "and"),
+        // The low side first: native code runs it faster that way (the
+        // swarm's step 0.268 to 0.256 ms), interpreted the same.
+        let (cmp, join) = match op {
+            BinOp::Gt => (">", "or"),
+            BinOp::Ge => (">=", "or"),
+            BinOp::Lt => ("<", "and"),
+            BinOp::Le => ("<=", "and"),
             _ => return None,
         };
         let v = self.value(x);
@@ -4487,9 +4490,9 @@ impl Writer<'_> {
             t
         };
         Some(format!(
-            "{t} {hi} {} {join} {t} {lo} {}",
-            number(c),
-            number(-c)
+            "{} {cmp} {t} {join} {t} {cmp} {}",
+            number(-c),
+            number(c)
         ))
     }
 

@@ -38,6 +38,26 @@ because it sends tables and lets Roblox pack them, which no form is timed with o
 (83.6 µs against 21.4). Its casts cost more than by hand too (0.84 µs against 0.36 off Roblox): the
 server keeps the last calls it heard, for a stop to name, since game 11.
 
+## Step 12
+
+Rivet ahead of the target, the same machine and the same Luau for both, taken in turns:
+
+| Job | Off Roblox, interpreted | Off Roblox, native | On Roblox |
+|---|---|---|---|
+| swarm | Rivet SWARM_I, target SWARM_TI | Rivet SWARM_N, target SWARM_TN | Rivet 1.610, target 1.748 |
+| towers | Rivet 5.754, target 6.061 | Rivet 1.947, target 2.877 | Rivet 8.917, target 9.492 |
+
+ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
+three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
+[towers/step12.out](towers/step12.out)); the target on Roblox was slower that day than in step 11.
+What changed in the Luau, each in decisions.md 2026-12-14: the swarm is written with `entity struct
+Mob`, which the compiler keeps in groups by `burning` and `frozen` as the target does, and walks
+once per group with those known; columns carry their type for native code; `math.abs(x) > 500` is
+two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
+to the index test; `towers[t]` is tested once for `nearest[t]` and `best[t]` too, since the three
+only ever grow together. Screens and networking are still behind: the first is the screens brief,
+the second the remotes thread's buffers.
+
 ## Running
 
 ```sh
