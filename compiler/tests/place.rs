@@ -514,13 +514,17 @@ fn dev_rebuilds_on_save() {
     // A line changes: only the server's script is written again.
     let arena = tmp.join("arena.rivet");
     let text = std::fs::read_to_string(&arena).unwrap();
-    assert!(text.contains("let BASE_X = 96"));
-    std::fs::write(&arena, text.replace("let BASE_X = 96", "let BASE_X = 120")).unwrap();
+    assert!(text.contains("let BASE_X = 130"));
+    std::fs::write(
+        &arena,
+        text.replace("let BASE_X = 130", "let BASE_X = 9371"),
+    )
+    .unwrap();
     let line = wait_for("built");
     assert!(line.ends_with("studio/server/main.luau changed"), "{line}");
     let after = std::fs::read_to_string(&main).unwrap();
     assert_ne!(before, after);
-    assert!(after.contains("128") && !before.contains("Vector3.new(-128"));
+    assert!(after.contains("9371") && !before.contains("9371"));
     assert_eq!(
         std::fs::metadata(&client).unwrap().modified().unwrap(),
         client_time
