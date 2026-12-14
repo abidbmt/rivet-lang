@@ -1,0 +1,35 @@
+let model = Model(Name: "Box", Parent: workspace) {
+    Part(Name: "Lid", Size: Vector3(4, 1, 2), Position: Vector3(0, 5, 0))
+}
+
+fn load(key: string) -> int {
+    let store = DataStoreService.GetDataStore("RivetCatch") ?? return -1
+    match catch await store.GetAsync(key) {
+        Ok(_) => 1
+        Err(message) => {
+            warn("not loaded: {message}")
+            0
+        }
+    }
+}
+
+let found = catch workspace.FindFirstChild("Box")
+match found {
+    Ok(box) => print(box?.Name ?? "none")
+    Err(message) => print(message)
+}
+let bad = catch HttpService.JSONDecode("\{not json")
+match bad {
+    Ok(_) => print("decoded")
+    Err(message) => print("failed: {string.len(message) > 0}")
+}
+let size = catch model.GetBoundingBox()
+match size {
+    Ok((frame, extent)) => print("box {extent.X}")
+    Err(message) => print(message)
+}
+match catch await Players.GetUserIdFromNameAsync("") {
+    Ok(_) => print("found nobody")
+    Err(_) => print("no such player")
+}
+print(await load("k1"))

@@ -1,0 +1,17 @@
+catch-errors.rivet:8:9: error: `catch` goes before a Roblox call that can fail, and this is Result[int, string]
+  8 | let a = catch half(4)
+    |         ^^^^^^^^^^^^^
+   help: a Result already holds its error: `match` it, or give a value with `??`
+catch-errors.rivet:9:9: error: `catch` goes before a Roblox call that can fail, and this is int
+  9 | let b = catch 5
+    |         ^^^^^^^
+catch-errors.rivet:10:9: error: `catch` goes before a Roblox call that can fail, and this is ()
+  10 | let c = catch print("x")
+     |         ^^^^^^^^^^^^^^^^
+catch-errors.rivet:11:6: error: `warn` takes a number, a string or a bool, and this is Vector3
+  11 | warn(Vector3(1, 2, 3))
+     |      ^^^^^^^^^^^^^^^^
+catch-errors.rivet:12:1: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+  12 | catch workspace.FindFirstChild("Box")
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose

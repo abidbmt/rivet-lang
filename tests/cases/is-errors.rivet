@@ -1,0 +1,9 @@
+type Lamp = Model {
+    Bulb: Part
+}
+
+let part = Part(Name: "Rock")
+print(part is Lamp)
+print(part is Model)
+print(3 is int)
+print(part is Glass)

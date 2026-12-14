@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1164 16 1165 19 1166 20 1167 21 1168 22 1170 24 1171 22 1172 28 1173 29 1174 30 1175 31 1178 32 1188 33 1197 34 1199 35 1208 36 1211 37 1225 31 1226 41 1228 51 1229 52 1232 53 1235 54 1247 55 1249 56 1264 52 1265 61 1266 62 1269 61 1277 65 1278 66 1281 65 1289 69 1290 70 1293 69 1297 73 1298 74 1301 73 1308 77 1309 78 1312 77 1316 81 1317 82 1321 83 1323 84 1327 81 1331 129 1332 130 1334 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1173 16 1174 19 1175 20 1176 21 1177 22 1179 24 1180 22 1181 28 1182 29 1183 30 1184 31 1187 32 1197 33 1206 34 1208 35 1217 36 1220 37 1234 31 1235 41 1237 51 1238 52 1241 53 1244 54 1256 55 1258 56 1273 52 1274 61 1275 62 1278 61 1286 65 1287 66 1290 65 1298 69 1299 70 1302 69 1306 73 1307 74 1310 73 1317 77 1318 78 1321 77 1325 81 1326 82 1330 83 1332 84 1336 81 1340 129 1341 130 1343 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -92,7 +92,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -113,6 +118,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

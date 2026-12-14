@@ -1,0 +1,10 @@
+let part = Part(Size: Vector3(2, 4, 6))
+let model = Model(Name: "m")
+part.Parent = model
+let (_, size) = model.GetBoundingBox()
+print(size.Y)
+let (rx, ry, rz) = CFrame.Angles(0, 0.5, 0).ToOrientation()
+print(math.round(ry * 100) + rx + rz)
+let box = model.GetBoundingBox()
+let (where, _) = box
+print(where.Position.Y)

@@ -88,7 +88,7 @@ Lines leave out blank lines and comments; characters leave out spaces and commen
 
 ## What the checker said
 
-Each file was built with `rivet build`, beside stub files for the modules it uses. Every error is a planned form, a gap above, or follows from one. *Built since 2026-12-14 (decisions.md): methods, functions on a struct's name, generic structs and enums, `for` over a map. event-emitter builds; throttle lost its `start` (an `on` in a method runs once per call, so the game steps it), and event-emitter its `.clone()` (a map is gone over as it was).*
+Each file was built with `rivet build`, beside stub files for the modules it uses. Every error is a planned form, a gap above, or follows from one. *Built since 2026-12-14 (decisions.md): methods, functions on a struct's name, generic structs and enums, `for` over a map, tuples, parameter defaults and named values, functions inside functions, `is`, remotes that give back a value, `catch`. physics and event-emitter build; throttle lost its `start` (an `on` in a method runs once per call, so the game steps it), and event-emitter its `.clone()` (a map is gone over as it was). What stops the rest: treasure-chests, a Rivet rule (a client's `Attackable.add` stays on that client); throttle, Roblox's API as Rivet reads it (`GetAsync` and `UpdateAsync` give back `any`, where the docs give a value and its `DataStoreKeyInfo`, and `UpdateAsync`'s function is `any`); scheduler-group, `Set[T]`; virtual-list, children for a component and a function's own state.*
 
 | File | Planned forms it reaches | Gaps |
 |---|---|---|

@@ -1,0 +1,26 @@
+tag struct Glow: BasePart {
+    power: int = 1
+}
+
+type Lamp = Model {
+    Bulb: Part
+}
+
+let part = Part(Name: "Rock", Parent: workspace)
+let found = workspace.FindFirstChild("Rock")
+print(found is BasePart)
+print(found is Model)
+print(part is Glow)
+Glow.add(part)
+print(part is Glow)
+let lamp = Model(Name: "Lamp", Parent: workspace) {
+    Part(Name: "Bulb")
+}
+let thing: Instance = lamp
+print(thing is Lamp)
+print(found is Lamp)
+let gone = workspace.FindFirstChild("Nothing")
+print(gone is Part)
+if found is Part and not (found is Glow) {
+    print("plain")
+}

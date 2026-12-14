@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 476 65 477 66 478 65 479 79 480 80 481 79 482 146 483 147 484 149 485 150 487 151 488 152 489 153 490 154 491 155 496 149 497 161 498 162 517 163 518 164 519 165 520 166 522 161 523 212 524 215 525 216 526 349 527 351 528 352 531 351 532 570 534 571 535 572 542 573 546 574 548 575 552 576 553 577 554 578 555 579 556 580 557 581 558 582 559 583 560 574 562 585 564 586 568 587 569 588 570 589 571 590 572 591 573 592 574 593 575 585 577 595 579 596 580 597 581 598 582 599 583 600 584 601 585 602 586 603 587 595 589 605 591 606 595 607 599 608 600 609 601 610 602 611 603 612 604 613 605 614 606 605 608 616 610 617 611 618 615 619 616 620 617 621 618 622 619 623 620 624 621 625 622 626 623 616 626 573 630 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 485 65 486 66 487 65 488 79 489 80 490 79 491 146 492 147 493 149 494 150 496 151 497 152 498 153 499 154 500 155 505 149 506 161 507 162 526 163 527 164 528 165 529 166 531 161 532 212 533 215 534 216 535 349 536 351 537 352 540 351 541 570 543 571 544 572 551 573 555 574 557 575 561 576 562 577 563 578 564 579 565 580 566 581 567 582 568 583 569 574 571 585 573 586 577 587 578 588 579 589 580 590 581 591 582 592 583 593 584 585 586 595 588 596 589 597 590 598 591 599 592 600 593 601 594 602 595 603 596 595 598 605 600 606 604 607 608 608 609 609 610 610 611 611 612 612 613 613 614 614 615 605 617 616 619 617 620 618 624 619 625 620 626 621 627 622 628 623 629 624 630 625 631 626 632 616 635 573 639 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 205, "meadow.rivet", 238, "sky.rivet", 318, "screen.rivet", 564, "main.rivet", 629}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -89,7 +89,12 @@ do
 		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
 	end
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
-	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?
+	): (...any) -> ()
 		return function(...)
 			local t = 0
 			if timed then
@@ -110,6 +115,10 @@ do
 				end
 			end
 			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
 				local text = `{message}\n  in the {started}`
 				local this = hearing[coroutine.running()]
 				if this ~= nil and string.sub(started, 1, 6) == "remote" then

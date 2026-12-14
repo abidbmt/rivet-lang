@@ -482,6 +482,7 @@ fn write_with(
         testing,
         play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
+        many_ret: false,
         analysis: None,
         fresh: HashSet::new(),
         rows: HashMap::new(),
@@ -1724,6 +1725,11 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
                 names[i] = n;
             }
             Made::Copy(src) => names[i] = names[src as usize].clone(),
+            Made::Parts => {
+                let n = free_name(&l.name, &taken, &HashSet::new());
+                taken.insert(n.clone());
+                names[i] = n;
+            }
         }
     }
     names
@@ -1886,6 +1892,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
+    /// The function being written gives back a tuple, as several values.
+    many_ret: bool,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
     /// What code changes, for loops over entity structs; made when first
@@ -1967,7 +1975,17 @@ impl Writer<'_> {
                     self.line(&format!("{n}.Parent = rivet_remotes"));
                 }
             }
+            let asks = remotes.iter().any(|&f| self.asks(f));
+            if asks {
+                // Where the server answers remotes that give back a value.
+                self.line("local rivet_reply = Instance.new(\"RemoteEvent\")");
+                self.line("rivet_reply.Name = \"rivet reply\"");
+                self.line("rivet_reply.Parent = rivet_remotes");
+            }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
+            if asks {
+                self.lines(crate::runtime::ANSWER);
+            }
             let latest: Vec<String> = remotes
                 .iter()
                 .filter(|&&f| self.p.fns[f as usize].latest)
@@ -2014,7 +2032,17 @@ impl Writer<'_> {
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
             }
+            if remotes.iter().any(|&f| self.asks(f)) {
+                self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
+                self.lines(crate::runtime::ASK);
+            }
         }
+    }
+
+    /// Whether a remote gives back a value, which its client waits for.
+    fn asks(&self, f: FnId) -> bool {
+        let func = &self.p.fns[f as usize];
+        func.remote == Remote::Server && func.ret != crate::types::UNIT
     }
 
     /// A saved struct's registration: its name, a fresh one, and the shape
@@ -3289,7 +3317,10 @@ impl Writer<'_> {
                     || self.needs_stmts(*l)
                     || self.needs_stmts(*i)
             }
-            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => true,
+            TExprKind::Try(_)
+            | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
+            | TExprKind::OrElse(..) => true,
             TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
             TExprKind::Call(..)
                 if !self.covered.contains(&e)
@@ -3490,7 +3521,16 @@ impl Writer<'_> {
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
         self.tested.push(HashSet::new());
+        let mut skip = 0;
         for (i, s) in b.stmts.iter().enumerate() {
+            if skip > 0 {
+                skip -= 1;
+                continue;
+            }
+            if let Some(k) = self.parts_let(b, i) {
+                skip = k;
+                continue;
+            }
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
             self.stmt(s, last);
             // A place it tested stays there for the rest of the block.
@@ -3509,8 +3549,8 @@ impl Writer<'_> {
             (Some(d), Some(t)) if self.p.expr(t).ty != NEVER => match tail {
                 Tail::Return if self.constant(t) => {
                     self.line(&format!("rivet_done({d})"));
-                    let v = self.value(t);
-                    self.line(&format!("return {}", v.text));
+                    let v = self.returned(t);
+                    self.line(&format!("return {v}"));
                 }
                 Tail::Return => {
                     let r = self.temp();
@@ -3528,6 +3568,7 @@ impl Writer<'_> {
                         self.at = saved;
                     }
                     self.line(&format!("rivet_done({d})"));
+                    let r = self.returned_held(&r, t);
                     self.line(&format!("return {r}"));
                 }
                 _ => {
@@ -3614,8 +3655,8 @@ impl Writer<'_> {
             match tail {
                 Tail::Discard => self.expr_stmt(e, true),
                 Tail::Return => {
-                    let v = self.value(e);
-                    self.line(&format!("return {}", v.text));
+                    let v = self.returned(e);
+                    self.line(&format!("return {v}"));
                 }
                 Tail::Assign(name) => {
                     let v = self.value(e);
@@ -3836,7 +3877,10 @@ impl Writer<'_> {
                     .map(|w| w.sums.clone())
                     .unwrap_or_default();
                 self.covered.extend(sums.iter().copied());
+                let many = matches!(self.p.types.get(func.ret), Ty::Tuple(_));
+                let outer = std::mem::replace(&mut self.many_ret, many);
                 self.fn_block(&func.body, &tail);
+                self.many_ret = outer;
                 for c in &sums {
                     self.covered.remove(c);
                 }
@@ -4038,19 +4082,45 @@ impl Writer<'_> {
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
                 self.named(format!("the remote `{}`", func.name));
+                let asks = self.asks(f);
+                // A call of a remote that gives back a value comes with its
+                // number first, which its answer carries back.
+                let number = if asks { "rivet_n, " } else { "" };
                 let heard_as = if packed {
-                    format!("{}, ...", params[0])
+                    format!("{}, {number}...", params[0])
                 } else {
-                    params.join(", ")
+                    let mut all = vec![params[0].clone()];
+                    if asks {
+                        all.push("rivet_n".into());
+                    }
+                    all.extend(params[1..].iter().cloned());
+                    all.join(", ")
+                };
+                // A dropped call is answered with nothing, so its client
+                // doesn't wait forever.
+                let drop = if asks {
+                    format!("rivet_answer({}, rivet_n)", params[0])
+                } else {
+                    String::new()
                 };
                 self.line(&format!(
                     "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
                 ));
                 self.indent += 1;
+                if asks {
+                    self.line("if type(rivet_n) ~= \"number\" then");
+                    self.indent += 1;
+                    self.line("return");
+                    self.indent -= 1;
+                    self.line("end");
+                }
                 if func.limit.is_some() {
                     // Too many calls are dropped before anything else runs.
                     self.line(&format!("if not {remote}_limit({}) then", params[0]));
                     self.indent += 1;
+                    if asks {
+                        self.line(&drop);
+                    }
                     self.line("return");
                     self.indent -= 1;
                     self.line("end");
@@ -4065,6 +4135,9 @@ impl Writer<'_> {
                     ));
                     self.line("if not rivet_ok then");
                     self.indent += 1;
+                    if asks {
+                        self.line(&drop);
+                    }
                     self.line("return");
                     self.indent -= 1;
                     self.line("end");
@@ -4078,6 +4151,9 @@ impl Writer<'_> {
                         let test = self.sent_check(self.p.locals[l as usize].ty, n, cap);
                         self.line(&format!("if not ({test}) then"));
                         self.indent += 1;
+                        if asks {
+                            self.line(&drop);
+                        }
                         self.line("return");
                         self.indent -= 1;
                         self.line("end");
@@ -4096,14 +4172,24 @@ impl Writer<'_> {
                 ];
                 heard.extend(params[1..].iter().cloned());
                 self.line(&format!("rivet_heard({})", heard.join(", ")));
-                self.line(&format!("{name}({})", params.join(", ")));
-                self.indent -= 1;
-                let timed = if self.can_wait(&func.body) {
-                    ""
+                if asks {
+                    self.line(&format!(
+                        "rivet_answer({}, rivet_n, true, {name}({}))",
+                        params[0],
+                        params.join(", ")
+                    ));
                 } else {
-                    ", true"
+                    self.line(&format!("{name}({})", params.join(", ")));
+                }
+                self.indent -= 1;
+                let timed = !self.can_wait(&func.body);
+                let close = match (timed, asks) {
+                    (false, false) => "end))",
+                    (true, false) => "end, true))",
+                    (false, true) => "end, nil, rivet_unanswered))",
+                    (true, true) => "end, true, rivet_unanswered))",
                 };
-                self.line(&format!("end{timed}))"));
+                self.line(close);
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
@@ -4201,6 +4287,34 @@ impl Writer<'_> {
         found
     }
 
+    /// `local function name(...) ... end`, for the function value `e`.
+    fn local_function(&mut self, name: &str, e: TExprId) {
+        let x = self.p.expr(e);
+        let TExprKind::Closure { params, body } = &x.kind else {
+            unreachable!("a function value")
+        };
+        let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
+        let native = if has_loop(self.p, body) {
+            "@native "
+        } else {
+            ""
+        };
+        self.line(&format!("{native}local function {name}({})", ps.join(", ")));
+        self.indent += 1;
+        let (gives, many) = match self.p.types.get(x.ty) {
+            Ty::Fn(_, r) => (
+                *r != crate::types::UNIT,
+                matches!(self.p.types.get(*r), Ty::Tuple(_)),
+            ),
+            _ => (false, false),
+        };
+        let outer = std::mem::replace(&mut self.many_ret, many);
+        self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
+        self.many_ret = outer;
+        self.indent -= 1;
+        self.line("end");
+    }
+
     /// Puts `value` in the local `name`, declaring it first as `declare`,
     /// the name with its Luau type, when given. Values that take statements
     /// are written straight into the local.
@@ -4211,10 +4325,15 @@ impl Writer<'_> {
         };
         let x = self.p.expr(value);
         match &x.kind {
+            TExprKind::Closure { .. } if declare.is_some() => self.local_function(name, value),
             TExprKind::NewInstance(class, props) => self.new_instance(&lhs, name, class, props),
             TExprKind::TryCall(c) => {
                 let c = *c;
                 self.try_call(c, &lhs, name);
+            }
+            TExprKind::Catch(c) => {
+                let c = *c;
+                self.catch_call(c, &lhs, name);
             }
             TExprKind::OrElse(a, b) => {
                 let (a, b) = (*a, *b);
@@ -4530,7 +4649,10 @@ impl Writer<'_> {
                 self.indent -= 1;
                 self.line("end");
             }
-            TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::OrElse(..) => {
+            TExprKind::Try(_)
+            | TExprKind::TryCall(_)
+            | TExprKind::Catch(_)
+            | TExprKind::OrElse(..) => {
                 self.value(e);
             }
             TExprKind::Remove(m, k) => {
@@ -4601,7 +4723,7 @@ impl Writer<'_> {
                     self.value(e);
                 }
                 _ => {
-                    let v = self.value(e);
+                    let v = self.value_raw(e);
                     self.line(&v.text);
                 }
             },
@@ -4789,7 +4911,56 @@ impl Writer<'_> {
     /// `try` before a Roblox call: the call in `pcall`, its value into
     /// `name` (declared by `lhs`), and back with `Err(message)` when Roblox
     /// stops it.
-    fn try_call(&mut self, mut c: TExprId, lhs: &str, name: &str) {
+    fn try_call(&mut self, c: TExprId, lhs: &str, name: &str) {
+        let call = self.pcall_of(c);
+        let ok = self.temp();
+        let names = if lhs.starts_with("local ") {
+            format!("local {ok}, {name}")
+        } else {
+            self.line(&format!("local {ok}"));
+            format!("{ok}, {name}")
+        };
+        self.line(&format!("{names} = pcall({call})"));
+        self.give_back_if(
+            &format!("not {ok}"),
+            &format!("{{rivet_err, tostring({name})}}"),
+        );
+    }
+
+    /// `catch call` into `name`, declared by `lhs`: the call's value, its
+    /// values in a tuple's table, or `{rivet_err, message}`.
+    fn catch_call(&mut self, c: TExprId, lhs: &str, name: &str) {
+        let call = self.pcall_of(c);
+        let ok = self.temp();
+        let count = match self.p.types.get(self.p.expr(c).ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => 1,
+        };
+        if count == 1 {
+            let names = if lhs.starts_with("local ") {
+                format!("local {ok}, {name}")
+            } else {
+                self.line(&format!("local {ok}"));
+                format!("{ok}, {name}")
+            };
+            self.line(&format!("{names} = pcall({call})"));
+            self.line(&format!(
+                "if not {ok} then {name} = {{rivet_err, tostring({name})}} end"
+            ));
+        } else {
+            let parts: Vec<String> = (0..count).map(|_| self.temp()).collect();
+            self.line(&format!("local {ok}, {} = pcall({call})", parts.join(", ")));
+            self.line(&format!(
+                "{lhs} = if {ok} then {{{}}} else {{rivet_err, tostring({})}}",
+                parts.join(", "),
+                parts[0]
+            ));
+        }
+    }
+
+    /// A Roblox call, `try`'s or `catch`'s, as the values of a `pcall`: the
+    /// function, then what it is given.
+    fn pcall_of(&mut self, mut c: TExprId) -> String {
         while let TExprKind::Await(i) = self.p.expr(c).kind {
             c = i;
         }
@@ -4814,22 +4985,11 @@ impl Writer<'_> {
                 let vs = self.values(&args);
                 (path, vs.into_iter().map(|v| v.text).collect())
             }
-            _ => unreachable!("the checker lets `try` before a Roblox call only"),
+            _ => unreachable!("the checker lets `try` and `catch` before a Roblox call only"),
         };
-        let ok = self.temp();
         let mut call = vec![f];
         call.extend(args);
-        let names = if lhs.starts_with("local ") {
-            format!("local {ok}, {name}")
-        } else {
-            self.line(&format!("local {ok}"));
-            format!("{ok}, {name}")
-        };
-        self.line(&format!("{names} = pcall({})", call.join(", ")));
-        self.give_back_if(
-            &format!("not {ok}"),
-            &format!("{{rivet_err, tostring({name})}}"),
-        );
+        call.join(", ")
     }
 
     /// `result ?? b` into `name`, declared by `lhs`: the `Ok`'s value, or `b`.
@@ -4861,14 +5021,15 @@ impl Writer<'_> {
             TExprKind::Return(Some(v))
                 if (done.is_some() || !ends.is_empty()) && !self.constant(*v) =>
             {
-                let v = self.value(*v);
+                let v = *v;
+                let x = self.value(v);
                 let r = self.temp();
-                before.push(format!("local {r} = {}", v.text));
-                format!("return {r}")
+                before.push(format!("local {r} = {}", x.text));
+                format!("return {}", self.returned_held(&r, v))
             }
             TExprKind::Return(Some(v)) => {
-                let v = self.value(*v);
-                format!("return {}", v.text)
+                let v = self.returned(*v);
+                format!("return {v}")
             }
             TExprKind::Break => "break".to_string(),
             TExprKind::Continue => "continue".to_string(),
@@ -5407,7 +5568,140 @@ impl Writer<'_> {
     // ---- Expressions ----
 
     /// Writes `e` as a Luau expression, writing first any statements it needs.
+    /// `let (a, b) = f()`, which the checker makes a `let` of the tuple and
+    /// one `let` for each part, written `local a, b = f()` when nothing else
+    /// reads the tuple. Gives how many `let`s after the first it wrote.
+    fn parts_let(&mut self, b: &Block, i: usize) -> Option<usize> {
+        let TStmt::Let {
+            local: whole,
+            value,
+            span,
+        } = &b.stmts[i]
+        else {
+            return None;
+        };
+        if self.p.locals[*whole as usize].made != Made::Parts {
+            return None;
+        }
+        let arity = match self.p.types.get(self.p.locals[*whole as usize].ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => return None,
+        };
+        let mut parts: Vec<Option<LocalId>> = vec![None; arity];
+        let mut k = 0;
+        for s in &b.stmts[i + 1..] {
+            let TStmt::Let { local, value, .. } = s else {
+                break;
+            };
+            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
+                break;
+            };
+            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == *whole) {
+                break;
+            }
+            parts[at as usize] = Some(*local);
+            k += 1;
+        }
+        let mut reads = 0;
+        self.p.each_expr_in_block(b, &mut |x| {
+            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == *whole) {
+                reads += 1;
+            }
+        });
+        let plain =
+            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
+        if reads != k || !parts.iter().flatten().all(plain) || !plain(whole) {
+            return None;
+        }
+        self.at = self.file.text_line(span.start);
+        let names: Vec<String> = parts
+            .iter()
+            .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
+            .collect();
+        let v = self.spread(*value);
+        self.line(&format!("local {} = {v}", names.join(", ")));
+        Some(k)
+    }
+
+    /// A value, as one Luau value: a call that gives a tuple gives several,
+    /// so they go into a table.
     fn value(&mut self, e: TExprId) -> Val {
+        if self.is_many(e) {
+            let v = self.value_raw(e);
+            return Val::atom(format!("{{{}}}", v.text));
+        }
+        self.value_raw(e)
+    }
+
+    /// Whether `e` is a call whose tuple comes as several Luau values. A
+    /// type parameter never stands for a tuple, so its type says.
+    fn is_many(&self, mut e: TExprId) -> bool {
+        while let TExprKind::Await(a) = self.p.expr(e).kind {
+            e = a;
+        }
+        let x = self.p.expr(e);
+        matches!(self.p.types.get(x.ty), Ty::Tuple(_))
+            && matches!(
+                x.kind,
+                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+            )
+    }
+
+    /// A tuple's values, as a list Luau gives back or puts in several
+    /// locals: `a, b`, or a call's own.
+    fn spread(&mut self, e: TExprId) -> String {
+        if self.is_many(e) {
+            return self.value_raw(e).text;
+        }
+        if let TExprKind::Tuple(items) = &self.p.expr(e).kind {
+            let items = items.clone();
+            let vs = self.values(&items);
+            return vs
+                .into_iter()
+                .map(|v| v.text)
+                .collect::<Vec<_>>()
+                .join(", ");
+        }
+        let n = match self.p.types.get(self.p.expr(e).ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => 1,
+        };
+        let v = self.value(e);
+        let t = if v.prec == P_ATOM && !v.text.contains('(') {
+            v.text
+        } else {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            t
+        };
+        (1..=n)
+            .map(|i| format!("{t}[{i}]"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// What a function gives back, after `return`: a tuple as its values.
+    fn returned(&mut self, e: TExprId) -> String {
+        if self.many_ret && matches!(self.p.types.get(self.p.expr(e).ty), Ty::Tuple(_)) {
+            self.spread(e)
+        } else {
+            self.value(e).text
+        }
+    }
+
+    /// A held value given back after what is deferred runs: a tuple's from
+    /// the table it is held in.
+    fn returned_held(&self, r: &str, e: TExprId) -> String {
+        match self.p.types.get(self.p.expr(e).ty) {
+            Ty::Tuple(ts) if self.many_ret => (1..=ts.len())
+                .map(|i| format!("{r}[{i}]"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            _ => r.to_string(),
+        }
+    }
+
+    fn value_raw(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
         if matches!(
             x.kind,
@@ -5422,7 +5716,23 @@ impl Writer<'_> {
         }
         match &x.kind {
             // Only a mark, taken off after checking.
-            TExprKind::Await(a) => self.value(*a),
+            TExprKind::Await(a) => self.value_raw(*a),
+            TExprKind::Tuple(items) => {
+                let items = items.clone();
+                let vs = self.values(&items);
+                let parts: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(format!("{{{}}}", parts.join(", ")))
+            }
+            TExprKind::TupleGet(t, i) => {
+                let (t, i) = (*t, *i);
+                let v = self.value(t);
+                let held = if v.prec == P_ATOM && !v.text.starts_with('{') {
+                    v.text
+                } else {
+                    format!("({})", v.text)
+                };
+                Val::atom(format!("{held}[{}]", i + 1))
+            }
             TExprKind::Number(n) => {
                 let s = number(*n);
                 if s.starts_with('-') {
@@ -5506,6 +5816,11 @@ impl Writer<'_> {
                 self.try_call(*c, &format!("local {t}"), &t);
                 Val::atom(t)
             }
+            TExprKind::Catch(c) => {
+                let t = self.temp();
+                self.catch_call(*c, &format!("local {t}"), &t);
+                Val::atom(t)
+            }
             TExprKind::OrElse(a, b) => {
                 let (a, b) = (*a, *b);
                 let t = self.temp();
@@ -5539,6 +5854,32 @@ impl Writer<'_> {
                 Val {
                     text: format!("{read} {sym} false"),
                     prec: P_CMP,
+                }
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if matches!(self.p.expr(*b).kind, TExprKind::Nil)
+                    && let TExprKind::AsClass(v, class) = &self.p.expr(*a).kind
+                    && !self.needs_stmts(*a) =>
+            {
+                // `x is Part`: the class tested in place.
+                let (v, class) = (*v, class.clone());
+                let optional = self.p.types.is_optional(self.p.expr(v).ty);
+                let v = self.value(v).text;
+                let is = if optional {
+                    Val {
+                        text: format!("{v} ~= nil and {v}:IsA(\"{class}\")"),
+                        prec: P_AND,
+                    }
+                } else {
+                    Val::atom(format!("{v}:IsA(\"{class}\")"))
+                };
+                if *op == BinOp::Ne {
+                    is
+                } else {
+                    Val {
+                        text: format!("not {}", is.at(P_UNARY + 1)),
+                        prec: P_UNARY,
+                    }
                 }
             }
             TExprKind::Binary(op, a, b) => {
@@ -5623,6 +5964,12 @@ impl Writer<'_> {
                     );
                     args.truncate(first);
                     args.push(packed);
+                }
+                if self.asks(fid) {
+                    // The client waits for the value the server gives back.
+                    let name = &self.p.fns[fid as usize].name;
+                    args.insert(0, format!("{r}, \"{name}\""));
+                    return Val::atom(format!("rivet_ask({})", args.join(", ")));
                 }
                 if self.p.fns[fid as usize].latest {
                     return Val::atom(format!("{r}_latest({})", args.join(", ")));
@@ -5849,23 +6196,9 @@ impl Writer<'_> {
                 self.match_stmt(*scrutinee, arms, &Tail::Assign(t.clone()));
                 Val::atom(t)
             }
-            TExprKind::Closure { params, body } => {
+            TExprKind::Closure { .. } => {
                 let t = self.temp();
-                let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-                let native = if has_loop(self.p, body) {
-                    "@native "
-                } else {
-                    ""
-                };
-                self.line(&format!("{native}local function {t}({})", ps.join(", ")));
-                self.indent += 1;
-                let gives = match self.p.types.get(x.ty) {
-                    Ty::Fn(_, r) => *r != crate::types::UNIT,
-                    _ => false,
-                };
-                self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
-                self.indent -= 1;
-                self.line("end");
+                self.local_function(&t, e);
                 Val::atom(t)
             }
             TExprKind::FireAll(f, args) => {
@@ -5910,7 +6243,13 @@ impl Writer<'_> {
                         } else {
                             args.join(", ")
                         };
-                        format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                        if self.asks(*f) {
+                            let name = &self.p.fns[*f as usize].name;
+                            let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
+                            format!("rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})")
+                        } else {
+                            format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                        }
                     }
                     Play::Last(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();

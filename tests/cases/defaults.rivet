@@ -1,0 +1,44 @@
+fn spread(count: int, radius: number = 10, label: string = "ring") -> string {
+    return "{label} {count} {radius}"
+}
+
+fn bag(items: [int] = []) -> [int] {
+    items.push(1)
+    return items
+}
+
+struct Coin {
+    worth: int
+
+    fn paid(self, bonus: int = 0, times: int = 1) -> int {
+        return (self.worth + bonus) * times
+    }
+
+    fn make(worth: int = 5) -> Coin {
+        return Coin(worth: worth)
+    }
+}
+
+fn first[T](items: [T], fallback: T) -> T {
+    if items.len() == 0 {
+        return fallback
+    }
+    return items[1]
+}
+
+print(spread(8))
+print(spread(8, 20))
+print(spread(8, radius: 20))
+print(spread(8, label: "star"))
+print(spread(count: 3, radius: 1, label: "dot"))
+print(bag().len())
+print(bag().len())
+let coin = Coin(worth: 3)
+print(coin.paid())
+print(coin.paid(2))
+print(coin.paid(times: 4))
+print(coin.paid(bonus: 1, times: 2))
+print(Coin.make().worth)
+print(Coin.make(worth: 9).worth)
+print(first([4, 5], fallback: 0))
+print(first([], fallback: "none"))

@@ -1,0 +1,12 @@
+fn half(n: int) -> Result[int, string] {
+    if n % 2 == 1 {
+        return Err("odd")
+    }
+    Ok(n // 2)
+}
+
+let a = catch half(4)
+let b = catch 5
+let c = catch print("x")
+warn(Vector3(1, 2, 3))
+catch workspace.FindFirstChild("Box")
