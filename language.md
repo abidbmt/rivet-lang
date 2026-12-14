@@ -159,7 +159,7 @@ fn none[T]() -> [T] {
 let nothing: [string] = none()
 ```
 
-A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. One that gives an optional tuple, `(int, string)?`, gives its values or one `nil`, as a function Roblox calls must. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
 
 ```rivet
 fn low_high(items: [int]) -> (int, int) {
@@ -177,6 +177,13 @@ let (_, word) = pair
 for (who, points) in [("Ana", 3), ("Bo", 5)] {
     print("{who}: {points}")
 }
+fn seat(row: int) -> (int, string)? {
+    if row < 1 {
+        return nil
+    }
+    (row, "row {row}")
+}
+let (at, label) = seat(3) ?? (0, "none")
 ```
 
 A parameter can have a default, which a call leaves out. A call gives its values in order, then names any after that; named values come in the order the function names them, so they run as written. A default is worked out at each call, so `[]` is a new list every time, and it can't read a `let`. A function value's parameters have no defaults and its values no names, and neither has a remote's.
@@ -713,6 +720,18 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 client {
     seed_pack()
 }
+```
+
+Roblox's data stores can be called by hand too, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`, which is `nil` for a key that isn't there and always in an `OrderedDataStore`. The value is `any`, so a `let` names its type. `UpdateAsync`'s function is given the same two and gives back the new value, the key's user ids and its metadata, or `nil` to leave the key as it was: a value given back alone would clear the other two.
+
+```rivet
+let store = DataStoreService.GetDataStore("Coins")!
+let (coins, info) = await store.UpdateAsync("player-1", |old, info| {
+    let had: int = old ?? 0
+    (had + 10, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
+})
+let (saved, _) = await store.GetAsync("player-1")
+let now: int = saved ?? 0
 ```
 
 ### Tags and attributes

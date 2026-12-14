@@ -1,6 +1,6 @@
 # Real code in Rivet
 
-Six files from the collected projects, rewritten in Rivet to do what the original does: the plan's research way 5. What they showed is in [research/real-code.md](../../research/real-code.md). They use planned forms where real code needs them, so they are parser and layout tests (compiler/tests/syntax.rs and format.rs), not programs the compiler builds yet. Each is rewritten with every change to how Rivet looks.
+Six files from the collected projects, rewritten in Rivet to do what the original does: the plan's research way 5. What they showed is in [research/real-code.md](../../research/real-code.md). They are parser and layout tests (compiler/tests/syntax.rs and format.rs), and five of them build: physics, event-emitter, scheduler-group, virtual-list and throttle, each beside stubs of the files it uses, in [stubs/](stubs/), at every level (compiler/tests/real.rs). treasure-chests stops at a Rivet rule. Each is rewritten with every change to how Rivet looks.
 
 Each original is in [original/](original/), unchanged, at the commit the collection counted, with its license.
 

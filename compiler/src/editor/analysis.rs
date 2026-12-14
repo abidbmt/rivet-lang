@@ -1197,6 +1197,7 @@ pub fn api_ty(t: &ApiType) -> String {
         ApiType::Any => "any".into(),
         ApiType::Named(n) => n.clone(),
         ApiType::Enum(e) => format!("Enum.{e}"),
+        ApiType::Optional(t) if matches!(**t, ApiType::Fn(..)) => format!("({})?", api_ty(t)),
         ApiType::Optional(t) => format!("{}?", api_ty(t)),
         ApiType::List(t) => format!("[{}]", api_ty(t)),
         ApiType::Tuple(ts) => format!("({})", ts.iter().map(api_ty).collect::<Vec<_>>().join(", ")),

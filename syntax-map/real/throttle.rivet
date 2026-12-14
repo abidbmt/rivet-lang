@@ -9,9 +9,9 @@ let GET_RETRY_DELAY = 1
 let REMOVE_RETRY_ATTEMPTS = 5
 let REMOVE_RETRY_DELAY = 1
 
--- What a transform decides for the value it is given.
+-- What a transform decides for the value it is given. The key keeps its metadata.
 enum Decision[T] {
-    Succeed(value: T, user_ids: [int], metadata: [string: string])
+    Succeed(value: T, user_ids: [int])
     Fail(error: StoreError)
     Cancelled
 }
@@ -37,7 +37,7 @@ struct Update[T] {
     cancel_on_close: bool
 }
 
-struct Throttle[T] {
+pub struct Throttle[T] {
     show_retry_warnings: bool = false
     updates: [Update[T]] = []
     gets: [Request[T]] = []
@@ -88,7 +88,7 @@ struct Throttle[T] {
                     }
                     decision = update.transform(value, info)
                     match decision {
-                        Succeed(value, user_ids, metadata) => (value, user_ids, metadata)
+                        Succeed(value, user_ids) => (value, user_ids, info?.GetMetadata() ?? [:])
                         _ => nil
                     }
                 })
@@ -96,7 +96,7 @@ struct Throttle[T] {
                     Ok((_, info)) => {
                         request.attempts = 0
                         request.done(match decision {
-                            Succeed(value, _, _) => .Done(value, info)
+                            Succeed(value, _) => .Done(value, info)
                             Fail(error) => .Failed(error)
                             Cancelled => .Cancelled
                         })

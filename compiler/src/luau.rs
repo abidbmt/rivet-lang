@@ -369,6 +369,7 @@ fn write_with(
         "rivet_scope",
         "rivet_set",
         "rivet_set_of",
+        "rivet_tuple",
         "rivet_join",
         "rivet_leave",
         "RivetSet",
@@ -576,6 +577,12 @@ fn write_with(
             if !matches!(program.expr(l).kind, TExprKind::NewList(_)))
     }) {
         w.lines(crate::runtime::SET_OF);
+    }
+    if used
+        .iter()
+        .any(|&e| is_call(program, e) && optional_tuple(program, program.expr(e).ty).is_some())
+    {
+        w.lines(crate::runtime::TUPLE);
     }
     let results = used.iter().any(|&e| {
         matches!(program.types.get(program.expr(e).ty), Ty::Result(..))
@@ -1217,6 +1224,48 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
 /// Whether a block runs a loop, in its own lines: not in a function value,
 /// handler, timer or `spawn` block inside it, which are functions of their
 /// own in the Luau.
+/// `e` without the `await` marks around it.
+fn unawaited(p: &Program, mut e: TExprId) -> TExprId {
+    while let TExprKind::Await(a) = p.expr(e).kind {
+        e = a;
+    }
+    e
+}
+
+/// Whether `e` is a call: one that gives a tuple gives Luau's several
+/// values.
+fn is_call(p: &Program, e: TExprId) -> bool {
+    matches!(
+        p.expr(unawaited(p, e)).kind,
+        TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+    )
+}
+
+/// How many values `(A, B)?` holds, for an optional tuple's type. A
+/// function that gives one gives Luau's several values, or one `nil`.
+fn optional_tuple(p: &Program, ty: crate::types::TypeId) -> Option<usize> {
+    match p.types.get(ty) {
+        Ty::Optional(t) => match p.types.get(*t) {
+            Ty::Tuple(ts) => Some(ts.len()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether a function that gives `ty` gives Luau's several values.
+fn gives_many(p: &Program, ty: crate::types::TypeId) -> bool {
+    matches!(p.types.get(ty), Ty::Tuple(_)) || optional_tuple(p, ty).is_some()
+}
+
+/// `t[1], t[2]`: the `k` parts of a tuple held in `t`.
+fn parts_of(t: &str, k: usize) -> String {
+    (1..=k)
+        .map(|i| format!("{t}[{i}]"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn has_loop(p: &Program, b: &Block) -> bool {
     let mut found = false;
     walk_own(p, b, &mut |s| {
@@ -3634,7 +3683,7 @@ impl Writer<'_> {
                     }
                     self.line(&format!("rivet_done({d})"));
                     let r = self.returned_held(&r, t);
-                    self.line(&format!("return {r}"));
+                    self.line(&r);
                 }
                 _ => {
                     self.tail(t, tail);
@@ -3952,7 +4001,7 @@ impl Writer<'_> {
                     .map(|w| w.sums.clone())
                     .unwrap_or_default();
                 self.covered.extend(sums.iter().copied());
-                let many = matches!(self.p.types.get(func.ret), Ty::Tuple(_));
+                let many = gives_many(self.p, func.ret);
                 let outer = std::mem::replace(&mut self.many_ret, many);
                 self.fn_block(&func.body, &tail);
                 self.many_ret = outer;
@@ -4389,10 +4438,7 @@ impl Writer<'_> {
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
         let (gives, many) = match self.p.types.get(x.ty) {
-            Ty::Fn(_, r) => (
-                *r != crate::types::UNIT,
-                matches!(self.p.types.get(*r), Ty::Tuple(_)),
-            ),
+            Ty::Fn(_, r) => (*r != crate::types::UNIT, gives_many(self.p, *r)),
             _ => (false, false),
         };
         let outer = std::mem::replace(&mut self.many_ret, many);
@@ -5124,7 +5170,7 @@ impl Writer<'_> {
                 let x = self.value(v);
                 let r = self.temp();
                 before.push(format!("local {r} = {}", x.text));
-                format!("return {}", self.returned_held(&r, v))
+                self.returned_held(&r, v)
             }
             TExprKind::Return(Some(v)) => {
                 let v = self.returned(*v);
@@ -5723,27 +5769,32 @@ impl Writer<'_> {
     }
 
     /// A value, as one Luau value: a call that gives a tuple gives several,
-    /// so they go into a table.
+    /// so they go into a table; one that gives an optional tuple gives
+    /// several or one `nil`, and `rivet_tuple` tells them apart.
     fn value(&mut self, e: TExprId) -> Val {
         if self.is_many(e) {
             let v = self.value_raw(e);
             return Val::atom(format!("{{{}}}", v.text));
+        }
+        if let Some(k) = self.optional_tuple(self.p.expr(unawaited(self.p, e)).ty)
+            && is_call(self.p, e)
+        {
+            let v = self.value_raw(e);
+            return Val::atom(format!("rivet_tuple({k}, {})", v.text));
         }
         self.value_raw(e)
     }
 
     /// Whether `e` is a call whose tuple comes as several Luau values. A
     /// type parameter never stands for a tuple, so its type says.
-    fn is_many(&self, mut e: TExprId) -> bool {
-        while let TExprKind::Await(a) = self.p.expr(e).kind {
-            e = a;
-        }
-        let x = self.p.expr(e);
-        matches!(self.p.types.get(x.ty), Ty::Tuple(_))
-            && matches!(
-                x.kind,
-                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
-            )
+    fn is_many(&self, e: TExprId) -> bool {
+        let ty = self.p.expr(unawaited(self.p, e)).ty;
+        matches!(self.p.types.get(ty), Ty::Tuple(_)) && is_call(self.p, e)
+    }
+
+    /// How many values `(A, B)?` holds, for an optional tuple's type.
+    fn optional_tuple(&self, ty: crate::types::TypeId) -> Option<usize> {
+        optional_tuple(self.p, ty)
     }
 
     /// A tuple's values, as a list Luau gives back or puts in several
@@ -5779,24 +5830,48 @@ impl Writer<'_> {
             .join(", ")
     }
 
-    /// What a function gives back, after `return`: a tuple as its values.
+    /// What a function gives back, after `return`: a tuple as its values,
+    /// and an optional one as its values or one `nil`.
     fn returned(&mut self, e: TExprId) -> String {
-        if self.many_ret && matches!(self.p.types.get(self.p.expr(e).ty), Ty::Tuple(_)) {
-            self.spread(e)
-        } else {
-            self.value(e).text
+        let ty = self.p.expr(e).ty;
+        if self.many_ret && matches!(self.p.types.get(ty), Ty::Tuple(_)) {
+            return self.spread(e);
         }
+        if self.many_ret
+            && let Some(k) = self.optional_tuple(ty)
+        {
+            // A call's values, or its one nil, go through as they come.
+            if is_call(self.p, e) {
+                return self.value_raw(e).text;
+            }
+            let v = self.value(e);
+            if v.text == "nil" {
+                return v.text;
+            }
+            let t = if v.prec == P_ATOM && !v.text.contains('(') {
+                v.text
+            } else {
+                let t = self.temp();
+                self.line(&format!("local {t} = {}", v.text));
+                t
+            };
+            self.line(&format!("if {t} == nil then return nil end"));
+            return parts_of(&t, k);
+        }
+        self.value(e).text
     }
 
-    /// A held value given back after what is deferred runs: a tuple's from
-    /// the table it is held in.
+    /// A held value given back after what is deferred runs, `return` and
+    /// all: a tuple's from the table it is held in.
     fn returned_held(&self, r: &str, e: TExprId) -> String {
-        match self.p.types.get(self.p.expr(e).ty) {
-            Ty::Tuple(ts) if self.many_ret => (1..=ts.len())
-                .map(|i| format!("{r}[{i}]"))
-                .collect::<Vec<_>>()
-                .join(", "),
-            _ => r.to_string(),
+        let ty = self.p.expr(e).ty;
+        match self.p.types.get(ty) {
+            Ty::Tuple(ts) if self.many_ret => format!("return {}", parts_of(r, ts.len())),
+            _ if self.many_ret && self.optional_tuple(ty).is_some() => format!(
+                "if {r} == nil then return nil end return {}",
+                parts_of(r, self.optional_tuple(ty).unwrap())
+            ),
+            _ => format!("return {r}"),
         }
     }
 
