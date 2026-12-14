@@ -352,8 +352,9 @@ fn studio_folders_hold_what_the_place_holds() {
     }
 }
 
-/// A template keeps everything it holds; Rivet's folders replace any
-/// earlier ones.
+/// A template keeps everything it holds but its authority mode, which Rivet
+/// sets to Server with the five settings it needs; Rivet's folders replace
+/// any earlier ones.
 #[test]
 fn a_template_keeps_its_place() {
     let tmp = std::env::temp_dir().join(format!("rivet-template-{}", std::process::id()));
@@ -362,6 +363,9 @@ fn a_template_keeps_its_place() {
     // A template with a world of its own and an earlier build in it.
     let mut template = Dom::default();
     let ws = template.service("Workspace");
+    template.instances[ws].set("AuthorityMode", Value::Enum(1));
+    template.instances[ws].set("SignalBehavior2", Value::Enum(1));
+    template.instances[ws].set("Gravity", Value::Float32(50.));
     let mut tower = Instance::new("Part", "Tower");
     tower.set("size", Value::Vector3([4., 40., 4.]));
     let tower = template.add(tower, Some(ws));
@@ -379,6 +383,18 @@ fn a_template_keeps_its_place() {
     let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
     let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let ws = place.child_of_class(None, "Workspace").unwrap();
+    let w = &place.instances[ws];
+    assert_eq!(w.get("Gravity"), Some(&Value::Float32(50.)));
+    assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(0)));
+    assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(2)));
+    for rollout in [
+        "NextGenerationReplication",
+        "PlayerScriptsUseInputActionSystem",
+        "UseFixedSimulation",
+    ] {
+        assert_eq!(w.get(rollout), Some(&Value::Enum(2)), "{rollout}");
+    }
+    assert_eq!(w.get("StreamingEnabled"), Some(&Value::Bool(true)));
     let tower = place.child(Some(ws), "Tower").unwrap();
     let points = place.child(Some(ws), "Points").unwrap();
     assert_eq!(

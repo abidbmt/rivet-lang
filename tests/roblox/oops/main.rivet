@@ -7,13 +7,6 @@ SpawnLocation(
     Parent: workspace,
 )
 
-on Players.PlayerAdded |player| {
-    print("{player.Name} joined")
-    after(3) {
-        print(share(10, Players.GetPlayers().len() - 1))
-    }
-}
-
 client {
     let me = Players.LocalPlayer ?? return
     after(5) {
@@ -21,4 +14,4 @@ client {
     }
 }
 
-error("the server's first run stops on purpose")
+print(share(10, Players.GetPlayers().len()))
