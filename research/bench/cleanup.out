@@ -1,0 +1,100 @@
+Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== interpreted, -O2
+cleanup, a character's bag of 10 | by hand | 14.512 us
+cleanup, a character's bag of 10 | Maid (Nevermore) | 18.549 us
+cleanup, a character's bag of 10 | Janitor | 18.037 us
+cleanup, a character's bag of 10 | Trove | 16.119 us
+cleanup, a character's bag of 10 | Fusion scope | 20.823 us
+cleanup, a character's bag of 10 | Scythe | 16.768 us
+cleanup, a character's bag of 10 | ItemGroup | 20.341 us
+cleanup, a character's bag of 10 | Bin (berry-blossom) | 22.539 us
+cleanup, a character's bag of 10 | Bin (red-blox) | 16.568 us
+cleanup, a character's bag of 10 | create-scope | 17.957 us
+cleanup, a character's bag of 10 | Dumpster (@rbxts) | 17.131 us
+cleanup, a character's bag of 10 | better-janitor (@rbxts) | 20.196 us
+cleanup, a character's bag of 10 | better-maid (@rbxts) | 19.863 us
+cleanup, a character's bag of 10 | trash (@rbxts) | 21.942 us
+cleanup, a character's bag of 10 | Cleanser (@rbxts) | 22.119 us
+cleanup, a character's bag of 10 | Vide root | 24.531 us
+cleanup, a bag of 1,000 connections | by hand | 713.217 us
+cleanup, a bag of 1,000 connections | Maid (Nevermore) | 980.990 us
+cleanup, a bag of 1,000 connections | Janitor | 1080.715 us
+cleanup, a bag of 1,000 connections | Trove | 918.002 us
+cleanup, a bag of 1,000 connections | Fusion scope | 845.175 us
+cleanup, a bag of 1,000 connections | Scythe | 926.381 us
+cleanup, a bag of 1,000 connections | ItemGroup | 725.732 us
+cleanup, a bag of 1,000 connections | Bin (berry-blossom) | 1394.331 us
+cleanup, a bag of 1,000 connections | Bin (red-blox) | 958.452 us
+cleanup, a bag of 1,000 connections | create-scope | 890.760 us
+cleanup, a bag of 1,000 connections | Dumpster (@rbxts) | 1190.643 us
+cleanup, a bag of 1,000 connections | better-janitor (@rbxts) | 875.316 us
+cleanup, a bag of 1,000 connections | better-maid (@rbxts) | 1014.462 us
+cleanup, a bag of 1,000 connections | trash (@rbxts) | 1200.467 us
+cleanup, a bag of 1,000 connections | Cleanser (@rbxts) | 1058.722 us
+cleanup, a bag of 1,000 connections | Vide root | 1053.876 us
+== native, --codegen -O2
+cleanup, a character's bag of 10 | by hand | 10.400 us
+cleanup, a character's bag of 10 | Maid (Nevermore) | 15.860 us
+cleanup, a character's bag of 10 | Janitor | 18.469 us
+cleanup, a character's bag of 10 | Trove | 22.600 us
+cleanup, a character's bag of 10 | Fusion scope | 13.511 us
+cleanup, a character's bag of 10 | Scythe | 14.438 us
+cleanup, a character's bag of 10 | ItemGroup | 14.912 us
+cleanup, a character's bag of 10 | Bin (berry-blossom) | 22.099 us
+cleanup, a character's bag of 10 | Bin (red-blox) | 15.842 us
+cleanup, a character's bag of 10 | create-scope | 13.155 us
+cleanup, a character's bag of 10 | Dumpster (@rbxts) | 17.405 us
+cleanup, a character's bag of 10 | better-janitor (@rbxts) | 14.642 us
+cleanup, a character's bag of 10 | better-maid (@rbxts) | 16.830 us
+cleanup, a character's bag of 10 | trash (@rbxts) | 20.856 us
+cleanup, a character's bag of 10 | Cleanser (@rbxts) | 22.486 us
+cleanup, a character's bag of 10 | Vide root | 21.477 us
+cleanup, a bag of 1,000 connections | by hand | 765.877 us
+cleanup, a bag of 1,000 connections | Maid (Nevermore) | 1114.412 us
+cleanup, a bag of 1,000 connections | Janitor | 1183.232 us
+cleanup, a bag of 1,000 connections | Trove | 983.615 us
+cleanup, a bag of 1,000 connections | Fusion scope | 990.939 us
+cleanup, a bag of 1,000 connections | Scythe | 860.885 us
+cleanup, a bag of 1,000 connections | ItemGroup | 783.693 us
+cleanup, a bag of 1,000 connections | Bin (berry-blossom) | 1282.570 us
+cleanup, a bag of 1,000 connections | Bin (red-blox) | 1109.219 us
+cleanup, a bag of 1,000 connections | create-scope | 876.584 us
+cleanup, a bag of 1,000 connections | Dumpster (@rbxts) | 1362.009 us
+cleanup, a bag of 1,000 connections | better-janitor (@rbxts) | 974.309 us
+cleanup, a bag of 1,000 connections | better-maid (@rbxts) | 1160.421 us
+cleanup, a bag of 1,000 connections | trash (@rbxts) | 1281.865 us
+cleanup, a bag of 1,000 connections | Cleanser (@rbxts) | 1101.060 us
+cleanup, a bag of 1,000 connections | Vide root | 1050.098 us
+== on Roblox, a Luau execution task
+cleanup, a character's bag of 10 | by hand | 15.420 us
+cleanup, a character's bag of 10 | Maid (Nevermore) | 18.652 us
+cleanup, a character's bag of 10 | Janitor | 20.803 us
+cleanup, a character's bag of 10 | Trove | 21.708 us
+cleanup, a character's bag of 10 | Fusion scope | 17.230 us
+cleanup, a character's bag of 10 | Scythe | 18.464 us
+cleanup, a character's bag of 10 | ItemGroup | 20.609 us
+cleanup, a character's bag of 10 | Bin (berry-blossom) | 28.126 us
+cleanup, a character's bag of 10 | Bin (red-blox) | 17.085 us
+cleanup, a character's bag of 10 | create-scope | 16.080 us
+cleanup, a character's bag of 10 | Dumpster (@rbxts) | 16.972 us
+cleanup, a character's bag of 10 | better-janitor (@rbxts) | 18.270 us
+cleanup, a character's bag of 10 | better-maid (@rbxts) | 20.553 us
+cleanup, a character's bag of 10 | trash (@rbxts) | 22.670 us
+cleanup, a character's bag of 10 | Cleanser (@rbxts) | 21.126 us
+cleanup, a character's bag of 10 | Vide root | 21.266 us
+cleanup, a bag of 1,000 connections | by hand | 718.258 us
+cleanup, a bag of 1,000 connections | Maid (Nevermore) | 1002.619 us
+cleanup, a bag of 1,000 connections | Janitor | 1044.386 us
+cleanup, a bag of 1,000 connections | Trove | 984.156 us
+cleanup, a bag of 1,000 connections | Fusion scope | 900.301 us
+cleanup, a bag of 1,000 connections | Scythe | 1010.951 us
+cleanup, a bag of 1,000 connections | ItemGroup | 871.544 us
+cleanup, a bag of 1,000 connections | Bin (berry-blossom) | 1733.587 us
+cleanup, a bag of 1,000 connections | Bin (red-blox) | 938.833 us
+cleanup, a bag of 1,000 connections | create-scope | 906.598 us
+cleanup, a bag of 1,000 connections | Dumpster (@rbxts) | 1246.995 us
+cleanup, a bag of 1,000 connections | better-janitor (@rbxts) | 994.785 us
+cleanup, a bag of 1,000 connections | better-maid (@rbxts) | 1323.679 us
+cleanup, a bag of 1,000 connections | trash (@rbxts) | 1111.276 us
+cleanup, a bag of 1,000 connections | Cleanser (@rbxts) | 915.165 us
+cleanup, a bag of 1,000 connections | Vide root | 964.335 us
