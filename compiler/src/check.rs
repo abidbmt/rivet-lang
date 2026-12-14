@@ -165,7 +165,7 @@ fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
         Ty::Int | Ty::Bool | Ty::String | Ty::Optional(_) | Ty::List(_) | Ty::Map(..) => 1,
         Ty::Number => 8,
         // The case's byte, then the values of the case that takes fewest.
-        Ty::OwnEnum(e) => {
+        Ty::OwnEnum(e, _) => {
             let cases = &p.enums[*e as usize].cases;
             let tag = if cases.len() <= 256 { 1 } else { 2 };
             let values = cases
@@ -186,7 +186,7 @@ fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
             "CFrame" => 48,
             _ => 0,
         },
-        Ty::Struct(s) => p.structs[*s as usize]
+        Ty::Struct(s, _) => p.structs[*s as usize]
             .fields
             .iter()
             .map(|(_, t, _)| fewest_bytes(p, *t))
@@ -2000,6 +2000,7 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             test: None,
+            latest: false,
         });
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.p.structs[sid as usize]
