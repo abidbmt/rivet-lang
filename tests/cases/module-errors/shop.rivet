@@ -1,0 +1,25 @@
+use extra.{from_extra}
+
+pub struct Bag {
+    coins: int = 0
+}
+
+pub fn price(n: int) -> int {
+    n * 2
+}
+
+fn secret() -> int {
+    7
+}
+
+fn helper() -> int {
+    1
+}
+
+pub var counter = later()
+
+pub fn later() -> int {
+    3
+}
+
+pub server remote fn sell(player: Player) { }

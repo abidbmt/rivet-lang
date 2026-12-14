@@ -1,0 +1,4 @@
+waves.rivet:1:21: error: `count` is set when enemies.rivet runs, which is after this file
+  1 | use enemies.{spawn, count}
+    |                     ^^^^^
+   help: a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways

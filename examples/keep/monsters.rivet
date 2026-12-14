@@ -1,0 +1,175 @@
+use look.{flash, EMBER}
+use hero.{Hero}
+
+pub enum Kind {
+    Grunt
+    Runner
+    Brute
+    Boss
+}
+
+fn kind_name(kind: Kind) -> string {
+    match kind {
+        Grunt => "Grunt"
+        Runner => "Runner"
+        Brute => "Brute"
+        Boss => "Boss"
+    }
+}
+
+-- Studs a second, health, coins for the one who finishes it, and what each bite takes from the heart.
+fn speed(kind: Kind) -> number {
+    match kind {
+        Grunt => 7
+        Runner => 13
+        Brute => 4.5
+        Boss => 3
+    }
+}
+
+fn toughness(kind: Kind) -> number {
+    match kind {
+        Grunt => 30
+        Runner => 18
+        Brute => 120
+        Boss => 900
+    }
+}
+
+fn reward(kind: Kind) -> int {
+    match kind {
+        Grunt => 3
+        Runner => 4
+        Brute => 10
+        Boss => 60
+    }
+}
+
+fn bite(kind: Kind) -> int {
+    match kind {
+        Grunt => 4
+        Runner => 3
+        Brute => 12
+        Boss => 40
+    }
+}
+
+fn size(kind: Kind) -> Vector3 {
+    match kind {
+        Grunt => Vector3(3, 4, 3)
+        Runner => Vector3(2, 3, 2)
+        Brute => Vector3(5, 6, 5)
+        Boss => Vector3(9, 11, 9)
+    }
+}
+
+fn color(kind: Kind) -> Color3 {
+    match kind {
+        Grunt => Color3.fromRGB(110, 160, 70)
+        Runner => Color3.fromRGB(220, 200, 60)
+        Brute => Color3.fromRGB(150, 70, 60)
+        Boss => Color3.fromRGB(110, 40, 140)
+    }
+}
+
+-- The heart stands in the middle; monsters come from four gates.
+pub let HEART_MAX = 400
+pub let GATES = [
+    Vector3(0, 0, -76),
+    Vector3(76, 0, 0),
+    Vector3(0, 0, 76),
+    Vector3(-76, 0, 0),
+]
+let REACH = 8
+
+pub struct Monster {
+    kind: Kind
+    part: Part
+    position: Vector3
+    health: number
+    next_bite: number = 0
+}
+
+-- What each player did this round.
+pub struct Score {
+    kills: int = 0
+    coins: int = 0
+}
+
+pub let monsters: [Monster] = []
+pub var heart = HEART_MAX
+pub var scores: [Player: Score] = [:]
+
+pub fn spawn_monster(kind: Kind, gate: int) {
+    let tall = size(kind).Y
+    let at = GATES[gate] + Vector3(math.random(-8, 8), tall / 2, math.random(-8, 8))
+    let part = Part(
+        Name: kind_name(kind),
+        Size: size(kind),
+        CFrame: CFrame(at),
+        Color: color(kind),
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    ) {
+        Part(Name: "Eye", Shape: .Ball, Size: Vector3(1, 1, 1), Color: EMBER, Material: .Neon, Anchored: true, CanCollide: false, CFrame: CFrame(at + Vector3(0, tall / 4, -size(kind).Z / 2)))
+    }
+    monsters.push(Monster(kind: kind, part: part, position: at, health: toughness(kind)))
+}
+
+pub fn hurt(monster: Monster, damage: number, by: Player) {
+    if monster.health <= 0 {
+        return
+    }
+    monster.health -= damage
+    if monster.health > 0 {
+        return
+    }
+    flash(monster.position, EMBER, size(monster.kind).Y)
+    let hero = Hero.of(by) ?? return
+    let coins = reward(monster.kind)
+    hero.coins += coins
+    hero.kills += 1
+    if let score = scores[by] {
+        score.kills += 1
+        score.coins += coins
+    } else {
+        scores[by] = Score(kills: 1, coins: coins)
+    }
+}
+
+pub fn clear_monsters() {
+    for monster in monsters {
+        monster.part.Destroy()
+    }
+    monsters.clear()
+}
+
+-- Each step every monster walks to the heart, and bites it once a second when it gets there.
+on RunService.Heartbeat |dt| {
+    let now = os.clock()
+    for monster in monsters {
+        if monster.health <= 0 {
+            continue
+        }
+        let flat = Vector3(-monster.position.X, 0, -monster.position.Z)
+        let away = flat.Magnitude
+        if away > REACH {
+            monster.position += flat.Unit * math.min(speed(monster.kind) * dt, away - REACH)
+            monster.part.CFrame = CFrame.lookAt(monster.position, monster.position + flat)
+        } else if now >= monster.next_bite and heart > 0 {
+            monster.next_bite = now + 1
+            heart -= bite(monster.kind)
+            if heart < 0 {
+                heart = 0
+            }
+        }
+    }
+    for monster in monsters {
+        if monster.health <= 0 {
+            monster.part.Destroy()
+        }
+    }
+    monsters.retain(|monster| monster.health > 0)
+}

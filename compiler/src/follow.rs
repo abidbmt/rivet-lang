@@ -271,10 +271,44 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             list[j].1 = f;
         }
     }
+    // A `for x in list` whose rows read nothing that changes, besides `x`
+    // and what follows by itself, keeps each row while its item stays.
+    let mut keyed: HashSet<TExprId> = HashSet::new();
+    for (e, _) in &remakes {
+        let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
+            continue;
+        };
+        let Some(b) = closure_body(p, *body) else {
+            continue;
+        };
+        let [
+            TStmt::Each {
+                var: Some(v),
+                body: row,
+                ..
+            },
+        ] = b.stmts.as_slice()
+        else {
+            continue;
+        };
+        if b.tail.is_some() {
+            continue;
+        }
+        let mut t = Touch::default();
+        Made_ { p, mk, item: *v }.block(row, &mut t);
+        let t = resolve(&outside_keys(t, &top), &fn_reads);
+        if !t.other && t.keys.intersection(&written).next().is_none() {
+            keyed.insert(*e);
+        }
+    }
     for (e, keys) in remakes {
         let shows = idx(&keys);
-        if let TExprKind::Remake { shows: s, .. } = &mut p.exprs[e as usize].kind {
+        if let TExprKind::Remake {
+            shows: s, keyed: k, ..
+        } = &mut p.exprs[e as usize].kind
+        {
             *s = shows;
+            *k = keyed.contains(&e);
         }
     }
     p.mine_shows = held.iter().map(|(s, keys)| (*s, idx(keys))).collect();
@@ -315,6 +349,102 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         p.exprs[i].kind = kind;
     }
     diags
+}
+
+/// Only the top level's names: a function's own are new on each call.
+fn outside_keys(mut t: Touch, top: &HashSet<LocalId>) -> Touch {
+    t.keys
+        .retain(|k| !matches!(k, ShowKey::Local(l) if !top.contains(l)));
+    t
+}
+
+/// What a row reads as it is made: not what a handler reads when it runs, nor
+/// a property that follows what it reads, nor what is read through the row's
+/// own item, which is compared instead.
+struct Made_<'a> {
+    p: &'a Program,
+    mk: &'a BTreeSet<ShowKey>,
+    item: LocalId,
+}
+
+impl Made_<'_> {
+    fn through_item(&self, mut e: TExprId) -> bool {
+        loop {
+            match &self.p.expr(e).kind {
+                TExprKind::Local(l) => return *l == self.item,
+                TExprKind::Field(o, _)
+                | TExprKind::Index(o, _)
+                | TExprKind::ListIndex(o, _)
+                | TExprKind::ListLen(o) => e = *o,
+                _ => return false,
+            }
+        }
+    }
+
+    fn expr(&self, e: TExprId, t: &mut Touch) {
+        let p = self.p;
+        if !self.through_item(e)
+            && let Some(k) = read_key(p, self.mk, e)
+        {
+            t.keys.insert(k);
+        }
+        match &p.expr(e).kind {
+            TExprKind::Fn(g) => {
+                t.calls.insert(*g);
+            }
+            // Set again by itself when what it reads changes.
+            TExprKind::Follow(..) => return,
+            _ => {}
+        }
+        for c in p.children(e) {
+            self.expr(c, t);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for a in arms {
+                for pat in &a.pats {
+                    if let Pattern::Value(v) = pat {
+                        self.expr(*v, t);
+                    }
+                }
+                if let Some(g) = a.guard {
+                    self.expr(g, t);
+                }
+            }
+        }
+        for b in p.inner_blocks(e) {
+            self.block(b, t);
+        }
+    }
+
+    fn block(&self, b: &Block, t: &mut Touch) {
+        for s in &b.stmts {
+            for e in crate::effects::stmt_roots(s) {
+                self.expr(e, t);
+            }
+            match s {
+                // Run later, when the event comes, the time is up, or the
+                // thread runs.
+                TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } => {}
+                TStmt::Each { list, .. } => {
+                    let k = ShowKey::List(self.p.expr(*list).ty);
+                    if self.mk.contains(&k) && !self.through_item(*list) {
+                        t.keys.insert(k);
+                    }
+                    for inner in stmt_blocks(s) {
+                        self.block(inner, t);
+                    }
+                }
+                _ => {
+                    for inner in stmt_blocks(s) {
+                        self.block(inner, t);
+                    }
+                }
+            }
+        }
+        if let Some(e) = b.tail {
+            self.expr(e, t);
+        }
+    }
 }
 
 fn merge(a: &mut Touch, b: &Touch) -> bool {

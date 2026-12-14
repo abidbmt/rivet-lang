@@ -1,0 +1,11 @@
+shop.rivet runs after money.rivet: START is 40
+bought for 15, 102 steps
+bought for 20, 102 steps
+3K is too much
+5 coins, 2 items, 12.3K
+sold 2
+shop.rivet:39: no place 3 in a list of 2
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_past_end
+shop.rivet:39

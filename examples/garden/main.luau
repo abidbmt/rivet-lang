@@ -196,6 +196,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		fields = fields,
 		mirror = mirror,
 		changed = {},
+		sent = setmetatable({}, { __mode = "k" }),
 		changed_all = false,
 		saves = {},
 		sessions = {},

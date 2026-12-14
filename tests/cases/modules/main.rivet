@@ -1,0 +1,11 @@
+use shared.money.{short}
+use shop.{Bag, Item, buy, price, sold, third}
+
+let bag = Bag()
+print(buy(bag, .Sword))
+print(buy(bag, Item.Shield(strength: 2)))
+print(buy(bag, .Shield(strength: 300)))
+print("{bag.coins} coins, {bag.items.len()} items, {short(12_345)}")
+sold += 2
+print("sold {sold}")
+print(price(third(bag)))

@@ -1,0 +1,14 @@
+pub let START = 40
+
+pub fn short(n: int) -> string {
+    if n >= 1_000 { "{n // 100 / 10}K" } else { "{n}" }
+}
+
+-- Private: shop.rivet has a `step` of its own.
+fn step() -> int {
+    1
+}
+
+pub fn steps() -> int {
+    step() + step()
+}

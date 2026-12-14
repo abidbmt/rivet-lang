@@ -1,0 +1,39 @@
+pub let GOLD = Color3.fromRGB(240, 196, 80)
+pub let EMBER = Color3.fromRGB(255, 110, 50)
+pub let FROST = Color3.fromRGB(120, 200, 255)
+pub let STONE = Color3.fromRGB(78, 74, 84)
+pub let PANEL = Color3.fromRGB(28, 26, 34)
+pub let GREEN = Color3.fromRGB(70, 170, 100)
+pub let GREY = Color3.fromRGB(92, 92, 100)
+pub let RED = Color3.fromRGB(200, 60, 60)
+pub let LIGHT = Color3.fromRGB(240, 236, 228)
+
+-- 12345 as "12.3K".
+pub fn short(n: int) -> string {
+    if n >= 1_000_000 {
+        "{n // 100_000 / 10}M"
+    } else if n >= 10_000 {
+        "{n // 100 / 10}K"
+    } else {
+        "{n}"
+    }
+}
+
+-- A bright ball that goes after a moment: where a power lands, or a monster falls.
+pub fn flash(at: Vector3, color: Color3, size: number) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.4,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+    after(0.2) {
+        part.Destroy()
+    }
+}

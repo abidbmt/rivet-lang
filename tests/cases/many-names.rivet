@@ -1,0 +1,456 @@
+-- More top-level names than Luau keeps locals: the least used go into one table.
+let k1 = 1
+let k2 = 2
+let k3 = 3
+let k4 = 4
+let k5 = 5
+let k6 = 6
+let k7 = 7
+let k8 = 8
+let k9 = 9
+let k10 = 10
+let k11 = 11
+let k12 = 12
+let k13 = 13
+let k14 = 14
+let k15 = 15
+let k16 = 16
+let k17 = 17
+let k18 = 18
+let k19 = 19
+let k20 = 20
+let k21 = 21
+let k22 = 22
+let k23 = 23
+let k24 = 24
+let k25 = 25
+let k26 = 26
+let k27 = 27
+let k28 = 28
+let k29 = 29
+let k30 = 30
+let k31 = 31
+let k32 = 32
+let k33 = 33
+let k34 = 34
+let k35 = 35
+let k36 = 36
+let k37 = 37
+let k38 = 38
+let k39 = 39
+let k40 = 40
+let k41 = 41
+let k42 = 42
+let k43 = 43
+let k44 = 44
+let k45 = 45
+let k46 = 46
+let k47 = 47
+let k48 = 48
+let k49 = 49
+let k50 = 50
+let k51 = 51
+let k52 = 52
+let k53 = 53
+let k54 = 54
+let k55 = 55
+let k56 = 56
+let k57 = 57
+let k58 = 58
+let k59 = 59
+let k60 = 60
+let k61 = 61
+let k62 = 62
+let k63 = 63
+let k64 = 64
+let k65 = 65
+let k66 = 66
+let k67 = 67
+let k68 = 68
+let k69 = 69
+let k70 = 70
+let k71 = 71
+let k72 = 72
+let k73 = 73
+let k74 = 74
+let k75 = 75
+let k76 = 76
+let k77 = 77
+let k78 = 78
+let k79 = 79
+let k80 = 80
+let k81 = 81
+let k82 = 82
+let k83 = 83
+let k84 = 84
+let k85 = 85
+let k86 = 86
+let k87 = 87
+let k88 = 88
+let k89 = 89
+let k90 = 90
+let k91 = 91
+let k92 = 92
+let k93 = 93
+let k94 = 94
+let k95 = 95
+let k96 = 96
+let k97 = 97
+let k98 = 98
+let k99 = 99
+let k100 = 100
+let k101 = 101
+let k102 = 102
+let k103 = 103
+let k104 = 104
+let k105 = 105
+let k106 = 106
+let k107 = 107
+let k108 = 108
+let k109 = 109
+let k110 = 110
+let k111 = 111
+let k112 = 112
+let k113 = 113
+let k114 = 114
+let k115 = 115
+let k116 = 116
+let k117 = 117
+let k118 = 118
+let k119 = 119
+let k120 = 120
+let k121 = 121
+let k122 = 122
+let k123 = 123
+let k124 = 124
+let k125 = 125
+let k126 = 126
+let k127 = 127
+let k128 = 128
+let k129 = 129
+let k130 = 130
+fn f1(x: int) -> int {
+    x + k1
+}
+fn f2(x: int) -> int {
+    x + k2
+}
+fn f3(x: int) -> int {
+    x + k3
+}
+fn f4(x: int) -> int {
+    x + k4
+}
+fn f5(x: int) -> int {
+    x + k5
+}
+fn f6(x: int) -> int {
+    x + k6
+}
+fn f7(x: int) -> int {
+    x + k7
+}
+fn f8(x: int) -> int {
+    x + k8
+}
+fn f9(x: int) -> int {
+    x + k9
+}
+fn f10(x: int) -> int {
+    x + k10
+}
+fn f11(x: int) -> int {
+    x + k11
+}
+fn f12(x: int) -> int {
+    x + k12
+}
+fn f13(x: int) -> int {
+    x + k13
+}
+fn f14(x: int) -> int {
+    x + k14
+}
+fn f15(x: int) -> int {
+    x + k15
+}
+fn f16(x: int) -> int {
+    x + k16
+}
+fn f17(x: int) -> int {
+    x + k17
+}
+fn f18(x: int) -> int {
+    x + k18
+}
+fn f19(x: int) -> int {
+    x + k19
+}
+fn f20(x: int) -> int {
+    x + k20
+}
+fn f21(x: int) -> int {
+    x + k21
+}
+fn f22(x: int) -> int {
+    x + k22
+}
+fn f23(x: int) -> int {
+    x + k23
+}
+fn f24(x: int) -> int {
+    x + k24
+}
+fn f25(x: int) -> int {
+    x + k25
+}
+fn f26(x: int) -> int {
+    x + k26
+}
+fn f27(x: int) -> int {
+    x + k27
+}
+fn f28(x: int) -> int {
+    x + k28
+}
+fn f29(x: int) -> int {
+    x + k29
+}
+fn f30(x: int) -> int {
+    x + k30
+}
+fn f31(x: int) -> int {
+    x + k31
+}
+fn f32(x: int) -> int {
+    x + k32
+}
+fn f33(x: int) -> int {
+    x + k33
+}
+fn f34(x: int) -> int {
+    x + k34
+}
+fn f35(x: int) -> int {
+    x + k35
+}
+fn f36(x: int) -> int {
+    x + k36
+}
+fn f37(x: int) -> int {
+    x + k37
+}
+fn f38(x: int) -> int {
+    x + k38
+}
+fn f39(x: int) -> int {
+    x + k39
+}
+fn f40(x: int) -> int {
+    x + k40
+}
+fn f41(x: int) -> int {
+    x + k41
+}
+fn f42(x: int) -> int {
+    x + k42
+}
+fn f43(x: int) -> int {
+    x + k43
+}
+fn f44(x: int) -> int {
+    x + k44
+}
+fn f45(x: int) -> int {
+    x + k45
+}
+fn f46(x: int) -> int {
+    x + k46
+}
+fn f47(x: int) -> int {
+    x + k47
+}
+fn f48(x: int) -> int {
+    x + k48
+}
+fn f49(x: int) -> int {
+    x + k49
+}
+fn f50(x: int) -> int {
+    x + k50
+}
+fn f51(x: int) -> int {
+    x + k51
+}
+fn f52(x: int) -> int {
+    x + k52
+}
+fn f53(x: int) -> int {
+    x + k53
+}
+fn f54(x: int) -> int {
+    x + k54
+}
+fn f55(x: int) -> int {
+    x + k55
+}
+fn f56(x: int) -> int {
+    x + k56
+}
+fn f57(x: int) -> int {
+    x + k57
+}
+fn f58(x: int) -> int {
+    x + k58
+}
+fn f59(x: int) -> int {
+    x + k59
+}
+fn f60(x: int) -> int {
+    x + k60
+}
+fn f61(x: int) -> int {
+    x + k61
+}
+fn f62(x: int) -> int {
+    x + k62
+}
+fn f63(x: int) -> int {
+    x + k63
+}
+fn f64(x: int) -> int {
+    x + k64
+}
+fn f65(x: int) -> int {
+    x + k65
+}
+fn f66(x: int) -> int {
+    x + k66
+}
+fn f67(x: int) -> int {
+    x + k67
+}
+fn f68(x: int) -> int {
+    x + k68
+}
+fn f69(x: int) -> int {
+    x + k69
+}
+fn f70(x: int) -> int {
+    x + k70
+}
+fn f71(x: int) -> int {
+    x + k71
+}
+fn f72(x: int) -> int {
+    x + k72
+}
+fn f73(x: int) -> int {
+    x + k73
+}
+fn f74(x: int) -> int {
+    x + k74
+}
+fn f75(x: int) -> int {
+    x + k75
+}
+fn f76(x: int) -> int {
+    x + k76
+}
+fn f77(x: int) -> int {
+    x + k77
+}
+fn f78(x: int) -> int {
+    x + k78
+}
+fn f79(x: int) -> int {
+    x + k79
+}
+fn f80(x: int) -> int {
+    x + k80
+}
+var total = 0
+total += f1(1)
+total += f2(1)
+total += f3(1)
+total += f4(1)
+total += f5(1)
+total += f6(1)
+total += f7(1)
+total += f8(1)
+total += f9(1)
+total += f10(1)
+total += f11(1)
+total += f12(1)
+total += f13(1)
+total += f14(1)
+total += f15(1)
+total += f16(1)
+total += f17(1)
+total += f18(1)
+total += f19(1)
+total += f20(1)
+total += f21(1)
+total += f22(1)
+total += f23(1)
+total += f24(1)
+total += f25(1)
+total += f26(1)
+total += f27(1)
+total += f28(1)
+total += f29(1)
+total += f30(1)
+total += f31(1)
+total += f32(1)
+total += f33(1)
+total += f34(1)
+total += f35(1)
+total += f36(1)
+total += f37(1)
+total += f38(1)
+total += f39(1)
+total += f40(1)
+total += f41(1)
+total += f42(1)
+total += f43(1)
+total += f44(1)
+total += f45(1)
+total += f46(1)
+total += f47(1)
+total += f48(1)
+total += f49(1)
+total += f50(1)
+total += f51(1)
+total += f52(1)
+total += f53(1)
+total += f54(1)
+total += f55(1)
+total += f56(1)
+total += f57(1)
+total += f58(1)
+total += f59(1)
+total += f60(1)
+total += f61(1)
+total += f62(1)
+total += f63(1)
+total += f64(1)
+total += f65(1)
+total += f66(1)
+total += f67(1)
+total += f68(1)
+total += f69(1)
+total += f70(1)
+total += f71(1)
+total += f72(1)
+total += f73(1)
+total += f74(1)
+total += f75(1)
+total += f76(1)
+total += f77(1)
+total += f78(1)
+total += f79(1)
+total += f80(1)
+for i in 1..3 {
+    total += f1(i) + k130
+}
+print("total {total}")

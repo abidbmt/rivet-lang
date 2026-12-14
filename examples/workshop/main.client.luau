@@ -331,9 +331,13 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			return
 		end
 		local record = mine.record
+		local gone = raw["-nil"]
 		for _, field in fields do
 			local v = raw[field[1]]
-			if v ~= nil then
+			if v == nil and type(gone) == "table" and type(field[2]) == "table" and field[2].maybe
+				and table.find(gone, field[1]) then
+				record[field[1]] = nil
+			elseif v ~= nil then
 				local fits, value = rivet_decode(field[2], v)
 				if fits then
 					record[field[1]] = rivet_merge(field[2], record[field[1]], value)

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
 use crate::roblox::{self, Member, Sig, api};
-use crate::source::Span;
+use crate::source::{Part, Span};
 use crate::syntax::tree::{
     self, Arg, AssignOp, Cond, DeclKind, Else, ExprId, ExprKind, PatKind, PrefixOp, StmtId,
     StmtKind, Tree, TypeKind,
@@ -20,7 +20,11 @@ use crate::syntax::tree::{
 use crate::typed::*;
 use crate::types::{BOOL, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
 
-pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
+/// Checks a program: one file, or a project's files one after another in the
+/// order they run, as `parts` lays them out. Each file is a module, with names
+/// of its own; `use shop.{price}` brings in what another file marks `pub`.
+pub fn check(tree: &Tree, parts: &[Part]) -> Result<Program, Vec<Diagnostic>> {
+    let modules = parts.len().max(1);
     let mut c = Checker {
         tree,
         p: Program::default(),
@@ -33,7 +37,16 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
             once: true,
         }],
         owner: None,
+        parts,
+        cur: 0,
+        tops: vec![HashMap::new(); modules],
+        top_scopes: vec![HashMap::new(); modules],
+        declared: vec![HashMap::new(); modules],
+        game_names: HashMap::new(),
+        in_defaults: false,
+        turned_away: Vec::new(),
     };
+    c.declared_names();
     c.declare_top();
     let body = c.block_stmts(&tree.top, Want::Nothing, Span::default());
     c.p.body = body;
@@ -154,6 +167,55 @@ struct Checker<'a> {
     /// Inside an Instance's block, `Frame(...) { ... }`: the Instance, which
     /// each Instance made on a line of the block goes in.
     owner: Option<LocalId>,
+    /// The files of the program, in the order they run.
+    parts: &'a [Part],
+    /// The module, the file, being checked. `top` and `scopes[0]` are its
+    /// names; the other modules' wait in `tops` and `top_scopes`.
+    cur: usize,
+    tops: Vec<HashMap<String, Binding>>,
+    top_scopes: Vec<HashMap<String, LocalId>>,
+    /// Every name declared at each module's top level, where, and whether `pub`.
+    declared: Vec<HashMap<String, (Span, bool)>>,
+    /// Structs, enums and remotes are named once in the whole game, since
+    /// Roblox and the saved data see their names: each, with its module.
+    game_names: HashMap<String, usize>,
+    /// Checking a struct's field defaults, which come before any `let`.
+    in_defaults: bool,
+    /// Functions whose name was already taken, so their body is not checked.
+    turned_away: Vec<Span>,
+}
+
+/// The words before a declaration, without a first `pub`, and where that was.
+fn split_pub(mods: &[tree::Name]) -> (&[tree::Name], Option<Span>) {
+    match mods.first() {
+        Some(m) if m.text == "pub" => (&mods[1..], Some(m.span)),
+        _ => (mods, None),
+    }
+}
+
+/// The name a top-level declaration gives, if any.
+fn declared_name(decl: &DeclKind, tree: &Tree) -> Option<(String, Span)> {
+    match decl {
+        DeclKind::Fn(f) => Some((f.name.text.clone(), f.name.span)),
+        DeclKind::Struct { name, .. }
+        | DeclKind::Enum { name, .. }
+        | DeclKind::Var { name, .. }
+        | DeclKind::Trait { name, .. }
+        | DeclKind::TypeAlias { name, .. } => Some((name.text.clone(), name.span)),
+        DeclKind::Let { pat, .. } => match &tree.pat(*pat).kind {
+            PatKind::Name(n) => Some((n.clone(), tree.pat(*pat).span)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// When `use` brings a name in: types first, then functions, then values.
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Types,
+    Fns,
+    Values,
 }
 
 fn decl_name(d: &DeclKind) -> &'static str {
@@ -235,6 +297,23 @@ impl<'a> Checker<'a> {
                     }
                     if declared_at[g as usize] > i {
                         let name = &p.fns[g as usize].name;
+                        let (here, there) = (
+                            self.module_of(p.body.stmts[i].span()),
+                            self.module_of(p.fns[g as usize].span),
+                        );
+                        if here != there {
+                            errors.push(
+                                Diagnostic::new(
+                                    span,
+                                    format!(
+                                        "`{name}` is in {}, which runs after this file, and this line runs as the game starts",
+                                        self.file_name(there)
+                                    ),
+                                )
+                                .help("a file runs after the files it uses; call it from a function, or move the line to a file that runs later"),
+                            );
+                            break;
+                        }
                         let msg = if g == f {
                             format!(
                                 "`{name}` is declared further down, and the top level runs in order"
@@ -258,6 +337,244 @@ impl<'a> Checker<'a> {
             }
         }
         self.diags.extend(errors);
+    }
+
+    // ---- Modules ----
+
+    fn module_of(&self, span: Span) -> usize {
+        if self.parts.len() <= 1 {
+            return 0;
+        }
+        match self.parts.binary_search_by_key(&span.start, |p| p.start) {
+            Ok(i) => i,
+            Err(i) => i.saturating_sub(1),
+        }
+    }
+
+    fn file_name(&self, m: usize) -> String {
+        self.parts
+            .get(m)
+            .map_or("this file".to_string(), |p| p.name.clone())
+    }
+
+    /// Makes module `m`'s names the ones `top` and `scopes[0]` hold. Only at
+    /// the top level, where `scopes` holds just the module's own.
+    fn enter(&mut self, m: usize) {
+        if m == self.cur || self.parts.len() <= 1 {
+            return;
+        }
+        debug_assert_eq!(self.scopes.len(), 1);
+        let cur = self.cur;
+        std::mem::swap(&mut self.top, &mut self.tops[cur]);
+        std::mem::swap(&mut self.scopes[0], &mut self.top_scopes[cur]);
+        std::mem::swap(&mut self.top, &mut self.tops[m]);
+        std::mem::swap(&mut self.scopes[0], &mut self.top_scopes[m]);
+        self.cur = m;
+    }
+
+    fn top_of(&self, m: usize) -> &HashMap<String, Binding> {
+        if m == self.cur {
+            &self.top
+        } else {
+            &self.tops[m]
+        }
+    }
+
+    fn scope_of(&self, m: usize) -> &HashMap<String, LocalId> {
+        if m == self.cur {
+            &self.scopes[0]
+        } else {
+            &self.top_scopes[m]
+        }
+    }
+
+    /// Every top-level name of every module, before anything is checked, so
+    /// `use` can say what a file has.
+    fn declared_names(&mut self) {
+        for &id in &self.tree.top {
+            let StmtKind::Decl { mods, decl, .. } = &self.tree.stmt(id).kind else {
+                continue;
+            };
+            let m = self.module_of(self.tree.stmt(id).span);
+            let public = split_pub(mods).1.is_some();
+            if let Some((name, span)) = declared_name(decl, self.tree) {
+                self.declared[m].entry(name).or_insert((span, public));
+            }
+        }
+    }
+
+    /// A struct, enum or remote is named once in the whole game.
+    fn game_name(&mut self, name: &tree::Name, what: &str) -> bool {
+        if self.parts.len() <= 1 {
+            return true;
+        }
+        let m = self.cur;
+        match self.game_names.get(&name.text) {
+            Some(&other) if other != m => {
+                let msg = format!(
+                    "`{}` is already a {what} in {}, and a game names each struct, enum and remote once",
+                    name.text,
+                    self.file_name(other)
+                );
+                self.diags.push(
+                    Diagnostic::new(name.span, msg)
+                        .help("Roblox and saved data know them by name: give this one another"),
+                );
+                false
+            }
+            _ => {
+                self.game_names.insert(name.text.clone(), m);
+                true
+            }
+        }
+    }
+
+    /// `use shop.{price, Item}` at one stage: types, functions, or values.
+    /// Values come in where the line is, so a value from a file that runs
+    /// later is an error; types and functions are known everywhere.
+    fn import(&mut self, id: StmtId, stage: Stage) {
+        let StmtKind::Decl { decl, mods, .. } = &self.tree.stmt(id).kind else {
+            return;
+        };
+        let span = self.tree.stmt(id).span;
+        let (path, kind) = match decl {
+            DeclKind::Use { path, kind } => (path, kind),
+            DeclKind::UseLuau { .. } => {
+                if stage == Stage::Values {
+                    self.planned(span, "`use` of a Luau module");
+                }
+                return;
+            }
+            _ => return,
+        };
+        if stage == Stage::Values && !mods.is_empty() {
+            self.error(mods[0].span, "`use` takes no words before it");
+        }
+        let module: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+        let module = module.join(".");
+        let path_span = path[0].span.to(path[path.len() - 1].span);
+        let tree::UseKind::Names(names) = kind else {
+            if stage == Stage::Values {
+                let d = Diagnostic::new(
+                    span,
+                    format!("planned, not built yet: `use {module}` alone, with `{module}.name` after it"),
+                )
+                .help(format!("name what this file uses: `use {module}.{{name}}`"));
+                self.diags.push(d);
+            }
+            return;
+        };
+        let Some(from) = self.parts.iter().position(|p| p.module == module) else {
+            if stage == Stage::Values {
+                self.error(
+                    path_span,
+                    format!("no file `{}.rivet` here", module.replace('.', "/")),
+                );
+            }
+            return;
+        };
+        if from == self.cur {
+            if stage == Stage::Values {
+                self.error(path_span, "a file can't use itself");
+            }
+            return;
+        }
+        for n in names {
+            let found = match stage {
+                Stage::Types => match self.top_of(from).get(&n.text) {
+                    Some(b @ (Binding::Struct(_) | Binding::Enum(_))) => Some(*b),
+                    _ => None,
+                },
+                Stage::Fns => match self.top_of(from).get(&n.text) {
+                    Some(b @ Binding::Fn(_)) => Some(*b),
+                    _ => None,
+                },
+                Stage::Values => self.scope_of(from).get(&n.text).map(|&l| Binding::Local(l)),
+            };
+            let public = self.declared[from].get(&n.text).map(|d| d.1);
+            if stage == Stage::Values {
+                let file = self.file_name(from);
+                match public {
+                    None => {
+                        let near = Self::nearest(
+                            &n.text,
+                            self.declared[from]
+                                .iter()
+                                .filter(|(_, d)| d.1)
+                                .map(|(k, _)| k.as_str()),
+                        );
+                        let mut d = Diagnostic::new(n.span, format!("{file} has no `{}`", n.text));
+                        if let Some(near) = near {
+                            d = d.help(format!("did you mean `{near}`?"));
+                        }
+                        self.diags.push(d);
+                        continue;
+                    }
+                    Some(false) => {
+                        self.diags.push(
+                            Diagnostic::new(n.span, format!("`{}` is not `pub` in {file}", n.text))
+                                .help("mark it `pub` there for other files to use it"),
+                        );
+                        continue;
+                    }
+                    Some(true) => {}
+                }
+                let already = match (self.top.get(&n.text), self.top_of(from).get(&n.text)) {
+                    (Some(Binding::Fn(a)), Some(Binding::Fn(b))) => a == b,
+                    (Some(Binding::Struct(a)), Some(Binding::Struct(b))) => a == b,
+                    (Some(Binding::Enum(a)), Some(Binding::Enum(b))) => a == b,
+                    _ => false,
+                };
+                if already {
+                    continue;
+                }
+                match found {
+                    Some(Binding::Local(l)) => {
+                        if self.scopes[0].contains_key(&n.text)
+                            || self.declared[self.cur].contains_key(&n.text)
+                        {
+                            self.error(n.span, format!("`{}` is already a name in this file", n.text));
+                        } else {
+                            self.scopes[0].insert(n.text.clone(), l);
+                        }
+                    }
+                    _ if self.declared[self.cur].contains_key(&n.text) => {}
+                    _ => self.diags.push(
+                        Diagnostic::new(
+                            n.span,
+                            format!("`{}` is set when {file} runs, which is after this file", n.text),
+                        )
+                        .help("a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways"),
+                    ),
+                }
+                continue;
+            }
+            if let Some(b) = found {
+                if self.declared[self.cur].contains_key(&n.text) {
+                    self.error(
+                        n.span,
+                        format!("`{}` is already a name in this file", n.text),
+                    );
+                    continue;
+                }
+                self.top.insert(n.text.clone(), b);
+            }
+        }
+    }
+
+    /// Brings in each file's `use`d names of one stage.
+    fn imports(&mut self, stage: Stage) {
+        for &id in &self.tree.top {
+            if let StmtKind::Decl {
+                decl: DeclKind::Use { .. },
+                ..
+            } = &self.tree.stmt(id).kind
+            {
+                let m = self.module_of(self.tree.stmt(id).span);
+                self.enter(m);
+                self.import(id, stage);
+            }
+        }
     }
 
     // ---- Messages ----
@@ -379,7 +696,25 @@ impl<'a> Checker<'a> {
                 .chain(["workspace", "game", "Enum", "after", "spawn", "client"]),
         );
         let mut d = Diagnostic::new(span, format!("no name `{name}` here"));
-        if let Some(near) = near {
+        let elsewhere = (0..self.declared.len())
+            .find(|&m| m != self.cur && self.declared[m].contains_key(name));
+        let a_let = self.declared.iter().any(|d| d.contains_key(name));
+        if self.in_defaults && a_let {
+            d = d.help("a field's default is worked out before any `let`: write the value itself");
+        } else if let Some(m) = elsewhere {
+            let module = &self.parts[m].module;
+            d = d.help(if self.declared[m][name].1 {
+                format!(
+                    "`{name}` is in {}: `use {module}.{{{name}}}`",
+                    self.parts[m].name
+                )
+            } else {
+                format!(
+                    "`{name}` is in {}: mark it `pub` there, then `use {module}.{{{name}}}`",
+                    self.parts[m].name
+                )
+            });
+        } else if let Some(near) = near {
             d = d.help(format!("did you mean `{near}`?"));
         }
         self.diags.push(d);
@@ -491,6 +826,9 @@ impl<'a> Checker<'a> {
             if !attrs.is_empty() {
                 continue; // named as planned when the statement is reached
             }
+            let m = self.module_of(tree.stmt(id).span);
+            self.enter(m);
+            let mods = split_pub(mods).0;
             match decl {
                 DeclKind::Struct {
                     name,
@@ -510,6 +848,9 @@ impl<'a> Checker<'a> {
                         self.error(name.span, format!("`{}` is already declared", name.text));
                         continue;
                     }
+                    if !self.game_name(name, "struct") {
+                        continue;
+                    }
                     let sid = self.p.structs.len() as StructId;
                     self.p.structs.push(StructDef {
                         name: name.text.clone(),
@@ -520,7 +861,7 @@ impl<'a> Checker<'a> {
                     });
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
-                    structs.push((sid, members, name.span));
+                    structs.push((sid, members, name.span, m));
                 }
                 DeclKind::Enum {
                     name,
@@ -531,6 +872,9 @@ impl<'a> Checker<'a> {
                         self.error(name.span, format!("`{}` is already declared", name.text));
                         continue;
                     }
+                    if !self.game_name(name, "enum") {
+                        continue;
+                    }
                     let eid = self.p.enums.len() as EnumId;
                     self.p.enums.push(EnumDef {
                         name: name.text.clone(),
@@ -538,12 +882,14 @@ impl<'a> Checker<'a> {
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
-                    enums.push((eid, members));
+                    enums.push((eid, members, m));
                 }
                 _ => {}
             }
         }
-        for (eid, members) in enums {
+        self.imports(Stage::Types);
+        for (eid, members, m) in enums {
+            self.enter(m);
             let mut cases: Vec<CaseDef> = Vec::new();
             for m in members {
                 match m {
@@ -573,7 +919,8 @@ impl<'a> Checker<'a> {
         }
         let mut saved = Vec::new();
         let mut renamed = Vec::new();
-        for (sid, members, span) in structs {
+        for (sid, members, span, m) in structs {
+            self.enter(m);
             let mut fields = Vec::new();
             let mut was = Vec::new();
             for m in members {
@@ -591,7 +938,9 @@ impl<'a> Checker<'a> {
                         {
                             self.error(name.span, format!("`{}` is already a field", name.text));
                         }
+                        self.in_defaults = true;
                         let d = default.map(|d| self.expr_to(d, t));
+                        self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         let old = self.was(attrs);
                         if let Some((_, at)) = &old {
@@ -661,14 +1010,19 @@ impl<'a> Checker<'a> {
                 mods,
                 decl: decl @ DeclKind::Fn(f),
             } = &tree.stmt(id).kind
-                && attrs_built(attrs, mods, decl)
-                && let Some((side, remote)) = fn_mods(mods)
+                && attrs_built(attrs, split_pub(mods).0, decl)
+                && let Some((side, remote)) = fn_mods(split_pub(mods).0)
             {
+                self.enter(self.module_of(tree.stmt(id).span));
                 if self.top.contains_key(&f.name.text) {
                     self.error(
                         f.name.span,
                         format!("`{}` is already declared", f.name.text),
                     );
+                    continue;
+                }
+                if remote != Remote::No && !self.game_name(&f.name, "remote") {
+                    self.turned_away.push(f.name.span);
                     continue;
                 }
                 let limit = self.limit(attrs);
@@ -678,6 +1032,7 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        self.imports(Stage::Fns);
     }
 
     /// A saved struct's fields: each a value a data store keeps, with a
@@ -1125,6 +1480,9 @@ impl<'a> Checker<'a> {
                 }
                 continue;
             }
+            if self.at_top() && self.owner.is_none() && self.parts.len() > 1 {
+                self.enter(self.module_of(self.tree.stmt(id).span));
+            }
             self.stmt(id, &mut out);
         }
         out
@@ -1133,15 +1491,51 @@ impl<'a> Checker<'a> {
     fn stmt(&mut self, id: StmtId, out: &mut Block) {
         let stmt = self.tree.stmt(id);
         let span = stmt.span;
+        if let StmtKind::Decl { mods, decl, .. } = &stmt.kind {
+            if matches!(decl, DeclKind::Use { .. } | DeclKind::UseLuau { .. }) {
+                if !self.at_top() || self.owner.is_some() {
+                    self.error(span, "`use` goes at the top of a file");
+                } else {
+                    self.import(id, Stage::Values);
+                }
+                return;
+            }
+            if let (rest, Some(at)) = split_pub(mods) {
+                if !self.at_top() || self.owner.is_some() {
+                    self.error(
+                        at,
+                        "`pub` goes before a declaration at the top level of a file",
+                    );
+                    return;
+                }
+                if rest.first().is_some_and(|m| m.text == "pub") {
+                    self.error(rest[0].span, "`pub` is already there");
+                    return;
+                }
+                if !matches!(
+                    decl,
+                    DeclKind::Fn(_)
+                        | DeclKind::Struct { .. }
+                        | DeclKind::Enum { .. }
+                        | DeclKind::Let { .. }
+                        | DeclKind::Var { .. }
+                ) {
+                    self.planned(at, &format!("`pub` before {}", decl_name(decl)));
+                    return;
+                }
+            }
+        }
         match &stmt.kind {
             StmtKind::Decl { attrs, mods, decl }
-                if attrs_built(attrs, mods, decl) && mods_built(mods, decl) =>
+                if attrs_built(attrs, split_pub(mods).0, decl)
+                    && mods_built(split_pub(mods).0, decl) =>
             {
-                self.decl(decl, mods, span, out)
+                self.decl(decl, split_pub(mods).0, span, out)
             }
             // `@limit` on anything but a server remote.
             StmtKind::Decl { attrs, mods, decl }
-                if mods_built(mods, decl) && attrs.iter().all(|a| a.name.text == "limit") =>
+                if mods_built(split_pub(mods).0, decl)
+                    && attrs.iter().all(|a| a.name.text == "limit") =>
             {
                 let at = attrs[0].span;
                 self.diags.push(
@@ -1347,6 +1741,7 @@ impl<'a> Checker<'a> {
                 };
                 let fid = match self.top.get(&f.name.text) {
                     Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => *fid,
+                    _ if self.turned_away.contains(&f.name.span) => return,
                     _ => {
                         self.planned(f.name.span, "a function inside a block");
                         return;
@@ -1836,6 +2231,7 @@ impl<'a> Checker<'a> {
                 owner,
                 shows: Vec::new(),
                 body,
+                keyed: false,
             },
             UNIT,
             span,

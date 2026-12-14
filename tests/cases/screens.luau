@@ -26,6 +26,24 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 	return item
 end
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
 local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
 local function rivet_set(): RivetSet
@@ -122,6 +140,94 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 	run()
 	rivet_join(sets, show)
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, owner)
+end
+local function rivet_copy(v: any, depth: number): any
+	if type(v) ~= "table" then
+		return v
+	elseif depth > 32 then
+		return {}
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = rivet_copy(x, depth + 1)
+	end
+	return out
+end
+local rivet_row: (any, () -> ()) -> () = nil :: any
+local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local rows = {}
+	local function clear(r)
+		for _, stop in r.inner do
+			stop()
+		end
+		for _, child in r.made do
+			child:Destroy()
+		end
+	end
+	local function run()
+		local old, new, taken, known = rows, {}, {}, {}
+		for _, child in owner:GetChildren() do
+			known[child] = true
+		end
+		local function row(item: any, make: () -> ())
+			local at = #new + 1
+			local r = old[at]
+			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+				taken[at] = true
+				table.insert(new, r)
+				return
+			end
+			for i, r in old do
+				if not taken[i] and rivet_same(r.item, item) then
+					taken[i] = true
+					table.insert(new, r)
+					return
+				end
+			end
+			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+			local outer = rivet_scope
+			rivet_scope = r.inner
+			local ok, err = pcall(make)
+			rivet_scope = outer
+			if not ok then
+				error(err, 0)
+			end
+			for _, child in owner:GetChildren() do
+				if not known[child] then
+					known[child] = true
+					table.insert(r.made, child)
+				end
+			end
+			table.insert(new, r)
+		end
+		local outer = rivet_row
+		rivet_row = row
+		local ok, err = pcall(body)
+		rivet_row = outer
+		rows = new
+		for i, r in old do
+			if not taken[i] then
+				clear(r)
+			end
+		end
+		if not ok then
+			error(err, 0)
+		end
+	end
+	local function stop()
+		rivet_leave(sets, run)
+		for _, r in rows do
+			clear(r)
+		end
+		table.clear(rows)
+	end
+	run()
+	rivet_join(sets, run)
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -289,6 +395,9 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 end
 local rivet_sending = false
 local rivet_changed = {}
+-- Each marked record goes to its player: only the fields that differ from
+-- what that player was sent last, and the names of optional fields now nil
+-- under "-nil", a key no field can have. Nothing goes when nothing differs.
 local function rivet_send()
 	rivet_sending = false
 	for saved in rivet_changed do
@@ -296,17 +405,35 @@ local function rivet_send()
 		saved.changed_all = false
 		for player, record in saved.saves do
 			if all or saved.changed[record] then
-				local out = {}
+				local last = saved.sent[record]
+				local first = last == nil
+				if first then
+					last = {}
+					saved.sent[record] = last
+				end
+				local out, any = {}, first
 				for _, field in saved.fields do
-					local v = record[field[1]]
-					if v ~= nil then
+					local name = field[1]
+					local v = record[name]
+					if v == nil then
+						if last[name] ~= nil then
+							last[name] = nil
+							out["-nil"] = out["-nil"] or {}
+							table.insert(out["-nil"], name)
+							any = true
+						end
+					else
 						local fits, value = rivet_encode(field[2], v)
-						if fits then
-							out[field[1]] = value
+						if fits and (first or not rivet_same(last[name], value)) then
+							out[name] = value
+							last[name] = value
+							any = true
 						end
 					end
 				end
-				saved.remote:FireClient(player, out)
+				if any then
+					saved.remote:FireClient(player, out)
+				end
 			end
 		end
 		table.clear(saved.changed)
@@ -336,6 +463,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		fields = fields,
 		mirror = mirror,
 		changed = {},
+		sent = setmetatable({}, { __mode = "k" }),
 		changed_all = false,
 		saves = {},
 		sessions = {},
@@ -654,15 +782,17 @@ do
 			end
 			local function _8()
 				for _, name in names do
-					do
-						local _9 = Instance.new("StringValue")
-						_9.Name = name
-						_9.Value = `{name}!`
-						_9.Parent = sign
-					end
+					rivet_row(name, function()
+						do
+							local _9 = Instance.new("StringValue")
+							_9.Name = name
+							_9.Value = `{name}!`
+							_9.Parent = sign
+						end
+					end)
 				end
 			end
-			rivet_remake(sign, _8, rivet_shows[2])
+			rivet_rows(sign, _8, rivet_shows[2])
 		end
 	end
 	rivet_remake(sign, _5, rivet_shows[3])

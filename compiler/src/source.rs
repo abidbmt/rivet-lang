@@ -24,10 +24,27 @@ impl Span {
 }
 
 pub struct SourceFile {
-    /// The name errors use, such as `main.rivet`.
+    /// The name errors use, such as `main.rivet`; for a project of several
+    /// files, the project's main file.
     pub name: String,
+    /// The text of every file, one after another, in the order they run.
     pub text: String,
     line_starts: Vec<u32>,
+    /// The files in `text`, in order. A single file is one part.
+    pub parts: Vec<Part>,
+}
+
+/// One file of a project inside a `SourceFile`'s text.
+#[derive(Clone, Debug)]
+pub struct Part {
+    /// Its name in errors and line maps: `main.rivet`, `shared/look.rivet`.
+    pub name: String,
+    /// Its name after `use`: `main`, `shared.look`.
+    pub module: String,
+    /// Its first byte in the text.
+    pub start: u32,
+    /// How many lines of the text come before it.
+    pub lines_before: u32,
 }
 
 impl SourceFile {
@@ -39,30 +56,84 @@ impl SourceFile {
                 line_starts.push(i as u32 + 1);
             }
         }
+        let name: String = name.into();
+        let module = name.trim_end_matches(".rivet").replace('/', ".");
         SourceFile {
-            name: name.into(),
+            parts: vec![Part {
+                name: name.clone(),
+                module,
+                start: 0,
+                lines_before: 0,
+            }],
+            name,
             text,
             line_starts,
         }
     }
 
-    /// The 1-based line and column of a byte offset. Columns count characters.
-    pub fn line_col(&self, offset: u32) -> (u32, u32) {
-        let line = match self.line_starts.binary_search(&offset) {
-            Ok(i) => i,
-            Err(i) => i - 1,
-        };
-        let start = self.line_starts[line] as usize;
-        let end = (offset as usize).min(self.text.len());
-        let col = self.text[start..end].chars().count() as u32 + 1;
-        (line as u32 + 1, col)
+    /// The files of a project as one text, in the order given, which is the
+    /// order they run. Each file is `(name, text)`; the first names the whole.
+    pub fn join(files: Vec<(String, String)>) -> SourceFile {
+        let mut text = String::new();
+        let mut parts = Vec::new();
+        for (name, t) in &files {
+            let lines_before = text.bytes().filter(|&b| b == b'\n').count() as u32;
+            parts.push(Part {
+                name: name.clone(),
+                module: name.trim_end_matches(".rivet").replace('/', "."),
+                start: text.len() as u32,
+                lines_before,
+            });
+            text.push_str(t);
+            if !t.ends_with('\n') {
+                text.push('\n');
+            }
+        }
+        let name = files.last().map_or(String::new(), |f| f.0.clone());
+        let mut file = SourceFile::new(name, text);
+        file.parts = parts;
+        file
     }
 
+    /// The index of the part, the file, that holds a byte offset.
+    pub fn part_at(&self, offset: u32) -> usize {
+        match self.parts.binary_search_by_key(&offset, |p| p.start) {
+            Ok(i) => i,
+            Err(i) => i.saturating_sub(1),
+        }
+    }
+
+    /// The 1-based line and column of a byte offset, in its own file. Columns
+    /// count characters.
+    pub fn line_col(&self, offset: u32) -> (u32, u32) {
+        let line = self.text_line(offset);
+        let start = self.line_starts[line as usize - 1] as usize;
+        let end = (offset as usize).min(self.text.len());
+        let col = self.text[start..end].chars().count() as u32 + 1;
+        (line - self.parts[self.part_at(offset)].lines_before, col)
+    }
+
+    /// The 1-based line of a byte offset in its own file.
     pub fn line(&self, offset: u32) -> u32 {
         self.line_col(offset).0
     }
 
-    /// The text of a 1-based line, without its line break.
+    /// The 1-based line of a byte offset in the whole text, as line maps keep
+    /// it: `LineMap` turns it back into a file and a line.
+    pub fn text_line(&self, offset: u32) -> u32 {
+        let line = match self.line_starts.binary_search(&offset) {
+            Ok(i) => i,
+            Err(i) => i - 1,
+        };
+        line as u32 + 1
+    }
+
+    /// The text of the line that holds a byte offset, without its line break.
+    pub fn line_text_at(&self, offset: u32) -> &str {
+        self.line_text(self.text_line(offset))
+    }
+
+    /// The text of a 1-based line of the whole text, without its line break.
     pub fn line_text(&self, line: u32) -> &str {
         let i = (line - 1) as usize;
         let start = self.line_starts[i] as usize;

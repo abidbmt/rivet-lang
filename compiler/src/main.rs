@@ -79,7 +79,12 @@ fn main() -> ExitCode {
     }
 }
 
+/// A file, or for `main.rivet`, its project: it and the files it uses.
 fn read(path: &Path) -> Result<SourceFile, String> {
+    if path.file_name().is_some_and(|n| n == "main.rivet") {
+        let dir = path.parent().filter(|d| !d.as_os_str().is_empty());
+        return rivet::project::load(dir.unwrap_or(Path::new(".")));
+    }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let name = path
         .file_name()
