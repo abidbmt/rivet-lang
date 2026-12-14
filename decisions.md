@@ -2136,6 +2136,45 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the game pages cut a struct's Luau through the line map, and the playground lights it when the struct's line is picked; a stop there names the struct too. Only the map strings of the games' Luau changed.
   undo:    easy: luau.rs `saved` and `mine`, two lines each
 
+2026-12-14  `string.match` and `string.find` are typed by their pattern
+  before:  let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`, though Luau gives nil when nothing matches
+           let parts = string.match(text, "^(%d+)%.(%d*)$")       -- a `string`: the second capture lost
+  after:   let wish = string.match(text, "^%s*(.-)%s*$")          -- a `string`: every piece may be left out, so it always matches
+           let (whole, fraction) = string.match(text, "^(%d+)%.(%d*)$") ?? return fail("invalid")
+           let (first, last) = string.find(text, "%d+") ?? (0, 0)
+  why:     decimal's parse reads four captures; Roblox's API dump types `match` as one `string`, which is wrong both ways. A written pattern says how many captures it has, each a `string` (`()` an `int`), so the result is a tuple of them, or the whole match where there are none, optional. A pattern every piece of which may be left out (`*`, `-`, `?`, with a `.*` or `.-` where it is held at both ends) always matches when no start is given, so it is not optional, and game 9's `string.match(text, "^%s*(.-)%s*$")` reads as before. A pattern that isn't written gives `string?`.
+  undo:    easy: check.rs `pattern_result`; tools/roblox-api.py OVERRIDES
+
+2026-12-14  `buffer` is a type, and `bit32` calls and `buffer`'s integer reads give an int
+  before:  -- no way to name a buffer; bit32.band(a, b, c) refused: "takes 1 value"; buffer.readu8 gives a number
+  after:   fn compress(words: buffer, state: buffer) { ... }
+           let w = bit32.bxor(bit32.rrotate(x, 7), bit32.rrotate(x, 18), bit32.rshift(x, 3))   -- an int
+           buffer.fill(b, 0, 0)                                       -- the count may be left out, as Luau's docs say
+  why:     SHA-256 keeps its state in buffers and is all `bit32`. Luau's `bit32` takes any count of values (the dump wrote one), and every call but `btest` gives a whole number from 0 to 2^32, as do `buffer.len`, `readbits` and `readi8` to `readu32`. A parameter the dump types `T?` may be left out. Regenerating api.txt from the same dump with no change to the tool gives the same file.
+  undo:    easy: types.rs `Ty::Buffer`; tools/roblox-api.py WHOLE_RESULTS and OVERRIDES
+
+2026-12-14  `if let (a, b) = ...` and `while let` are built
+  before:  loop {                                                     -- `while let` planned, and `if let` took one name
+               let (e, p, v) = moving.next() ?? break
+               set(world, e, position, p + v * DT)
+           }
+  after:   while let (e, p, v) = moving.next() {
+               set(world, e, position, p + v * DT)
+           }
+           if let (step_up, pos, vel) = self.do_step_up(state.pos, state.vel, dt) { ... }
+           -- Luau: local e: number?, p: vector?, v: vector? = Query2_next(moving)
+           --       if e ~= nil then ... else break end
+  why:     jecs's query is walked once per step, and Chickynoid's step-up gives three values or nil. An optional tuple is Luau's several values or one nil, so the parts are taken straight into locals and the first tested, with no table, when the tuple is read only by them and its first part is never nil. `while let` is a `while true` whose `if let` breaks on nil. With it the jecs port's step is level with jecs interpreted.
+  undo:    easy: check.rs `if_` (PatKind::Tuple) and the While arm; luau.rs `parts_if`
+
+2026-12-14  The carried ports run beside their originals in `cargo test`
+  before:  carried/ports/: decimal, jecs, rbx-cryptography, Chickynoid in the old Rivet, which this compiler doesn't read
+  after:   ports/decimal, ports/sha256, ports/chickynoid, ports/jecs: the original unchanged, `expected.out`, the port in this Rivet
+           cargo test                        -- compiler/tests/ports.rs: each original's drive.luau and each port, at every level
+           python3 ports/run.py chickynoid   -- both on real Roblox
+  why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
+  undo:    easy: delete ports/ and compiler/tests/ports.rs
+
 2026-12-14  A stop on Roblox is its first line as the error, and the rest a structured warning just before it
   before:  -- Luau, every stop in a thread:
            error(`{message}\n  in the {started}, sent by Ana (1): share(0)\n  the last calls the server heard, ...`, 0)
