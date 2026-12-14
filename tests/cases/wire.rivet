@@ -32,10 +32,40 @@ client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number
     print("show {rows.len()}")
 }
 
+struct Cell {
+    a: int
+    b: int
+    c: int
+    d: int
+    e: int
+    f: int
+    at: Vector3
+    kind: Kind
+}
+
+fn cell(k: int) -> Cell {
+    Cell(a: k % 256, b: k % 256 - 128, c: k % 65536, d: k % 65536 - 32768, e: k % 4294967296, f: k % 4294967296 - 2147483648, at: Vector3(k, 1, 2), kind: .Big)
+}
+
+server remote fn cells(player: Player, list: [Cell]) {
+    print("cells {list.len()}")
+}
+
+client remote fn shown_cells(round: int, list: [Cell]) {
+    for c in list {
+        print("cell {round} {c.a} {c.b} {c.c} {c.d} {c.e} {c.f} {c.at.X} {c.at.Z} {c.kind == .Big}")
+    }
+}
+
+on Players.PlayerAdded |player| {
+    shown_cells(player, 1, [cell(7), cell(-9)])
+}
+
 client {
     let part = workspace.FindFirstChild("Spot") as? Part ?? return
     let spot = part as? Spot ?? return
     every(1, 0.5, "a", true, .Big, Vector3(1, 2, 3), Vector2(1, 2), Color3(1, 0, 0), CFrame(1, 2, 3), Enum.Material.Neon, part, spot, UDim2(0, 1, 0, 2), nil, .Small)
     long("hello")
     aim(.Small, Vector3(1, 2, 3), true)
+    cells([cell(300)])
 }

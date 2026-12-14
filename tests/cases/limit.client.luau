@@ -10,7 +10,7 @@ local remote_rename = rivet_remotes:WaitForChild("rename")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -24,48 +24,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -77,7 +86,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -96,16 +105,13 @@ do
 		end
 		return nil, at
 	end
-	local cases_Ability = {Sword = 0, Heal = 1}
 	local names_Ability = {"Sword", "Heal"}
 	function rivet_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, cases_Ability[a1])
-		at += 1
-		buffer.writef32(out, at + 0, a2.X)
-		buffer.writef32(out, at + 4, a2.Y)
-		buffer.writef32(out, at + 8, a2.Z)
-		at += 12
+		buffer.writeu8(out, at, if a1 == "Sword" then 0 else 1)
+		buffer.writef32(out, at + 1, a2.X)
+		buffer.writef32(out, at + 5, a2.Y)
+		buffer.writef32(out, at + 9, a2.Z)
 		return out
 	end
 end

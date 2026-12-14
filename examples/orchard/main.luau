@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1162 16 1163 17 1164 16 1165 20 1166 21 1168 22 1169 21 1170 23 1171 21 1172 24 1173 21 1174 26 1175 21 1176 30 1177 31 1178 32 1179 31 1180 33 1181 31 1182 34 1183 31 1184 30 1185 39 1186 40 1187 41 1188 40 1189 42 1190 40 1191 43 1192 40 1193 39 1194 48 1195 49 1196 50 1197 49 1198 51 1199 49 1200 52 1201 49 1202 48 1203 56 1204 57 1205 56 1206 60 1207 61 1208 62 1209 63 1211 65 1212 63 1213 69 1214 70 1215 71 1216 72 1218 74 1219 72 1220 78 1221 79 1222 80 1223 81 1224 82 1226 84 1227 82 1228 88 1229 89 1230 88 1231 92 1232 93 1233 92 1234 97 1235 98 1236 97 1237 166 1238 167 1241 168 1250 169 1260 167 1262 174 1263 175 1264 176 1265 177 1266 178 1267 179 1268 180 1269 181 1270 182 1271 183 1272 184 1273 186 1274 187 1275 188 1276 187 1277 189 1278 187 1279 190 1280 187 1281 186 1282 205 1283 206 1284 207 1286 210 1287 211 1289 215 1290 216 1291 217 1292 218 1293 219 1294 220 1297 224 1298 225 1299 226 1302 227 1312 228 1323 226 1324 231 1325 232 1326 233 1327 234 1328 235 1329 236 1330 237 1333 240 1341 241 1351 242 1353 245 1354 246 1364 247 1371 248 1373 255 1374 256 1384 257 1385 256 1386 261 1387 263 1391 264 1392 265 1394 267 1395 268 1396 269 1398 271 1399 272 1400 273 1401 274 1403 276 1405 277 1407 278 1408 279 1410 262 1420 283 1421 285 1425 286 1426 287 1427 288 1429 290 1430 291 1431 292 1433 294 1435 295 1436 296 1439 297 1442 298 1444 299 1446 284 1456 304 1457 305 1458 306 1459 307 1462 310 1463 307 1464 313 1465 314 1466 315 1468 317 1469 315 1470 374 1471 383 1472 385 1476 386 1477 387 1479 389 1480 390 1481 391 1483 393 1484 394 1485 395 1487 397 1501 398 1502 399 1503 400 1505 384 1516 403 1517 404 1518 405 1519 406 1522 409 1523 406 1524 412 1525 413 1539 414 1541 418 1542 420 1546 421 1550 422 1551 423 1556 424 1559 425 1560 426 1562 428 1564 429 1565 430 1567 432 1569 433 1570 434 1572 436 1576 437 1580 438 1583 439 1586 440 1588 441 1590 442 1591 443 1593 419 1600 446 1601 448 1605 449 1606 450 1608 447 1615 454 1616 455 1617 456 1618 457 1621 460 1636 708 1637 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1170 16 1171 17 1172 16 1173 20 1174 21 1176 22 1177 21 1178 23 1179 21 1180 24 1181 21 1182 26 1183 21 1184 30 1185 31 1186 32 1187 31 1188 33 1189 31 1190 34 1191 31 1192 30 1193 39 1194 40 1195 41 1196 40 1197 42 1198 40 1199 43 1200 40 1201 39 1202 48 1203 49 1204 50 1205 49 1206 51 1207 49 1208 52 1209 49 1210 48 1211 56 1212 57 1213 56 1214 60 1215 61 1216 62 1217 63 1219 65 1220 63 1221 69 1222 70 1223 71 1224 72 1226 74 1227 72 1228 78 1229 79 1230 80 1231 81 1232 82 1234 84 1235 82 1236 88 1237 89 1238 88 1239 92 1240 93 1241 92 1242 97 1243 98 1244 97 1245 166 1246 167 1249 168 1258 169 1268 167 1270 174 1271 175 1272 176 1273 177 1274 178 1275 179 1276 180 1277 181 1278 182 1279 183 1280 184 1281 186 1282 187 1283 188 1284 187 1285 189 1286 187 1287 190 1288 187 1289 186 1290 205 1291 206 1292 207 1294 210 1295 211 1297 215 1298 216 1299 217 1300 218 1301 219 1302 220 1305 224 1306 225 1307 226 1310 227 1320 228 1331 226 1332 231 1333 232 1334 233 1335 234 1336 235 1337 236 1338 237 1341 240 1349 241 1359 242 1361 245 1362 246 1372 247 1379 248 1381 255 1382 256 1392 257 1393 256 1394 261 1395 263 1399 264 1400 265 1402 267 1403 268 1404 269 1406 271 1407 272 1408 273 1409 274 1411 276 1413 277 1415 278 1416 279 1418 262 1428 283 1429 285 1433 286 1434 287 1435 288 1437 290 1438 291 1439 292 1441 294 1443 295 1444 296 1447 297 1450 298 1452 299 1454 284 1464 304 1465 305 1466 306 1467 307 1470 310 1471 307 1472 313 1473 314 1474 315 1476 317 1477 315 1478 374 1479 383 1480 385 1484 386 1485 387 1487 389 1488 390 1489 391 1491 393 1492 394 1493 395 1495 397 1509 398 1510 399 1511 400 1513 384 1524 403 1525 404 1526 405 1527 406 1530 409 1531 406 1532 412 1533 413 1547 414 1549 418 1550 420 1554 421 1558 422 1559 423 1564 424 1567 425 1568 426 1570 428 1572 429 1573 430 1575 432 1577 433 1578 434 1580 436 1584 437 1588 438 1591 439 1594 440 1596 441 1598 442 1599 443 1601 419 1608 446 1609 448 1613 449 1614 450 1616 447 1623 454 1624 455 1625 456 1626 457 1629 460 1644 708 1645 0", {"rules.rivet", 0, "grower.rivet", 140, "look.rivet", 171, "orchard.rivet", 192, "picking.rivet", 249, "trading.rivet", 359, "screen.rivet", 524, "main.rivet", 705}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -470,7 +470,7 @@ local remote_decline_limit = rivet_limit(2)
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -484,48 +484,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -537,7 +546,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -556,7 +565,6 @@ do
 		end
 		return nil, at
 	end
-	local cases_Fruit = {Apple = 0, Pear = 1, Plum = 2}
 	local names_Fruit = {"Apple", "Pear", "Plum"}
 	function rivet_unpack.offer(b, x)
 		if type(b) ~= "buffer" then
@@ -576,10 +584,10 @@ do
 			return false
 		end
 		local a2 = names_Fruit[buffer.readu8(b, at) + 1]
-		at += 1
 		if a2 == nil then
 			return false
 		end
+		at += 1
 		local a3
 		a3, at = readint(b, at, len)
 		if a3 == nil then

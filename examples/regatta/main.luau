@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1149 22 1150 23 1153 24 1162 25 1172 23 1174 28 1175 29 1176 30 1177 31 1178 32 1179 33 1180 34 1181 35 1182 36 1183 37 1184 40 1185 41 1186 40 1187 79 1188 80 1189 81 1190 80 1191 82 1192 80 1193 83 1194 80 1195 79 1196 87 1197 88 1198 89 1199 88 1200 90 1201 88 1202 91 1203 88 1204 87 1205 95 1206 96 1207 97 1208 96 1209 98 1210 96 1211 99 1212 96 1213 95 1214 104 1215 105 1216 106 1217 105 1218 107 1219 105 1220 108 1221 105 1222 104 1223 112 1224 113 1227 114 1228 113 1230 115 1231 113 1232 116 1233 113 1234 117 1235 113 1236 112 1237 121 1238 122 1241 123 1242 122 1244 124 1245 122 1246 125 1247 122 1248 126 1249 122 1250 121 1251 130 1252 131 1253 132 1254 133 1256 135 1257 133 1258 139 1259 140 1262 141 1264 143 1265 144 1267 145 1269 146 1273 150 1275 151 1276 152 1279 155 1280 156 1281 157 1283 159 1284 157 1285 164 1286 165 1287 166 1289 167 1292 168 1295 169 1299 173 1300 169 1301 177 1302 178 1303 179 1304 178 1305 180 1306 178 1307 181 1308 178 1309 182 1310 178 1311 177 1312 186 1313 187 1314 188 1315 187 1316 189 1317 187 1318 190 1319 187 1320 191 1321 187 1322 186 1323 196 1324 197 1325 198 1326 199 1328 201 1329 199 1330 204 1331 205 1332 204 1333 250 1334 251 1335 250 1336 255 1337 256 1338 255 1339 259 1340 260 1341 261 1344 262 1355 263 1365 264 1375 265 1386 261 1387 267 1388 268 1389 269 1390 270 1392 272 1404 275 1405 276 1416 279 1417 280 1418 281 1419 280 1420 282 1421 280 1422 283 1423 280 1424 279 1425 288 1426 289 1427 290 1429 291 1438 292 1443 293 1455 292 1457 291 1458 296 1459 298 1461 299 1462 300 1463 301 1464 302 1466 303 1467 304 1469 306 1470 307 1471 306 1472 310 1473 311 1474 312 1483 311 1484 314 1487 316 1488 317 1489 318 1490 319 1493 322 1494 323 1495 324 1496 325 1500 329 1501 330 1503 333 1504 334 1505 335 1514 367 1515 368 1516 369 1517 370 1518 374 1519 376 1523 377 1524 378 1525 379 1527 381 1528 382 1529 383 1530 384 1533 387 1534 388 1535 389 1537 391 1541 393 1544 394 1545 395 1546 396 1547 397 1548 398 1551 400 1554 375 1565 404 1566 405 1567 406 1571 407 1574 408 1576 409 1577 410 1581 412 1583 415 1584 416 1585 417 1586 416 1587 418 1588 416 1589 419 1590 416 1591 420 1592 416 1593 415 1594 425 1595 426 1596 427 1598 429 1599 430 1600 431 1602 433 1604 434 1605 435 1606 436 1607 437 1608 438 1612 443 1613 444 1614 445 1615 446 1618 449 1619 446 1620 453 1621 454 1622 455 1623 456 1624 457 1625 458 1626 459 1627 460 1629 462 1630 463 1632 465 1633 466 1634 467 1635 468 1636 469 1637 470 1639 472 1640 473 1641 474 1643 476 1644 477 1645 478 1646 479 1649 482 1650 483 1651 484 1652 485 1654 487 1658 494 1659 495 1660 494 1661 718 1662 719 1663 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1155 22 1156 23 1159 24 1168 25 1178 23 1180 28 1181 29 1182 30 1183 31 1184 32 1185 33 1186 34 1187 35 1188 36 1189 37 1190 40 1191 41 1192 40 1193 79 1194 80 1195 81 1196 80 1197 82 1198 80 1199 83 1200 80 1201 79 1202 87 1203 88 1204 89 1205 88 1206 90 1207 88 1208 91 1209 88 1210 87 1211 95 1212 96 1213 97 1214 96 1215 98 1216 96 1217 99 1218 96 1219 95 1220 104 1221 105 1222 106 1223 105 1224 107 1225 105 1226 108 1227 105 1228 104 1229 112 1230 113 1233 114 1234 113 1236 115 1237 113 1238 116 1239 113 1240 117 1241 113 1242 112 1243 121 1244 122 1247 123 1248 122 1250 124 1251 122 1252 125 1253 122 1254 126 1255 122 1256 121 1257 130 1258 131 1259 132 1260 133 1262 135 1263 133 1264 139 1265 140 1268 141 1270 143 1271 144 1273 145 1275 146 1279 150 1281 151 1282 152 1285 155 1286 156 1287 157 1289 159 1290 157 1291 164 1292 165 1293 166 1295 167 1298 168 1301 169 1305 173 1306 169 1307 177 1308 178 1309 179 1310 178 1311 180 1312 178 1313 181 1314 178 1315 182 1316 178 1317 177 1318 186 1319 187 1320 188 1321 187 1322 189 1323 187 1324 190 1325 187 1326 191 1327 187 1328 186 1329 196 1330 197 1331 198 1332 199 1334 201 1335 199 1336 204 1337 205 1338 204 1339 250 1340 251 1341 250 1342 255 1343 256 1344 255 1345 259 1346 260 1347 261 1350 262 1361 263 1371 264 1381 265 1392 261 1393 267 1394 268 1395 269 1396 270 1398 272 1410 275 1411 276 1422 279 1423 280 1424 281 1425 280 1426 282 1427 280 1428 283 1429 280 1430 279 1431 288 1432 289 1433 290 1435 291 1444 292 1449 293 1461 292 1463 291 1464 296 1465 298 1467 299 1468 300 1469 301 1470 302 1472 303 1473 304 1475 306 1476 307 1477 306 1478 310 1479 311 1480 312 1489 311 1490 314 1493 316 1494 317 1495 318 1496 319 1499 322 1500 323 1501 324 1502 325 1506 329 1507 330 1509 333 1510 334 1511 335 1520 367 1521 368 1522 369 1523 370 1524 374 1525 376 1529 377 1530 378 1531 379 1533 381 1534 382 1535 383 1536 384 1539 387 1540 388 1541 389 1543 391 1547 393 1550 394 1551 395 1552 396 1553 397 1554 398 1557 400 1560 375 1571 404 1572 405 1573 406 1577 407 1580 408 1582 409 1583 410 1587 412 1589 415 1590 416 1591 417 1592 416 1593 418 1594 416 1595 419 1596 416 1597 420 1598 416 1599 415 1600 425 1601 426 1602 427 1604 429 1605 430 1606 431 1608 433 1610 434 1611 435 1612 436 1613 437 1614 438 1618 443 1619 444 1620 445 1621 446 1624 449 1625 446 1626 453 1627 454 1628 455 1629 456 1630 457 1631 458 1632 459 1633 460 1635 462 1636 463 1638 465 1639 466 1640 467 1641 468 1642 469 1643 470 1645 472 1646 473 1647 474 1649 476 1650 477 1651 478 1652 479 1655 482 1656 483 1657 484 1658 485 1660 487 1664 494 1665 495 1666 494 1667 718 1668 719 1669 0", {"captain.rivet", 0, "look.rivet", 27, "rules.rivet", 48, "water.rivet", 242, "race.rivet", 338, "screen.rivet", 538, "main.rivet", 714}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -365,7 +365,7 @@ local remote_launch_limit = rivet_limit(1)
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -379,48 +379,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -432,7 +441,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -451,16 +460,13 @@ do
 		end
 		return nil, at
 	end
-	local cases_Stage = {Entries = 0, Racing = 1, Finished = 2}
 	local names_Stage = {"Entries", "Racing", "Finished"}
-	local cases_Hull = {Raft = 0, Sloop = 1, Clipper = 2}
 	local names_Hull = {"Raft", "Sloop", "Clipper"}
-	local cases_Fitting = {Sail = 0, Oars = 1, Flag = 2, Lantern = 3}
 	local names_Fitting = {"Sail", "Oars", "Flag", "Lantern"}
 	function rivet_pack.show_stage(a1)
 		local at = 0
 		local c1 = a1[1]
-		buffer.writeu8(out, at, cases_Stage[c1])
+		buffer.writeu8(out, at, if c1 == "Entries" then 0 elseif c1 == "Racing" then 1 else 2)
 		at += 1
 		if c1 == "Entries" then
 			if at + 48 > room then
@@ -496,7 +502,7 @@ do
 		end
 		return taken(at)
 	end
-	function rivet_unpack.launch(b, x)
+	@native function rivet_unpack.launch(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -528,10 +534,10 @@ do
 				return false
 			end
 			local v5 = names_Hull[buffer.readu8(b, at) + 1]
-			at += 1
 			if v5 == nil then
 				return false
 			end
+			at += 1
 			local n7
 			n7, at = readuint(b, at, len)
 			if n7 == nil or n7 > 200 or n7 > len - at then
@@ -543,10 +549,10 @@ do
 					return false
 				end
 				local c10 = names_Fitting[buffer.readu8(b, at) + 1]
-				at += 1
 				if c10 == nil then
 					return false
 				end
+				at += 1
 				local v9
 				if c10 == "Sail" then
 					local v11
@@ -567,11 +573,11 @@ do
 						return false
 					end
 					local v13 = Color3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
-					at += 12
 					if (v13.R + v13.G + v13.B) * 0 ~= 0 then
 						return false
 					end
 					v9 = {"Flag", v13}
+					at += 12
 				else
 					v9 = {"Lantern"}
 				end

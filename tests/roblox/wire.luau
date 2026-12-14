@@ -18,6 +18,34 @@ local function program(game, Instance, expose)
 {{PROGRAM}}
 end
 
+-- Each player's client, with the handlers it connects, by remote.
+local clients = {}
+local function client_part(name)
+	local heard = {}
+	clients[name] = heard
+	local remote = function(remote_name)
+		return {
+			OnClientEvent = { Connect = function(_, f) heard[remote_name] = f end },
+			FireServer = function() end,
+		}
+	end
+	local folder = { WaitForChild = function(_, n) return remote(n) end }
+	local me = { Name = name }
+	local game = {
+		GetService = function(_, service)
+			if service == "Players" then
+				return { LocalPlayer = me }
+			elseif service == "ReplicatedStorage" then
+				return { WaitForChild = function() return folder end }
+			end
+			return real:GetService(service)
+		end,
+	}
+	local Instance = { new = function(class) return wrap(RealInstance.new(class)) end }
+	local function expose_client() end
+{{CLIENT}}
+end
+
 local A = server()
 program(A.game, A.Instance, function() end)
 
@@ -146,6 +174,78 @@ end
 local ok, packed = shown(many, {}, {}, row("a", 0), nil, {}, {})
 check("a thousand rows come back", ok)
 print(`a thousand rows pack into {buffer.len(packed)} bytes`)
+
+-- Int fields whose values the program bounds go in as few bytes as hold
+-- them: a 0..255, b -128..127, c 0..65535, d -32768..32767, e 0..2^32-1 and
+-- f -2^31..2^31-1, so a cell is 27 bytes with its vector and case.
+local function cell(a, b, c, d, e, f)
+	return { a = a, b = b, c = c, d = d, e = e, f = f, at = Vector3.new(a, 1, -2.5), kind = "Big" }
+end
+local edges = {
+	cell(0, -128, 0, -32768, 0, -2 ^ 31),
+	cell(255, 127, 65535, 32767, 2 ^ 32 - 1, 2 ^ 31 - 1),
+	cell(7, -121, 7, -32761, 7, -2147483641),
+}
+local cells = wire_pack.cells(edges)
+check("ints the program bounds take 1, 2 or 4 bytes", buffer.len(cells) == 1 + 27 * #edges)
+check("and come back at both ends of each width", (function()
+	local ok, list = wire_checked.cells(cells)
+	return ok == true and same(list, edges)
+end)())
+check("a client reads them back the same", (function()
+	local round, list = wire_unpack.shown_cells(wire_pack.shown_cells(-4, edges))
+	return round == -4 and same(list, edges)
+end)())
+check("a list of no cells comes back", (function()
+	local b = wire_pack.cells({})
+	local ok, list = wire_checked.cells(b)
+	return buffer.len(b) == 1 and ok == true and #list == 0
+end)())
+check("cells cut short, with a byte past their end or more than 200 are dropped", (function()
+	for n = 0, buffer.len(cells) - 1 do
+		local b = buffer.create(n)
+		buffer.copy(b, 0, cells, 0, n)
+		if wire_checked.cells(b) ~= false then
+			print(`  cut at {n}`)
+			return false
+		end
+	end
+	local long = buffer.create(buffer.len(cells) + 1)
+	buffer.copy(long, 0, cells)
+	local more = buffer.create(buffer.len(cells))
+	buffer.copy(more, 0, cells)
+	buffer.writeu8(more, 0, 4)
+	local many = {}
+	for i = 1, 201 do
+		many[i] = edges[1]
+	end
+	return wire_checked.cells(long) == false and wire_checked.cells(more) == false
+		and wire_checked.cells(wire_pack.cells(many)) == false
+end)())
+check("so is a cell with a bad case or a NaN", (function()
+	for _, cheat in { { 27, 2, "writeu8" }, { 15, 0 / 0, "writef32" } } do
+		local b = buffer.create(buffer.len(cells))
+		buffer.copy(b, 0, cells)
+		buffer[cheat[3]](b, cheat[1], cheat[2])
+		if wire_checked.cells(b) ~= false then
+			return false
+		end
+	end
+	return true
+end)())
+check("random bytes as cells never make an error", (function()
+	local rng = Random.new(29)
+	for _ = 1, 20000 do
+		local b = buffer.create(rng:NextInteger(0, 90))
+		for i = 0, buffer.len(b) - 1 do
+			buffer.writeu8(b, i, rng:NextInteger(0, 255))
+		end
+		if not pcall(wire_checked.cells, b) then
+			return false
+		end
+	end
+	return true
+end)())
 
 -- What a cheat may send: dropped, never an error.
 local good = wire_pack.every(table.unpack(values(), 1, 15))
@@ -284,7 +384,39 @@ end)())
 
 -- Through the program: a good call runs the remote, a cheat's doesn't.
 local ava = A.player(9951, "Ava")
+client_part("Ava")
+A.on_fire = function(r, p, b, x)
+	if p == ava or p == false then
+		clients.Ava[r.Name](b, x)
+	end
+end
 A.join(ava)
+task.wait(0.1)
+local function cell_lines(round)
+	local lines = {}
+	for _, line in printed do
+		if string.find(line, `cell {round} `, 1, true) == 1 then
+			table.insert(lines, line)
+		end
+	end
+	return lines
+end
+check("the client's remote reads its cells straight from the buffer", same(cell_lines(1), {
+	"cell 1 7 -121 7 -32761 7 -2147483641 7 2 true",
+	"cell 1 247 119 65527 32759 4294967287 2147483639 -9 2 true",
+}))
+check("all of a long list, and none of an empty one", (function()
+	local hear = clients.Ava.shown_cells
+	hear(wire_pack.shown_cells(2, {}))
+	local many = {}
+	for i = 1, 200 do
+		many[i] = cell(i % 256, -128, i * 300, 0, i * 20000000, -i)
+	end
+	hear(wire_pack.shown_cells(3, many))
+	task.wait(0.1)
+	local lines = cell_lines(3)
+	return #cell_lines(2) == 0 and #lines == 200 and lines[200] == "cell 3 200 -128 60000 0 4000000000 -200 200 -2.5 true"
+end)())
 local function ran(...)
 	local before = #printed
 	A.fire_raw("every", ava, ...)

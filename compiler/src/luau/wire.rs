@@ -8,7 +8,9 @@
 //!
 //! The format, in order of the values and of each struct's fields:
 //! - int: zigzag, then 7 bits a byte, low first, the high bit on all but the
-//!   last. Past 2^52 either way, eight bytes `0x80`, then the f64.
+//!   last. Past 2^52 either way, eight bytes `0x80`, then the f64. A struct's
+//!   int field whose every value fits 1, 2 or 4 bytes (`crate::ranges`):
+//!   those bytes, signed when it can be below 0.
 //! - number: f64. bool: one byte, 0 or 1. An enum without values: its case's
 //!   index from 0, one byte (two past 256 cases).
 //! - string: its length in bytes as a count, then its bytes.
@@ -22,14 +24,107 @@
 //! - Instances, Roblox enums and other Roblox values: nothing in the buffer.
 //!   They go in a table beside it, in order, as Roblox sends them.
 
+use std::collections::HashMap;
+
 use super::{Writer, field_access, is_luau_name};
-use crate::typed::{EnumId, FnId, Remote, StructId};
+use crate::typed::{
+    EnumId, FnId, LocalId, Place, Program, Remote, Side, StructId, TExprId, TExprKind, TStmt,
+};
 use crate::types::{Ty, TypeId};
+
+/// A client remote whose own function reads its buffer. Its last value is a
+/// list of structs, which the function goes over in one `for` at its top
+/// level and reads nowhere else, and whose items have only their fields
+/// read. The function takes the buffer, `rivet_b`, and the table beside it,
+/// `rivet_x`; the `for` reads each item's fields into locals, so no table is
+/// made for any item, nor for the list.
+#[derive(Clone)]
+pub(super) struct Fuse {
+    /// The list, and the `for`'s name for each item.
+    pub list: LocalId,
+    pub item: LocalId,
+    pub s: StructId,
+    /// Each field the loop reads, by name, with its local.
+    pub fields: HashMap<String, String>,
+    /// Each Vector3, Vector2 or Color3 field the loop reads only the parts
+    /// of, `e.at.X`, by name, with a local for each part, in order; the
+    /// value itself is never made.
+    pub parts: HashMap<String, Vec<(String, String)>>,
+    /// Names given such a field, `let at = e.at`, by name, with the field:
+    /// they are never written, and their parts are its parts' locals.
+    pub aliases: HashMap<LocalId, String>,
+    /// The bytes of each item, when they never vary: the `for` then goes
+    /// over where each item starts.
+    pub each: Option<u32>,
+}
+
+impl Fuse {
+    /// The local of a part of the item's field, when the loop reads the
+    /// field only by its parts.
+    pub fn part(&self, p: &Program, o: TExprId, part: &str) -> Option<&str> {
+        let field = match &p.expr(o).kind {
+            TExprKind::Field(i, f) if matches!(p.expr(*i).kind, TExprKind::Local(l) if l == self.item) => {
+                f
+            }
+            TExprKind::Local(l) => self.aliases.get(l)?,
+            _ => return None,
+        };
+        let parts = self.parts.get(field)?;
+        parts
+            .iter()
+            .find(|(n, _)| n == part)
+            .map(|(_, l)| l.as_str())
+    }
+}
+
+/// The parts of a value of the shape, as Luau names them, in the order it
+/// is packed.
+fn parts_of(s: &Shape) -> &'static [&'static str] {
+    match s {
+        Shape::Vector3 => &["X", "Y", "Z"],
+        Shape::Vector2 => &["X", "Y"],
+        Shape::Color3 => &["R", "G", "B"],
+        _ => &[],
+    }
+}
+
+/// A struct's int field that fits a fixed width: Luau's name for it in
+/// `buffer.write...`, and its bytes.
+pub(super) type Width = (&'static str, u32);
+
+/// The fixed width of each struct's int field whose bounds fit 4 bytes, by
+/// struct and the field's place.
+pub(super) fn int_widths(p: &Program) -> HashMap<(StructId, usize), Width> {
+    crate::ranges::int_fields(p)
+        .into_iter()
+        .filter_map(|(k, b)| {
+            let fits = |lo: f64, hi: f64| b.lo >= lo && b.hi <= hi;
+            let w = if fits(0.0, 255.0) {
+                ("u8", 1)
+            } else if fits(-128.0, 127.0) {
+                ("i8", 1)
+            } else if fits(0.0, 65535.0) {
+                ("u16", 2)
+            } else if fits(-32768.0, 32767.0) {
+                ("i16", 2)
+            } else if fits(0.0, 4294967295.0) {
+                ("u32", 4)
+            } else if fits(-2147483648.0, 2147483647.0) {
+                ("i32", 4)
+            } else {
+                return None;
+            };
+            Some((k, w))
+        })
+        .collect()
+}
 
 /// How a value of a type is packed.
 #[derive(Clone)]
 enum Shape {
     Int,
+    /// A struct's int field of a fixed width.
+    Fixed(Width),
     Number,
     Bool,
     /// A string, with the most characters a client may send in it.
@@ -71,10 +166,25 @@ struct Gen<'w, 'a> {
     /// Where the values start: 2 for an `@latest` remote, whose first two
     /// bytes number the call.
     start: u32,
+    /// Bytes past `at` written or read already, which `at` does not count
+    /// yet: each value goes at `at + pend`, and `at` moves once, at `flush`.
+    pend: u32,
+    /// Reading the items of a list whose room was checked for all at once.
+    checked: bool,
+    /// What the names it reads with begin with: `rivet_` when a client
+    /// remote's own function reads its buffer (`Fuse`), among its names.
+    pre: &'static str,
+    /// Each list value's count, by the value, when packing into a buffer of
+    /// the exact size.
+    counts: Vec<(String, String)>,
 }
 
 /// The bytes the buffer a remote packs into starts with (runtime.rs, WIRE).
 const FIRST_ROOM: u32 = 256;
+
+/// The most cases of an enum written by an `if` chain on the name, not by a
+/// lookup.
+const FEW_CASES: usize = 4;
 
 impl Gen<'_, '_> {
     fn line(&mut self, text: &str) {
@@ -83,8 +193,35 @@ impl Gen<'_, '_> {
     }
 
     fn name(&mut self, base: &str) -> String {
-        self.fresh += 1;
-        format!("{base}{}", self.fresh)
+        loop {
+            self.fresh += 1;
+            let n = format!("{}{base}{}", self.pre, self.fresh);
+            if self.pre.is_empty() || !self.w.taken.contains(&n) {
+                return n;
+            }
+        }
+    }
+
+    /// One of the names it reads with: `b`, `at`, `len`, `x`, `xn`, the
+    /// readers and the enums' names.
+    fn n(&self, base: &str) -> String {
+        format!("{}{base}", self.pre)
+    }
+
+    /// Where the next value goes, `k` bytes on.
+    fn here(&self, k: u32) -> String {
+        match self.pend + k {
+            0 => self.n("at"),
+            o => format!("{} + {o}", self.n("at")),
+        }
+    }
+
+    /// Moves `at` past what was written or read since it last moved.
+    fn flush(&mut self) {
+        if self.pend > 0 {
+            let n = std::mem::take(&mut self.pend);
+            self.line(&format!("{} += {n}", self.n("at")));
+        }
     }
 
     fn fail(&mut self, test: &str) {
@@ -99,6 +236,7 @@ impl Gen<'_, '_> {
     fn most(&self, s: &Shape) -> Option<u32> {
         match s {
             Shape::Int => Some(16),
+            Shape::Fixed((_, n)) => Some(*n),
             Shape::Number => Some(8),
             Shape::Bool => Some(1),
             Shape::Case(e) => Some(self.case_width(*e)),
@@ -110,8 +248,8 @@ impl Gen<'_, '_> {
             Shape::Str(_) | Shape::List(..) | Shape::Map(..) => None,
             Shape::Struct(s) => {
                 let mut sum = 0;
-                for (_, t, _) in &self.w.p.structs[*s as usize].fields {
-                    sum += self.most(&self.w.wire_shape(*t, None))?;
+                for (_, t) in &self.w.field_shapes(*s) {
+                    sum += self.most(t)?;
                 }
                 Some(sum)
             }
@@ -140,8 +278,8 @@ impl Gen<'_, '_> {
             | Shape::Cases(_) => None,
             Shape::Struct(st) => {
                 let mut sum = 0;
-                for (_, t, _) in &self.w.p.structs[*st as usize].fields {
-                    sum += self.exact(&self.w.wire_shape(*t, None))?;
+                for (_, t) in &self.w.field_shapes(*st) {
+                    sum += self.exact(t)?;
                 }
                 Some(sum)
             }
@@ -158,6 +296,7 @@ impl Gen<'_, '_> {
     }
 
     fn room(&mut self, n: u32) {
+        self.flush();
         let first = std::mem::replace(&mut self.first, false);
         if n > 0 && !self.fixed && !(first && self.start + n <= FIRST_ROOM) {
             self.line(&format!("if at + {n} > room then"));
@@ -199,14 +338,33 @@ impl Gen<'_, '_> {
     /// A value whose most bytes are known, with room for them already.
     fn pack_known(&mut self, v: &str, s: &Shape) {
         match s {
-            Shape::Int => self.line(&format!("at = int(at, {v})")),
+            Shape::Int => {
+                self.flush();
+                self.line(&format!("at = int(at, {v})"));
+            }
+            Shape::Fixed((ty, n)) => {
+                self.line(&format!("buffer.write{ty}(out, {}, {v})", self.here(0)));
+                self.pend += n;
+            }
             Shape::Number => {
-                self.line(&format!("buffer.writef64(out, at, {v})"));
-                self.line("at += 8");
+                self.line(&format!("buffer.writef64(out, {}, {v})", self.here(0)));
+                self.pend += 8;
             }
             Shape::Bool => {
-                self.line(&format!("buffer.writeu8(out, at, if {v} then 1 else 0)"));
-                self.line("at += 1");
+                self.line(&format!(
+                    "buffer.writeu8(out, {}, if {v} then 1 else 0)",
+                    self.here(0)
+                ));
+                self.pend += 1;
+            }
+            Shape::Case(e)
+                if !v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    && self.w.p.enums[*e as usize].cases.len() <= FEW_CASES =>
+            {
+                // The chain reads the case once.
+                let c = self.name("c");
+                self.line(&format!("local {c} = {v}"));
+                self.write_case(*e, &c);
             }
             Shape::Case(e) => self.write_case(*e, v),
             Shape::Cases(e) => {
@@ -220,15 +378,20 @@ impl Gen<'_, '_> {
                 });
             }
             Shape::Vector3 | Shape::Vector2 | Shape::Color3 => {
-                let parts: &[&str] = match s {
-                    Shape::Vector3 => &["X", "Y", "Z"],
-                    Shape::Vector2 => &["X", "Y"],
-                    _ => &["R", "G", "B"],
+                let parts = parts_of(s);
+                // A field's value is read once, not once a part.
+                let v = if v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                    v.to_string()
+                } else {
+                    let p = self.name("p");
+                    self.line(&format!("local {p} = {v}"));
+                    p
                 };
                 for (k, p) in parts.iter().enumerate() {
-                    self.line(&format!("buffer.writef32(out, at + {}, {v}.{p})", k * 4));
+                    let at = self.here(k as u32 * 4);
+                    self.line(&format!("buffer.writef32(out, {at}, {v}.{p})"));
                 }
-                self.line(&format!("at += {}", parts.len() * 4));
+                self.pend += parts.len() as u32 * 4;
             }
             Shape::CFrame => {
                 let c: Vec<String> = (0..12).map(|_| self.name("c")).collect();
@@ -236,17 +399,19 @@ impl Gen<'_, '_> {
                 self.depth += 1;
                 self.line(&format!("local {} = {v}:GetComponents()", c.join(", ")));
                 for (k, n) in c.iter().enumerate() {
-                    self.line(&format!("buffer.writef32(out, at + {}, {n})", k * 4));
+                    let at = self.here(k as u32 * 4);
+                    self.line(&format!("buffer.writef32(out, {at}, {n})"));
                 }
                 self.depth -= 1;
                 self.line("end");
-                self.line("at += 48");
+                self.pend += 48;
             }
             Shape::Beside(_) => {
                 self.line("xn += 1");
                 self.line(&format!("x[xn] = {v}"));
             }
             Shape::Opt(t) => {
+                self.flush();
                 self.line(&format!("if {v} == nil then"));
                 self.depth += 1;
                 self.line("buffer.writeu8(out, at, 0)");
@@ -255,8 +420,9 @@ impl Gen<'_, '_> {
                 self.line("else");
                 self.depth += 1;
                 self.line("buffer.writeu8(out, at, 1)");
-                self.line("at += 1");
+                self.pend = 1;
                 self.pack_known(v, t);
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
             }
@@ -272,14 +438,30 @@ impl Gen<'_, '_> {
 
     /// An enum's case, by its name in `v`, as its index.
     fn write_case(&mut self, e: EnumId, v: &str) {
-        let name = &self.w.p.enums[e as usize].name;
-        if self.case_width(e) == 1 {
-            self.line(&format!("buffer.writeu8(out, at, cases_{name}[{v}])"));
-            self.line("at += 1");
+        let def = &self.w.p.enums[e as usize];
+        let (ty, n) = if self.case_width(e) == 1 {
+            ("u8", 1)
         } else {
-            self.line(&format!("buffer.writeu16(out, at, cases_{name}[{v}])"));
-            self.line("at += 2");
-        }
+            ("u16", 2)
+        };
+        // A few cases are told apart by `==` on the name, which beats
+        // looking it up in native code; more by `cases_`.
+        let index = if def.cases.len() == 1 {
+            "0".to_string()
+        } else if def.cases.len() <= FEW_CASES {
+            let last = def.cases.len() - 1;
+            let mut chain = String::new();
+            for (i, c) in def.cases[..last].iter().enumerate() {
+                let word = if i == 0 { "if" } else { " elseif" };
+                chain.push_str(&format!("{word} {v} == \"{}\" then {i}", c.name));
+            }
+            chain.push_str(&format!(" else {last}"));
+            chain
+        } else {
+            format!("cases_{}[{v}]", def.name)
+        };
+        self.line(&format!("buffer.write{ty}(out, {}, {index})", self.here(0)));
+        self.pend += n;
     }
 
     /// An `if` chain over the cases of `e` that hold values, by the case's
@@ -298,6 +480,7 @@ impl Gen<'_, '_> {
             .zip(self.w.case_shapes(e))
             .filter(|(_, fields)| !fields.is_empty())
             .collect();
+        self.flush();
         for (i, (name, fields)) in cases.iter().enumerate() {
             let word = if i == 0 { "if" } else { "elseif" };
             self.line(&format!("{word} {c} == \"{name}\" then"));
@@ -308,6 +491,7 @@ impl Gen<'_, '_> {
                 .map(|(k, (_, t))| (format!("{v}[{}]", k + 2), t.clone()))
                 .collect();
             each(self, &items);
+            self.flush();
             self.depth -= 1;
         }
         if !cases.is_empty() {
@@ -318,7 +502,10 @@ impl Gen<'_, '_> {
     /// A value that may take any number of bytes: it asks for its own room.
     fn pack_grown(&mut self, v: &str, s: &Shape) {
         match s {
-            Shape::Str(_) => self.line(&format!("at = str(at, {v})")),
+            Shape::Str(_) => {
+                self.flush();
+                self.line(&format!("at = str(at, {v})"));
+            }
             Shape::Opt(t) => {
                 self.room(1);
                 self.line(&format!("if {v} == nil then"));
@@ -329,12 +516,14 @@ impl Gen<'_, '_> {
                 self.line("else");
                 self.depth += 1;
                 self.line("buffer.writeu8(out, at, 1)");
-                self.line("at += 1");
+                self.pend = 1;
                 self.pack_all(&[(v.to_string(), (**t).clone())]);
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
             }
             Shape::Cases(e) => {
+                self.flush();
                 let c = self.name("c");
                 self.line(&format!("local {c} = {v}[1]"));
                 self.room(self.case_width(*e));
@@ -342,18 +531,54 @@ impl Gen<'_, '_> {
                 self.each_case(*e, v, &c, |g, items| g.pack_all(items));
             }
             Shape::List(t, _) => {
+                self.flush();
                 let (l, i, item) = (self.name("l"), self.name("i"), self.name("v"));
-                self.line(&format!("local {l} = {v}"));
-                self.room(8);
-                self.line(&format!("at = uint(at, #{l})"));
-                self.line(&format!("for {i} = 1, #{l} do"));
+                // In a buffer of the exact size, the list's count is known.
+                let known = self
+                    .counts
+                    .iter()
+                    .find(|(x, _)| x == v)
+                    .map(|c| c.1.clone());
+                let n = match known {
+                    Some(n) => {
+                        self.line(&format!("local {l} = {v}"));
+                        n
+                    }
+                    None => {
+                        let n = self.name("n");
+                        self.line(&format!("local {l} = {v}"));
+                        self.line(&format!("local {n} = #{l}"));
+                        n
+                    }
+                };
+                // Items whose most bytes are known ask for room once, for
+                // them all and the count.
+                let most = self.most(t).filter(|&m| m > 0);
+                match most {
+                    _ if self.fixed => {}
+                    Some(m) => {
+                        self.first = false;
+                        self.line(&format!("if at + 8 + {n} * {m} > room then"));
+                        self.line(&format!("\tgrow(at + 8 + {n} * {m})"));
+                        self.line("end");
+                    }
+                    None => self.room(8),
+                }
+                self.line(&format!("at = uint(out, at, {n})"));
+                self.line(&format!("for {i} = 1, {n} do"));
                 self.depth += 1;
                 self.line(&format!("local {item} = {l}[{i}]"));
-                self.pack_all(&[(item, (**t).clone())]);
+                if most.is_some() {
+                    self.pack_known(&item, t);
+                } else {
+                    self.pack_all(&[(item, (**t).clone())]);
+                }
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
             }
             Shape::Map(k, t, _) => {
+                self.flush();
                 let (m, n, key, val) = (
                     self.name("m"),
                     self.name("n"),
@@ -365,10 +590,11 @@ impl Gen<'_, '_> {
                 self.line(&format!("\t{n} += 1"));
                 self.line("end");
                 self.room(8);
-                self.line(&format!("at = uint(at, {n})"));
+                self.line(&format!("at = uint(out, at, {n})"));
                 self.line(&format!("for {key}, {val} in {m} do"));
                 self.depth += 1;
                 self.pack_all(&[(key, (**k).clone()), (val, (**t).clone())]);
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
             }
@@ -382,22 +608,18 @@ impl Gen<'_, '_> {
 
     /// A struct's fields, in the order written, read from `v`.
     fn fields(&self, v: &str, s: StructId) -> Vec<(String, Shape)> {
-        self.w.p.structs[s as usize]
-            .fields
-            .iter()
-            .map(|(n, t, _)| {
-                (
-                    format!("{v}{}", field_access(n)),
-                    self.w.wire_shape(*t, None),
-                )
-            })
+        self.w
+            .field_shapes(s)
+            .into_iter()
+            .map(|(n, t)| (format!("{v}{}", field_access(&n)), t))
             .collect()
     }
 
     /// Room for `n` bytes to read at `at`, when reading a client's buffer.
     fn bound(&mut self, n: u32) {
-        if self.guarded && !self.fixed {
-            self.fail(&format!("at + {n} > len"));
+        if self.guarded && !self.fixed && !self.checked {
+            let len = self.n("len");
+            self.fail(&format!("{} > {len}", self.here(n)));
         }
     }
 
@@ -407,10 +629,12 @@ impl Gen<'_, '_> {
         let width = self.case_width(e);
         self.bound(width);
         let read = if width == 1 { "readu8" } else { "readu16" };
+        let (names, b) = (self.n(&format!("names_{name}")), self.n("b"));
         self.line(&format!(
-            "local {v} = names_{name}[buffer.{read}(b, at) + 1]"
+            "local {v} = {names}[buffer.{read}({b}, {}) + 1]",
+            self.here(0)
         ));
-        self.line(&format!("at += {width}"));
+        self.pend += width;
         if self.guarded {
             self.fail(&format!("{v} == nil"));
         }
@@ -418,38 +642,55 @@ impl Gen<'_, '_> {
 
     /// Reads one value into a new local `v`.
     fn unpack(&mut self, v: &str, s: &Shape) {
+        let (b, at, len) = (self.n("b"), self.n("at"), self.n("len"));
+        let (x, xn) = (self.n("x"), self.n("xn"));
+        let (readint, readuint) = (self.n("readint"), self.n("readuint"));
         match s {
             Shape::Int => {
+                self.flush();
                 self.line(&format!("local {v}"));
-                self.line(&format!("{v}, at = readint(b, at, len)"));
+                self.line(&format!("{v}, {at} = {readint}({b}, {at}, {len})"));
                 if self.guarded {
                     self.fail(&format!("{v} == nil"));
                 }
             }
+            Shape::Fixed((ty, n)) => {
+                self.bound(*n);
+                self.line(&format!(
+                    "local {v} = buffer.read{ty}({b}, {})",
+                    self.here(0)
+                ));
+                self.pend += n;
+            }
             Shape::Number => {
                 self.bound(8);
-                self.line(&format!("local {v} = buffer.readf64(b, at)"));
-                self.line("at += 8");
+                self.line(&format!(
+                    "local {v} = buffer.readf64({b}, {})",
+                    self.here(0)
+                ));
+                self.pend += 8;
                 if self.guarded {
                     self.fail(&format!("{v} * 0 ~= 0"));
                 }
             }
             Shape::Bool => {
                 self.bound(1);
+                let here = self.here(0);
                 if self.guarded {
                     let c = self.name("c");
-                    self.line(&format!("local {c} = buffer.readu8(b, at)"));
+                    self.line(&format!("local {c} = buffer.readu8({b}, {here})"));
                     self.fail(&format!("{c} > 1"));
                     self.line(&format!("local {v} = {c} == 1"));
                 } else {
-                    self.line(&format!("local {v} = buffer.readu8(b, at) == 1"));
+                    self.line(&format!("local {v} = buffer.readu8({b}, {here}) == 1"));
                 }
-                self.line("at += 1");
+                self.pend += 1;
             }
             Shape::Case(e) => self.read_case(*e, v),
             Shape::Cases(e) => {
                 let c = self.name("c");
                 self.read_case(*e, &c);
+                self.flush();
                 self.line(&format!("local {v}"));
                 let cases: Vec<CaseShapes> = self.w.p.enums[*e as usize]
                     .cases
@@ -486,14 +727,16 @@ impl Gen<'_, '_> {
                         }
                         self.line(&format!("{v} = {{{}}}", got.join(", ")));
                     }
+                    self.flush();
                     self.depth -= 1;
                 }
                 self.line("end");
             }
             Shape::Vector3 | Shape::Vector2 | Shape::Color3 | Shape::CFrame => {
+                // `vector.create` is Roblox's Vector3 made by a fast call.
                 let (make, n, check) = match s {
                     Shape::Vector3 => (
-                        "Vector3.new",
+                        "vector.create",
                         3,
                         Some(format!("({v}.X + {v}.Y + {v}.Z) * 0 ~= 0")),
                     ),
@@ -507,13 +750,7 @@ impl Gen<'_, '_> {
                 };
                 self.bound(n * 4);
                 let reads: Vec<String> = (0..n)
-                    .map(|k| {
-                        if k == 0 {
-                            "buffer.readf32(b, at)".to_string()
-                        } else {
-                            format!("buffer.readf32(b, at + {})", k * 4)
-                        }
-                    })
+                    .map(|k| format!("buffer.readf32({b}, {})", self.here(k * 4)))
                     .collect();
                 if check.is_none() && self.guarded {
                     // A CFrame's twelve numbers are checked before it is made.
@@ -524,7 +761,7 @@ impl Gen<'_, '_> {
                 } else {
                     self.line(&format!("local {v} = {make}({})", reads.join(", ")));
                 }
-                self.line(&format!("at += {}", n * 4));
+                self.pend += n * 4;
                 if self.guarded
                     && let Some(c) = check
                 {
@@ -532,24 +769,25 @@ impl Gen<'_, '_> {
                 }
             }
             Shape::Str(cap) => {
+                self.flush();
                 let n = self.name("n");
                 self.line(&format!("local {n}"));
-                self.line(&format!("{n}, at = readuint(b, at, len)"));
+                self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
                 if self.guarded {
                     self.fail(&format!(
-                        "{n} == nil or {n} > {} or at + {n} > len",
+                        "{n} == nil or {n} > {} or {at} + {n} > {len}",
                         *cap as u64 * 4
                     ));
                 }
-                self.line(&format!("local {v} = buffer.readstring(b, at, {n})"));
-                self.line(&format!("at += {n}"));
+                self.line(&format!("local {v} = buffer.readstring({b}, {at}, {n})"));
+                self.line(&format!("{at} += {n}"));
                 if self.guarded {
                     self.fail(&format!("(utf8.len({v}) or {}) > {cap}", *cap as u64 + 1));
                 }
             }
             Shape::Beside(t) => {
-                self.line("xn += 1");
-                self.line(&format!("local {v} = x[xn]"));
+                self.line(&format!("{xn} += 1"));
+                self.line(&format!("local {v} = {x}[{xn}]"));
                 if self.guarded {
                     let test = self.w.check(*t, v);
                     self.fail(&format!("not ({test})"));
@@ -559,12 +797,17 @@ impl Gen<'_, '_> {
                 self.bound(1);
                 let (tag, got) = (self.name("t"), self.name("v"));
                 self.line(&format!("local {v}"));
-                self.line(&format!("local {tag} = buffer.readu8(b, at)"));
-                self.line("at += 1");
+                self.line(&format!(
+                    "local {tag} = buffer.readu8({b}, {})",
+                    self.here(0)
+                ));
+                self.pend += 1;
+                self.flush();
                 self.line(&format!("if {tag} == 1 then"));
                 self.depth += 1;
                 self.unpack(&got, t);
                 self.line(&format!("{v} = {got}"));
+                self.flush();
                 self.depth -= 1;
                 if self.guarded {
                     self.line(&format!("elseif {tag} ~= 0 then"));
@@ -575,26 +818,40 @@ impl Gen<'_, '_> {
                 self.line("end");
             }
             Shape::List(t, cap) => {
+                self.flush();
                 let (n, i, item) = (self.name("n"), self.name("i"), self.name("v"));
                 self.line(&format!("local {n}"));
-                self.line(&format!("{n}, at = readuint(b, at, len)"));
+                self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
+                // Items of the same bytes each are checked for room once.
+                let each = self.exact(t).filter(|&e| e > 0);
+                let was = self.checked;
                 if self.guarded {
-                    self.fail(&format!("{n} == nil or {n} > {cap} or {n} > len - at"));
+                    let room = match each {
+                        Some(e) => format!("{n} * {e}"),
+                        None => n.clone(),
+                    };
+                    self.fail(&format!(
+                        "{n} == nil or {n} > {cap} or {room} > {len} - {at}"
+                    ));
+                    self.checked = was || each.is_some();
                 }
                 self.line(&format!("local {v} = table.create({n})"));
                 self.line(&format!("for {i} = 1, {n} do"));
                 self.depth += 1;
                 self.unpack(&item, t);
                 self.line(&format!("{v}[{i}] = {item}"));
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
+                self.checked = was;
             }
             Shape::Map(k, t, cap) => {
+                self.flush();
                 let (n, key, val) = (self.name("n"), self.name("k"), self.name("v"));
                 self.line(&format!("local {n}"));
-                self.line(&format!("{n}, at = readuint(b, at, len)"));
+                self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
                 if self.guarded {
-                    self.fail(&format!("{n} == nil or {n} > {cap} or {n} > len - at"));
+                    self.fail(&format!("{n} == nil or {n} > {cap} or {n} > {len} - {at}"));
                 }
                 self.line(&format!("local {v} = {{}}"));
                 self.line(&format!("for _ = 1, {n} do"));
@@ -602,16 +859,12 @@ impl Gen<'_, '_> {
                 self.unpack(&key, k);
                 self.unpack(&val, t);
                 self.line(&format!("{v}[{key}] = {val}"));
+                self.flush();
                 self.depth -= 1;
                 self.line("end");
             }
             Shape::Struct(st) => {
-                let def = &self.w.p.structs[*st as usize];
-                let fields: Vec<(String, Shape)> = def
-                    .fields
-                    .iter()
-                    .map(|(n, t, _)| (n.clone(), self.w.wire_shape(*t, None)))
-                    .collect();
+                let fields = self.w.field_shapes(*st);
                 self.line(&format!("local {v}"));
                 self.line("do");
                 self.depth += 1;
@@ -667,6 +920,267 @@ impl Writer<'_> {
         }
     }
 
+    /// Which client remotes on this side have their function read the buffer
+    /// itself (`Fuse`).
+    pub(super) fn plan_fuses(&self, remotes: &[FnId]) -> HashMap<FnId, Fuse> {
+        remotes
+            .iter()
+            .filter_map(|&f| self.plan_fuse(f).map(|z| (f, z)))
+            .collect()
+    }
+
+    fn plan_fuse(&self, f: FnId) -> Option<Fuse> {
+        let p = self.p;
+        let func = &p.fns[f as usize];
+        if self.side != Side::Client
+            || self.play
+            || self.testing
+            || func.remote != Remote::Client
+            || func.latest
+            || !self.packs(f)
+        {
+            return None;
+        }
+        let &list = self.wire_values(f).last()?;
+        let Ty::List(t) = p.types.get(p.locals[list as usize].ty) else {
+            return None;
+        };
+        let &Ty::Struct(s, _) = p.types.get(*t) else {
+            return None;
+        };
+        if self.storage.columns.contains_key(&list) {
+            return None;
+        }
+        let is = |e, l: LocalId| matches!(p.expr(e).kind, TExprKind::Local(x) if x == l);
+        // The one `for` over the list, at the function's top level, and the
+        // list read nowhere else.
+        let mut found = None;
+        for st in &func.body.stmts {
+            if let TStmt::Each {
+                key: None,
+                var: Some(item),
+                list: over,
+                body,
+                ..
+            } = st
+                && is(*over, list)
+            {
+                found = Some((*item, body));
+            }
+        }
+        let (item, body) = found?;
+        let mut uses = 0;
+        p.each_expr_in_block(&func.body, &mut |e| uses += is(e, list) as usize);
+        if uses != 1 || self.storage.items.contains_key(&item) {
+            return None;
+        }
+        // The item has only its fields read.
+        let (mut whole, mut read) = (0, Vec::new());
+        p.each_expr_in_block(body, &mut |e| match &p.expr(e).kind {
+            TExprKind::Local(x) if *x == item => whole += 1,
+            TExprKind::Field(o, name) if is(*o, item) => read.push(name.clone()),
+            _ => {}
+        });
+        if whole != read.len() {
+            return None;
+        }
+        // A Vector3, Vector2 or Color3 field read only by its parts, as is
+        // or through names given it that are never written, is read as its
+        // parts.
+        let mut part_of: HashMap<TExprId, Vec<String>> = HashMap::new();
+        let mut local_uses: HashMap<LocalId, usize> = HashMap::new();
+        p.each_expr_in_block(body, &mut |e| match &p.expr(e).kind {
+            TExprKind::Field(o, part) => part_of.entry(*o).or_default().push(part.clone()),
+            TExprKind::Local(l) => *local_uses.entry(*l).or_default() += 1,
+            _ => {}
+        });
+        let mut lets: Vec<(LocalId, TExprId)> = Vec::new();
+        let mut written: Vec<LocalId> = Vec::new();
+        stmts_within(p, body, &mut |st| match st {
+            TStmt::Let { local, value, .. } => lets.push((*local, *value)),
+            TStmt::Assign {
+                place: Place::Local(l),
+                ..
+            } => written.push(*l),
+            _ => {}
+        });
+        let only_parts = |e: TExprId, names: &[&str]| {
+            let used = part_of.get(&e).map_or(0, |v| v.len());
+            used > 0 && part_of[&e].iter().all(|n| names.contains(&n.as_str()))
+        };
+        let shapes = self.field_shapes(s);
+        let mut parts: HashMap<String, Vec<(String, String)>> = HashMap::new();
+        let mut aliases: HashMap<LocalId, String> = HashMap::new();
+        for (name, shape) in &shapes {
+            let names = parts_of(shape);
+            if names.is_empty() || !read.contains(name) {
+                continue;
+            }
+            let mut found = Vec::new();
+            let mut fits = true;
+            p.each_expr_in_block(body, &mut |e| {
+                if let TExprKind::Field(o, f) = &p.expr(e).kind
+                    && f == name
+                    && is(*o, item)
+                {
+                    if only_parts(e, names) {
+                        return;
+                    }
+                    // `let at = e.at`, where `at` has only its parts read.
+                    match lets.iter().find(|(_, v)| *v == e) {
+                        Some(&(a, _))
+                            if !written.contains(&a)
+                                && local_uses.get(&a).copied().unwrap_or(0)
+                                    == part_of
+                                        .iter()
+                                        .filter(|(o, _)| is(**o, a))
+                                        .map(|(_, v)| v.len())
+                                        .sum::<usize>()
+                                && part_of
+                                    .iter()
+                                    .filter(|(o, _)| is(**o, a))
+                                    .all(|(o, _)| only_parts(*o, names)) =>
+                        {
+                            found.push(a)
+                        }
+                        _ => fits = false,
+                    }
+                }
+            });
+            if fits {
+                parts.insert(name.clone(), Vec::new());
+                for a in found {
+                    aliases.insert(a, name.clone());
+                }
+            }
+        }
+        let base = &self.names[item as usize];
+        let mut taken: Vec<String> = Vec::new();
+        let mut free = |n: String| {
+            let mut n = n;
+            while self.taken.contains(&n) || taken.contains(&n) {
+                n.push('_');
+            }
+            taken.push(n.clone());
+            n
+        };
+        let mut fields: HashMap<String, String> = HashMap::new();
+        for (i, (name, shape)) in shapes.iter().enumerate() {
+            if !read.contains(name) {
+                continue;
+            }
+            let field = if is_luau_name(name) {
+                format!("{base}_{name}")
+            } else {
+                format!("{base}_{i}")
+            };
+            if let Some(list) = parts.get_mut(name) {
+                for part in parts_of(shape) {
+                    list.push((part.to_string(), free(format!("{field}_{part}"))));
+                }
+            } else {
+                fields.insert(name.clone(), free(field));
+            }
+        }
+        let each = self.reader().exact(&Shape::Struct(s)).filter(|&n| n > 0);
+        Some(Fuse {
+            list,
+            item,
+            s,
+            fields,
+            parts,
+            aliases,
+            each,
+        })
+    }
+
+    /// A reader for a client remote's own function (`Fuse`): reads the values
+    /// before the list into the function's names for them, then the list's
+    /// count into `rivet_n`.
+    pub(super) fn fuse_head(&self, f: FnId) -> Vec<String> {
+        let values = self.wire_values(f);
+        let shapes = self.remote_shapes(f);
+        let mut g = self.reader();
+        if shapes.iter().any(|s| self.beside(s)) {
+            g.line("local rivet_xn = 0");
+        }
+        g.line("local rivet_len, rivet_at = buffer.len(rivet_b), 0");
+        let last = values.len() - 1;
+        for (&l, s) in values[..last].iter().zip(&shapes) {
+            g.unpack(&self.names[l as usize], s);
+        }
+        g.flush();
+        g.line("local rivet_n");
+        g.line("rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)");
+        g.lines
+    }
+
+    /// The first lines of each turn of a `Fuse`'s `for`: the item's fields
+    /// that the loop reads, into their locals, past the rest. Items of the
+    /// same bytes each start where the `for` says, and `rivet_at` stays.
+    pub(super) fn fuse_item(&self, z: &Fuse) -> Vec<String> {
+        let mut g = self.reader();
+        for (name, shape) in self.field_shapes(z.s) {
+            if let Some(parts) = z.parts.get(&name) {
+                for (_, local) in parts {
+                    let at = g.here(0);
+                    g.line(&format!("local {local} = buffer.readf32(rivet_b, {at})"));
+                    g.pend += 4;
+                }
+                continue;
+            }
+            match z.fields.get(&name) {
+                Some(local) => g.unpack(local, &shape),
+                None => match g.exact(&shape) {
+                    Some(n) if !self.beside(&shape) => g.pend += n,
+                    _ => {
+                        let skipped = g.name("v");
+                        g.unpack(&skipped, &shape);
+                    }
+                },
+            }
+        }
+        if z.each.is_none() {
+            g.flush();
+        }
+        g.lines
+    }
+
+    /// A reader of what the server sent, among a function's own names.
+    fn reader(&self) -> Gen<'_, '_> {
+        Gen {
+            w: self,
+            lines: Vec::new(),
+            depth: 0,
+            fresh: 0,
+            guarded: false,
+            first: true,
+            fixed: false,
+            start: 0,
+            pend: 0,
+            checked: false,
+            pre: "rivet_",
+            counts: Vec::new(),
+        }
+    }
+
+    /// A struct's fields, in the order written, each with its shape: an int
+    /// field takes its fixed width when it has one (`int_widths`).
+    fn field_shapes(&self, s: StructId) -> Vec<(String, Shape)> {
+        self.p.structs[s as usize]
+            .fields
+            .iter()
+            .enumerate()
+            .map(|(i, (n, t, _))| {
+                let shape = match self.widths.get(&(s, i)) {
+                    Some(&w) => Shape::Fixed(w),
+                    None => self.wire_shape(*t, None),
+                };
+                (n.clone(), shape)
+            })
+            .collect()
+    }
+
     /// The shapes of each case's values, in order, case by case.
     fn case_shapes(&self, e: EnumId) -> Vec<Vec<(String, Shape)>> {
         self.p.enums[e as usize]
@@ -691,16 +1205,29 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether packing or reading a value of the shape loops: a list or a
+    /// map, at any depth.
+    fn loops(&self, s: &Shape) -> bool {
+        match s {
+            Shape::List(..) | Shape::Map(..) => true,
+            Shape::Opt(t) => self.loops(t),
+            Shape::Struct(st) => self.field_shapes(*st).iter().any(|(_, t)| self.loops(t)),
+            Shape::Cases(e) => self
+                .case_shapes(*e)
+                .iter()
+                .flatten()
+                .any(|(_, t)| self.loops(t)),
+            _ => false,
+        }
+    }
+
     /// Whether a value of the shape goes in the table beside the buffer.
     fn beside(&self, s: &Shape) -> bool {
         match s {
             Shape::Beside(_) => true,
             Shape::Opt(t) | Shape::List(t, _) => self.beside(t),
             Shape::Map(k, v, _) => self.beside(k) || self.beside(v),
-            Shape::Struct(st) => self.p.structs[*st as usize]
-                .fields
-                .iter()
-                .any(|(_, t, _)| self.beside(&self.wire_shape(*t, None))),
+            Shape::Struct(st) => self.field_shapes(*st).iter().any(|(_, t)| self.beside(t)),
             Shape::Cases(e) => self
                 .case_shapes(*e)
                 .iter()
@@ -725,8 +1252,8 @@ impl Writer<'_> {
                 self.enums_in(v, out);
             }
             Shape::Struct(st) => {
-                for (_, t, _) in &self.p.structs[*st as usize].fields {
-                    self.enums_in(&self.wire_shape(*t, None), out);
+                for (_, t) in &self.field_shapes(*st) {
+                    self.enums_in(t, out);
                 }
             }
             _ => {}
@@ -754,6 +1281,7 @@ impl Writer<'_> {
         fn smaller(s: &Shape) -> bool {
             match s {
                 Shape::Int
+                | Shape::Fixed(_)
                 | Shape::Case(_)
                 | Shape::Cases(_)
                 | Shape::List(..)
@@ -780,6 +1308,25 @@ impl Writer<'_> {
                 self.enums_in(&s, &mut enums);
             }
         }
+        // A client remote's own function that reads its buffer reads with
+        // these (`Fuse`).
+        let mut shared = Vec::new();
+        if !self.fuses.is_empty() {
+            shared.extend(["readuint".to_string(), "readint".to_string()]);
+            let mut fused = Vec::new();
+            for z in self.fuses.values() {
+                self.enums_in(&Shape::Struct(z.s), &mut fused);
+            }
+            fused.sort();
+            fused.dedup();
+            for e in fused {
+                shared.push(format!("names_{}", self.p.enums[e as usize].name));
+            }
+        }
+        if !shared.is_empty() {
+            let names: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
+            self.line(&format!("local {}", names.join(", ")));
+        }
         self.line("local rivet_pack, rivet_unpack = {}, {}");
         self.line("do");
         self.indent += 1;
@@ -797,12 +1344,19 @@ impl Writer<'_> {
                 names.push(format!("\"{}\"", c.name));
             }
             let to_index = to_index.trim_end_matches(", ");
-            self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
+            // A few cases are written by an `if` chain (`write_case`).
+            if def.cases.len() > FEW_CASES {
+                self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
+            }
             self.line(&format!(
                 "local names_{} = {{{}}}",
                 def.name,
                 names.join(", ")
             ));
+        }
+        if !shared.is_empty() {
+            let to: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
+            self.line(&format!("{} = {}", to.join(", "), shared.join(", ")));
         }
         for &f in &used {
             let func = &self.p.fns[f as usize];
@@ -811,6 +1365,13 @@ impl Writer<'_> {
             let shapes = self.remote_shapes(f);
             let name = func.name.clone();
             let has_beside = shapes.iter().any(|s| self.beside(s));
+            // A remote that carries a list or a map runs as native code where
+            // Roblox has it, as Rivet's own loops do (`native_fns`).
+            let native = if shapes.iter().any(|s| self.loops(s)) {
+                "@native "
+            } else {
+                ""
+            };
             // A test on Roblox plays the players' clients on the server: it
             // packs what they send and reads what they hear there too.
             let ways: &[bool] = if self.play && self.side == crate::typed::Side::Server {
@@ -820,6 +1381,8 @@ impl Writer<'_> {
             } else {
                 &[false]
             };
+            // A remote whose function reads its own buffer (`Fuse`) keeps
+            // its reader too: the checks read what the server sent with it.
             for &sends in ways {
                 let shapes = shapes.clone();
                 let mut g = Gen {
@@ -831,29 +1394,64 @@ impl Writer<'_> {
                     first: true,
                     fixed: false,
                     start: if func.latest { 2 } else { 0 },
+                    pend: 0,
+                    checked: false,
+                    pre: "",
+                    counts: Vec::new(),
                 };
                 if sends {
                     let vs: Vec<String> = (1..=shapes.len()).map(|i| format!("a{i}")).collect();
-                    g.line(&format!("function rivet_pack.{name}({})", vs.join(", ")));
+                    g.line(&format!(
+                        "{native}function rivet_pack.{name}({})",
+                        vs.join(", ")
+                    ));
                     g.depth += 1;
-                    // Values of a size that never varies go straight into a
-                    // buffer of that size; the rest into the shared one, copied
-                    // out at the end.
-                    let fixed: Option<u32> = shapes.iter().map(|s| g.exact(s)).sum();
-                    g.fixed = fixed.is_some();
-                    match fixed {
-                        Some(n) => g.line(&format!(
-                            "local out, at = buffer.create({}), {}",
-                            n + g.start,
+                    // Values whose size is known once each list's count is go
+                    // straight into a buffer of that size; the rest into the
+                    // shared one, copied out at the end.
+                    let mut sum = g.start;
+                    let mut counted = Vec::new();
+                    let mut sized = true;
+                    for (v, s) in vs.iter().zip(&shapes) {
+                        match (g.exact(s), s) {
+                            (Some(n), _) => sum += n,
+                            (None, Shape::List(t, _)) if let Some(n) = g.exact(t) => {
+                                counted.push((v.clone(), n));
+                            }
+                            _ => sized = false,
+                        }
+                    }
+                    g.fixed = sized;
+                    if sized {
+                        let mut size: Vec<String> = Vec::new();
+                        if sum > 0 || counted.is_empty() {
+                            size.push(sum.to_string());
+                        }
+                        for (v, n) in counted {
+                            let count = g.name("n");
+                            g.line(&format!("local {count} = #{v}"));
+                            size.push(format!("uintsize({count})"));
+                            if n > 0 {
+                                size.push(format!("{count} * {n}"));
+                            }
+                            g.counts.push((v, count));
+                        }
+                        let size = size.join(" + ");
+                        g.line(&format!(
+                            "local out, at = buffer.create({size}), {}",
                             g.start
-                        )),
-                        None => g.line(&format!("local at = {}", g.start)),
+                        ));
+                    } else {
+                        g.line(&format!("local at = {}", g.start));
                     }
                     if has_beside {
                         g.line("local x, xn = {}, 0");
                     }
                     let items: Vec<(String, Shape)> = vs.iter().cloned().zip(shapes).collect();
                     g.pack_all(&items);
+                    if !g.fixed {
+                        g.flush();
+                    }
                     let done = if g.fixed { "out" } else { "taken(at)" };
                     g.line(&if has_beside {
                         format!("return {done}, x")
@@ -863,7 +1461,7 @@ impl Writer<'_> {
                     g.depth -= 1;
                     g.line("end");
                 } else {
-                    g.line(&format!("function rivet_unpack.{name}(b, x)"));
+                    g.line(&format!("{native}function rivet_unpack.{name}(b, x)"));
                     g.depth += 1;
                     if g.guarded {
                         g.fail("type(b) ~= \"buffer\"");
@@ -893,7 +1491,8 @@ impl Writer<'_> {
                     }
                     if g.guarded {
                         if !g.fixed {
-                            g.fail("at ~= len");
+                            let at = g.here(0);
+                            g.fail(&format!("{at} ~= len"));
                         }
                         g.line(&format!("return true, {}", vs.join(", ")));
                     } else {
@@ -910,5 +1509,18 @@ impl Writer<'_> {
         }
         self.indent -= 1;
         self.line("end");
+    }
+}
+
+/// Calls `f` on every statement within a block, in the blocks inside it and
+/// in the functions declared there too.
+fn stmts_within(p: &Program, b: &crate::typed::Block, f: &mut dyn FnMut(&TStmt)) {
+    for inner in crate::effects::blocks_within(p, b) {
+        for st in &inner.stmts {
+            f(st);
+            if let TStmt::Fn { f: id, .. } = st {
+                stmts_within(p, &p.fns[*id as usize].body, f);
+            }
+        }
     }
 }

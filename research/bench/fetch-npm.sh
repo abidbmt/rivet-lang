@@ -45,3 +45,9 @@ if [ ! -d "$REPOS/wally/jecs@0.11.0" ]; then
   curl -sf "https://api.wally.run/v1/package-contents/ukendio/jecs/0.11.0" -H "Wally-Version: 0.3.2" -o "$REPOS/wally/jecs@0.11.0.zip"
   python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$REPOS/wally/jecs@0.11.0.zip" "$REPOS/wally/jecs@0.11.0"
 fi
+# iter 0.1.4, the version R-unic's array (tables) pins in its wally.lock, from the clone's commit
+# "Release 0.1.4" (96e9623, MIT); the clone is four commits past it.
+if [ ! -d "$REPOS/chriscerie_iter@0.1.4" ]; then
+  mkdir -p "$REPOS/chriscerie_iter@0.1.4"
+  git -C "$REPOS/chriscerie_iter" archive 96e9623 src | tar -x -C "$REPOS/chriscerie_iter@0.1.4"
+fi

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 344 29 345 30 346 31 347 30 348 32 349 30 350 33 351 30 352 29 353 37 354 38 355 39 356 38 357 40 358 38 359 41 360 38 361 42 362 38 363 37 364 387 365 388 366 389 367 390 368 391 369 393 370 394 371 395 372 396 373 397 374 398 375 399 376 400 377 402 378 404 379 405 381 404 384 408 385 409 387 408 388 412 389 413 390 414 398 413 399 417 401 418 405 419 409 420 413 421 414 422 415 423 419 424 420 425 424 426 431 427 435 428 437 430 438 431 439 432 444 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 348 29 349 30 350 31 351 30 352 32 353 30 354 33 355 30 356 29 357 37 358 38 359 39 360 38 361 40 362 38 363 41 364 38 365 42 366 38 367 37 368 387 369 388 370 389 371 390 372 391 373 393 374 394 375 395 376 396 377 397 378 398 379 399 380 400 381 402 382 404 383 405 385 404 388 408 389 409 391 408 392 412 393 413 394 414 402 413 403 417 405 418 409 419 413 420 417 421 418 422 419 423 423 424 424 425 428 426 435 427 439 428 441 430 442 431 443 432 448 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -234,7 +234,7 @@ local remote_told = rivet_remotes:WaitForChild("told")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -248,48 +248,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -301,7 +310,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -320,24 +329,19 @@ do
 		end
 		return nil, at
 	end
-	local cases_Ability = {Sword = 0, Fireball = 1, Heal = 2}
 	local names_Ability = {"Sword", "Fireball", "Heal"}
 	function rivet_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, cases_Ability[a1])
-		at += 1
-		buffer.writef32(out, at + 0, a2.X)
-		buffer.writef32(out, at + 4, a2.Y)
-		buffer.writef32(out, at + 8, a2.Z)
-		at += 12
+		buffer.writeu8(out, at, if a1 == "Sword" then 0 elseif a1 == "Fireball" then 1 else 2)
+		buffer.writef32(out, at + 1, a2.X)
+		buffer.writef32(out, at + 5, a2.Y)
+		buffer.writef32(out, at + 9, a2.Z)
 		return out
 	end
 	function rivet_unpack.cooled(b, x)
 		local at = 0
 		local a1 = names_Ability[buffer.readu8(b, at) + 1]
-		at += 1
-		local a2 = buffer.readf64(b, at)
-		at += 8
+		local a2 = buffer.readf64(b, at + 1)
 		return a1, a2
 	end
 end
