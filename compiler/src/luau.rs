@@ -3717,6 +3717,34 @@ impl Writer<'_> {
         found
     }
 
+    /// `local function name(...) ... end`, for the function value `e`.
+    fn local_function(&mut self, name: &str, e: TExprId) {
+        let x = self.p.expr(e);
+        let TExprKind::Closure { params, body } = &x.kind else {
+            unreachable!("a function value")
+        };
+        let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
+        let native = if has_loop(self.p, body) {
+            "@native "
+        } else {
+            ""
+        };
+        self.line(&format!("{native}local function {name}({})", ps.join(", ")));
+        self.indent += 1;
+        let (gives, many) = match self.p.types.get(x.ty) {
+            Ty::Fn(_, r) => (
+                *r != crate::types::UNIT,
+                matches!(self.p.types.get(*r), Ty::Tuple(_)),
+            ),
+            _ => (false, false),
+        };
+        let outer = std::mem::replace(&mut self.many_ret, many);
+        self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
+        self.many_ret = outer;
+        self.indent -= 1;
+        self.line("end");
+    }
+
     /// Puts `value` in the local `name`, declaring it first as `declare`,
     /// the name with its Luau type, when given. Values that take statements
     /// are written straight into the local.
@@ -3727,6 +3755,7 @@ impl Writer<'_> {
         };
         let x = self.p.expr(value);
         match &x.kind {
+            TExprKind::Closure { .. } if declare.is_some() => self.local_function(name, value),
             TExprKind::NewInstance(class, props) => self.new_instance(&lhs, name, class, props),
             TExprKind::TryCall(c) => {
                 let c = *c;
@@ -5019,6 +5048,32 @@ impl Writer<'_> {
                     prec: P_CMP,
                 }
             }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if matches!(self.p.expr(*b).kind, TExprKind::Nil)
+                    && let TExprKind::AsClass(v, class) = &self.p.expr(*a).kind
+                    && !self.needs_stmts(*a) =>
+            {
+                // `x is Part`: the class tested in place.
+                let (v, class) = (*v, class.clone());
+                let optional = self.p.types.is_optional(self.p.expr(v).ty);
+                let v = self.value(v).text;
+                let is = if optional {
+                    Val {
+                        text: format!("{v} ~= nil and {v}:IsA(\"{class}\")"),
+                        prec: P_AND,
+                    }
+                } else {
+                    Val::atom(format!("{v}:IsA(\"{class}\")"))
+                };
+                if *op == BinOp::Ne {
+                    is
+                } else {
+                    Val {
+                        text: format!("not {}", is.at(P_UNARY + 1)),
+                        prec: P_UNARY,
+                    }
+                }
+            }
             TExprKind::Binary(op, a, b) => {
                 let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
@@ -5295,28 +5350,9 @@ impl Writer<'_> {
                 self.match_stmt(*scrutinee, arms, &Tail::Assign(t.clone()));
                 Val::atom(t)
             }
-            TExprKind::Closure { params, body } => {
+            TExprKind::Closure { .. } => {
                 let t = self.temp();
-                let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-                let native = if has_loop(self.p, body) {
-                    "@native "
-                } else {
-                    ""
-                };
-                self.line(&format!("{native}local function {t}({})", ps.join(", ")));
-                self.indent += 1;
-                let (gives, many) = match self.p.types.get(x.ty) {
-                    Ty::Fn(_, r) => (
-                        *r != crate::types::UNIT,
-                        matches!(self.p.types.get(*r), Ty::Tuple(_)),
-                    ),
-                    _ => (false, false),
-                };
-                let outer = std::mem::replace(&mut self.many_ret, many);
-                self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
-                self.many_ret = outer;
-                self.indent -= 1;
-                self.line("end");
+                self.local_function(&t, e);
                 Val::atom(t)
             }
             TExprKind::FireAll(f, args) => {

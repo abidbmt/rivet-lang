@@ -1607,3 +1607,32 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            coin.paid(times: 4)                              -- a method's too: Coin_paid(coin, 0, 4)
   why:     `x = x or v` at the top of a function is 0.9 per 1,000 lines of Luau, in 47% of projects (research/forms/counts.md), and wrong when `false` is given; physics.rivet met both forms. The caller writes the default in, so the function takes every value and Luau sees a plain call with nothing to test, and a default is worked out at each call, so `[]` is a new list every time (Python's shared default list can't happen). Because it is written where the call is, a default can't read a `let`, the rule a field's default already keeps. Values without names come first; named values follow in the order the function names them, as Swift does, so they run as written and a reader finds each where the function has it. A remote's parameters have no defaults yet (the client and server would both have to write it), and a function value's values have no names, since its type has none. Generic calls now learn `T` from every other value before an empty `[]` or `{}`, so `first([], fallback: "none")` knows the list.
   undo:    easy: check.rs param_default, arrange, fn_call; typed.rs Function.defaults
+
+2026-12-14  A function inside a function: `fn` in a block is Luau's `local function`
+  before:  pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
+               var first = 1
+               let update_window = || { ... }                -- error: a function inside a block is planned
+           }
+  after:   fn window(size: int) -> string {
+               var first = 1
+               fn update(top: int) -> bool {                 -- Luau: local function update(top: number)
+                   first = top                               -- sets the name above it
+                   true
+               }
+               let changed = update(4)
+           }
+           fn count_down(from: int) {
+               fn step(n: int) { if n > 0 { step(n - 1) } }  -- its own body calls it
+           }
+           let add = |k: int| { total += k }                 -- Luau now: local function add(k: number), not local _1 = ...; local add = _1
+  why:     `local function f()` is 21.6 per 1,000 lines of Luau, in 98% of projects (research/forms/counts.md), and virtual-list.rivet keeps two inside its screen function to share its state. It is a function value in a name, made where it is written, so it reads and sets the names above it as a closure does and every pass already knows what such a call may change; its types come from its line, so its own body can call it. A line above it can't call it, as in Luau, and the error says it is made further down: letting it be called earlier would let it read names not made yet. Top-level functions still call each other in any order. A `let` of a function value is now written `local function name` too, which reads as a person writes it. Generic ones and defaults inside a block stay planned and say so.
+  undo:    easy: check.rs inner_fn, below; luau.rs local_function
+
+2026-12-14  `x is T`: whether `x as? T` would give one, as a bool
+  before:  let old_style = (root.PrimaryPart as? Interact) != nil   -- `is` was planned
+           if found.IsA("Part") { }                             -- found: Instance?, an error until checked for nil
+  after:   let old_style = root.PrimaryPart is Interact          -- a tag struct: rivet_as_tag(...) ~= nil
+           if found is Part { }                                 -- Luau: if found ~= nil and found:IsA("Part") then
+           print(thing is Lamp)                                 -- a type with children: its class and children, looked at once
+  why:     `:IsA` is 2.6 per 1,000 lines of Luau and 1.7 of roblox-ts (research/forms/counts.md), and treasure-chests met `is` first. It takes every type `as?` takes, with the same checks and the same errors ("Part is never Model"), since it is `(x as? T) != nil`; a class is tested in place, with the `nil` test only when `x` may be `nil`, which is what a person writes. `is` on values other than Instances stays planned and says so.
+  undo:    easy: check.rs as_opt, ExprKind::Is; luau.rs the `AsClass ~= nil` arm

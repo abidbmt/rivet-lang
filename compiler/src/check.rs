@@ -64,6 +64,7 @@ pub fn check_names(
         pkg_uses: vec![HashSet::new(); modules],
         game_names: HashMap::new(),
         in_defaults: false,
+        below: Vec::new(),
         turned_away: Vec::new(),
         in_test: false,
         pinned: HashMap::new(),
@@ -218,6 +219,9 @@ struct Checker<'a> {
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
+    /// Functions declared further down the blocks being checked, which a
+    /// line above can't call yet.
+    below: Vec<String>,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
     /// Checking a `test`'s block, where `expect` may be called.
@@ -836,6 +840,10 @@ impl<'a> Checker<'a> {
                 format!("`{name}` is a package of this game, not used here"),
             )
             .help(format!("write `use {name}` at the top of this file"));
+        } else if self.below.iter().any(|n| n == name) {
+            d = d.help(format!(
+                "`{name}` is made further down: a function inside a block is called after it"
+            ));
         } else if self.in_defaults && a_let {
             d = d.help("a default is worked out before any `let`: write the value itself");
         } else if let Some(m) = elsewhere {
@@ -2451,6 +2459,18 @@ impl<'a> Checker<'a> {
 
     fn block_stmts(&mut self, stmts: &[StmtId], want: Want, _span: Span) -> Block {
         let mut out = Block::default();
+        let mark = self.below.len();
+        if !self.at_top() {
+            for &id in stmts {
+                if let StmtKind::Decl {
+                    decl: DeclKind::Fn(f),
+                    ..
+                } = &self.tree.stmt(id).kind
+                {
+                    self.below.push(f.name.text.clone());
+                }
+            }
+        }
         for (i, &id) in stmts.iter().enumerate() {
             let last = i + 1 == stmts.len();
             if last
@@ -2486,6 +2506,7 @@ impl<'a> Checker<'a> {
             }
             self.stmt(id, &mut out);
         }
+        self.below.truncate(mark);
         out
     }
 
@@ -2781,6 +2802,10 @@ impl<'a> Checker<'a> {
                 let fid = match self.top.get(&f.name.text) {
                     Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => *fid,
                     _ if self.turned_away.contains(&f.name.span) => return,
+                    _ if !self.at_top() => {
+                        self.inner_fn(f, body, span, out);
+                        return;
+                    }
                     _ => {
                         self.planned(f.name.span, "a function inside a block");
                         return;
@@ -3061,6 +3086,105 @@ impl<'a> Checker<'a> {
             value: v,
             span,
         });
+    }
+
+    /// `x as? T`: the Instance as the class, tag struct or type with
+    /// children, or `nil`.
+    fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
+        let v = self.expr(value, None);
+        let to = self.ty(ty);
+        let vty = self.p.expr(v).ty;
+        let from = self.p.types.strip_optional(vty);
+        let from_class = match self.p.types.class_of(from) {
+            Some(c) => Ty::Class(c),
+            None => self.p.types.get(from).clone(),
+        };
+        match (from_class, self.p.types.get(to).clone()) {
+            (Ty::Class(a), Ty::Tag(sid)) => {
+                let b = self.p.types.tag_bases[&sid];
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsTag(v, sid), ty, span)
+            }
+            (Ty::Class(a), Ty::Kids(sid)) => {
+                let b = self.p.types.tag_bases[&sid];
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsKids(v, sid), ty, span)
+            }
+            (Ty::Class(a), Ty::Class(b)) => {
+                let api = api();
+                if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
+                    let msg = format!("{} is never {}", self.name_of(from), self.name_of(to));
+                    self.error(span, msg);
+                }
+                let name = api.classes[b as usize].name.clone();
+                let ty = self.p.types.optional(to);
+                self.p.add(TExprKind::AsClass(v, name), ty, span)
+            }
+            (Ty::Error, _) | (_, Ty::Error) => self.err_expr(span),
+            _ => {
+                self.planned(
+                    span,
+                    &format!("{word} other than from one Roblox class to another"),
+                );
+                self.err_expr(span)
+            }
+        }
+    }
+
+    /// `fn name(...) { }` inside a block: a function value in a local, which
+    /// the code after it and its own body can call, as Luau's `local function`.
+    fn inner_fn(&mut self, f: &tree::FnDecl, body: &tree::Block, span: Span, out: &mut Block) {
+        if !f.generics.is_empty() {
+            self.planned(f.name.span, "a generic function inside a block");
+            return;
+        }
+        if let Some(p) = f.params.iter().find(|p| p.default.is_some()) {
+            self.planned(p.name.span, "a default value in a function inside a block");
+            return;
+        }
+        let mut types = Vec::new();
+        for p in &f.params {
+            if p.is_self {
+                self.error(
+                    p.name.span,
+                    "`self` is a method's first value, inside a struct",
+                );
+                return;
+            }
+            types.push(match p.ty {
+                Some(t) => self.ty(t),
+                None => {
+                    let n = &p.name.text;
+                    self.error(p.name.span, format!("`{n}` needs a type: `{n}: int`"));
+                    ERROR
+                }
+            });
+        }
+        let ret = f.ret.map_or(UNIT, |r| self.ty(r));
+        let fty = self.p.types.add(Ty::Fn(types, ret));
+        let local = self.new_local(&f.name.text, fty, false, f.name.span);
+        // Its types are worked out once, above, and given as the place's.
+        let params: Vec<tree::Param> = f
+            .params
+            .iter()
+            .map(|p| tree::Param {
+                ty: None,
+                ..p.clone()
+            })
+            .collect();
+        let body = tree::ClosureBody::Block(body.clone());
+        let value = self.closure(&params, None, &body, Some(fty), f.name.span);
+        out.stmts.push(TStmt::Let { local, value, span });
     }
 
     /// `rock.hits = v` and `rock.hits -= 1`: the attribute is set. For a
@@ -4320,55 +4444,15 @@ impl<'a> Checker<'a> {
                 }
                 self.p.add(TExprKind::Await(a), ty, span)
             }
-            ExprKind::AsOpt(value, ty) => {
-                let v = self.expr(*value, None);
-                let to = self.ty(*ty);
-                let vty = self.p.expr(v).ty;
-                let from = self.p.types.strip_optional(vty);
-                let from_class = match self.p.types.class_of(from) {
-                    Some(c) => Ty::Class(c),
-                    None => self.p.types.get(from).clone(),
-                };
-                match (from_class, self.p.types.get(to).clone()) {
-                    (Ty::Class(a), Ty::Tag(sid)) => {
-                        let b = self.p.types.tag_bases[&sid];
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsTag(v, sid), ty, span)
-                    }
-                    (Ty::Class(a), Ty::Kids(sid)) => {
-                        let b = self.p.types.tag_bases[&sid];
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsKids(v, sid), ty, span)
-                    }
-                    (Ty::Class(a), Ty::Class(b)) => {
-                        let api = api();
-                        if !api.is_a(b as usize, a as usize) && !api.is_a(a as usize, b as usize) {
-                            let msg =
-                                format!("{} is never {}", self.name_of(from), self.name_of(to));
-                            self.error(span, msg);
-                        }
-                        let name = api.classes[b as usize].name.clone();
-                        let ty = self.p.types.optional(to);
-                        self.p.add(TExprKind::AsClass(v, name), ty, span)
-                    }
-                    (Ty::Error, _) | (_, Ty::Error) => self.err_expr(span),
-                    _ => {
-                        self.planned(span, "`as?` other than from one Roblox class to another");
-                        self.err_expr(span)
-                    }
+            ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
+            ExprKind::Is(value, ty) => {
+                // `x is T` is `(x as? T) != nil`, which Luau tests in place.
+                let v = self.as_opt(*value, *ty, "`is`", span);
+                if self.p.expr(v).ty == ERROR {
+                    return v;
                 }
+                let nil = self.p.add(TExprKind::Nil, NIL, span);
+                self.p.add(TExprKind::Binary(BinOp::Ne, v, nil), BOOL, span)
             }
             ExprKind::Tuple(items) => {
                 let want = hint.map(|h| self.p.types.strip_optional(h));

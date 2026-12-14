@@ -120,6 +120,23 @@ let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
 ```
 
+A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
+
+```rivet
+fn tally(items: [int]) -> int {
+    var total = 0
+    fn keep(n: int) {
+        if n > 0 {
+            total += n
+        }
+    }
+    for item in items {
+        keep(item)
+    }
+    total
+}
+```
+
 A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, nothing more.
 
 ```rivet
@@ -359,7 +376,7 @@ if let age = ages["Ana"] {
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 ```rivet
 let coin = Part(
@@ -379,6 +396,7 @@ for player in Players.GetPlayers() {
 }
 let found = workspace.FindFirstChild("Coin")
 let model = found as? Model
+let is_part = found is BasePart
 best = coin
 let head = model?.FindFirstChild("Head") as? BasePart
 let at = head?.Position ?? coin.Position
@@ -949,7 +967,6 @@ let steps = 1..10
 
 ```rivet
 let whole = 3.0 as int
-let is_part = hit is BasePart
 ```
 
 ### Optional values
