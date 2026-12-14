@@ -1,0 +1,9 @@
+sent 7691 bytes to place 91749230632284 in a Luau execution task
+task FAILED after 122 s: universes/10787179085/places/91749230632284/versions/17/luau-execution-sessions/5866ef7b-22ac-4aac-95b8-e47ba81ee8c3/tasks/5866ef7b-22ac-4aac-95b8-e47ba81ee8c3
+--- what the task printed ---
+[WARNING] Infinite yield possible on 'ReplicatedStorage:WaitForChild("RivetRemotes")'
+[INFO] Stack Begin
+[INFO] Script 'TaskScript', Line 137
+[INFO] Stack End
+---
+error DEADLINE_EXCEEDED: Script execution timed out. The script took longer than the configured timeout.

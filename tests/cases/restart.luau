@@ -627,14 +627,14 @@ end, {
 	{"rounds", "int", nil},
 	{"warned", "int", nil},
 }, false)
-local restart_in = -1
-game.ServerRestartScheduled:Connect(rivet_thread("`on` at restart.rivet:6", function(at, source, attributes)
+local restart_in: number = -1
+game.ServerRestartScheduled:Connect(rivet_thread("`on` at restart.rivet:6", @native function(at: DateTime, source, attributes)
 	restart_in = at.UnixTimestamp - DateTime.now().UnixTimestamp
 	if source == Enum.CloseReason.RobloxMaintenance then
 		print(`Roblox restarts this server in {restart_in} s`)
 	end
 	for _, player in Players:GetPlayers() do
-		local record = Record.saves[player]
+		local record: {any} = Record.saves[player]
 		if record == nil then
 			continue
 		end

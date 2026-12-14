@@ -205,7 +205,7 @@ remote_free.OnServerEvent:Connect(rivet_thread("remote `free`", function(player)
 	rivet_heard(player, "free", "")
 	free(player)
 end, true))
-local function rename(player, name, motto, title)
+local function rename(player, name: string, motto: string?, title: string?)
 	print(name)
 end
 remote_rename.OnServerEvent:Connect(rivet_thread("remote `rename`", function(player, name, motto, title)
