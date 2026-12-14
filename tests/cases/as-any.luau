@@ -54,4 +54,21 @@ print(describe(workspace:GetAttribute("Coins")))
 local color: BrickColor = BrickColor.new("Really red")
 local near: BrickColor = BrickColor.new(1)
 print(color.Name .. near.Name)
+local key = workspace:GetAttribute("Key")
+
+if not (typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode) then
+	key = nil
+end
+
+if key == nil then
+	key = Enum.KeyCode.E
+end
+
+local _1 = workspace:GetAttribute("Material")
+if not (typeof(_1) == "EnumItem" and _1.EnumType == Enum.Material) then _1 = nil end
+
+if _1 ~= nil then
+	print(key == Enum.KeyCode.Q)
+end
+
 return nil

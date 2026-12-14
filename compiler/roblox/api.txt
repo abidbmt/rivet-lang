@@ -2737,7 +2737,7 @@ class Instance Object
   fn FindFirstDescendant(name: string) -> Instance?
   fn GetActor() -> Actor?
   fn GetAttribute(attribute: string) -> any
-  fn GetAttributeChangedSignal(attribute: string) -> RBXScriptSignal
+  fn GetAttributeChangedSignal(attribute: string) -> event()
   fn GetAttributes() -> any
   fn GetChildren() -> [Instance]
   fn GetDescendants() -> [Instance]

@@ -2262,6 +2262,26 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Rivet's stand-in server (`compiler/src/standin/`, from main since) gets `LogService:Warn`, filling in the template as Roblox does, so tests that reach Roblox still run off it.
   undo:    easy: runtime.rs THREADS (`logs`), publish.rs (`stop_rests`, `take_rest`)
 
+2026-12-14  An attribute's Roblox enum item, and its change, read from Rivet
+  before:  let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- error: `as?` from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not Enum.KeyCode
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+           -- error: `on` needs an event, such as `part.Touched`, and this is RBXScriptSignal
+  after:   let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
+           -- Luau: if not (typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode) then key = nil end
+           on instance.GetAttributeChangedSignal("Activatable") until instance { ... }
+  why:     WTH's activation (ports/wth-activation) keeps a part's key in an attribute and switches a part on and off when its `Activatable` attribute changes. An attribute holds an EnumItem as well as the values `as?` already asked for, so `as?` asks its enum too. GetAttributeChangedSignal fires with no values, as GetPropertyChangedSignal does (its docs: "similar to GetPropertyChangedSignal() but for attributes"), so tools/roblox-api.py types it `event()` and `on` takes it. Both were what the port needed and small.
+  undo:    easy: check.rs `as_opt`; luau.rs `class_test`, `class_test_fails`; the override in tools/roblox-api.py
+
+2026-12-14  A port that can't print what its original prints says what it prints instead
+  before:  every port prints expected.out
+  after:   ports/wth-activation/port.out: expected.out with KeyPad pressed, five lines more
+           -- original:  if not gameProcessed and inputObject == activation.ActivationKeyCode(instance) then
+           -- Rivet:     error: InputObject and Enum.KeyCode? are never equal
+           -- port:      if not processed and input.KeyCode == activation_key_code(instance) {
+  why:     the original compares an `InputObject` with an `Enum.KeyCode`, which are never equal, so its KeyCode way of switching on never works. Rivet refuses the line, so the port must write what it means. `compiler/tests/ports.rs` checks a port against `port.out` where there is one, the original still against `expected.out`, and fails if the two are the same; the port's README names each line that differs. The old harness had the same, `apart:`.
+  undo:    easy: compiler/tests/ports.rs `port_out`
+
 2026-12-14  Parts stand apart: `rivet fmt` puts a blank line around every block and every statement that takes more than one line
   before:  fn play_match() {
                won = nil

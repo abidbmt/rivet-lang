@@ -1,0 +1,18 @@
+use shared.enemy.{new_enemy}
+use shared.tower.{new_tower, fire}
+use waves.{boss, step}
+use hud.{show}
+use debug.{dump, heal}
+use profile.{Profile, reward}
+
+let enemies = [new_enemy(Model()), boss(Model())]
+let tower = new_tower(Part())
+fire(tower, enemies[1])
+step(enemies, 0.1)
+show(enemies[1])
+heal(enemies[2])
+print(dump(enemies[1]))
+
+on Profile.loaded |player, profile| {
+    reward(profile, 5)
+}

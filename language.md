@@ -563,7 +563,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal`. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. `after(n)` runs its block once, `n` seconds later.
 
 ```rivet
 on coin.Touched |hit| {
@@ -583,6 +583,10 @@ on Players.PlayerAdded |player| {
 
 on coin.GetPropertyChangedSignal("Position") {
     print(coin.Position.Y)
+}
+
+on coin.GetAttributeChangedSignal("Value") {
+    print(coin.GetAttribute("Value") as? int ?? 0)
 }
 ```
 
@@ -897,7 +901,7 @@ let (saved, _) = await store.GetAsync("player-1")
 let now: int = saved ?? 0
 ```
 
-`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, a list `[any]` or a table `[string: any]`, whose values are `any` again. A save written by an older game, or an attribute, is read so.
+`as?` asks an `any` what it holds: an `int`, a `number`, a `string`, a `bool`, an item of one of Roblox's enums, a list `[any]` or a table `[string: any]`, whose values are `any` again. A save written by an older game, or an attribute, is read so.
 
 ```rivet
 let (old, _) = await store.GetAsync("player-2")
@@ -909,6 +913,7 @@ if let coins = old as? int {
 }
 
 let speed = workspace.GetAttribute("Speed") as? number ?? 16
+let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
 ```
 
 ### Tags and attributes
