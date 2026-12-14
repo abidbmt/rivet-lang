@@ -2175,6 +2175,19 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the ports are code the compiler must run, and a test keeps them running. Each is real code by others, under its license, so it shows where Rivet hurts on code nobody wrote for it (each port's README).
   undo:    easy: delete ports/ and compiler/tests/ports.rs
 
+2026-12-14  Tests that reach Roblox run off Roblox, on a stand-in server Rivet writes
+  before:  $ rivet test examples/orchard
+           skip  a trade moves the fruit and the coins once, however often it is accepted
+                 runs on Roblox, with --roblox: it reaches `join` at trading.rivet:107
+           12 tests: 5 passed, 0 failed, 7 on Roblox not run      -- and CI ran only those five
+  after:   $ rivet test examples/orchard
+           ok    a trade moves the fruit and the coins once, however often it is accepted
+           12 tests: 12 passed, 0 failed                           -- 0.15 s; cargo test and CI run all twelve
+           $ rivet test examples/orchard --roblox                  -- the seven on real servers too; both must agree
+  why:     pains 31 and 35 (the part still open: CI ran no test with players), with 29. The test's task, the same Luau a Luau execution task runs on Roblox with `runtime::PLAY`, runs on `compiler/src/standin/server.luau`: Instances as Roblox's API names their members (read from api.txt for the classes the program names), deferred events as the test place has them, tags, attributes, data stores, CFrames and Color3s in 32-bit floats, and a clock of 16,667 µs frames that a wait jumps. Its rule: Roblox's answer or none. What it can't give as Roblox would (a property read before it is set with no default known, a method not written, an event Roblox fires on its own such as Touched or Died, where an unanchored part is) stops the test as a gap, set aside for `--roblox` with its line, never a different answer. Its facts were read on Roblox 0.750 through Open Cloud: `tests/standin/probe.luau` asks both 116 questions and all 116 answers agree; `cargo test` holds the stand-in to Roblox's saved answers, and `check.py` asks Roblox again. With `--roblox` a test runs on both and fails if they disagree: Orchard, Gavel, Cove, Regatta, Cinder and test-roblox.rivet's 26 tests agreed. r-engine 0.28.0 (research/editors-packages-runtimes.md) runs whole places off Roblox too, but is GPL, so it could only run beside Rivet as a separate program, and a test needs PLAY's players and remotes inside the server; the stand-in is Rivet's own, about 2,000 lines of Luau. Random numbers start from one seed, so a run repeats. No change to how Rivet looks.
+           Left out: the test place's own contents (the stand-in's place starts empty), physics, touches, deaths, raycasts, tweens, text filtering, packages' `require`; each is a gap today.
+  undo:    easy: main.rs `test`, tests/cases.rs; standin.rs and standin/server.luau go
+
 2026-12-14  `as?` asks an `any` what it holds
   before:  let (saved, _) = await coin_store.GetAsync(key)
            let coins: int = saved ?? 0                   -- unchecked: a table saved by a newer game reads as a number

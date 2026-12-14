@@ -22,8 +22,8 @@ Rivet, in seven files:
 
 ```sh
 cd compiler
-cargo run -- test ../examples/gavel            # the eight off Roblox; the two others say why they need it
-cargo run -- test ../examples/gavel --roblox   # all ten
+cargo run -- test ../examples/gavel            # all ten off Roblox, the two that reach it on the stand-in server
+cargo run -- test ../examples/gavel --roblox   # and those two on real Roblox too
 python3 ../tests/roblox/run.py gavel           # two test players at the auction, with Ava's screen
 cargo run -- place ../examples/gavel           # build/place.rbxl: open it in Studio and press Play
 ```
