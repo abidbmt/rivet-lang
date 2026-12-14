@@ -1,0 +1,50 @@
+struct Coin {
+    value: int
+
+    fn worth(self) -> int {
+        self.value
+    }
+
+    fn gold() -> Coin {
+        Coin(value: 10)
+    }
+
+    fn worth() -> int {
+        1
+    }
+
+    fn value(self) -> int {
+        2
+    }
+
+    fn late(x: int, self) {
+    }
+}
+
+struct Box[T] {
+    value: T
+}
+
+enum Outcome[T] {
+    Done(value: T)
+    Waiting
+}
+
+print(self.value)
+let c = Coin(value: 1)
+print(c.wroth())
+print(c.value())
+print(Coin.worth())
+print(c.gold())
+print(Coin.silver())
+let a: Box = Box(value: 1)
+let b: Box[int, string] = Box(value: 1)
+let d: Box[int?] = Box(value: nil)
+let e: Coin[int] = Coin(value: 1)
+let f: [Box[int]] = []
+let g = Outcome.Waiting
+let h: Outcome[int] = Outcome.Done("x")
+let i = Box(value: [])
+let j: int[string] = 1
+let k: Sett[int] = 1
+let m: Set[int] = 1

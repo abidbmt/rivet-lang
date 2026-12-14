@@ -1,5 +1,6 @@
 -- Lapis's Data/Throttle.luau (MIT, © 2024 Micah; original/), rewritten in Rivet: data store requests wait in
--- queues and go out only while Roblox's budget allows, retried a few times when Roblox fails.
+-- queues and go out only while Roblox's budget allows, retried a few times when Roblox fails. The game steps it
+-- each frame: `on RunService.PostSimulation { throttle.step() }`.
 
 use errors.{StoreError}
 
@@ -143,12 +144,6 @@ struct Throttle[T] {
                     Err(message) => await self.retry(request, StoreError.roblox(message))
                 }
             }
-        }
-    }
-
-    fn start(self) {
-        on RunService.PostSimulation {
-            self.step()
         }
     }
 

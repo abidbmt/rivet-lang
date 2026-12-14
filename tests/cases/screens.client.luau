@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 777 16 778 57 779 58 780 60 781 61 784 60 787 64 788 65 789 64 790 69 791 70 794 71 800 70 801 71 802 75 804 76 808 77 812 78 816 79 825 80 832 81 838 80 839 83 840 84 842 85 844 87 850 88 854 89 857 90 862 92 864 93 873 87 875 78 879 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 793 16 794 87 795 88 796 90 797 91 800 90 803 94 804 95 805 94 806 99 807 100 810 101 816 100 817 101 818 105 820 106 824 107 828 108 832 109 841 110 848 111 854 110 855 113 856 114 858 115 860 117 866 118 870 119 873 120 878 122 880 123 889 117 891 108 895 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -366,6 +366,7 @@ local rivet_shows = {
 	false,
 	false,
 	false,
+	false,
 	rivet_set(), -- tab
 	rivet_set(), -- board
 	rivet_set(), -- Progress.coins
@@ -454,6 +455,9 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	return v
 end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
+local remote_reprice = rivet_remotes:WaitForChild("reprice")
+local remote_restock = rivet_remotes:WaitForChild("restock")
+local remote_reload = rivet_remotes:WaitForChild("reload")
 local remote_add = rivet_remotes:WaitForChild("add")
 local remote_close = rivet_remotes:WaitForChild("close")
 local remote_earn = rivet_remotes:WaitForChild("earn")
@@ -546,6 +550,18 @@ do
 			end
 		end
 		return nil, at
+	end
+	function rivet_pack.reprice(a1, a2)
+		local at = 0
+		at = int(at, a1)
+		at = int(at, a2)
+		return taken(at)
+	end
+	function rivet_pack.restock(a1, a2)
+		local at = 0
+		at = int(at, a1)
+		at = int(at, a2)
+		return taken(at)
 	end
 	function rivet_unpack.show_board(b, x)
 		local len, at = buffer.len(b), 0
@@ -773,13 +789,13 @@ local Progress = rivet_mine("Progress", function()
 end, {
 	{"coins", "int", nil},
 	{"owned", {key = "string", map = "int"}, nil},
-}, rivet_shows[6])
+}, rivet_shows[7])
 local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
 local tab: string = "Shop"
 local board: {any} = {}
 local function show_board(entries: {any})
 	board = entries
-	rivet_show(rivet_shows[5])
+	rivet_show(rivet_shows[6])
 end
 remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", function(...)
 	show_board(rivet_unpack.show_board(...))
@@ -805,7 +821,7 @@ do
 		if player == nil then
 			return
 		end
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screens.rivet:77")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screens.rivet:107")
 		if gui == nil then
 			return
 		end
@@ -818,7 +834,7 @@ do
 				local function _4()
 					return coins_text()
 				end
-				rivet_follow(_3, "Text", _4, rivet_shows[6])
+				rivet_follow(_3, "Text", _4, rivet_shows[7])
 				_3.TextColor3 = GOLD
 				_3.Parent = screengui
 			end
@@ -827,7 +843,7 @@ do
 			local function _5()
 				return if tab == "Shop" then GOLD else Color3.new(0, 0, 0)
 			end
-			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[4])
+			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[5])
 			do
 				do
 					local _6 = Instance.new("UICorner")
@@ -836,16 +852,16 @@ do
 				end
 			end
 			shop.Parent = screengui
-			shop.Activated:Connect(rivet_thread("`on` at screens.rivet:83", function()
+			shop.Activated:Connect(rivet_thread("`on` at screens.rivet:113", function()
 				tab = "Shop"
-				rivet_show(rivet_shows[4])
+				rivet_show(rivet_shows[5])
 				remote_earn:FireServer()
 			end, true))
 			local frame_ = Instance.new("Frame")
 			local function _7()
 				return tab == "Board"
 			end
-			rivet_follow(frame_, "Visible", _7, rivet_shows[4])
+			rivet_follow(frame_, "Visible", _7, rivet_shows[5])
 			do
 				do
 					local _8 = Instance.new("UIListLayout")
@@ -858,7 +874,7 @@ do
 						end)
 					end
 				end
-				rivet_rows(frame_, _9, rivet_shows[5])
+				rivet_rows(frame_, _9, rivet_shows[6])
 				local function _10()
 					if #board == 0 then
 						do
@@ -868,7 +884,7 @@ do
 						end
 					end
 				end
-				rivet_remake(frame_, _10, rivet_shows[5])
+				rivet_remake(frame_, _10, rivet_shows[6])
 			end
 			frame_.Parent = screengui
 		end

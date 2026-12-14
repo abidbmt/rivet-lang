@@ -330,7 +330,7 @@ impl Walk<'_> {
                 let name = &self.p.structs[*st as usize].name;
                 return self.stop(format!("the children of a `{name}`"), span);
             }
-            TExprKind::Follow(..) | TExprKind::Remake { .. } => {
+            TExprKind::Follow(..) | TExprKind::RowField(..) | TExprKind::Remake { .. } => {
                 return self.stop("a screen".into(), span);
             }
             TExprKind::Field(o, name)

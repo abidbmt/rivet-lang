@@ -88,7 +88,7 @@ Lines leave out blank lines and comments; characters leave out spaces and commen
 
 ## What the checker said
 
-Each file was built with `rivet build`, beside stub files for the modules it uses. Every error is a planned form, a gap above, or follows from one:
+Each file was built with `rivet build`, beside stub files for the modules it uses. Every error is a planned form, a gap above, or follows from one. *Built since 2026-12-14 (decisions.md): methods, functions on a struct's name, generic structs and enums, `for` over a map. event-emitter builds; throttle lost its `start` (an `on` in a method runs once per call, so the game steps it), and event-emitter its `.clone()` (a map is gone over as it was).*
 
 | File | Planned forms it reaches | Gaps |
 |---|---|---|

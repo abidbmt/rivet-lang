@@ -419,7 +419,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
             d.locals.insert(*l);
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s) | Ty::Entity(s) => {
+            Ty::Struct(s, _) | Ty::Entity(s) => {
                 d.fields.insert((*s, f.clone()));
             }
             // Setting a property fires its `Changed`.
@@ -461,7 +461,8 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
         d.add(&direct_block(p, body));
     }
     // A following property's value, and a remade block, run now too.
-    if let TExprKind::Follow(_, f) | TExprKind::Remake { body: f, .. } = &p.expr(e).kind
+    if let TExprKind::Follow(_, f) | TExprKind::RowField(_, f) | TExprKind::Remake { body: f, .. } =
+        &p.expr(e).kind
         && let TExprKind::Closure { body, .. } = &p.expr(*f).kind
     {
         d.add(&direct_block(p, body));
@@ -534,10 +535,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.yields = true;
         }
         // Sets a property, or makes Instances.
-        TExprKind::Follow(..) | TExprKind::Remake { .. } => d.roblox = true,
+        TExprKind::Follow(..) | TExprKind::RowField(..) | TExprKind::Remake { .. } => {
+            d.roblox = true
+        }
         // Runs what follows a change: properties, and blocks that may do
         // anything.
-        TExprKind::Show(_) => d.all = true,
+        TExprKind::Show(_) | TExprKind::ShowItem(..) => d.all = true,
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..)) => {
             d.maps.insert(p.expr(*m).ty);
         }

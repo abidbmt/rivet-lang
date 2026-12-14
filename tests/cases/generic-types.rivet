@@ -1,0 +1,103 @@
+struct Signal[T] {
+    calls: [fn(T)] = []
+
+    fn connect(self, call: fn(T)) {
+        self.calls.push(call)
+    }
+
+    fn fire(self, value: T) {
+        for call in self.calls {
+            call(value)
+        }
+    }
+}
+
+struct Box[T] {
+    value: T
+    label: string
+
+    fn of(value: T) -> Box[T] {
+        Box(value: value, label: "boxed")
+    }
+
+    fn get(self) -> T {
+        self.value
+    }
+}
+
+enum Outcome[T] {
+    Done(value: T)
+    Failed(why: string)
+    Waiting
+}
+
+struct Job[T] {
+    name: string
+    done: fn(Outcome[T])
+}
+
+struct Queue[T] {
+    jobs: [Job[T]] = []
+
+    fn add(self, name: string, done: fn(Outcome[T])) {
+        self.jobs.push(Job(name: name, done: done))
+    }
+
+    fn finish(self, value: T) {
+        for job in self.jobs {
+            job.done(.Done(value))
+        }
+        self.jobs.clear()
+    }
+}
+
+fn first[T](list: [T]) -> Outcome[T] {
+    if list.len() == 0 {
+        return .Failed("empty")
+    }
+    Outcome.Done(list[1])
+}
+
+fn show(o: Outcome[int]) -> string {
+    match o {
+        Done(v) => "done {v + 1}"
+        Failed(why) => "failed: {why}"
+        Waiting => "waiting"
+    }
+}
+
+let hits: Signal[int] = Signal()
+hits.connect(|n| print("hit {n}"))
+hits.connect(|n| print("twice {n * 2}"))
+hits.fire(3)
+
+let names: Signal[string] = Signal()
+names.connect(|s| print("hello {s}"))
+names.fire("Ana")
+
+let half = Box(value: 2.5, label: "half")
+print("{half.value + 1} {half.label}")
+let word = Box.of("x")
+print("{word.get()}! {word.label}")
+let boxes: [Box[int]] = [Box.of(1), Box.of(2)]
+var sum = 0
+for b in boxes {
+    sum += b.get()
+}
+print(sum)
+
+print(show(first([4, 5])))
+let none: [int] = []
+print(show(first(none)))
+print(show(.Waiting))
+let later: Outcome[string] = .Waiting
+match later {
+    Waiting => print("still waiting")
+    _ => print("other")
+}
+
+let queue: Queue[int] = Queue()
+queue.add("a", |o| print("a: {show(o)}"))
+queue.add("b", |o| print("b: {show(o)}"))
+queue.finish(41)
+print(queue.jobs.len())

@@ -194,6 +194,42 @@ same.size += 1
 print(rare.size)
 ```
 
+A struct's functions go inside it. One whose first value is `self` is a method, called on a struct: `token.worth(2)`. One with no `self` is called on the struct's name: `Token.gold()`.
+
+```rivet
+struct Token {
+    value: int
+    spent: bool = false
+
+    fn worth(self, bonus: int) -> int {
+        if self.spent { 0 } else { self.value + bonus }
+    }
+
+    fn gold() -> Token {
+        Token(value: 10)
+    }
+}
+let token = Token.gold()
+print(token.worth(2))
+```
+
+A struct or enum takes type parameters, as a function does. Where one is made, its types come from its values, or from the type it should have.
+
+```rivet
+struct Signal[T] {
+    listeners: [fn(T)] = []
+
+    fn fire(self, value: T) {
+        for listener in self.listeners {
+            listener(value)
+        }
+    }
+}
+let clicks: Signal[int] = Signal()
+clicks.listeners.push(|n| print(n))
+clicks.fire(2)
+```
+
 ### Lists
 
 `[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings.
@@ -255,11 +291,17 @@ let size = match score {
     10 | 20 | 30 => "round"
     _ => "other"
 }
+enum Outcome[T] {
+    Done(value: T)
+    Failed(error: string)
+}
+let saved = Outcome.Done(5)
+let lost: Outcome[string] = .Failed("busy")
 ```
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`. A map named with `let` can still change its entries: the name always holds the same map.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -267,6 +309,10 @@ ages["Ana"] = 9
 print(ages["Ana"] ?? 0)
 ages.remove("Ana")
 print(ages.len())
+ages["Bo"] = 4
+for (name, age) in ages {
+    print("{name}: {age}")
+}
 ages.clear()
 var best: Part? = nil
 fn age_next_year(name: string) -> int {
@@ -484,7 +530,12 @@ When the thread stops, what it deferred runs before the stop is shown; a `defer`
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
-Every place Rivet builds runs under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back. No game code checks movement.
+A game can run under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back, with no game code. It changes how a game must be written (streaming, prediction and rollback, deferred signals), so a game asks for it in its `rivet.toml`, beside its packages:
+
+```toml
+[place]
+authority = "server"
+```
 
 A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps.
 
@@ -964,9 +1015,6 @@ let one = first[int]([1, 2])
 while let job = jobs.pop() {
     job.run()
 }
-for (name, age) in ages {
-    print("{name}: {age}")
-}
 let size = match score {
     1..9 => "few"
     n is number => "other"
@@ -980,14 +1028,17 @@ let size = match score {
 ### Structs, enums and traits
 
 ```rivet
-struct Coin {
-    kind: Kind
+enum Gear {
+    Sword
+    Bow
 
-    fn worth(self, bonus: int) -> int {
-        self.kind.value + bonus
+    fn reach(self) -> int {
+        match self {
+            Sword => 4
+            Bow => 30
+        }
     }
 }
-
 trait Priced {
     fn price(self) -> int
 }
@@ -1000,25 +1051,6 @@ fn cheapest[T: Priced](items: [T]) -> T? {
     nil
 }
 type PlayerId = int
-```
-
-A struct or enum takes type parameters as a function does:
-
-```rivet
-struct Signal[T] {
-    listeners: [fn(T)] = []
-
-    fn fire(self, value: T) {
-        for listener in self.listeners {
-            listener(value)
-        }
-    }
-}
-enum Outcome[T] {
-    Done(value: T)
-    Failed(error: string)
-}
-let clicks: Signal[int] = Signal()
 ```
 
 ### Types

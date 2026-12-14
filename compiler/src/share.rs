@@ -112,13 +112,13 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
         TExprKind::Number(n) => Some(Key::Num(n.to_bits())),
         TExprKind::Field(o, f) => {
             // An enum with values lives in its struct's fields, read in parts.
-            if let Ty::OwnEnum(en) = p.types.get(p.expr(e).ty)
+            if let Ty::OwnEnum(en, _) = p.types.get(p.expr(e).ty)
                 && p.enums[*en as usize].has_data()
             {
                 return None;
             }
             match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                Ty::Struct(s, _) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
                 // A grouped entity's field, which no read can find removed;
                 // its keys are left to the writer, which knows them per group.
                 Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, f) => {
@@ -463,7 +463,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(_) | Ty::Data(_) => false,
+            Ty::Struct(..) | Ty::Data(_) => false,
             Ty::Entity(s) => !p.grouped.contains(s),
             _ => true,
         },
@@ -552,7 +552,7 @@ impl Sharer {
         };
         let (o, f, value, span) = (*o, f.clone(), *value, *span);
         let s = match p.types.get(p.expr(o).ty) {
-            Ty::Struct(s) => *s,
+            Ty::Struct(s, _) => *s,
             Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, &f) => *s,
             _ => return false,
         };
@@ -568,7 +568,7 @@ impl Sharer {
             None => return false,
         };
         // An enum with values lives in its struct's fields, read in parts.
-        if let Ty::OwnEnum(en) = p.types.get(ty)
+        if let Ty::OwnEnum(en, _) = p.types.get(ty)
             && p.enums[*en as usize].has_data()
         {
             return false;
@@ -830,7 +830,11 @@ fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
                 TStmt::Let { local, .. } => {
                     out.insert(*local);
                 }
-                TStmt::Range { var, .. } | TStmt::Each { var, .. } => out.extend(*var),
+                TStmt::Range { var, .. } => out.extend(*var),
+                TStmt::Each { key, var, .. } => {
+                    out.extend(*key);
+                    out.extend(*var);
+                }
                 TStmt::On { params, .. } => out.extend(params.iter().copied()),
                 _ => {}
             }

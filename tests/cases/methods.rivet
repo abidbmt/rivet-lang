@@ -1,0 +1,52 @@
+struct Coin {
+    value: int
+    taken: bool = false
+
+    fn worth(self, times: int) -> int {
+        if self.taken { 0 } else { self.value * times }
+    }
+
+    fn take(self) {
+        self.taken = true
+    }
+
+    fn take_if(self, least: int) -> bool {
+        if self.worth(1) < least {
+            return false
+        }
+        self.take()
+        true
+    }
+
+    fn gold() -> Coin {
+        Coin(value: 10)
+    }
+}
+
+struct Door {
+    name: string
+    opened: fn(string)
+
+    fn open(self) {
+        self.opened(self.name)
+    }
+}
+
+let coin = Coin(value: 5)
+print(coin.worth(2))
+coin.take()
+print(coin.worth(2))
+
+let coins = [Coin(value: 1), Coin(value: 4), Coin.gold()]
+var kept = 0
+for c in coins {
+    if c.take_if(3) {
+        kept += c.value
+    }
+}
+print(kept)
+print("{coins[1].taken} {coins[2].taken} {coins[3].taken}")
+
+let door = Door(name: "front", opened: |n| print("{n} opened"))
+door.open()
+door.opened("back")
