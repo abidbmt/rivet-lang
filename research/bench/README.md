@@ -26,6 +26,7 @@ python3 research/bench/tools.py all > research/bench/tools.out    # tooling: pla
 | `stand-in-data.luau` | data stores, ordered stores, MemoryStore, MessagingService and one player, off Roblox, counting every request; a benchmark asks for it with `--!stand-in stand-in-data.luau` on its first line |
 | `saving.sh` | runs `saving.luau` once per library, each in its own Luau process |
 | `screens.sh` | runs `screens.luau` off Roblox with every library in one file, and on Roblox one Luau execution task per library |
+| `screens.rivet` | the same three jobs in Rivet; `screens.sh` compiles it at -O1 and mounts it as `Rivet` |
 | `tools.py` | times the command-line tools of pains 35, 30 and 33 on the same files and checks what each made: places read back by `tools-dump.luau` (Lune), formatted files compiled again; `tools-corpus.py` picks the files it formats |
 | `fetch-tools.sh` | each tool's own release at a pinned version, or a build of its clone where the release does not run here |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |

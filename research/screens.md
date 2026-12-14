@@ -1,17 +1,18 @@
 # Screens: every library in the collection that answers pain 40
 
-Read on 2026-12-14 for game 6, the screens, and widened the same day to all 208 projects the census ([census.md](census.md)) puts under pain 40, with speed and reliability. Pain 40: "Interface code is long chains of `Instance.new` and property sets, or a library such as React or Fusion. Keeping the screen in step with the game's state is done by hand." In games it is the first pain by code (37.7 lines in every 1,000) and by fixes (119 of 1,043, [pains/ranking.md](pains/ranking.md)). 46 libraries were run on the same three jobs, on Roblox and off it; the other 162 projects are listed at the end with why each was not. The choices it led to are in decisions.md, 2026-12-14, "An Instance's children go in a block after it", "A property follows what its value reads" and the entries after them.
+Read on 2026-12-14 for game 6, the screens, and widened the same day to all 208 projects the census ([census.md](census.md)) puts under pain 40, with speed and reliability. Pain 40: "Interface code is long chains of `Instance.new` and property sets, or a library such as React or Fusion. Keeping the screen in step with the game's state is done by hand." In games it is the first pain by code (37.7 lines in every 1,000) and by fixes (119 of 1,043, [pains/ranking.md](pains/ranking.md)). 46 libraries were run on the same three jobs, on Roblox and off it, and Rivet's own Luau beside them; the other 162 projects are listed at the end with why each was not. The choices it led to are in decisions.md, 2026-12-14, "An Instance's children go in a block after it", "A property follows what its value reads" and the entries after them.
 
 The answer first:
 
-- **Keeping a screen in step is where the libraries differ, by up to 450 times.** On Roblox one price changing in a mounted shop of 50 costs 2.5 µs by hand; 8 µs in Vide and katalyst; 44 to 125 µs in Chance, Seam, fluid, miu, solid and Fusion 0.2; 250 to 285 µs in react-lua, Iris and Fusion 0.3; 630 to 1,150 µs in Plasma, yaruil, EgooE and ink.
+- **Keeping a screen in step is where the libraries differ, by up to 430 times.** On Roblox one price changing in a mounted shop of 50 costs 2.6 µs by hand; 5.5 to 10 µs in katalyst and Vide; 44 to 134 µs in Chance, fluid, Seam, Rivet, miu, Fusion 0.2 and solid; 260 to 311 µs in Iris, react-lua and Fusion 0.3; 630 to 1,120 µs in Plasma, EgooE, yaruil and ink.
 - **What a change costs is how much the library looks at for it.** Vide sets the source of the row that changed, and only that row's two text effects run. Fusion 0.3 walks all 50 rows and makes the changed one again. react-lua renders the shop again and compares 50 rows. Immediate mode runs the whole screen. katalyst is fast here only because the bench gives each price its own state, as code by hand does.
-- **Building is mostly Roblox's own work.** A shop of 50 rows built and taken down costs 1.4 ms by hand and 1.5 to 1.7 ms through the builders (make, make-jsx, neomake, altmake), which add almost nothing; 1.7 to 2.1 ms in fluid, Vide, miu and Seam; 2.3 to 3.6 ms in Fusion, yaruil, Chance, ink, react-lua, katalyst and Min; 5.6 to 9.4 ms in Iris, solid, EgooE and Plasma.
-- **One value reaching one label costs 2.5 to 11 µs almost everywhere,** the state-only libraries included, against 2.3 by hand. react-lua costs 28 µs, since a set schedules a render; ink 14; Crate 74, since each `update` starts a thread.
-- **Immediate mode costs every frame, even when nothing changes.** Off Roblox a frame of the idle shop costs 0.13 to 0.17 ms in miu, 0.45 to 0.5 ms in Iris and 1.6 to 2.7 ms in Plasma and EgooE; the others cost nothing that shows.
+- **Rivet's own screens: level with code by hand on building and on one label, 28 times slower on a list.** On Roblox Rivet builds the shop in 1.7 ms (by hand 1.6, fluid 1.7, Vide 2.3) and sets the coins label in 2.6 µs (by hand 2.4, Vide 3.3). A price change costs 74 µs, beside Seam and fluid and seven times Vide, since Rivet walks all 50 rows, compares each item with its copy, and makes the changed row again: the risk plan.md named, now measured ("Rivet's own screens", below).
+- **Building is mostly Roblox's own work.** A shop of 50 rows built and taken down costs 1.6 ms by hand and 1.4 to 1.7 ms through the builders (make, make-jsx, neomake, altmake), within the noise of code by hand; 1.7 ms in fluid and Rivet; 2.1 to 2.3 ms in Vide, miu and Seam; 2.5 to 3.6 ms in Fusion, yaruil, Chance, ink, react-lua, katalyst and Min; 4.9 to 9.8 ms in solid, Iris, EgooE and Plasma.
+- **One value reaching one label costs 2.5 to 9.5 µs almost everywhere,** the state-only libraries included, against 2.4 by hand. react-lua costs 29 µs, since a set schedules a render; ink 17; Crate 70, since each `update` starts a thread.
+- **Immediate mode costs every frame, even when nothing changes.** Off Roblox a frame of the idle shop costs 0.13 to 0.14 ms in miu, 0.25 to 0.33 ms in Iris and 0.9 to 2.3 ms in Plasma and EgooE; the others, Rivet among them, cost nothing that shows.
 - **Seven libraries fail a job as their documentation writes it:** Vinum does not load, objecat makes no Instance, Min and katalyst don't bind what they say they bind, hotfusion's lists call a method it removed, jello runs on a client only, and Depot's README names fields its code doesn't read.
 - **Few are tested.** react-lua, both Fusions, both Vides, Charm, Reflex, Roblox's signals, value-holders and action-journal have more test lines than code and run them in CI. 14 of the 36 with a repository have no tests at all. react-lua's public repository has had no commit since 2024-12-04.
-- **None knows before the game runs what a property reads.** Each finds out at run time, by wrapping values in objects and calling functions. A compiler sees the reads in the code.
+- **None knows before the game runs what a property reads.** Each finds out at run time, by wrapping values in objects and calling functions. A compiler sees the reads in the code; Rivet uses that for a single label, not yet for a list's rows.
 
 How speed was measured. Three jobs, each written the way the library's own documentation shows ([bench/screens.luau](bench/screens.luau), run by [bench/screens.sh](bench/screens.sh)):
 
@@ -19,7 +20,7 @@ How speed was measured. Three jobs, each written the way the library's own docum
 - **coins**: a mounted label shows "Coins: n"; one job is one change of n reaching the label.
 - **price**: the mounted shop; one job is one item's price changing in the game's list and reaching its row.
 
-Each library is checked before it is timed: the labels must show the right text after a frame, and taking the shop down must leave nothing. A library that fails a job is named and not timed on it. Libraries that hold state only do the coins job, with the label set from their own subscription or effect; builders, which make a screen once and keep nothing in step, do the shop job. On Roblox each library runs in its own Luau execution task on a server of the test place, beside the same jobs by hand, so Instances, properties and the task scheduler are Roblox's own; nothing is drawn on a server, so drawing is in no number. A change counts once the deferred work it queued has run: the bench defers itself once after each change. Roblox stops a chain of more than 80 defers in one frame, so a timed run there makes 50 changes and waits a frame before the next. Roblox takes a script of at most 1,048,576 bytes and React alone is 3.6 MB, so each task holds only the modules the library loaded off Roblox, without comments. Off Roblox the same file runs under Luau 0.750 with the stand-in, interpreted and native; there the bench also times a frame with nothing changed, which a script on Roblox cannot time. Two full runs on Roblox on 2026-12-14 differed by up to a seventh on the shop and coins jobs, and by up to a third on the price job.
+Each library is checked before it is timed: the labels must show the right text after a frame, and taking the shop down must leave nothing. A library that fails a job is named and not timed on it. Libraries that hold state only do the coins job, with the label set from their own subscription or effect; builders, which make a screen once and keep nothing in step, do the shop job. On Roblox each library runs in its own Luau execution task on a server of the test place, beside the same jobs by hand, so Instances, properties and the task scheduler are Roblox's own; nothing is drawn on a server, so drawing is in no number. A change counts once the deferred work it queued has run: the bench defers itself once after each change. Roblox stops a chain of more than 80 defers in one frame, so a timed run there makes 50 changes and waits a frame before the next. Roblox takes a script of at most 1,048,576 bytes and React alone is 3.6 MB, so each task holds only the modules the library loaded off Roblox, without comments. Off Roblox the same file runs under Luau 0.750 with the stand-in, interpreted and native; there the bench also times a frame with nothing changed, which a script on Roblox cannot time. Three full runs on Roblox on 2026-12-14 differed by up to a fifth on the shop job, a third on the coins job and two fifths on the price job (katalyst, the fastest after by hand); the tables are the last run, the one with Rivet in it. Rivet is [bench/screens.rivet](bench/screens.rivet), written as a game would write it, compiled at -O1 by `screens.sh`: a Rivet program is a module that returns nothing, so the script changes its last line to hand the bench its four functions, and nothing else.
 
 ## How each one writes a screen, and keeps it in step
 
@@ -118,125 +119,146 @@ Not bugs, but worth knowing: ink does not load under Luau's command line, since 
 
 ## Speed
 
-Every number is the median of 9 runs, in µs, from [bench/screens.out](bench/screens.out) (2026-12-14). Only the Roblox column says what a game pays: there the Instances, properties and scheduler are Roblox's own. Off Roblox they are the stand-in's, so those columns show the library's own code and nothing about Roblox's part. ink loads only on Roblox; Vinum, objecat and jello are in no table, Min and hotfusion are not in the price table.
+Every number is the median of 9 runs, in µs, from [bench/screens.out](bench/screens.out) (2026-12-14). Only the Roblox column says what a game pays: there the Instances, properties and scheduler are Roblox's own. Off Roblox they are the stand-in's, so those columns show the library's own code and nothing about Roblox's part. ink loads only on Roblox; Vinum, objecat and jello are in no table, Min and hotfusion are not in the price table. Each library's task on Roblox runs by hand beside it, but the column divides by the task that runs by hand alone; on the shop job that task was slow this run, so make shows 0.9.
 
 **Build and take down a shop of 50 rows**, µs each
 
 | Library | on Roblox | native | interpreted | × by hand, on Roblox |
 |---|---:|---:|---:|---:|
-| by hand | 1,407 | 1,290 | 1,956 | 1.0 |
-| make (@rbxts) | 1,516 | 1,527 | 1,948 | 1.1 |
-| make-jsx (@rbxts) | 1,552 | 1,479 | 1,643 | 1.1 |
-| neomake (@rbxts) | 1,591 | 1,457 | 1,668 | 1.1 |
-| fluid | 1,663 | 2,853 | 1,922 | 1.2 |
-| altmake (@rbxts) | 1,713 | 1,489 | 1,622 | 1.2 |
-| Vide | 1,957 | 2,522 | 3,150 | 1.4 |
-| miu | 1,976 | 1,606 | 1,723 | 1.4 |
-| Seam | 2,060 | 2,629 | 2,482 | 1.5 |
-| Vide (littensy) | 2,069 | 2,112 | 3,160 | 1.5 |
-| hotfusion (@rbxts) | 2,335 | 3,806 | 3,622 | 1.7 |
-| yaruil (@rbxts) | 2,446 | 4,372 | 3,294 | 1.7 |
-| Fusion 0.3 | 2,528 | 4,677 | 4,613 | 1.8 |
-| Chance | 2,549 | 3,229 | 2,488 | 1.8 |
-| ink | 2,911 |  |  | 2.1 |
-| react-lua | 3,114 | 3,650 | 4,472 | 2.2 |
-| katalyst | 3,198 | 3,110 | 5,196 | 2.3 |
-| Fusion 0.2 (Dionysusnu) | 3,502 | 3,761 | 3,805 | 2.5 |
-| Min | 3,605 | 3,672 | 3,215 | 2.6 |
-| Iris | 5,575 | 8,301 | 7,264 | 4.0 |
-| solid (@rbxts) | 5,612 | 6,997 | 6,944 | 4.0 |
-| EgooE (iris-plasma) | 6,265 | 8,857 | 8,845 | 4.5 |
-| Plasma | 9,378 | 10,629 | 9,401 | 6.7 |
+| by hand | 1,573 | 948 | 1,532 | 1.0 |
+| make (@rbxts) | 1,419 | 960 | 796 | 0.9 |
+| neomake (@rbxts) | 1,571 | 1,700 | 1,169 | 1.0 |
+| make-jsx (@rbxts) | 1,593 | 935 | 906 | 1.0 |
+| fluid | 1,713 | 1,351 | 1,468 | 1.1 |
+| **Rivet** | 1,724 | 1,090 | 970 | 1.1 |
+| altmake (@rbxts) | 1,737 | 1,097 | 1,139 | 1.1 |
+| Vide (littensy) | 2,076 | 1,402 | 1,312 | 1.3 |
+| miu | 2,077 | 1,168 | 982 | 1.3 |
+| Seam | 2,246 | 1,019 | 960 | 1.4 |
+| Vide | 2,306 | 1,584 | 1,395 | 1.5 |
+| yaruil (@rbxts) | 2,518 | 2,769 | 3,100 | 1.6 |
+| hotfusion (@rbxts) | 2,553 | 2,569 | 2,628 | 1.6 |
+| Fusion 0.3 | 2,625 | 1,921 | 3,120 | 1.7 |
+| Chance | 2,761 | 2,683 | 2,379 | 1.8 |
+| ink | 2,946 |  |  | 1.9 |
+| katalyst | 3,252 | 1,997 | 2,124 | 2.1 |
+| react-lua | 3,302 | 3,523 | 2,964 | 2.1 |
+| Fusion 0.2 (Dionysusnu) | 3,485 | 2,736 | 2,896 | 2.2 |
+| Min | 3,638 | 1,921 | 1,512 | 2.3 |
+| solid (@rbxts) | 4,903 | 6,342 | 5,772 | 3.1 |
+| Iris | 6,273 | 3,162 | 2,971 | 4.0 |
+| EgooE (iris-plasma) | 6,528 | 6,878 | 6,857 | 4.2 |
+| Plasma | 9,780 | 8,359 | 8,018 | 6.2 |
 
 **One change of coins reaching its label**, µs each
 
 | Library | on Roblox | native | interpreted | × by hand, on Roblox |
 |---|---:|---:|---:|---:|
-| by hand | 2.29 | 1.06 | 1.28 | 1.0 |
-| Val | 2.53 | 1.34 | 1.72 | 1.1 |
-| Silo (@rbxts) | 2.61 | 1.68 | 1.76 | 1.1 |
-| RoPinia | 2.82 | 1.98 | 1.93 | 1.2 |
-| Depot (@rbxts) | 2.83 | 2.27 | 2.45 | 1.2 |
-| Vide (littensy) | 2.83 | 1.98 | 2.06 | 1.2 |
-| Vide | 2.89 | 1.49 | 2.06 | 1.3 |
-| rodux-remastered (@rbxts) | 3.01 | 2.29 | 2.73 | 1.3 |
-| miu | 3.15 | 2.80 | 2.48 | 1.4 |
-| ReactiveTable | 3.34 | 1.77 | 2.54 | 1.5 |
-| value-holders (@rbxts) | 3.54 | 3.00 | 3.02 | 1.5 |
-| action-journal (@rbxts) | 3.69 | 3.52 | 3.44 | 1.6 |
-| Seam | 3.73 | 4.41 | 5.15 | 1.6 |
-| Rotai | 3.75 | 2.45 | 2.67 | 1.6 |
-| Cascade (@rbxts) | 3.97 | 8.88 | 4.63 | 1.7 |
-| luau-signals | 3.98 | 3.92 | 3.14 | 1.7 |
-| signals (Roblox) | 4.50 | 4.36 | 4.92 | 2.0 |
-| Chance | 4.66 | 3.90 | 4.22 | 2.0 |
-| Charm | 4.69 | 2.84 | 3.59 | 2.0 |
-| Rokux (@rbxts) | 4.73 | 4.50 | 4.40 | 2.1 |
-| Reflex | 4.92 | 4.71 | 4.50 | 2.1 |
-| katalyst | 4.97 | 14.1 | 5.53 | 2.2 |
-| Min | 5.04 | 16.4 | 6.47 | 2.2 |
-| observer (@rbxts) | 5.11 | 6.25 | 4.05 | 2.2 |
-| solid (@rbxts) | 5.33 | 5.11 | 5.57 | 2.3 |
-| hotfusion (@rbxts) | 5.80 | 16.9 | 8.52 | 2.5 |
-| modded-charm (@rbxts) | 6.00 | 19.0 | 8.75 | 2.6 |
-| Stream | 6.38 | 40.1 | 12.2 | 2.8 |
-| Fusion 0.2 (Dionysusnu) | 7.01 | 27.4 | 10.3 | 3.1 |
-| fluid | 7.06 | 26.7 | 10.0 | 3.1 |
-| Fusion 0.3 | 7.22 | 18.4 | 13.7 | 3.2 |
-| yaruil (@rbxts) | 7.47 | 9.10 | 11.6 | 3.3 |
-| Plasma | 7.57 | 22.0 | 10.8 | 3.3 |
-| EgooE (iris-plasma) | 8.41 | 22.8 | 18.9 | 3.7 |
-| BasicState | 8.99 | 22.0 | 10.8 | 3.9 |
-| amulet (@rbxts) | 9.08 | 29.7 | 8.94 | 4.0 |
-| Iris | 10.5 | 14.4 | 13.9 | 4.6 |
-| ink | 13.9 |  |  | 6.1 |
-| react-lua | 27.9 | 59.2 | 57.3 | 12.2 |
-| Crate (@rbxts) | 73.7 | 165 | 136 | 32.2 |
+| by hand | 2.44 | 0.59 | 0.56 | 1.0 |
+| Val | 2.55 | 0.83 | 0.83 | 1.0 |
+| **Rivet** | 2.56 | 0.80 | 0.74 | 1.0 |
+| Depot (@rbxts) | 3.05 | 1.12 | 1.21 | 1.2 |
+| rodux-remastered (@rbxts) | 3.10 | 1.28 | 1.28 | 1.3 |
+| Vide (littensy) | 3.25 | 0.93 | 0.90 | 1.3 |
+| Vide | 3.26 | 0.98 | 0.95 | 1.3 |
+| Seam | 3.29 | 2.47 | 2.25 | 1.3 |
+| ReactiveTable | 3.30 | 1.18 | 1.16 | 1.3 |
+| value-holders (@rbxts) | 3.47 | 1.62 | 1.70 | 1.4 |
+| Silo (@rbxts) | 3.55 | 0.90 | 0.73 | 1.5 |
+| RoPinia | 3.58 | 0.94 | 0.92 | 1.5 |
+| Rotai | 3.70 | 1.35 | 1.35 | 1.5 |
+| miu | 3.72 | 1.21 | 1.14 | 1.5 |
+| action-journal (@rbxts) | 4.01 | 1.55 | 1.50 | 1.6 |
+| Charm | 4.02 | 1.68 | 1.66 | 1.6 |
+| luau-signals | 4.18 | 1.76 | 1.75 | 1.7 |
+| Cascade (@rbxts) | 4.21 | 2.17 | 2.30 | 1.7 |
+| Chance | 4.40 | 2.01 | 1.88 | 1.8 |
+| signals (Roblox) | 4.54 | 2.43 | 2.45 | 1.9 |
+| observer (@rbxts) | 4.88 | 2.19 | 2.07 | 2.0 |
+| katalyst | 4.96 | 2.76 | 2.71 | 2.0 |
+| Rokux (@rbxts) | 5.23 | 2.48 | 2.25 | 2.1 |
+| Reflex | 5.27 | 2.47 | 2.38 | 2.2 |
+| solid (@rbxts) | 6.06 | 3.11 | 2.75 | 2.5 |
+| Stream | 6.06 | 6.89 | 6.11 | 2.5 |
+| Min | 6.11 | 3.23 | 3.01 | 2.5 |
+| hotfusion (@rbxts) | 6.13 | 4.40 | 4.33 | 2.5 |
+| modded-charm (@rbxts) | 6.67 | 4.90 | 4.77 | 2.7 |
+| Fusion 0.2 (Dionysusnu) | 6.96 | 5.30 | 5.89 | 2.8 |
+| amulet (@rbxts) | 7.08 | 5.17 | 4.93 | 2.9 |
+| Fusion 0.3 | 7.15 | 6.37 | 6.11 | 2.9 |
+| fluid | 7.40 | 5.65 | 5.34 | 3.0 |
+| Plasma | 7.42 | 6.13 | 5.73 | 3.0 |
+| yaruil (@rbxts) | 7.50 | 5.68 | 6.51 | 3.1 |
+| BasicState | 7.75 | 4.25 | 4.79 | 3.2 |
+| Iris | 8.91 | 6.53 | 6.98 | 3.6 |
+| EgooE (iris-plasma) | 9.50 | 8.49 | 8.36 | 3.9 |
+| ink | 16.7 |  |  | 6.8 |
+| react-lua | 28.7 | 31.2 | 33.6 | 11.7 |
+| Crate (@rbxts) | 69.5 | 61.3 | 74.5 | 28.4 |
 
 **One price changing in a mounted shop of 50**, µs each
 
 | Library | on Roblox | native | interpreted | × by hand, on Roblox |
 |---|---:|---:|---:|---:|
-| by hand | 2.55 | 1.17 | 1.43 | 1.0 |
-| Vide (littensy) | 7.77 | 8.82 | 11.9 | 3.0 |
-| katalyst | 7.95 | 6.24 | 11.0 | 3.1 |
-| Vide | 8.46 | 9.00 | 11.2 | 3.3 |
-| Chance | 44.4 | 59.2 | 66.0 | 17.4 |
-| Seam | 66.4 | 94.6 | 120 | 26.1 |
-| fluid | 67.6 | 97.7 | 135 | 26.5 |
-| miu | 92.8 | 121 | 137 | 36.4 |
-| solid (@rbxts) | 106 | 134 | 162 | 41.4 |
-| Fusion 0.2 (Dionysusnu) | 125 | 142 | 180 | 49.2 |
-| react-lua | 253 | 420 | 431 | 99.5 |
-| Iris | 264 | 387 | 471 | 103.7 |
-| Fusion 0.3 | 283 | 377 | 425 | 110.9 |
-| Plasma | 630 | 1,311 | 1,661 | 247.3 |
-| yaruil (@rbxts) | 672 | 1,318 | 1,536 | 263.6 |
-| EgooE (iris-plasma) | 771 | 2,123 | 2,086 | 302.5 |
-| ink | 1,148 |  |  | 450.6 |
+| by hand | 2.63 | 0.72 | 0.76 | 1.0 |
+| katalyst | 5.52 | 3.58 | 2.69 | 2.1 |
+| Vide (littensy) | 7.78 | 6.24 | 6.64 | 3.0 |
+| Vide | 10.3 | 5.65 | 6.03 | 3.9 |
+| Chance | 44.2 | 39.4 | 39.4 | 16.8 |
+| fluid | 67.7 | 68.6 | 53.9 | 25.8 |
+| Seam | 73.2 | 57.9 | 47.9 | 27.9 |
+| **Rivet** | 74.3 | 76.4 | 63.5 | 28.3 |
+| miu | 85.1 | 82.3 | 63.3 | 32.4 |
+| Fusion 0.2 (Dionysusnu) | 127 | 143 | 121 | 48.4 |
+| solid (@rbxts) | 134 | 106 | 78.2 | 51.1 |
+| Iris | 261 | 326 | 292 | 99.3 |
+| react-lua | 276 | 299 | 259 | 105.0 |
+| Fusion 0.3 | 311 | 378 | 265 | 118.4 |
+| Plasma | 626 | 1,236 | 976 | 238.4 |
+| EgooE (iris-plasma) | 817 | 1,780 | 1,364 | 311.1 |
+| yaruil (@rbxts) | 820 | 867 | 746 | 312.2 |
+| ink | 1,123 |  |  | 427.6 |
 
 **One frame of the mounted shop with nothing changed (off Roblox only)**, µs each
 
 | Library | native | interpreted |
 |---|---:|---:|
-| Fusion 0.3 | 9.15 | 10.1 |
-| Fusion 0.2 (Dionysusnu) | 9.21 | 10.2 |
-| yaruil (@rbxts) | 10.3 | 24.3 |
-| Chance | 12.5 | 25.5 |
-| react-lua | 19.0 | 21.3 |
-| solid (@rbxts) | 21.4 | 25.5 |
-| Vide | 24.9 | 11.9 |
-| katalyst | 26.2 | 25.3 |
-| fluid | 28.2 | 30.3 |
-| by hand | 29.2 | 27.9 |
-| Vide (littensy) | 29.3 | 10.1 |
-| Seam | 29.6 | 10.2 |
-| miu | 175 | 133 |
-| Iris | 446 | 500 |
-| EgooE (iris-plasma) | 1,960 | 2,712 |
-| Plasma | 2,234 | 1,624 |
+| Fusion 0.2 (Dionysusnu) | 6.25 | 7.63 |
+| Fusion 0.3 | 7.02 | 8.71 |
+| Chance | 15.8 | 27.6 |
+| solid (@rbxts) | 15.9 | 22.8 |
+| fluid | 23.6 | 9.26 |
+| **Rivet** | 24.5 | 10.5 |
+| katalyst | 24.6 | 24.4 |
+| by hand | 24.7 | 8.67 |
+| yaruil (@rbxts) | 24.9 | 24.6 |
+| react-lua | 24.9 | 24.4 |
+| Seam | 25.2 | 8.51 |
+| Vide (littensy) | 26.5 | 8.99 |
+| Vide | 28.2 | 8.54 |
+| miu | 127 | 139 |
+| Iris | 250 | 329 |
+| Plasma | 1,290 | 882 |
+| EgooE (iris-plasma) | 1,716 | 2,349 |
 
-With nothing changed, every library that keeps the screen costs about the stand-in's own frame, 9 to 30 µs; the spread there is noise from the runs before. The immediate-mode libraries run the whole shop each frame: miu 0.13 to 0.17 ms, Iris 0.45 to 0.5 ms, Plasma and EgooE 1.6 to 2.7 ms.
+With nothing changed, every library that keeps the screen costs about the stand-in's own frame, 6 to 28 µs; the spread there is noise from the runs before. The immediate-mode libraries run the whole shop each frame: miu 0.13 to 0.14 ms, Iris 0.25 to 0.33 ms, Plasma and EgooE 0.9 to 2.3 ms.
+
+## Rivet's own screens
+
+Rivet's version of the three jobs ([bench/screens.rivet](bench/screens.rivet)) is the shop as a game writes it: a `var items: [Item]`, a `Frame` whose block has a title and `for item in items { Frame() { ... } }`, and `items[i].price = price`. Rivet passes every check, on Roblox and off.
+
+| Job | Rivet on Roblox | by hand, in the same task | × |
+|---|---:|---:|---:|
+| shop, built and taken down | 1,729 µs | 1,362 µs | 1.3 |
+| coins, one change | 2.47 µs | 2.18 µs | 1.1 |
+| price, one change in a shop of 50 | 75.9 µs | 2.24 µs | 34 |
+
+(A run of Rivet and by hand alone, before the full run; the full run gave Rivet 1,724, 2.56 and 74.3.)
+
+- **Coins is code by hand plus one call.** `coins = n` is followed by `rivet_show`, which calls the label's one function, which sets `Text`. Only Val is as close.
+- **Building is as cheap as a builder.** Each `TextLabel(...)` is `Instance.new` and its properties, as by hand. What Rivet adds is the row bookkeeping: a copy of each item, a closure per row, and one `GetChildren` of the shop after each new row to learn what the row made (at most 0.76 µs each on Roblox, so at most 38 µs of the 1.7 ms).
+- **A price change pays for the whole list.** `items[i].price = price` tells every follower of `items`, and the `for` runs its rows again: it reads the shop's children once, compares each of the 50 items with the copy its row keeps (`rivet_same`), and when one differs looks through every old row for a match before making the row again. Timed on Roblox in one task: the walk alone, with a price set to what it was, costs 22 µs; with a price changed, 63 µs; making and destroying one row's three Instances by hand costs 13 µs. So roughly a third is the walk, a third the search for a match, and a third the new row. A change to many items at once searches once per changed row, so it grows with the square of the list.
+- **What by hand does that Rivet doesn't:** it keeps the price label of each row and sets its `Text`. The compiler sees that `items[i].price = price` changes one field of one item, and that the row reads `item.price` only in one label's `Text`; that is the information Vide gets at run time from a source per index. Using it is the work: a change to one item's field sets the labels that read it and keeps the row, as by hand does. It is under "Start now" in the state file.
 
 ## Reliability
 
@@ -323,8 +345,8 @@ The census puts 208 projects under pain 40. The 46 above were run. The other 162
 
 ## So
 
-- The fine-grained family is the one that keeps a screen in step cheaply: Vide builds within 1.4 times of code by hand and keeps a price in step within 3.3 times, and it is small (1,706 lines) and well tested (3,629 lines of tests). Rivet's screens are in this family (decisions.md, 2026-12-14, "A property follows what its value reads").
-- What Vide still pays is finding the reads at run time: every value is a `source` called as a function, every bound property an effect closure, every list a source per index. Rivet's compiler sees which properties read which `var`s (language.md, "A property follows what its value reads"), so a change can set only the labels it reaches, as the by-hand column does. One difference to time: a Rivet `for` keeps each row whose item is the same and makes a changed row again, which is how Fusion 0.3 meets the price job (283 µs); Vide keeps a source per index and sets only the changed row's label (8 µs).
-- Building costs what Roblox's Instances cost, whatever the form: builders that add nothing cost 1.1 to 1.2 times code by hand. So the form of a screen is chosen for reading, not speed ("An Instance's children go in a block after it").
+- The fine-grained family is the one that keeps a screen in step cheaply: Vide builds within 1.3 to 1.5 times of code by hand and keeps a price in step within 3 to 4 times, and it is small (1,706 lines) and well tested (3,629 lines of tests). Rivet's screens are in this family (decisions.md, 2026-12-14, "A property follows what its value reads").
+- What Vide still pays is finding the reads at run time: every value is a `source` called as a function, every bound property an effect closure, every list a source per index. Rivet's compiler sees which properties read which `var`s (language.md, "A property follows what its value reads"), so a change can set only the labels it reaches, as the by-hand column does. One difference, now timed: a Rivet `for` keeps each row whose item is the same and makes a changed row again, as Fusion 0.3 does (311 µs, where Fusion also runs its graph); Rivet costs 74 µs, and Vide, which keeps a source per index and sets only the changed row's label, 10.
+- Building costs what Roblox's Instances cost, whatever the form: builders that add nothing cost about what code by hand costs, and Rivet 1.1 to 1.3 times. So the form of a screen is chosen for reading, not speed ("An Instance's children go in a block after it").
 - Immediate mode suits tools and debug screens, which is what Iris says it is for, not game screens: it costs every frame and finds widgets by line number.
-- Rivet's own output has not been timed on these three jobs. That is the next step for this pain: the same jobs written in Rivet, beside these columns.
+- Rivet's own output, timed on the same jobs: as fast as a builder on building, as fast as by hand on one label, and in the middle of the pack on a list, where it walks every row and makes the changed one again while Vide sets one label. The compiler already knows which label a field reaches; the list job is where it should use that next.
