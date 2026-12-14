@@ -1,0 +1,78 @@
+fn min_max(list: [int]) -> (int, int) {
+    var low = list[1]
+    var high = list[1]
+    for n in list {
+        if n < low {
+            low = n
+        }
+        if n > high {
+            high = n
+        }
+    }
+    (low, high)
+}
+
+fn spread(list: [int]) -> (int, int, int) {
+    let (low, high) = min_max(list)
+    if low == high {
+        return (low, high, 0)
+    }
+    (low, high, high - low)
+}
+
+fn first_two(list: [int]) -> (int, int) {
+    min_max(list)
+}
+
+let (low, high) = min_max([4, 9, 2, 7])
+print("{low} {high}")
+let (_, _, gap) = spread([4, 9, 2, 7])
+print(gap)
+let pair = (1, "one")
+let (n, word) = pair
+print("{n} {word}")
+let held = first_two([3, 1])
+let (a, b) = held
+print(a + b)
+let named: (number, string?) = (1, nil)
+let (x, label) = named
+print("{x} {label ?? "none"}")
+let scores = [("Ana", 3), ("Bo", 5)]
+var total = 0
+for (name, score) in scores {
+    total += score
+    print(name)
+}
+print(total)
+let nested = ((1, 2), 3)
+let ((p, q), r) = nested
+print(p + q + r)
+
+enum Found {
+    At((int, int))
+    Nowhere
+}
+fn find(grid: [[int]], v: int) -> Found {
+    for y in 1..grid.len() {
+        for x in 1..grid[y].len() {
+            if grid[y][x] == v {
+                return .At((x, y))
+            }
+        }
+    }
+    Found.Nowhere
+}
+match find([[1, 2], [3, 4]], 3) {
+    At((x, y)) => print("at {x} {y}")
+    Nowhere => print("nowhere")
+}
+fn parse(s: string) -> Result[(string, int), string] {
+    if s == "" {
+        return Err("empty")
+    }
+    Ok((s, string.len(s)))
+}
+match parse("abc") {
+    Ok((text, size)) => print("{text} {size}")
+    Err(e) => print(e)
+}

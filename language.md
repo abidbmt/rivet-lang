@@ -142,6 +142,26 @@ fn none[T]() -> [T] {
 let nothing: [string] = none()
 ```
 
+A tuple holds a few values of their own types, `(int, string)`. `let (a, b) = ...` takes one apart, `_` skips a value, and a pattern does the same inside a case, `Ok((value, info))`, or after `for`. A function that gives back a tuple gives Luau's several values, so a Roblox method that gives two, such as `GetBoundingBox`, gives a tuple. Tuples are told apart by their values, not with `==`, and a type parameter never stands for one.
+
+```rivet
+fn low_high(items: [int]) -> (int, int) {
+    var low = items[1]
+    var high = items[1]
+    for n in items {
+        low = math.min(low, n)
+        high = math.max(high, n)
+    }
+    (low, high)
+}
+let (low, high) = low_high([4, 9, 2])
+let pair: (int, string) = (1, "one")
+let (_, word) = pair
+for (who, points) in [("Ana", 3), ("Bo", 5)] {
+    print("{who}: {points}")
+}
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included.
@@ -907,15 +927,7 @@ let poem = """
     first line
     second line, {coins}
     """
-let pair = (1, "one")
 let steps = 1..10
-```
-
-### Names
-
-```rivet
-let (x, y) = pair
-let (_, label) = pair
 ```
 
 ### Operators
@@ -1000,7 +1012,6 @@ type PlayerId = int
 
 ```rivet
 let h: Set[string] = Set(["x"])
-let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil

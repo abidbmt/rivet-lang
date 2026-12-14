@@ -68,6 +68,7 @@ pub fn check_names(
         in_test: false,
         pinned: HashMap::new(),
         type_params: HashMap::new(),
+        prelude: Vec::new(),
         names: Names {
             at,
             ..Names::default()
@@ -226,6 +227,9 @@ struct Checker<'a> {
     pinned: HashMap<ExprId, TExprId>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
+    /// The `let`s a pattern's tuple adds at the start of its arm:
+    /// `Ok((value, info))` binds the tuple, then takes it apart.
+    prelude: Vec<TStmt>,
     /// What each name means, for the editor.
     names: Names,
     /// The Luau packages each module brings in with `use astar`.
@@ -951,9 +955,13 @@ impl<'a> Checker<'a> {
                 let t = self.ty(*t);
                 self.p.types.optional(t)
             }
-            TypeKind::Tuple(_) => {
-                self.planned(span, "a tuple type");
-                ERROR
+            TypeKind::Tuple(ts) => {
+                let ts: Vec<TypeId> = ts.iter().map(|t| self.ty(*t)).collect();
+                if ts.contains(&UNIT) {
+                    self.error(span, "a tuple holds values, and `()` is none");
+                    return ERROR;
+                }
+                self.p.types.add(Ty::Tuple(ts))
             }
             TypeKind::Fn(ps, r) => {
                 let ps = ps.iter().map(|p| self.ty(*p)).collect();
@@ -991,6 +999,18 @@ impl<'a> Checker<'a> {
                 self.name_of(u)
             );
             self.error(span, msg);
+            return false;
+        }
+        if matches!(self.p.types.get(u), Ty::Tuple(_)) {
+            let msg = format!(
+                "`{}` would be {}, and a type parameter can't stand for a tuple",
+                self.name_of(t),
+                self.name_of(u)
+            );
+            self.diags.push(
+                Diagnostic::new(span, msg)
+                    .help("a struct names what it holds: `struct Pair { a: int  b: string }`"),
+            );
             return false;
         }
         if matches!(self.p.types.get(u), Ty::Result(..)) {
@@ -2623,7 +2643,14 @@ impl<'a> Checker<'a> {
                 value,
                 children,
             } => {
+                let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
+                if let PatKind::Tuple(_) = &pat.kind
+                    && children.is_none()
+                {
+                    self.let_parts(pat_id, *ty, *value, client, span, out);
+                    return;
+                }
                 let PatKind::Name(name) = &pat.kind else {
                     self.planned(pat.span, "a pattern after `let`");
                     return;
@@ -2767,6 +2794,151 @@ impl<'a> Checker<'a> {
             }
             other => self.planned(span, decl_name(other)),
         }
+    }
+
+    /// `let (a, b) = f()`: the tuple in a name of its own, then a `let` for
+    /// each part, which the Luau writes as `local a, b = f()`.
+    #[allow(clippy::too_many_arguments)]
+    fn let_parts(
+        &mut self,
+        pat: tree::PatId,
+        ty: Option<tree::TypeId>,
+        value: ExprId,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let declared = ty.map(|t| self.ty(t));
+        let v = match declared {
+            Some(t) => self.expr_to(value, t),
+            None => self.expr(value, None),
+        };
+        let vty = declared.unwrap_or(self.p.expr(v).ty);
+        let side = if !self.at_top() {
+            Side::Both
+        } else if client {
+            Side::Client
+        } else if self.shareable(v) {
+            Side::Both
+        } else {
+            Side::Server
+        };
+        let whole = self.parts_local(pat, vty);
+        self.p.locals[whole as usize].side = side;
+        out.stmts.push(TStmt::Let {
+            local: whole,
+            value: v,
+            span,
+        });
+        self.take_apart(pat, whole, side, span, out);
+    }
+
+    /// A name for a whole tuple a pattern takes apart, named for its parts.
+    fn parts_local(&mut self, pat: tree::PatId, ty: TypeId) -> LocalId {
+        let name = match &self.tree.pat(pat).kind {
+            PatKind::Tuple(ps) => ps
+                .iter()
+                .map(|&q| match &self.tree.pat(q).kind {
+                    PatKind::Name(n) if n != "_" => n.clone(),
+                    _ => "x".to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("_"),
+            _ => "parts".to_string(),
+        };
+        let id = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name,
+            ty,
+            mutable: false,
+            span: self.tree.pat(pat).span,
+            side: Side::Both,
+            made: Made::Parts,
+        });
+        id
+    }
+
+    /// A `let` for each name of a tuple pattern, reading its part of
+    /// `whole`, which holds the tuple.
+    fn take_apart(
+        &mut self,
+        pat: tree::PatId,
+        whole: LocalId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let p = self.tree.pat(pat);
+        let ty = self.p.locals[whole as usize].ty;
+        let PatKind::Tuple(ps) = &p.kind else {
+            return;
+        };
+        let ts = match self.p.types.get(ty).clone() {
+            Ty::Tuple(ts) => ts,
+            Ty::Error => vec![ERROR; ps.len()],
+            _ => {
+                let msg = format!(
+                    "this is {}, and `(a, b)` takes a tuple apart",
+                    self.name_of(ty)
+                );
+                self.error(p.span, msg);
+                vec![ERROR; ps.len()]
+            }
+        };
+        if ts.len() != ps.len() {
+            let msg = format!(
+                "this tuple holds {} values, and the pattern names {}",
+                ts.len(),
+                ps.len()
+            );
+            self.error(p.span, msg);
+        }
+        for (i, (&q, &t)) in ps
+            .iter()
+            .zip(ts.iter().chain(std::iter::repeat(&ERROR)))
+            .enumerate()
+        {
+            let qp = self.tree.pat(q);
+            let qspan = qp.span;
+            let held = self.p.add(TExprKind::Local(whole), ty, qspan);
+            let part = self.p.add(TExprKind::TupleGet(held, i as u32), t, qspan);
+            match &qp.kind {
+                PatKind::Name(n) if n == "_" => {}
+                PatKind::Name(n) => {
+                    let n = n.clone();
+                    let l = self.new_local(&n, t, false, qspan);
+                    self.p.locals[l as usize].side = side;
+                    out.stmts.push(TStmt::Let {
+                        local: l,
+                        value: part,
+                        span,
+                    });
+                }
+                PatKind::Tuple(_) => {
+                    let inner = self.parts_local(q, t);
+                    self.p.locals[inner as usize].side = side;
+                    out.stmts.push(TStmt::Let {
+                        local: inner,
+                        value: part,
+                        span,
+                    });
+                    self.take_apart(q, inner, side, span, out);
+                }
+                _ => self.planned(qspan, "this pattern inside a tuple"),
+            }
+        }
+    }
+
+    /// A tuple pattern among a case's values, `Ok((value, info))`: a name
+    /// for the whole, and its parts taken apart at the start of the arm.
+    fn tuple_in_pattern(&mut self, q: tree::PatId, ty: TypeId) -> LocalId {
+        let whole = self.parts_local(q, ty);
+        self.p.locals[whole as usize].made = Made::Read;
+        let span = self.tree.pat(q).span;
+        let mut pre = Block::default();
+        self.take_apart(q, whole, Side::Both, span, &mut pre);
+        self.prelude.extend(pre.stmts);
+        whole
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3850,14 +4022,28 @@ impl<'a> Checker<'a> {
                 }
             };
             let p = self.tree.pat(pat);
-            let PatKind::Name(name) = &p.kind else {
-                self.planned(p.span, "this pattern after `for`");
-                return;
-            };
             self.scopes.push(HashMap::new());
-            let var = (name != "_").then(|| self.new_local(name, item, false, p.span));
+            let mut pre = Block::default();
+            let var = match &p.kind {
+                PatKind::Name(name) => {
+                    (name != "_").then(|| self.new_local(name, item, false, p.span))
+                }
+                // `for (name, score) in scores`, over a list of tuples.
+                PatKind::Tuple(_) => {
+                    let whole = self.parts_local(pat, item);
+                    self.p.locals[whole as usize].made = Made::Read;
+                    self.take_apart(pat, whole, Side::Both, span, &mut pre);
+                    Some(whole)
+                }
+                _ => {
+                    self.planned(p.span, "this pattern after `for`");
+                    self.scopes.pop();
+                    return;
+                }
+            };
             self.fns.last_mut().unwrap().loops += 1;
-            let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+            let mut body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+            body.stmts.splice(0..0, pre.stmts);
             self.fns.last_mut().unwrap().loops -= 1;
             self.scopes.pop();
             out.stmts.push(TStmt::Each {
@@ -4130,6 +4316,41 @@ impl<'a> Checker<'a> {
                         self.err_expr(span)
                     }
                 }
+            }
+            ExprKind::Tuple(items) => {
+                let want = hint.map(|h| self.p.types.strip_optional(h));
+                let hints: Vec<Option<TypeId>> = match want.map(|h| self.p.types.get(h).clone()) {
+                    Some(Ty::Tuple(ts)) if ts.len() == items.len() => {
+                        ts.into_iter().map(Some).collect()
+                    }
+                    _ => vec![None; items.len()],
+                };
+                let mut vs = Vec::new();
+                let mut ts = Vec::new();
+                for (&it, h) in items.iter().zip(hints) {
+                    let v = match h {
+                        Some(h) => self.expr_to(it, h),
+                        None => self.expr(it, None),
+                    };
+                    let t = match h {
+                        Some(h) => h,
+                        None => self.p.expr(v).ty,
+                    };
+                    if t == UNIT {
+                        let at = self.p.expr(v).span;
+                        self.error(at, "this gives no value, so a tuple can't hold it");
+                    } else if t == NIL {
+                        let at = self.p.expr(v).span;
+                        self.error(
+                            at,
+                            "a `nil` in a tuple needs its type: `let p: (int, Part?) = (1, nil)`",
+                        );
+                    }
+                    vs.push(v);
+                    ts.push(t);
+                }
+                let ty = self.p.types.add(Ty::Tuple(ts));
+                self.p.add(TExprKind::Tuple(vs), ty, span)
             }
             ExprKind::SelfValue => {
                 if let Some(Binding::Local(_)) = self.lookup("self") {
@@ -5254,6 +5475,11 @@ impl<'a> Checker<'a> {
                         self.name_of(bty)
                     );
                     self.error(span, msg);
+                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_)) {
+                    self.diags.push(
+                        Diagnostic::new(span, "two tuples are compared value by value")
+                            .help("take them apart first: `let (a, b) = pair`"),
+                    );
                 } else if let Ty::Result(ok, err) = t.get(aty).clone() {
                     let other = self.p.expr(b).ty;
                     let (ok2, err2) = match t.get(other) {
@@ -6268,16 +6494,7 @@ impl<'a> Checker<'a> {
             };
             out.push(self.expr_to(a.value, want));
         }
-        let ret = match &sig.ret {
-            roblox::ApiType::Tuple(ts) if !ts.is_empty() => {
-                self.planned(
-                    span,
-                    "a Roblox function that gives back more than one value",
-                );
-                ERROR
-            }
-            r => self.p.types.from_api(r),
-        };
+        let ret = self.p.types.from_api(&sig.ret);
         (out, ret)
     }
 
@@ -6943,12 +7160,19 @@ impl<'a> Checker<'a> {
         for arm in arms {
             self.scopes.push(HashMap::new());
             let mut pats = Vec::new();
+            let outer = std::mem::take(&mut self.prelude);
             for &p in &arm.pats {
                 let pat = self.pattern(p, sty, arm.pats.len() > 1);
                 pats.push(pat);
             }
+            let prelude = std::mem::replace(&mut self.prelude, outer);
+            if let (Some(g), false) = (arm.guard, prelude.is_empty()) {
+                let at = self.tree.expr(g).span;
+                self.planned(at, "an `if` on an arm that takes a tuple apart");
+            }
             let guard = arm.guard.map(|g| self.expr_to(g, BOOL));
-            let body = self.arm_body(arm.body, want);
+            let mut body = self.arm_body(arm.body, want);
+            body.stmts.splice(0..0, prelude);
             self.scopes.pop();
             if guard.is_none() {
                 for p in &pats {
@@ -7153,6 +7377,9 @@ impl<'a> Checker<'a> {
                             }
                             binds.push(Some(self.new_local(n, ty, false, ap.span)));
                         }
+                        PatKind::Tuple(_) if !alternatives => {
+                            binds.push(Some(self.tuple_in_pattern(a, ty)));
+                        }
                         _ => {
                             self.planned(ap.span, "a pattern inside a case's values");
                             binds.push(None);
@@ -7246,6 +7473,10 @@ impl<'a> Checker<'a> {
                 let n = n.clone();
                 let aspan = ap.span;
                 Pattern::Case(c, vec![Some(self.new_local(&n, ty, false, aspan))])
+            }
+            PatKind::Tuple(_) if !alternatives => {
+                let whole = self.tuple_in_pattern(args[0], ty);
+                Pattern::Case(c, vec![Some(whole)])
             }
             _ => {
                 self.planned(ap.span, "a pattern inside a case's values");

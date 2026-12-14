@@ -137,6 +137,9 @@ pub enum Made {
     /// Holds a top-level name's value, which never changes, for a loop to
     /// read without going outside its function: it takes that name.
     Copy(LocalId),
+    /// Holds a tuple the `let`s after it take apart, `let (a, b) = f()`;
+    /// written `local a, b = f()` when nothing else reads it.
+    Parts,
 }
 
 #[derive(Debug, Clone)]
@@ -523,6 +526,12 @@ pub enum TExprKind {
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
+    /// `(a, b)`: a tuple. A call that gives one gives its values as Luau's
+    /// several values; any other tuple is a table, `{a, b}`.
+    Tuple(Vec<TExprId>),
+    /// The value at this place of a tuple, counted from 0, as `let (a, b)`
+    /// takes it apart.
+    TupleGet(TExprId, u32),
     /// A property that follows what its value reads, among an Instance's
     /// properties: the value, a function value with no parameters, is worked
     /// out now and again after each change to what it reads, which the
@@ -721,7 +730,10 @@ impl Program {
             TExprKind::MakeOk(a) => a.iter().copied().collect(),
             TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
-            TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
+            TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
+                vec![*a]
+            }
+            TExprKind::Tuple(items) => items.clone(),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::Child(a, _, _)

@@ -1563,3 +1563,19 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            for (id, call) in event.listeners { }
   why:     a loop reading key and value is 5.0 per 1,000 lines (research/forms/counts.md), and two of the six real files met it. Luau iterates a table as Lua 5.1's `next` does, and Lua 5.1's manual says "The behavior of `next` is undefined if, during the traversal, you assign any value to a non-existent field in the table" (lua.org/manual/5.1, `next`, read 2026-12-14); Luau's iteration RFC adds only that the order is unspecified. So Rivet's loop goes over the map as it was when it began. That is Luau's own loop when nothing in it may set or remove a key of a map of that type (the effects pass), and `table.clone` of it when something may, so a loop that counts pays nothing and a loop that changes the map can't skip or repeat. The names are a pair, `(key, value)`, `_` for either; `for x in map` is an error that writes the pair. No set order, as in Luau. event-emitter.rivet loses its `.clone()`.
   undo:    easy: check.rs for_map; luau.rs TStmt::Each with a key
+
+2026-12-14  Tuples: `(int, string)`, `let (a, b) = f()`, given back as Luau's several values
+  before:  fn low_high(items: [int]) -> (int, int) { }       -- error: a tuple type is planned
+           let (_, size) = model.GetBoundingBox()           -- error: a Roblox function that gives back more than one value is planned
+  after:   fn low_high(items: [int]) -> (int, int) {
+               (low, high)                                  -- Luau: return low, high
+           }
+           let (low, high) = low_high([4, 9, 2])            -- Luau: local low: number, high: number = low_high({4, 9, 2})
+           let (_, size) = model.GetBoundingBox()           -- Luau: local _, size: vector = model:GetBoundingBox()
+           let pair: (int, string) = (1, "one")             -- any other tuple is a table, {1, "one"}
+           match parse(text) {
+               Ok((name, n)) => print("{name} {n}")
+           }
+           for (who, points) in [("Ana", 3), ("Bo", 5)] { }
+  why:     several values given back are 5.0 per 1,000 lines of Luau, and as many taken from one call (research/forms/README.md); throttle meets them in a Result, and 21 Roblox functions give two or three (`GetBoundingBox`, `ToOrientation`, `string.find`). A call that gives a tuple gives Luau's several values, so `let (a, b) = f()` makes no table, as Luau by hand; a tuple held whole, put in a list or a Result, or read from a call in any other place is a table `{a, b}`, which `{f()}` makes from a call. The checker writes `let (a, b) = e` as the tuple in a name and a `let` for each part, so every pass sees plain `let`s, and the writer puts them back on one line when nothing else reads the tuple. Because the convention is the call's, a type parameter can't stand for a tuple (a generic body can't know to take several values), and research/forms' "`Signal[T]` with a tuple `T`" is not taken: a struct names what it holds. Tuples are told apart by their values, so `==` on them is an error, and a tuple can't be saved or sent in a remote yet. Not built: `t.0`, a tuple pattern of literals in `match`, an `if` on an arm that takes a tuple apart.
+  undo:    medium: check.rs let_parts, take_apart, tuple_in_pattern; luau.rs is_many, spread, parts_let

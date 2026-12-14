@@ -467,6 +467,7 @@ fn write_with(
         testing,
         play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
+        many_ret: false,
         analysis: None,
         fresh: HashSet::new(),
         rows: HashMap::new(),
@@ -1412,6 +1413,11 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
                 names[i] = n;
             }
             Made::Copy(src) => names[i] = names[src as usize].clone(),
+            Made::Parts => {
+                let n = free_name(&l.name, &taken, &HashSet::new());
+                taken.insert(n.clone());
+                names[i] = n;
+            }
         }
     }
     names
@@ -1568,6 +1574,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
+    /// The function being written gives back a tuple, as several values.
+    many_ret: bool,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
     /// What code changes, for loops over entity structs; made when first
@@ -3068,7 +3076,16 @@ impl Writer<'_> {
     fn block(&mut self, b: &Block, tail: &Tail) {
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
+        let mut skip = 0;
         for (i, s) in b.stmts.iter().enumerate() {
+            if skip > 0 {
+                skip -= 1;
+                continue;
+            }
+            if let Some(k) = self.parts_let(b, i) {
+                skip = k;
+                continue;
+            }
             let last = i + 1 == n && b.tail.is_none();
             self.stmt(s, last);
         }
@@ -3084,8 +3101,8 @@ impl Writer<'_> {
             (Some(d), Some(t)) if self.p.expr(t).ty != NEVER => match tail {
                 Tail::Return if self.constant(t) => {
                     self.line(&format!("rivet_done({d})"));
-                    let v = self.value(t);
-                    self.line(&format!("return {}", v.text));
+                    let v = self.returned(t);
+                    self.line(&format!("return {v}"));
                 }
                 Tail::Return => {
                     let r = self.temp();
@@ -3103,6 +3120,7 @@ impl Writer<'_> {
                         self.at = saved;
                     }
                     self.line(&format!("rivet_done({d})"));
+                    let r = self.returned_held(&r, t);
                     self.line(&format!("return {r}"));
                 }
                 _ => {
@@ -3182,8 +3200,8 @@ impl Writer<'_> {
             match tail {
                 Tail::Discard => self.expr_stmt(e, true),
                 Tail::Return => {
-                    let v = self.value(e);
-                    self.line(&format!("return {}", v.text));
+                    let v = self.returned(e);
+                    self.line(&format!("return {v}"));
                 }
                 Tail::Assign(name) => {
                     let v = self.value(e);
@@ -3378,7 +3396,10 @@ impl Writer<'_> {
                 } else {
                     Tail::Return
                 };
+                let many = matches!(self.p.types.get(func.ret), Ty::Tuple(_));
+                let outer = std::mem::replace(&mut self.many_ret, many);
                 self.fn_block(&func.body, &tail);
+                self.many_ret = outer;
                 for (l, _, _) in slots {
                     self.rows.remove(&l);
                 }
@@ -4003,7 +4024,7 @@ impl Writer<'_> {
             | TExprKind::EntityRemove(..)
             | TExprKind::ListRemove(..)
             | TExprKind::Play(..) => {
-                let v = self.value(e);
+                let v = self.value_raw(e);
                 self.line(&v.text);
             }
             _ => {
@@ -4242,14 +4263,15 @@ impl Writer<'_> {
             TExprKind::Return(None) => "return".to_string(),
             // A value given back is worked out before what is deferred runs.
             TExprKind::Return(Some(v)) if done.is_some() && !self.constant(*v) => {
-                let v = self.value(*v);
+                let v = *v;
+                let x = self.value(v);
                 let r = self.temp();
-                before.push(format!("local {r} = {}", v.text));
-                format!("return {r}")
+                before.push(format!("local {r} = {}", x.text));
+                format!("return {}", self.returned_held(&r, v))
             }
             TExprKind::Return(Some(v)) => {
-                let v = self.value(*v);
-                format!("return {}", v.text)
+                let v = self.returned(*v);
+                format!("return {v}")
             }
             TExprKind::Break => "break".to_string(),
             TExprKind::Continue => "continue".to_string(),
@@ -4714,7 +4736,140 @@ impl Writer<'_> {
     // ---- Expressions ----
 
     /// Writes `e` as a Luau expression, writing first any statements it needs.
+    /// `let (a, b) = f()`, which the checker makes a `let` of the tuple and
+    /// one `let` for each part, written `local a, b = f()` when nothing else
+    /// reads the tuple. Gives how many `let`s after the first it wrote.
+    fn parts_let(&mut self, b: &Block, i: usize) -> Option<usize> {
+        let TStmt::Let {
+            local: whole,
+            value,
+            span,
+        } = &b.stmts[i]
+        else {
+            return None;
+        };
+        if self.p.locals[*whole as usize].made != Made::Parts {
+            return None;
+        }
+        let arity = match self.p.types.get(self.p.locals[*whole as usize].ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => return None,
+        };
+        let mut parts: Vec<Option<LocalId>> = vec![None; arity];
+        let mut k = 0;
+        for s in &b.stmts[i + 1..] {
+            let TStmt::Let { local, value, .. } = s else {
+                break;
+            };
+            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
+                break;
+            };
+            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == *whole) {
+                break;
+            }
+            parts[at as usize] = Some(*local);
+            k += 1;
+        }
+        let mut reads = 0;
+        self.p.each_expr_in_block(b, &mut |x| {
+            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == *whole) {
+                reads += 1;
+            }
+        });
+        let plain =
+            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
+        if reads != k || !parts.iter().flatten().all(plain) || !plain(whole) {
+            return None;
+        }
+        self.at = self.file.text_line(span.start);
+        let names: Vec<String> = parts
+            .iter()
+            .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
+            .collect();
+        let v = self.spread(*value);
+        self.line(&format!("local {} = {v}", names.join(", ")));
+        Some(k)
+    }
+
+    /// A value, as one Luau value: a call that gives a tuple gives several,
+    /// so they go into a table.
     fn value(&mut self, e: TExprId) -> Val {
+        if self.is_many(e) {
+            let v = self.value_raw(e);
+            return Val::atom(format!("{{{}}}", v.text));
+        }
+        self.value_raw(e)
+    }
+
+    /// Whether `e` is a call whose tuple comes as several Luau values. A
+    /// type parameter never stands for a tuple, so its type says.
+    fn is_many(&self, mut e: TExprId) -> bool {
+        while let TExprKind::Await(a) = self.p.expr(e).kind {
+            e = a;
+        }
+        let x = self.p.expr(e);
+        matches!(self.p.types.get(x.ty), Ty::Tuple(_))
+            && matches!(
+                x.kind,
+                TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+            )
+    }
+
+    /// A tuple's values, as a list Luau gives back or puts in several
+    /// locals: `a, b`, or a call's own.
+    fn spread(&mut self, e: TExprId) -> String {
+        if self.is_many(e) {
+            return self.value_raw(e).text;
+        }
+        if let TExprKind::Tuple(items) = &self.p.expr(e).kind {
+            let items = items.clone();
+            let vs = self.values(&items);
+            return vs
+                .into_iter()
+                .map(|v| v.text)
+                .collect::<Vec<_>>()
+                .join(", ");
+        }
+        let n = match self.p.types.get(self.p.expr(e).ty) {
+            Ty::Tuple(ts) => ts.len(),
+            _ => 1,
+        };
+        let v = self.value(e);
+        let t = if v.prec == P_ATOM && !v.text.contains('(') {
+            v.text
+        } else {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            t
+        };
+        (1..=n)
+            .map(|i| format!("{t}[{i}]"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// What a function gives back, after `return`: a tuple as its values.
+    fn returned(&mut self, e: TExprId) -> String {
+        if self.many_ret && matches!(self.p.types.get(self.p.expr(e).ty), Ty::Tuple(_)) {
+            self.spread(e)
+        } else {
+            self.value(e).text
+        }
+    }
+
+    /// A held value given back after what is deferred runs: a tuple's from
+    /// the table it is held in.
+    fn returned_held(&self, r: &str, e: TExprId) -> String {
+        match self.p.types.get(self.p.expr(e).ty) {
+            Ty::Tuple(ts) if self.many_ret => (1..=ts.len())
+                .map(|i| format!("{r}[{i}]"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            _ => r.to_string(),
+        }
+    }
+
+    fn value_raw(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
         if matches!(
             x.kind,
@@ -4729,7 +4884,23 @@ impl Writer<'_> {
         }
         match &x.kind {
             // Only a mark, taken off after checking.
-            TExprKind::Await(a) => self.value(*a),
+            TExprKind::Await(a) => self.value_raw(*a),
+            TExprKind::Tuple(items) => {
+                let items = items.clone();
+                let vs = self.values(&items);
+                let parts: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(format!("{{{}}}", parts.join(", ")))
+            }
+            TExprKind::TupleGet(t, i) => {
+                let (t, i) = (*t, *i);
+                let v = self.value(t);
+                let held = if v.prec == P_ATOM && !v.text.starts_with('{') {
+                    v.text
+                } else {
+                    format!("({})", v.text)
+                };
+                Val::atom(format!("{held}[{}]", i + 1))
+            }
             TExprKind::Number(n) => {
                 let s = number(*n);
                 if s.starts_with('-') {
@@ -5134,11 +5305,16 @@ impl Writer<'_> {
                 };
                 self.line(&format!("{native}local function {t}({})", ps.join(", ")));
                 self.indent += 1;
-                let gives = match self.p.types.get(x.ty) {
-                    Ty::Fn(_, r) => *r != crate::types::UNIT,
-                    _ => false,
+                let (gives, many) = match self.p.types.get(x.ty) {
+                    Ty::Fn(_, r) => (
+                        *r != crate::types::UNIT,
+                        matches!(self.p.types.get(*r), Ty::Tuple(_)),
+                    ),
+                    _ => (false, false),
                 };
+                let outer = std::mem::replace(&mut self.many_ret, many);
                 self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
+                self.many_ret = outer;
                 self.indent -= 1;
                 self.line("end");
                 Val::atom(t)
