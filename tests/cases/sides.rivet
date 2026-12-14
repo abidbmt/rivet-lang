@@ -33,3 +33,8 @@ client {
 }
 ask(2)
 tell.all("hi")
+
+saved struct Score {
+    points: int = 0
+}
+let points = Score.mine.points

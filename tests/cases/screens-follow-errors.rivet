@@ -1,0 +1,31 @@
+saved struct Progress {
+    coins: int = 0
+}
+
+var names: [string] = []
+var shown = 0
+
+fn bump() -> string {
+    shown += 1
+    "{shown}"
+}
+
+fn panel() {
+    Frame(Parent: workspace) {
+        TextLabel(Text: bump())
+        for name in names {
+            if name == "stop" {
+                return
+            }
+        }
+        if names.len() > 3 {
+            names.clear()
+        }
+    }
+}
+
+client {
+    Progress.mine.coins = 5
+    let mine = Progress.mine
+    mine.coins += 1
+}

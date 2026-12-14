@@ -8,6 +8,7 @@ Notes on rival answers to plan.md's 40 pains. Each says which pains a project an
 | [flamework.md](flamework.md) | Flamework, a roblox-ts framework, and Alloy beside it | 1.3.2, 2026-12-13 |
 | [cleanup-and-waits.md](cleanup-and-waits.md) | Every library in the collection that answers pains 17 and 18: cleanup bags and Promises | each at the commit scanned, 2026-12-14 |
 | [saving.md](saving.md) | Every data store library in the collection, and Roblox's guide, on pains 21 to 23: session locks, retries, shapes, values | each at the commit scanned, 2026-12-14 |
+| [screens.md](screens.md) | Every UI library in the collection on pain 40: React, Fusion, Vide, Seam, Iris, Plasma, and the state libraries | each at the commit read, 2026-12-14 |
 
 The older Alloy notes, read at 0.1.9 and sorted by Rivet area, are in [carried/research/alloy.md](../carried/research/alloy.md).
 

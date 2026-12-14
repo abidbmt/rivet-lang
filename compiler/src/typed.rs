@@ -404,8 +404,48 @@ pub enum TExprKind {
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
+    /// A property that follows what its value reads, among an Instance's
+    /// properties: the value, a function value with no parameters, is worked
+    /// out now and again after each change to what it reads, which the
+    /// program's `shows` name by index. Made by `crate::follow`.
+    Follow(Vec<u32>, TExprId),
+    /// After a change some property or block follows: everything that
+    /// follows it runs again. Made by `crate::follow`.
+    Show(Vec<u32>),
+    /// A `for`, `if` or `match` among an Instance's children: `body`, a
+    /// function value with no parameters, runs now; with `shows`, after each
+    /// change to what its head reads, the children it made are destroyed and
+    /// it runs again.
+    Remake {
+        owner: TExprId,
+        shows: Vec<u32>,
+        body: TExprId,
+    },
+    /// `Progress.mine`: on a client, its player's saved struct, as the server
+    /// last sent it; the struct's defaults until then.
+    SavedMine(StructId),
+    /// After a change on the server to a saved struct a client reads with
+    /// `.mine`, or to what it holds: send it to its player. The struct, or
+    /// with none, every one of its kind. Made by `crate::follow`.
+    Dirty(StructId, Option<TExprId>),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
+}
+
+/// What a property or block can follow: a change to it runs them again.
+/// Changes are told apart by type, not by value, as in `crate::effects`: a
+/// write to one Coin's `value` runs everything that reads any Coin's
+/// `value`. That is never wrong, only more work.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ShowKey {
+    /// A `var`.
+    Local(LocalId),
+    /// A struct's field.
+    Field(StructId, String),
+    /// The items of lists of this type.
+    List(TypeId),
+    /// The entries of maps of this type.
+    Map(TypeId),
 }
 
 #[derive(Debug, Clone)]
@@ -418,6 +458,12 @@ pub struct TExpr {
 #[derive(Default)]
 pub struct Program {
     pub types: Types,
+    /// What properties and blocks follow, each a set the writer names:
+    /// what changes it, and so runs them again. Made by `crate::follow`.
+    pub shows: Vec<ShowKey>,
+    /// For each saved struct a client reads with `.mine`, the shows its
+    /// update from the server runs.
+    pub mine_shows: Vec<(StructId, Vec<u32>)>,
     pub locals: Vec<Local>,
     pub exprs: Vec<TExpr>,
     pub fns: Vec<Function>,
@@ -487,6 +533,8 @@ impl Program {
             | TExprKind::Global(_)
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedMine(_)
+            | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
             | TExprKind::Break
@@ -526,6 +574,9 @@ impl Program {
                 props.iter().map(|(_, v)| *v).collect()
             }
             TExprKind::If { cond, .. } => vec![*cond],
+            TExprKind::Follow(_, v) => vec![*v],
+            TExprKind::Remake { owner, body, .. } => vec![*owner, *body],
+            TExprKind::Dirty(_, r) => r.iter().copied().collect(),
         }
     }
 
@@ -550,6 +601,10 @@ impl Program {
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
             | TExprKind::Match { .. }
+            | TExprKind::Follow(..)
+            | TExprKind::Show(_)
+            | TExprKind::Remake { .. }
+            | TExprKind::Dirty(..)
             | TExprKind::Error => true,
             TExprKind::Closure { .. } => false,
             // Reading a Roblox property can run engine code, and reading nil's

@@ -1,0 +1,838 @@
+//! Screens that follow the game: after checking, before the optimizer.
+//!
+//! A property written where an Instance is made follows what its value reads:
+//! `TextLabel(Text: "{coins} coins")` shows `coins` now, and again after every
+//! change to `coins`. A `for`, `if` or `match` among an Instance's children
+//! is made again when what its head reads changes. The compiler works out
+//! what each reads, through the functions it calls, so nothing is wrapped at
+//! run time: a `var` is a plain Luau local, and only the code that changes it
+//! says so, with a call that runs what follows it.
+//!
+//! What a property follows is a `var`, changed by an assignment to it or by
+//! a change through its name (`stats.coins += 1`, `board.push(x)`); and on a
+//! client, its player's saved struct, read as `Progress.mine`. The server
+//! sends that whenever server code changes it, and the client copies it into
+//! the same tables, so a name held for it, or for a list in it, stays good.
+//! What `.mine` holds is told apart by type, as in `crate::effects`: a
+//! property that reads any Progress's `coins` follows `Progress.mine.coins`.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use crate::diag::Diagnostic;
+use crate::source::Span;
+use crate::typed::*;
+use crate::types::{Ty, TypeId};
+
+/// What a piece of code reads or changes that a property can follow, and the
+/// functions it calls.
+#[derive(Default, Clone)]
+struct Touch {
+    keys: BTreeSet<ShowKey>,
+    calls: HashSet<FnId>,
+    /// Sends a remote, or calls a function value nobody can name.
+    other: bool,
+}
+
+pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    let mirrored: Vec<StructId> = {
+        let mut m: Vec<StructId> = p
+            .exprs
+            .iter()
+            .filter_map(|e| match e.kind {
+                TExprKind::SavedMine(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        m.sort();
+        m.dedup();
+        m
+    };
+    // What each mirrored struct holds, as keys: a change to any is sent.
+    let held: Vec<(StructId, BTreeSet<ShowKey>)> =
+        mirrored.iter().map(|&s| (s, struct_keys(p, s))).collect();
+
+    let mk: BTreeSet<ShowKey> = held.iter().flat_map(|(_, k)| k.iter().cloned()).collect();
+    let mk = &mk;
+
+    // What each function changes and reads, through what it calls. A
+    // function's own names are new on each call, so a caller follows none of
+    // them: only the top level's names, and what `.mine` holds.
+    let top: HashSet<LocalId> = p
+        .body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Let { local, .. } => Some(*local),
+            _ => None,
+        })
+        .collect();
+    let outside = |mut t: Touch| {
+        t.keys
+            .retain(|k| !matches!(k, ShowKey::Local(l) if !top.contains(l)));
+        t
+    };
+    let mut fn_writes: Vec<Touch> = p
+        .fns
+        .iter()
+        .map(|f| outside(writes_block(p, mk, &f.body)))
+        .collect();
+    let mut fn_reads: Vec<Touch> = p
+        .fns
+        .iter()
+        .map(|f| outside(reads_block(p, mk, &f.body)))
+        .collect();
+    loop {
+        let mut changed = false;
+        for f in 0..p.fns.len() {
+            for g in fn_writes[f].calls.clone() {
+                let t = fn_writes[g as usize].clone();
+                changed |= merge(&mut fn_writes[f], &t);
+            }
+            for g in fn_reads[f].calls.clone() {
+                let t = fn_reads[g as usize].clone();
+                changed |= merge(&mut fn_reads[f], &t);
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let resolve = |t: &Touch, by_fn: &[Touch]| -> Touch {
+        let mut out = t.clone();
+        for &g in &t.calls {
+            merge(&mut out, &by_fn[g as usize]);
+        }
+        out
+    };
+
+    // Everything any code changes; a mirrored struct is changed by the server.
+    let mut written: BTreeSet<ShowKey> = writes_block(p, mk, &p.body).keys;
+    for f in &p.fns {
+        written.extend(writes_block(p, mk, &f.body).keys);
+    }
+    for (_, keys) in &held {
+        written.extend(keys.iter().cloned());
+    }
+
+    // Each property made with an Instance, and each block to remake.
+    let mut props: Vec<(TExprId, usize, BTreeSet<ShowKey>)> = Vec::new();
+    let mut remakes: Vec<(TExprId, BTreeSet<ShowKey>)> = Vec::new();
+    for i in 0..p.exprs.len() {
+        let id = i as TExprId;
+        match &p.exprs[i].kind {
+            TExprKind::NewInstance(_, list) => {
+                for (j, (name, v)) in list.iter().enumerate() {
+                    if name == "Parent" && matches!(p.expr(*v).kind, TExprKind::Local(_)) {
+                        continue;
+                    }
+                    let mut t = Touch::default();
+                    reads_expr(p, mk, *v, &mut t);
+                    let t = resolve(&t, &fn_reads);
+                    let keys: BTreeSet<ShowKey> = t.keys.intersection(&written).cloned().collect();
+                    if !keys.is_empty() {
+                        props.push((id, j, keys));
+                    }
+                }
+            }
+            TExprKind::Remake { body, .. } => {
+                let heads = remake_heads(p, *body);
+                let mut t = Touch::default();
+                for h in heads {
+                    reads_expr(p, mk, h, &mut t);
+                }
+                let t = resolve(&t, &fn_reads);
+                let keys: BTreeSet<ShowKey> = t.keys.intersection(&written).cloned().collect();
+                if !keys.is_empty() {
+                    remakes.push((id, keys));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // The keys something follows, each a set the writer names.
+    let mut live: BTreeSet<ShowKey> = BTreeSet::new();
+    for (_, _, k) in &props {
+        live.extend(k.iter().cloned());
+    }
+    for (_, k) in &remakes {
+        live.extend(k.iter().cloned());
+    }
+    let index: HashMap<ShowKey, u32> = live
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (k.clone(), i as u32))
+        .collect();
+    p.shows = live.iter().cloned().collect();
+    let idx = |keys: &BTreeSet<ShowKey>| -> Vec<u32> {
+        keys.iter().filter_map(|k| index.get(k).copied()).collect()
+    };
+
+    // A following property is worked out again and again: it can't change
+    // anything or wait, or it would run itself in circles.
+    for (e, j, keys) in &props {
+        let TExprKind::NewInstance(_, list) = &p.expr(*e).kind else {
+            continue;
+        };
+        let (name, v) = list[*j].clone();
+        let mut t = Touch::default();
+        writes_expr(p, mk, v, &mut t);
+        let t = resolve(&t, &fn_writes);
+        let what = names(p, keys);
+        if !t.keys.is_empty() || t.other {
+            diags.push(
+                Diagnostic::new(
+                    p.expr(v).span,
+                    format!("`{name}` follows {what}, so it is worked out again each time that changes, and working it out must change nothing"),
+                )
+                .help("work the value out without changing anything; change things in a handler or function"),
+            );
+        }
+        if has_await(p, v) {
+            diags.push(Diagnostic::new(
+                p.expr(v).span,
+                format!("`{name}` follows {what}, so it is worked out again each time that changes, and can't wait"),
+            ));
+        }
+    }
+    for (e, keys) in &remakes {
+        let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
+            continue;
+        };
+        let what = names(p, keys);
+        let Some(b) = closure_body(p, *body) else {
+            continue;
+        };
+        if let Some(at) = jump_out(p, b, 0) {
+            diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("this block is made again each time {what} changes, so nothing in it can leave the lines around it"),
+                )
+                .help("leave with `return`, `break` or `continue` outside the Instance's block"),
+            );
+        }
+        let w = resolve(&writes_block(p, mk, b), &fn_writes);
+        if w.keys.iter().any(|k| keys.contains(k)) {
+            diags.push(Diagnostic::new(
+                p.expr(*e).span,
+                format!(
+                    "this block is made again each time {what} changes, and it changes that itself"
+                ),
+            ));
+        }
+    }
+
+    // A client changes no saved struct: the server's copy wins.
+    for b in client_blocks(p) {
+        each_write(p, b, &mut |place_root, span| {
+            if let Some(s) = saved_root(p, place_root, |s| p.structs[s as usize].saved) {
+                let name = &p.structs[s as usize].name;
+                diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("`{name}` is the server's, sent to this client: a change here would be lost"),
+                    )
+                    .help("change it on the server, from a server remote"),
+                );
+            }
+        });
+    }
+    if !diags.is_empty() {
+        // A line inside two remade blocks is named once.
+        diags.sort_by_key(|d| (d.span.start, d.span.end));
+        diags.dedup_by(|a, b| a.span == b.span && a.message == b.message);
+        return diags;
+    }
+
+    // Wrap each following property, and give each block its sets.
+    for (e, j, keys) in props {
+        let v = match &p.expr(e).kind {
+            TExprKind::NewInstance(_, list) => list[j].1,
+            _ => continue,
+        };
+        let vty = p.expr(v).ty;
+        let span = p.expr(v).span;
+        let fty = p.types.add(Ty::Fn(Vec::new(), vty));
+        let closure = p.add(
+            TExprKind::Closure {
+                params: Vec::new(),
+                body: Block {
+                    stmts: Vec::new(),
+                    tail: Some(v),
+                },
+            },
+            fty,
+            span,
+        );
+        let f = p.add(TExprKind::Follow(idx(&keys), closure), vty, span);
+        if let TExprKind::NewInstance(_, list) = &mut p.exprs[e as usize].kind {
+            list[j].1 = f;
+        }
+    }
+    for (e, keys) in remakes {
+        let shows = idx(&keys);
+        if let TExprKind::Remake { shows: s, .. } = &mut p.exprs[e as usize].kind {
+            *s = shows;
+        }
+    }
+    p.mine_shows = held.iter().map(|(s, keys)| (*s, idx(keys))).collect();
+
+    // After each change something follows, run what follows it; after each
+    // change on the server to a mirrored struct, send it.
+    let mut ctx = Mark {
+        index: &index,
+        held: &held,
+        mk,
+    };
+    let mut body = std::mem::take(&mut p.body);
+    ctx.block(p, &mut body);
+    p.body = body;
+    for f in 0..p.fns.len() {
+        let mut body = std::mem::take(&mut p.fns[f].body);
+        ctx.block(p, &mut body);
+        p.fns[f].body = body;
+    }
+    let n = p.exprs.len();
+    for i in 0..n {
+        let mut kind = std::mem::replace(&mut p.exprs[i].kind, TExprKind::Error);
+        match &mut kind {
+            TExprKind::If { then, els, .. } => {
+                ctx.block(p, then);
+                if let Some(b) = els {
+                    ctx.block(p, b);
+                }
+            }
+            TExprKind::Match { arms, .. } => {
+                for a in arms {
+                    ctx.block(p, &mut a.body);
+                }
+            }
+            TExprKind::Closure { body, .. } => ctx.block(p, body),
+            _ => {}
+        }
+        p.exprs[i].kind = kind;
+    }
+    diags
+}
+
+fn merge(a: &mut Touch, b: &Touch) -> bool {
+    let before = (a.keys.len(), a.calls.len(), a.other);
+    a.keys.extend(b.keys.iter().cloned());
+    a.calls.extend(b.calls.iter().copied());
+    a.other |= b.other;
+    before != (a.keys.len(), a.calls.len(), a.other)
+}
+
+/// Every key a struct holds: its fields, and the fields, lists and maps of
+/// what they hold.
+fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
+    fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<StructId>, out: &mut BTreeSet<ShowKey>) {
+        match p.types.get(ty) {
+            Ty::Struct(s) => {
+                if seen.contains(s) {
+                    return;
+                }
+                seen.push(*s);
+                for (name, t, _) in &p.structs[*s as usize].fields {
+                    out.insert(ShowKey::Field(*s, name.clone()));
+                    ty_keys(p, *t, seen, out);
+                }
+            }
+            Ty::List(t) => {
+                out.insert(ShowKey::List(ty));
+                ty_keys(p, *t, seen, out);
+            }
+            Ty::Map(k, v) => {
+                out.insert(ShowKey::Map(ty));
+                ty_keys(p, *k, seen, out);
+                ty_keys(p, *v, seen, out);
+            }
+            Ty::Optional(t) => ty_keys(p, *t, seen, out),
+            _ => {}
+        }
+    }
+    let mut out = BTreeSet::new();
+    let ty = p
+        .types
+        .find(&Ty::Struct(s))
+        .expect("a mirrored struct's type is made where `.mine` is read");
+    ty_keys(p, ty, &mut Vec::new(), &mut out);
+    out
+}
+
+/// What a property's message calls what it follows.
+fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
+    let named: Vec<String> = keys
+        .iter()
+        .map(|k| match k {
+            ShowKey::Local(l) => format!("`{}`", p.locals[*l as usize].name),
+            ShowKey::Field(s, f) => format!("`{}.{f}`", p.structs[*s as usize].name),
+            ShowKey::List(_) => "a list".into(),
+            ShowKey::Map(_) => "a map".into(),
+        })
+        .collect();
+    match named.len() {
+        1 => named[0].clone(),
+        2 => format!("{} and {}", named[0], named[1]),
+        _ => format!("{} and more", named[..2].join(", ")),
+    }
+}
+
+/// The key a name, field, list or map read gives, if a write can change it.
+fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> {
+    let k = match &p.expr(e).kind {
+        TExprKind::Local(l) => {
+            let local = &p.locals[*l as usize];
+            return (local.mutable && local.made == Made::No).then_some(ShowKey::Local(*l));
+        }
+        TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
+            Ty::Struct(s) => ShowKey::Field(*s, f.clone()),
+            _ => return None,
+        },
+        TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) => ShowKey::List(p.expr(*l).ty),
+        TExprKind::Index(m, _) => ShowKey::Map(p.expr(*m).ty),
+        _ => return None,
+    };
+    mk.contains(&k).then_some(k)
+}
+
+fn reads_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
+    if let Some(k) = read_key(p, mk, e) {
+        t.keys.insert(k);
+    }
+    if let TExprKind::Fn(g) = p.expr(e).kind {
+        t.calls.insert(g);
+    }
+    for c in p.children(e) {
+        reads_expr(p, mk, c, t);
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+        for a in arms {
+            for pat in &a.pats {
+                if let Pattern::Value(v) = pat {
+                    reads_expr(p, mk, *v, t);
+                }
+            }
+            if let Some(g) = a.guard {
+                reads_expr(p, mk, g, t);
+            }
+        }
+    }
+    for b in p.inner_blocks(e) {
+        let r = reads_block(p, mk, b);
+        merge(t, &r);
+    }
+}
+
+fn reads_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
+    let mut t = Touch::default();
+    for s in &b.stmts {
+        for e in crate::effects::stmt_roots(s) {
+            reads_expr(p, mk, e, &mut t);
+        }
+        if let TStmt::Each { list, .. } = s {
+            let k = ShowKey::List(p.expr(*list).ty);
+            if mk.contains(&k) {
+                t.keys.insert(k);
+            }
+        }
+        for inner in stmt_blocks(s) {
+            let r = reads_block(p, mk, inner);
+            merge(&mut t, &r);
+        }
+    }
+    if let Some(e) = b.tail {
+        reads_expr(p, mk, e, &mut t);
+    }
+    t
+}
+
+/// The blocks a statement holds, but not a declared function's body.
+fn stmt_blocks(s: &TStmt) -> Vec<&Block> {
+    match s {
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::On { body, .. }
+        | TStmt::After { body, .. }
+        | TStmt::Spawn { body, .. }
+        | TStmt::Client { body, .. } => vec![body],
+        TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {
+            vec![]
+        }
+    }
+}
+
+/// The `var` a change through `e` changes, when `e` is a chain of fields and
+/// items from one: `stats.coins`, `board[1].name`.
+fn chain_var(p: &Program, mut e: TExprId) -> Option<LocalId> {
+    loop {
+        match &p.expr(e).kind {
+            TExprKind::Local(l) => {
+                let local = &p.locals[*l as usize];
+                return (local.mutable && local.made == Made::No).then_some(*l);
+            }
+            TExprKind::Field(o, _) | TExprKind::Index(o, _) | TExprKind::ListIndex(o, _) => e = *o,
+            _ => return None,
+        }
+    }
+}
+
+/// What a write into `target` changes besides its own key: the `var` it is
+/// reached from.
+fn with_chain(p: &Program, own: Option<ShowKey>, target: TExprId) -> Vec<ShowKey> {
+    let mut out: Vec<ShowKey> = own.into_iter().collect();
+    if let Some(v) = chain_var(p, target) {
+        out.push(ShowKey::Local(v));
+    }
+    out
+}
+
+/// The keys an assignment changes, and the object it writes into.
+fn place_keys(
+    p: &Program,
+    mk: &BTreeSet<ShowKey>,
+    place: &Place,
+) -> (Vec<ShowKey>, Option<TExprId>) {
+    let typed = |k: ShowKey| mk.contains(&k).then_some(k);
+    match place {
+        Place::Local(l) => {
+            let local = &p.locals[*l as usize];
+            let k = (local.made == Made::No).then_some(ShowKey::Local(*l));
+            (k.into_iter().collect(), None)
+        }
+        Place::Field(o, f) => {
+            let own = match p.types.get(p.expr(*o).ty) {
+                Ty::Struct(s) => typed(ShowKey::Field(*s, f.clone())),
+                _ => None,
+            };
+            (with_chain(p, own, *o), Some(*o))
+        }
+        Place::Index(m, _) => (
+            with_chain(p, typed(ShowKey::Map(p.expr(*m).ty)), *m),
+            Some(*m),
+        ),
+        Place::ListIndex(l, _) => (
+            with_chain(p, typed(ShowKey::List(p.expr(*l).ty)), *l),
+            Some(*l),
+        ),
+    }
+}
+
+/// The list or map an expression changes, if it changes one.
+fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
+    match &p.expr(e).kind {
+        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::Retain(l, _) => {
+            Some((ShowKey::List(p.expr(*l).ty), *l))
+        }
+        TExprKind::Remove(m, _) => Some((ShowKey::Map(p.expr(*m).ty), *m)),
+        _ => None,
+    }
+}
+
+/// The keys a list or map change changes, and the list or map.
+fn change_keys(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<(Vec<ShowKey>, TExprId)> {
+    let (k, target) = changed(p, e)?;
+    let own = mk.contains(&k).then_some(k);
+    Some((with_chain(p, own, target), target))
+}
+
+fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
+    if let Some((ks, _)) = change_keys(p, mk, e) {
+        t.keys.extend(ks);
+    }
+    match &p.expr(e).kind {
+        TExprKind::Call(f, _) => match p.expr(*f).kind {
+            TExprKind::Fn(g) if p.fns[g as usize].remote == Remote::No => {
+                t.calls.insert(g);
+            }
+            _ => t.other = true,
+        },
+        TExprKind::FireAll(..) => t.other = true,
+        _ => {}
+    }
+    for c in p.children(e) {
+        writes_expr(p, mk, c, t);
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+        for a in arms {
+            if let Some(g) = a.guard {
+                writes_expr(p, mk, g, t);
+            }
+        }
+    }
+    for b in p.inner_blocks(e) {
+        let w = writes_block(p, mk, b);
+        merge(t, &w);
+    }
+}
+
+fn writes_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
+    let mut t = Touch::default();
+    for s in &b.stmts {
+        for e in crate::effects::stmt_roots(s) {
+            writes_expr(p, mk, e, &mut t);
+        }
+        if let TStmt::Assign { place, .. } = s {
+            t.keys.extend(place_keys(p, mk, place).0);
+        }
+        for inner in stmt_blocks(s) {
+            let w = writes_block(p, mk, inner);
+            merge(&mut t, &w);
+        }
+    }
+    if let Some(e) = b.tail {
+        writes_expr(p, mk, e, &mut t);
+    }
+    t
+}
+
+fn has_await(p: &Program, e: TExprId) -> bool {
+    let mut found = false;
+    p.each_expr(e, &mut |x| {
+        if matches!(p.expr(x).kind, TExprKind::Await(_)) {
+            found = true;
+        }
+    });
+    found
+}
+
+fn closure_body(p: &Program, f: TExprId) -> Option<&Block> {
+    match &p.expr(f).kind {
+        TExprKind::Closure { body, .. } => Some(body),
+        _ => None,
+    }
+}
+
+/// The expressions a remade block's head reads: a `for`'s list or range, an
+/// `if`'s conditions, a `match`'s value and guards.
+fn remake_heads(p: &Program, body: TExprId) -> Vec<TExprId> {
+    let Some(b) = closure_body(p, body) else {
+        return Vec::new();
+    };
+    if b.stmts.len() != 1 || b.tail.is_some() {
+        return Vec::new();
+    }
+    fn if_heads(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
+        match &p.expr(e).kind {
+            TExprKind::If { cond, els, .. } => {
+                out.push(*cond);
+                if let Some(b) = els {
+                    for s in &b.stmts {
+                        if let TStmt::Expr { expr, .. } = s {
+                            if_heads(p, *expr, out);
+                        }
+                    }
+                    if let Some(t) = b.tail {
+                        if_heads(p, t, out);
+                    }
+                }
+            }
+            TExprKind::Match { scrutinee, arms } => {
+                out.push(*scrutinee);
+                for a in arms {
+                    out.extend(a.guard);
+                    for pat in &a.pats {
+                        if let Pattern::Value(v) = pat {
+                            out.push(*v);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    match &b.stmts[0] {
+        TStmt::Each { list, .. } => out.push(*list),
+        TStmt::Range { from, to, .. } => out.extend([*from, *to]),
+        TStmt::Expr { expr, .. } => if_heads(p, *expr, &mut out),
+        _ => {}
+    }
+    out
+}
+
+/// A `return`, `break` or `continue` that would leave a remade block, with
+/// `loops` loops of its own around it.
+fn jump_out(p: &Program, b: &Block, loops: u32) -> Option<Span> {
+    fn expr(p: &Program, e: TExprId, loops: u32) -> Option<Span> {
+        let x = p.expr(e);
+        // A block among children is written in place, unless it follows
+        // something, and then it is checked as a block of its own too.
+        if let TExprKind::Remake { body, .. } = &x.kind {
+            return closure_body(p, *body).and_then(|b| jump_out(p, b, loops));
+        }
+        match &x.kind {
+            TExprKind::Return(_) => return Some(x.span),
+            TExprKind::Break | TExprKind::Continue if loops == 0 => return Some(x.span),
+            TExprKind::Closure { .. } => return None,
+            _ => {}
+        }
+        for c in p.children(e) {
+            if let Some(s) = expr(p, c, loops) {
+                return Some(s);
+            }
+        }
+        for b in p.inner_blocks(e) {
+            if let Some(s) = jump_out(p, b, loops) {
+                return Some(s);
+            }
+        }
+        None
+    }
+    for s in &b.stmts {
+        for e in crate::effects::stmt_roots(s) {
+            if let Some(at) = expr(p, e, loops) {
+                return Some(at);
+            }
+        }
+        let found = match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                jump_out(p, body, loops + 1)
+            }
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+    }
+    b.tail.and_then(|t| expr(p, t, loops))
+}
+
+/// The blocks that run only on a client: `client { }` and client functions,
+/// with the blocks inside them.
+fn client_blocks(p: &Program) -> Vec<&Block> {
+    let mut roots: Vec<&Block> = Vec::new();
+    for s in &p.body.stmts {
+        if let TStmt::Client { body, .. } = s {
+            roots.push(body);
+        }
+    }
+    for f in &p.fns {
+        if f.side == Side::Client {
+            roots.push(&f.body);
+        }
+    }
+    let mut out = Vec::new();
+    for r in roots {
+        out.extend(crate::effects::blocks_within(p, r));
+    }
+    out
+}
+
+/// Calls `f` with what each change in a block's own lines writes into: the
+/// object an assignment's place is in, or the list or map changed.
+fn each_write(p: &Program, b: &Block, f: &mut dyn FnMut(TExprId, Span)) {
+    for s in &b.stmts {
+        match s {
+            TStmt::Assign { place, span, .. } => match place {
+                Place::Local(_) => {}
+                Place::Field(o, _) | Place::Index(o, _) | Place::ListIndex(o, _) => f(*o, *span),
+            },
+            TStmt::Expr { expr, span } => {
+                if let Some((_, target)) = changed(p, *expr) {
+                    f(target, *span);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The struct, of those `pick` takes, that a write into `e` changes: the
+/// first along `e`'s chain of fields and items whose type is one.
+fn saved_root(p: &Program, mut e: TExprId, pick: impl Fn(StructId) -> bool) -> Option<StructId> {
+    loop {
+        if let Ty::Struct(s) = p.types.get(p.expr(e).ty)
+            && pick(*s)
+        {
+            return Some(*s);
+        }
+        match &p.expr(e).kind {
+            TExprKind::Field(o, _) | TExprKind::Index(o, _) | TExprKind::ListIndex(o, _) => e = *o,
+            _ => return None,
+        }
+    }
+}
+
+/// Puts a `Show` after each change something follows, and a `Dirty` after
+/// each change to a mirrored struct.
+struct Mark<'a> {
+    index: &'a HashMap<ShowKey, u32>,
+    held: &'a [(StructId, BTreeSet<ShowKey>)],
+    mk: &'a BTreeSet<ShowKey>,
+}
+
+impl Mark<'_> {
+    fn block(&mut self, p: &mut Program, b: &mut Block) {
+        let stmts = std::mem::take(&mut b.stmts);
+        let mut out = Vec::with_capacity(stmts.len());
+        for mut s in stmts {
+            match &mut s {
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. }
+                | TStmt::On { body, .. }
+                | TStmt::After { body, .. }
+                | TStmt::Spawn { body, .. }
+                | TStmt::Client { body, .. } => self.block(p, body),
+                _ => {}
+            }
+            let (keys, target, span) = match &s {
+                TStmt::Assign { place, span, .. } => {
+                    let (k, t) = place_keys(p, self.mk, place);
+                    (k, t, *span)
+                }
+                TStmt::Expr { expr, span } => match change_keys(p, self.mk, *expr) {
+                    Some((k, t)) => (k, Some(t), *span),
+                    None => (Vec::new(), None, *span),
+                },
+                _ => (Vec::new(), None, s.span()),
+            };
+            out.push(s);
+            let shows: Vec<u32> = keys
+                .iter()
+                .filter_map(|k| self.index.get(k).copied())
+                .collect();
+            if !shows.is_empty() {
+                let e = p.add(TExprKind::Show(shows), crate::types::UNIT, span);
+                out.push(TStmt::Expr { expr: e, span });
+            }
+            for (s, held) in self.held {
+                if !keys.iter().any(|k| held.contains(k)) {
+                    continue;
+                }
+                let root = target.and_then(|t| {
+                    let mut e = t;
+                    loop {
+                        if let Ty::Struct(r) = p.types.get(p.expr(e).ty)
+                            && r == s
+                        {
+                            return Some(e);
+                        }
+                        match &p.expr(e).kind {
+                            TExprKind::Field(o, _)
+                            | TExprKind::Index(o, _)
+                            | TExprKind::ListIndex(o, _) => e = *o,
+                            _ => return None,
+                        }
+                    }
+                });
+                // The record itself when a name holds it; else every record
+                // of the kind.
+                let record = root.and_then(|r| match p.expr(r).kind {
+                    TExprKind::Local(l) => {
+                        let ty = p.expr(r).ty;
+                        Some(p.add(TExprKind::Local(l), ty, span))
+                    }
+                    _ => None,
+                });
+                let e = p.add(TExprKind::Dirty(*s, record), crate::types::UNIT, span);
+                out.push(TStmt::Expr { expr: e, span });
+            }
+        }
+        b.stmts = out;
+    }
+}

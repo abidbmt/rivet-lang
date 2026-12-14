@@ -1,0 +1,101 @@
+enum Tab {
+    Shop
+    Board
+}
+
+struct Entry {
+    name: string
+    made: int
+}
+
+saved struct Progress {
+    coins: int = 0
+    owned: [string: int] = [:]
+}
+
+let GOLD = Color3.fromRGB(240, 200, 60)
+
+-- A function's own names are new on each call: what calls it follows none of them.
+fn stars(n: int) -> string {
+    var s = ""
+    for _ in 1..n {
+        s += "*"
+    }
+    s
+}
+
+-- A server's own screen follows a server var, and its lists.
+var round = 1
+var names: [string] = []
+var open = true
+let sign = SurfaceGui(Name: "Sign", Parent: workspace) {
+    TextLabel(Name: "Round", Text: "Round {round}", Size: UDim2(1, 0, 1, 0))
+    TextLabel(Name: "Stars", Text: stars(round))
+    if open {
+        TextLabel(Name: "Count", Text: "{names.len()} names")
+        for name in names {
+            StringValue(Name: name, Value: "{name}!")
+        }
+    }
+}
+round += 1
+
+server remote fn add(player: Player, name: string) {
+    names.push(name)
+}
+
+server remote fn close(player: Player) {
+    open = false
+}
+
+server remote fn earn(player: Player) {
+    let p = Progress.of(player) ?? return
+    p.coins += 1
+    p.owned["hat"] = (p.owned["hat"] ?? 0) + 1
+}
+
+client var tab = Tab.Shop
+client var board: [Entry] = []
+
+client remote fn show_board(entries: [Entry]) {
+    board = entries
+}
+
+client fn coins_text() -> string {
+    "{Progress.mine.coins} coins"
+}
+
+-- A piece of a screen made by a function and given back.
+client fn row(entry: Entry) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 30)) {
+        TextLabel(Text: "{entry.name}: {entry.made}")
+    }
+}
+
+client {
+    let player = Players.LocalPlayer ?? return
+    let gui = await player.WaitForChild("PlayerGui", 10) as? PlayerGui ?? return
+    ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: coins_text(), TextColor3: GOLD)
+        let shop = TextButton(Text: "Shop", BackgroundColor3: if tab == .Shop { GOLD } else { Color3.new(0, 0, 0) }) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+        on shop.Activated {
+            tab = .Shop
+            earn()
+        }
+        Frame(Visible: tab == .Board) {
+            UIListLayout()
+            for entry in board {
+                row(entry)
+            }
+            if board.len() == 0 {
+                TextLabel(Text: "Nobody yet")
+            }
+        }
+    }
+}
+
+on Players.PlayerAdded |player| {
+    show_board(player, [Entry(name: player.Name, made: 0)])
+}

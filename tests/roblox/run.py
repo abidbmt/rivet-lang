@@ -3,6 +3,8 @@
 
     python3 tests/roblox/run.py saving    # saved structs: loads, saves, locks, old names
     python3 tests/roblox/run.py garden    # game 5 played by a test player
+    python3 tests/roblox/run.py screens   # screens that follow, on a server
+    python3 tests/roblox/run.py workshop  # game 6 played by a test player, with its screen
 
 Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
@@ -21,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {
     "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two"]),
     "garden": ("examples/garden/main.rivet", "Garden", ["one"]),
+    "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
+    "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
 }
 
 name = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -31,6 +35,14 @@ luau = subprocess.run(
     ["cargo", "run", "-q", "--", "luau", os.path.join(ROOT, program)],
     cwd=os.path.join(ROOT, "compiler"), check=True, capture_output=True, text=True,
 ).stdout
+# The client's part, when a check runs it too, with its saved struct passed
+# to `expose_client`.
+marker = "-- ---- each player's client ----\n"
+client = ""
+if marker in luau:
+    client = luau[luau.index(marker) + len(marker):]
+    client = client[: client.index("\nreturn nil\n")]
+    client += f"\nexpose_client({saved})"
 # The server's part, up to the line a ModuleScript ends with.
 luau = luau[: luau.index("\nreturn nil\n")]
 start = f"rivet_saved_start({{{saved}}})"
@@ -41,6 +53,7 @@ failed = False
 for part in parts:
     path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
     text = harness.replace("{{SERVERS}}", prelude).replace("{{PART}}", part)
+    text = text.replace("{{CLIENT}}", client)
     with open(path, "w") as f:
         f.write(text.replace("{{PROGRAM}}", luau))
     out = subprocess.run(

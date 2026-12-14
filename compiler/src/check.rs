@@ -32,6 +32,7 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
             loops: 0,
             once: true,
         }],
+        owner: None,
     };
     c.declare_top();
     let body = c.block_stmts(&tree.top, Want::Nothing, Span::default());
@@ -45,6 +46,11 @@ pub fn check(tree: &Tree) -> Result<Program, Vec<Diagnostic>> {
     // Waits are checked on what checked well, so one run shows every mistake.
     let waits = crate::waits::check(&c.p);
     c.diags.extend(waits);
+    if c.diags.is_empty() {
+        // What each property and block among an Instance's children follows.
+        let follows = crate::follow::follow(&mut c.p);
+        c.diags.extend(follows);
+    }
     if c.diags.is_empty() {
         // `await` is only a mark: the passes after see the call alone.
         for i in 0..c.p.exprs.len() {
@@ -145,6 +151,9 @@ struct Checker<'a> {
     top: HashMap<String, Binding>,
     diags: Vec<Diagnostic>,
     fns: Vec<FnCtx>,
+    /// Inside an Instance's block, `Frame(...) { ... }`: the Instance, which
+    /// each Instance made on a line of the block goes in.
+    owner: Option<LocalId>,
 }
 
 fn decl_name(d: &DeclKind) -> &'static str {
@@ -944,6 +953,20 @@ impl<'a> Checker<'a> {
         }
         for &l in given {
             let ty = self.p.locals[l as usize].ty;
+            if remote == Remote::Client {
+                // The server sends, and a client takes it as sent: lists,
+                // maps and structs too.
+                if !self.sendable_to_client(ty, &mut Vec::new()) {
+                    let local = &self.p.locals[l as usize];
+                    let msg = format!(
+                        "a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums whose cases hold no values, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
+                        local.name,
+                        self.name_of(ty)
+                    );
+                    self.diags.push(Diagnostic::new(local.span, msg));
+                }
+                continue;
+            }
             if !self.sendable(ty) {
                 let local = &self.p.locals[l as usize];
                 let msg = format!(
@@ -955,6 +978,37 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(local.span, msg).help("other values over remotes are planned"),
                 );
             }
+        }
+    }
+
+    /// Whether the server can send a value of this type to a client, which
+    /// takes it as the server's: Roblox copies lists and string-keyed tables.
+    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<StructId>) -> bool {
+        match self.p.types.get(ty) {
+            Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(*t, seen),
+            Ty::Map(k, v) => {
+                let key = match self.p.types.get(*k) {
+                    Ty::String => true,
+                    Ty::OwnEnum(e) => !self.p.enums[*e as usize].has_data(),
+                    _ => false,
+                };
+                key && self.sendable_to_client(*v, seen)
+            }
+            Ty::Struct(s) => {
+                if seen.contains(s) {
+                    return false;
+                }
+                seen.push(*s);
+                let fields: Vec<TypeId> = self.p.structs[*s as usize]
+                    .fields
+                    .iter()
+                    .map(|(_, t, _)| *t)
+                    .collect();
+                let ok = fields.iter().all(|&t| self.sendable_to_client(t, seen));
+                seen.pop();
+                ok
+            }
+            _ => self.sendable(ty),
         }
     }
 
@@ -987,7 +1041,9 @@ impl<'a> Checker<'a> {
         } else {
             Want::Value(Some(ret))
         };
+        let owner = self.owner.take();
         let b = self.block_stmts(&body.stmts, want, body.span);
+        self.owner = owner;
         if ret != UNIT {
             match b.tail {
                 Some(t) if self.p.expr(t).ty == UNIT => {
@@ -1050,6 +1106,25 @@ impl<'a> Checker<'a> {
                 out.tail = Some(self.expr(*e, hint));
                 continue;
             }
+            // `Frame(...) { ... }` last gives the Frame, so a function can
+            // make a piece of a screen and give it back.
+            if last
+                && matches!(want, Want::Value(_))
+                && let StmtKind::Passed {
+                    callee,
+                    until: None,
+                    params: None,
+                    block,
+                } = &self.tree.stmt(id).kind
+                && self.instance_class(*callee).is_some()
+            {
+                let span = self.tree.stmt(id).span;
+                if let Some(l) = self.with_children(*callee, block, None, false, span, &mut out) {
+                    let ty = self.p.locals[l as usize].ty;
+                    out.tail = Some(self.p.add(TExprKind::Local(l), ty, span));
+                }
+                continue;
+            }
             self.stmt(id, &mut out);
         }
         out
@@ -1081,6 +1156,11 @@ impl<'a> Checker<'a> {
                     .or(mods.first().map(|m| m.span))
                     .unwrap_or(span);
                 self.planned(at, "a game form or `@` option before a declaration");
+            }
+            StmtKind::Expr(e) if self.owner.is_some() => self.child_line(*e, span, out),
+            StmtKind::For(pat, iter, body) if let Some(owner) = self.owner => {
+                let (pat, iter) = (*pat, *iter);
+                self.remake(owner, span, out, |c, b| c.for_(pat, iter, body, span, b));
             }
             StmtKind::Expr(e) => {
                 let expr = match &self.tree.expr(*e).kind {
@@ -1181,13 +1261,38 @@ impl<'a> Checker<'a> {
         }
         let client = !mods.is_empty() && mods[0].text == "client";
         match decl {
-            DeclKind::Let { pat, ty, value } => {
+            DeclKind::Let {
+                pat,
+                ty,
+                value,
+                children,
+            } => {
                 let pat = self.tree.pat(*pat);
                 let PatKind::Name(name) = &pat.kind else {
                     self.planned(pat.span, "a pattern after `let`");
                     return;
                 };
                 let (name, name_span) = (name.clone(), pat.span);
+                if let Some(block) = children {
+                    if self.instance_class(*value).is_none() {
+                        let at = self.tree.expr(*value).span;
+                        self.error(
+                            at,
+                            "a block after `let x = ...` holds an Instance's children: `let panel = Frame(...) { ... }`",
+                        );
+                        return;
+                    }
+                    if let Some(t) = ty {
+                        let at = self.tree.ty(*t).span;
+                        self.error(
+                            at,
+                            "an Instance made here has the type of its class: leave out the type",
+                        );
+                    }
+                    self.with_children(*value, block, Some((&name, name_span)), client, span, out);
+                    return;
+                }
+                let before = out.stmts.len();
                 self.binding(
                     &name,
                     name_span,
@@ -1198,6 +1303,21 @@ impl<'a> Checker<'a> {
                     span,
                     out,
                 );
+                // Among an Instance's children, an Instance made here goes in it.
+                if let Some(owner) = self.owner
+                    && out.stmts.len() == before + 1
+                    && let Some(TStmt::Let { local, value, .. }) = out.stmts.last()
+                {
+                    let (local, value) = (*local, *value);
+                    if self.made_here(value) {
+                        let l = self.p.add(
+                            TExprKind::Local(local),
+                            self.p.locals[local as usize].ty,
+                            span,
+                        );
+                        self.set_parent(l, value, owner, span, out);
+                    }
+                }
             }
             DeclKind::Var {
                 name,
@@ -1556,7 +1676,265 @@ impl<'a> Checker<'a> {
             });
             return;
         }
+        if self.instance_class(callee).is_some() {
+            if params.is_some() {
+                self.error(
+                    span,
+                    "an Instance's block holds its children, and is given no values",
+                );
+            }
+            if let Some(u) = until {
+                self.error(
+                    u.word.span,
+                    "an Instance's children go with it: they take no `until`",
+                );
+            }
+            self.with_children(callee, block, None, false, span, out);
+            return;
+        }
         self.planned(span, "this call followed by a block");
+    }
+
+    // ---- Screens: Instances with their children ----
+
+    /// The Roblox class `callee` makes, if it is `Frame(...)`.
+    fn instance_class(&self, callee: ExprId) -> Option<usize> {
+        let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
+            return None;
+        };
+        let ExprKind::Name(name) = &self.tree.expr(*f).kind else {
+            return None;
+        };
+        if self.lookup(name).is_some()
+            || Builtin::ALL.into_iter().any(|b| b.name() == name)
+            || api().datatype_index.contains_key(name.as_str())
+        {
+            return None;
+        }
+        api().class(name)
+    }
+
+    /// Whether a value is an Instance made where it is written: `Frame(...)`,
+    /// or a Rivet function's call that gives one back.
+    fn made_here(&self, v: TExprId) -> bool {
+        let x = self.p.expr(v);
+        match &x.kind {
+            TExprKind::NewInstance(..) => true,
+            TExprKind::Call(f, _) => {
+                matches!(self.p.expr(*f).kind, TExprKind::Fn(_))
+                    && matches!(self.p.types.get(x.ty), Ty::Class(_))
+            }
+            _ => false,
+        }
+    }
+
+    /// Puts the Instance `made`, held by `held`, in `owner`: as its last
+    /// property when it is made here, else by setting its `Parent` after.
+    fn set_parent(
+        &mut self,
+        held: TExprId,
+        made: TExprId,
+        owner: LocalId,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let oty = self.p.locals[owner as usize].ty;
+        let o = self.p.add(TExprKind::Local(owner), oty, span);
+        if let TExprKind::NewInstance(_, props) = &self.p.expr(made).kind {
+            if let Some((_, v)) = props.iter().find(|(n, _)| n == "Parent") {
+                let at = self.p.expr(*v).span;
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "this goes in the Instance whose block it is in, so it takes no `Parent`",
+                    )
+                    .help("leave out `Parent`, or make it outside the block"),
+                );
+                return;
+            }
+            if let TExprKind::NewInstance(_, props) = &mut self.p.exprs[made as usize].kind {
+                props.push(("Parent".into(), o));
+            }
+            return;
+        }
+        out.stmts.push(TStmt::Assign {
+            place: Place::Field(held, "Parent".into()),
+            value: o,
+            span,
+        });
+    }
+
+    /// A line among an Instance's children: an Instance made on it goes in
+    /// the owner; an `if` or `match` is remade when what it reads changes.
+    fn child_line(&mut self, e: ExprId, span: Span, out: &mut Block) {
+        let owner = self.owner.unwrap();
+        match &self.tree.expr(e).kind {
+            ExprKind::If { cond, then, els } => {
+                let s = self.tree.expr(e).span;
+                self.remake(owner, span, out, |c, b| {
+                    let expr = c.if_(cond, then, els.as_ref(), None, false, s);
+                    b.stmts.push(TStmt::Expr { expr, span });
+                });
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let s = self.tree.expr(e).span;
+                let scrutinee = *scrutinee;
+                self.remake(owner, span, out, |c, b| {
+                    let expr = c.match_(scrutinee, arms, None, false, s);
+                    b.stmts.push(TStmt::Expr { expr, span });
+                });
+            }
+            _ => {
+                let expr = self.expr(e, None);
+                if self.made_here(expr) {
+                    out.stmts.push(TStmt::Expr { expr, span });
+                    // `set_parent` adds the property in place, or a line after.
+                    let mut after = Block::default();
+                    self.set_parent(expr, expr, owner, span, &mut after);
+                    if let Some(TStmt::Assign { value, .. }) = after.stmts.pop() {
+                        out.stmts.pop();
+                        out.stmts.push(TStmt::Assign {
+                            place: Place::Field(expr, "Parent".into()),
+                            value,
+                            span,
+                        });
+                    }
+                    return;
+                }
+                self.unused(expr);
+                out.stmts.push(TStmt::Expr { expr, span });
+            }
+        }
+    }
+
+    /// Lines among an Instance's children that `crate::follow` may make
+    /// again: `fill` writes them into a block of their own.
+    fn remake(
+        &mut self,
+        owner: LocalId,
+        span: Span,
+        out: &mut Block,
+        fill: impl FnOnce(&mut Self, &mut Block),
+    ) {
+        let mut body = Block::default();
+        self.scopes.push(HashMap::new());
+        fill(self, &mut body);
+        self.scopes.pop();
+        let fty = self.p.types.add(Ty::Fn(Vec::new(), UNIT));
+        let body = self.p.add(
+            TExprKind::Closure {
+                params: Vec::new(),
+                body,
+            },
+            fty,
+            span,
+        );
+        let oty = self.p.locals[owner as usize].ty;
+        let owner = self.p.add(TExprKind::Local(owner), oty, span);
+        let expr = self.p.add(
+            TExprKind::Remake {
+                owner,
+                shows: Vec::new(),
+                body,
+            },
+            UNIT,
+            span,
+        );
+        out.stmts.push(TStmt::Expr { expr, span });
+    }
+
+    /// `Frame(...) { ... }`: the Instance, then its children, each put in it,
+    /// then its own `Parent`, so the whole tree goes into the game at once.
+    /// The local that holds it: `name`'s, or one of its own.
+    fn with_children(
+        &mut self,
+        callee: ExprId,
+        block: &tree::Block,
+        name: Option<(&str, Span)>,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) -> Option<LocalId> {
+        let v = self.expr(callee, None);
+        let ty = self.p.expr(v).ty;
+        let mut parent = None;
+        if let TExprKind::NewInstance(_, props) = &mut self.p.exprs[v as usize].kind
+            && let Some(i) = props.iter().position(|(n, _)| n == "Parent")
+        {
+            parent = Some(props.remove(i).1);
+        }
+        let top = self.at_top();
+        if let Some(owner) = self.owner {
+            if let Some(pv) = parent {
+                let at = self.p.expr(pv).span;
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "this goes in the Instance whose block it is in, so it takes no `Parent`",
+                    )
+                    .help("leave out `Parent`, or make it outside the block"),
+                );
+            }
+            let oty = self.p.locals[owner as usize].ty;
+            parent = Some(self.p.add(TExprKind::Local(owner), oty, span));
+        }
+        let local = match name {
+            Some((n, s)) => {
+                let l = self.new_local(n, ty, false, s);
+                if top {
+                    self.p.locals[l as usize].side =
+                        if client { Side::Client } else { Side::Server };
+                }
+                l
+            }
+            None => {
+                let api = api();
+                let class = match self.p.types.get(ty) {
+                    Ty::Class(c) => api.classes[*c as usize].name.to_lowercase(),
+                    _ => "instance".into(),
+                };
+                let id = self.p.locals.len() as LocalId;
+                self.p.locals.push(Local {
+                    name: class,
+                    ty,
+                    mutable: false,
+                    span,
+                    side: if top { Side::Server } else { Side::Both },
+                    made: Made::Read,
+                });
+                id
+            }
+        };
+        out.stmts.push(TStmt::Let {
+            local,
+            value: v,
+            span,
+        });
+        if ty == ERROR {
+            return None;
+        }
+        // The children and the `Parent` run on the side the Instance is made:
+        // a top-level `client let`'s on each client.
+        let mut rest = Block::default();
+        let saved = self.owner.replace(local);
+        self.remake(local, block.span, &mut rest, |c, b| {
+            *b = c.block_stmts(&block.stmts, Want::Nothing, block.span);
+        });
+        self.owner = saved;
+        if let Some(pv) = parent {
+            let lv = self.p.add(TExprKind::Local(local), ty, span);
+            rest.stmts.push(TStmt::Assign {
+                place: Place::Field(lv, "Parent".into()),
+                value: pv,
+                span,
+            });
+        }
+        if top && client {
+            out.stmts.push(TStmt::Client { body: rest, span });
+        } else {
+            out.stmts.extend(rest.stmts);
+        }
+        Some(local)
     }
 
     /// `until owner`: an Instance, whose destruction ends the handler, timer
@@ -1595,7 +1973,9 @@ impl<'a> Checker<'a> {
             loops: 0,
             once,
         });
+        let owner = self.owner.take();
         let b = self.block_stmts(&block.stmts, Want::Nothing, block.span);
+        self.owner = owner;
         self.fns.pop();
         self.scopes.pop();
         b
@@ -2200,6 +2580,10 @@ impl<'a> Checker<'a> {
             match self.lookup(n) {
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
+                    if field.text == "mine" {
+                        let ty = self.p.types.add(Ty::Struct(sid));
+                        return self.p.add(TExprKind::SavedMine(sid), ty, span);
+                    }
                     if field.text == "loaded" {
                         let player = self
                             .p
@@ -2211,7 +2595,7 @@ impl<'a> Checker<'a> {
                     }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)` and `{n}.loaded`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.loaded` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -2748,7 +3132,7 @@ impl<'a> Checker<'a> {
                     if method.text != "of" {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)` and `{n}.loaded`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -3736,6 +4120,7 @@ impl<'a> Checker<'a> {
             Some(UNIT) => Want::Nothing,
             other => Want::Value(other),
         };
+        let owner = self.owner.take();
         let b = match body {
             tree::ClosureBody::Expr(e) => {
                 let stmt_like = Block {
@@ -3760,6 +4145,7 @@ impl<'a> Checker<'a> {
             }
             tree::ClosureBody::Block(b) => self.block_stmts(&b.stmts, want, b.span),
         };
+        self.owner = owner;
         self.fns.pop();
         self.scopes.pop();
         let r = match declared {
@@ -3981,6 +4367,16 @@ impl<'a> Checker<'a> {
                             format!("`{name}.all` is the server's call to every client; this runs on {here}"),
                         ));
                     }
+                    TExprKind::SavedMine(sid) if side == Side::Server => {
+                        let name = &p.structs[*sid as usize].name;
+                        errors.push(
+                            Diagnostic::new(
+                                x.span,
+                                format!("`{name}.mine` is a client's copy of its own player's; this runs on the server"),
+                            )
+                            .help(format!("the server reads a player's with `{name}.of(player)`")),
+                        );
+                    }
                     TExprKind::SavedOf(sid, _) | TExprKind::SavedLoaded(sid)
                         if side != Side::Server =>
                     {
@@ -3990,7 +4386,7 @@ impl<'a> Checker<'a> {
                                 x.span,
                                 format!("`{name}` is saved on the server, and this runs on {here}"),
                             )
-                            .help("send what the client shows in a client remote"),
+                            .help(format!("a client reads its own player's as `{name}.mine`")),
                         );
                     }
                     _ => {}

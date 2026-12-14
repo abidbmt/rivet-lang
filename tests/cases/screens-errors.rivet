@@ -1,0 +1,21 @@
+fn panel() {
+    Frame(Parent: workspace) {
+        TextLabel(Text: "hi", Parent: workspace)
+    }
+}
+
+fn wait_inside() {
+    Folder(Parent: workspace) {
+        await task.wait(1)
+    }
+}
+
+let x = print("x") {
+    Part()
+}
+Frame() |a| {
+    Part()
+}
+let y: Part = Part() {
+    Attachment()
+}

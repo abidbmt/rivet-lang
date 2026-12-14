@@ -10,6 +10,7 @@ syntax tree
   │  check.rs     names resolved, types found   every mistake is a compile error
   ▼
 typed program     typed.rs        waits.rs: every call that can wait says `await`
+                                  follow.rs: what each property follows, and where it changes
   │  optimize.rs  typed program → typed program, same behaviour   share.rs, effects.rs
   ▼
 typed program
@@ -73,6 +74,8 @@ Rojo: `cargo install rojo --version 7.7.1 --locked`. Bison, for the grammar test
 
 **Waits** (`waits.rs`). After checking: which functions can wait, to a fixed point, and every call that can wait must be under `await`, and every `await` over one. A call can wait when it is a Roblox method or library function marked `yields`, or a Rivet function whose own lines wait; a handler, timer or `spawn` block is a thread of its own. Then `await` is taken off: the passes after see the call alone. `until owner` on a handler, timer or `spawn` block is written `rivet_until(item, owner)` (`runtime.rs`), which ends it on the owner's `Destroying`.
 
+**Screens** (`check.rs` `with_children`, `follow.rs`, `runtime.rs` `FOLLOW`, `MIRROR`, `MINE`). The checker turns an Instance's block into its children: each made, parented to the Instance, then the Instance's own `Parent` set last; a `for`, `if` or `match` among them becomes a `Remake` around a closure. `follow.rs` runs after `waits.rs`: for each function, what it reads and changes that a property can follow, to a fixed point (a `var` by name, through a chain of fields and items; what `.mine` holds by type; a function's own names never reach its callers). A property whose value reads something some code changes becomes a `Follow` closure; a `Remake` gets the sets its head reads; after every change to a followed key a `Show` names its set, and after every change on the server to a saved struct a client mirrors, a `Dirty` marks it to send. The runtime keeps each set as an ordered list of closures, so they run in the order they were made; a closure leaves its set when its Instance is destroyed. `tests/roblox/run.py screens` and `workshop` check them on real Roblox.
+
 ## What comes next
 
-Game 6, the screens: a player's UI built from state, plan.md step 6. Left over from game 5: a saved field whose type changes (`@was(gold, |old: number| old // 1)`, planned), an enum whose cases hold values in a save, and a save at a moment the game chooses, such as a purchase. Left over from game 2's speed check: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.
+Game 7, one whole game, plan.md step 6. Left over from game 6: rows kept by key instead of made again when a long list changes, and sending only the fields of `.mine` that changed. Left over from game 5: a saved field whose type changes (`@was(gold, |old: number| old // 1)`, planned), an enum whose cases hold values in a save, and a save at a moment the game chooses, such as a purchase. Left over from game 2's speed check: the past-end check on `PATH[enemy.next]`, which the bar leaves out and a range proof could remove, and a `match` arm reads all its values at the top, where the bar reads one only in the branch that needs it.

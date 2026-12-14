@@ -1,0 +1,446 @@
+--!optimize 2
+-- Written by Rivet from screens.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+local Players = game:GetService("Players")
+local rivet_owned = setmetatable({}, { __mode = "k" })
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+	return item
+end
+local rivet_scope: { () -> () }? = nil
+type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0 }
+end
+local function rivet_show(...: RivetSet)
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] then
+				show()
+			end
+		end
+	end
+end
+local function rivet_join(sets: { RivetSet }, show: () -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+	end
+end
+local function rivet_leave(sets: { RivetSet }, show: () -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+			if set.dead > 16 and set.dead * 2 > #set.list then
+				local list = {}
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+				set.list = list
+				set.dead = 0
+			end
+		end
+	end
+end
+local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
+	(instance :: any)[property] = value()
+	local function show()
+		(instance :: any)[property] = value()
+	end
+	local sets = { ... }
+	rivet_join(sets, show)
+	rivet_until({
+		Disconnect = function()
+			rivet_leave(sets, show)
+		end,
+	}, instance)
+end
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+	local function run()
+		local before = {}
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+		if not ok then
+			error(err, 0)
+		end
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+		table.clear(inner)
+		for _, child in made do
+			child:Destroy()
+		end
+		table.clear(made)
+	end
+	local function show()
+		clear()
+		run()
+	end
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+	run()
+	rivet_join(sets, show)
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, owner)
+end
+local rivet_shows = {
+	false,
+	false,
+	false,
+	rivet_set(), -- tab
+	rivet_set(), -- board
+	rivet_set(), -- Progress.coins
+}
+local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
+local remote_add = rivet_remotes:WaitForChild("add")
+local remote_close = rivet_remotes:WaitForChild("close")
+local remote_earn = rivet_remotes:WaitForChild("earn")
+local remote_show_board = rivet_remotes:WaitForChild("show_board")
+-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+-- numbers and an enum's case is its name. A value that does not fit its
+-- shape gives false.
+local function rivet_decode(shape: any, raw: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" then
+			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
+		elseif shape == "number" then
+			return type(raw) == "number" and raw * 0 == 0, raw
+		elseif shape == "string" then
+			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
+		elseif shape == "bool" then
+			return type(raw) == "boolean", raw
+		end
+		local count = if shape == "CFrame" then 12 else 3
+		if type(raw) ~= "table" or #raw ~= count then
+			return false, nil
+		end
+		for i = 1, count do
+			local n = raw[i]
+			if type(n) ~= "number" or n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+		if shape == "Vector3" then
+			return true, Vector3.new(raw[1], raw[2], raw[3])
+		elseif shape == "Color3" then
+			return true, Color3.new(raw[1], raw[2], raw[3])
+		end
+		return true, CFrame.new(table.unpack(raw))
+	end
+	if shape.cases then
+		return type(raw) == "string" and shape.cases[raw] == true, raw
+	elseif shape.maybe then
+		if raw == nil then
+			return true, nil
+		end
+		return rivet_decode(shape.maybe, raw)
+	elseif type(raw) ~= "table" then
+		return false, nil
+	elseif shape.list then
+		-- An item that does not fit is left out.
+		local out = {}
+		for _, item in ipairs(raw) do
+			local fits, value = rivet_decode(shape.list, item)
+			if fits and value ~= nil then
+				table.insert(out, value)
+			end
+		end
+		return true, out
+	elseif shape.map then
+		local out = {}
+		for k, item in raw do
+			local key = if shape.key == "int" then tonumber(k) else k
+			local key_fits = rivet_decode(shape.key, key)
+			local fits, value = rivet_decode(shape.map, item)
+			if key_fits and fits and value ~= nil then
+				out[key] = value
+			end
+		end
+		return true, out
+	end
+	-- A struct: a field that does not fit takes its default, and a struct
+	-- missing a field with none does not fit.
+	local out = {}
+	for _, field in shape.fields do
+		local v = raw[field[1]]
+		if v == nil and field[4] ~= nil then
+			v = raw[field[4]]
+		end
+		local fits, value = rivet_decode(field[2], v)
+		if fits then
+			out[field[1]] = value
+		elseif field[3] ~= nil then
+			out[field[1]] = field[3]()
+		else
+			return false, nil
+		end
+	end
+	return true, out
+end
+-- The JSON a data store keeps for a value. A number that is NaN or infinite,
+-- or a string that is not UTF-8, gives false: the save leaves it out.
+local function rivet_encode(shape: any, v: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" or shape == "number" then
+			return v * 0 == 0, v
+		elseif shape == "string" then
+			return utf8.len(v) ~= nil, v
+		elseif shape == "bool" then
+			return true, v
+		end
+		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
+			elseif shape == "Color3" then { v.R, v.G, v.B }
+			else { v:GetComponents() }
+		for _, n in out do
+			if n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+		return true, out
+	end
+	if shape.cases then
+		return true, v
+	elseif shape.maybe then
+		if v == nil then
+			return true, nil
+		end
+		return rivet_encode(shape.maybe, v)
+	elseif shape.list then
+		local out = {}
+		for _, item in v do
+			local fits, value = rivet_encode(shape.list, item)
+			if not fits then
+				return false, nil
+			end
+			table.insert(out, value)
+		end
+		return true, out
+	elseif shape.map then
+		local out = {}
+		for k, item in v do
+			local fits, value = rivet_encode(shape.map, item)
+			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
+				return false, nil
+			end
+			out[tostring(k)] = value
+		end
+		return true, out
+	end
+	local out = {}
+	for _, field in shape.fields do
+		local fits, value = rivet_encode(field[2], v[field[1]])
+		if not fits then
+			return false, nil
+		end
+		out[field[1]] = value
+	end
+	return true, out
+end
+local function rivet_merge(shape: any, old: any, new: any): any
+	if type(shape) ~= "table" or shape.cases then
+		return new
+	elseif shape.maybe then
+		if new == nil then
+			return nil
+		end
+		return rivet_merge(shape.maybe, old, new)
+	elseif type(old) ~= "table" or type(new) ~= "table" then
+		return new
+	elseif shape.list then
+		local n = #old
+		for i, item in new do
+			old[i] = rivet_merge(shape.list, old[i], item)
+		end
+		for i = #new + 1, n do
+			old[i] = nil
+		end
+	elseif shape.map then
+		for k in old do
+			if new[k] == nil then
+				old[k] = nil
+			end
+		end
+		for k, item in new do
+			old[k] = rivet_merge(shape.map, old[k], item)
+		end
+	else
+		for _, field in shape.fields do
+			old[field[1]] = rivet_merge(field[2], old[field[1]], new[field[1]])
+		end
+	end
+	return old
+end
+local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: RivetSet)
+	local shows = { ... }
+	local mine = { record = fresh() }
+	local remote = game:GetService("ReplicatedStorage"):WaitForChild("RivetSaved"):WaitForChild(name)
+	remote.OnClientEvent:Connect(function(raw)
+		if type(raw) ~= "table" then
+			return
+		end
+		local record = mine.record
+		for _, field in fields do
+			local v = raw[field[1]]
+			if v ~= nil then
+				local fits, value = rivet_decode(field[2], v)
+				if fits then
+					record[field[1]] = rivet_merge(field[2], record[field[1]], value)
+				end
+			end
+		end
+		rivet_show(table.unpack(shows))
+	end)
+	return mine
+end
+local Progress = rivet_mine("Progress", function()
+	return {coins = 0, owned = {}}
+end, {
+	{"coins", "int", nil},
+	{"owned", {key = "string", map = "int"}, nil},
+}, rivet_shows[6])
+local GOLD = Color3.fromRGB(240, 200, 60)
+local tab = "Shop"
+local board = {}
+local function show_board(entries)
+	board = entries
+	rivet_show(rivet_shows[5])
+end
+remote_show_board.OnClientEvent:Connect(show_board)
+local function coins_text()
+	return `{Progress.record.coins} coins`
+end
+local function row(entry)
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(1, 0, 0, 30)
+	do
+		do
+			local _1 = Instance.new("TextLabel")
+			_1.Text = `{entry.name}: {entry.made}`
+			_1.Parent = frame
+		end
+	end
+	return frame
+end
+do
+	local function _2()
+		local player = Players.LocalPlayer
+		if player == nil then
+			return
+		end
+		local gui = player:WaitForChild("PlayerGui", 10)
+		if gui ~= nil and not gui:IsA("PlayerGui") then
+			gui = nil
+		end
+		if gui == nil then
+			return
+		end
+		local screengui = Instance.new("ScreenGui")
+		screengui.Name = "Shop"
+		screengui.ResetOnSpawn = false
+		do
+			do
+				local _3 = Instance.new("TextLabel")
+				local function _4()
+					return coins_text()
+				end
+				rivet_follow(_3, "Text", _4, rivet_shows[6])
+				_3.TextColor3 = GOLD
+				_3.Parent = screengui
+			end
+			local shop = Instance.new("TextButton")
+			shop.Text = "Shop"
+			local function _5()
+				return if tab == "Shop" then GOLD else Color3.new(0, 0, 0)
+			end
+			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[4])
+			do
+				do
+					local _6 = Instance.new("UICorner")
+					_6.CornerRadius = UDim.new(0, 8)
+					_6.Parent = shop
+				end
+			end
+			shop.Parent = screengui
+			shop.Activated:Connect(function()
+				tab = "Shop"
+				rivet_show(rivet_shows[4])
+				remote_earn:FireServer()
+			end)
+			local frame_ = Instance.new("Frame")
+			local function _7()
+				return tab == "Board"
+			end
+			rivet_follow(frame_, "Visible", _7, rivet_shows[4])
+			do
+				do
+					local _8 = Instance.new("UIListLayout")
+					_8.Parent = frame_
+				end
+				local function _9()
+					for _, entry in board do
+						row(entry).Parent = frame_
+					end
+				end
+				rivet_remake(frame_, _9, rivet_shows[5])
+				local function _10()
+					if #board == 0 then
+						do
+							local _11 = Instance.new("TextLabel")
+							_11.Text = "Nobody yet"
+							_11.Parent = frame_
+						end
+					end
+				end
+				rivet_remake(frame_, _10, rivet_shows[5])
+			end
+			frame_.Parent = screengui
+		end
+		screengui.Parent = gui
+	end
+	_2()
+end
+return nil

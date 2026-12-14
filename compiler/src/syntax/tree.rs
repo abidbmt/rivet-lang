@@ -294,6 +294,8 @@ pub enum DeclKind {
         pat: PatId,
         ty: Option<TypeId>,
         value: ExprId,
+        /// `let panel = Frame(...) { ... }`: the children of the Instance made.
+        children: Option<Block>,
     },
     Var {
         name: Name,
@@ -818,13 +820,22 @@ impl Tree {
 
     fn sx_decl(&self, out: &mut String, d: &DeclKind) {
         match d {
-            DeclKind::Let { pat, ty, value } => {
+            DeclKind::Let {
+                pat,
+                ty,
+                value,
+                children,
+            } => {
                 out.push_str("let ");
                 self.sx_pat(out, *pat);
                 out.push(' ');
                 self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
                 out.push(' ');
                 self.sx_expr(out, *value);
+                if let Some(b) = children {
+                    out.push(' ');
+                    self.sx_block(out, b);
+                }
             }
             DeclKind::Var { name, ty, value } => {
                 let _ = write!(out, "var {} ", name.text);

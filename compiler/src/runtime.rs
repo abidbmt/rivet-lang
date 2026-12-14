@@ -67,10 +67,10 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
-/// `saved struct`: each one loads for a player when they join, and saves when
-/// they leave, every minute and when the server closes. A save that did not
-/// load is never written back, so an outage cannot wipe progress.
-pub const SAVED: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+/// How a saved struct's values are kept: turned to JSON and back by the shape
+/// the compiler writes for each struct. The server saves with it, and sends a
+/// client its `.mine` with it.
+pub const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
 local function rivet_decode(shape: any, raw: any): (boolean, any)
@@ -209,13 +209,67 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		out[field[1]] = value
 	end
 	return true, out
+end"#;
+
+/// A saved struct a client reads as `.mine`: each change on the server marks
+/// its record, or every record of its kind, and the marked ones go to their
+/// players once the code running now is done, so many changes send once.
+pub const MIRROR: &str = r#"local rivet_sending = false
+local rivet_changed = {}
+local function rivet_send()
+	rivet_sending = false
+	for saved in rivet_changed do
+		local all = saved.changed_all
+		saved.changed_all = false
+		for player, record in saved.saves do
+			if all or saved.changed[record] then
+				local out = {}
+				for _, field in saved.fields do
+					local v = record[field[1]]
+					if v ~= nil then
+						local fits, value = rivet_encode(field[2], v)
+						if fits then
+							out[field[1]] = value
+						end
+					end
+				end
+				saved.remote:FireClient(player, out)
+			end
+		end
+		table.clear(saved.changed)
+	end
+	table.clear(rivet_changed)
 end
-local function rivet_saved(name: string, fresh: () -> any, fields: { any })
+local function rivet_dirty(saved: any, record: any?)
+	if saved.remote == nil then
+		return
+	end
+	if record == nil then
+		saved.changed_all = true
+	else
+		saved.changed[record] = true
+	end
+	rivet_changed[saved] = true
+	if not rivet_sending then
+		rivet_sending = true
+		task.defer(rivet_send)
+	end
+end"#;
+
+/// `saved struct`: each one loads for a player when they join, and saves when
+/// they leave, every minute and when the server closes. A save that did not
+/// load is never written back, so an outage cannot wipe progress. One a
+/// client reads as `.mine` is given `rivet_dirty` (`MIRROR`) as `mirror`, and
+/// is sent to its player when it loads.
+pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any)
 	local handlers = {}
 	return {
 		name = name,
 		fresh = fresh,
 		fields = fields,
+		mirror = mirror,
+		changed = {},
+		changed_all = false,
 		saves = {},
 		sessions = {},
 		handlers = handlers,
@@ -269,6 +323,23 @@ local function rivet_saved_start(kinds: { any })
 			end
 		end
 		return false, err
+	end
+	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
+	local folder = nil
+	for _, saved in kinds do
+		if saved.mirror then
+			if folder == nil then
+				folder = Instance.new("Folder")
+				folder.Name = "RivetSaved"
+			end
+			local remote = Instance.new("RemoteEvent")
+			remote.Name = saved.name
+			remote.Parent = folder
+			saved.remote = remote
+		end
+	end
+	if folder ~= nil then
+		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 	local stores = {}
 	local function store(saved)
@@ -419,6 +490,9 @@ local function rivet_saved_start(kinds: { any })
 		end
 		saved.saves[player] = record
 		saved.sessions[player] = session
+		if saved.mirror then
+			saved.mirror(saved, record)
+		end
 		for _, f in saved.handlers do
 			task.spawn(f, player, record)
 		end
@@ -460,4 +534,174 @@ local function rivet_saved_start(kinds: { any })
 			task.wait(0.1)
 		end
 	end)
+end"#;
+
+/// Properties and blocks that follow what they read (`crate::follow`). Each
+/// thing followed has a set of functions, which run in the order they joined
+/// it; a change runs `rivet_show` with the sets of what it changes. One that
+/// joins while a set runs waits for the next change; one that leaves is
+/// skipped at once, and the set is compacted when half of it has left. A
+/// property's function leaves when its Instance is destroyed; a remade
+/// block's, when its owner is, or when a block around it is made again, and
+/// then what it made goes too.
+pub const FOLLOW: &str = r##"local rivet_scope: { () -> () }? = nil
+type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0 }
+end
+local function rivet_show(...: RivetSet)
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+		for j = 1, #list do
+			local show = list[j]
+			if live[show] then
+				show()
+			end
+		end
+	end
+end
+local function rivet_join(sets: { RivetSet }, show: () -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+	end
+end
+local function rivet_leave(sets: { RivetSet }, show: () -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+			if set.dead > 16 and set.dead * 2 > #set.list then
+				local list = {}
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+				set.list = list
+				set.dead = 0
+			end
+		end
+	end
+end
+local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
+	(instance :: any)[property] = value()
+	local function show()
+		(instance :: any)[property] = value()
+	end
+	local sets = { ... }
+	rivet_join(sets, show)
+	rivet_until({
+		Disconnect = function()
+			rivet_leave(sets, show)
+		end,
+	}, instance)
+end
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+	local function run()
+		local before = {}
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+		if not ok then
+			error(err, 0)
+		end
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+		table.clear(inner)
+		for _, child in made do
+			child:Destroy()
+		end
+		table.clear(made)
+	end
+	local function show()
+		clear()
+		run()
+	end
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+	run()
+	rivet_join(sets, show)
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, owner)
+end"##;
+
+/// `Progress.mine` on a client: the record the server sends, copied into the
+/// same tables each time, so every name held for it or for what it holds
+/// stays good; then what follows it runs.
+pub const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
+	if type(shape) ~= "table" or shape.cases then
+		return new
+	elseif shape.maybe then
+		if new == nil then
+			return nil
+		end
+		return rivet_merge(shape.maybe, old, new)
+	elseif type(old) ~= "table" or type(new) ~= "table" then
+		return new
+	elseif shape.list then
+		local n = #old
+		for i, item in new do
+			old[i] = rivet_merge(shape.list, old[i], item)
+		end
+		for i = #new + 1, n do
+			old[i] = nil
+		end
+	elseif shape.map then
+		for k in old do
+			if new[k] == nil then
+				old[k] = nil
+			end
+		end
+		for k, item in new do
+			old[k] = rivet_merge(shape.map, old[k], item)
+		end
+	else
+		for _, field in shape.fields do
+			old[field[1]] = rivet_merge(field[2], old[field[1]], new[field[1]])
+		end
+	end
+	return old
+end
+local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: RivetSet)
+	local shows = { ... }
+	local mine = { record = fresh() }
+	local remote = game:GetService("ReplicatedStorage"):WaitForChild("RivetSaved"):WaitForChild(name)
+	remote.OnClientEvent:Connect(function(raw)
+		if type(raw) ~= "table" then
+			return
+		end
+		local record = mine.record
+		for _, field in fields do
+			local v = raw[field[1]]
+			if v ~= nil then
+				local fits, value = rivet_decode(field[2], v)
+				if fits then
+					record[field[1]] = rivet_merge(field[2], record[field[1]], value)
+				end
+			end
+		end
+		rivet_show(table.unpack(shows))
+	end)
+	return mine
 end"#;

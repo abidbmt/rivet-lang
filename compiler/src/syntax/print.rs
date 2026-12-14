@@ -229,7 +229,12 @@ impl Printer<'_> {
 
     fn decl(&mut self, d: &DeclKind) {
         match d {
-            DeclKind::Let { pat, ty, value } => {
+            DeclKind::Let {
+                pat,
+                ty,
+                value,
+                children,
+            } => {
                 self.out.push_str("let ");
                 self.pat(*pat);
                 if let Some(t) = ty {
@@ -237,7 +242,13 @@ impl Printer<'_> {
                     self.ty(*t);
                 }
                 self.out.push_str(" = ");
-                self.expr(*value, L_ANY);
+                match children {
+                    Some(b) => {
+                        self.expr(*value, L_POSTFIX);
+                        self.passed(&None, b);
+                    }
+                    None => self.expr(*value, L_ANY),
+                }
             }
             DeclKind::Var { name, ty, value } => {
                 let _ = write!(self.out, "var {}", name.text);

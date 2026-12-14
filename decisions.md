@@ -600,3 +600,86 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            }
   why:     pain 22. A field that is added takes its default and one that is removed is kept in the save, so only a rename or a change of type loses data; a rename is one line. Lapis and DocumentService number versions and run migration functions on untyped tables; the rest fill missing keys from a template (research/saving.md). `@was` names the old field where the new one is, with no version to bump, and the save is cleaned up on the next write. Keys the struct doesn't know are kept, so an older server running beside a newer one during an update never erases what the newer one added. A change of type, `@was(gold, |old: number| old // 1)`, is planned.
   undo:    easy
+
+2026-12-14  An Instance's children go in a block after it
+  before:  client let message = TextLabel(Text: "Loading your garden")
+           client {
+               let screen = ScreenGui(Name: "Garden", ResetOnSpawn: false, Parent: gui)
+               message.Parent = screen
+           }
+  after:   ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
+               TextLabel(Text: "Loading your workshop")
+               let buy = TextButton(Text: "Buy") {
+                   UICorner(CornerRadius: UDim(0, 6))
+               }
+               on buy.Activated {
+                   hire(.Apprentice)
+               }
+           }
+           -- Luau: the ScreenGui and its properties; each child made, its properties set, Parent set to the ScreenGui;
+           --       then the ScreenGui's own Parent, last, so the whole tree goes in at once
+  why:     pain 40. Every library in the collection nests children inside their parent (research/screens.md); plain Luau, and Rivet until now, is a flat list with `Parent` set by hand. The block is Rivet's passed block, as after `on` and `spawn`, so it uses no new symbol. In it, a line or `let` whose value is an Instance made there, or one a Rivet function gives, goes in the Instance; anything else (`on`, a `let` of a number, a `for`) runs as it would anywhere, in a scope of its own. `let buy = TextButton(...) { }` names it. A function whose last line is `Frame(...) { }` gives the Frame, so a piece of a screen is a plain `fn` (game 6's `shop_row`). `Parent` inside the block is an error, and so are `|values|` and `until` on it. The planned `ScreenGui(...) { TextLabel(...) }` sample is this, now built.
+  undo:    easy: compiler/src/check.rs with_children; the `let` with a block in rivet.y
+
+2026-12-14  A property follows what its value reads
+  before:  client let coins_shown = State(0)                         -- planned
+           TextLabel(Text: "Coins: {coins_shown}")
+           -- by hand: label.Text = ...; again after every change, in every place that changes it
+  after:   client var tab = Tab.Shop
+           TextButton(Text: "Shop", BackgroundColor3: tab_color(tab == .Shop))
+           on shop_tab.Activated {
+               tab = .Shop
+           }
+           -- Luau: rivet_follow(shop_tab, "BackgroundColor3", function() return tab_color(tab == "Shop") end, rivet_shows[1])
+           --       tab = "Shop"
+           --       rivet_show(rivet_shows[1])
+  why:     pain 40's second half, and what no library can do: know before the game runs what a property reads (research/screens.md). React re-runs whole components and diffs them; Fusion, Vide, Seam and Charm wrap each value in an object and find the reads at run time, with a scope to clean up; Iris and Plasma redraw everything each frame. The compiler sees the reads, through every function called, so a `var` stays a plain Luau local and nothing is wrapped. Only the lines that change a followed `var` (`tab = .Shop`, `board.push(x)`, `stats.coins += 1`) call `rivet_show`, which sets again just the properties that read it; a property that reads nothing that changes is set once, as before. The planned `State(0)` goes: any `var` is followed, so there is no second kind of value to learn, and a `let` is a snapshot. A function's own names are new on each call, so a property that calls it follows only the top level's. What a property follows is removed when its Instance is destroyed. Tried two ways: following every struct's fields by type made the wave-defense step's shot parts follow `Enemy.position` in the hot loop, so fields are followed through a `var` (`stats.coins`), and by type only in `.mine` (next entries).
+  undo:    medium: compiler/src/follow.rs; Follow and Show in the Luau writer; runtime.rs FOLLOW
+
+2026-12-14  `for`, `if` and `match` among children are made again when their head changes
+  before:  for _, row in list:GetChildren() do row:Destroy() end      -- by hand, after every change to board
+           for i, entry in board do ... end
+  after:   Frame() {
+               for i in 1..board.len() {
+                   TextLabel(Text: "{i}. {board[i].name}", LayoutOrder: i)
+               }
+               if board.len() == 0 {
+                   TextLabel(Text: "Nobody has made a gear yet")
+               }
+           }
+           -- Luau: rivet_remake(frame, function() for i = 1, #board do ... end end, rivet_shows[2])
+  why:     the lists in pain 40. When what the head reads changes, what the block made goes, with what the blocks inside it made, and it runs again. Fusion's `ForValues` and React's keyed children keep rows by key; that saves work on long lists, at the cost of a key and an object per row. Making a block again is the simplest that is always right, and the lists on a game's screen are short; keeping rows by key can come later without changing a line of Rivet. A head that reads nothing that changes runs once, as plain Luau. Checked on real Roblox: rows are never made twice, and a block inside one that goes goes with it.
+  undo:    easy: runtime.rs FOLLOW rivet_remake
+
+2026-12-14  `Workshop.mine`: a client's copy of its own player's saved struct
+  before:  client remote fn show_gears(gears: int) { label.Text = "{gears} gears" }
+           show_gears(player, workshop.gears)            -- after every change, in every place
+  after:   TextLabel(Text: "{short(Workshop.mine.gears)} gears")     -- on a client
+           -- server: each change to a player's saved struct marks it, and once the code that changed it is done
+           --         (task.defer) it is sent to that player, through ReplicatedStorage.RivetSaved.Workshop
+           -- client: checked by the same shapes as a load, copied into the same tables, then what follows it is set again
+  why:     pains 40 and 14. What a game's screen shows most is the player's own progress, and sending it is the hand-written step pain 40 names. The server already knows every change to a saved struct, so it sends it, once per batch of changes. On a client `.mine` is never `nil`: it holds the defaults until the first send. It is read-only there: a change would be lost on the next send, so it is an error, as `.mine` on the server is (the server reads `Workshop.of(player)`). What `.mine` holds is followed by type: a property that reads any Workshop's `gears` follows `.mine.gears`, on the server too (game 6's leaderboard `IntValue(Value: workshop.made)`), which sets a few properties more often than needed and never misses one. Checked on real Roblox: nothing is sent while the code that changes it runs, then one send; a client copy takes it into the same tables, drops entries the server no longer has, and ignores a value that does not fit.
+  undo:    medium: runtime.rs MIRROR and MINE
+
+2026-12-14  A client remote sends lists, structs and maps
+  before:  error: a remote sends an int, number, string, bool, Roblox value or Instance, or an enum whose cases hold no values; `entries` is [Entry]
+  after:   struct Entry {
+               name: string
+               made: int
+           }
+           client remote fn show_board(entries: [Entry]) {
+               board = entries
+           }
+           show_board.all(ranking())
+  why:     the server is trusted, so what it sends needs no checks on the client, and Roblox copies lists and string-keyed tables as they are. Maps keyed by an int are left out: Roblox's guide asks for a table that is wholly a list or wholly string keys, and turns other keys into strings (Creator Docs, scripting/events/remote.md, "Argument limitations", main, read 2026-12-14). A server remote, which a client calls with anything, still takes only values the server can check.
+  undo:    easy
+
+2026-12-14  What a screen follows can't change while it is worked out
+  before:  -- Fusion: a Computed that sets a Value loops at run time; a yield inside it errors at run time
+  after:   error: `Text` follows `shown`, so it is worked out again each time that changes, and working it out must change nothing
+           error: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+           error: this block is made again each time `names` changes, and it changes that itself
+           error: an Instance's children are made all at once, so nothing among them can wait
+           error: `Progress` is the server's, sent to this client: a change here would be lost
+  why:     a property that changed what it follows would run itself in circles, and one that waited would be set late, out of order with the rest. A block made again runs at any later change, so a `return` or `break` in it has no lines around it to leave. Children made at once mean a screen never shows half-made. Each is found from the code, through the functions called, before the game runs.
+  undo:    easy: compiler/src/follow.rs, waits.rs

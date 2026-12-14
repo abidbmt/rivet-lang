@@ -188,12 +188,15 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 	return true, out
 end
-local function rivet_saved(name: string, fresh: () -> any, fields: { any })
+local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any)
 	local handlers = {}
 	return {
 		name = name,
 		fresh = fresh,
 		fields = fields,
+		mirror = mirror,
+		changed = {},
+		changed_all = false,
 		saves = {},
 		sessions = {},
 		handlers = handlers,
@@ -247,6 +250,23 @@ local function rivet_saved_start(kinds: { any })
 			end
 		end
 		return false, err
+	end
+	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
+	local folder = nil
+	for _, saved in kinds do
+		if saved.mirror then
+			if folder == nil then
+				folder = Instance.new("Folder")
+				folder.Name = "RivetSaved"
+			end
+			local remote = Instance.new("RemoteEvent")
+			remote.Name = saved.name
+			remote.Parent = folder
+			saved.remote = remote
+		end
+	end
+	if folder ~= nil then
+		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 	local stores = {}
 	local function store(saved)
@@ -397,6 +417,9 @@ local function rivet_saved_start(kinds: { any })
 		end
 		saved.saves[player] = record
 		saved.sessions[player] = session
+		if saved.mirror then
+			saved.mirror(saved, record)
+		end
 		for _, f in saved.handlers do
 			task.spawn(f, player, record)
 		end
@@ -454,7 +477,7 @@ end, {
 	{"plants", {list = rivet_shape_Plant}, nil},
 	{"harvested", "int", nil},
 	{"color", "Color3", nil},
-})
+}, false)
 local harvest
 local function seed_name(seed)
 	if seed == "Carrot" then
