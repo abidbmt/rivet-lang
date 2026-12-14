@@ -1,4 +1,4 @@
-# Counts, in each cloned repository, the lines of code that go to each of the 40 pains (pains.py).
+# Counts, in each cloned repository, the lines of code that go to each of the pains (pains.py).
 #
 # A line is a non-blank line with its comments removed. Test files (a path part named test, tests, spec, bench,
 # __tests__ and the like: pains.TEST_PATH) are left out, except for the pains about testing and speed (28, 31, 39). A file copied into several repositories counts once,
