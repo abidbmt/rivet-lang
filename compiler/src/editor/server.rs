@@ -8,7 +8,10 @@
 //! touches. Messages that arrive together are read first and the unit
 //! checked once, so typing fast does not queue checks.
 
+use std::cell::RefCell;
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -17,6 +20,7 @@ use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPE
 use super::json::{self, Json, obj};
 use crate::diag::Diagnostic;
 use crate::names::{Recv, Sym};
+use crate::project::Use;
 use crate::source::{SourceFile, Span};
 use crate::types::Ty;
 
@@ -93,10 +97,8 @@ enum UnitKey {
 struct Unit {
     /// The last check, if it got as far as reading the files.
     now: Option<Analysis>,
-    /// Each name's colour in the last check that parsed, for while the text
-    /// does not.
-    fallback: HashMap<String, (Kind, u32)>,
-    /// The last check that parsed, for completion while the text does not.
+    /// The last check that parsed, while `now` did not: its colours and
+    /// names stand in.
     good: Option<Analysis>,
     /// The URI of each part of `now`.
     uris: Vec<String>,
@@ -111,6 +113,9 @@ struct Server {
     units: HashMap<UnitKey, Unit>,
     dirty: HashSet<UnitKey>,
     shutdown: bool,
+    /// Each file's `use`s, by a hash of its text, so a check reads again
+    /// only the files that changed.
+    uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
 }
 
 /// Why a request failed: shown to the person in the editor.
@@ -279,7 +284,21 @@ impl Server {
                 {
                     given.insert(name, t.to_string());
                 }
-                match crate::project::load_with(root, &given) {
+                let mut cache = self.uses.borrow_mut();
+                if cache.len() > 4096 {
+                    cache.clear();
+                }
+                let mut uses = |text: &str| {
+                    let mut h = DefaultHasher::new();
+                    text.hash(&mut h);
+                    cache
+                        .entry(h.finish())
+                        .or_insert_with(|| crate::project::uses_of(text))
+                        .clone()
+                };
+                let loaded = crate::project::load_using(root, &given, &mut uses);
+                drop(cache);
+                match loaded {
                     Ok(file) => {
                         let uris = file
                             .parts
@@ -332,7 +351,6 @@ impl Server {
                 }
                 let unit = self.units.entry(key.clone()).or_default();
                 if a.parsed {
-                    unit.fallback = a.name_colours();
                     unit.now = Some(a);
                     unit.good = None;
                 } else {
@@ -402,18 +420,17 @@ impl Server {
         let uri = params.at("textDocument.uri").str().unwrap_or("");
         // While a project's file doesn't read, the file is coloured alone:
         // its tokens, and its names as they were last.
+        let empty = HashMap::new();
         let alone;
         let (a, part, fallback) = match self.find(uri) {
-            Some((unit, a, part)) => (a, part, &unit.fallback),
+            Some((unit, a, part)) => (a, part, fallback_of(Some(unit), &empty)),
             None => {
                 let Some(text) = self.docs.get(uri) else {
                     return Ok(obj![("data", Vec::<Json>::new())]);
                 };
                 alone = Analysis::unread(SourceFile::new("", text.clone()));
-                let key = self.unit_of(uri);
-                let empty = HashMap::new();
-                let fallback = self.units.get(&key).map_or(&empty, |u| &u.fallback);
-                return Ok(Self::tokens(&alone, 0, fallback));
+                let unit = self.units.get(&self.unit_of(uri));
+                return Ok(Self::tokens(&alone, 0, fallback_of(unit, &empty)));
             }
         };
         Ok(Self::tokens(a, part, fallback))
@@ -1115,4 +1132,14 @@ pub fn path_to_uri(path: &Path) -> String {
         }
     }
     out
+}
+
+/// Names coloured by their text, from the unit's last check that parsed,
+/// for a check that did not.
+fn fallback_of<'a>(
+    unit: Option<&'a Unit>,
+    empty: &'a HashMap<String, (Kind, u32)>,
+) -> &'a HashMap<String, (Kind, u32)> {
+    unit.and_then(|u| u.good.as_ref())
+        .map_or(empty, |g| g.name_colours())
 }

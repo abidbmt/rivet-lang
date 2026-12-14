@@ -1,0 +1,16 @@
+use rules.{KILL_COINS, MAX_LEVEL}
+
+-- What a player keeps between visits.
+pub saved struct Fighter {
+    coins: int = 0
+    level: int = 1
+    wins: int = 0
+}
+
+pub fn reward(player: Player) {
+    let fighter = Fighter.of(player) ?? return
+    fighter.coins += KILL_COINS
+    if fighter.level < MAX_LEVEL {
+        fighter.level += 1
+    }
+}

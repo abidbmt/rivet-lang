@@ -41,19 +41,19 @@ check("an error shows under a mistake as it is typed, before saving", async () =
     await sleep(300);
     return vscode.languages.getDiagnostics(doc.uri).length === 0;
   });
-  const at = find(doc, "seconds = ROUND_SECONDS");
-  await editor.edit((e) => e.replace(new vscode.Range(at, at.translate(0, 7)), "secnds"));
+  const at = find(doc, "left -= dt");
+  await editor.edit((e) => e.replace(new vscode.Range(at, at.translate(0, 4)), "lft"));
   assert.ok(doc.isDirty, "the change is not saved");
   const diags = await until("the error", () => {
     const d = vscode.languages.getDiagnostics(doc.uri);
     return d.length ? d : null;
   });
   assert.strictEqual(diags.length, 1);
-  assert.strictEqual(diags[0].message, "no name `secnds` here\nhelp: did you mean `seconds`?");
+  assert.strictEqual(diags[0].message, "no name `lft` here\nhelp: did you mean `left`?");
   assert.strictEqual(diags[0].severity, vscode.DiagnosticSeverity.Error);
   assert.deepStrictEqual(
     [diags[0].range.start.line, diags[0].range.start.character, diags[0].range.end.character],
-    [at.line, at.character, at.character + 6],
+    [at.line, at.character, at.character + 3],
   );
   // Fixed, it goes.
   await vscode.commands.executeCommand("undo");
@@ -79,7 +79,7 @@ check("colours come from the compiler", async () => {
     const text = doc.lineAt(line).text.slice(col, col + d[i + 2]);
     seen.set(text, legend.tokenTypes[d[i + 3]]);
   }
-  const want = { Side: "enum", Red: "enumMember", orb_damage: "function", level: "parameter", math: "namespace", Vector3: "class", BEACON_MAX: "variable", pub: "keyword" };
+  const want = { Side: "enum", Red: "enumMember", orb_damage: "function", level: "parameter", math: "namespace", Vector3: "class", ORB_REACH: "variable", next_swing: "property", pub: "keyword" };
   for (const [k, v] of Object.entries(want)) assert.strictEqual(seen.get(k), v, k);
 });
 
@@ -113,7 +113,7 @@ check("rename changes every file, and a saved field keeps its old name", async (
     "gold",
   );
   const files = edit.entries().map(([u]) => path.basename(u.fsPath)).sort();
-  assert.ok(files.includes("fighter.rivet") && files.includes("orbs.rivet"), files.join(" "));
+  assert.ok(files.includes("fighter.rivet") && files.includes("round.rivet"), files.join(" "));
   assert.ok(await vscode.workspace.applyEdit(edit));
   assert.ok(doc.getText().includes("    @was(coins)\n    gold: int = 0\n"), doc.getText());
   await vscode.commands.executeCommand("undo");

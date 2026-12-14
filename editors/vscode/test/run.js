@@ -1,4 +1,5 @@
-// Runs VS Code itself, with this extension, on a copy of game 8, Beacons, and
+// Runs VS Code itself, with this extension, on a copy of the small game the
+// compiler's editor tests use (compiler/tests/editor/game), and
 // does what the owner would: open a file, type a mistake, look. The checks are
 // in suite.js. Needs a display: on a server, `xvfb-run -a npm test`.
 //
@@ -15,8 +16,9 @@ async function main() {
   const bin = process.env.RIVET_BIN || path.join(repo, "compiler/target/debug/rivet");
   if (!fs.existsSync(bin)) throw new Error(`no rivet command at ${bin}: cargo build first, or set RIVET_BIN`);
   const game = fs.mkdtempSync(path.join(os.tmpdir(), "rivet-vscode-"));
-  for (const f of fs.readdirSync(path.join(repo, "examples/beacons"))) {
-    if (f.endsWith(".rivet")) fs.copyFileSync(path.join(repo, "examples/beacons", f), path.join(game, f));
+  const from = path.join(repo, "compiler/tests/editor/game");
+  for (const f of fs.readdirSync(from)) {
+    if (f.endsWith(".rivet")) fs.copyFileSync(path.join(from, f), path.join(game, f));
   }
   fs.mkdirSync(path.join(game, ".vscode"));
   fs.writeFileSync(

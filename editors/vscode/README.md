@@ -23,7 +23,7 @@ To use another `rivet`, set `rivet.path`. Without the setting, the extension use
 ```sh
 cd compiler && cargo build && cd ../editors/vscode
 npm install
-xvfb-run -a npm test          # VS Code itself, on a copy of Beacons; drop xvfb-run where there is a display
+xvfb-run -a npm test          # VS Code itself, on a copy of compiler/tests/editor/game; drop xvfb-run where there is a display
 npm run package               # rivet.vsix, using `rivet` from the PATH
 ```
 

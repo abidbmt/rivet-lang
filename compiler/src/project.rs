@@ -141,6 +141,46 @@ pub fn load_with(
     dir: &Path,
     given: &std::collections::HashMap<String, String>,
 ) -> Result<SourceFile, LoadError> {
+    load_using(dir, given, &mut |text| uses_of(text))
+}
+
+/// A file's `use` of another: the file's path in the project, and where
+/// its path and its first name are.
+#[derive(Debug, Clone)]
+pub struct Use {
+    pub file: String,
+    pub span: crate::source::Span,
+    pub first: crate::source::Span,
+}
+
+/// The files a file uses, in order, or why it doesn't parse.
+pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
+    let tree = crate::syntax::parse(text)?;
+    let mut out = Vec::new();
+    for &id in &tree.top {
+        if let crate::syntax::tree::StmtKind::Decl {
+            decl: crate::syntax::tree::DeclKind::Use { path, .. },
+            ..
+        } = &tree.stmt(id).kind
+        {
+            let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+            out.push(Use {
+                file: format!("{}.rivet", used.join("/")),
+                span: path[0].span.to(path[path.len() - 1].span),
+                first: path[0].span,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `load_with`, asking `uses` for each file's `use`s: the editor keeps
+/// them, so a file not changed is not read again.
+pub fn load_using(
+    dir: &Path,
+    given: &std::collections::HashMap<String, String>,
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+) -> Result<SourceFile, LoadError> {
     let mut all = Vec::new();
     rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
     for name in given.keys() {
@@ -170,9 +210,9 @@ pub fn load_with(
     let mut order: Vec<String> = Vec::new();
     let mut open: Vec<String> = Vec::new();
     for name in all.iter().filter(|n| *n != "main.rivet") {
-        visit(name, &texts, &mut order, &mut open)?;
+        visit(name, &texts, &mut order, &mut open, uses)?;
     }
-    visit("main.rivet", &texts, &mut order, &mut open)?;
+    visit("main.rivet", &texts, &mut order, &mut open, uses)?;
     Ok(SourceFile::join(
         order
             .into_iter()
@@ -210,6 +250,7 @@ fn visit(
     texts: &std::collections::HashMap<String, String>,
     order: &mut Vec<String>,
     open: &mut Vec<String>,
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<(), LoadError> {
     if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
         return Ok(());
@@ -221,34 +262,23 @@ fn visit(
         text: text.clone(),
         diag,
     };
-    let tree = crate::syntax::parse(text).map_err(at)?;
-    for &id in &tree.top {
-        if let crate::syntax::tree::StmtKind::Decl {
-            decl: crate::syntax::tree::DeclKind::Use { path, .. },
-            ..
-        } = &tree.stmt(id).kind
-        {
-            let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
-            let used = format!("{}.rivet", used.join("/"));
-            if !texts.contains_key(&used) {
-                let span = path[0].span.to(path[path.len() - 1].span);
-                return Err(at(crate::diag::Diagnostic::new(
-                    span,
-                    format!("no file `{used}` in this project"),
-                )));
-            }
-            if used == "main.rivet" {
-                let span = path[0].span;
-                return Err(at(crate::diag::Diagnostic::new(
-                    span,
-                    "main.rivet runs last, after every file, so no file can use it",
-                )
-                .help(
-                    "move what this file needs from main.rivet into a file of its own",
-                )));
-            }
-            visit(&used, texts, order, open)?;
+    for used in uses(text).map_err(at)? {
+        if !texts.contains_key(&used.file) {
+            return Err(at(crate::diag::Diagnostic::new(
+                used.span,
+                format!("no file `{}` in this project", used.file),
+            )));
         }
+        if used.file == "main.rivet" {
+            return Err(at(crate::diag::Diagnostic::new(
+                used.first,
+                "main.rivet runs last, after every file, so no file can use it",
+            )
+            .help(
+                "move what this file needs from main.rivet into a file of its own",
+            )));
+        }
+        visit(&used.file, texts, order, open, uses)?;
     }
     open.pop();
     order.push(name.to_string());

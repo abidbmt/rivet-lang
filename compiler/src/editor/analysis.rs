@@ -3,6 +3,7 @@
 //! point, and what a name is. Everything here comes from the compiler's own
 //! lexer and checker, so the editor reads Rivet exactly as the compiler does.
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::diag::Diagnostic;
@@ -22,6 +23,18 @@ pub struct Analysis {
     /// Whether the text parsed. When it didn't, `program` and `names` are
     /// empty, and the editor falls back on the last analysis that did.
     pub parsed: bool,
+    /// `names` by where each name starts, made on first use.
+    index: OnceCell<Index>,
+    /// Each name's colour by its text, made on first use.
+    by_text: OnceCell<HashMap<String, (Kind, u32)>>,
+}
+
+/// What each name means, by the byte it starts at.
+#[derive(Default)]
+struct Index {
+    defs: HashMap<u32, (Span, Sym)>,
+    uses: HashMap<u32, (Span, Sym)>,
+    members: HashMap<u32, (Span, Recv)>,
 }
 
 /// Checks a program as `rivet build` would, keeping what it found even when
@@ -30,13 +43,9 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
     let tree = match crate::syntax::parse(&file.text) {
         Ok(t) => t,
         Err(d) => {
-            return Analysis {
-                file,
-                program: Program::default(),
-                diags: vec![d],
-                names: Names::default(),
-                parsed: false,
-            };
+            let mut a = Analysis::unread(file);
+            a.diags = vec![d];
+            return a;
         }
     };
     let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
@@ -49,6 +58,8 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
         diags,
         names,
         parsed: true,
+        index: OnceCell::new(),
+        by_text: OnceCell::new(),
     }
 }
 
@@ -146,7 +157,36 @@ impl Analysis {
             diags: Vec::new(),
             names: Names::default(),
             parsed: false,
+            index: OnceCell::new(),
+            by_text: OnceCell::new(),
         }
+    }
+
+    fn index(&self) -> &Index {
+        self.index.get_or_init(|| {
+            let mut ix = Index::default();
+            for (i, l) in self.program.locals.iter().enumerate() {
+                if self.text(l.span) == l.name {
+                    ix.defs.insert(l.span.start, (l.span, Sym::Local(i as u32)));
+                }
+            }
+            for (i, f) in self.program.fns.iter().enumerate() {
+                if self.text(f.span) == f.name {
+                    ix.defs.insert(f.span.start, (f.span, Sym::Fn(i as u32)));
+                }
+            }
+            for &(sp, s) in &self.names.defs {
+                ix.defs.insert(sp.start, (sp, s));
+            }
+            for &(sp, s) in &self.names.uses {
+                ix.uses.insert(sp.start, (sp, s));
+            }
+            // A name noted more than once keeps the checker's last word.
+            for &(sp, r) in &self.names.members {
+                ix.members.insert(sp.start, (sp, r));
+            }
+            ix
+        })
     }
 
     /// The part (file) a byte of the joined text is in.
@@ -184,25 +224,6 @@ impl Analysis {
                 .find(|(_, s)| *s == sym)
                 .map(|(sp, _)| *sp),
         }
-    }
-
-    /// Every declaration, by where its name starts.
-    fn defs(&self) -> HashMap<u32, (Span, Sym)> {
-        let mut out = HashMap::new();
-        for (i, l) in self.program.locals.iter().enumerate() {
-            if self.text(l.span) == l.name {
-                out.insert(l.span.start, (l.span, Sym::Local(i as u32)));
-            }
-        }
-        for (i, f) in self.program.fns.iter().enumerate() {
-            if self.text(f.span) == f.name {
-                out.insert(f.span.start, (f.span, Sym::Fn(i as u32)));
-            }
-        }
-        for &(sp, s) in &self.names.defs {
-            out.insert(sp.start, (sp, s));
-        }
-        out
     }
 
     /// The program's own thing a name after a `.` names, if any.
@@ -279,9 +300,7 @@ impl Analysis {
                     }
                 }
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
-                Ty::Map(..) if name == "remove" => {
-                    Some((Kind::Method, "map.remove(key)".to_string()))
-                }
+                Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),
@@ -362,14 +381,22 @@ impl Analysis {
 
     /// What the name at a byte of the joined text means, and its span.
     pub fn meaning_at(&self, offset: u32) -> Option<(Span, Meaning)> {
-        let inside = |sp: Span| sp.start <= offset && offset <= sp.end && sp.end > sp.start;
-        if let Some((sp, s)) = self.defs().into_values().find(|(sp, _)| inside(*sp)) {
+        // The start of the name the offset is in, or just after.
+        let b = self.file.text.as_bytes();
+        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+        let mut start = (offset as usize).min(b.len());
+        while start > 0 && word(b[start - 1]) {
+            start -= 1;
+        }
+        let start = start as u32;
+        let ix = self.index();
+        if let Some(&(sp, s)) = ix.defs.get(&start) {
             return Some((sp, Meaning::Own(s)));
         }
-        if let Some(&(sp, s)) = self.names.uses.iter().find(|(sp, _)| inside(*sp)) {
+        if let Some(&(sp, s)) = ix.uses.get(&start) {
             return Some((sp, Meaning::Own(s)));
         }
-        if let Some(&(sp, r)) = self.names.members.iter().rev().find(|(sp, _)| inside(*sp)) {
+        if let Some(&(sp, r)) = ix.members.get(&start) {
             let name = self.text(sp);
             if let Some(s) = self.member_sym(r, name) {
                 return Some((sp, Meaning::Own(s)));
@@ -466,19 +493,7 @@ impl Analysis {
         let text = self.part_text(part);
         let base = self.file.parts[part].start;
         let tokens = lex_lenient(text);
-        let defs = self.defs();
-        let uses: HashMap<u32, Sym> = self
-            .names
-            .uses
-            .iter()
-            .map(|(sp, s)| (sp.start, *s))
-            .collect();
-        let members: HashMap<u32, Recv> = self
-            .names
-            .members
-            .iter()
-            .map(|(sp, r)| (sp.start, *r))
-            .collect();
+        let ix = self.index();
         let mut out = Vec::new();
         // Inside `use a.b.{...}`, before the `{`: the file's path.
         let mut in_use = false;
@@ -555,12 +570,12 @@ impl Analysis {
                         && (!matches!(next, Some(Tok::Name(n)) if !MODIFIERS.contains(&n.as_str())))
                     {
                         Some((Kind::Keyword, 0))
-                    } else if let Some(&(_, s)) = defs.get(&at) {
+                    } else if let Some(&(_, s)) = ix.defs.get(&at) {
                         let (k, m) = self.own_kind(s);
                         Some((k, m | DECLARATION))
-                    } else if let Some(&s) = uses.get(&at) {
+                    } else if let Some(&(_, s)) = ix.uses.get(&at) {
                         Some(self.own_kind(s))
-                    } else if let Some(&r) = members.get(&at) {
+                    } else if let Some(&(_, r)) = ix.members.get(&at) {
                         match self.member_sym(r, name) {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
@@ -661,7 +676,11 @@ impl Analysis {
     }
 
     /// Each name's colour by its text, for `colours`' fallback.
-    pub fn name_colours(&self) -> HashMap<String, (Kind, u32)> {
+    pub fn name_colours(&self) -> &HashMap<String, (Kind, u32)> {
+        self.by_text.get_or_init(|| self.make_name_colours())
+    }
+
+    fn make_name_colours(&self) -> HashMap<String, (Kind, u32)> {
         let mut out = HashMap::new();
         for part in 0..self.file.parts.len() {
             let text = self.part_text(part);
@@ -845,7 +864,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 }
-                Ty::Map(..) => names = vec!["remove".to_string()],
+                Ty::Map(..) => names = ["remove", "clear"].map(String::from).to_vec(),
                 Ty::OwnEnum(e) => {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
@@ -1034,6 +1053,14 @@ fn list_method(name: &str) -> Option<&'static str> {
         "push" => "list.push(value)",
         "clear" => "list.clear()",
         "retain" => "list.retain(|value| keep)",
+        _ => return None,
+    })
+}
+
+fn map_method(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "remove" => "map.remove(key)",
+        "clear" => "map.clear()",
         _ => return None,
     })
 }
