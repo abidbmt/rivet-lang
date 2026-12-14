@@ -29,7 +29,7 @@ A new rule has to earn its place here.
 | `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`. A Roblox program has `x.luau` alone. |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; `examples/coin-field` is game 1; `examples/wave-defense` is game 2. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar. |
-| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
+| `tools/` | `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the weekly watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
@@ -41,13 +41,16 @@ cd compiler
 cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, through the Rojo stand-in
+python3 ../tools/roblox-template.py ~/.cache/rivet/template.rbxl   # the owner's test place, as saved
+cargo run -- place ../examples/hello --template ~/.cache/rivet/template.rbxl   # the place the owner gets
 python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 ```
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
 - **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff.
 - **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
-- **Stand-ins** (Rojo, for now) live in `compiler/src/standin/` and say STAND-IN. They never shape Rivet: nobody writes their files by hand.
+- **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
+- **Stand-ins** (Rojo and Lune, for now) live in `compiler/src/standin/` and say STAND-IN. They never shape Rivet: nobody writes their files by hand.
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description.

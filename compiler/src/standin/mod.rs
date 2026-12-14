@@ -4,4 +4,5 @@
 //! needs from it. Nobody writes a stand-in's files by hand, and replacing one
 //! changes nothing in a game's source.
 
+pub mod lune;
 pub mod rojo;
