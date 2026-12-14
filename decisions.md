@@ -1197,3 +1197,16 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            fighter.gold += KILL_COINS        -- and every other use, in every file
   why:     pain 27, renaming a field means finding every use by hand, and pain 22, a renamed save field loses progress. A rename changes every use the checker resolved to that thing, across files, and then checks the renamed game: a name that would hide, or be hidden by, a name already there is refused. A field whose name is outside the code, in a save (a saved struct, or a struct a saved field holds) or as an attribute (a tag struct), gets `@was(old)`, so old saves and Studio's attributes still load. What can't keep its old name is refused with why: a saved struct's name (it names the data store), a tag struct's name (it is the tag on Instances in the place), a case of an enum a save holds, and a field that already has a `@was`. Roblox's and Luau's names are not renamed.
   undo:    easy: editor/server.rs rename
+
+2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
+  before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
+           -- nothing happens until BindToClose, which has 30 seconds for every player's save
+  after:   -- Rivet's saving writes every player's save at once, keeping each lock, as the notice comes
+           on game.ServerRestartScheduled |at, source, attributes| {
+               let left = at.UnixTimestamp - DateTime.now().UnixTimestamp
+               if source == Enum.CloseReason.RobloxMaintenance {
+                   print("Roblox restarts this server in {left} s")
+               }
+           }
+  why:     pain 21. `DataModel.ServerRestartScheduled` (Roblox, 2026-06-18) fires on the server when a delayed restart is scheduled, and for Roblox's maintenance since 2026-07-24, usually 30 minutes ahead; delivery is best effort, so the minute timer and BindToClose stay. Every save is written at the notice rather than spread out: it is the same burst BindToClose already makes, minutes earlier and with no deadline. The lock is kept, since the players are still playing; leaving or shutting down lets go as before. No Rivet form for the notice: `on game.ServerRestartScheduled` is already typed from Roblox's API (`at: DateTime`, `source: Enum.CloseReason`), as games already hear `Players.PlayerAdded`, and a Rivet name for it would only rename one event. The runtime connects after the game's own `on`s, so a handler that changes a saved field before it waits is in that save. Checked on real Roblox (`python3 tests/roblox/run.py restart`, two test players, real data store): at the notice both saves were written within 0.5 s, with the handler's change, still locked. The notice there is stood in: no script can fire it, and Roblox sends it only to game servers of the published version. On 2026-12-14 a delayed restart of the test place through Open Cloud (`POST /server-management/v1/universes/{id}/restarts`, beta) restarted the one live server, of published version 13 with one player, while a Luau execution task of version 17 running at the same time never heard the notice, and the restart forecast lists no execution server; so the real notice needs a played server.
+  undo:    easy: runtime.rs SAVED, the ServerRestartScheduled connection
