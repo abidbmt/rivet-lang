@@ -59,7 +59,7 @@
     },
     {
       "name": "keyword.control.rivet",
-      "match": "\\b(?:and|as|await|break|continue|else|enum|fn|for|if|impl|in|is|let|loop|match|not|on|or|return|struct|trait|try|type|until|use|var|while)\\b"
+      "match": "\\b(?:and|as|await|break|catch|continue|else|enum|fn|for|if|impl|in|is|let|loop|match|not|on|or|return|struct|trait|try|type|until|use|var|while)\\b"
     },
     {
       "name": "meta.attribute.rivet",
