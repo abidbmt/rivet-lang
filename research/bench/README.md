@@ -44,6 +44,7 @@ ROBLOX=1 sh research/bench/systems.sh > research/bench/systems.out   # scheduler
 ROBLOX=1 sh research/bench/pools.sh > research/bench/pools.out   # pools: 10,000 bullets as tables, and Parts on Roblox, in every pool and in Rivet's structs
 ROBLOX=1 sh research/bench/profilers.sh > research/bench/profilers.out   # profilers: what measuring a system costs in each, in a Studio playtest and on a live server
 ROBLOX=1 sh research/bench/tables.sh > research/bench/tables.out   # tables: a scoreboard, a queue, a heap, a set and new states in every library, and what each does with a hole
+ROBLOX=1 sh research/bench/reproduce.sh > research/bench/reproduce.out   # playing a bug again: draws that can be saved, and inputs or remote calls kept
 ```
 
 | File | What it is |
@@ -90,6 +91,7 @@ ROBLOX=1 sh research/bench/tables.sh > research/bench/tables.out   # tables: a s
 | `pools.luau`, `pools.rivet`, `pools.sh` | 10,000 bullets with 500 replaced a frame, as new tables, reused tables, every pool and Rivet's `struct` and `entity struct`; on Roblox, 100 Parts fired and 100 gone a frame through every pool, by hand and with Rivet's `Part(...)` |
 | `profilers.luau`, `profilers.sh` | 20 systems a frame measured by `os.clock`, `debug.profilebegin` and every profiler a game calls, and what each keeps |
 | `tables.luau`, `tables.rivet`, `tables.sh` | list work on 1,000 players, a queue and a heap of 10,000 out and in, a set of 10,000 ids, and 1,000 changes to a state, in every library, by hand and in Rivet; a map giving `nil` and a filter over a hole in each |
+| `reproduce.luau`, `reproduce.sh` | 100,000 draws through `math.random`, `Random` and DebugRandom on Roblox, DebugRandom's saved state checked after each kind of draw and timed coming back; 1,000 inputs or remote calls kept by hand, by input-capturer and by Rivet's runtime, and input-capturer's replay |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, two Wally packages: retained-scope for miu, and jecs 0.11.0, which rubine pins; and iter 0.1.4 from its clone, which R-unic's array pins). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
@@ -122,6 +124,8 @@ Cases, errors, threads and classes ([cases-errors-threads-classes.md](../cases-e
 Fast code, pools and profilers ([fast-code.md](../fast-code.md)). Rivet's rows are what `systems.rivet`, `systems-stop.rivet` and `pools.rivet` compile to at -O1; `systems.sh` gives Rivet's `RunService.Heartbeat` the bench's frame event, the same one every scheduler gets. `bundle.py --small` shrinks everything but the Luau Rivet writes, which names its Rivet lines by counting its own. On Roblox `pools.luau` gives each form two seconds of frames first, so the collector finishes the form before's tables, and runs in three tasks. The profilers need more of Roblox: the stand-in says `RunService:IsStudio()` is true when a bench sets `__standin_studio`, to play a Studio playtest; answers `HttpService:RequestAsync` at once, so nothing leaves the machine; keeps `SharedTableRegistry`'s tables by name; has `Stats` and a `RemoteEvent`'s sends to clients, which reach nobody; and its `Random:NextInteger` takes any whole number. On Roblox jabby, ebba and gorp make remotes under their own module, so `profilers.sh` builds with `bundle.py --instances`: there the bundle's folders and modules are real Instances, the ModuleScripts empty and run by the bundle.
 
 Tables ([tables.md](../tables.md)). Rivet's rows are what `tables.rivet` compiles to at -O1; `tables.sh` turns its last line into a table of its functions, so the bench can call them. Each form's answer is checked against the form by hand before it is timed, and after each form the bench checks that the players' list is as it was and puts it back if not. phantom counts from 0 and reverses in place, so its form says so and reverses a copy. Xuleos's `BinaryHeap` is reached by its own module, since the package's `init.lua` leaves it out. On Roblox the run is one task, built with `--small` from the modules a run off Roblox loaded.
+
+Playing a bug again ([reproducing.md](../reproducing.md)). Draws are timed on Roblox only, since the stand-in's `Random` ignores its seed. input-capturer refuses a server, so it runs off Roblox, where the stand-in answers `RunService:IsClient()` as a client when a bench sets `__standin_client`, and `game:IsLoaded()`, which roblox-ts asks on a client. Its published serializer stops as the module loads, so the bench then swaps `serde.luau` for one that passes the list through, with `__bundle.preload`, and runs the rest. Rivet's row is its runtime's `rivet_heard`, copied from `compiler/src/runtime.rs`.
 
 ### `type` and `typeof` on Roblox
 

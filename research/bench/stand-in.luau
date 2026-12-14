@@ -354,11 +354,13 @@ if __standin then
 		Heartbeat = Signal.new(), RenderStepped = Signal.new(), Stepped = Signal.new(), PreSimulation = Signal.new(),
 		PostSimulation = Signal.new(), PreRender = Signal.new(), PreAnimation = Signal.new(),
 	})
-	methods.IsServer = function(self) return true end
-	methods.IsClient = function(self) return false end
+	-- A server's answer; a benchmark sets __standin_client to load a library made for a client.
+	methods.IsServer = function(self) return __standin_client ~= true end
+	methods.IsClient = function(self) return __standin_client == true end
 	-- A live server's answer; a benchmark sets __standin_studio to play a Studio playtest.
 	methods.IsStudio = function(self) return __standin_studio == true end
 	methods.IsRunning = function(self) return true end
+	methods.IsLoaded = function(self) return true end -- the DataModel's, as a client asks
 	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end
 	methods.BindToRenderStep = function() end
