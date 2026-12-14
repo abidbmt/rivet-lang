@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 944 16 945 19 946 20 947 21 948 22 950 24 951 22 952 28 953 29 954 30 955 31 958 32 968 33 977 34 979 35 988 36 991 37 1005 31 1006 41 1008 43 1009 44 1012 43 1019 47 1020 48 1023 47 1027 51 1028 52 1032 53 1034 54 1038 51 1042 99 1043 100 1045 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1048 16 1049 19 1050 20 1051 21 1052 22 1054 24 1055 22 1056 28 1057 29 1058 30 1059 31 1062 32 1072 33 1081 34 1083 35 1092 36 1095 37 1109 31 1110 41 1112 43 1113 44 1116 43 1123 47 1124 48 1127 47 1131 51 1132 52 1136 53 1138 54 1142 51 1146 99 1147 100 1149 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -382,6 +382,110 @@ local remote_show_board = Instance.new("RemoteEvent")
 remote_show_board.Name = "show_board"
 remote_show_board.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	function rivet_pack.show_board(a1)
+		local at = 0
+		local l1 = a1
+		at = uint(at, #l1)
+		for i2 = 1, #l1 do
+			local v3 = l1[i2]
+			at = str(at, v3.name)
+			if at + 16 > room then
+				grow(at + 16)
+			end
+			at = int(at, v3.made)
+		end
+		return taken(at)
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -1040,7 +1144,7 @@ remote_earn.OnServerEvent:Connect(rivet_thread("remote `earn`", function(player)
 	earn(player)
 end, true))
 Players.PlayerAdded:Connect(rivet_thread("`on` at screens.rivet:99", function(player)
-	remote_show_board:FireClient(player, {{name = player.Name, made = 0}})
+	remote_show_board:FireClient(player, rivet_pack.show_board({{name = player.Name, made = 0}}))
 end, true))
 rivet_saved_start({Progress})
 return nil

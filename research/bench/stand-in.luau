@@ -112,6 +112,8 @@ if __standin then
 		until (#deferred == 0 or rounds >= 80) and (not best or at > limit)
 		now = math.max(now, limit)
 	end
+	-- Drops every thread waiting on a timer or deferred, as if the server had shut down.
+	__drop = function() deferred = {}; timers = {} end
 	__clock = function() return os.clock() end
 	tick = function() return now end
 	time = function() return now end
@@ -279,7 +281,8 @@ if __standin then
 		InputChanged = true, TouchStarted = true, TouchEnded = true, TouchMoved = true, TouchTap = true, TextBoxFocused = true, TextBoxFocusReleased = true,
 		WindowFocused = true, WindowFocusReleased = true, LastInputTypeChanged = true, MouseMoved = true, MouseButton1Down = true, MouseButton1Up = true,
 		MouseButton2Click = true, MouseButton2Down = true, MouseButton2Up = true, MouseWheelForward = true, MouseWheelBackward = true, FocusLost = true,
-		Focused = true, SelectionGained = true, SelectionLost = true, TouchTapInWorld = true, Event = true }
+		Focused = true, SelectionGained = true, SelectionLost = true, TouchTapInWorld = true, Event = true,
+		OnServerEvent = true, OnClientEvent = true }
 	function methods.Fire(self, ...) -- a BindableEvent's
 		local s = props[self]._signals.Event
 		if s then s:Fire(...) end
@@ -306,13 +309,14 @@ if __standin then
 		if key == "Parent" then
 			local old = d.Parent
 			if old == value then return end
-			if old then
+			-- A parent may be a bundle's folder, which does not list what is put under it.
+			if old and props[old] then
 				local list = props[old]._children
 				local i = table.find(list, self)
 				if i then table.remove(list, i) end
 			end
 			d.Parent = value
-			if value then table.insert(props[value]._children, self) end
+			if value and props[value] then table.insert(props[value]._children, self) end
 			local function ancestry(inst)
 				local signal = props[inst]._signals.AncestryChanged
 				if signal then signal:Fire(self, value) end
@@ -351,6 +355,7 @@ if __standin then
 	methods.IsClient = function(self) return false end
 	methods.IsStudio = function(self) return false end
 	methods.IsRunning = function(self) return true end
+	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end
 	methods.BindToRenderStep = function() end
 	methods.UnbindFromRenderStep = function() end
@@ -510,7 +515,7 @@ if __standin then
 	DateTime = { now = function() return { UnixTimestamp = 1765700000 + math.floor(now), UnixTimestampMillis = (1765700000 + now) * 1000 } end }
 	local realdebug = debug
 	debug = setmetatable({ profilebegin = function() end, profileend = function() end, setmemorycategory = function() end,
-		resetmemorycategory = function() end }, { __index = realdebug })
+		resetmemorycategory = function() end, getmemorycategory = function() return "" end }, { __index = realdebug })
 	__newSignal = Signal.new
 	__newInstance = Instance.new
 else

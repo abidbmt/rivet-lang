@@ -9,7 +9,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 931 1 932 2 933 3 934 4 935 5 936 6 937 7 938 8 939 9 940 12 941 13 942 12 943 23 944 24 945 25 946 26 947 27 948 28 949 29 950 30 951 31 952 32 953 33 954 34 955 36 956 37 959 49 960 50 961 49 962 53 963 54 964 55 965 54 966 56 967 54 968 57 969 54 970 53 971 61 972 62 973 63 974 62 975 64 976 62 977 65 978 62 979 61 980 69 981 70 982 69 983 73 984 74 985 73 986 77 987 78 988 77 989 81 990 82 991 81 992 86 993 87 995 88 996 87 997 89 998 87 999 90 1000 87 1001 92 1002 93 1004 95 1005 93 1006 106 1007 107 1008 106 1009 124 1010 126 1014 127 1015 128 1016 129 1018 130 1019 131 1021 133 1023 134 1025 135 1027 125 1037 138 1038 139 1041 140 1050 141 1060 139 1062 154 1063 155 1064 156 1065 155 1066 157 1067 155 1068 158 1069 155 1070 159 1071 155 1072 154 1073 164 1074 165 1075 166 1076 165 1077 167 1078 165 1079 168 1080 165 1081 169 1082 165 1083 164 1084 173 1085 174 1086 175 1087 174 1088 176 1089 174 1090 177 1091 174 1092 178 1093 174 1094 173 1095 182 1096 183 1097 184 1098 183 1099 185 1100 183 1101 186 1102 183 1103 187 1104 183 1105 182 1106 191 1107 192 1108 193 1109 192 1110 194 1111 192 1112 195 1113 192 1114 196 1115 192 1116 191 1117 200 1118 201 1119 202 1120 201 1121 203 1122 201 1123 204 1124 201 1125 205 1126 201 1127 200 1128 209 1129 210 1130 211 1131 210 1132 212 1133 210 1134 213 1135 210 1136 214 1137 210 1138 209 1139 220 1140 242 1141 243 1142 244 1143 246 1144 247 1145 248 1146 249 1147 250 1148 251 1149 252 1150 253 1151 254 1152 255 1153 256 1154 258 1155 259 1168 249 1169 261 1171 264 1172 265 1174 266 1176 268 1178 269 1179 270 1181 272 1182 273 1186 274 1187 275 1189 276 1191 277 1193 278 1194 279 1196 281 1199 285 1200 286 1201 287 1203 289 1205 293 1206 294 1207 295 1208 296 1209 297 1211 299 1213 300 1214 301 1215 302 1217 303 1219 305 1220 306 1222 307 1223 308 1228 312 1229 313 1230 314 1233 317 1247 333 1248 335 1249 336 1251 339 1252 340 1254 341 1256 343 1257 344 1258 345 1259 344 1260 355 1261 356 1265 357 1266 356 1267 361 1268 362 1269 363 1270 364 1271 365 1272 366 1273 367 1274 368 1275 369 1276 370 1277 371 1278 373 1279 374 1282 388 1283 390 1287 391 1291 392 1292 393 1293 394 1294 395 1296 397 1297 398 1298 399 1299 400 1300 401 1301 402 1302 403 1305 406 1309 407 1310 408 1312 409 1314 411 1315 412 1316 413 1318 389 1328 417 1329 419 1333 420 1337 421 1338 422 1339 423 1340 424 1342 426 1343 427 1344 428 1345 429 1346 430 1347 431 1348 432 1352 418 1359 481 1360 482 1361 483 1362 485 1363 486 1364 485 1365 489 1366 490 1367 489 1368 494 1369 495 1370 496 1371 497 1373 499 1374 500 1375 501 1378 504 1379 505 1380 506 1383 509 1384 510 1386 512 1387 510 1388 515 1389 516 1390 517 1391 518 1393 520 1395 524 1396 525 1397 526 1398 527 1399 528 1401 530 1403 531 1404 532 1405 533 1406 534 1410 535 1413 536 1416 539 1417 540 1419 542 1420 540 1421 545 1422 546 1423 547 1424 548 1428 549 1429 550 1433 552 1434 553 1437 554 1439 555 1441 557 1444 560 1446 563 1447 564 1449 565 1450 566 1451 567 1452 568 1453 569 1454 570 1455 571 1456 572 1457 573 1458 574 1461 577 1462 578 1464 580 1465 581 1467 583 1468 584 1469 585 1472 588 1473 589 1474 590 1475 591 1477 594 1478 595 1479 596 1480 597 1481 598 1482 599 1484 601 1485 602 1486 603 1489 608 1490 610 1491 611 1492 612 1493 613 1494 614 1495 615 1496 616 1500 621 1501 622 1503 841 1504 842 1505 841 1506 846 1508 847 1509 848 1510 849 1511 850 1512 851 1513 852 1514 853 1515 846 1516 855 1517 856 1518 857 1519 858 1520 859 1521 860 1525 861 1526 862 1530 863 1531 865 1532 866 1542 867 1547 868 1549 869 1553 870 1554 871 1555 872 1556 873 1557 874 1558 875 1559 868 1562 867 1564 855 1565 879 1567 880 1568 881 1569 882 1570 883 1571 884 1572 885 1573 886 1574 879 1575 888 1577 889 1578 890 1579 891 1580 892 1581 888 1582 894 1583 895 1584 896 1585 897 1587 898 1588 899 1589 900 1590 901 1591 902 1592 903 1593 904 1594 897 1597 909 1598 910 1600 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 435, "screen.rivet", 623, "main.rivet", 836}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 1069 1 1070 2 1071 3 1072 4 1073 5 1074 6 1075 7 1076 8 1077 9 1078 12 1079 13 1080 12 1081 23 1082 24 1083 25 1084 26 1085 27 1086 28 1087 29 1088 30 1089 31 1090 32 1091 33 1092 34 1093 36 1094 37 1097 49 1098 50 1099 49 1100 53 1101 54 1102 55 1103 54 1104 56 1105 54 1106 57 1107 54 1108 53 1109 61 1110 62 1111 63 1112 62 1113 64 1114 62 1115 65 1116 62 1117 61 1118 69 1119 70 1120 69 1121 73 1122 74 1123 73 1124 77 1125 78 1126 77 1127 81 1128 82 1129 81 1130 86 1131 87 1133 88 1134 87 1135 89 1136 87 1137 90 1138 87 1139 92 1140 93 1142 95 1143 93 1144 106 1145 107 1146 106 1147 124 1148 126 1152 127 1153 128 1154 129 1156 130 1157 131 1159 133 1161 134 1163 135 1165 125 1176 138 1177 139 1180 140 1189 141 1199 139 1201 154 1202 155 1203 156 1204 155 1205 157 1206 155 1207 158 1208 155 1209 159 1210 155 1211 154 1212 164 1213 165 1214 166 1215 165 1216 167 1217 165 1218 168 1219 165 1220 169 1221 165 1222 164 1223 173 1224 174 1225 175 1226 174 1227 176 1228 174 1229 177 1230 174 1231 178 1232 174 1233 173 1234 182 1235 183 1236 184 1237 183 1238 185 1239 183 1240 186 1241 183 1242 187 1243 183 1244 182 1245 191 1246 192 1247 193 1248 192 1249 194 1250 192 1251 195 1252 192 1253 196 1254 192 1255 191 1256 200 1257 201 1258 202 1259 201 1260 203 1261 201 1262 204 1263 201 1264 205 1265 201 1266 200 1267 209 1268 210 1269 211 1270 210 1271 212 1272 210 1273 213 1274 210 1275 214 1276 210 1277 209 1278 220 1279 242 1280 243 1281 244 1282 246 1283 247 1284 248 1285 249 1286 250 1287 251 1288 252 1289 253 1290 254 1291 255 1292 256 1293 258 1294 259 1307 249 1308 261 1310 264 1311 265 1313 266 1315 268 1317 269 1318 270 1320 272 1321 273 1325 274 1326 275 1328 276 1330 277 1332 278 1333 279 1335 281 1338 285 1339 286 1340 287 1342 289 1344 293 1345 294 1346 295 1347 296 1348 297 1350 299 1352 300 1353 301 1354 302 1356 303 1358 305 1359 306 1361 307 1362 308 1367 312 1368 313 1369 314 1372 317 1386 333 1387 335 1388 336 1390 339 1391 340 1393 341 1395 343 1396 344 1397 345 1398 344 1399 355 1400 356 1404 357 1405 356 1406 361 1407 362 1408 363 1409 364 1410 365 1411 366 1412 367 1413 368 1414 369 1415 370 1416 371 1417 373 1418 374 1421 388 1422 390 1426 391 1430 392 1431 393 1432 394 1433 395 1435 397 1436 398 1437 399 1438 400 1439 401 1440 402 1441 403 1444 406 1448 407 1449 408 1451 409 1453 411 1454 412 1455 413 1457 389 1467 417 1468 419 1472 420 1476 421 1477 422 1478 423 1479 424 1481 426 1482 427 1483 428 1484 429 1485 430 1486 431 1487 432 1491 418 1498 481 1499 482 1500 483 1501 485 1502 486 1503 485 1504 489 1505 490 1506 489 1507 494 1508 495 1509 496 1510 497 1512 499 1513 500 1514 501 1517 504 1518 505 1519 506 1522 509 1523 510 1525 512 1526 510 1527 515 1528 516 1529 517 1530 518 1532 520 1534 524 1535 525 1536 526 1537 527 1538 528 1540 530 1542 531 1543 532 1544 533 1545 534 1549 535 1552 536 1555 539 1556 540 1558 542 1559 540 1560 545 1561 546 1562 547 1563 548 1567 549 1568 550 1572 552 1573 553 1576 554 1578 555 1580 557 1583 560 1585 563 1586 564 1588 565 1589 566 1590 567 1591 568 1592 569 1593 570 1594 571 1595 572 1596 573 1597 574 1600 577 1601 578 1603 580 1604 581 1606 583 1607 584 1608 585 1611 588 1612 589 1613 590 1614 591 1616 594 1617 595 1618 596 1619 597 1620 598 1621 599 1623 601 1624 602 1625 603 1628 608 1629 610 1630 611 1631 612 1632 613 1633 614 1634 615 1635 616 1639 621 1640 622 1642 841 1643 842 1644 841 1645 846 1647 847 1648 848 1649 849 1650 850 1651 851 1652 852 1653 853 1654 846 1655 855 1656 856 1657 857 1658 858 1659 859 1660 860 1664 861 1665 862 1669 863 1670 865 1671 866 1681 867 1686 868 1688 869 1692 870 1693 871 1694 872 1695 873 1696 874 1697 875 1698 868 1701 867 1703 855 1704 879 1706 880 1707 881 1708 882 1709 883 1710 884 1711 885 1712 886 1713 879 1714 888 1716 889 1717 890 1718 891 1719 892 1720 888 1721 894 1722 895 1723 896 1724 897 1726 898 1727 899 1728 900 1729 901 1730 902 1731 903 1732 904 1733 897 1736 909 1737 910 1739 0", {"look.rivet", 0, "hero.rivet", 39, "monsters.rivet", 143, "powers.rivet", 318, "round.rivet", 435, "screen.rivet", 623, "main.rivet", 836}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -365,6 +365,144 @@ end
 local remote_buy_limit = rivet_limit(6)
 local remote_bolt_limit = rivet_limit(10)
 local remote_nova_limit = rivet_limit(2)
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	local cases_Power = {Bolt = 0, Nova = 1, Haste = 2}
+	local names_Power = {"Bolt", "Nova", "Haste"}
+	local cases_Stage = {Waiting = 0, Starting = 1, Fighting = 2, Resting = 3, Won = 4, Lost = 5}
+	local names_Stage = {"Waiting", "Starting", "Fighting", "Resting", "Won", "Lost"}
+	function rivet_unpack.buy(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+		if buffer.len(b) ~= 1 then
+			return false
+		end
+		local at = 0
+		local a1 = names_Power[buffer.readu8(b, at) + 1]
+		at += 1
+		if a1 == nil then
+			return false
+		end
+		return true, a1
+	end
+	function rivet_pack.show_round(a1)
+		local at = 0
+		buffer.writeu8(out, at, cases_Stage[a1.stage])
+		at += 1
+		at = int(at, a1.wave)
+		at = int(at, a1.heart)
+		at = int(at, a1.left)
+		at = int(at, a1.seconds)
+		return taken(at)
+	end
+	function rivet_pack.show_board(a1)
+		local at = 0
+		local l1 = a1
+		at = uint(at, #l1)
+		for i2 = 1, #l1 do
+			local v3 = l1[i2]
+			if at + 16 > room then
+				grow(at + 16)
+			end
+			at = int(at, v3.rank)
+			at = str(at, v3.name)
+			if at + 32 > room then
+				grow(at + 32)
+			end
+			at = int(at, v3.kills)
+			at = int(at, v3.coins)
+		end
+		return taken(at)
+	end
+end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -1024,11 +1162,12 @@ local function buy(player, power: string)
 	rivet_dirty(Hero, hero)
 	remote_tell:FireClient(player, `{power_name(power)} {now + 1}: {power_says(power, now + 1)}`)
 end
-remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, power)
+remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, ...)
 	if not remote_buy_limit(player) then
 		return
 	end
-	if not (power == "Bolt" or power == "Nova" or power == "Haste") then
+	local rivet_ok, power = rivet_unpack.buy(...)
+	if not rivet_ok then
 		return
 	end
 	rivet_heard(player, "buy", "e", power)
@@ -1441,7 +1580,7 @@ end
 			remote_tell:FireClient(player, `The heart fell on wave {wave}`)
 		end
 	end
-	remote_show_board:FireAllClients(lines())
+	remote_show_board:FireAllClients(rivet_pack.show_board(lines()))
 end
 @native local function play_round()
 	heart = 400
@@ -1472,7 +1611,7 @@ end
 	finish(heart > 0)
 	clear_monsters()
 	task.wait(10)
-	remote_show_board:FireAllClients({})
+	remote_show_board:FireAllClients(rivet_pack.show_board({}))
 end
 @native local function run_rounds()
 	while true do
@@ -1493,12 +1632,12 @@ task.spawn(rivet_thread("`spawn` at round.rivet:175", @native function()
 		local round: {any} = now_view()
 		if not same(round, sent) then
 			sent = round
-			remote_show_round:FireAllClients(round)
+			remote_show_round:FireAllClients(rivet_pack.show_round(round))
 		end
 	end
 end))
 Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:186", function(player)
-	remote_show_round:FireClient(player, now_view())
+	remote_show_round:FireClient(player, rivet_pack.show_round(now_view()))
 end, true))
 local function heart_color(health: number)
 	return FROST:Lerp(RED, 1 - health / 400)

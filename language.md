@@ -545,7 +545,7 @@ The top level runs on the server. `client { }` runs on each player's client, and
 
 Every place Rivet builds runs under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back. No game code checks movement.
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, and a string must be valid UTF-8 of at most 200 characters. A call that fails a check is dropped. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, and a string must be valid UTF-8 of at most 200 characters. A call that fails a check is dropped. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")

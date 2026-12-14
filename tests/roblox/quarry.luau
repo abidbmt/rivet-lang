@@ -34,8 +34,8 @@ gui.Name = "PlayerGui"
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
-			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
-			FireServer = function(_, ...) table.insert(sent, { name, ... }) end,
+			OnClientEvent = { Connect = function(_, f) heard[name] = function(...) f(wire_in(name, ...)) end end },
+			FireServer = function(_, ...) table.insert(sent, { name, wire_out(name, ...) }) end,
 		}
 	end
 	local folder = { WaitForChild = function(_, name) return remote(name) end }

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 140 236 141 237 142 238 143 239 144 240 145 241 146 244 147 245 148 246 149 247 150 248 151 249 152 252 153 253 155 252 156 294 158 295 162 296 169 297 173 298 174 299 175 300 179 301 180 302 181 303 183 305 184 306 186 308 188 310 190 312 192 314 194 316 200 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 238 236 239 237 240 238 241 239 242 240 243 241 244 244 245 245 246 246 247 247 248 248 249 249 250 252 251 253 253 252 254 294 256 295 260 296 267 297 271 298 272 299 273 300 277 301 278 302 279 303 281 305 282 306 284 308 286 310 288 312 290 314 292 316 298 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -137,6 +137,104 @@ local remote_pick = rivet_remotes:WaitForChild("pick")
 local remote_buy = rivet_remotes:WaitForChild("buy")
 local remote_paint = rivet_remotes:WaitForChild("paint")
 local remote_say = rivet_remotes:WaitForChild("say")
+local rivet_pack, rivet_unpack = {}, {}
+do
+	local out, room = buffer.create(256), 256
+	local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	local function uint(at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(out, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+		buffer.writeu8(out, at, n)
+		return at + 1
+	end
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(at, -n - n - 1)
+		end
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+	local function str(at: number, s: string): number
+		local n = #s
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+		at = uint(at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+			n += (c - 128) * scale
+			scale *= 128
+		end
+		return nil, at
+	end
+	local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+		local z, after = readuint(b, at, len)
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+		return nil, at
+	end
+	local cases_Seed = {Carrot = 0, Pumpkin = 1, Sunflower = 2}
+	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
+	function rivet_pack.pick(a1)
+		local out, at = buffer.create(1), 0
+		buffer.writeu8(out, at, cases_Seed[a1])
+		at += 1
+		return out
+	end
+end
 local message = Instance.new("TextLabel")
 message.Size = UDim2.new(0, 640, 0, 36)
 message.Position = UDim2.new(0.5, -320, 1, -96)
@@ -183,11 +281,11 @@ do
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				remote_tap:FireServer(mouse.Hit.Position)
 			elseif input.KeyCode == Enum.KeyCode.One then
-				remote_pick:FireServer("Carrot")
+				remote_pick:FireServer(rivet_pack.pick("Carrot"))
 			elseif input.KeyCode == Enum.KeyCode.Two then
-				remote_pick:FireServer("Pumpkin")
+				remote_pick:FireServer(rivet_pack.pick("Pumpkin"))
 			elseif input.KeyCode == Enum.KeyCode.Three then
-				remote_pick:FireServer("Sunflower")
+				remote_pick:FireServer(rivet_pack.pick("Sunflower"))
 			elseif input.KeyCode == Enum.KeyCode.B then
 				remote_buy:FireServer()
 			elseif input.KeyCode == Enum.KeyCode.C then

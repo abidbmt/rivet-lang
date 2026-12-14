@@ -1,0 +1,31 @@
+# python3 bench/targets/run.py snapshot rivet target --roblox 3, 2026-12-14: before (main at 107fb59, tables) and after (packed remotes)
+## before
+== on Roblox 0.750, Luau execution tasks
+rivet                        93.889 us a snapshot   (3 runs: 93.889, 91.509, 96.812)
+target                       22.471 us a snapshot   (3 runs: 22.471, 23.035, 22.168)
+rivet --!native              94.447 us a snapshot   (3 runs: 94.447, 89.19, 96.424)
+target --!native             24.377 us a snapshot   (3 runs: 24.377, 24.277, 27.638)
+rivet                         2.255 us a cast   (3 runs: 2.255, 2.123, 2.329)
+target                        1.784 us a cast   (3 runs: 1.695, 2.113, 1.784)
+rivet --!native               2.187 us a cast   (3 runs: 2.187, 2.069, 2.339)
+target --!native              1.848 us a cast   (3 runs: 1.848, 2.055, 1.726)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 7011, cast 32
+target                   show 1612 (1055), cast 29
+rivet --!native          show 7011, cast 32
+target --!native         show 1612 (1055), cast 29
+## after
+== on Roblox 0.750, Luau execution tasks
+rivet                        72.621 us a snapshot   (3 runs: 72.621, 70.579, 74.916)
+target                       23.952 us a snapshot   (3 runs: 23.952, 23.69, 26.074)
+rivet --!native              81.415 us a snapshot   (3 runs: 83.369, 66.412, 81.415)
+target --!native             23.740 us a snapshot   (3 runs: 23.219, 23.74, 25.235)
+rivet                         2.978 us a cast   (3 runs: 2.978, 2.884, 2.979)
+target                        1.983 us a cast   (3 runs: 1.906, 1.983, 2.075)
+rivet --!native               3.413 us a cast   (3 runs: 3.435, 2.645, 3.413)
+target --!native              1.878 us a cast   (3 runs: 1.878, 1.775, 1.973)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1737 (1207), cast 29
+target                   show 1612 (1055), cast 29
+rivet --!native          show 1737 (1207), cast 29
+target --!native         show 1612 (1055), cast 29
