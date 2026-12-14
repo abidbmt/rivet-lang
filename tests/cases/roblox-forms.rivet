@@ -7,6 +7,7 @@ print(base.Position.Y + up.Dot(Vector3.zero))
 fn paint(part: BasePart, color: Color3) {
     part.Color = color
 }
+
 paint(base, Color3.new(1, 0, 0))
 
 let same = base as? BasePart
@@ -23,4 +24,5 @@ fn first_part() -> Part {
     print("once")
     base
 }
+
 first_part().Transparency += 0.5

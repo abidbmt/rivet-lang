@@ -17,16 +17,20 @@ local stars = 0
 
 local function stepStars(dt: number, sky: Folder)
 	local i = 1
+
 	while i <= stars do
 		local at = starAt[i] + starSpeed[i] * dt
+
 		if at.Y > GROUND then
 			starAt[i] = at
 			starPart[i].Position = at
 			i += 1
 			continue
 		end
+
 		local size = starSize[i]
 		starPart[i]:Destroy()
+
 		-- Star i goes: the last one moves into its place, in every list.
 		starPart[i], starAt[i], starSpeed[i], starSize[i] = starPart[stars], starAt[stars], starSpeed[stars], starSize[stars]
 		starPart[stars], starAt[stars], starSpeed[stars], starSize[stars] = nil, nil, nil, nil

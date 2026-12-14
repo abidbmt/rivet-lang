@@ -309,6 +309,10 @@ def main():
                 if dt is not None and dt.rstrip("?") == t.rstrip("?") or (dt or "").startswith("["):
                     t = dt
             name = p["Name"]
+            # The dump's `Tuple`, always last, is any count of values, as
+            # `BindableEvent:Fire(...)` takes and its `Event` gives.
+            if p["Type"] == {"Category": "Group", "Name": "Tuple"} and i == len(ps) - 1:
+                name, t = "...", "any"
             if name == "...":
                 out.append("...: " + t)
             elif "Default" in p:

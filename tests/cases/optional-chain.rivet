@@ -2,6 +2,7 @@ struct Box {
     inner: Box? = nil
     n: int = 1
 }
+
 let a = Box(inner: Box(n: 2))
 let b: Box? = a.inner
 print(b?.n ?? 0)
@@ -10,8 +11,10 @@ let c: Box? = nil
 print(c?.n ?? 7)
 let d = b!.n
 print(d)
+
 fn boom(x: Box?) -> int {
     x!.n
 }
+
 print(boom(b))
 print(boom(nil))

@@ -1,6 +1,6 @@
 error: loop-vars.rivet:8: math.floor of an infinity or NaN, which no int can hold
   at loop-vars.rivet:8, in add_up
-  at loop-vars.rivet:16
-  in the `spawn` at loop-vars.rivet:15
+  at loop-vars.rivet:17
+  in the `spawn` at loop-vars.rivet:16
 after a stop part way: total 3, count 3, biggest 2.5
 then: total 13, count 4, biggest 10.25

@@ -2,24 +2,31 @@ entity struct Mote {
     at: Vector3
     age: number = 0
 }
+
 client entity struct Glint {
     life: number = 1
 }
+
 let one = Mote.add(at: Vector3(0, 0, 0))
+
 client {
     print(Mote.len())
     let g = Glint.add()
     g.life -= 1
 }
+
 fn server_side() {
     for glint in Glint {
         print(glint.life)
     }
 }
+
 client fn age_of(mote: Mote) -> number {
     mote.age
 }
+
 server_side()
+
 client {
     print(age_of(one))
 }

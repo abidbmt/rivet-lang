@@ -17,8 +17,10 @@ ages.clear()
 print(ages.len())
 var total = 0
 let queue = [3, 1, 4]
+
 while queue.len() > 0 {
     total += queue.remove(1)
 }
+
 print(total)
 print(names.remove(5))

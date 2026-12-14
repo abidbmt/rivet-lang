@@ -13,9 +13,11 @@ fn wait_inside() {
 let x = print("x") {
     Part()
 }
+
 Frame() |a| {
     Part()
 }
+
 let y: Part = Part() {
     Attachment()
 }

@@ -6,9 +6,11 @@ struct Item {
 
 fn item_list() -> [Item] {
     let list: [Item] = []
+
     for i in 1..50 {
         list.push(Item(id: i, name: "Item {i}", price: i))
     }
+
     list
 }
 
@@ -17,8 +19,10 @@ var coins = 0
 
 fn shop(holder: Instance) -> Frame {
     items = item_list()
+
     Frame(Parent: holder) {
         TextLabel(Text: "Shop")
+
         for item in items {
             Frame() {
                 TextLabel(Text: item.name)

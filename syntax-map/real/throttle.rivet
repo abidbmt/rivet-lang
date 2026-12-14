@@ -51,13 +51,16 @@ pub struct Throttle[T] {
     -- One more try later, or the error once the tries are spent.
     fn retry(self, request: Request[T], error: StoreError) {
         request.attempts -= 1
+
         if request.attempts == 0 {
             request.done(.Failed(error))
             return
         }
+
         if self.show_retry_warnings {
             warn("DataStore operation failed. Retrying...\nError: {error.message}")
         }
+
         await task.wait(request.retry_delay)
         request.busy = false
     }
@@ -69,32 +72,42 @@ pub struct Throttle[T] {
                 update.request.attempts = 0
             }
         }
+
         self.updates.retain(|u| u.request.attempts > 0)
+
         for update in self.updates {
             if self.budget(.UpdateAsync) == 0 {
                 break
             }
+
             if update.request.busy {
                 continue
             }
+
             let request = update.request
             request.busy = true
+
             spawn {
                 var decision: Decision[T] = .Cancelled
+
                 let call = catch await request.store.UpdateAsync(request.key, |value, info| {
                     if update.cancel_on_close and self.game_closed {
                         decision = .Cancelled
                         return nil
                     }
+
                     decision = update.transform(value, info)
+
                     match decision {
                         Succeed(value, user_ids) => (value, user_ids, info?.GetMetadata() ?? [:])
                         _ => nil
                     }
                 })
+
                 match call {
                     Ok((_, info)) => {
                         request.attempts = 0
+
                         request.done(match decision {
                             Succeed(value, _) => .Done(value, info)
                             Fail(error) => .Failed(error)
@@ -107,14 +120,18 @@ pub struct Throttle[T] {
         }
 
         self.gets.retain(|r| r.attempts > 0)
+
         for request in self.gets {
             if self.budget(.GetAsync) == 0 {
                 break
             }
+
             if request.busy {
                 continue
             }
+
             request.busy = true
+
             spawn {
                 match catch await request.store.GetAsync(request.key, DataStoreGetOptions(UseCache: false)) {
                     Ok((value, info)) => {
@@ -127,14 +144,18 @@ pub struct Throttle[T] {
         }
 
         self.removes.retain(|r| r.attempts > 0)
+
         for request in self.removes {
             if self.budget(.SetIncrementAsync) == 0 {
                 break
             }
+
             if request.busy {
                 continue
             }
+
             request.busy = true
+
             spawn {
                 match catch await request.store.RemoveAsync(request.key) {
                     Ok(_) => {
@@ -173,6 +194,7 @@ pub struct Throttle[T] {
             retry_delay: REMOVE_RETRY_DELAY,
             done: done,
         )
+
         self.removes.push(request)
     }
 }

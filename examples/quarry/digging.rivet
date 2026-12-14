@@ -12,25 +12,32 @@ fn near(player: Player, part: BasePart) -> bool {
 @limit(per_second: 6)
 pub server remote fn strike(player: Player, rock: Rock) {
     let miner = Miner.of(player) ?? return
+
     if rock.hits <= 0 {
         return
     }
+
     if not near(player, rock) {
         tell(player, "Walk up to the rock to mine it")
         return
     }
+
     if let gate = shut_by(rock) {
         tell(player, "That rock is past the {gate.label}")
         return
     }
+
     if bag_count(miner.bag) >= bag_size(miner.pick) {
         tell(player, "Your bag is full: sell your ore at a cart")
         return
     }
+
     rock.hits = math.max(0, rock.hits - power(miner.pick))
+
     if rock.hits > 0 {
         return
     }
+
     miner.bag[rock.ore] = (miner.bag[rock.ore] ?? 0) + 1
     miner.mined += 1
     tell(player, "+1 {ore_name(rock.ore)}")
@@ -41,20 +48,26 @@ pub server remote fn strike(player: Player, rock: Rock) {
 @limit(per_second: 4)
 pub server remote fn pay(player: Player, gate: Gate) {
     let miner = Miner.of(player) ?? return
+
     if gate.paid >= gate.cost {
         return
     }
+
     if not near(player, gate) {
         tell(player, "Walk up to the gate to pay toward it")
         return
     }
+
     let give = toll(miner.coins, gate.cost - gate.paid)
+
     if give == 0 {
         tell(player, "You have no coins: sell your ore at a cart")
         return
     }
+
     miner.coins -= give
     gate.paid += give
+
     if gate.paid >= gate.cost {
         swing_open(gate)
         opened.all(player.Name, gate.label)
@@ -64,15 +77,19 @@ pub server remote fn pay(player: Player, gate: Gate) {
 @limit(per_second: 2)
 pub server remote fn sell(player: Player, cart: Cart) {
     let miner = Miner.of(player) ?? return
+
     if not near(player, cart) {
         tell(player, "Walk up to the cart to sell")
         return
     }
+
     let count = bag_count(miner.bag)
+
     if count == 0 {
         tell(player, "Your bag is empty: click a rock to mine it")
         return
     }
+
     let coins = sale(miner.bag, cart.rate)
     miner.coins += coins
     miner.bag = [:]
@@ -83,6 +100,7 @@ pub client var news = ""
 
 client remote fn opened(who: string, label: string) {
     news = "{who} opened the {label}"
+
     after(6) {
         news = ""
     }

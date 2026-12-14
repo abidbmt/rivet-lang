@@ -15,6 +15,7 @@ pub client remote fn tell(text: string) {
     note = text
     notes += 1
     let this_note = notes
+
     after(4) {
         if notes == this_note {
             note = ""
@@ -32,10 +33,12 @@ on Collector.loaded |player, collector| {
 -- A lot won: paid for, if the coins are still there, and kept.
 pub fn pay(player: Player, curio: Curio, price: int) -> bool {
     let collector = Collector.of(player) ?? return false
+
     if collector.coins < price {
         tell(player, "You can't pay {price} coins any more")
         return false
     }
+
     collector.coins -= price
     collector.owned[curio] = (collector.owned[curio] ?? 0) + 1
     collector.bought += 1
@@ -51,6 +54,7 @@ pub fn pay_allowances() {
     spawn {
         loop {
             await task.wait(10)
+
             for player in Players.GetPlayers() {
                 if let collector = Collector.of(player) {
                     collector.coins += INCOME

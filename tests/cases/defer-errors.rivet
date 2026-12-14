@@ -10,12 +10,15 @@ fn leaves(items: [int]) -> int {
             if i > 2 {
                 break
             }
+
             continue
         }
     }
+
     defer {
         return 3
     }
+
     0
 }
 
@@ -23,6 +26,7 @@ fn tries() -> Result[int, string] {
     defer {
         let n = try Ok(3)
     }
+
     Ok(1)
 }
 

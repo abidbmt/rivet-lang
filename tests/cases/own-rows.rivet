@@ -11,11 +11,13 @@ fn panel(name: string) -> Frame {
 fn window(name: string) -> (Frame, fn(int)) {
     var first = 1
     var last = 3
+
     let list = panel(name) {
         for i in first..last {
             row(i)
         }
     }
+
     (list, |top| {
         first = top
         last = top + 2
@@ -24,11 +26,13 @@ fn window(name: string) -> (Frame, fn(int)) {
 
 fn rows(list: Frame) -> string {
     var names = ""
+
     for i in 1..12 {
         if list.FindFirstChild("Row{i}") != nil {
             names = "{names} {i}"
         }
     }
+
     names
 }
 

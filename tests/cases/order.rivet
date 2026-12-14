@@ -12,19 +12,23 @@ fn pair(a: int, b: int) -> int {
 }
 
 let flag = note("a") == 1
+
 print(pair(note("b"), if flag {
     note("c")
     2
 } else {
     0
 }))
+
 print(log)
 
 var count = 0
+
 fn bump() -> int {
     count += 1
     count
 }
+
 print(pair(count, if bump() > 0 {
     bump()
     count

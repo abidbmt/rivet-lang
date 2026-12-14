@@ -2,6 +2,7 @@ fn cell(row: int) -> (int, string)? {
     if row > 0 {
         return (row, "row {row}")
     }
+
     nil
 }
 
@@ -22,6 +23,7 @@ fn logged(n: int) -> (int, string)? {
     defer {
         print("looked for {n}")
     }
+
     let found = pick(n)
     found
 }
@@ -43,10 +45,12 @@ for n in [2, 0] {
     let (row, label) = cell(n) ?? (0, "none")
     print("{row} {label}")
 }
+
 for n in [1, 2, 3] {
     let (row, label) = pick(n) ?? (0, "none")
     print("{row} {label}")
 }
+
 let (a, b) = kept(4) ?? (0, "none")
 print("{a} {b}")
 let (c, d) = kept(-1) ?? (0, "none")
@@ -55,16 +59,20 @@ let (e, f) = logged(1) ?? (0, "none")
 print("{e} {f}")
 let (g, h) = logged(9) ?? (0, "none")
 print("{g} {h}")
+
 for id in [0, 1, 7] {
     let (name, seat) = owner(id) ?? ("nobody", 0)
     print("{name ?? "unnamed"} {seat}")
 }
+
 let halve: fn(int) -> (int, string)? = |n| {
     if n % 2 == 1 {
         return nil
     }
+
     (n // 2, "half of {n}")
 }
+
 let (i, j) = twice(halve, 8) ?? (0, "none")
 print("{i} {j}")
 let (k, l) = twice(halve, 6) ?? (0, "none")

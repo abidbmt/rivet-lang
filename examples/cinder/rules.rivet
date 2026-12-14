@@ -28,25 +28,30 @@ pub enum Pass {
 pub fn pass_to(near: [Near], gave: string?) -> Pass {
     var best: Near? = nil
     var back: Near? = nil
+
     for n in near {
         if n.name == gave {
             back = n
             continue
         }
+
         if best == nil or n.studs < best!.studs {
             best = n
         }
     }
+
     if let b = best {
         if b.studs <= REACH {
             return .To(name: b.name)
         }
     }
+
     if let g = back {
         if g.studs <= REACH {
             return .OnlyBack(name: g.name)
         }
     }
+
     let nearest = best ?? back ?? return Pass.Nobody
     Pass.TooFar(name: nearest.name, studs: math.round(nearest.studs))
 }
@@ -84,13 +89,17 @@ pub fn names_of(names: [string]) -> string {
     if names.len() == 0 {
         return "nobody"
     }
+
     if names.len() == 1 {
         return names[1]
     }
+
     var text = names[1]
+
     for i in 2..names.len() - 1 {
         text = "{text}, {names[i]}"
     }
+
     "{text} and {names[names.len()]}"
 }
 
@@ -117,6 +126,7 @@ test("a fuse burns 8 to 14 seconds") {
     for roll in 1..100 {
         expect(fuse_for(roll) >= FUSE_SHORTEST and fuse_for(roll) <= FUSE_LONGEST)
     }
+
     expect(fuse_for(7) == 8)
     expect(fuse_for(6) == 14)
 }

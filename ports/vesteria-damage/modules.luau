@@ -1,6 +1,5 @@
 -- Stand-ins for the Vesteria modules the damage manager calls, for the original only: the port has the same
--- numbers and the same steps in its own stand-in section (port/damage.rivet, "Stand-ins for the other
--- modules"), since a Rivet file can't call a Luau module yet (areas 13 and 18, not started). Read after
+-- numbers and the same steps in vesteria.rivet, since a Rivet file can't call a Luau module yet. Read after
 -- world.luau. Each is far smaller than Vesteria's own; what each does is what the play needs.
 
 local network_folder = ReplicatedStorage.network
@@ -191,13 +190,13 @@ Modules.projectile = {
 Modules.events = { fireEventLocal = function(self, name, ...) network_folder.events:Fire(name, ...) end }
 
 -- The lookups other modules hold, with the functions in them.
-rawset(ReplicatedStorage.itemData, "_module", {
+ReplicatedStorage.itemData.value = {
 	[1] = { name = "Iron Sword", module = { Name = "ironSword" }, equipmentType = "sword", category = "equipment" },
 	[2] = { name = "Hunter Bow", module = { Name = "hunterBow" }, equipmentType = "bow", category = "equipment" },
 	[3] = { name = "Oak Staff", module = { Name = "oakStaff" }, equipmentType = "staff", category = "equipment" },
 	[87] = { name = "Arrow", module = { Name = "arrow" }, category = "arrow" },
-})
-rawset(ReplicatedStorage.perkLookup, "_module", {
+}
+ReplicatedStorage.perkLookup.value = {
 	thorns = {
 		onDamageTaken = function(source, sourceType, sourceId, target, damageData)
 			damageData.damage = damageData.damage * 0.8
@@ -213,8 +212,8 @@ rawset(ReplicatedStorage.perkLookup, "_module", {
 		end,
 	},
 	idle = {},
-})
-rawset(ReplicatedStorage.abilityLookup, "_module", {
+}
+ReplicatedStorage.abilityLookup.value = {
 	[5] = {
 		name = "Whirlwind",
 		securityData = { maxHitLockout = 3, playerHitMaxPerTag = 2 },
@@ -232,9 +231,9 @@ rawset(ReplicatedStorage.abilityLookup, "_module", {
 			return nil
 		end,
 	},
-})
+}
 local function entity(name) return ReplicatedStorage.monsterModels[name] end
-rawset(ReplicatedStorage.monsterLookup, "_module", {
+ReplicatedStorage.monsterLookup.value = {
 	Goblin = { entity = entity("Goblin"), statesData = {} },
 	Spider = {
 		entity = entity("Spider"),
@@ -246,4 +245,4 @@ rawset(ReplicatedStorage.monsterLookup, "_module", {
 		},
 	},
 	Ogre = { entity = entity("Ogre"), statesData = {} },
-})
+}

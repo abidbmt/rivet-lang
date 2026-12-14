@@ -2282,6 +2282,63 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the original compares an `InputObject` with an `Enum.KeyCode`, which are never equal, so its KeyCode way of switching on never works. Rivet refuses the line, so the port must write what it means. `compiler/tests/ports.rs` checks a port against `port.out` where there is one, the original still against `expected.out`, and fails if the two are the same; the port's README names each line that differs. The old harness had the same, `apart:`.
   undo:    easy: compiler/tests/ports.rs `port_out`
 
+2026-12-14  Rivet beside a game's Luau: Roblox's calls of any count, `as?` an Instance from `any`, a game's own characters
+  before:  network.log.Fire("monster hit", manifest, health)     -- error: `BindableEvent.Fire` takes 1 values, and is given 3
+           on remote.OnServerEvent |player, hitbox, at| { }      -- error: this event gives 1 value
+           let part = hitbox as? BasePart                        -- error: `as?` from `any` gives an int, a number, ...
+           let body = player.Character as? Model                 -- nil in Vesteria: its characters have no Humanoid
+  after:   network.log.Fire("monster hit", manifest, health)
+           on network.playerRequest_damageEntity.OnServerEvent |player, hitbox, position, sourceType, sourceId, sourceTag, guid| {
+               let target = (hitbox as? BasePart) as? Hitbox ?? return
+               let at = position as? Vector3 ?? return
+           }
+           let body = player.Character as? Model ?? return nil
+           -- Luau: if not (typeof(part) == "Instance" and part:IsA("BasePart")) then part = nil end
+           --       if typeof(at) ~= "Vector3" then at = nil end
+           --       local body = player.Character  if body ~= nil and not body:IsA("Model") then body = nil end
+  why:     Vesteria's damage manager is one module of a Luau game: its hits come in on a RemoteEvent and BindableEvents that Vesteria's network module made, with six values, and it sends on others. Roblox's API dump types those values `Tuple`, which tools/roblox-api.py wrote as one `any`; now a last `Tuple` is `...: any`, so `Fire`, `FireAllClients`, `Invoke` take values as written and `Event`, `OnServerEvent` give each name an `any`. What arrives is asked with `as?`, which from `any` now gives an Instance of a class (`typeof` "Instance", then `IsA`) or a Roblox data type (`typeof`). `player.Character` stays Roblox's rig, but `player.Character as? Model` reads the model as it is, since a game with its own characters has no `Humanoid`; children.rivet's `as? Body` loses a check it made twice. A Rivet game's own remotes stay `server remote fn`, checked whole; these are for the edge with Luau.
+  undo:    easy: tools/roblox-api.py `params` (then api.txt again); roblox.rs `event`; types.rs `Signal`; check.rs `on`, `as_opt`; luau.rs `class_test`
+
+2026-12-14  Parts stand apart: `rivet fmt` puts a blank line around every block and every statement that takes more than one line
+  before:  fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+               finish()
+               TextLabel(Text: "Draw your boat", Position: UDim2(0, 12, 0, 8), Size: UDim2(1, -24, 0, 26), TextScaled: true)
+           }
+  after:   fn play_match() {
+               won = nil
+               let fight = Folder(Name: "Fight", Parent: workspace)
+           
+               on RunService.Heartbeat until fight |dt| {
+                   step_shots(dt)
+               }
+           
+               while not over(beacon_hp(.Red), beacon_hp(.Blue), seconds) {
+                   let dt = await task.wait(0.1)
+                   left -= dt
+               }
+           
+               finish()
+           
+               TextLabel(
+                   Text: "Draw your boat",
+                   Position: UDim2(0, 12, 0, 8),
+                   Size: UDim2(1, -24, 0, 26),
+                   TextScaled: true,
+               )
+           }
+           -- the Luau Rivet writes is spaced the same way: a blank line around each `function`, `if`, `for` and `do`
+  why:     the owner, 14 December: the code is "bunched together with no empty lines in between, making it harder to read". The formatter kept the author's blank lines but added none, and every game was written with few. Now, among the statements of a block or the file, and the members of a struct, an enum or an `impl`, one that takes more than one line has a blank line before and after it, and so does a comment of its own after code; one-line statements stay together, so a run of settings still reads as one group. Line breaks are still kept as written; only blank lines are added. A `match`'s arms stay as written, since an arm is one case, not a step. Every game, case, check and language.md sample is reformatted, and every Instance line past 100 columns takes one property a line; `cargo test` fails on a file or sample out of the layout. `-(a + b)` no longer gets a space after its sign.
+  undo:    easy: compiler/src/syntax/format.rs `apart`, compiler/src/luau.rs `space_luau`
+
 2026-12-14  An enum without values is its case's number in Luau; saves, attributes, stops and checks still show its name
   before:  enum Seed { Carrot, Pumpkin, Sunflower }
            server remote fn pick(player: Player, seed: Seed) { garden.chosen = seed }

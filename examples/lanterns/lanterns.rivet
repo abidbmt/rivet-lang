@@ -46,6 +46,7 @@ on Players.PlayerRemoving |player| {
 pub server remote fn release(player: Player, text: string) {
     let keeper = Keeper.of(player) ?? return
     let since = os.clock() - (last_release[player] ?? -100)
+
     let wish = match check_wish(text, keeper.sparks, since) {
         Ok(wish) => wish
         Err(e) => {
@@ -53,13 +54,16 @@ pub server remote fn release(player: Player, text: string) {
             return
         }
     }
+
     last_release[player] = os.clock()
     keeper.sparks -= LANTERN_COST
+
     match await shown_wish(player, wish) {
         Ok(shown) => {
             if player.Parent == nil {
                 return
             }
+
             let head = player.Character?.Head
             launch(player, shown, keeper.hue, head?.Position ?? DOCK)
             keeper.released += 1
@@ -77,6 +81,7 @@ pub server remote fn release(player: Player, text: string) {
 fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
     let region = regions[owner] ?? ""
     let signed = if region == "" { owner.DisplayName } else { "{owner.DisplayName}, {region}" }
+
     let part = Part(
         Name: "Lantern",
         Size: Vector3(2, 2.6, 2),
@@ -89,17 +94,46 @@ fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
         Parent: workspace,
     ) {
         BillboardGui(Size: UDim2(0, 220, 0, 60), StudsOffset: Vector3(0, 3, 0), MaxDistance: 140) {
-            TextLabel(Text: wish, Size: UDim2(1, 0, 0.65, 0), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true, Font: .BuilderSansBold)
-            TextLabel(Text: signed, Position: UDim2(0, 0, 0.65, 0), Size: UDim2(1, 0, 0.35, 0), BackgroundTransparency: 1, TextColor3: hue_color(hue), TextScaled: true)
+            TextLabel(
+                Text: wish,
+                Size: UDim2(1, 0, 0.65, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: signed,
+                Position: UDim2(0, 0, 0.65, 0),
+                Size: UDim2(1, 0, 0.35, 0),
+                BackgroundTransparency: 1,
+                TextColor3: hue_color(hue),
+                TextScaled: true,
+            )
         }
     }
+
     let glow = PointLight(Color: hue_color(hue), Range: 14, Brightness: 1, Parent: part)
-    let lantern = Lantern(part: part, glow: glow, owner: owner, from: from, born: os.clock(), seed: sky.len(), lit_by: [:])
+
+    let lantern = Lantern(
+        part: part,
+        glow: glow,
+        owner: owner,
+        from: from,
+        born: os.clock(),
+        seed: sky.len(),
+        lit_by: [:],
+    )
+
     let detector = ClickDetector(MaxActivationDistance: 300, Parent: part)
+
     on detector.MouseClick |by| {
         light(lantern, by)
     }
+
     sky.push(lantern)
+
     if sky.len() > MOST {
         sky[1].part.Destroy()
         sky.retain(|l| l.part.Parent != nil)
@@ -114,10 +148,13 @@ fn light(lantern: Lantern, by: Player) {
             lantern.lit_by[by.UserId] = true
             lantern.glow.Brightness += 0.6
             lantern.glow.Range += 2
+
             if let giver = Keeper.of(by) {
                 giver.sparks += LIGHT_GIFT
             }
+
             tell(by, "You lit {lantern.owner.DisplayName}'s lantern: +{LIGHT_GIFT} sparks")
+
             if let owner = Keeper.of(lantern.owner) {
                 owner.lit += 1
                 tell(lantern.owner, "{by.DisplayName} lit your lantern")
@@ -130,15 +167,19 @@ fn light(lantern: Lantern, by: Player) {
 -- Every lantern drifts up a little each step, fades near the end, and goes.
 on RunService.Heartbeat |dt| {
     let now = os.clock()
+
     for lantern in sky {
         let age = now - lantern.born
         lantern.part.CFrame = CFrame(drift(lantern.from, age, lantern.seed))
+
         if age > LIFE - 10 {
             lantern.part.Transparency = 0.15 + (age - LIFE + 10) / 12
         }
+
         if age > LIFE {
             lantern.part.Destroy()
         }
     }
+
     sky.retain(|l| now - l.born <= LIFE)
 }

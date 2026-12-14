@@ -4,75 +4,100 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
+
 local rivet_thread
+
 do
-	local map, files, shift = "1 0 575 302 585 34 586 35 587 34 588 38 589 39 590 40 591 39 592 41 593 39 594 42 595 39 596 43 597 39 598 44 599 39 600 45 601 39 602 46 603 39 604 38 605 148 606 149 607 148 608 153 609 154 610 155 611 156 613 158 614 156 615 161 616 162 617 161 618 193 619 194 620 195 621 196 622 197 623 198 624 199 625 200 628 203 629 200 630 214 631 215 632 216 633 217 634 218 637 221 638 218 639 311 640 312 641 314 642 315 644 316 645 317 646 318 647 319 648 320 653 314 654 350 655 351 656 352 657 353 658 361 659 362 660 363 661 362 662 364 663 362 664 365 665 362 666 366 667 362 668 367 669 362 670 368 671 362 672 369 673 362 674 361 675 374 676 375 677 374 678 651 679 652 686 653 687 652 688 656 689 657 693 658 694 657 695 661 696 662 697 663 698 662 699 666 700 667 701 668 705 669 706 670 707 671 708 672 712 673 713 674 714 667 715 666 716 678 717 679 718 680 719 679 720 683 721 684 722 685 723 684 724 688 726 689 727 690 731 691 735 692 737 693 741 694 742 695 743 696 744 697 745 698 746 699 747 700 748 701 749 692 751 703 753 704 757 705 758 706 759 707 760 708 761 709 762 710 763 711 764 703 766 713 768 714 769 715 770 716 771 717 772 718 773 719 774 720 775 721 776 713 778 725 784 726 789 727 791 728 798 729 799 730 800 731 801 732 802 733 803 734 804 727 806 736 808 737 813 725 814 742 819 743 827 744 833 743 834 746 835 747 837 749 838 750 842 751 843 752 844 753 848 754 849 755 850 756 851 757 852 758 858 749 859 760 860 761 863 742 864 765 865 766 869 767 873 768 874 769 875 770 876 771 877 772 878 773 879 774 880 775 886 765 888 691 889 778 893 779 894 780 895 781 897 783 898 784 904 0", {"rules.rivet", 0, "angler.rivet", 298, "look.rivet", 347, "market.rivet", 382, "fishing.rivet", 461, "harbor.rivet", 569, "screen.rivet", 644, "main.rivet", 787}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 740 319 751 34 752 35 753 34 755 38 756 39 757 40 758 39 759 41 760 39 761 42 762 39 763 43 764 39 765 44 766 39 767 45 768 39 769 46 770 39 771 38 773 150 774 151 775 150 777 155 778 156 780 158 781 159 784 162 785 159 787 165 788 166 789 165 791 203 792 204 793 205 795 207 796 208 798 210 799 211 800 212 804 216 805 212 807 229 808 230 810 232 811 233 812 234 816 238 817 234 819 328 820 329 822 331 823 332 825 333 826 334 828 336 829 337 830 338 836 331 837 372 838 373 839 374 840 375 842 383 843 384 844 385 845 384 846 386 847 384 848 387 849 384 850 388 851 384 852 389 853 384 854 390 855 384 856 391 857 384 858 383 860 396 861 397 862 396 864 795 865 796 875 797 876 796 878 800 879 801 885 802 886 801 888 805 889 806 890 807 891 806 893 810 894 811 896 812 901 813 902 814 903 815 905 816 910 817 911 818 912 811 913 810 915 822 916 823 917 824 918 823 920 827 921 828 922 829 923 828 925 832 927 833 928 834 934 836 939 837 942 838 947 839 948 840 949 841 950 842 951 843 952 844 953 845 954 846 955 837 958 849 961 850 966 851 967 852 968 853 969 854 970 855 971 856 972 857 973 849 976 860 978 861 979 862 980 863 981 864 982 865 983 866 984 867 985 868 986 860 989 872 990 873 991 874 992 875 993 876 995 877 996 878 1002 880 1005 881 1014 882 1015 883 1016 884 1017 885 1018 886 1019 887 1020 880 1023 890 1025 891 1031 872 1032 896 1033 897 1034 898 1035 899 1037 900 1038 901 1039 902 1040 903 1041 904 1042 905 1043 906 1044 907 1046 908 1047 909 1054 901 1056 912 1057 913 1060 916 1062 917 1067 918 1068 919 1070 920 1075 921 1076 922 1077 923 1079 924 1080 925 1087 916 1089 928 1090 929 1094 896 1095 933 1097 934 1103 935 1108 936 1109 937 1110 938 1111 939 1112 940 1113 941 1115 942 1116 943 1123 933 1126 836 1127 947 1133 949 1134 950 1135 951 1138 954 1139 955 1147 0", {"rules.rivet", 0, "angler.rivet", 315, "look.rivet", 369, "market.rivet", 404, "fishing.rivet", 491, "harbor.rivet", 613, "screen.rivet", 788, "main.rivet", 958}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
+
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
+
 			for at, line in string.gmatch(map, "(%d+) (%d+)") do
 				table.insert(starts, tonumber(at))
 				table.insert(lines, tonumber(line))
 			end
 		end
+
 		local low, high, found = 1, #starts, 0
+
 		while low <= high do
 			local mid = (low + high) // 2
+
 			if starts[mid] <= luau - shift then
 				found, low = mid, mid + 1
 			else
 				high = mid - 1
 			end
 		end
+
 		local line = lines[found]
+
 		if line == nil or line == 0 then
 			return nil
 		end
+
 		for i = #files - 1, 1, -2 do
 			if files[i + 1] < line then
 				return `{files[i]}:{line - files[i + 1]}`
 			end
 		end
+
 		return nil
 	end
+
 	local function trace(message: any): string
 		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
 			local at = chunk == source and place(tonumber(luau) :: number)
 			return if at then `{at}: ` else nil
 		end)
+
 		local out = { text }
 		local level = 2
+
 		while true do
 			local s, l, name = debug.info(level, "sln")
+
 			if s == nil then
 				break
 			end
+
 			local at = s == source and place(l)
+
 			if at then
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
+
 			level += 1
 		end
+
 		return table.concat(out, "\n")
 	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
 	local logs = nil
+
 	pcall(function()
 		local service = game:GetService("LogService")
+
 		if service.Warn ~= nil then
 			logs = service
 		end
 	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -82,52 +107,69 @@ do
 	): (...any) -> ()
 		return function(...)
 			local t = 0
+
 			if timed then
 				if begin then
 					begin(started)
 				end
+
 				t = os.clock()
 			end
+
 			local ok, message = xpcall(f, trace, ...)
+
 			if timed then
 				local took = os.clock() - t
+
 				if finish then
 					finish()
 				end
+
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
 					local ms = string.format("%.1f", took * 1000)
+
 					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
 						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
 					end
 				end
 			end
+
 			if not ok then
 				if stopped then
 					-- A remote's client hears that it will get no value.
 					pcall(stopped, ...)
 				end
+
 				local text = `{message}\n  in the {started}`
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
 					error(first, 0)
 				end
+
 				error(text, 0)
 			end
 		end
 	end
 end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
+
 local function rivet_until<T>(item: T, owner: Instance): T
 	local bag = rivet_owned[owner]
+
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
 		rivet_owned[owner] = bag
+
 		owner.Destroying:Connect(function()
 			rivet_owned[owner] = nil
+
 			for _, connection in bag.connections do
 				connection:Disconnect()
 			end
+
 			for thread in bag.threads do
 				if not pcall(task.cancel, thread) then
 					task.defer(task.cancel, thread)
@@ -135,38 +177,51 @@ local function rivet_until<T>(item: T, owner: Instance): T
 			end
 		end)
 	end
+
 	if type(item) == "thread" then
 		bag.threads[item] = true
 	else
 		table.insert(bag.connections, item)
 	end
+
 	return item
 end
+
 local rivet_scope: { () -> () }? = nil
 type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+
 local function rivet_set(): RivetSet
 	return { list = {}, live = {}, dead = 0 }
 end
+
 local function rivet_show(...: RivetSet)
 	local n = select("#", ...)
+
 	if n == 1 then
 		local set = ...
 		local list, live = set.list, set.live
+
 		for j = 1, #list do
 			local show = list[j]
+
 			if live[show] then
 				show()
 			end
 		end
+
 		return
 	end
+
 	-- What follows several of the changes runs once.
 	local ran = {}
+
 	for i = 1, n do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
+
 		for j = 1, #list do
 			local show = list[j]
+
 			if live[show] and not ran[show] then
 				ran[show] = true
 				show()
@@ -174,94 +229,121 @@ local function rivet_show(...: RivetSet)
 		end
 	end
 end
+
 local function rivet_join(sets: { RivetSet }, show: () -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
 	end
 end
+
 local function rivet_leave(sets: { RivetSet }, show: () -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
+
 			if set.dead > 16 and set.dead * 2 > #set.list then
 				local list = {}
+
 				for _, f in set.list do
 					if set.live[f] then
 						table.insert(list, f)
 					end
 				end
+
 				set.list = list
 				set.dead = 0
 			end
 		end
 	end
 end
+
 local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
 	(instance :: any)[property] = value()
+
 	local function show()
 		(instance :: any)[property] = value()
 	end
+
 	local sets = { ... }
 	rivet_join(sets, show)
+
 	local function stop()
 		rivet_leave(sets, show)
 	end
+
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
+
 	rivet_until({ Disconnect = stop }, instance)
 end
+
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
 	local made, inner = {}, {}
+
 	local function run()
 		local before = {}
+
 		for _, child in owner:GetChildren() do
 			before[child] = true
 		end
+
 		local outer = rivet_scope
 		rivet_scope = inner
 		local ok, err = pcall(body)
 		rivet_scope = outer
+
 		if not ok then
 			error(err, 0)
 		end
+
 		for _, child in owner:GetChildren() do
 			if not before[child] then
 				table.insert(made, child)
 			end
 		end
 	end
+
 	-- What it made goes, with what the blocks inside it made since.
 	local function clear()
 		for _, stop in inner do
 			stop()
 		end
+
 		table.clear(inner)
+
 		for _, child in made do
 			child:Destroy()
 		end
+
 		table.clear(made)
 	end
+
 	local function show()
 		clear()
 		run()
 	end
+
 	local function stop()
 		rivet_leave(sets, show)
 		clear()
 	end
+
 	rivet_join(sets, show)
 	run()
+
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
+
 	rivet_until({ Disconnect = stop }, owner)
 end
+
 local rivet_shows = {
 	rivet_set(), -- note
 	false,
@@ -278,13 +360,16 @@ local rivet_shows = {
 	rivet_set(), -- the items of every [Catch]
 	rivet_set(), -- the entries of every [Fish: int]
 }
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
+
 	for i = 2, #kids, 2 do
 		local c = x:FindFirstChild(kids[i])
 		local kind = kids[i + 1]
+
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
 				return nil
@@ -293,62 +378,83 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			return nil
 		end
 	end
+
 	return x
 end
+
 local function rivet_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
+
 	if not x:IsA(kind[1]) then
 		return `{x:GetFullName()} is not a {kind[1]}`
 	end
+
 	for i = 2, #kind, 2 do
 		local c = x:FindFirstChild(kind[i])
+
 		if c == nil then
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
+
 		local m = rivet_lacks(c, kind[i + 1])
+
 		if m ~= nil then
 			return m
 		end
 	end
+
 	return nil
 end
+
 local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
+
 	local function look(): Instance?
 		local c = if name == nil then x else x:FindFirstChild(name)
+
 		if c == nil then
 			return nil
 		elseif type(kind) == "string" then
 			return if c:IsA(kind) then c else nil
 		end
+
 		return rivet_as_kids(c, kind)
 	end
+
 	local found = look()
+
 	if found ~= nil then
 		return found
 	end
+
 	local me, done = coroutine.running(), false
+
 	local function finish(v: Instance?)
 		if not done then
 			done = true
+
 			if coroutine.status(me) == "suspended" then
 				task.spawn(me, v)
 			end
 		end
 	end
+
 	local added = x.DescendantAdded:Connect(function()
 		local c = look()
+
 		if c ~= nil then
 			finish(c)
 		end
 	end)
+
 	local gone = x.Destroying:Connect(function()
 		finish(nil)
 	end)
+
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
@@ -356,16 +462,19 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
+
 	local v = coroutine.yield()
 	added:Disconnect()
 	gone:Disconnect()
 	return v
 end
+
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_buy_rod = rivet_remotes:WaitForChild("buy_rod")
 local remote_sell = rivet_remotes:WaitForChild("sell")
 local remote_cast = rivet_remotes:WaitForChild("cast")
+
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -380,23 +489,30 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		elseif shape == "bool" then
 			return type(raw) == "boolean", raw
 		end
+
 		local count = if shape == "CFrame" then 12 else 3
+
 		if type(raw) ~= "table" or #raw ~= count then
 			return false, nil
 		end
+
 		for i = 1, count do
 			local n = raw[i]
+
 			if type(n) ~= "number" or n * 0 ~= 0 then
 				return false, nil
 			end
 		end
+
 		if shape == "Vector3" then
 			return true, Vector3.new(raw[1], raw[2], raw[3])
 		elseif shape == "Color3" then
 			return true, Color3.new(raw[1], raw[2], raw[3])
 		end
+
 		return true, CFrame.new(table.unpack(raw))
 	end
+
 	if shape.cases then
 		-- A case is kept by its name, and is its place from 0 in Luau.
 		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
@@ -405,39 +521,51 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		if raw == nil then
 			return true, nil
 		end
+
 		return rivet_decode(shape.maybe, raw)
 	elseif type(raw) ~= "table" then
 		return false, nil
 	elseif shape.list then
 		-- An item that does not fit is left out.
 		local out = {}
+
 		for _, item in ipairs(raw) do
 			local fits, value = rivet_decode(shape.list, item)
+
 			if fits and value ~= nil then
 				table.insert(out, value)
 			end
 		end
+
 		return true, out
 	elseif shape.map then
 		local out = {}
+
 		for k, item in raw do
 			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
+
 			if key_fits and fits and value ~= nil then
 				out[key] = value
 			end
 		end
+
 		return true, out
 	end
+
 	-- A struct: a field that does not fit takes its default, and a struct
 	-- missing a field with none does not fit.
 	local out = {}
+
 	for _, field in shape.fields do
 		local v = raw[field[1]]
+
 		if v == nil and field[4] ~= nil then
 			v = raw[field[4]]
 		end
+
 		local fits, value = rivet_decode(field[2], v)
+
 		if fits then
 			out[field[1]] = value
 		elseif field[3] ~= nil then
@@ -446,8 +574,10 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			return false, nil
 		end
 	end
+
 	return true, out
 end
+
 -- The JSON a data store keeps for a value. A number that is NaN or infinite,
 -- or a string that is not UTF-8, gives false: the save leaves it out.
 local function rivet_encode(shape: any, v: any): (boolean, any)
@@ -459,54 +589,73 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		elseif shape == "bool" then
 			return true, v
 		end
+
 		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
 			elseif shape == "Color3" then { v.R, v.G, v.B }
 			else { v:GetComponents() }
+
 		for _, n in out do
 			if n * 0 ~= 0 then
 				return false, nil
 			end
 		end
+
 		return true, out
 	end
+
 	if shape.cases then
 		return true, shape.cases[v + 1]
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
 		end
+
 		return rivet_encode(shape.maybe, v)
 	elseif shape.list then
 		local out = {}
+
 		for _, item in v do
 			local fits, value = rivet_encode(shape.list, item)
+
 			if not fits then
 				return false, nil
 			end
+
 			table.insert(out, value)
 		end
+
 		return true, out
 	elseif shape.map then
 		local out = {}
+
 		for k, item in v do
 			local fits, value = rivet_encode(shape.map, item)
+
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
+
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
+
 		return true, out
 	end
+
 	local out = {}
+
 	for _, field in shape.fields do
 		local fits, value = rivet_encode(field[2], v[field[1]])
+
 		if not fits then
 			return false, nil
 		end
+
 		out[field[1]] = value
 	end
+
 	return true, out
 end
+
 local function rivet_merge(shape: any, old: any, new: any): any
 	if type(shape) ~= "table" or shape.cases then
 		return new
@@ -514,14 +663,17 @@ local function rivet_merge(shape: any, old: any, new: any): any
 		if new == nil then
 			return nil
 		end
+
 		return rivet_merge(shape.maybe, old, new)
 	elseif type(old) ~= "table" or type(new) ~= "table" then
 		return new
 	elseif shape.list then
 		local n = #old
+
 		for i, item in new do
 			old[i] = rivet_merge(shape.list, old[i], item)
 		end
+
 		for i = #new + 1, n do
 			old[i] = nil
 		end
@@ -531,6 +683,7 @@ local function rivet_merge(shape: any, old: any, new: any): any
 				old[k] = nil
 			end
 		end
+
 		for k, item in new do
 			old[k] = rivet_merge(shape.map, old[k], item)
 		end
@@ -539,39 +692,51 @@ local function rivet_merge(shape: any, old: any, new: any): any
 			old[field[1]] = rivet_merge(field[2], old[field[1]], new[field[1]])
 		end
 	end
+
 	return old
 end
+
 local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: RivetSet)
 	local shows = { ... }
 	local mine = { record = fresh() }
 	local remote = game:GetService("ReplicatedStorage"):WaitForChild("RivetSaved"):WaitForChild(name)
+
 	remote.OnClientEvent:Connect(function(raw)
 		if type(raw) ~= "table" then
 			return
 		end
+
 		local record = mine.record
 		local gone = raw["-nil"]
+
 		for _, field in fields do
 			local v = raw[field[1]]
+
 			if v == nil and type(gone) == "table" and type(field[2]) == "table" and field[2].maybe
 				and table.find(gone, field[1]) then
 				record[field[1]] = nil
 			elseif v ~= nil then
 				local fits, value = rivet_decode(field[2], v)
+
 				if fits then
 					record[field[1]] = rivet_merge(field[2], record[field[1]], value)
 				end
 			end
 		end
+
 		rivet_show(table.unpack(shows))
 	end)
+
 	return mine
 end
+
 local rivet_shape_Catch = {}
+
 rivet_shape_Catch.fields = {
 	{"fish", {cases = {"Sardine", "Mackerel", "Cod", "Salmon", "Tuna", "Swordfish", "Moonfish"}}, nil},
 	{"weight", "number", nil},
 }
+
 local Angler = rivet_mine("Angler", function()
 	return {coins = 0, rod = 1, bucket = {}, caught = {}, landed = 0, record = nil}
 end, {
@@ -582,9 +747,11 @@ end, {
 	{"landed", "int", nil},
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13], rivet_shows[14])
+
 local function fishes()
 	return {0, 1, 2, 3, 4, 5, 6}
 end
+
 local function fish_name(fish: number)
 	if fish == 0 then
 		return "Sardine"
@@ -602,59 +769,76 @@ local function fish_name(fish: number)
 		return "Moonfish"
 	end
 end
+
 local function bucket_size(rod: number)
 	return 6 + rod * 2
 end
+
 @native local function rod_price(rod: number)
 	local p: number = 60
+
 	for _ = 3, rod do
 		p = p * 5 // 2
 	end
+
 	return p
 end
+
 local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
+
 @native local function best(items: {any}, score)
 	local top = nil
 	local high: number = 0
+
 	for _, item in items do
 		local s: number = score(item)
+
 		if top == nil or s > high then
 			top = item
 			high = s
 		end
 	end
+
 	return top
 end
+
 @native local function count(items: {any}, keep)
 	local n: number = 0
+
 	for _, item in items do
 		if keep(item) then
 			n += 1
 		end
 	end
+
 	return n
 end
+
 local note: string = ""
 local notes: number = 0
+
 @native local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
 	local this_note: number = notes
-	task.delay(5, rivet_thread("`after` at angler.rivet:20", function()
+
+	task.delay(5, rivet_thread("`after` at angler.rivet:21", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
 		end
 	end, true))
 end
+
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local PANEL: Color3 = Color3.fromRGB(22, 30, 42)
 local LIGHT: Color3 = Color3.fromRGB(238, 234, 222)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
 local GREY: Color3 = Color3.fromRGB(96, 100, 112)
+
 local function fish_color(fish: number)
 	if fish == 0 then
 		return Color3.fromRGB(170, 190, 210)
@@ -672,71 +856,93 @@ local function fish_color(fish: number)
 		return Color3.fromRGB(250, 240, 160)
 	end
 end
+
 local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
+
 local function heaviest()
 	local function _1(c: {any})
 		return c.weight
 	end
+
 	local top: {any} = best(Angler.record.bucket, _1)
+
 	if top == nil then
 		return "nothing yet"
 	end
+
 	return `{top.weight} kg {fish_name(top.fish)}`
 end
+
 local function record()
 	local r: {any} = Angler.record.record
+
 	if r == nil then
 		return "none yet"
 	end
+
 	return `{r.weight} kg {fish_name(r.fish)}`
 end
+
 local function journal_text(fish: number)
 	local seen: number = Angler.record.caught[fish] or 0
 	return if seen > 0 then `{fish_name(fish)}   {seen}` else "???"
 end
+
 local function journal_row(fish: number, i: number)
 	local _2 = Instance.new("TextLabel")
+
 	local function _3()
 		return journal_text(fish)
 	end
+
 	rivet_follow(_2, "Text", _3, rivet_shows[8], rivet_shows[14])
 	_2.Position = UDim2.new(0, 10, 0, 34 + i * 26)
 	_2.Size = UDim2.new(1, -20, 0, 24)
 	_2.BackgroundTransparency = 1
+
 	local function _4()
 		return if (Angler.record.caught[fish] or 0) > 0 then fish_color(fish) else GREY
 	end
+
 	rivet_follow(_2, "TextColor3", _4, rivet_shows[8], rivet_shows[14])
 	_2.TextScaled = true
 	_2.TextXAlignment = Enum.TextXAlignment.Left
 	return _2
 end
+
 local function rod_text()
 	local rod: number = Angler.record.rod
 	return if rod >= 5 then "Best rod" else `Better rod: {rod_price(rod + 1)}`
 end
+
 local function rod_ready()
 	local rod: number = Angler.record.rod
 	return rod < 5 and Angler.record.coins >= rod_price(rod + 1)
 end
+
 do
 	local function _5()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:46")
+
 		if gui == nil then
 			return
 		end
+
 		local screengui = Instance.new("ScreenGui")
 		screengui.Name = "Harbor"
 		screengui.ResetOnSpawn = false
+
 		do
 			do
 				local _6 = Instance.new("TextLabel")
+
 				local function _7()
 					return `{short(Angler.record.coins)} coins    {title(Angler.record.landed)}    rod {Angler.record.rod}`
 				end
+
 				rivet_follow(_6, "Text", _7, rivet_shows[9], rivet_shows[10], rivet_shows[12])
 				_6.Position = UDim2.new(0, 16, 0, 16)
 				_6.Size = UDim2.new(0, 420, 0, 32)
@@ -748,11 +954,14 @@ do
 				_6.Font = Enum.Font.BuilderSansBold
 				_6.Parent = screengui
 			end
+
 			do
 				local _8 = Instance.new("TextLabel")
+
 				local function _9()
 					return `Bucket {#Angler.record.bucket} of {bucket_size(Angler.record.rod)}, heaviest {heaviest()}. Best ever: {record()}`
 				end
+
 				rivet_follow(_8, "Text", _9, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11], rivet_shows[12], rivet_shows[13])
 				_8.Position = UDim2.new(0, 16, 0, 50)
 				_8.Size = UDim2.new(0, 520, 0, 24)
@@ -763,6 +972,7 @@ do
 				_8.TextXAlignment = Enum.TextXAlignment.Left
 				_8.Parent = screengui
 			end
+
 			do
 				local _10 = Instance.new("TextLabel")
 				_10.Text = "Click the sea to cast, and click again when the float dips. Sell at the stall on the beach"
@@ -775,25 +985,31 @@ do
 				_10.TextXAlignment = Enum.TextXAlignment.Left
 				_10.Parent = screengui
 			end
+
 			local frame = Instance.new("Frame")
 			frame.Position = UDim2.new(1, -220, 0, 16)
 			frame.Size = UDim2.new(0, 204, 0, 230)
 			frame.BackgroundColor3 = PANEL
 			frame.BackgroundTransparency = 0.2
+
 			do
 				do
 					local _11 = Instance.new("UICorner")
 					_11.CornerRadius = UDim.new(0, 10)
 					_11.Parent = frame
 				end
+
 				do
 					local _12 = Instance.new("TextLabel")
+
 					local function _13()
 						local function _14(f: number)
 							return (Angler.record.caught[f] or 0) > 0
 						end
+
 						return `Journal: {count(fishes(), _14)} of {#fishes()}`
 					end
+
 					rivet_follow(_12, "Text", _13, rivet_shows[8], rivet_shows[14])
 					_12.Position = UDim2.new(0, 10, 0, 6)
 					_12.Size = UDim2.new(1, -20, 0, 26)
@@ -803,6 +1019,7 @@ do
 					_12.Font = Enum.Font.BuilderSansBold
 					_12.Parent = frame
 				end
+
 				do
 					for i = 1, #fishes() do
 						local _15 = fishes()
@@ -810,11 +1027,13 @@ do
 					end
 				end
 			end
+
 			frame.Parent = screengui
 			local frame_ = Instance.new("Frame")
 			frame_.Position = UDim2.new(0.5, -200, 1, -76)
 			frame_.Size = UDim2.new(0, 400, 0, 56)
 			frame_.BackgroundTransparency = 1
+
 			do
 				local sell_button = Instance.new("TextButton")
 				sell_button.Text = "Sell bucket"
@@ -823,6 +1042,7 @@ do
 				sell_button.TextColor3 = PANEL
 				sell_button.TextScaled = true
 				sell_button.Font = Enum.Font.BuilderSansBold
+
 				do
 					do
 						local _16 = Instance.new("UICorner")
@@ -830,24 +1050,32 @@ do
 						_16.Parent = sell_button
 					end
 				end
+
 				sell_button.Parent = frame_
-				sell_button.Activated:Connect(rivet_thread("`on` at screen.rivet:102", function()
+
+				sell_button.Activated:Connect(rivet_thread("`on` at screen.rivet:124", function()
 					remote_sell:FireServer()
 				end, true))
+
 				local rod_button = Instance.new("TextButton")
+
 				local function _17()
 					return rod_text()
 				end
+
 				rivet_follow(rod_button, "Text", _17, rivet_shows[12])
 				rod_button.Position = UDim2.new(0.5, 4, 0, 0)
 				rod_button.Size = UDim2.new(0.5, -8, 1, 0)
+
 				local function _18()
 					return if rod_ready() then GOLD else GREY
 				end
+
 				rivet_follow(rod_button, "BackgroundColor3", _18, rivet_shows[9], rivet_shows[12])
 				rod_button.TextColor3 = PANEL
 				rod_button.TextScaled = true
 				rod_button.Font = Enum.Font.BuilderSansBold
+
 				do
 					do
 						local _19 = Instance.new("UICorner")
@@ -855,20 +1083,27 @@ do
 						_19.Parent = rod_button
 					end
 				end
+
 				rod_button.Parent = frame_
-				rod_button.Activated:Connect(rivet_thread("`on` at screen.rivet:116", function()
+
+				rod_button.Activated:Connect(rivet_thread("`on` at screen.rivet:140", function()
 					remote_buy_rod:FireServer()
 				end, true))
 			end
+
 			frame_.Parent = screengui
 			local textlabel = Instance.new("TextLabel")
+
 			local function _20()
 				return note
 			end
+
 			rivet_follow(textlabel, "Text", _20, rivet_shows[1])
+
 			local function _21()
 				return note ~= ""
 			end
+
 			rivet_follow(textlabel, "Visible", _21, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -260, 1, -124)
 			textlabel.Size = UDim2.new(0, 520, 0, 36)
@@ -876,6 +1111,7 @@ do
 			textlabel.BackgroundTransparency = 0.2
 			textlabel.TextColor3 = LIGHT
 			textlabel.TextScaled = true
+
 			do
 				do
 					local _22 = Instance.new("UICorner")
@@ -883,22 +1119,29 @@ do
 					_22.Parent = textlabel
 				end
 			end
+
 			textlabel.Parent = screengui
 		end
+
 		screengui.Parent = gui
 		local mouse = player:GetMouse()
+
 		if mouse == nil then
 			return
 		end
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:135", function(input, typing: boolean)
+
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:161", function(input, typing: boolean)
 			if typing then
 				return
 			end
+
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.E then
 				remote_cast:FireServer(mouse.Hit.Position)
 			end
 		end, true))
 	end
+
 	_5()
 end
+
 return nil

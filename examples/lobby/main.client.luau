@@ -4,71 +4,94 @@
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread
+
 do
-	local map, files, shift = "1 0 204 229 205 230 206 231 207 232 208 233 209 234 210 236 211 237 212 238 213 239 214 240 215 241 216 242 217 243 218 246 219 247 221 246 222 250 223 251 224 252 225 253 226 254 230 250 231 261 232 262 236 263 240 264 244 265 246 261 247 268 249 269 253 270 257 271 261 272 262 273 266 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 264 256 265 257 266 258 267 259 268 260 269 261 270 264 271 265 272 266 273 267 274 268 275 269 276 270 277 271 279 274 280 275 283 274 285 278 286 279 288 281 289 282 290 283 295 278 297 290 298 291 304 292 310 293 316 294 319 290 321 297 323 298 329 299 335 300 339 301 340 302 346 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
+
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
+
 			for at, line in string.gmatch(map, "(%d+) (%d+)") do
 				table.insert(starts, tonumber(at))
 				table.insert(lines, tonumber(line))
 			end
 		end
+
 		local low, high, found = 1, #starts, 0
+
 		while low <= high do
 			local mid = (low + high) // 2
+
 			if starts[mid] <= luau - shift then
 				found, low = mid, mid + 1
 			else
 				high = mid - 1
 			end
 		end
+
 		local line = lines[found]
+
 		if line == nil or line == 0 then
 			return nil
 		end
+
 		for i = #files - 1, 1, -2 do
 			if files[i + 1] < line then
 				return `{files[i]}:{line - files[i + 1]}`
 			end
 		end
+
 		return nil
 	end
+
 	local function trace(message: any): string
 		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
 			local at = chunk == source and place(tonumber(luau) :: number)
 			return if at then `{at}: ` else nil
 		end)
+
 		local out = { text }
 		local level = 2
+
 		while true do
 			local s, l, name = debug.info(level, "sln")
+
 			if s == nil then
 				break
 			end
+
 			local at = s == source and place(l)
+
 			if at then
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
+
 			level += 1
 		end
+
 		return table.concat(out, "\n")
 	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
 	local logs = nil
+
 	pcall(function()
 		local service = game:GetService("LogService")
+
 		if service.Warn ~= nil then
 			logs = service
 		end
 	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -78,48 +101,62 @@ do
 	): (...any) -> ()
 		return function(...)
 			local t = 0
+
 			if timed then
 				if begin then
 					begin(started)
 				end
+
 				t = os.clock()
 			end
+
 			local ok, message = xpcall(f, trace, ...)
+
 			if timed then
 				local took = os.clock() - t
+
 				if finish then
 					finish()
 				end
+
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
 					local ms = string.format("%.1f", took * 1000)
+
 					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
 						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
 					end
 				end
 			end
+
 			if not ok then
 				if stopped then
 					-- A remote's client hears that it will get no value.
 					pcall(stopped, ...)
 				end
+
 				local text = `{message}\n  in the {started}`
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
 					error(first, 0)
 				end
+
 				error(text, 0)
 			end
 		end
 	end
 end
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
+
 	for i = 2, #kids, 2 do
 		local c = x:FindFirstChild(kids[i])
 		local kind = kids[i + 1]
+
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
 				return nil
@@ -128,62 +165,83 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			return nil
 		end
 	end
+
 	return x
 end
+
 local function rivet_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
+
 	if not x:IsA(kind[1]) then
 		return `{x:GetFullName()} is not a {kind[1]}`
 	end
+
 	for i = 2, #kind, 2 do
 		local c = x:FindFirstChild(kind[i])
+
 		if c == nil then
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
+
 		local m = rivet_lacks(c, kind[i + 1])
+
 		if m ~= nil then
 			return m
 		end
 	end
+
 	return nil
 end
+
 local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
+
 	local function look(): Instance?
 		local c = if name == nil then x else x:FindFirstChild(name)
+
 		if c == nil then
 			return nil
 		elseif type(kind) == "string" then
 			return if c:IsA(kind) then c else nil
 		end
+
 		return rivet_as_kids(c, kind)
 	end
+
 	local found = look()
+
 	if found ~= nil then
 		return found
 	end
+
 	local me, done = coroutine.running(), false
+
 	local function finish(v: Instance?)
 		if not done then
 			done = true
+
 			if coroutine.status(me) == "suspended" then
 				task.spawn(me, v)
 			end
 		end
 	end
+
 	local added = x.DescendantAdded:Connect(function()
 		local c = look()
+
 		if c ~= nil then
 			finish(c)
 		end
 	end)
+
 	local gone = x.Destroying:Connect(function()
 		finish(nil)
 	end)
+
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
@@ -191,11 +249,13 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
+
 	local v = coroutine.yield()
 	added:Disconnect()
 	gone:Disconnect()
 	return v
 end
+
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_status = rivet_remotes:WaitForChild("status")
@@ -215,45 +275,63 @@ shout_label.TextScaled = true
 shout_label.TextColor3 = Color3.fromRGB(255, 255, 255)
 shout_label.TextStrokeTransparency = 0
 shout_label.Text = ""
+
 local function status(text: string)
 	status_label.Text = text
 end
+
 remote_status.OnClientEvent:Connect(rivet_thread("remote `status`", status, true))
+
 local function shout(text: string)
 	shout_label.Text = text
-	task.delay(3, rivet_thread("`after` at main.rivet:252", function()
+
+	task.delay(3, rivet_thread("`after` at main.rivet:281", function()
 		if shout_label.Text == text then
 			shout_label.Text = ""
 		end
 	end, true))
 end
+
 remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
+
 @native local function knocked(push: vector)
 	local player = Players.LocalPlayer
+
 	if player == nil then
 		return
 	end
+
 	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
 	if character == nil then
 		return
 	end
+
 	local root = character.PrimaryPart
+
 	if root == nil then
 		return
 	end
+
 	root.AssemblyLinearVelocity = push
 end
+
 remote_knocked.OnClientEvent:Connect(rivet_thread("remote `knocked`", knocked, true))
+
 do
 	local function _1()
 		local player = Players.LocalPlayer
+
 		if player == nil then
 			return
 		end
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:270")
+
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:299")
+
 		if gui == nil then
 			return
 		end
+
 		local screen = Instance.new("ScreenGui")
 		screen.Name = "Lobby"
 		screen.ResetOnSpawn = false
@@ -261,6 +339,8 @@ do
 		status_label.Parent = screen
 		shout_label.Parent = screen
 	end
+
 	_1()
 end
+
 return nil

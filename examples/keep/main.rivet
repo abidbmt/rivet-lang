@@ -16,6 +16,7 @@ Part(
     Anchored: true,
     Parent: workspace,
 )
+
 Part(
     Name: "Heart",
     Shape: .Ball,
@@ -28,6 +29,7 @@ Part(
     Parent: workspace,
 ) {
     PointLight(Color: heart_color(heart), Range: 30, Brightness: 2)
+
     BillboardGui(Size: UDim2(0, 220, 0, 50), StudsOffset: Vector3(0, 7, 0), AlwaysOnTop: true) {
         TextLabel(
             Text: "{short(heart)} / {HEART_MAX}",
@@ -40,6 +42,7 @@ Part(
         )
     }
 }
+
 Part(
     Name: "Plinth",
     Size: Vector3(12, 2, 12),
@@ -49,14 +52,17 @@ Part(
     Anchored: true,
     Parent: workspace,
 )
+
 SpawnLocation(
     Size: Vector3(8, 1, 8),
     CFrame: CFrame(Vector3(0, 0.5, 24)),
     Anchored: true,
     Parent: workspace,
 )
+
 for gate in GATES {
     let side = if gate.X == 0 { Vector3(1, 0, 0) } else { Vector3(0, 0, 1) }
+
     for pillar in [gate + side * 12, gate - side * 12] {
         Part(
             Name: "Gate",

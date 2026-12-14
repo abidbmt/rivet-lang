@@ -40,7 +40,7 @@ The pains it removes (plan.md):
 pub fn worth(c: Catch, want: int) -> int {
     math.max(1, math.round(c.weight * per_kg(c.fish) * want / 100))
 }
-Share(each: chest // people, left: chest % people)   -- people 0: "rules.rivet:129: an int // by 0"
+Share(each: chest // people, left: chest % people)   -- people 0: "rules.rivet:131: an int // by 0"
 ```
 
 10. **Generic code is awkward.** One `best` for any list, its types learned at each call, so
@@ -56,10 +56,10 @@ let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
     its Rivet lines and where the thread started, in Studio's output and the game's error report:
 
 ```
-rules.rivet:129: an int // by 0
-  at rules.rivet:129, in share
-  at market.rivet:27, in share_chest
-  in the `spawn` at market.rivet:73
+rules.rivet:131: an int // by 0
+  at rules.rivet:131, in share
+  at market.rivet:28, in share_chest
+  in the `spawn` at market.rivet:81
 ```
 
 It also uses: 21 (the angler is saved), 40 (the screen and the stall's board follow), 11 and 16

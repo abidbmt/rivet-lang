@@ -581,12 +581,13 @@ fn write_with(
     }
     // Every thread this side starts reports a stop with its Rivet lines.
     let threads = !testing && uses_threads(program, &body, side);
+    // The line that reads its own number; `RIVET_LINE` becomes it once the
+    // parts are spaced apart.
+    let mut own_line = None;
     if threads {
-        let line = w.text.lines().count() + 3;
+        own_line = Some(w.text.lines().count() + 3);
         w.heard_row = w.heard_row();
-        w.lines(
-            &crate::runtime::threads(defer, w.heard_row).replace("RIVET_LINE", &line.to_string()),
-        );
+        w.lines(&crate::runtime::threads(defer, w.heard_row));
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
@@ -1035,6 +1036,7 @@ fn write_with(
             .filter(|f| f.test.is_some())
             .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
             .collect();
+        w.space_apart();
         return Luau {
             text: w.text,
             map: w.map,
@@ -1116,7 +1118,11 @@ fn write_with(
         // A ModuleScript must give exactly one value.
         w.line("return nil");
     }
+    let moved = w.space_apart();
     let mut text = w.text;
+    if let Some(line) = own_line {
+        text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
+    }
     if threads {
         text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
         text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
@@ -1129,6 +1135,111 @@ fn write_with(
         functions: w.functions,
         beside: Vec::new(),
     }
+}
+
+/// Where each line of Luau starts a part: the indent of each line that
+/// starts a statement, among the statements of a block, and `None` for the
+/// lines that carry one on (deeper lines, `end`, `else`, `}`).
+fn luau_parts(lines: &[&str]) -> Vec<Option<usize>> {
+    let mut out = vec![None; lines.len()];
+    // Whether the last line at each indent opens a block: not a table, nor
+    // a call's values.
+    let mut opens: Vec<bool> = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let d = luau_tabs(l);
+        let inside_block = d == 0 || opens.get(d - 1).copied().unwrap_or(false);
+        if inside_block && !luau_closes(l) {
+            out[i] = Some(d);
+        }
+        opens.resize(d, false);
+        opens.push(!l.trim_end().ends_with(['{', '(', '[', ',']));
+    }
+    out
+}
+
+fn luau_tabs(l: &str) -> usize {
+    l.len() - l.trim_start_matches('\t').len()
+}
+
+/// Whether a line of Luau carries on a statement: `end`, `else`, `}`.
+fn luau_closes(l: &str) -> bool {
+    let t = l.trim_start();
+    let word = |w: &str| {
+        t.strip_prefix(w)
+            .is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+    };
+    word("end") || word("else") || word("elseif") || word("until") || t.starts_with(['}', ')', ']'])
+}
+
+/// Luau laid out as `rivet fmt` lays out Rivet (decisions.md, "Parts stand
+/// apart"): a blank line before and after each statement that takes more
+/// than one line, and before a comment that follows code. Gives the new
+/// 1-based number of each old line.
+fn space_luau(text: &str) -> (String, Vec<usize>) {
+    let lines: Vec<&str> = text.lines().collect();
+    let parts = luau_parts(&lines);
+    let comment = |l: &str| l.trim_start().starts_with("--");
+    let mut blank_before = vec![false; lines.len()];
+    // Whether the last part at each indent, in the block being read, took
+    // more than one line.
+    let mut last: Vec<Option<bool>> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if lines[i].trim().is_empty() {
+            i += 1;
+            continue;
+        }
+        let Some(d) = parts[i] else {
+            // A line that closes a block ends what was read inside it.
+            last.truncate(luau_tabs(lines[i]) + 1);
+            i += 1;
+            continue;
+        };
+        last.truncate(d + 1);
+        last.resize(d + 1, None);
+        // Comments above a statement go with it.
+        let mut code = i;
+        while code + 1 < lines.len() && comment(lines[code]) && parts[code + 1] == Some(d) {
+            code += 1;
+        }
+        let commented = code > i;
+        // Its lines: up to the next line as far out that starts a part.
+        let mut end = code + 1;
+        while end < lines.len()
+            && (lines[end].trim().is_empty()
+                || luau_tabs(lines[end]) > d
+                || (luau_tabs(lines[end]) == d && parts[end].is_none()))
+        {
+            end += 1;
+        }
+        let multi = end - code > 1;
+        if let Some(was_multi) = last[d]
+            && (was_multi || multi || commented)
+            && !lines[i - 1].trim().is_empty()
+        {
+            blank_before[i] = true;
+        }
+        last[d] = Some(multi);
+        // Lines deeper than it are read for parts of their own.
+        i = code + 1;
+    }
+    let mut out = String::with_capacity(text.len() + text.len() / 16);
+    let mut moved = Vec::with_capacity(lines.len());
+    let mut n = 0;
+    for (l, &blank) in lines.iter().zip(&blank_before) {
+        if blank {
+            out.push('\n');
+            n += 1;
+        }
+        out.push_str(l);
+        out.push('\n');
+        n += 1;
+        moved.push(n);
+    }
+    (out, moved)
 }
 
 /// The line map as `rivet_thread` reads it: a Luau line, then the Rivet line
@@ -2936,6 +3047,29 @@ impl Writer<'_> {
         self.text.push_str(text);
         self.text.push('\n');
         self.map.push(self.at);
+    }
+
+    /// Spaces the parts of the Luau written apart (`space_luau`), and moves
+    /// the line map and the functions' lines with them. Gives the new 1-based
+    /// number of each old line.
+    fn space_apart(&mut self) -> Vec<usize> {
+        let (text, moved) = space_luau(&self.text);
+        let mut lines = Vec::with_capacity(self.map.lines.len());
+        for (i, &l) in self.map.lines.iter().enumerate() {
+            // A blank line counts as the line above it.
+            while moved.get(i).is_some_and(|&to| lines.len() + 1 < to) {
+                lines.push(lines.last().copied().unwrap_or(0));
+            }
+            lines.push(l);
+        }
+        self.map.lines = lines;
+        for (line, _) in &mut self.functions {
+            if let Some(&to) = moved.get(*line as usize - 1) {
+                *line = to as u32;
+            }
+        }
+        self.text = text;
+        moved
     }
 
     /// Whether the last line of code, skipping comments, is at this line's
@@ -7625,8 +7759,19 @@ impl Writer<'_> {
 }
 
 /// The test `as?` makes of `v`: a Roblox class, or with `type:`, what Luau
-/// value an `any` holds. The second value says it is more than one term.
+/// value an `any` holds, with `any:` an Instance of a class, and with
+/// `data:` a Roblox data type. The second value says it is more than one
+/// term.
 fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
+    if let Some(c) = class.strip_prefix("any:") {
+        return (
+            format!("typeof({v}) == \"Instance\" and {v}:IsA(\"{c}\")"),
+            true,
+        );
+    }
+    if let Some(d) = class.strip_prefix("data:") {
+        return (format!("typeof({v}) == \"{d}\""), true);
+    }
     match class.strip_prefix("type:") {
         Some("int") => (format!("type({v}) == \"number\" and {v} % 1 == 0"), true),
         Some(luau) => match luau.strip_prefix("enum:") {
@@ -7644,6 +7789,12 @@ fn class_test(v: &str, class: &str, optional: bool) -> (String, bool) {
 /// The test that `v` is not what `as?` asks for, with the `nil` it leaves
 /// alone: `class_test`'s other side.
 fn class_test_fails(v: &str, class: &str, optional: bool) -> String {
+    if let Some(c) = class.strip_prefix("any:") {
+        return format!("not (typeof({v}) == \"Instance\" and {v}:IsA(\"{c}\"))");
+    }
+    if let Some(d) = class.strip_prefix("data:") {
+        return format!("typeof({v}) ~= \"{d}\"");
+    }
     match class.strip_prefix("type:") {
         Some("int") => format!("not (type({v}) == \"number\" and {v} % 1 == 0)"),
         Some(luau) => match luau.strip_prefix("enum:") {

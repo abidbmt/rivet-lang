@@ -14,25 +14,32 @@ var lines: [Player: Line] = [:]
 @limit(per_second: 4)
 pub server remote fn cast(player: Player, at: Vector3) {
     let angler = Angler.of(player) ?? return
+
     if let line = lines[player] {
         reel(player, angler, line)
         return
     }
+
     let root = player.Character?.HumanoidRootPart ?? return
+
     if not in_water(at) {
         tell(player, "Click the sea to cast")
         return
     }
+
     if (at - root.Position).Magnitude > CAST_REACH {
         tell(player, "That is too far to cast: walk out along the pier")
         return
     }
+
     if angler.bucket.len() >= bucket_size(angler.rod) {
         tell(player, "Your bucket is full: sell at the market stall")
         return
     }
+
     last_cast[player] = os.clock()
     let spot = Vector3(at.X, 0.7, at.Z)
+
     let float = Part(
         Name: "Float",
         Shape: .Ball,
@@ -45,9 +52,11 @@ pub server remote fn cast(player: Player, at: Vector3) {
         CanQuery: false,
         Parent: workspace,
     )
+
     let line = Line(float: float, biting: false)
     lines[player] = line
     let rod = angler.rod
+
     spawn until float {
         await task.wait(bite_wait(rod, math.random()))
         line.biting = true
@@ -67,19 +76,23 @@ fn end_line(player: Player) {
 
 fn reel(player: Player, angler: Angler, line: Line) {
     end_line(player)
+
     if not line.biting {
         tell(player, "Too soon: wait for the float to dip")
         return
     }
+
     let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
     let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
     angler.bucket.push(caught)
     angler.caught[fish] = (angler.caught[fish] ?? 0) + 1
     angler.landed += 1
     let record = angler.record
+
     if record == nil or worth(caught, 100) > worth(record ?? caught, 100) {
         angler.record = caught
     }
+
     tell(player, "A {caught.weight} kg {fish_name(fish)}!")
     splash(line.float.Position, fish)
 }
@@ -98,6 +111,7 @@ fn splash(at: Vector3, fish: Fish) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.6) {
         drop.Destroy()
     }

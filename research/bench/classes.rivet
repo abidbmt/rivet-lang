@@ -13,6 +13,7 @@ struct Gun {
 
 fn job(n: int) -> int {
     var total = 0
+
     for i in 1..n {
         let g = Gun(ammo: 10)
         g.fire()
@@ -21,6 +22,7 @@ fn job(n: int) -> int {
         g.reload(3)
         total += g.ammo
     }
+
     total
 }
 

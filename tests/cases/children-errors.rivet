@@ -4,13 +4,16 @@ type Chest = Model {
     Open: Animation
     Open: Sound
     Count: int
+
     Lid: Vector3 {
         Hinge: Part
     }
 }
+
 type Flat = Vector3 {
     X: Part
 }
+
 type Alias = int
 
 fn open(found: Instance) {
@@ -22,6 +25,7 @@ fn open(found: Instance) {
     let sound = found as? Chest ?? return
     print(chest.Nme)
 }
+
 fn inner() {
     type Box = Model {
         Lid: Part

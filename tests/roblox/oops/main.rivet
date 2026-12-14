@@ -9,6 +9,7 @@ SpawnLocation(
 
 client {
     let me = Players.LocalPlayer ?? return
+
     after(5) {
         error("{me.Name}'s client stops on purpose")
     }

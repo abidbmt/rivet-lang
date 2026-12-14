@@ -22,6 +22,7 @@ fn ready_of(player: Player) -> Ready {
     if let r = ready[player] {
         return r
     }
+
     let r = Ready()
     ready[player] = r
     r
@@ -36,6 +37,7 @@ fn root_of(player: Player) -> BasePart? {
 -- A thin bright line from the caster's hand to what they hit.
 fn beam(from: Vector3, to: Vector3) {
     let middle = (from + to) / 2
+
     let part = Part(
         Size: Vector3(0.3, 0.3, (to - from).Magnitude),
         CFrame: CFrame.lookAt(middle, to),
@@ -46,6 +48,7 @@ fn beam(from: Vector3, to: Vector3) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.12) {
         part.Destroy()
     }
@@ -55,6 +58,7 @@ pub client var nova_ready = true
 
 client remote fn nova_cooled(seconds: number) {
     nova_ready = false
+
     after(seconds) {
         nova_ready = true
     }
@@ -67,23 +71,30 @@ pub server remote fn bolt(player: Player, at: Vector3) {
     let root = root_of(player) ?? return
     let r = ready_of(player)
     let now = os.clock()
+
     if now < r.bolt {
         return
     }
+
     var target: Monster? = nil
     var nearest: number = AIM
+
     for monster in monsters {
         let d = (monster.position - at).Magnitude
+
         if monster.health > 0 and d < nearest {
             target = monster
             nearest = d
         }
     }
+
     let monster = target ?? return
     let hand = root.Position + Vector3(0, 1.5, 0)
+
     if (monster.position - hand).Magnitude > BOLT_RANGE {
         return
     }
+
     r.bolt = now + bolt_wait(level(hero, .Haste))
     beam(hand, monster.position)
     hurt(monster, bolt_damage(level(hero, .Bolt)), player)
@@ -96,13 +107,16 @@ pub server remote fn nova(player: Player) {
     let root = root_of(player) ?? return
     let r = ready_of(player)
     let now = os.clock()
+
     if now < r.nova {
         return
     }
+
     r.nova = now + NOVA_WAIT
     nova_cooled(player, NOVA_WAIT)
     let radius = nova_radius(level(hero, .Nova))
     flash(root.Position, EMBER, radius * 2)
+
     for monster in monsters {
         if (monster.position - root.Position).Magnitude <= radius {
             hurt(monster, nova_damage(level(hero, .Nova)), player)

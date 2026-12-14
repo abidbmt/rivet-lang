@@ -5,6 +5,7 @@ fn cell(x: number) -> int {
 let row = [10, 20, 30]
 print(row[cell(15)])
 print(row[cell(5) + cell(15)])
+
 -- NaN as an index is no place in the list: the index test stops on it.
 let none = 0 / 0
 print(row[cell(none) + 1])

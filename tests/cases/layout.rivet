@@ -45,9 +45,11 @@ let goals = [grub.goal, slug.goal]
 goals.push(mite.goal)
 let named: [string: Goal] = ["slug": slug.goal]
 mite.goal = .Waiting
+
 for g in goals {
     print(describe(g))
 }
+
 print(describe(named["slug"] ?? .Waiting))
 print(goals[2] == .Walking)
 
@@ -56,43 +58,54 @@ fn calm(e: Enemy) -> bool {
     e.goal = .Waiting
     false
 }
+
 grub.goal = .Hitting("the moat", next_swing: 2)
+
 let said = match grub.goal {
     Hitting(target, at) if at > 5 => "late at {target}"
     Hitting(_, _) if calm(grub) => "never"
     Hitting(target, _) => "hitting {target}, now {describe(grub.goal)}"
     _ => "other"
 }
+
 print(said)
 
 -- A list kept by field.
 let enemies: [Enemy] = []
 var made = 0
+
 fn next_name() -> string {
     made += 1
     print("naming {made}")
     "e{made}"
 }
+
 for i in 1..6 {
     enemies.push(Enemy(name: next_name(), health: enemies.len() + i * 3))
 }
+
 let boss = Enemy(name: "Boss", health: 50)
 boss.goal = .Hitting("the base", next_swing: 0)
 enemies.push(boss)
 print(enemies.len())
+
 for e in enemies {
     if e.health % 2 == 0 { continue }
     e.health += 1
     e.goal = pick(e.health % 4)
 }
+
 var pairs = 0
+
 for a in enemies {
     for b in enemies {
         if b.health > a.health { pairs += 1 }
         if pairs > 12 { break }
     }
 }
+
 print(pairs)
+
 for e in enemies {
     match e.goal {
         Walking => e.name += "!"
@@ -102,11 +115,14 @@ for e in enemies {
         Stunned(ends) => if ends > 1 { e.health -= 2 }
     }
 }
+
 enemies.retain(|e| e.health > 8)
 var line = ""
+
 for e in enemies {
     line += "{e.name}:{e.health}:{describe(e.goal)} "
 }
+
 print(line)
 enemies.clear()
 print(enemies.len())
@@ -114,18 +130,23 @@ print(enemies.len())
 -- A list whose items go elsewhere is kept as it was.
 let crowd: [Enemy] = []
 let kept: [Enemy] = []
+
 fn add(e: Enemy) {
     crowd.push(e)
 }
+
 add(Enemy(name: "Ant"))
 add(Enemy(name: "Bee", health: 3))
+
 for e in crowd {
     if e.health < 10 { kept.push(e) }
 }
+
 for e in crowd {
     if e.health > 10 { add(Enemy(name: "Cub")) }
     if crowd.len() > 4 { break }
 }
+
 kept[1].health = 99
 print("{crowd.len()} {crowd[2].health} {kept.len()}")
 
@@ -134,31 +155,42 @@ struct Box {
     size: number
     count: int = 0
 }
+
 let box = Box(size: 2)
+
 fn grow(b: Box) {
     b.size *= 2
 }
+
 print(box.size * box.size)
 box.size += 1
 print(box.size * box.size)
 grow(box)
 print(box.size + box.size)
 let sizes = [1, 2, 3]
+
 fn total(b: Box) -> number {
     var t: number = 0
+
     for s in sizes {
         t += s * b.size + sizes.len()
         b.count += 1
     }
+
     t
 }
+
 print(total(box))
+
 fn shrink_all(b: Box) -> number {
     var t: number = 0
+
     for s in sizes {
         t += b.size
         grow(b)
     }
+
     t
 }
+
 print(shrink_all(box))

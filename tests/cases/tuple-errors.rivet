@@ -1,26 +1,35 @@
 let (a, b) = 5
 let (c, d) = (1, 2, 3)
 print((1, 2) == (1, 2))
+
 fn same[T](x: T) -> T {
     x
 }
+
 let e = same((1, 2))
 let f = (1, nil)
 let g: (int, ()) = (1, ())
+
 fn parse(s: string) -> Result[(string, int), string] {
     Ok((s, 1))
 }
+
 match parse("x") {
     Ok((text, n)) if n > 1 => print(text)
     _ => print("other")
 }
+
 saved struct Bag {
     pair: (int, int) = (0, 0)
 }
+
 server remote fn send(player: Player, pair: (int, string)) {
 }
+
 let h: [(int, int)] = [(1, 2)]
+
 for (i, j, k) in h {
     print(i)
 }
+
 print("{h[1]}")

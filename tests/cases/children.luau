@@ -4,71 +4,94 @@
 -- Written by Rivet from children.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local rivet_thread
+
 do
-	local map, files, shift = "1 0 151 17 152 18 156 19 157 20 158 21 160 22 162 24 172 25 174 28 175 29 179 30 180 29 181 33 182 34 183 35 184 36 185 37 189 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 196 20 197 21 203 22 204 23 205 25 208 26 211 29 224 30 227 33 228 34 234 35 235 34 237 38 238 39 240 41 241 42 242 43 247 0", {"children.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
+
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
+
 			for at, line in string.gmatch(map, "(%d+) (%d+)") do
 				table.insert(starts, tonumber(at))
 				table.insert(lines, tonumber(line))
 			end
 		end
+
 		local low, high, found = 1, #starts, 0
+
 		while low <= high do
 			local mid = (low + high) // 2
+
 			if starts[mid] <= luau - shift then
 				found, low = mid, mid + 1
 			else
 				high = mid - 1
 			end
 		end
+
 		local line = lines[found]
+
 		if line == nil or line == 0 then
 			return nil
 		end
+
 		for i = #files - 1, 1, -2 do
 			if files[i + 1] < line then
 				return `{files[i]}:{line - files[i + 1]}`
 			end
 		end
+
 		return nil
 	end
+
 	local function trace(message: any): string
 		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
 			local at = chunk == source and place(tonumber(luau) :: number)
 			return if at then `{at}: ` else nil
 		end)
+
 		local out = { text }
 		local level = 2
+
 		while true do
 			local s, l, name = debug.info(level, "sln")
+
 			if s == nil then
 				break
 			end
+
 			local at = s == source and place(l)
+
 			if at then
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
+
 			level += 1
 		end
+
 		return table.concat(out, "\n")
 	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
 	local logs = nil
+
 	pcall(function()
 		local service = game:GetService("LogService")
+
 		if service.Warn ~= nil then
 			logs = service
 		end
 	end)
+
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -78,48 +101,62 @@ do
 	): (...any) -> ()
 		return function(...)
 			local t = 0
+
 			if timed then
 				if begin then
 					begin(started)
 				end
+
 				t = os.clock()
 			end
+
 			local ok, message = xpcall(f, trace, ...)
+
 			if timed then
 				local took = os.clock() - t
+
 				if finish then
 					finish()
 				end
+
 				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
 					slow[started] = t
 					local ms = string.format("%.1f", took * 1000)
+
 					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
 						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
 					end
 				end
 			end
+
 			if not ok then
 				if stopped then
 					-- A remote's client hears that it will get no value.
 					pcall(stopped, ...)
 				end
+
 				local text = `{message}\n  in the {started}`
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
 					error(first, 0)
 				end
+
 				error(text, 0)
 			end
 		end
 	end
 end
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
+
 	for i = 2, #kids, 2 do
 		local c = x:FindFirstChild(kids[i])
 		local kind = kids[i + 1]
+
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
 				return nil
@@ -128,62 +165,83 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			return nil
 		end
 	end
+
 	return x
 end
+
 local function rivet_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
+
 	if c ~= nil and c:IsA(class) then
 		return c
 	end
+
 	return nil
 end
+
 local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
+
 	if c == nil then
 		error(`{x:GetFullName()} has no {name}`, 2)
 	end
+
 	return c
 end
+
 local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
 local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
 local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+
 local function open(found)
 	local chest = rivet_as_kids(found, rivet_kids_Chest)
+
 	if chest == nil then
 		return
 	end
+
 	local track = rivet_child_sure(rivet_child_sure(chest, "Controller"), "Animator"):LoadAnimation(rivet_child_sure(chest, "Open"))
 	track:Play()
 	local glow = rivet_child(chest, "Glow", "BasePart")
+
 	if glow ~= nil then
 		glow.Transparency = 1
 	end
+
 	local it_
 	local it = rivet_child(chest, "Lock", "BasePart")
+
 	if it ~= nil then
 		it_ = rivet_child(it, "Sparks", "ParticleEmitter")
 	else
 		it_ = nil
 	end
+
 	if it_ ~= nil then
 		it_:Emit(10)
 	end
+
 	print(chest.Name)
 end
+
 local function near(player, at: vector)
-	local body = rivet_as_kids(rivet_as_kids(player.Character, rivet_kids_Character, false), rivet_kids_Body, false)
+	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
+
 	if body == nil then
 		return false
 	end
+
 	return rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) < 10
 end
-workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:33", @native function(child)
+
+workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:38", @native function(child)
 	open(child)
+
 	for _, player in Players:GetPlayers() do
 		if near(player, Vector3.new(0, 0, 0)) then
 			print(player.Name)
 		end
 	end
 end, true))
+
 return nil

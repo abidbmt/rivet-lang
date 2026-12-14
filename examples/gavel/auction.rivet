@@ -47,6 +47,7 @@ var marrow_limit = 0           -- the most Old Marrow will pay for this lot, nev
 fn place(name: string, price: int) {
     lot.bid = price
     lot.leader = name
+
     if lot.seconds < LAST_CALL {
         lot.seconds = LAST_CALL
     }
@@ -57,13 +58,17 @@ pub fn take_bid(name: string, coins: int, raise: int) -> Result[int, string] {
     if lot.stage != .Open {
         return Err("Wait for the next lot")
     }
+
     if lot.leader == name {
         return Err("You lead already, at {lot.bid}")
     }
+
     let price = next_bid(lot.bid, lot.curio, raise)
+
     if price > coins {
         return Err("That bid is {price}, and you have {coins} coins")
     }
+
     place(name, price)
     Ok(price)
 }
@@ -73,7 +78,9 @@ pub server remote fn bid(player: Player, raise: int) {
     if raise != 10 and raise != 50 and raise != 100 {
         return
     }
+
     let collector = Collector.of(player) ?? return
+
     match take_bid(player.DisplayName, collector.coins, raise) {
         Ok(_) => leading = player
         Err(why) => tell(player, why)
@@ -85,10 +92,12 @@ fn tick() {
     if lot.stage != .Open {
         return
     }
+
     if marrow_bids(lot.bid, lot.leader == MARROW, marrow_limit, lot.curio, lot.seconds, math.random(1, 100)) {
         place(MARROW, next_bid(lot.bid, lot.curio, 10))
         leading = nil
     }
+
     lot.seconds -= 1
 }
 
@@ -96,6 +105,7 @@ fn tick() {
 pub fn ranked(rows: [Row]) -> [Row] {
     for i in 2..rows.len() {
         var j = i
+
         while j > 1 and rows[j - 1].worth < rows[j].worth {
             let held = rows[j]
             rows[j] = rows[j - 1]
@@ -103,22 +113,32 @@ pub fn ranked(rows: [Row]) -> [Row] {
             j -= 1
         }
     }
+
     rows
 }
 
 fn refresh_board(gone: Player?) {
     let rows: [Row] = []
+
     for player in Players.GetPlayers() {
         if player == gone {
             continue
         }
+
         let collector = Collector.of(player) ?? continue
         var count = 0
+
         for (_, n) in collector.owned {
             count += n
         }
-        rows.push(Row(name: player.DisplayName, worth: collection_worth(collector.owned), count: count))
+
+        rows.push(Row(
+            name: player.DisplayName,
+            worth: collection_worth(collector.owned),
+            count: count,
+        ))
     }
+
     board = ranked(rows)
 }
 
@@ -135,7 +155,9 @@ pub fn hammer() {
     if lot.stage != .Open {
         return
     }
+
     var to: string? = nil
+
     if lot.leader == MARROW {
         to = MARROW
     } else if let who = leading {
@@ -143,15 +165,19 @@ pub fn hammer() {
             to = who.DisplayName
         }
     }
+
     if let name = to {
         lot.stage = .Sold(to: name, price: lot.bid)
     } else {
         lot.stage = .Unsold
     }
+
     sales.push(Sale(number: lot.number, curio: lot.curio, to: to, price: lot.bid))
+
     if sales.len() > 6 {
         sales.remove(1)
     }
+
     refresh_board(nil)
 }
 
@@ -168,6 +194,7 @@ fn show_curio(curio: Curio, hall: Folder) -> Part {
     shown.Anchored = true
     shown.CanCollide = false
     shown.CFrame = CFrame(PLINTH + Vector3(0, shown.Size.Y / 2, 0))
+
     BillboardGui(Size: UDim2(0, 240, 0, 40), StudsOffset: Vector3(0, 3, 0), Parent: shown) {
         TextLabel(
             Text: curio_name(curio),
@@ -179,21 +206,26 @@ fn show_curio(curio: Curio, hall: Folder) -> Part {
             Font: .Fantasy,
         )
     }
+
     shown.Parent = hall
+
     on RunService.Heartbeat until shown |dt| {
         shown.CFrame *= CFrame.Angles(0, dt * 0.8, 0)
     }
+
     shown
 }
 
 -- The gavel comes down on the block and goes back up.
 fn strike(gavel: Part) {
     let up = gavel.CFrame
+
     spawn {
         for step in 1..4 {
             gavel.CFrame = up * CFrame.Angles(0, 0, math.rad(-step * 12))
             await task.wait(0.03)
         }
+
         await task.wait(0.15)
         gavel.CFrame = up
     }
@@ -208,13 +240,16 @@ pub fn run_auction(hall: Folder, gavel: Part) {
                 await task.wait(1)
                 continue
             }
+
             let curio = pick(math.random(1, 100))
             open_lot(curio)
             let shown = show_curio(curio, hall)
+
             while lot.seconds > 0 and lot.stage == .Open {
                 await task.wait(1)
                 tick()
             }
+
             hammer()
             strike(gavel)
             await task.wait(SOLD_SECONDS)
@@ -246,12 +281,15 @@ test("Old Marrow bids against a collector until the lot passes his limit") {
     lot = Lot(number: 3, curio: .Globe, stage: .Open, seconds: 15)
     marrow_limit = 120
     let _ = take_bid("Ana", 500, 10)
+
     for _ in 1..14 {
         tick()
+
         if lot.leader == MARROW {
             let _ = take_bid("Ana", 500, 10)
         }
     }
+
     expect(lot.leader == "Ana")
     expect(lot.bid <= 130)
     expect(lot.seconds >= 1)
@@ -276,10 +314,12 @@ test("two collectors bid, and the higher pays once and takes the curio") {
     let before = Collector.of(bo)!.coins
     let ana_before = Collector.of(ana)!.coins
     hammer()
+
     match lot.stage {
         Sold(to, price) => expect(to == "Bo" and price == 110)
         _ => expect(false)
     }
+
     expect(Collector.of(bo)!.coins == before - 110)
     expect(Collector.of(bo)!.owned[.Globe] == 1)
     expect(Collector.of(ana)!.coins == ana_before)

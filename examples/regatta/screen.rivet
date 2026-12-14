@@ -25,12 +25,15 @@ client fn stage_text() -> string {
 
 client fn design_text() -> string {
     var parts = ""
+
     for fitting in fittings {
         parts = if parts == "" { fitting_name(fitting) } else { "{parts}, {fitting_name(fitting)}" }
     }
+
     if parts == "" {
         parts = "bare"
     }
+
     "{hull_name(hull)}: {parts}"
 }
 
@@ -45,6 +48,7 @@ client fn add(fitting: Fitting) {
         note = "A {hull_name(hull)} holds {slots(hull)} fittings"
         return
     }
+
     fittings.push(fitting)
 }
 
@@ -64,20 +68,25 @@ client fn chip(text: string, column: int, row: int, color: Color3) -> TextButton
 
 client fn hull_chip(kind: Hull, column: int) -> TextButton {
     let button = chip("{hull_name(kind)} {hull_cost(kind)}", column, 92, if hull == kind { PICKED } else { GREY })
+
     on button.Activated {
         hull = kind
+
         while fittings.len() > slots(kind) {
             fittings = without_last(fittings)
         }
     }
+
     button
 }
 
 client fn fitting_chip(fitting: Fitting, column: int, row: int) -> TextButton {
     let button = chip(fitting_name(fitting), column, row, GREY)
+
     on button.Activated {
         add(fitting)
     }
+
     button
 }
 
@@ -85,12 +94,14 @@ client fn named(text: string) -> string? {
     if text == "" {
         return nil
     }
+
     text
 }
 
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
+
     ScreenGui(Name: "Regatta", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
             Text: "{Captain.mine.coins} coins    {Captain.mine.wins} wins in {Captain.mine.races} races",
@@ -103,6 +114,7 @@ client {
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
         )
+
         TextLabel(
             Text: stage_text(),
             Position: UDim2(0, 16, 0, 48),
@@ -113,11 +125,46 @@ client {
             TextScaled: true,
             TextXAlignment: .Left,
         )
-        Frame(Position: UDim2(0, 16, 1, -330), Size: UDim2(0, 360, 0, 314), BackgroundColor3: PANEL, BackgroundTransparency: 0.1) {
+
+        Frame(
+            Position: UDim2(0, 16, 1, -330),
+            Size: UDim2(0, 360, 0, 314),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.1,
+        ) {
             UICorner(CornerRadius: UDim(0, 10))
-            TextLabel(Text: "Draw your boat", Position: UDim2(0, 12, 0, 8), Size: UDim2(1, -24, 0, 26), BackgroundTransparency: 1, TextColor3: GOLD, TextScaled: true, TextXAlignment: .Left, Font: .BuilderSansBold)
-            TextLabel(Text: design_text(), Position: UDim2(0, 12, 0, 38), Size: UDim2(1, -24, 0, 22), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true, TextXAlignment: .Left)
-            TextLabel(Text: sums_text(), Position: UDim2(0, 12, 0, 62), Size: UDim2(1, -24, 0, 18), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true, TextXAlignment: .Left)
+
+            TextLabel(
+                Text: "Draw your boat",
+                Position: UDim2(0, 12, 0, 8),
+                Size: UDim2(1, -24, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+                TextXAlignment: .Left,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: design_text(),
+                Position: UDim2(0, 12, 0, 38),
+                Size: UDim2(1, -24, 0, 22),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                TextXAlignment: .Left,
+            )
+
+            TextLabel(
+                Text: sums_text(),
+                Position: UDim2(0, 12, 0, 62),
+                Size: UDim2(1, -24, 0, 18),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                TextXAlignment: .Left,
+            )
+
             hull_chip(.Raft, 0)
             hull_chip(.Sloop, 1)
             hull_chip(.Clipper, 2)
@@ -129,18 +176,24 @@ client {
             fitting_chip(.Oars(pairs: 2), 1, 170)
             fitting_chip(.Oars(pairs: TALLEST), 2, 170)
             let flag = chip("Flag", 3, 170, flag_colors()[flag_at])
+
             on flag.Activated {
                 add(.Flag(color: flag_colors()[flag_at]))
                 flag_at = flag_at % flag_colors().len() + 1
             }
+
             let undo = chip("Undo", 0, 208, GREY)
+
             on undo.Activated {
                 fittings = without_last(fittings)
             }
+
             let clear = chip("Clear", 1, 208, GREY)
+
             on clear.Activated {
                 fittings = []
             }
+
             let name = TextBox(
                 PlaceholderText: "Name your boat",
                 Text: "",
@@ -153,13 +206,24 @@ client {
             ) {
                 UICorner(CornerRadius: UDim(0, 6))
             }
-            let go = TextButton(Text: "Launch", Position: UDim2(0, 12, 0, 252), Size: UDim2(1, -24, 0, 48), BackgroundColor3: GOLD, TextColor3: PANEL, TextScaled: true, Font: .BuilderSansBold) {
+
+            let go = TextButton(
+                Text: "Launch",
+                Position: UDim2(0, 12, 0, 252),
+                Size: UDim2(1, -24, 0, 48),
+                BackgroundColor3: GOLD,
+                TextColor3: PANEL,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            ) {
                 UICorner(CornerRadius: UDim(0, 8))
             }
+
             on go.Activated {
                 launch(Design(name: named(name.Text), hull: hull, fittings: fittings))
             }
         }
+
         TextLabel(
             Text: note,
             Visible: note != "",

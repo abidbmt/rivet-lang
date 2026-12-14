@@ -52,16 +52,16 @@ tag-errors.rivet:30:13: error: `cost` is read at once: only a field that holds a
 tag-errors.rivet:34:16: error: TextLabel is never Door
   34 |     let door = label as? Door
      |                ^^^^^^^^^^^^^^
-tag-errors.rivet:35:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
-  35 |     on Door.added |d| {
+tag-errors.rivet:36:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+  36 |     on Door.added |d| {
      |        ^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-tag-errors.rivet:41:5: error: Roblox copies an attribute to clients only when its name has at most 50 characters, and `the_words_written_on_this_sign_for_everyone_to_read_here` has 56
-  41 |     the_words_written_on_this_sign_for_everyone_to_read_here: string = ""
+tag-errors.rivet:42:5: error: Roblox copies an attribute to clients only when its name has at most 50 characters, and `the_words_written_on_this_sign_for_everyone_to_read_here` has 56
+  42 |     the_words_written_on_this_sign_for_everyone_to_read_here: string = ""
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:42:21: error: Roblox copies a string attribute to clients only when it has at most 50 characters, and this has 55
-  42 |     words: string = "A sign that says far too much for an attribute to carry"
+tag-errors.rivet:43:21: error: Roblox copies a string attribute to clients only when it has at most 50 characters, and this has 55
+  43 |     words: string = "A sign that says far too much for an attribute to carry"
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:110:5: error: Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field
-  110 |     f65: int = 0
+tag-errors.rivet:111:5: error: Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field
+  111 |     f65: int = 0
       |     ^^^

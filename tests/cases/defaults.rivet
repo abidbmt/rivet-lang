@@ -23,6 +23,7 @@ fn first[T](items: [T], fallback: T) -> T {
     if items.len() == 0 {
         return fallback
     }
+
     return items[1]
 }
 

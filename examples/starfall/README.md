@@ -81,7 +81,7 @@ twice, so an old one never reads a new mote. Moved after `Mote.remove(mote)`, th
 would stop with:
 
 ```text
-sky.rivet:162: this Mote was removed
+sky.rivet:183: this Mote was removed
 ```
 
 It also uses: 21 (the gatherer is saved), 40 (the screen and the leaderboard follow the dust), 28,

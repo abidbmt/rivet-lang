@@ -22,6 +22,7 @@ fn ready_of(player: Player) -> Ready {
     if let r = ready[player] {
         return r
     }
+
     let r = Ready()
     ready[player] = r
     r
@@ -37,6 +38,7 @@ pub client var ability_ready = true
 
 client remote fn fired(seconds: number) {
     fire_ready = false
+
     after(seconds) {
         fire_ready = true
     }
@@ -44,6 +46,7 @@ client remote fn fired(seconds: number) {
 
 client remote fn ability_used(seconds: number) {
     ability_ready = false
+
     after(seconds) {
         ability_ready = true
     }
@@ -63,6 +66,7 @@ client remote fn ring(at: Vector3, color: Color3, size: number) {
         CanQuery: false,
         Parent: workspace,
     )
+
     after(0.4) {
         part.Destroy()
     }
@@ -74,6 +78,7 @@ pub server remote fn fire(player: Player, at: Vector3) {
     if not fighting {
         return
     }
+
     let side = sides[player] ?? return
     let fighter = Fighter.of(player) ?? return
     let root = body_of(player)?.HumanoidRootPart ?? return
@@ -82,22 +87,36 @@ pub server remote fn fire(player: Player, at: Vector3) {
     let g = gun(weapon)
     let r = ready_of(player)
     let now = os.clock()
+
     if now < r.fire {
         return
     }
+
     let hand = root.Position + Vector3(0, 1.5, 0)
+
     if (at - hand).Magnitude < 1 {
         return
     }
+
     r.fire = now + g.wait
     fired(player, g.wait)
     let aim = (at - hand).Unit
+
     if g.drops {
         launch(weapon, side, player, level, hand + aim * 2, lob(hand, at, g.speed, g.reach), false)
         return
     }
+
     for i in 1..g.pellets {
-        launch(weapon, side, player, level, hand + aim * 3, pellet(aim, i, g.pellets, g.spread) * g.speed, false)
+        launch(
+            weapon,
+            side,
+            player,
+            level,
+            hand + aim * 3,
+            pellet(aim, i, g.pellets, g.spread) * g.speed,
+            false,
+        )
     }
 }
 
@@ -107,20 +126,26 @@ pub server remote fn use_ability(player: Player) {
     if not fighting {
         return
     }
+
     let side = sides[player] ?? return
     let fighter = Fighter.of(player) ?? return
     let root = body_of(player)?.HumanoidRootPart ?? return
     let ability = fighter.ability
+
     if fighter.powers[ability] != true {
         return
     }
+
     let r = ready_of(player)
     let now = os.clock()
+
     if now < r.ability {
         return
     }
+
     r.ability = now + cooldown(ability)
     ability_used(player, cooldown(ability))
+
     match ability {
         Dash => dash(root)
         Shield => shield(player, root, side)
@@ -138,6 +163,7 @@ fn dash(root: BasePart) {
 -- A bubble around you that stops the other side's shots.
 fn shield(player: Player, root: BasePart, side: Side) {
     shields[player] = os.clock() + SHIELD_SECONDS
+
     let bubble = Part(
         Name: "Shield",
         Shape: .Ball,
@@ -151,7 +177,9 @@ fn shield(player: Player, root: BasePart, side: Side) {
         Massless: true,
         Parent: workspace,
     )
+
     WeldConstraint(Part0: root, Part1: bubble, Parent: bubble)
+
     after(SHIELD_SECONDS) {
         bubble.Destroy()
     }
@@ -163,12 +191,15 @@ fn mend(root: BasePart, side: Side) {
         if sides[player] != side {
             continue
         }
+
         let body = body_of(player) ?? continue
+
         if (body.HumanoidRootPart.Position - root.Position).Magnitude <= MEND_REACH {
             let humanoid = body.Humanoid
             humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + MEND)
         }
     }
+
     ring.all(root.Position, ability_color(.Mend), MEND_REACH * 2)
 }
 
@@ -176,6 +207,7 @@ fn mend(root: BasePart, side: Side) {
 fn set_turret(player: Player, root: BasePart, side: Side) {
     let look = root.CFrame.LookVector
     let at = root.Position + Vector3(look.X, 0, look.Z).Unit * 5
+
     let part = Part(
         Name: "Turret",
         Size: Vector3(2.5, 4, 2.5),
@@ -196,9 +228,12 @@ fn set_turret(player: Player, root: BasePart, side: Side) {
             CanCollide: false,
         )
     }
+
     let turret = Turret.add(part, side: side, hp: TURRET_HEALTH)
+
     spawn until part {
         let ends = os.clock() + TURRET_SECONDS
+
         while os.clock() < ends and turret.hp > 0 and fighting {
             await task.wait(TURRET_WAIT)
             let eye = turret.Position + Vector3(0, 2.4, 0)
@@ -206,6 +241,7 @@ fn set_turret(player: Player, root: BasePart, side: Side) {
             let aim = (target - eye).Unit
             launch(.Blaster, side, player, 1, eye + aim * 2, aim * gun(.Blaster).speed, true)
         }
+
         part.Destroy()
     }
 }
@@ -214,17 +250,21 @@ fn set_turret(player: Player, root: BasePart, side: Side) {
 fn nearest(from: Vector3, enemy: Side) -> Vector3? {
     var best: Vector3? = nil
     var near = TURRET_REACH * 1.0
+
     for player in Players.GetPlayers() {
         if sides[player] != enemy {
             continue
         }
+
         let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
         let d = (at - from).Magnitude
+
         if d < near {
             near = d
             best = at
         }
     }
+
     best
 }
 

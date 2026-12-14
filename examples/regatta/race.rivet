@@ -36,27 +36,39 @@ var finished = 0
 @limit(per_second: 1)
 pub server remote fn launch(player: Player, design: Design) {
     let captain = Captain.of(player) ?? return
+
     if not open {
         tell(player, "The race is on: launch for the next one")
         return
     }
+
     for entry in entries {
         if entry.player == player {
             tell(player, "{entry.name} is already at the dock")
             return
         }
     }
+
     if entries.len() >= LANES {
         tell(player, "The dock is full: launch for the next race")
         return
     }
+
     match check(design, captain.coins) {
         Ok(price) => {
             captain.coins -= price
             let lane = entries.len() + 1
             let name = design.name ?? "{player.Name}'s {hull_name(design.hull)}"
             let boat = build_boat(design, name, lane)
-            entries.push(Entry(player: player, boat: boat, name: name, lane: lane, speed: speed(design, wind)))
+
+            entries.push(Entry(
+                player: player,
+                boat: boat,
+                name: name,
+                lane: lane,
+                speed: speed(design, wind),
+            ))
+
             tell(player, "{name} waits in lane {lane}, for {price} coins")
         }
         Err(why) => tell(player, why)
@@ -68,9 +80,11 @@ fn arrive(entry: Entry) {
     let captain = Captain.of(entry.player) ?? return
     captain.coins += won
     captain.races += 1
+
     if entry.place == 1 {
         captain.wins += 1
     }
+
     tell(entry.player, "{entry.name} came in {place_name(entry.place)}: +{won} coins")
 }
 
@@ -88,12 +102,15 @@ on RunService.Heartbeat |dt| {
     if open {
         return
     }
+
     for entry in entries {
         if entry.place > 0 {
             continue
         }
+
         entry.along = math.min(COURSE, entry.along + entry.speed * entry.gust * dt)
         entry.boat.PivotTo(spot(entry.lane, entry.along))
+
         if entry.along >= COURSE {
             finished += 1
             entry.place = finished
@@ -108,6 +125,7 @@ fn winner() -> string? {
             return entry.name
         }
     }
+
     nil
 }
 
@@ -117,35 +135,56 @@ pub fn run_races() {
         loop {
             wind = math.random(0, 3)
             open = true
+
             for left in 0..ENTRIES - 1 {
-                show_stage.all(.Entries(wind: wind, closes_in: ENTRIES - left, boats: entries.len()))
+                show_stage.all(.Entries(
+                    wind: wind,
+                    closes_in: ENTRIES - left,
+                    boats: entries.len(),
+                ))
+
                 await task.wait(1)
             }
+
             if entries.len() == 0 {
                 continue
             }
+
             finished = 0
             open = false
             var seconds = 0
+
             while finished < entries.len() and seconds < LONGEST {
                 for entry in entries {
                     entry.gust = 0.8 + 0.4 * math.random()
                 }
-                show_stage.all(.Racing(wind: wind, seconds: seconds, finished: finished, boats: entries.len()))
+
+                show_stage.all(.Racing(
+                    wind: wind,
+                    seconds: seconds,
+                    finished: finished,
+                    boats: entries.len(),
+                ))
+
                 await task.wait(1)
                 seconds += 1
             }
+
             open = true
+
             for entry in entries {
                 if entry.place == 0 {
                     tell(entry.player, "{entry.name} did not finish in {LONGEST} seconds")
                 }
             }
+
             show_stage.all(.Finished(winner: winner(), wind: wind))
             await task.wait(6)
+
             for entry in entries {
                 entry.boat.Destroy()
             }
+
             entries.clear()
         }
     }
@@ -190,10 +229,12 @@ test("the fastest boat wins the race and its prize") {
     launch(di, Design(name: "Slow", hull: .Sloop, fittings: [.Oars(pairs: 1)]))
     expect(entries.len() == 2)
     var waited = 0
+
     while Captain.of(cy)!.races == 0 and waited < ENTRIES + LONGEST {
         await task.wait(1)
         waited += 1
     }
+
     expect(Captain.of(cy)!.wins == 1)
     expect(Captain.of(cy)!.coins == 200 - 132 + 60)
     expect(tell.last(cy) == "Swift came in first: +60 coins")

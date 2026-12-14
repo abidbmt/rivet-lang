@@ -1,18 +1,23 @@
 fn total() -> int {
     coins + bonus
 }
+
 server fn heal() {
     feed.Text = "Healed"
 }
+
 fn shout() {
     feed.Text = "Hi"
 }
+
 server remote fn hit(player: Player) {
     shout()
 }
+
 client fn show() {
     print(scores.len())
 }
+
 print(later)
 let coins = 40
 let bonus = 2

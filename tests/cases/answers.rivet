@@ -15,14 +15,18 @@ server remote fn open_chest(player: Player, name: string) -> Opening {
     if name == "locked" {
         return .Refused("locked")
     }
+
     if name == "broken" {
         let parts: [int] = []
         print(parts[3])
     }
+
     opened += 1
+
     if opened > 1 {
         return .Wait(5)
     }
+
     Opening.Rewarded
 }
 
@@ -54,10 +58,12 @@ client {
         Wait(seconds) => print("wait {seconds}")
         Refused(why) => print("refused: {why}")
     }
+
     match await open_chest("gold") {
         Wait(seconds) => print("wait {seconds}")
         _ => print("not a wait")
     }
+
     let list = await offers()
     print("{list.len()} offers, the last {list[2].item} for {list[2].price}")
     print("pinged {await ping(1)}")

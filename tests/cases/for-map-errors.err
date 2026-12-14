@@ -1,11 +1,11 @@
-for-map-errors.rivet:2:5: error: `for` over a map names each key and its value
-  2 | for age in ages {
+for-map-errors.rivet:3:5: error: `for` over a map names each key and its value
+  3 | for age in ages {
     |     ^^^
    help: `for (name, age) in ages`, or `(_, age)` for the values alone
-for-map-errors.rivet:5:5: error: `for` over a map names each key and its value
-  5 | for (name, age, extra) in ages {
+for-map-errors.rivet:7:5: error: `for` over a map names each key and its value
+  7 | for (name, age, extra) in ages {
     |     ^^^^^^^^^^^^^^^^^^
    help: `for (name, age) in ages`, or `(_, age)` for the values alone
-for-map-errors.rivet:9:18: error: expected int, and this is string
-  9 |     let n: int = name
-    |                  ^^^^
+for-map-errors.rivet:12:18: error: expected int, and this is string
+  12 |     let n: int = name
+     |                  ^^^^

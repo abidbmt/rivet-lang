@@ -1,16 +1,16 @@
-synced-client.rivet:8:5: error: `count` is synced from the server to every client: a change here would be lost at its next send
-  8 |     count += 1
-    |     ^^^^^^^^^^
-   help: change it on the server, from a server remote
-synced-client.rivet:11:5: error: `names` is synced from the server to every client: a change here would be lost at its next send
-  11 |     names.push("Ana")
+synced-client.rivet:10:5: error: `count` is synced from the server to every client: a change here would be lost at its next send
+  10 |     count += 1
+     |     ^^^^^^^^^^
+    help: change it on the server, from a server remote
+synced-client.rivet:14:5: error: `names` is synced from the server to every client: a change here would be lost at its next send
+  14 |     names.push("Ana")
      |     ^^^^^^^^^^^^^^^^^
     help: change it on the server, from a server remote
-synced-client.rivet:14:5: error: `count` is synced from the server to every client: a change here would be lost at its next send
-  14 |     count = 5
+synced-client.rivet:18:5: error: `count` is synced from the server to every client: a change here would be lost at its next send
+  18 |     count = 5
      |     ^^^^^^^^^
     help: change it on the server, from a server remote
-synced-client.rivet:15:5: error: `thing` is synced from the server to every client: a change here would be lost at its next send
-  15 |     thing.n = 3
+synced-client.rivet:19:5: error: `thing` is synced from the server to every client: a change here would be lost at its next send
+  19 |     thing.n = 3
      |     ^^^^^^^^^^^
     help: change it on the server, from a server remote

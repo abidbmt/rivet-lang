@@ -84,12 +84,15 @@ fn weight(curio: Curio) -> int {
 -- The curio a roll of 1 to 100 puts up for sale.
 pub fn pick(roll: int) -> Curio {
     var left = roll
+
     for curio in curios() {
         left -= weight(curio)
+
         if left <= 0 {
             return curio
         }
     }
+
     Curio.DragonEgg
 }
 
@@ -111,9 +114,11 @@ pub fn marrow_bids(bid: int, leads: bool, limit: int, curio: Curio, seconds: int
 
 pub fn collection_worth(owned: [Curio: int]) -> int {
     var total = 0
+
     for (curio, count) in owned {
         total += worth(curio) * count
     }
+
     total
 }
 
@@ -131,9 +136,11 @@ pub fn title(total: int) -> string {
 
 test("every roll from 1 to 100 picks a curio, and the weights add up to 100") {
     var total = 0
+
     for curio in curios() {
         total += weight(curio)
     }
+
     expect(total == 100)
     expect(pick(1) == .Teacup)
     expect(pick(56) == .Compass)

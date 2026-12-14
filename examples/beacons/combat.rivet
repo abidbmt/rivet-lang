@@ -19,6 +19,7 @@ pub fn tally_of(player: Player) -> Tally {
     if let t = tallies[player] {
         return t
     }
+
     let t = Tally()
     tallies[player] = t
     t
@@ -42,13 +43,17 @@ pub client var feed: [Line] = []
 
 client remote fn fell(line: Fell) {
     feed.push(Line(fell: line, ends: os.clock() + 8))
+
     if feed.len() > 5 {
         let last: [Line] = []
+
         for i in (feed.len() - 4)..feed.len() {
             last.push(feed[i])
         }
+
         feed = last
     }
+
     after(8.1) {
         feed.retain(|l| l.ends > os.clock())
     }
@@ -71,15 +76,19 @@ on Players.PlayerRemoving |player| {
 -- Whether an enemy's shield stands between a shot of `side` and where it is.
 pub fn shielded(at: Vector3, side: Side) -> bool {
     let now = os.clock()
+
     for player in Players.GetPlayers() {
         if sides[player] != other(side) or (shields[player] ?? 0) < now {
             continue
         }
+
         let body = body_of(player) ?? continue
+
         if (body.HumanoidRootPart.Position - at).Magnitude < SHIELD_REACH {
             return true
         }
     }
+
     false
 }
 
@@ -89,20 +98,26 @@ pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) 
     let fell_now = humanoid.Health - damage <= 0
     humanoid.TakeDamage(damage)
     board_changed = true
+
     if let taker = by {
         tally_of(taker).hurt += damage
     }
+
     if not fell_now {
         return
     }
+
     tally_of(player).deaths += 1
+
     if let lost = Fighter.of(player) {
         lost.deaths += 1
     }
+
     match side {
         Red => red_kills += 1
         Blue => blue_kills += 1
     }
+
     let taker = by ?? return
     tally_of(taker).kills += 1
     fell.all(Fell(by: taker.DisplayName, who: player.DisplayName, with: with, side: side))
@@ -116,11 +131,14 @@ pub fn hit_beacon(beacon: Beacon, damage: int, by: Player?) {
     if beacon.hp <= 0 {
         return
     }
+
     let taken = math.min(beacon.hp, beacon_damage(damage, relays_up(beacon.side)))
     beacon.hp -= taken
+
     if let taker = by {
         tally_of(taker).broke += taken
     }
+
     board_changed = true
 }
 
@@ -128,15 +146,19 @@ pub fn hit_relay(relay: Relay, damage: int, by: Player?) {
     if relay.hp <= 0 {
         return
     }
+
     let taken = math.min(relay.hp, damage)
     relay.hp -= taken
+
     if let taker = by {
         tally_of(taker).broke += taken
     }
+
     if relay.hp <= 0 {
         relay.Transparency = 0.85
         relay.CanCollide = false
     }
+
     board_changed = true
 }
 

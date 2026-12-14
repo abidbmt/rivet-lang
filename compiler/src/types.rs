@@ -61,8 +61,9 @@ pub enum Ty {
     Data(u32),
     /// A Roblox enum such as `Enum.PartType`, by its index in the API.
     Enum(u32),
-    /// A Roblox event, with the types its handlers are given.
-    Signal(Vec<TypeId>),
+    /// A Roblox event, with the types its handlers are given, and whether
+    /// any count of `any` values follows them (`BindableEvent.Event`).
+    Signal(Vec<TypeId>, bool),
     /// `Result[T, E]`: a value, or what went wrong. In Luau an `Ok` is its
     /// value itself and an `Err` a table `{rivet_err, e}`.
     Result(TypeId, TypeId),
@@ -273,10 +274,11 @@ impl Types {
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
             Ty::Param(i) => self.param_names[*i as usize].clone(),
-            Ty::Signal(ps) => format!(
+            Ty::Signal(ps, many) => format!(
                 "an event giving ({})",
                 ps.iter()
                     .map(|t| self.name(*t))
+                    .chain(many.then(|| "...".to_string()))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
@@ -305,7 +307,7 @@ impl Types {
             Ty::Param(_) => true,
             Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_param(*t),
             Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
-            Ty::Tuple(ts) | Ty::Signal(ts) | Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) => {
+            Ty::Tuple(ts) | Ty::Signal(ts, _) | Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) => {
                 ts.iter().any(|t| self.has_param(*t))
             }
             Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
@@ -345,9 +347,9 @@ impl Types {
                 let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
                 self.add(Ty::Tuple(ts))
             }
-            Ty::Signal(ts) => {
+            Ty::Signal(ts, many) => {
                 let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
-                self.add(Ty::Signal(ts))
+                self.add(Ty::Signal(ts, many))
             }
             Ty::Struct(s, ts) => {
                 let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
@@ -481,7 +483,7 @@ impl Types {
             }
             ApiType::Event(ps) => {
                 let ps = ps.iter().map(|t| self.from_api(t)).collect();
-                self.add(Ty::Signal(ps))
+                self.add(Ty::Signal(ps, false))
             }
             // Only a method gives it, and the checker puts the class there.
             ApiType::Same => ANY,

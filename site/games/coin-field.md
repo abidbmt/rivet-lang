@@ -9,25 +9,34 @@ Three things can be missing when a part touches a coin: a model, a player, a cou
 
 ```luau
 local taken = false
+
 coin.Touched:Connect(function(hit)
 	if taken then
 		return
 	end
+
 	local character = hit.Parent
+
 	if character == nil or not character:IsA("Model") then
 		return
 	end
+
 	local player = Players:GetPlayerFromCharacter(character)
+
 	if player == nil then
 		return
 	end
+
 	local counter = counters[player]
+
 	if counter == nil then
 		return
 	end
+
 	taken = true
 	counter.Value += kind.value
 	coin.Parent = nil
+
 	task.delay(COME_BACK, function()
 		coin.Position = randomSpot()
 		coin.Parent = workspace

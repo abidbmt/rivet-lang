@@ -2,7 +2,7 @@
 -- remotes and bindables Vesteria's network module made, the weapons' asset folders and the animations the
 -- damage manager measures when it starts. Read after roblox.luau. The players' and monsters' numbers that
 -- live in Vesteria's other modules (stats, equipment, abilities) are in modules.luau for the original and in
--- the port's own stand-in section, the same numbers in each.
+-- vesteria.rivet for the port, the same numbers in each.
 
 game.PlaceId = 2103419922   -- the arena place, where a kill levels the killer up (manager_damage.lua line 263)
 
@@ -134,11 +134,11 @@ for i, weaponType in { "dagger", "staff", "sword", "greatsword", "dual", "swordA
 			slash2PeriodStart = 0.25, slash1PeriodStart = 0.2 + 0.01 * i,
 		} }
 	end
-	m._module = strikes
+	m.value = strikes
 end
 local bowTool = Instance.new("ModuleScript", animations)
 bowTool.Name = "bowToolAnimations_noChar"
-bowTool._module = {}
+bowTool.value = {}
 
 -- The monsters' models, which the damage manager clones when it starts.
 local monsterModels = Instance.new("Folder", ReplicatedStorage)

@@ -14,15 +14,19 @@ local AStar = require(ReplicatedStorage.Packages.astar)
 
 local function gridOf(open: { boolean }): AStar.Grid
 	local grid = AStar.Grid({ width = SIZE, height = SIZE, blockProbability = 0 })
+
 	for y = 1, SIZE do
 		for x = 1, SIZE do
 			local node = grid:getNode(x, y)
+
 			if node == nil then
 				continue
 			end
+
 			node.walkable = open[index(x, y)]
 		end
 	end
+
 	return grid
 end
 ```

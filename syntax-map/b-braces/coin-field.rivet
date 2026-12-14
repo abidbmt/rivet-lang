@@ -36,6 +36,7 @@ on Players.PlayerRemoving |player| {
 
 fn place_coin() {
     let kind = kind_for(math.random(1, 100))
+
     let coin = Part(
         Name: "Coin",
         Shape: .Cylinder,
@@ -47,7 +48,9 @@ fn place_coin() {
         Position: random_spot(),
         Parent: workspace,
     )
+
     var taken = false
+
     on coin.Touched |hit| {
         if taken { return }
         let player = Players.GetPlayerFromCharacter(hit.Parent) ?? return
@@ -55,6 +58,7 @@ fn place_coin() {
         taken = true
         counter.Value += kind.value
         coin.Parent = nil
+
         after(COME_BACK) {
             coin.Position = random_spot()
             coin.Parent = workspace
