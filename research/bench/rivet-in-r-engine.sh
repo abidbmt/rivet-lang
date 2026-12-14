@@ -1,7 +1,7 @@
 #!/bin/sh
-# Every Rivet game in examples/, built by `rivet build` and run in r-engine (pain 31): a server
-# and its client in one process (`--run-context loopback`), playing for 10 seconds of the
-# engine's own clock, with no network. `--place-id 1` stands for a published place, so that
+# Every Rivet game in examples/, built into a place by `rivet place` and run in r-engine (pain 31):
+# the place loaded whole (`--snapshot`), a server and its client in one process
+# (`--run-context loopback`), playing for 10 seconds of the engine's own clock, with no network. `--place-id 1` stands for a published place, so that
 # a game's saves reach r-engine's in-memory data stores and nothing else.
 # Each game is copied to a scratch folder first, so nothing is written into examples/.
 #   sh research/bench/fetch-tools.sh; sh research/bench/rivet-in-r-engine.sh > research/bench/rivet-in-r-engine.out
@@ -16,12 +16,12 @@ for game in "$ROOT"/examples/*/; do
   name=$(basename "$game")
   cp -r "$game" "$WORK/$name"
   rm -rf "$WORK/$name/build"
-  if ! "$RIVET" build "$WORK/$name" > "$WORK/$name.build" 2>&1; then
+  if ! "$RIVET" place "$WORK/$name" > "$WORK/$name.build" 2>&1; then
     echo "game | $name | does not build: $(tail -1 "$WORK/$name.build")"
     continue
   fi
   cd "$WORK/$name/build" || exit 1
-  unshare -n "$R" run --rojo standin-rojo.place.project.json --run-context loopback \
+  unshare -n "$R" run --snapshot place.rbxl --run-context loopback \
     --mode play --seconds 10 --place-id 1 > "$WORK/$name.json" 2> "$WORK/$name.err"
   code=$?
   python3 -I - "$name" "$code" "$WORK/$name.json" "$WORK/$name.err" <<'EOF'
@@ -43,3 +43,16 @@ print(f'game | {name} | {run["status"]} | {run["errors"]} errors | {run["frames"
 EOF
   tail -1 "$WORK/$name.err" | sed "s/^/time | $name | /"
 done
+# A stop planted in coin-field: two seconds in, a `spawn` block calls `error`. r-engine has to
+# report it, with the Rivet lines Rivet's own stop names.
+cp -r "$ROOT/examples/coin-field" "$WORK/planted" && rm -rf "$WORK/planted/build"
+printf '\nspawn {\n    await task.wait(2)\n    error("planted")\n}\n' >> "$WORK/planted/main.rivet"
+"$RIVET" place "$WORK/planted" > /dev/null 2>&1 || { echo "planted | does not build"; exit 1; }
+cd "$WORK/planted/build" || exit 1
+unshare -n "$R" run --snapshot place.rbxl --run-context loopback --mode play --seconds 10 --place-id 1 2> /dev/null \
+  | tail -1 | python3 -I -c '
+import json, sys
+run = json.loads(sys.stdin.read())
+said = [o["message"].replace("\n", " / ") for o in run["output"] if o["kind"] == "error"]
+status, errors = run["status"], run["errors"]
+print(f"planted | coin-field with a stop | {status} | {errors} errors | {said}")'

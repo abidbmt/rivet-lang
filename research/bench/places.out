@@ -1,12 +1,12 @@
-2026-12-14, 4 cores; Lune 0.11.2; luau-roblox at d645a13 on Zune 0.5.9
+2026-12-14, 4 cores; Lune 0.11.2; luau-roblox at d645a13 on Zune 0.5.9; rivet from cab3778
 == berezaa_minershaven at d5c8b41: minershaven.rbxl, 7949775 bytes
-place | lune | read 858 ms | write 1043 ms | 60950 Instances | 364572 values | 113 changed | 0 gone
+place | lune | read 819 ms | write 1214 ms | 60950 Instances | 364572 values | 113 changed | 0 gone
 changed | lune | C1 | 47 | ReplicatedStorage/Items/Adowable Guardian /Model/Zwambie/Torso/Head: 0, -1.5, 0, -1, 0, 0, 0, 1, 0.00000000011205881, 0, -0.000000000112058 -> 0, -1.5, 0, -1, 0, 0, 0, 1, 0, 0, 0, -1
 changed | lune | C0 | 40 | ReplicatedStorage/Items/Adowable Guardian /Model/Zwambie/Torso/Head: 0, 0, 0, -1, 0, 0, 0, 1, 0.00000000011205881, 0, -0.00000000011205881, -> 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, -1
 changed | lune | CFrame | 25 | Lighting/Burger/Handle: -7.5, 0.4, -229.5, -1, -0.000000000000000026456914, -0.000000000000000 -> -7.5, 0.4, -229.5, -1, 0, 0, 0, 1, 0, 0, 0, -1
 changed | lune | Grip | 1 | Lighting/Flintlock: 0.007, -0.54, -0.231, 1, 0, 0, 0, -0, -0.99999994, 0, 1, -0 -> 0.007, -0.54, -0.231, 1, 0, 0, 0, 0, -1, 0, 1, 0
-place | luau-roblox | read 6365 ms | write 2940 ms | 60950 Instances | 364572 values | 49804 changed | 0 gone
-changed | luau-roblox | UniqueId | 17055 | AnalyticsService: 00000000000000000000000000000000 -> 4767d52bb6f17b67cb0e71f200000025
+place | luau-roblox | read 6634 ms | write 2892 ms | 60950 Instances | 364572 values | 49804 changed | 0 gone
+changed | luau-roblox | UniqueId | 17055 | AnalyticsService: 00000000000000000000000000000000 -> 5abe106a2f14f9eecb0e743500000025
 changed | luau-roblox | SourceAssetId | 17053 | AssetService: -1 -> 0
 changed | luau-roblox | CollisionGroup | 3687 | Lighting/AttackDoge/Handle: Default -> 
 changed | luau-roblox | Value | 3189 | ReplicatedStorage/Badges/Blitz: 1604869571 -> 0
@@ -20,9 +20,10 @@ changed | luau-roblox | RollOffMaxDistance | 356 | Lighting/Banhammer/Banned: 25
 changed | luau-roblox | Texture | 317 | ReplicatedStorage/CommunityPizzaLauncher/Display/ParticleEmitter: rbxassetid://2724296167 -> 
 changed | luau-roblox | MeshContent | 299 | Lighting/AttackDoge/Handle/Mesh: Content(Uri=http://www.roblox.com/asset/?id=255485578) -> Content(None)
 changed | luau-roblox | MeshId | 299 | Lighting/AttackDoge/Handle/Mesh: http://www.roblox.com/asset/?id=255485578 -> 
+place | rivet | the whole command 1426 ms | - Instances | 364572 values | 0 changed | 0 gone
 == Wharkk_titanium at 743f2ab: Titanium_Framework_V1.01.rbxl, 812249 bytes
-place | lune | read 23 ms | write 21 ms | 514 Instances | 35025 values | 0 changed | 0 gone
-place | luau-roblox | read 34 ms | write 24 ms | 514 Instances | 35025 values | 571 changed | 0 gone
+place | lune | read 24 ms | write 24 ms | 514 Instances | 35025 values | 0 changed | 0 gone
+place | luau-roblox | read 35 ms | write 26 ms | 514 Instances | 35025 values | 571 changed | 0 gone
 changed | luau-roblox | SourceAssetId | 506 | AssetService: -1 -> -9223372036854776000
 changed | luau-roblox | BottomLeftRadius | 5 | StarterPlayer/StarterPlayerScripts/Client/TitaniumClient/ClientUtilities/GuiObjectClass/ExampleNotification/UICorner: 1, 0 -> 0, 0
 changed | luau-roblox | BottomRightRadius | 5 | StarterPlayer/StarterPlayerScripts/Client/TitaniumClient/ClientUtilities/GuiObjectClass/ExampleNotification/UICorner: 1, 0 -> 0, 0
@@ -37,8 +38,9 @@ changed | luau-roblox | NormalMapContent | 2 | Workspace/Baseplate/Texture: Cont
 changed | luau-roblox | RoughnessMapContent | 2 | Workspace/Baseplate/Texture: Content(None) -> Content(Uri=)
 changed | luau-roblox | MoonTextureContent | 1 | Lighting/Sky: Content(Uri=rbxassetid://6444320592) -> Content(None)
 changed | luau-roblox | MoonTextureId | 1 | Lighting/Sky: rbxassetid://6444320592 -> 
+place | rivet | the whole command 39 ms | - Instances | 35025 values | 0 changed | 0 gone
 == imezx_Warp at fb28e9a: WarpPlayground.rbxl, 107604 bytes
-place | lune | read 15 ms | write 4 ms | 100 Instances | 1979 values | 0 changed | 0 gone
+place | lune | read 14 ms | write 4 ms | 100 Instances | 1979 values | 0 changed | 0 gone
 place | luau-roblox | read 7 ms | write 5 ms | 100 Instances | 1979 values | 104 changed | 0 gone
 changed | luau-roblox | SourceAssetId | 91 | AnalyticsService: -1 -> -9223372036854776000
 changed | luau-roblox | AllowInsertFreeAssets | 1 | AssetService: false -> true
@@ -54,6 +56,7 @@ changed | luau-roblox | AuthorityMode | 1 | Workspace: Enum.AuthorityMode.Automa
 changed | luau-roblox | GravityDirection | 1 | Workspace: 0, -1, 0 -> 0, 0, 0
 changed | luau-roblox | SimulationRate | 1 | Workspace: 1 -> 0
 changed | luau-roblox | StreamingAdaptiveRadius | 1 | Workspace: false -> true
+place | rivet | the whole command 16 ms | - Instances | 1979 values | 0 changed | 0 gone
 == two IntValues of minershaven.rbxl, as each gives them to a script (places-values.luau)
 values | lune | Blitz: number 1604869571; Difficulty: number 3; the same value: false
 values | luau-roblox | Blitz: a buffer, 8 bytes, 0 105; Difficulty: a buffer, 8 bytes, 0 105; the same value: true

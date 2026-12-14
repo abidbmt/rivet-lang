@@ -1,25 +1,26 @@
-2026-12-14, 4 cores; r-engine 0.28.0; rivet from 08e5114
+2026-12-14, 4 cores; r-engine 0.28.0; rivet from cab3778
 game | arena | ok | 0 errors | 601 frames | 348 instances made | 605 writes | 610 messages to the client | 0 lines out | 
-time | arena | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.10s
-game | beacons | ok | 0 errors | 601 frames | 319 instances made | 1 writes | 17 messages to the client | 0 lines out | 
-time | beacons | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
+time | arena | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.08s
+game | beacons | ok | 0 errors | 601 frames | 345 instances made | 1 writes | 18 messages to the client | 0 lines out | 
+time | beacons | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.06s
 game | coin-field | ok | 0 errors | 601 frames | 313 instances made | 1 writes | 6 messages to the client | 0 lines out | 
 time | coin-field | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.03s
 game | garden | ok | 0 errors | 601 frames | 295 instances made | 1 writes | 8 messages to the client | 0 lines out | 
-time | garden | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
+time | garden | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.04s
 game | harbor | ok | 0 errors | 601 frames | 364 instances made | 1 writes | 6 messages to the client | 0 lines out | 
-time | harbor | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.06s
+time | harbor | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
 game | hello | ok | 0 errors | 601 frames | 279 instances made | 1 writes | 4 messages to the client | 1 lines out | server print: 42
 time | hello | r-engine: run ok; 601 frames; 2 output lines; 0 errors; 0.03s
 game | keep | ok | 0 errors | 601 frames | 312 instances made | 1 writes | 17 messages to the client | 0 lines out | 
 time | keep | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.06s
 game | lanterns | ok | 0 errors | 601 frames | 368 instances made | 1 writes | 6 messages to the client | 0 lines out | 
-time | lanterns | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.06s
+time | lanterns | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.04s
 game | lobby | ok | 0 errors | 601 frames | 292 instances made | 1 writes | 15 messages to the client | 0 lines out | 
-time | lobby | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
+time | lobby | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.04s
 game | quarry | ok | 0 errors | 601 frames | 340 instances made | 1 writes | 6 messages to the client | 0 lines out | 
-time | quarry | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.06s
+time | quarry | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
 game | wave-defense | ok | 0 errors | 601 frames | 296 instances made | 12 writes | 17 messages to the client | 0 lines out | 
 time | wave-defense | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
 game | workshop | ok | 0 errors | 601 frames | 300 instances made | 1 writes | 18 messages to the client | 0 lines out | 
-time | workshop | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.07s
+time | workshop | r-engine: run ok; 601 frames; 1 output lines; 0 errors; 0.05s
+planted | coin-field with a stop | ok | 1 errors | ['main.rivet:84: planted /   at main.rivet:84 /   in the `spawn` at main.rivet:82']

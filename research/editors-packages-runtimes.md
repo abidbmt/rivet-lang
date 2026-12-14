@@ -4,10 +4,10 @@ Read on 2026-12-14. Pain 31: "No good official runtime outside Roblox. Lute exis
 
 The answer first:
 
-- **r-engine runs every Rivet game off Roblox.** All 12 games in `examples/` played 10 seconds each, server and client in one process, with no error, in 0.03 to 0.10 s. It reports an error planted in a game, with the line of Rivet's Luau it came from. Of the runtimes run here, only `r-engine run` gives a script Roblox's `game`, `Instance` and `task`.
+- **r-engine runs every Rivet game off Roblox.** All 12 games in `examples/`, each loaded from the place `rivet place` writes, played 10 seconds, server and client in one process, with no error, in 0.03 to 0.08 s. A stop planted in a game came back with the Rivet lines Rivet's own stop names. Of the runtimes run here, only `r-engine run` gives a script Roblox's `game`, `Instance` and `task`.
 - **Plain Luau is as fast as the rest for most code.** Over 11 of Luau's own benchmark programs, `luau --codegen` takes 0.52 of plain `luau`'s time, Zune 0.52, Lune 0.77 and Lute 1.04. seal is fastest, at 0.42.
 - **Lune and vara make coroutines 10 to 14 times slower.** On Luau's `sieve`, which resumes coroutines, Lune took 4,231 ms and vara 3,066 ms, against 297 ms for `luau`. Lune puts its own scheduler's `coroutine.resume` and `coroutine.wrap` in place of Luau's.
-- **Lune keeps a place file as it is; luau-roblox does not.** Read and written back, a 61,000-Instance game place came out of Lune with 113 of 364,572 values changed, each a rotation rounded by less than a millionth. Out of luau-roblox, 49,804 changed. Among them, 3,189 whole numbers became 0, and fonts, mesh ids, textures and collision groups were reset. Lune was also 7 times faster to read it.
+- **Rivet's own place code keeps a place exactly; luau-roblox does not.** A 61,000-Instance game place, read and written back, came out of `rivet place` with none of its 364,572 values changed, and out of Lune with 113 changed, each a rotation rounded by less than a millionth. Out of luau-roblox, 49,804 changed: 3,189 whole numbers became 0, and fonts, mesh ids, textures and collision groups were reset.
 - **The three language servers answer a hover within 6 ms once warm.** They differ in the first answer after opening a project of 49,020 lines: instar 1.7 s, lunaut 2.8 s, luau-lsp 3.9 s. They also differ in how soon a new type error shows: luau-lsp 34 ms, instar 51 ms, lunaut 1,039 ms, because lunaut waits for typing to stop.
 - **Both tree-sitter grammars for Luau misread valid code.** On 2,240 files that Luau compiles, 0hirume's grammar misread 2 and 4teapo's (the one Zed uses) 13. That is what colours code in Zed, Neovim and Helix.
 - **Two of four real projects need two versions of one package at once,** and only Wally installs them that way. ember refused three of the four, by design: one version of a package per tree. Wally itself could not resolve the third project without its lockfile. pesde could not get past this machine's proxy at all.
@@ -55,38 +55,38 @@ Roblox's globals, checked by running `print(typeof(task), typeof(game), typeof(I
 
 ### Rivet's games in r-engine
 
-[bench/rivet-in-r-engine.sh](bench/rivet-in-r-engine.sh) builds each game in `examples/` with `rivet build` (from `08e5114`) and runs its Rojo project in r-engine: `--run-context loopback` (a server and one client, which joins at once and does nothing), `--mode play`, 10 seconds of r-engine's own clock, `--place-id 1` so saves go to r-engine's data stores in memory. Nothing reaches Roblox ([bench/rivet-in-r-engine.out](bench/rivet-in-r-engine.out)).
+[bench/rivet-in-r-engine.sh](bench/rivet-in-r-engine.sh) builds each game in `examples/` into a place with `rivet place` (from `cab3778`) and runs that place in r-engine: `--snapshot place.rbxl` loads it whole, `--run-context loopback` (a server and one client, which joins at once and does nothing), `--mode play`, 10 seconds of r-engine's own clock, `--place-id 1` so saves go to r-engine's data stores in memory. Nothing reaches Roblox ([bench/rivet-in-r-engine.out](bench/rivet-in-r-engine.out)).
 
 | Game | Errors | Instances copied to the client | Property writes copied to it | Messages to it | Time |
 |---|---|---|---|---|---|
 | hello | 0 | 279 | 1 | 4 | 0.03 s |
 | coin-field | 0 | 313 | 1 | 6 | 0.03 s |
 | wave-defense | 0 | 296 | 12 | 17 | 0.05 s |
-| arena | 0 | 348 | 605 | 610 | 0.10 s |
-| lobby | 0 | 292 | 1 | 15 | 0.05 s |
-| garden | 0 | 295 | 1 | 8 | 0.05 s |
-| workshop | 0 | 300 | 1 | 18 | 0.07 s |
+| arena | 0 | 348 | 605 | 610 | 0.08 s |
+| lobby | 0 | 292 | 1 | 15 | 0.04 s |
+| garden | 0 | 295 | 1 | 8 | 0.04 s |
+| workshop | 0 | 300 | 1 | 18 | 0.05 s |
 | keep | 0 | 312 | 1 | 17 | 0.06 s |
-| beacons | 0 | 319 | 1 | 17 | 0.05 s |
-| lanterns | 0 | 368 | 1 | 6 | 0.06 s |
-| harbor | 0 | 364 | 1 | 6 | 0.06 s |
-| quarry | 0 | 340 | 1 | 6 | 0.06 s |
+| beacons | 0 | 345 | 1 | 18 | 0.06 s |
+| lanterns | 0 | 368 | 1 | 6 | 0.04 s |
+| harbor | 0 | 364 | 1 | 6 | 0.05 s |
+| quarry | 0 | 340 | 1 | 6 | 0.05 s |
 
-`hello` printed its `42` on the server. With `task.delay(2, function() error("planted") end)` put at the top of coin-field's Luau, the run reported `1 errors` and the line `ServerScriptService.Rivet.main:1: planted`. Its status still said `ok`, so a check has to read the error count, not the status. Without `--run-context`, r-engine runs as a client ([cli.md#L152-L154](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/docs/cli.md#L152-L154)), and a Rivet game's server scripts don't run.
+`hello` printed its `42` on the server. Then a stop is planted in coin-field: a `spawn` block at its end waits two seconds and calls `error("planted")`. The run reported `1 errors` and Rivet's own stop, `main.rivet:84: planted`, `at main.rivet:84`, ``in the `spawn` at main.rivet:82``. Its status still said `ok`, so a check has to read the error count, not the status. Without `--run-context`, r-engine runs as a client ([cli.md#L152-L154](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/docs/cli.md#L152-L154)), and a Rivet game's server scripts don't run.
 
 r-engine is GPL-3.0 and, its README says, "Nearly all of the code in this repository was written by Anthropic's Claude under maintainer direction" ([README.md#L12](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/README.md#L12)). It checks itself against Roblox with "identical Luau probes ... in `r-engine` and in a real Roblox client" ([verification.md#L7](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/docs/verification.md#L7)).
 
 ### Place files off Roblox
 
-Two libraries read and write Roblox's place files from Luau: Lune's `roblox` library and luau-roblox (Scythe-Technology `d645a13`), which runs on Zune. [bench/places.sh](bench/places.sh) reads three places from the collection with each and writes them back, the median of 3 runs. Then [bench/places-dump.luau](bench/places-dump.luau) prints every scriptable property of every Instance before and after, and the values that changed are counted ([bench/places.out](bench/places.out)). luau-roblox runs with its upgrade of old properties on (`roblox.manager.applyPatches()`), as its README advises.
+Two libraries read and write Roblox's place files from Luau: Lune's `roblox` library and luau-roblox (Scythe-Technology `d645a13`), which runs on Zune. Since PR 40, `rivet` reads and writes places with its own code ([compiler/README.md](../compiler/README.md), "Place files"), so it is measured beside them. [bench/places.sh](bench/places.sh) reads three places from the collection with each and writes them back, the median of 3 runs; for Rivet, `rivet place examples/hello --template <place>` puts hello's folders into the place, and the whole command is timed. Then [bench/places-dump.luau](bench/places-dump.luau) prints every scriptable property of every Instance before and after, and the values that changed are counted ([bench/places.out](bench/places.out)). luau-roblox runs with its upgrade of old properties on (`roblox.manager.applyPatches()`), as its README advises.
 
-| Place | Instances | Values | Lune: read, write | Lune: changed | luau-roblox: read, write | luau-roblox: changed |
-|---|---|---|---|---|---|---|
-| minershaven.rbxl (berezaa `d5c8b41`, 7.9 MB) | 60,950 | 364,572 | 858 ms, 1,043 ms | 113 | 6,365 ms, 2,940 ms | 49,804 |
-| Titanium_Framework_V1.01.rbxl (Wharkk `743f2ab`) | 514 | 35,025 | 23 ms, 21 ms | 0 | 34 ms, 24 ms | 571 |
-| WarpPlayground.rbxl (imezx `fb28e9a`) | 100 | 1,979 | 15 ms, 4 ms | 0 | 7 ms, 5 ms | 104 |
+| Place | Instances | Values | Lune: read, write | Lune: changed | luau-roblox: read, write | luau-roblox: changed | `rivet place`: the whole command | Rivet: changed |
+|---|---|---|---|---|---|---|---|---|
+| minershaven.rbxl (berezaa `d5c8b41`, 7.9 MB) | 60,950 | 364,572 | 819 ms, 1,214 ms | 113 | 6,634 ms, 2,892 ms | 49,804 | 1,426 ms | 0 |
+| Titanium_Framework_V1.01.rbxl (Wharkk `743f2ab`) | 514 | 35,025 | 24 ms, 24 ms | 0 | 35 ms, 26 ms | 571 | 39 ms | 0 |
+| WarpPlayground.rbxl (imezx `fb28e9a`) | 100 | 1,979 | 14 ms, 4 ms | 0 | 7 ms, 5 ms | 104 | 16 ms | 0 |
 
-What changed. Lune's 113 are all rotations within a millionth of a right angle, written as exact right angles. luau-roblox's, in minershaven: 3,189 whole numbers in `IntValue`s became 0 (a badge id, `1604869571`, became `0`); 745 `FontFace`s changed (Arial Bold became Source Sans, for one); 726 `TextureContent`, 317 `Texture` and 299 `MeshId` values became empty; 3,687 collision groups were emptied; 17,055 Instances got new `UniqueId`s. In the two smaller places, `UICorner` radii became 0, and the Workspace's `GravityDirection` became `0, 0, 0` and its `SimulationRate` 0. The whole numbers are lost when luau-roblox reads them: a script given minershaven by luau-roblox gets the badge id and the difficulty below it as one and the same 8-byte buffer, where Lune gives `1604869571` and `3`. Lune is the judge here, so a value that Lune and luau-roblox both read wrongly would not show.
+What changed. Rivet changed nothing: it writes every value back bit for bit, as its README says. Lune's 113 are all rotations within a millionth of a right angle, written as exact right angles. luau-roblox's, in minershaven: 3,189 whole numbers in `IntValue`s became 0 (a badge id, `1604869571`, became `0`); 745 `FontFace`s changed (Arial Bold became Source Sans, for one); 726 `TextureContent`, 317 `Texture` and 299 `MeshId` values became empty; 3,687 collision groups were emptied; 17,055 Instances got new `UniqueId`s. In the two smaller places, `UICorner` radii became 0, and the Workspace's `GravityDirection` became `0, 0, 0` and its `SimulationRate` 0. The whole numbers are lost when luau-roblox reads them: a script given minershaven by luau-roblox gets the badge id and the difficulty below it as one and the same 8-byte buffer, where Lune gives `1604869571` and `3`. Lune is the judge here, so a value that Lune and luau-roblox both read wrongly would not show.
 
 ### Tests off Roblox
 
@@ -208,7 +208,7 @@ Both notices are false matches: crater's README speaks of packages' "deprecated 
 
 - **`rivet test` can reach Roblox's things through r-engine.** Today `rivet test` runs plain Luau and refuses what needs Roblox. r-engine ran all 12 games, both sides, in a tenth of a second or less each, and reports each error with its line in Rivet's Luau. It is GPL, so `rivet` would run it as a separate program, never copy its code; and it is checked against Roblox by its authors, not by us, so the check on real Roblox stays the last word (CLAUDE.md, rule 5).
 - **Plain tests stay on `luau`.** It is Luau 0.750, the version Roblox runs, starts in 6 ms and has no scheduler of its own in the way. Lune and vara would make coroutine-heavy tests 10 to 14 times slower; Zune's release is 50 versions behind. `--codegen` about halves the time where a test is slow.
-- **The owner's place is safe with Lune, which `rivet place --template` already uses** to put Rivet's scripts into it ([compiler/README.md](../compiler/README.md), "Stand-ins"). Lune kept 364,459 of 364,572 values of a real place exactly, and the rest within a millionth; luau-roblox lost whole numbers, fonts and meshes. When `rivet` stops needing Lune (plan step 8), the place-file library under Lune is the one to build on.
+- **The owner's place is safe with `rivet place`.** Its own place code (PR 40) kept all 364,572 values of a real game place, where Lune rounded 113 rotations and luau-roblox lost 49,804 values. [bench/places.sh](bench/places.sh) can stay as its check on real places.
 - **Rivet's language server has a bar:** a first answer in under 2 to 4 seconds on 49,000 lines, a hover in under 10 ms, and a new error shown in under 100 ms while typing. Waiting for typing to stop, as lunaut does, costs a second.
 - **Colours should come from the compiler (plan step 9).** Both grammars misread valid Luau that the compiler reads; a grammar for Rivet written beside the compiler would drift the same way.
 - **`rivet` packages must allow two versions of one package (plan step 10).** Two of four real projects need it, so ember's and crater's one version per tree would refuse them. Resolving must also find a version that fits two requirements, which Wally does not always do, and keep a lockfile. And it must use the system's certificates, or it will not work behind a proxy.

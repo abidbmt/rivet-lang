@@ -36,8 +36,8 @@ sh research/bench/packages.sh > research/bench/packages.out       # package mana
 | `tools.py` | times the command-line tools of pains 35, 30 and 33 on the same files and checks what each made: places read back by `tools-dump.luau` (Lune), formatted files compiled again; `tools-corpus.py` picks the files it formats |
 | `fetch-tools.sh` | each tool's own release at a pinned version, or a build of its clone where the release does not run here |
 | `runtimes.py` | the runtimes of pain 31 on 11 programs from Luau's own benchmark suite, each with a shim in place of its `bench_support` |
-| `rivet-in-r-engine.sh` | builds each game in `examples/` in a scratch folder and plays it in r-engine, server and client, for 10 seconds of its clock |
-| `places.sh` | Lune and luau-roblox read and write back three places from the collection; `places-dump.luau` prints every property before and after, `places-values.luau` two values as a script gets them |
+| `rivet-in-r-engine.sh` | builds each game in `examples/` into a place, in a scratch folder, and plays the place in r-engine, server and client, for 10 seconds of its clock; then once more with a stop planted |
+| `places.sh` | Lune, luau-roblox and `rivet place --template` read and write back three places from the collection; `places-dump.luau` prints every property before and after, `places-values.luau` two values as a script gets them |
 | `lsp.py` | an LSP client that times the language servers of pain 32 on one project, as an editor would ask them |
 | `grammars.sh` | the tree-sitter grammars for Luau on every file of corpus F that Luau compiles |
 | `packages.sh` | Wally, ember and pesde on four real projects' `wally.toml`, each from an empty home folder |
