@@ -8,6 +8,8 @@ tag struct Rock: BasePart {
     @was(hp)
     hits: int = 3
     glow: Color3? = nil
+    vein: Rock?
+    cart: Model? = nil
 }
 
 tag struct Sign: TextLabel {
@@ -36,6 +38,16 @@ fn first_rock() -> Rock? {
     nil
 }
 
+-- An Instance in a field: set, read back (nil once it is gone), and cleared.
+fn link(rock: Rock, next: Rock) {
+    rock.vein = next
+    if let vein = rock.vein {
+        print("{rock.Name} runs on to {vein.Name}")
+    }
+    rock.cart = workspace.FindFirstChild("Cart") as? Model
+    rock.cart = nil
+}
+
 fn worn() {
     let rock = first_rock() ?? return
     rock.hits *= 2
@@ -54,6 +66,7 @@ on workspace.ChildAdded |child| {
     let rock = child as? Rock ?? return
     strike(rock)
     worn()
+    link(rock, make(rock.Position + Vector3(0, 0, 4)))
 }
 
 server remote fn hit(player: Player, rock: Rock) {
@@ -79,5 +92,8 @@ client {
             TextLabel(Text: "{rock.hits} left", Size: UDim2(1, 0, 1, 0))
         }
         hit(rock)
+        -- waits until the next rock along the vein is on this client
+        let vein = await rock.vein ?? return
+        print("{rock.Name} runs on to {vein.Name}")
     }
 }

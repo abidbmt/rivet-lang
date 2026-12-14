@@ -1,0 +1,15 @@
+snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== on Roblox 0.750, Luau execution tasks
+bufferutil                  137.653 us a snapshot   (3 runs: 137.653, 137.113, 138.99)
+target                       21.458 us a snapshot   (3 runs: 26.11, 21.458, 20.619)
+voidsentry2                 113.993 us a snapshot   (3 runs: 110.296, 122.39, 113.993)
+target --!native             22.330 us a snapshot   (3 runs: 22.33, 21.647, 22.486)
+bufferutil                    3.311 us a cast   (3 runs: 3.402, 3.161, 3.311)
+target                        1.679 us a cast   (3 runs: 2.108, 1.575, 1.679)
+voidsentry2                   2.911 us a cast   (3 runs: 2.828, 2.911, 2.941)
+target --!native              1.691 us a cast   (3 runs: 1.682, 1.691, 1.773)
+bytes, as Roblox would send them before (and after) packing:
+bufferutil               show 1614 (1056), cast 29
+target                   show 1612 (1055), cast 29
+voidsentry2              show 1614 (1058), cast 29
+target --!native         show 1612 (1055), cast 29

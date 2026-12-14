@@ -469,17 +469,22 @@ client {
 
 ### Tags and attributes
 
-A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
+A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. A field may also hold an Instance, of a class or a tag struct, written optional (`hub: Part?`): a read gives it while it is in the game and on this side, and `nil` when the field is empty, the Instance is destroyed, or it has not streamed in yet; `await spinner.hub` waits until it is there. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name.
 
 ```rivet
 tag struct Spinner: BasePart {
     @was(rate)
     speed: number = 90
     turns: int = 0
+    hub: Part?
 }
 let wheel = Spinner.add(Part(Name: "Wheel", Anchored: true, Parent: workspace), speed: 120)
 wheel.turns += 1
 wheel.CFrame *= CFrame.Angles(0, math.rad(wheel.speed), 0)
+wheel.hub = Part(Name: "Hub", Anchored: true, Parent: workspace)
+if let hub = wheel.hub {
+    print("{wheel.Name} turns around {hub.Name}")
+}
 on Spinner.added |spinner| {
     print("{spinner.Name} turns at {spinner.speed}")
 }
@@ -498,6 +503,8 @@ client {
         BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: spinner) {
             TextLabel(Text: "{spinner.turns} turns", Size: UDim2(1, 0, 1, 0))
         }
+        let hub = await spinner.hub ?? return
+        print("{spinner.Name} turns around {hub.Name}")
     }
 }
 ```

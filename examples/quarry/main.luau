@@ -5,7 +5,7 @@
 local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1010 18 1011 19 1012 18 1013 22 1014 23 1015 24 1016 23 1017 25 1018 23 1019 26 1020 23 1021 27 1022 23 1023 28 1024 23 1025 29 1026 23 1027 22 1028 34 1029 35 1030 36 1031 35 1032 37 1033 35 1034 38 1035 35 1036 39 1037 35 1038 40 1039 35 1040 41 1041 35 1042 34 1043 46 1044 47 1045 48 1046 47 1047 49 1048 47 1049 50 1050 47 1051 51 1052 47 1053 52 1054 47 1055 53 1056 47 1057 46 1058 58 1059 59 1060 60 1061 59 1062 61 1063 59 1064 62 1065 59 1066 63 1067 59 1068 64 1069 59 1070 58 1071 69 1072 70 1075 69 1076 74 1077 75 1078 74 1079 79 1080 80 1081 81 1082 82 1083 81 1084 83 1085 81 1086 84 1087 81 1088 85 1089 81 1090 80 1091 87 1092 88 1093 87 1094 89 1095 87 1096 90 1097 87 1098 91 1099 87 1100 80 1101 93 1102 94 1103 93 1104 95 1105 93 1106 96 1107 93 1108 80 1109 79 1110 102 1111 103 1115 104 1116 105 1117 106 1118 107 1121 110 1122 107 1123 114 1124 115 1125 116 1126 117 1128 119 1129 117 1130 122 1131 123 1132 124 1133 125 1135 127 1136 125 1137 131 1138 132 1139 131 1140 135 1141 136 1142 135 1143 149 1144 150 1145 151 1146 152 1148 154 1149 152 1150 196 1151 197 1152 198 1153 199 1154 200 1155 201 1156 202 1157 203 1158 204 1159 205 1160 206 1161 208 1162 209 1163 210 1164 209 1165 211 1166 209 1167 212 1168 209 1169 213 1170 209 1171 214 1172 209 1173 215 1174 209 1175 208 1176 220 1177 221 1178 220 1179 252 1180 253 1181 254 1182 255 1183 256 1185 260 1186 261 1188 265 1189 266 1190 267 1191 268 1192 269 1193 270 1194 271 1197 275 1198 276 1199 277 1200 278 1203 281 1204 278 1205 284 1206 285 1207 286 1208 287 1210 290 1211 291 1212 292 1215 293 1225 294 1235 295 1246 292 1247 298 1248 299 1249 300 1250 301 1251 302 1252 303 1253 304 1255 306 1256 307 1257 308 1258 309 1260 311 1261 312 1263 314 1264 315 1266 317 1267 318 1269 321 1270 322 1281 325 1282 326 1290 327 1292 330 1293 331 1294 332 1295 333 1302 334 1303 335 1305 338 1306 339 1314 340 1316 366 1317 368 1321 369 1323 370 1324 371 1326 373 1327 374 1329 375 1330 376 1332 378 1335 379 1337 380 1339 367 1346 383 1347 384 1350 385 1359 386 1369 384 1371 394 1372 395 1385 396 1386 395 1387 400 1388 402 1392 403 1393 404 1395 406 1396 407 1397 408 1399 410 1400 411 1401 412 1403 414 1406 415 1407 416 1409 418 1410 419 1411 420 1413 422 1415 423 1418 424 1419 425 1421 401 1431 429 1432 431 1436 432 1437 433 1439 435 1440 436 1441 437 1443 439 1445 440 1446 441 1447 442 1449 444 1452 445 1453 446 1454 447 1455 448 1458 430 1468 452 1469 454 1473 455 1474 456 1475 457 1477 459 1479 460 1480 461 1481 462 1483 464 1484 465 1487 466 1489 467 1491 453 1501 611 1502 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 341, "digging.rivet", 388, "screen.rivet", 477, "main.rivet", 608}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1013 18 1014 19 1015 18 1016 22 1017 23 1018 24 1019 23 1020 25 1021 23 1022 26 1023 23 1024 27 1025 23 1026 28 1027 23 1028 29 1029 23 1030 22 1031 34 1032 35 1033 36 1034 35 1035 37 1036 35 1037 38 1038 35 1039 39 1040 35 1041 40 1042 35 1043 41 1044 35 1045 34 1046 46 1047 47 1048 48 1049 47 1050 49 1051 47 1052 50 1053 47 1054 51 1055 47 1056 52 1057 47 1058 53 1059 47 1060 46 1061 58 1062 59 1063 60 1064 59 1065 61 1066 59 1067 62 1068 59 1069 63 1070 59 1071 64 1072 59 1073 58 1074 69 1075 70 1078 69 1079 74 1080 75 1081 74 1082 79 1083 80 1084 81 1085 82 1086 81 1087 83 1088 81 1089 84 1090 81 1091 85 1092 81 1093 80 1094 87 1095 88 1096 87 1097 89 1098 87 1099 90 1100 87 1101 91 1102 87 1103 80 1104 93 1105 94 1106 93 1107 95 1108 93 1109 96 1110 93 1111 80 1112 79 1113 102 1114 103 1118 104 1119 105 1120 106 1121 107 1124 110 1125 107 1126 114 1127 115 1128 116 1129 117 1131 119 1132 117 1133 122 1134 123 1135 124 1136 125 1138 127 1139 125 1140 131 1141 132 1142 131 1143 135 1144 136 1145 135 1146 149 1147 150 1148 151 1149 152 1151 154 1152 152 1153 196 1154 197 1155 198 1156 199 1157 200 1158 201 1159 202 1160 203 1161 204 1162 205 1163 206 1164 208 1165 209 1166 210 1167 209 1168 211 1169 209 1170 212 1171 209 1172 213 1173 209 1174 214 1175 209 1176 215 1177 209 1178 208 1179 220 1180 221 1181 220 1182 252 1183 253 1184 254 1185 255 1186 256 1188 260 1189 261 1191 265 1192 266 1193 267 1194 268 1195 269 1196 270 1197 271 1200 276 1201 277 1205 278 1206 277 1207 281 1208 282 1209 283 1210 284 1212 287 1213 288 1214 289 1217 290 1227 291 1237 292 1248 289 1249 295 1250 296 1251 297 1252 298 1253 299 1254 300 1255 301 1257 303 1258 304 1259 305 1260 306 1262 308 1263 309 1265 311 1266 312 1268 314 1269 315 1271 318 1272 319 1283 322 1284 323 1292 324 1293 323 1294 327 1295 328 1296 329 1297 330 1304 331 1305 332 1307 335 1308 336 1316 337 1318 363 1319 365 1323 366 1325 367 1326 368 1328 370 1329 371 1331 372 1332 373 1334 375 1337 376 1339 377 1341 364 1348 380 1349 381 1352 382 1361 383 1371 381 1373 391 1374 392 1387 393 1388 392 1389 397 1390 399 1394 400 1395 401 1397 403 1398 404 1399 405 1401 407 1403 408 1404 409 1406 411 1409 412 1410 413 1412 415 1413 416 1414 417 1416 419 1418 420 1421 421 1422 422 1424 398 1434 426 1435 428 1439 429 1440 430 1442 432 1443 433 1444 434 1446 436 1448 437 1449 438 1450 439 1452 441 1455 442 1456 443 1457 444 1458 445 1461 427 1471 449 1472 451 1476 452 1477 453 1478 454 1480 456 1482 457 1483 458 1484 459 1486 461 1487 462 1490 463 1492 464 1494 450 1504 614 1505 0", {"rules.rivet", 0, "look.rivet", 193, "quarry.rivet", 228, "miner.rivet", 338, "digging.rivet", 385, "screen.rivet", 474, "main.rivet", 611}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -362,6 +362,16 @@ local function rivet_Rock_zone(i: Instance): any
 	end
 	return 1
 end
+local function rivet_Rock_behind(i: Instance): any
+	local v = i:GetAttribute("behind")
+	if typeof(v) == "InstanceHandle" then
+		v = v:Get()
+		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Gate") then
+			return v
+		end
+	end
+	return nil
+end
 local function rivet_Gate_label(i: Instance): any
 	local v = i:GetAttribute("label")
 	if type(v) == "string" then
@@ -382,13 +392,6 @@ local function rivet_Gate_paid(i: Instance): any
 		return v
 	end
 	return 0
-end
-local function rivet_Gate_zone(i: Instance): any
-	local v = i:GetAttribute("zone")
-	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
-		return v
-	end
-	return 2
 end
 local function rivet_Cart_rate(i: Instance): any
 	local v = i:GetAttribute("rate")
@@ -1194,13 +1197,12 @@ local function regrow(rock_)
 		paint(rock_)
 	end, true)), rock_)
 end
-local function open(zone)
-	for _, gate_ in rivet_tagged("Gate", "BasePart") do
-		if rivet_Gate_zone(gate_) == zone and rivet_Gate_paid(gate_) < rivet_Gate_cost(gate_) then
-			return false
-		end
+local function shut_by(rock_)
+	local gate_ = rivet_Rock_behind(rock_)
+	if gate_ == nil then
+		return nil
 	end
-	return true
+	return if rivet_Gate_paid(gate_) < rivet_Gate_cost(gate_) then gate_ else nil
 end
 local function swing_open(gate_)
 	gate_.Color = OPEN
@@ -1252,16 +1254,16 @@ local function build_quarry()
 		wall(Vector3.new(25, 0, z), Vector3.new(38, 24, 4), quarry)
 		wall(Vector3.new(0, 16, z), Vector3.new(12, 8, 4), quarry)
 	end
-	gate(Vector3.new(0, 6, 22), "Iron Gate", 300, 2, quarry)
-	gate(Vector3.new(0, 6, 70), "Crystal Gate", 1500, 3, quarry)
+	local iron = gate(Vector3.new(0, 6, 22), "Iron Gate", 300, quarry)
+	local crystal = gate(Vector3.new(0, 6, 70), "Crystal Gate", 1500, quarry)
 	for i = 0, 14 do
-		rock(Vector3.new(-36 + i % 5 * 18, 0, -42 + i // 5 * 22), 1, quarry)
+		rock(Vector3.new(-36 + i % 5 * 18, 0, -42 + i // 5 * 22), 1, nil, quarry)
 	end
 	for i = 0, 7 do
-		rock(Vector3.new(-33 + i % 4 * 22, 0, 34 + i // 4 * 22), 2, quarry)
+		rock(Vector3.new(-33 + i % 4 * 22, 0, 34 + i // 4 * 22), 2, iron, quarry)
 	end
 	for i = 0, 4 do
-		rock(Vector3.new(-32 + i * 14, 0, 92), 3, quarry)
+		rock(Vector3.new(-32 + i * 14, 0, 92), 3, crystal, quarry)
 	end
 	cart(Vector3.new(-30, 0, 8), 100, quarry)
 	cart(Vector3.new(30, 0, 100), 150, quarry)
@@ -1278,7 +1280,7 @@ function wall(at, size, quarry)
 		_6.Parent = quarry
 	end
 end
-function gate(at, label, cost, zone, quarry)
+function gate(at, label, cost, quarry)
 	local part = Instance.new("Part")
 	part.Name = label
 	part.Size = Vector3.new(12, 12, 2)
@@ -1287,9 +1289,9 @@ function gate(at, label, cost, zone, quarry)
 	part.Material = Enum.Material.DiamondPlate
 	part.Anchored = true
 	part.Parent = quarry
-	rivet_tag(part, "Gate", "label", label, "cost", cost, "zone", zone)
+	return rivet_tag(part, "Gate", "label", label, "cost", cost)
 end
-function rock(at, zone, quarry)
+function rock(at, zone, behind, quarry)
 	local spot = at + Vector3.new(math.random(-4, 4), 2, math.random(-4, 4))
 	local size = 3.5 + zone * 0.8
 	local part = Instance.new("Part")
@@ -1300,7 +1302,7 @@ function rock(at, zone, quarry)
 	part.Anchored = true
 	part.Parent = quarry
 	local ore = grow(zone, math.random())
-	rivet_tag(part, "Rock", "ore", ore, "hits", toughness(ore), "zone", zone)
+	rivet_tag(part, "Rock", "ore", ore, "hits", toughness(ore), "zone", zone, "behind", behind)
 end
 function cart(at, rate, quarry)
 	local part = Instance.new("Part")
@@ -1396,8 +1398,9 @@ local function strike(player, rock_)
 		remote_tell:FireClient(player, "Walk up to the rock to mine it")
 		return
 	end
-	if not open(rivet_Rock_zone(rock_)) then
-		remote_tell:FireClient(player, "That rock is past a closed gate")
+	local gate_ = shut_by(rock_)
+	if gate_ ~= nil then
+		remote_tell:FireClient(player, `That rock is past the {rivet_Gate_label(gate_)}`)
 		return
 	end
 	local miner_bag = miner.bag

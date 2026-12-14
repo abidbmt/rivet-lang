@@ -1,0 +1,23 @@
+option Validate = Basic;
+option DecodeStruct = Table;
+
+struct Snap {
+  id: u16,
+  position: vector,
+  health: u8(0..100),
+  state: u8(0..3),
+}
+
+event Show {
+  From: Server,
+  Type: Reliable,
+  Call: SingleSync,
+  Data: Snap[],
+}
+
+event Cast {
+  From: Client,
+  Type: Reliable,
+  Call: SingleSync,
+  Data: (u8(0..2), vector),
+}

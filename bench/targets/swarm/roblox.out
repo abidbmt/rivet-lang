@@ -1,0 +1,79 @@
+swarm: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+anatta on Roblox: sk printed ---
+[ERROR] TaskScript:4318: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 4392 - function _replace
+    Script 'TaskScript', Line 4318 - function map
+    Script 'TaskScript', Line 7600 - function step
+    Script 'TaskScript', Line 7634
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:4318: Script timeout: exhausted allowed execution time
+
+stitch on Roblox: llowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 3524 - function getComponent
+    Script 'TaskScript', Line 3192 - function getComponent
+    Script 'TaskScript', Line 3648 - function forEach
+    Script 'TaskScript', Line 3999 - function step
+    Script 'TaskScript', Line 4044
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:3192: Script timeout: exhausted allowed execution time
+
+anatta on Roblox: ks/6720d8f9-6f9b-4f1c-8741-a76376a8af0f
+--- what the task printed ---
+[ERROR] TaskScript:7592: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 4318 - function map
+    Script 'TaskScript', Line 7592 - function step
+    Script 'TaskScript', Line 7634
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:7592: Script timeout: exhausted allowed execution time
+
+stitch on Roblox: dfe05bc-758e-4566-aba0-073b7356a621
+--- what the task printed ---
+[ERROR] TaskScript:3999: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 3643 - function forEach
+    Script 'TaskScript', Line 3999 - function step
+    Script 'TaskScript', Line 4044
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:3999: Script timeout: exhausted allowed execution time
+
+anatta on Roblox: sk printed ---
+[ERROR] TaskScript:4318: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 4392 - function _replace
+    Script 'TaskScript', Line 4318 - function map
+    Script 'TaskScript', Line 7592 - function step
+    Script 'TaskScript', Line 7634
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:4318: Script timeout: exhausted allowed execution time
+
+stitch on Roblox: 701b735-02d8-4e49-83c9-ac156650f9ba
+--- what the task printed ---
+[ERROR] TaskScript:3999: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 3648 - function forEach
+    Script 'TaskScript', Line 3999 - function step
+    Script 'TaskScript', Line 4044
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:3999: Script timeout: exhausted allowed execution time
+
+== on Roblox 0.750, Luau execution tasks
+rivet                         9.949 ms a step   (3 runs: 9.949, 9.629, 10.03)
+anatta                   failed
+by-hand-in-order              2.374 ms a step   (3 runs: 2.255, 2.374, 2.382)
+ecr                           1.735 ms a step   (3 runs: 1.698, 1.747, 1.735)
+ecr-ts                        1.695 ms a step   (3 runs: 1.695, 1.715, 1.655)
+jecs                          1.563 ms a step   (3 runs: 1.563, 1.566, 1.531)
+pepecs                        1.635 ms a step   (3 runs: 1.65, 1.584, 1.635)
+stitch                   failed
+target                        1.214 ms a step   (3 runs: 1.214, 1.252, 1.178)
+rivet --!native               9.904 ms a step   (3 runs: 10.368, 9.904, 9.424)
+target --!native              1.264 ms a step   (3 runs: 1.203, 1.281, 1.264)

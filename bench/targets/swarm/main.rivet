@@ -1,0 +1,94 @@
+let COUNT = 50000
+let STEPS = 60
+let RUNS = 7
+let EDGE = 500
+
+struct Mob {
+    position: Vector3
+    velocity: Vector3
+    health: int
+    burning: number?
+    frozen: bool
+}
+
+let mobs: [Mob] = []
+var spawned = 0
+
+fn spawn(now: number) {
+    spawned += 1
+    let k = spawned
+    var burning: number? = nil
+    if k % 4 == 0 {
+        burning = now + (k % 10) / 10 + 0.5
+    }
+    mobs.push(Mob(
+        position: Vector3(k * 37 % 1000 - 500, 0, k * 91 % 1000 - 500),
+        velocity: Vector3(k % 7 - 3, 0, k % 5 - 2),
+        health: 20 + k % 80,
+        burning: burning,
+        frozen: k % 8 == 3,
+    ))
+}
+
+fn step(now: number, dt: number) {
+    for mob in mobs {
+        if not mob.frozen {
+            mob.position += mob.velocity * dt
+            if math.abs(mob.position.X) > EDGE {
+                mob.velocity = Vector3(-mob.velocity.X, 0, mob.velocity.Z)
+            }
+        }
+        if let ends = mob.burning {
+            mob.health -= 1
+            if now >= ends {
+                mob.burning = nil
+            }
+        }
+    }
+    let before = mobs.len()
+    mobs.retain(|m| m.health > 0)
+    for _ in 1..before - mobs.len() {
+        spawn(now)
+    }
+}
+
+fn middle(times: [number]) -> number {
+    for i in 2..times.len() {
+        var j = i
+        while j > 1 and times[j - 1] > times[j] {
+            let t = times[j]
+            times[j] = times[j - 1]
+            times[j - 1] = t
+            j -= 1
+        }
+    }
+    times[(times.len() + 1) // 2]
+}
+
+let times: [number] = []
+for run in 1..RUNS {
+    mobs.clear()
+    spawned = 0
+    for _ in 1..COUNT {
+        spawn(0)
+    }
+    var now = 0.0
+    let started = os.clock()
+    for s in 1..STEPS {
+        now += 1 / 60
+        step(now, 1 / 60)
+    }
+    times.push((os.clock() - started) / STEPS)
+}
+
+var health = 0
+var burning = 0
+var spot = 0
+for mob in mobs {
+    health += mob.health
+    if mob.burning != nil {
+        burning += 1
+    }
+    spot += math.floor(mob.position.X * 16) + math.floor(mob.position.Z * 16)
+}
+print("{math.floor(middle(times) * 1000000 + 0.5) / 1000} ms a step, rivet: {mobs.len()} mobs, spawned {spawned}, health {health}, burning {burning}, spot {spot}")

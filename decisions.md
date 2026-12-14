@@ -1091,6 +1091,35 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 39, with 38. Roblox's profilers sample Luau, and a Rivet game's Luau has the handler as an anonymous function at a Luau line. The writer now notes where each function and thread starts (`Luau::functions`), and `rivet profile` reads Studio's Script Profiler export (JSON, read from Roblox's docs, 2026-12-14) or `luau --profile`'s dump and prints each in Rivet's names, with its time in all and by itself, Luau's collector on a line of its own. With no dump, it runs the program off Roblox under `luau --profile`: the 50,000-enemy step shows `step, main.rivet:65` at 94%. The MicroProfiler already shows each thread that can't wait by the same name (2026-12-14, game 11); on Roblox 0.750.0.7502040 a `profilebegin`/`profileend` pair costs 0.045 µs (middle of 9 runs of 200,000, through Open Cloud), a millionth of game 2's 3.4 ms step, so the labels stay in every build. A profile on real Roblox can't be taken here: `ScriptProfilerService:ServerStart` in an Open Cloud task stops with "lacking capability Plugin", so the owner's export from Studio is the check on Roblox; the reader is tested on the export's documented form with game 2's Luau. Not labelled: functions, since one called in a loop of 50,000 would pay 2 ms a frame and the Script Profiler already samples them by name and line; threads that may wait, since a label can't stay open across a wait; memory categories (`debug.setmemorycategory`), left until a game needs LuauHeap to split its memory.
   undo:    easy: profile.rs; luau.rs named, name_thread; main.rs profile
 
+2026-12-14  A tag struct's field may hold an Instance, read as optional, and `await` waits for it
+  before:  pub tag struct Rock: BasePart { ...  zone: int = 1 }
+           pub tag struct Gate: BasePart { ...  zone: int = 2 }
+           pub fn open(zone: int) -> bool {        -- every gate looked at, matched by a number kept equal by hand
+               for gate in Gate {
+                   if gate.zone == zone and gate.paid < gate.cost {
+                       return false
+                   }
+               }
+               true
+           }
+  after:   pub tag struct Rock: BasePart { ...  zone: int = 1  behind: Gate? }
+           Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: iron)
+           pub fn shut_by(rock: Rock) -> Gate? {
+               let gate = rock.behind ?? return nil
+               if gate.paid < gate.cost { gate } else { nil }
+           }
+           let vein = await rock.vein ?? return   -- on a client, waits until it has streamed in
+  why:     pains 26 and 19. Attributes hold Instances since 2026-07-23, as an InstanceHandle that every client gets and Studio's attribute pane picks (platform/roblox.md), so two tagged things link directly instead of through a name or a number. The field must be optional, since the Instance may be destroyed or not streamed in yet, and the checker then makes every read deal with `nil` (pain 1); `owner: Player` is an error that says `owner: Player?`. A read is `GetAttribute`, `Get()`, then the class (and the tag, for a tag struct) and `Parent ~= nil`. That last test is there because, seen on Roblox, a destroyed Instance stays in the handle on the server with its Parent nil: without it the server would read a destroyed gate as there while a client reads nothing. `await rock.vein` is `Wait()`: a read that can wait is marked as a call that can wait is, and `await` on a field that holds no Instance is an error. Checked on real Roblox, 2026-12-14 (tests/roblox/run.py quarry, 44 checks): every rock past a gate holds it, the server names it when it turns a strike away, the client's label names it, and once the Crystal Gate is destroyed both sides read nil. The read of every tag library for pain 26 still waits for the research thread, as for tag structs themselves.
+           Left out: a property that reads such a field follows the field, not the Instance being destroyed or streaming in, since Roblox's attribute signal fires for neither; and `await` waits as `Wait()` does, which on a client may not end for an Instance the server destroyed (Open Cloud runs no client to check it).
+  undo:    easy: check.rs tag_fields, attributable; luau.rs attr_reader; waits.rs AttrWait
+
+2026-12-14  Tag structs stay on tag signals and GetTagged: Collections are twice as slow where a tag comes or goes, and late
+  before:  rivet_tag_signal("Rock", "BasePart", true):Connect(f)      -- GetInstanceAddedSignal, those tagged already first
+           rivet_tagged("Rock", "BasePart")                           -- GetTagged, each tested with IsA
+  after:   -- the same: CollectionService:CreateCollection("BasePart.Rock", game) was timed and left out
+  why:     pains 26 and 18; the brief was to move `on Rock.added`, `Rock.removed` and `for rock in Rock` onto Collections if that is no slower on Roblox and the runtime gets shorter. On Roblox 0.750, 10,000 parts, middle of nine (bench/tags): adding takes 17.3 ms on tag signals and 37.7 on a Collection, starting with all of them tagged 26.5 and 36.8, removing 13.8 and 29.8, and a loop's Collection alone makes every AddTag twice as slow (7.7 and 17.0). A loop is faster on a Collection (3.3 and 1.4; 7.2 and 2.6 reading a field each), but a Collection takes in a tagged Instance only at the next resumption point, so `Rock.add(part)` then `for rock in Rock` would miss it, and `on Rock.added` runs for those tagged already a resumption point later: game 11 on Collections passed 42 of its 44 checks on real Roblox, the two that failed being labels not yet there. Loops alone on Collections would need a list of Rivet's own additions beside each to stay right, and still slow every tag change, so the runtime would grow, not shrink.
+  undo:    easy: runtime.rs TAGS; bench/tags times both ways
+
 2026-12-14  Saved structs are saved at Roblox's restart notice; a game hears it through Roblox's own event
   before:  -- a restart scheduled for an update or Roblox's maintenance, usually 30 minutes ahead:
            -- nothing happens until BindToClose, which has 30 seconds for every player's save
