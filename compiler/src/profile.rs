@@ -15,6 +15,7 @@
 
 use std::collections::HashMap;
 
+use crate::json::Json;
 use crate::luau::Luau;
 
 /// One function as a profiler names it.
@@ -91,14 +92,13 @@ pub fn luau_profile(text: &str) -> Result<Profile, String> {
 /// function called to reach its child `NodeIds[i]` (both counted from 1). A
 /// function's own time is its nodes' time less their children's.
 pub fn script_profiler(text: &str) -> Result<Profile, String> {
-    let json = Json::parse(text)?;
-    let field = |v: &Json, k: &str| v.get(k).and_then(Json::num).unwrap_or(0.0);
-    let functions = json.get("Functions").map(Json::items).unwrap_or_default();
-    let nodes = json.get("Nodes").map(Json::items).unwrap_or_default();
+    let json = Json::parse(text).map_err(|e| format!("not a Script Profiler export: {e}"))?;
+    let field = |v: &Json, k: &str| v.at(k).num().unwrap_or(0.0);
+    let functions = json.at("Functions").arr();
+    let nodes = json.at("Nodes").arr();
     let ids = |v: &Json, k: &str| -> Vec<usize> {
-        v.get(k)
-            .map(Json::items)
-            .unwrap_or_default()
+        v.at(k)
+            .arr()
             .iter()
             .filter_map(|x| x.num())
             .map(|x| x as usize)
@@ -107,12 +107,8 @@ pub fn script_profiler(text: &str) -> Result<Profile, String> {
     let func = |i: usize| -> Option<Func> {
         let f = functions.get(i.checked_sub(1)?)?;
         Some(Func {
-            source: f
-                .get("Source")
-                .and_then(Json::str)
-                .unwrap_or("")
-                .to_string(),
-            name: f.get("Name").and_then(Json::str).unwrap_or("").to_string(),
+            source: f.at("Source").str().unwrap_or("").to_string(),
+            name: f.at("Name").str().unwrap_or("").to_string(),
             line: field(f, "Line") as u32,
         })
     };
@@ -122,7 +118,7 @@ pub fn script_profiler(text: &str) -> Result<Profile, String> {
             funcs.entry(key).or_default().0 += field(f, "TotalDuration");
         }
     }
-    for node in &nodes {
+    for node in nodes {
         for (&fid, &nid) in ids(node, "FunctionIds").iter().zip(&ids(node, "NodeIds")) {
             let (Some(key), Some(child)) =
                 (func(fid), nid.checked_sub(1).and_then(|n| nodes.get(n)))
@@ -138,9 +134,8 @@ pub fn script_profiler(text: &str) -> Result<Profile, String> {
         }
     }
     let whole = json
-        .get("Categories")
-        .map(Json::items)
-        .unwrap_or_default()
+        .at("Categories")
+        .arr()
         .iter()
         .filter_map(|c| nodes.get((field(c, "NodeId") as usize).checked_sub(1)?))
         .map(|n| field(n, "TotalDuration"))
@@ -256,200 +251,5 @@ fn seconds(micros: f64) -> String {
         format!("{:.2} s", micros / 1e6)
     } else {
         format!("{:.1} ms", micros / 1e3)
-    }
-}
-
-/// Just enough JSON to read the Script Profiler's export.
-enum Json {
-    /// `null`, `true` and `false`, which the export's fields never need.
-    Other,
-    Num(f64),
-    Str(String),
-    Arr(Vec<Json>),
-    Obj(Vec<(String, Json)>),
-}
-
-impl Json {
-    fn parse(text: &str) -> Result<Json, String> {
-        let mut p = JsonReader {
-            b: text.as_bytes(),
-            at: 0,
-        };
-        let v = p.value()?;
-        p.space();
-        if p.at != p.b.len() {
-            return Err(p.fail());
-        }
-        Ok(v)
-    }
-
-    fn get(&self, key: &str) -> Option<&Json> {
-        match self {
-            Json::Obj(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
-            _ => None,
-        }
-    }
-
-    fn items(&self) -> Vec<&Json> {
-        match self {
-            Json::Arr(items) => items.iter().collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    fn num(&self) -> Option<f64> {
-        match self {
-            Json::Num(n) => Some(*n),
-            _ => None,
-        }
-    }
-
-    fn str(&self) -> Option<&str> {
-        match self {
-            Json::Str(s) => Some(s),
-            _ => None,
-        }
-    }
-}
-
-struct JsonReader<'a> {
-    b: &'a [u8],
-    at: usize,
-}
-
-impl JsonReader<'_> {
-    fn fail(&self) -> String {
-        format!("not a Script Profiler export: bad JSON at byte {}", self.at)
-    }
-
-    fn space(&mut self) {
-        while self.at < self.b.len() && self.b[self.at].is_ascii_whitespace() {
-            self.at += 1;
-        }
-    }
-
-    fn eat(&mut self, c: u8) -> bool {
-        self.space();
-        if self.b.get(self.at) == Some(&c) {
-            self.at += 1;
-            true
-        } else {
-            false
-        }
-    }
-
-    fn word(&mut self, w: &str, v: Json) -> Result<Json, String> {
-        if self.b[self.at..].starts_with(w.as_bytes()) {
-            self.at += w.len();
-            Ok(v)
-        } else {
-            Err(self.fail())
-        }
-    }
-
-    fn value(&mut self) -> Result<Json, String> {
-        self.space();
-        match self.b.get(self.at) {
-            Some(b'{') => {
-                self.at += 1;
-                let mut fields = Vec::new();
-                if self.eat(b'}') {
-                    return Ok(Json::Obj(fields));
-                }
-                loop {
-                    self.space();
-                    let Json::Str(k) = self.string()? else {
-                        return Err(self.fail());
-                    };
-                    if !self.eat(b':') {
-                        return Err(self.fail());
-                    }
-                    fields.push((k, self.value()?));
-                    if self.eat(b'}') {
-                        return Ok(Json::Obj(fields));
-                    }
-                    if !self.eat(b',') {
-                        return Err(self.fail());
-                    }
-                }
-            }
-            Some(b'[') => {
-                self.at += 1;
-                let mut items = Vec::new();
-                if self.eat(b']') {
-                    return Ok(Json::Arr(items));
-                }
-                loop {
-                    items.push(self.value()?);
-                    if self.eat(b']') {
-                        return Ok(Json::Arr(items));
-                    }
-                    if !self.eat(b',') {
-                        return Err(self.fail());
-                    }
-                }
-            }
-            Some(b'"') => self.string(),
-            Some(b't') => self.word("true", Json::Other),
-            Some(b'f') => self.word("false", Json::Other),
-            Some(b'n') => self.word("null", Json::Other),
-            Some(_) => {
-                let start = self.at;
-                while self.at < self.b.len()
-                    && matches!(
-                        self.b[self.at],
-                        b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'
-                    )
-                {
-                    self.at += 1;
-                }
-                std::str::from_utf8(&self.b[start..self.at])
-                    .ok()
-                    .and_then(|s| s.parse().ok())
-                    .map(Json::Num)
-                    .ok_or_else(|| self.fail())
-            }
-            None => Err(self.fail()),
-        }
-    }
-
-    fn string(&mut self) -> Result<Json, String> {
-        if self.b.get(self.at) != Some(&b'"') {
-            return Err(self.fail());
-        }
-        self.at += 1;
-        let mut out = Vec::new();
-        while let Some(&c) = self.b.get(self.at) {
-            self.at += 1;
-            match c {
-                b'"' => return Ok(Json::Str(String::from_utf8_lossy(&out).into_owned())),
-                b'\\' => {
-                    let e = *self.b.get(self.at).ok_or_else(|| self.fail())?;
-                    self.at += 1;
-                    match e {
-                        b'n' => out.push(b'\n'),
-                        b't' => out.push(b'\t'),
-                        b'r' => out.push(b'\r'),
-                        b'b' => out.push(8),
-                        b'f' => out.push(12),
-                        b'u' => {
-                            let hex = self
-                                .b
-                                .get(self.at..self.at + 4)
-                                .ok_or_else(|| self.fail())?;
-                            self.at += 4;
-                            let code = u32::from_str_radix(&String::from_utf8_lossy(hex), 16)
-                                .map_err(|_| self.fail())?;
-                            let ch = char::from_u32(code).unwrap_or('\u{fffd}');
-                            let mut buf = [0; 4];
-                            out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
-                        }
-                        other => out.push(other),
-                    }
-                }
-                _ => out.push(c),
-            }
-        }
-        Err(self.fail())
     }
 }

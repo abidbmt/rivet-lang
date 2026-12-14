@@ -133,7 +133,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
             words.as_slice(),
             ["saved"] | ["tag"] | ["entity"] | ["client", "entity"]
         ),
-        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"],
+        DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
     }
 }
@@ -3035,7 +3035,14 @@ impl<'a> Checker<'a> {
             return;
         }
         let client = !mods.is_empty() && mods[0].text == "client";
+        let synced = !mods.is_empty() && mods[0].text == "synced";
         match decl {
+            DeclKind::Let { .. } if synced => {
+                self.error(
+                    mods[0].span,
+                    "a synced name is the server's, sent to every client each time it changes, so it is a `var`",
+                );
+            }
             DeclKind::Let {
                 pat,
                 ty,
@@ -3107,16 +3114,21 @@ impl<'a> Checker<'a> {
                 name,
                 ty,
                 value: Some(value),
-            } => self.binding(
-                &name.text,
-                name.span,
-                *ty,
-                Some(*value),
-                true,
-                client,
-                span,
-                out,
-            ),
+            } => {
+                self.binding(
+                    &name.text,
+                    name.span,
+                    *ty,
+                    Some(*value),
+                    true,
+                    client,
+                    span,
+                    out,
+                );
+                if synced {
+                    self.synced(name, span, out);
+                }
+            }
             DeclKind::Enum { name, .. } => {
                 if !self.at_top() {
                     self.planned(name.span, "an enum inside a block");
@@ -3414,6 +3426,139 @@ impl<'a> Checker<'a> {
             value: v,
             span,
         });
+    }
+
+    /// `synced var round = ...`: the server's name, which every client reads
+    /// as the server last sent it. The client starts with the value as
+    /// declared, worked out on its own side; then a client remote the
+    /// checker makes here, `synced_round`, sets its copy each time the server
+    /// sends one (`crate::follow` marks each change on the server).
+    fn synced(&mut self, name: &tree::Name, span: Span, out: &mut Block) {
+        let Some(&TStmt::Let { local, value, .. }) = out.stmts.last() else {
+            return;
+        };
+        if self.p.locals[local as usize].name != name.text {
+            return;
+        }
+        let ty = self.p.locals[local as usize].ty;
+        self.p.locals[local as usize].side = Side::Both;
+        if !self.sendable_to_client(ty, &mut Vec::new()) {
+            let msg = format!(
+                "a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `{}` is {}",
+                name.text,
+                self.name_of(ty)
+            );
+            let mut d = Diagnostic::new(name.span, msg);
+            if self.has_entity(ty) {
+                d = d
+                    .help("an entity's handle means nothing on the other side: sync what it holds");
+            }
+            self.diags.push(d);
+            return;
+        }
+        if let Some(at) = self.not_both(value, &mut Vec::new()) {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("every client starts with `{}` as it is declared, until the server first sends it, so its value can use only what both sides have", name.text),
+                )
+                .help("start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server"),
+            );
+            return;
+        }
+        let remote = format!("synced_{}", name.text);
+        if let Some(f) = self
+            .p
+            .fns
+            .iter()
+            .find(|f| f.remote != Remote::No && f.name == remote)
+        {
+            let at = f.span;
+            self.diags.push(Diagnostic::new(
+                at,
+                format!(
+                    "`{remote}` is the remote that sends `{}`: give this one another name",
+                    name.text
+                ),
+            ));
+            return;
+        }
+        if !self.game_name(name, "synced name") {
+            return;
+        }
+        // The client's copy is set by the remote's one line, `round = value`.
+        let param = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "value".to_string(),
+            ty,
+            mutable: false,
+            span: name.span,
+            side: Side::Both,
+            made: Made::No,
+        });
+        let given = self.p.add(TExprKind::Local(param), ty, name.span);
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: remote,
+            generics: Vec::new(),
+            params: vec![param],
+            defaults: Vec::new(),
+            ret: UNIT,
+            body: Block {
+                stmts: vec![TStmt::Assign {
+                    place: Place::Local(local),
+                    value: given,
+                    span: name.span,
+                }],
+                tail: None,
+            },
+            span: name.span,
+            side: Side::Client,
+            remote: Remote::Client,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            latest: false,
+            test: None,
+        });
+        self.p.synced.push((local, fid));
+        out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// Where a synced name's first value reads what only one side has:
+    /// anything but plain values, `nil`, and structs, lists and maps made of
+    /// them, with each struct's defaults.
+    fn not_both(&self, v: TExprId, seen: &mut Vec<StructId>) -> Option<Span> {
+        let x = self.p.expr(v);
+        let ok = match &x.kind {
+            TExprKind::Nil | TExprKind::NewList(_) | TExprKind::NewMap(_) => true,
+            TExprKind::NewStruct(sid, _) => {
+                if !seen.contains(sid) {
+                    seen.push(*sid);
+                    let defaults: Vec<TExprId> = self.p.structs[*sid as usize]
+                        .fields
+                        .iter()
+                        .filter_map(|(_, _, d)| *d)
+                        .collect();
+                    for d in defaults {
+                        if let Some(at) = self.not_both(d, seen) {
+                            return Some(at);
+                        }
+                    }
+                }
+                true
+            }
+            _ => self.pure_here(v),
+        };
+        if !ok {
+            return Some(x.span);
+        }
+        for c in self.p.children(v) {
+            if let Some(at) = self.not_both(c, seen) {
+                return Some(at);
+            }
+        }
+        None
     }
 
     /// `x as? T`: the Instance as the class, tag struct or type with
@@ -9052,8 +9197,13 @@ impl<'a> Checker<'a> {
     }
 
     fn pure(&self, v: TExprId) -> bool {
+        self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c))
+    }
+
+    /// Whether `v` itself, not what it reads, gives the same on each side.
+    fn pure_here(&self, v: TExprId) -> bool {
         let api = api();
-        let ok = match &self.p.expr(v).kind {
+        match &self.p.expr(v).kind {
             TExprKind::Number(_)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
@@ -9072,8 +9222,7 @@ impl<'a> Checker<'a> {
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(_)),
             _ => false,
-        };
-        ok && self.p.children(v).into_iter().all(|c| self.pure(c))
+        }
     }
 
     /// Checks that each side uses only what lives on it, and works out what
@@ -9273,6 +9422,10 @@ impl<'a> Checker<'a> {
             }
         }
         self.diags.extend(errors);
+        // Each client keeps its own copy of a synced name, which its remote sets.
+        for &(l, _) in &self.p.synced {
+            client_locals[l as usize] = true;
+        }
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
     }

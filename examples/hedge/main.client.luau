@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 580 141 581 142 582 141 583 240 584 242 585 243 586 244 587 253 588 254 589 256 590 257 592 258 593 259 594 260 595 261 596 262 601 256 602 481 604 482 605 483 609 484 613 485 615 486 619 487 620 488 621 489 622 490 626 491 627 492 628 493 629 494 630 485 632 496 634 497 638 498 639 499 640 500 641 501 642 502 643 503 644 504 645 496 647 506 649 507 650 508 651 509 652 510 653 511 654 512 655 513 656 514 657 506 659 516 660 517 664 518 668 519 669 520 670 521 671 522 672 523 673 524 674 525 675 526 681 516 683 484 687 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 578 248 584 141 585 142 586 141 587 240 588 242 589 243 590 244 591 253 592 254 593 256 594 257 596 258 597 259 598 260 599 261 600 262 605 256 606 481 608 482 609 483 613 484 617 485 619 486 623 487 624 488 625 489 626 490 630 491 631 492 632 493 633 494 634 485 636 496 638 497 642 498 643 499 644 500 645 501 646 502 647 503 648 504 649 496 651 506 653 507 654 508 655 509 656 510 657 511 658 512 659 513 660 514 661 506 663 516 664 517 668 518 672 519 673 520 674 521 675 522 676 523 677 524 678 525 679 526 685 516 687 484 691 0", {"rules.rivet", 0, "look.rivet", 235, "keeper.rivet", 244, "garden.rivet", 299, "gardener.rivet", 394, "screen.rivet", 476, "main.rivet", 529}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -227,11 +227,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -273,8 +277,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
