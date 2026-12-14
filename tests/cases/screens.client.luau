@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 710 16 711 87 712 88 713 90 714 91 717 90 720 94 721 95 722 94 723 99 724 100 727 101 733 100 734 101 735 105 737 106 741 107 748 108 752 109 761 110 768 111 774 110 775 113 776 114 778 115 780 117 786 118 790 119 793 120 798 122 800 123 809 117 811 108 815 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 719 16 720 87 721 88 722 90 723 91 726 90 729 94 730 95 731 94 732 99 733 100 736 101 742 100 743 101 744 105 746 106 750 107 757 108 761 109 770 110 777 111 783 110 784 113 785 114 787 115 789 117 795 118 799 119 802 120 807 122 809 123 818 117 820 108 824 0", {"screens.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -382,7 +382,7 @@ local remote_show_board = rivet_remotes:WaitForChild("show_board")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -396,48 +396,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -449,7 +458,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -480,7 +489,7 @@ do
 		at = int(at, a2)
 		return taken(at)
 	end
-	function rivet_unpack.show_board(b, x)
+	@native function rivet_unpack.show_board(b, x)
 		local len, at = buffer.len(b), 0
 		local n1
 		n1, at = readuint(b, at, len)
@@ -492,11 +501,11 @@ do
 				n5, at = readuint(b, at, len)
 				local v4 = buffer.readstring(b, at, n5)
 				at += n5
-				local v6
-				v6, at = readint(b, at, len)
+				local v6 = buffer.readu8(b, at)
 				v3 = {name = v4, made = v6}
 			end
 			a1[i2] = v3
+			at += 1
 		end
 		return a1
 	end

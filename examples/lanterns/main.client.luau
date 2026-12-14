@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 579 63 580 64 581 65 582 64 583 66 584 64 585 67 586 64 587 68 588 64 589 63 590 72 591 73 592 74 593 73 594 75 595 73 596 76 597 73 598 77 599 73 600 72 601 82 602 83 603 84 604 83 605 85 606 83 607 86 608 83 609 82 610 123 611 124 612 123 613 226 614 227 615 229 616 230 618 231 619 232 620 233 621 234 622 235 627 229 628 264 629 265 630 266 631 267 632 272 633 273 634 274 635 273 636 275 637 273 638 276 639 273 640 277 641 273 642 272 643 497 644 498 645 499 646 500 647 499 648 501 653 502 654 501 655 504 656 501 657 506 658 501 659 499 660 498 661 510 662 511 663 512 667 513 668 514 669 515 670 516 674 517 675 518 676 519 677 520 678 521 684 523 685 524 687 526 688 524 689 529 691 530 692 531 699 532 703 534 705 535 709 536 710 537 711 538 712 539 713 540 714 541 715 542 716 543 717 534 719 545 721 546 722 547 723 548 724 549 725 550 726 551 727 552 728 553 729 545 731 557 737 558 742 559 743 560 744 561 745 562 746 563 747 564 748 565 749 566 750 567 751 568 752 569 758 559 759 571 760 572 761 573 762 574 763 575 767 576 768 577 769 578 770 579 771 580 777 571 778 582 779 583 780 584 782 586 787 587 788 588 789 589 790 590 792 586 794 557 795 594 796 595 800 596 804 597 805 598 806 599 807 600 808 601 809 602 810 603 811 604 817 594 819 532 823 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 586 63 587 64 588 65 589 64 590 66 591 64 592 67 593 64 594 68 595 64 596 63 597 72 598 73 599 74 600 73 601 75 602 73 603 76 604 73 605 77 606 73 607 72 608 82 609 83 610 84 611 83 612 85 613 83 614 86 615 83 616 82 617 123 618 124 619 123 620 226 621 227 622 229 623 230 625 231 626 232 627 233 628 234 629 235 634 229 635 264 636 265 637 266 638 267 639 272 640 273 641 274 642 273 643 275 644 273 645 276 646 273 647 277 648 273 649 272 650 497 651 498 652 499 653 500 654 499 655 501 660 502 661 501 662 504 663 501 664 506 665 501 666 499 667 498 668 510 669 511 670 512 674 513 675 514 676 515 677 516 681 517 682 518 683 519 684 520 685 521 691 523 692 524 694 526 695 524 696 529 698 530 699 531 706 532 710 534 712 535 716 536 717 537 718 538 719 539 720 540 721 541 722 542 723 543 724 534 726 545 728 546 729 547 730 548 731 549 732 550 733 551 734 552 735 553 736 545 738 557 744 558 749 559 750 560 751 561 752 562 753 563 754 564 755 565 756 566 757 567 758 568 759 569 765 559 766 571 767 572 768 573 769 574 770 575 774 576 775 577 776 578 777 579 778 580 784 571 785 582 786 583 787 584 789 586 794 587 795 588 796 589 797 590 799 586 801 557 802 594 803 595 807 596 811 597 812 598 813 599 814 600 815 601 816 602 817 603 818 604 824 594 826 532 830 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -272,7 +272,7 @@ local remote_release = rivet_remotes:WaitForChild("release")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -286,48 +286,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -339,7 +348,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -358,12 +367,10 @@ do
 		end
 		return nil, at
 	end
-	local cases_Hue = {Gold = 0, Rose = 1, Jade = 2, Sky = 3}
 	local names_Hue = {"Gold", "Rose", "Jade", "Sky"}
 	function rivet_pack.pick_hue(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, cases_Hue[a1])
-		at += 1
+		buffer.writeu8(out, at, if a1 == "Gold" then 0 elseif a1 == "Rose" then 1 elseif a1 == "Jade" then 2 else 3)
 		return out
 	end
 end

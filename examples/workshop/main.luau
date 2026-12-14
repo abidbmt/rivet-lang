@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1017 13 1018 14 1019 13 1020 17 1021 18 1022 19 1023 18 1024 20 1025 18 1026 21 1027 18 1028 22 1029 18 1030 17 1031 27 1032 28 1033 29 1034 28 1035 30 1036 28 1037 31 1038 28 1039 32 1040 28 1041 27 1042 36 1043 37 1044 38 1045 37 1046 39 1047 37 1048 40 1049 37 1050 41 1051 37 1052 36 1053 46 1054 47 1055 48 1056 49 1058 51 1059 49 1060 55 1061 56 1062 57 1063 58 1065 60 1066 58 1067 71 1068 72 1069 73 1071 74 1073 76 1074 74 1075 79 1076 80 1077 79 1078 94 1079 95 1080 96 1081 97 1082 98 1083 99 1084 122 1085 124 1086 125 1090 126 1092 127 1095 128 1098 131 1099 133 1101 132 1108 136 1109 138 1113 139 1114 140 1115 141 1117 142 1118 143 1120 145 1122 146 1124 147 1126 137 1137 150 1138 152 1142 153 1143 154 1145 155 1146 156 1148 158 1150 159 1152 160 1154 151 1161 164 1162 165 1163 166 1164 167 1168 168 1170 170 1171 171 1172 172 1173 173 1174 174 1178 175 1181 176 1184 179 1185 180 1186 181 1187 182 1190 185 1191 182 1192 189 1194 190 1195 191 1196 192 1197 193 1198 194 1199 195 1200 196 1201 189 1202 198 1204 199 1205 200 1206 201 1207 202 1208 198 1209 204 1210 205 1211 206 1212 207 1213 208 1214 209 1215 210 1216 212 1217 213 1220 214 1221 215 1223 217 1228 218 1230 219 1234 220 1235 221 1236 222 1237 223 1238 224 1239 218 1242 217 1244 204 1245 230 1246 231 1247 232 1248 233 1249 234 1250 235 1254 236 1255 237 1257 238 1260 239 1262 240 1265 242 1266 243 1267 244 1271 250 1272 251 1274 252 1275 253 1276 254 1278 256 1279 257 1280 258 1282 259 1285 260 1288 263 1290 264 1293 265 1303 264 1305 0", {"main.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1025 13 1026 14 1027 13 1028 17 1029 18 1030 19 1031 18 1032 20 1033 18 1034 21 1035 18 1036 22 1037 18 1038 17 1039 27 1040 28 1041 29 1042 28 1043 30 1044 28 1045 31 1046 28 1047 32 1048 28 1049 27 1050 36 1051 37 1052 38 1053 37 1054 39 1055 37 1056 40 1057 37 1058 41 1059 37 1060 36 1061 46 1062 47 1063 48 1064 49 1066 51 1067 49 1068 55 1069 56 1070 57 1071 58 1073 60 1074 58 1075 71 1076 72 1077 73 1079 74 1081 76 1082 74 1083 79 1084 80 1085 79 1086 94 1087 95 1088 96 1089 97 1090 98 1091 99 1092 122 1093 124 1094 125 1098 126 1100 127 1103 128 1106 131 1107 133 1109 132 1116 136 1117 138 1121 139 1122 140 1123 141 1125 142 1126 143 1128 145 1130 146 1132 147 1134 137 1145 150 1146 152 1150 153 1151 154 1153 155 1154 156 1156 158 1158 159 1160 160 1162 151 1169 164 1170 165 1171 166 1172 167 1176 168 1178 170 1179 171 1180 172 1181 173 1182 174 1186 175 1189 176 1192 179 1193 180 1194 181 1195 182 1198 185 1199 182 1200 189 1202 190 1203 191 1204 192 1205 193 1206 194 1207 195 1208 196 1209 189 1210 198 1212 199 1213 200 1214 201 1215 202 1216 198 1217 204 1218 205 1219 206 1220 207 1221 208 1222 209 1223 210 1224 212 1225 213 1228 214 1229 215 1231 217 1236 218 1238 219 1242 220 1243 221 1244 222 1245 223 1246 224 1247 218 1250 217 1252 204 1253 230 1254 231 1255 232 1256 233 1257 234 1258 235 1262 236 1263 237 1265 238 1268 239 1270 240 1273 242 1274 243 1275 244 1279 250 1280 251 1282 252 1283 253 1284 254 1286 256 1287 257 1288 258 1290 259 1293 260 1296 263 1298 264 1301 265 1311 264 1313 0", {"main.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -334,7 +334,7 @@ local remote_sharpen_limit = rivet_limit(4)
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -348,48 +348,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -401,7 +410,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -420,13 +429,13 @@ do
 		end
 		return nil, at
 	end
-	local cases_Helper = {Apprentice = 0, Waterwheel = 1, Furnace = 2, Engine = 3}
 	local names_Helper = {"Apprentice", "Waterwheel", "Furnace", "Engine"}
-	function rivet_pack.show_board(a1)
+	@native function rivet_pack.show_board(a1)
 		local at = 0
 		local l1 = a1
-		at = uint(at, #l1)
-		for i2 = 1, #l1 do
+		local n4 = #l1
+		at = uint(out, at, n4)
+		for i2 = 1, n4 do
 			local v3 = l1[i2]
 			at = str(at, v3.name)
 			if at + 16 > room then
@@ -445,7 +454,6 @@ do
 		end
 		local at = 0
 		local a1 = names_Helper[buffer.readu8(b, at) + 1]
-		at += 1
 		if a1 == nil then
 			return false
 		end

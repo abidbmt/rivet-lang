@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 238 236 239 237 240 238 241 239 242 240 243 241 244 244 245 245 246 246 247 247 248 248 249 249 250 252 251 253 253 252 254 294 256 295 260 296 267 297 271 298 272 299 273 300 277 301 278 302 279 303 281 305 282 306 284 308 286 310 288 312 290 314 292 316 298 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 245 236 246 237 247 238 248 239 249 240 250 241 251 244 252 245 253 246 254 247 255 248 256 249 257 252 258 253 260 252 261 294 263 295 267 296 274 297 278 298 279 299 280 300 284 301 285 302 286 303 288 305 289 306 291 308 293 310 295 312 297 314 299 316 305 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -140,7 +140,7 @@ local remote_say = rivet_remotes:WaitForChild("say")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -154,48 +154,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -207,7 +216,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -226,12 +235,10 @@ do
 		end
 		return nil, at
 	end
-	local cases_Seed = {Carrot = 0, Pumpkin = 1, Sunflower = 2}
 	local names_Seed = {"Carrot", "Pumpkin", "Sunflower"}
 	function rivet_pack.pick(a1)
 		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, cases_Seed[a1])
-		at += 1
+		buffer.writeu8(out, at, if a1 == "Carrot" then 0 elseif a1 == "Pumpkin" then 1 else 2)
 		return out
 	end
 end

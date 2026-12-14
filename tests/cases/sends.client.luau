@@ -4,7 +4,7 @@
 -- Written by Rivet from sends.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 419 42 420 43 422 42 425 46 426 47 427 48 429 0", {"sends.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 431 42 432 43 434 42 437 46 438 47 439 48 441 0", {"sends.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -137,7 +137,7 @@ local remote_shown = rivet_remotes:WaitForChild("shown")
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
-	local function grow(need: number)
+	@native local function grow(need: number)
 		while room < need do
 			room *= 2
 		end
@@ -151,48 +151,57 @@ do
 		return b
 	end
 	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	local function uint(at: number, n: number): number
+	@native local function uint(b: buffer, at: number, n: number): number
 		while n >= 128 do
-			buffer.writeu8(out, at, n % 128 + 128)
+			buffer.writeu8(b, at, n % 128 + 128)
 			n //= 128
 			at += 1
 		end
-		buffer.writeu8(out, at, n)
+		buffer.writeu8(b, at, n)
 		return at + 1
+	end
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+		return size
 	end
 	-- An int: zigzag, so a small negative int is small too, then as a count.
 	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	local function int(at: number, n: number): number
+	@native local function int(at: number, n: number): number
 		if n >= 0 then
 			if n < 64 then
 				buffer.writeu8(out, at, n + n)
 				return at + 1
 			elseif n < 4503599627370496 then
-				return uint(at, n + n)
+				return uint(out, at, n + n)
 			end
 		elseif n >= -64 then
 			buffer.writeu8(out, at, -n - n - 1)
 			return at + 1
 		elseif n > -4503599627370496 then
-			return uint(at, -n - n - 1)
+			return uint(out, at, -n - n - 1)
 		end
 		buffer.writeu32(out, at, 0x80808080)
 		buffer.writeu32(out, at + 4, 0x80808080)
 		buffer.writef64(out, at + 8, n)
 		return at + 16
 	end
-	local function str(at: number, s: string): number
+	@native local function str(at: number, s: string): number
 		local n = #s
 		if at + n + 8 > room then
 			grow(at + n + 8)
 		end
-		at = uint(at, n)
+		at = uint(out, at, n)
 		buffer.writestring(out, at, s, n)
 		return at + n
 	end
 	-- A count at `at`, and where the next value starts; nil past the end, or
 	-- when all eight bytes go on.
-	local function readuint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
 		local n, scale = 0, 1
 		for i = at, math.min(at + 7, len - 1) do
 			local c = buffer.readu8(b, i)
@@ -204,7 +213,7 @@ do
 		end
 		return nil, at
 	end
-	local function readint(b: buffer, at: number, len: number): (number?, number)
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
 		if at < len then
 			local c = buffer.readu8(b, at)
 			if c < 128 then
@@ -223,11 +232,9 @@ do
 		end
 		return nil, at
 	end
-	local cases_Hull = {Raft = 0, Sloop = 1}
 	local names_Hull = {"Raft", "Sloop"}
-	local cases_Fitting = {Sail = 0, Flag = 1, Lantern = 2}
 	local names_Fitting = {"Sail", "Flag", "Lantern"}
-	function rivet_pack.launch(a1)
+	@native function rivet_pack.launch(a1)
 		local at = 0
 		if a1.name == nil then
 			buffer.writeu8(out, at, 0)
@@ -240,87 +247,92 @@ do
 		if at + 1 > room then
 			grow(at + 1)
 		end
-		buffer.writeu8(out, at, cases_Hull[a1.hull])
+		local c1 = a1.hull
+		buffer.writeu8(out, at, if c1 == "Raft" then 0 else 1)
 		at += 1
-		local l1 = a1.fittings
+		local l2 = a1.fittings
+		local n5 = #l2
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(at, #l1)
-		for i2 = 1, #l1 do
-			local v3 = l1[i2]
-			local c4 = v3[1]
+		at = uint(out, at, n5)
+		for i3 = 1, n5 do
+			local v4 = l2[i3]
+			local c6 = v4[1]
 			if at + 1 > room then
 				grow(at + 1)
 			end
-			buffer.writeu8(out, at, cases_Fitting[c4])
+			buffer.writeu8(out, at, if c6 == "Sail" then 0 elseif c6 == "Flag" then 1 else 2)
 			at += 1
-			if c4 == "Sail" then
+			if c6 == "Sail" then
 				if at + 16 > room then
 					grow(at + 16)
 				end
-				at = int(at, v3[2])
-			elseif c4 == "Flag" then
+				at = int(at, v4[2])
+			elseif c6 == "Flag" then
 				if at + 12 > room then
 					grow(at + 12)
 				end
-				buffer.writef32(out, at + 0, v3[2].R)
-				buffer.writef32(out, at + 4, v3[2].G)
-				buffer.writef32(out, at + 8, v3[2].B)
+				local p7 = v4[2]
+				buffer.writef32(out, at, p7.R)
+				buffer.writef32(out, at + 4, p7.G)
+				buffer.writef32(out, at + 8, p7.B)
 				at += 12
 				if at + 1 > room then
 					grow(at + 1)
 				end
-				if v3[3] == nil then
+				if v4[3] == nil then
 					buffer.writeu8(out, at, 0)
 					at += 1
 				else
 					buffer.writeu8(out, at, 1)
 					at += 1
-					at = str(at, v3[3])
+					at = str(at, v4[3])
 				end
 			end
 		end
 		return taken(at)
 	end
-	function rivet_pack.mark(a1, a2, a3)
+	@native function rivet_pack.mark(a1, a2, a3)
 		local at = 0
 		local x, xn = {}, 0
 		local l1 = a1
-		at = uint(at, #l1)
-		for i2 = 1, #l1 do
+		local n4 = #l1
+		if at + 8 + n4 * 13 > room then
+			grow(at + 8 + n4 * 13)
+		end
+		at = uint(out, at, n4)
+		for i2 = 1, n4 do
 			local v3 = l1[i2]
-			if at + 13 > room then
-				grow(at + 13)
-			end
-			buffer.writef32(out, at + 0, v3.at.X)
-			buffer.writef32(out, at + 4, v3.at.Y)
-			buffer.writef32(out, at + 8, v3.at.Z)
+			local p5 = v3.at
+			buffer.writef32(out, at, p5.X)
+			buffer.writef32(out, at + 4, p5.Y)
+			buffer.writef32(out, at + 8, p5.Z)
 			at += 12
 			if v3.part == nil then
 				buffer.writeu8(out, at, 0)
 				at += 1
 			else
 				buffer.writeu8(out, at, 1)
-				at += 1
 				xn += 1
 				x[xn] = v3.part
+				at += 1
 			end
 		end
-		local m4, n5 = a2, 0
-		for _ in m4 do
-			n5 += 1
+		local m6, n7 = a2, 0
+		for _ in m6 do
+			n7 += 1
 		end
 		if at + 8 > room then
 			grow(at + 8)
 		end
-		at = uint(at, n5)
-		for k6, v7 in m4 do
-			at = str(at, k6)
+		at = uint(out, at, n7)
+		for k8, v9 in m6 do
+			at = str(at, k8)
 			if at + 16 > room then
 				grow(at + 16)
 			end
-			at = int(at, v7)
+			at = int(at, v9)
 		end
 		if at + 1 > room then
 			grow(at + 1)
@@ -331,24 +343,25 @@ do
 		else
 			buffer.writeu8(out, at, 1)
 			at += 1
-			local c8 = a3[1]
+			local c10 = a3[1]
 			if at + 1 > room then
 				grow(at + 1)
 			end
-			buffer.writeu8(out, at, cases_Fitting[c8])
+			buffer.writeu8(out, at, if c10 == "Sail" then 0 elseif c10 == "Flag" then 1 else 2)
 			at += 1
-			if c8 == "Sail" then
+			if c10 == "Sail" then
 				if at + 16 > room then
 					grow(at + 16)
 				end
 				at = int(at, a3[2])
-			elseif c8 == "Flag" then
+			elseif c10 == "Flag" then
 				if at + 12 > room then
 					grow(at + 12)
 				end
-				buffer.writef32(out, at + 0, a3[2].R)
-				buffer.writef32(out, at + 4, a3[2].G)
-				buffer.writef32(out, at + 8, a3[2].B)
+				local p11 = a3[2]
+				buffer.writef32(out, at, p11.R)
+				buffer.writef32(out, at + 4, p11.G)
+				buffer.writef32(out, at + 8, p11.B)
 				at += 12
 				if at + 1 > room then
 					grow(at + 1)
@@ -365,7 +378,7 @@ do
 		end
 		return taken(at), x
 	end
-	function rivet_unpack.shown(b, x)
+	@native function rivet_unpack.shown(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 		do
@@ -394,10 +407,9 @@ do
 					v9 = {"Sail", v11}
 				elseif c10 == "Flag" then
 					local v12 = Color3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
-					at += 12
 					local v13
-					local t14 = buffer.readu8(b, at)
-					at += 1
+					local t14 = buffer.readu8(b, at + 12)
+					at += 13
 					if t14 == 1 then
 						local n16
 						n16, at = readuint(b, at, len)

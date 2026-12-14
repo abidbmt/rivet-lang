@@ -27,6 +27,7 @@ pub mod place;
 pub mod profile;
 pub mod project;
 pub mod publish;
+pub mod ranges;
 pub mod roblox;
 pub mod runtime;
 pub mod share;
