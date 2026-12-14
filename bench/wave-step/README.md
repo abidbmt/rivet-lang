@@ -15,6 +15,14 @@ seven times and prints the middle timing and what the world holds after.
 
 Every form prints the same world after its steps, so they do the same work.
 
+## Results, 2026-12-14, game 7
+
+Game 7's check, after files, kept rows and smaller `.mine` sends. The step's Luau is byte for byte
+what game 6's compiler wrote. Off Roblox ([bench-game7.out](bench-game7.out), middle of nine runs,
+taking turns): Rivet 3.79 ms against the bar's 3.73 interpreted, 1.23 against 1.22 native; the bar with
+a table per enemy 4.23 and 1.71. On Roblox 0.750, taking turns: Rivet 4.01 and 3.74 ms, the bar 3.68
+and 3.84. Rivet stays level with the bar, and hard limit 3 holds.
+
 ## Results, 2026-12-14, game 6
 
 Game 6's check, after the screens work (the step makes no screen, so nothing in it follows or is

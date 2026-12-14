@@ -1,8 +1,10 @@
 //! A Rivet project, and the build folder the compiler writes from it.
 //!
-//! For now a project is a folder holding `main.rivet`, whose top level runs
-//! on the server, and whose `client` parts run on each player's client. Its
-//! name is the folder's name. `rivet build` writes:
+//! A project is a folder of `.rivet` files, `main.rivet` among them. Each
+//! file is a module; `load` puts them in the order they run, each after the
+//! files it uses and `main.rivet` last, and the compiler reads them as one
+//! program. Top levels run on the server, `client` parts on each player's
+//! client. Its name is the folder's name. `rivet build` writes:
 //!
 //! ```text
 //! build/
