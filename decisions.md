@@ -2056,6 +2056,55 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     with fixed widths, a remote whose values' sizes are known once its lists' counts are makes a buffer of exactly that size and gives it as it is: no room check per item and no copy. Other values still go through the shared buffer, with one room check per list when its items have a largest size. An enum of four cases or fewer is written by an `if` chain on its name, which was faster than the `cases_<Enum>` table off Roblox (packing 100 Snaps, the best of 25: 1.42 µs against 1.75 native, 7.0 against 7.2 interpreted); a longer one keeps the table. A pack or read that loops is `@native`, as are the wire's helpers (`uint`, `int`, `str`, `readuint`, `readint`), and a Vector3 is read with `vector.create`. A value read twice (`v4.position`) goes into a local first. Off Roblox, middle of nine: the widths, offsets and this, 61.7 µs a snapshot to 28.8 interpreted, 54.4 to 10.6 native.
   undo:    easy: wire.rs `Gen` (`pend`, `here`, `flush`, the sized path) and `write_case`
 
+2026-12-14  Game 17 is Gavel: an auction hall where every screen shows the same lot, bids and board
+  before:  -- open pains after game 16, by rank: 40 (4th overall, 1st in games) in part: screens follow what
+           -- a client holds since game 6, but what the server holds still goes by a remote written for it
+           -- (decisions: game 7 sends the round four times a second by hand; compiler/README "Left over
+           -- from game 7")
+  after:   examples/gavel: about 830 lines in seven files; the lot on sale, the last six sales and the
+           board are `synced var`s, and no remote is written for any of them
+  why:     Track 1 picks the highest-ranked open pain. An auction is the plainest game made of state every player must see the same, at once: the bid, the leader and the clock change every second, a late bid puts the clock back, and a player who walks in mid-lot must see the lot as it is. Played on real Roblox by two test players (tests/roblox/run.py gavel, 33 checks).
+  undo:    easy: examples/gavel
+
+2026-12-14  `synced var`: server state every client reads, with no remote written for it
+  before:  pub client var view = RoundView()
+           @latest
+           client remote fn show_round(round: RoundView) {
+               view = round
+           }
+           var sent = RoundView()
+           spawn {
+               loop {
+                   await task.wait(0.25)
+                   let round = now_view()
+                   if not same(round, sent) {
+                       sent = round
+                       show_round.all(round)
+                   }
+               }
+           }
+           on Players.PlayerAdded |player| {
+               show_round(player, now_view())
+           }
+  after:   pub synced var lot = Lot()
+           fn place(name: string, price: int) {
+               lot.bid = price           -- the server changes it as any var
+               lot.leader = name
+           }
+           -- every client: TextLabel(Text: "{lot.bid} coins, {lot.leader ?? ""}") follows it
+  why:     pain 40, with 12 and 14. research/synced.md reads all 34 state replication projects in the collection, with charm-sync and Reflex's broadcaster. They agree on a snapshot for a joiner, batching, sending only what changed, and a name both sides spell; Rivet takes the first three and leaves the string out. The send goes when the code that changed it is done (`task.defer`, as Replion and DataStream), not once a frame, so it leaves with its change and nothing runs when nothing changed; the whole value, packed by its type (PR 64), and only when it differs from the copy last sent (`rivet_same`), so a race of five fields went in 8 bytes on real Roblox. A joiner gets each name at once unless it still holds what it was declared with, which every client starts with: so the declared value may use only what both sides have (plain values and literals). A client write is a compile error, since the next send would undo it. Every client gets the same value: state for one player stays a client remote or `.mine`. Checked on real Roblox (tests/roblox/run.py synced, 13 checks): five changes in one remote send once per name, a change through another name or a function is sent, a change to the same value sends nothing, a late joiner gets each name once and holds what everyone else does.
+           Left out: state for one player or a few, a long list sent as a patch, and a send rate cap for a value that changes every frame (none of our games has one).
+  undo:    easy: check.rs `synced`, follow.rs (synced keys, client writes), luau.rs Synced, runtime.rs SYNC
+
+2026-12-14  A block's rows stop at once when it is made again
+  before:  rivet_rows(frame, body, shows)     -- joined after its rows, so a change ran row 2's Text first
+           -- board shrinks to 1 row: "screen.rivet:66: no place 2 in a list of 1"
+           -- and a row's property left its set only at Destroying, which Deferred signals fire later
+  after:   rivet_join(sets, run)
+           run()                              -- the block runs first and stops the rows it takes away
+  why:     found by game 17 on real Roblox: a board read by index (`for i in 1..board.len()`, `board[i]`) stopped with a past-end error each time a player left. With Deferred signals (Roblox's default) Destroying fires after the change has run every follower, so a follower inside a remade block now also leaves when the block clears it, and the block joins before its body so it runs first. No change to how Rivet looks; every program's runtime changes by these lines.
+  undo:    easy: runtime.rs FOLLOW rivet_follow, rivet_remake; ROWS
+
 2026-12-14  One JSON module in the compiler, not three
   before:  // compiler/src/json.rs      Json::Num(String), get -> Option<&Json>   (archives, Open Cloud)
            // compiler/src/editor/json.rs  Json::Num(f64), get -> &Json, obj!    (the language server)

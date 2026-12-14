@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 16 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 17 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -676,6 +676,37 @@ client fn open(name: string) {
     match await open_chest(name) {
         Rewarded => print("opened")
         Wait(seconds) => print("wait {seconds} s")
+    }
+}
+```
+
+A `synced var` is the server's, and every client reads it as the server last sent it: a round, a scoreboard, the lot on sale. The server changes it as any `var`, through its name or any other that holds what it holds, and once the code running now is done each one that changed goes to every client, packed as a remote's values, only if it differs from what was sent last. A player who joins gets it at once. A client starts with it as declared, so its value can use only what both sides have, and can't change it: the server's next send would undo that. Screens follow it on a client as they follow a `var`. It holds what a client remote sends.
+
+```rivet
+struct Lot {
+    name: string = "nothing yet"
+    bid: int = 0
+    leader: string? = nil
+}
+synced var lot = Lot()
+synced var sales: [string] = []
+@limit(per_second: 4)
+server remote fn raise(player: Player, by: int) {
+    lot.bid += by
+    lot.leader = player.Name
+}
+fn sell() {
+    sales.push("{lot.name} for {lot.bid}")
+    lot = Lot(name: "a brass key")
+}
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    ScreenGui(Name: "Lot", Parent: gui) {
+        TextLabel(Text: "{lot.name}: {lot.bid} by {lot.leader ?? "nobody"}")
+        for sale in sales {
+            TextLabel(Text: sale)
+        }
     }
 }
 ```

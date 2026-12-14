@@ -10,7 +10,7 @@ use crate::syntax::lexer::keywords;
 
 /// The words before a declaration, which are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced",
 ];
 
 pub fn textmate() -> String {

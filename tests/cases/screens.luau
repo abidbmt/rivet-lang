@@ -8,7 +8,7 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 end
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 1205 16 1206 19 1207 20 1208 21 1209 22 1211 24 1212 22 1213 28 1214 29 1215 30 1216 31 1219 32 1229 33 1238 34 1240 35 1249 36 1252 37 1266 31 1267 41 1269 51 1270 52 1273 53 1276 54 1288 55 1290 56 1305 52 1306 61 1307 62 1310 61 1318 65 1319 66 1322 65 1330 69 1331 70 1334 69 1338 73 1339 74 1342 73 1349 77 1350 78 1353 77 1357 81 1358 82 1362 83 1364 84 1368 81 1372 129 1373 130 1375 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1209 16 1210 19 1211 20 1212 21 1213 22 1215 24 1216 22 1217 28 1218 29 1219 30 1220 31 1223 32 1233 33 1242 34 1244 35 1253 36 1256 37 1270 31 1271 41 1273 51 1274 52 1277 53 1280 54 1292 55 1294 56 1309 52 1310 61 1311 62 1314 61 1322 65 1323 66 1326 65 1334 69 1335 70 1338 69 1342 73 1343 74 1346 73 1353 77 1354 78 1357 77 1361 81 1362 82 1366 83 1368 84 1372 81 1376 129 1377 130 1379 0", {"screens.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -248,11 +248,15 @@ local function rivet_follow(instance: Instance, property: string, value: () -> a
 	end
 	local sets = { ... }
 	rivet_join(sets, show)
-	rivet_until({
-		Disconnect = function()
-			rivet_leave(sets, show)
-		end,
-	}, instance)
+	local function stop()
+		rivet_leave(sets, show)
+	end
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
 end
 local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	local sets = { ... }
@@ -294,8 +298,8 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		rivet_leave(sets, show)
 		clear()
 	end
-	run()
 	rivet_join(sets, show)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -448,8 +452,8 @@ local function rivet_rows(owner: Instance, body: () -> (), fields: { [string]: b
 		table.clear(rows)
 		table.clear(by_item)
 	end
-	run()
 	rivet_join(sets, run)
+	run()
 	if fields ~= nil then
 		rivet_patches[run] = patch
 	end

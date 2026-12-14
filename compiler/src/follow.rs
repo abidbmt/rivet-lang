@@ -51,8 +51,26 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     // What each mirrored struct holds, as keys: a change to any is sent.
     let held: Vec<(StructId, BTreeSet<ShowKey>)> =
         mirrored.iter().map(|&s| (s, struct_keys(p, s))).collect();
+    // Each synced name, and what it holds, by type: a change to any is sent,
+    // through whatever name holds it.
+    let synced: Vec<(LocalId, BTreeSet<ShowKey>)> = p
+        .synced
+        .iter()
+        .map(|&(l, _)| {
+            let mut keys = type_keys(p, p.locals[l as usize].ty);
+            keys.insert(ShowKey::Local(l));
+            (l, keys)
+        })
+        .collect();
 
-    let mk: BTreeSet<ShowKey> = held.iter().flat_map(|(_, k)| k.iter().cloned()).collect();
+    let mut mk: BTreeSet<ShowKey> = held.iter().flat_map(|(_, k)| k.iter().cloned()).collect();
+    for (_, keys) in &synced {
+        mk.extend(
+            keys.iter()
+                .filter(|k| !matches!(k, ShowKey::Local(_)))
+                .cloned(),
+        );
+    }
     let mk = &mk;
 
     // What each function changes and reads, through what it calls. A
@@ -246,6 +264,63 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             }
         });
     }
+    // A client changes no synced name: the server's next send would undo it.
+    let made: HashSet<FnId> = p.synced.iter().map(|&(_, f)| f).collect();
+    let mut roots: Vec<&Block> = Vec::new();
+    for s in &p.body.stmts {
+        if let TStmt::Client { body, .. } = s {
+            roots.push(body);
+        }
+    }
+    for (i, f) in p.fns.iter().enumerate() {
+        let on_client = f.side == Side::Client
+            || (f.side == Side::Both && p.client_fns.get(i).copied().unwrap_or(false));
+        if on_client && !made.contains(&(i as FnId)) {
+            roots.push(&f.body);
+        }
+    }
+    let synced_root = |mut e: TExprId| -> Option<LocalId> {
+        loop {
+            match &p.expr(e).kind {
+                TExprKind::Local(l) if p.synced.iter().any(|(s, _)| s == l) => return Some(*l),
+                TExprKind::Field(o, _) | TExprKind::Index(o, _) | TExprKind::ListIndex(o, _) => {
+                    e = *o
+                }
+                _ => return None,
+            }
+        }
+    };
+    for r in roots {
+        for b in crate::effects::blocks_within(p, r) {
+            let mut found: Vec<(LocalId, Span)> = Vec::new();
+            each_write(p, b, &mut |root, span| {
+                if let Some(l) = synced_root(root) {
+                    found.push((l, span));
+                }
+            });
+            for st in &b.stmts {
+                if let TStmt::Assign {
+                    place: Place::Local(l),
+                    span,
+                    ..
+                } = st
+                    && p.synced.iter().any(|(s, _)| s == l)
+                {
+                    found.push((*l, *span));
+                }
+            }
+            for (l, span) in found {
+                let name = &p.locals[l as usize].name;
+                diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("`{name}` is synced from the server to every client: a change here would be lost at its next send"),
+                    )
+                    .help("change it on the server, from a server remote"),
+                );
+            }
+        }
+    }
     if !diags.is_empty() {
         // A line inside two remade blocks is named once.
         diags.sort_by_key(|d| (d.span.start, d.span.end));
@@ -431,6 +506,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     let mut ctx = Mark {
         index: &index,
         held: &held,
+        synced: &synced,
         mk,
         patch_fields: &patch_fields,
     };
@@ -724,6 +800,16 @@ fn merge(a: &mut Touch, b: &Touch) -> bool {
 /// Every key a struct holds: its fields, and the fields, lists and maps of
 /// what they hold.
 fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
+    let ty = p
+        .types
+        .find(&Ty::Struct(s, Vec::new()))
+        .expect("a mirrored struct's type is made where `.mine` is read");
+    type_keys(p, ty)
+}
+
+/// What a value of this type holds, as keys: its structs' fields and the
+/// items of its lists and maps, at any depth.
+fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
     fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<StructId>, out: &mut BTreeSet<ShowKey>) {
         match p.types.get(ty) {
             Ty::Struct(s, _) => {
@@ -754,10 +840,6 @@ fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
         }
     }
     let mut out = BTreeSet::new();
-    let ty = p
-        .types
-        .find(&Ty::Struct(s, Vec::new()))
-        .expect("a mirrored struct's type is made where `.mine` is read");
     ty_keys(p, ty, &mut Vec::new(), &mut out);
     out
 }
@@ -1260,6 +1342,7 @@ fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, String)> {
 struct Mark<'a> {
     index: &'a HashMap<ShowKey, u32>,
     held: &'a [(StructId, BTreeSet<ShowKey>)],
+    synced: &'a [(LocalId, BTreeSet<ShowKey>)],
     mk: &'a BTreeSet<ShowKey>,
     /// Each set a kept row joins, with each field its rows set by themselves.
     patch_fields: &'a HashSet<(u32, String)>,
@@ -1368,6 +1451,24 @@ impl Mark<'_> {
                 });
                 let e = p.add(TExprKind::Dirty(*s, record), crate::types::UNIT, span);
                 out.push(TStmt::Expr { expr: e, span });
+            }
+            for (l, held) in self.synced {
+                if keys.iter().any(|k| held.contains(k)) {
+                    // `race.left = 29` then `race.leader = name`: one mark
+                    // after both, when nothing between can stop. It only
+                    // says to send once the code running now is done.
+                    let n = out.len();
+                    if n >= 2
+                        && let TStmt::Assign { value, .. } = &out[n - 1]
+                        && !p.has_effects(*value)
+                        && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
+                        && p.expr(*prev).kind == TExprKind::Synced(*l)
+                    {
+                        out.remove(n - 2);
+                    }
+                    let e = p.add(TExprKind::Synced(*l), crate::types::UNIT, span);
+                    out.push(TStmt::Expr { expr: e, span });
+                }
             }
         }
         b.stmts = out;
