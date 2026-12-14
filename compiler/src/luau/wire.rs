@@ -53,6 +53,9 @@ enum Shape {
     Struct(StructId),
 }
 
+/// A case's index, name, and each value's name and shape.
+type CaseShapes = (u32, String, Vec<(String, Shape)>);
+
 /// Lines of Luau, with their own indent.
 struct Gen<'w, 'a> {
     w: &'w Writer<'a>,
@@ -445,7 +448,7 @@ impl Gen<'_, '_> {
                 let c = self.name("c");
                 self.read_case(*e, &c);
                 self.line(&format!("local {v}"));
-                let cases: Vec<(u32, String, Vec<(String, Shape)>)> = self.w.p.enums[*e as usize]
+                let cases: Vec<CaseShapes> = self.w.p.enums[*e as usize]
                     .cases
                     .iter()
                     .enumerate()
@@ -648,10 +651,9 @@ impl Writer<'_> {
                 _ => Shape::Beside(ty),
             },
             Ty::Optional(t) => Shape::Opt(Box::new(self.wire_shape(*t, cap))),
-            Ty::List(t) => Shape::List(
-                Box::new(self.wire_shape(*t, None)),
-                cap.unwrap_or(ITEM_CAP),
-            ),
+            Ty::List(t) => {
+                Shape::List(Box::new(self.wire_shape(*t, None)), cap.unwrap_or(ITEM_CAP))
+            }
             Ty::Map(k, v) => Shape::Map(
                 Box::new(self.wire_shape(*k, None)),
                 Box::new(self.wire_shape(*v, None)),
@@ -748,9 +750,11 @@ impl Writer<'_> {
     pub(super) fn packs(&self, f: FnId) -> bool {
         fn smaller(s: &Shape) -> bool {
             match s {
-                Shape::Int | Shape::Case(_) | Shape::Cases(_) | Shape::List(..) | Shape::Map(..) => {
-                    true
-                }
+                Shape::Int
+                | Shape::Case(_)
+                | Shape::Cases(_)
+                | Shape::List(..)
+                | Shape::Map(..) => true,
                 Shape::Struct(_) => true,
                 Shape::Opt(t) => smaller(t),
                 _ => false,

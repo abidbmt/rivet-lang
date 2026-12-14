@@ -1,0 +1,17 @@
+enum Fitting {
+    Sail(height: int)
+    Lantern
+}
+
+let TALLEST = 3
+
+fn fits(fitting: Fitting) -> bool {
+    match fitting {
+        Sail(height) if height > TALLEST => false
+        _ => true
+    }
+}
+
+print(fits(.Sail(height: 2)))
+print(fits(.Sail(height: 9)))
+print(fits(.Lantern))
