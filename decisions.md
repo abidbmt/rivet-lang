@@ -2219,6 +2219,32 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     an original that needs Roblox's instances, signals and data stores runs off Roblox only inside a stand-in world, and its files must stay as their authors wrote them. `compiler/tests/ports.rs` reads `--#include path` in a drive or a stand-in as that file, and `--#program` as where the port runs. The stand-in's Instances are userdata, as Roblox's are, since a `Result` tells an `Err` from an Instance by `type`.
   undo:    easy: compiler/tests/ports.rs `expand`
 
+2026-12-14  An error says the fix that fits where the slip is, and says it once
+  before:  lobby.rivet:204: this may be nil (BasePart?), so it has no `Position` yet
+             help: handle the nil first: `let x = value ?? return`
+           sky.rivet:176 and 180: the same, twice, inside a `for`
+           arena.rivet:336: no name `feed` here                    -- a `client let` further down
+           workshop.rivet:300: no name `helpr` here  help: did you mean `Helper`?   -- the enum, not the value
+           fighter.rivet:97: the product `coin_pack` waits, and a product can't     -- at the name, not the wait
+           garden.rivet:183: this holds int, and this change gives number
+             help: a number written whole is an int: give it a type, as in `var x: number = 3`
+           arena.rivet:348: this takes 3 values, and is given 2, then two type errors
+  after:   lobby.rivet:204: `root` may be nil (BasePart?), so it has no `Position`
+             help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`
+           sky.rivet:176: ... help: handle the nil where `part` is made: `let part = mote.part ?? continue`
+           picking.rivet:100 (a test): ... help: handle the nil where `grower` is made: `let grower = Grower.of(cy)!`
+           lanterns.rivet:63: ... help: read through the nil with `?.`: `player.Character?.Head`
+           round.rivet:355 (a test): ... help: a test stops on a nil with `!`: `Keeper.of(ana)!.singed`
+           arena.rivet:336: `feed` lives on the client, and this runs on the server
+           workshop.rivet:300: no name `helpr` here  help: did you mean `helper`?
+           fighter.rivet:99: `coin_pack` is a product, which can't wait: ...    -- at `await task.wait(1)`
+           garden.rivet:183: `garden.coins` is an int, and this change makes it a number
+             help: make the change whole: `garden.coins += math.round(worth(plant.seed) * 1.5)`
+           arena.rivet:348: `cooled` runs on one player's client: name the player first
+             help: `cooled(player, ability, cooldown(ability))`, or `cooled.all(ability, cooldown(ability))` for every player
+  why:     the brief from the game pages (PR 86): five slips got a help that didn't fit. A nil is handled best where the `let` made it, so the help names that line's own code with the leave that fits there: `?? continue` in a loop, `?? return` with the value the function gives back (`false`, `nil`, `0`, `""`), `!` in a test, inline for a chain, `if let` where nothing can leave, `?.` when the read is a `let`'s whole value or a line's call, and a name for a chain that is set. Each name is told once, where it is first read, since the fix is in one place (orchard's slip went from 4 errors to 1, starfall's and quarry's from 2). A top-level name a function reads from further down says so, or says it lives on the other side when the function runs there, since moving it up wouldn't mend that. `did you mean` weighs case only between names equally close, and a lowercase name that is a type's says the type needs a value. Slips found on the same pages got the same treatment: `/` where an int goes offers `//`, a fraction `math.round`, a CFrame where a Vector3 goes `.Position`, a string that names an enum case `.Iron`, `"47"` compared with an int `47`, a client remote called without its player or a server remote with one names the call written right, and a misspelt field, a mistaken `use` or a product's missing saved struct no longer adds an error for each read after it. `??` with `continue` and `break` was built and is now in language.md. No change to how Rivet looks.
+  undo:    easy: check.rs `nil_note`, `fit_help`, `below_sides`, `remote_call`; waits.rs `first_wait`
+
 2026-12-14  An attribute's Roblox enum item, and its change, read from Rivet
   before:  let key = instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
            -- error: `as?` from `any` gives an int, a number, a string, a bool, an `[any]` or a `[string: any]`, not Enum.KeyCode

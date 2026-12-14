@@ -1,0 +1,40 @@
+fit-help.rivet:14:17: error: expected int, and this is number
+  14 |     Share(each: chest / people, left: chest % people)
+     |                 ^^^^^^^^^^^^^^
+    help: `/` always gives a number; `//` divides ints into an int: `chest // people`
+fit-help.rivet:23:33: error: expected int, and this is number
+  23 | let weights = sum([1.5, 2], |w| w * 2)
+     |                                 ^^^^^
+    help: a number may have a fraction: make it whole with `math.round(w * 2)`, `math.floor` or `math.ceil`
+fit-help.rivet:24:22: error: expected Ore, and this is string
+  24 | let rock = Rock(ore: "Iorn", hits: 3)
+     |                      ^^^^^^
+    help: a case of Ore is written with a dot: `.Iron`
+fit-help.rivet:25:12: error: Ore and string are never equal
+  25 | let same = rock.ore == "Coal"
+     |            ^^^^^^^^^^^^^^^^^^
+    help: a case of Ore is written with a dot: `.Coal`
+fit-help.rivet:26:13: error: int and string are never equal
+  26 | let three = rock.hits == "3"
+     |             ^^^^^^^^^^^^^^^^
+    help: an int is written without quotes: `3`
+fit-help.rivet:31:7: error: expected Vector3, and this is CFrame
+  31 | place(hit)
+     |       ^^^
+    help: a CFrame's place is its `Position`: `hit.Position`
+fit-help.rivet:32:27: error: expected Enum.Material, and this is string
+  32 | let wall = Part(Material: "Neon")
+     |                           ^^^^^^
+    help: a case of Enum.Material is written with a dot: `.Neon`
+fit-help.rivet:37:1: error: `garden.coins` is an int, and this change makes it a number
+  37 | garden.coins += 3 * 1.5
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+    help: make the change whole: `garden.coins += math.round(3 * 1.5)`
+fit-help.rivet:38:1: error: `garden.coins` is an int, and this change makes it a number
+  38 | garden.coins /= 2
+     | ^^^^^^^^^^^^^^^^^
+    help: `/` always gives a number; `//=` divides it into an int: `garden.coins //= 2`
+fit-help.rivet:40:1: error: `score` is an int, and this change makes it a number
+  40 | score += 2.5
+     | ^^^^^^^^^^^^
+    help: `score` holds ints, since it starts as `0`, written whole: `var score: number = 0` holds any number
