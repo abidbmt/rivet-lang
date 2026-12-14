@@ -531,6 +531,87 @@ pub const TAG_WATCH: &str = r#"local function rivet_watch_tag(tag: string, class
 	end
 end"#;
 
+/// `@latest` client remotes, on the server. Each call goes through the
+/// UnreliableRemoteEvent with the next number in its first two bytes. The
+/// newest call to a player, or to every player, goes again through the
+/// RemoteEvent 2 seconds after the first call that has not, so a lost one is
+/// made good. Through the RemoteEvent at once go a call too big for an
+/// unreliable message, and a player's first: a player who joins gets the last
+/// call to every player, and nothing before it is lost.
+pub const LATEST: &str = r#"local function rivet_latest(fast: any, sure: any)
+	local count, everyone, waiting, known = 0, nil, {}, {}
+	local function fire(remote: any, player: any, b: buffer, x: any)
+		if player and x then
+			remote:FireClient(player, b, x)
+		elseif player then
+			remote:FireClient(player, b)
+		elseif x then
+			remote:FireAllClients(b, x)
+		else
+			remote:FireAllClients(b)
+		end
+	end
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(function(player)
+		if everyone ~= nil then
+			known[player] = true
+			fire(sure, player, everyone[1], everyone[2])
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		waiting[player] = nil
+		known[player] = nil
+	end)
+	return function(player: any, b: buffer, x: any)
+		count = (count + 1) % 65536
+		buffer.writeu16(b, 0, count)
+		local key = player or true
+		local call = { b, x }
+		if not player then
+			everyone = call
+		end
+		-- An unreliable message holds at most 997 bytes; each value beside
+		-- the buffer is counted as 16.
+		if buffer.len(b) + (if x then 16 * #x else 0) > 997 or (player and not known[player]) then
+			if player then
+				known[player] = true
+			end
+			waiting[key] = nil
+			fire(sure, player, b, x)
+			return
+		end
+		fire(fast, player, b, x)
+		if waiting[key] == nil then
+			task.delay(2, function()
+				local c = waiting[key]
+				waiting[key] = nil
+				if c ~= nil then
+					fire(sure, player, c[1], c[2])
+				end
+			end)
+		end
+		waiting[key] = call
+	end
+end"#;
+
+/// `@latest` client remotes, on the client: a call runs only when its number
+/// is newer than the last that ran. Numbers go round at 65,536; one up to
+/// half way round ahead is newer.
+pub const NEWEST: &str = r#"local function rivet_newest(f: (buffer, any) -> ())
+	local last = nil
+	return function(b: buffer, x: any)
+		local n = buffer.readu16(b, 0)
+		if last ~= nil then
+			local ahead = (n - last) % 65536
+			if ahead == 0 or ahead >= 32768 then
+				return
+			end
+		end
+		last = n
+		f(b, x)
+	end
+end"#;
+
 /// `@limit(per_second: n)` on a server remote: each player has a bucket of n
 /// calls, at least one, that fills at n a second; a call when it is empty is
 /// dropped. A player's bucket goes when they leave.
@@ -2116,17 +2197,31 @@ function rivet_play.ask(p, r, reply, name, ...)
 		task.wait()
 	end
 end
-function rivet_play.last(r, p, unpack)
+local function rivet_play_sent(r, p)
 	for i = #r.sent, 1, -1 do
 		local s = r.sent[i]
 		if s[1] == p or s[1] == false then
-			if unpack ~= nil then
-				return (unpack(table.unpack(s[2], 1, s[2].n)))
-			end
-			return s[2][1]
+			return s[2]
 		end
 	end
 	return nil
+end
+-- The last call the player heard; for an `@latest` remote, the newer by its
+-- number of the last that went unreliably and the last that went reliably.
+function rivet_play.last(r, p, unpack, sure)
+	local call = rivet_play_sent(r, p)
+	if sure ~= nil then
+		local other = rivet_play_sent(sure, p)
+		if call == nil or (other ~= nil and (buffer.readu16(other[1], 0) - buffer.readu16(call[1], 0)) % 65536 < 32768) then
+			call = other
+		end
+	end
+	if call == nil then
+		return nil
+	elseif unpack ~= nil then
+		return (unpack(table.unpack(call, 1, call.n)))
+	end
+	return call[1]
 end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)

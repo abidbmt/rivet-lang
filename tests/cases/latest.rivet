@@ -1,0 +1,39 @@
+struct Score {
+    wave: int
+    left: int
+}
+
+@latest
+client remote fn show_score(score: Score) {
+    print("{Players.LocalPlayer?.Name ?? ""} sees wave {score.wave}")
+}
+
+@latest
+client remote fn show_names(names: [string]) {
+    print("{Players.LocalPlayer?.Name ?? ""} sees {names.len()} names")
+}
+
+var wave = 0
+
+on Players.PlayerAdded |player| {
+    show_score(player, Score(wave: wave, left: 0))
+}
+
+server remote fn burst(player: Player, count: int) {
+    for k in 1..count {
+        wave += 1
+        show_score.all(Score(wave: wave, left: count - k))
+    }
+}
+
+server remote fn names(player: Player, count: int) {
+    let list: [string] = []
+    for k in 1..count {
+        list.push("player {k}")
+    }
+    show_names(player, list)
+}
+
+client {
+    burst(3)
+}

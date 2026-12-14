@@ -38,7 +38,9 @@ end
 
 -- Each remote's values as the program packs them: its server's packing and
 -- checked reading, and its client's.
-local wire_pack, wire_checked, wire_unpack = {}, {}, {}
+-- An `@latest` remote's next number, by its name: a check numbers what it
+-- sends, as the server does.
+local wire_pack, wire_checked, wire_unpack, wire_latest = {}, {}, {}, {}
 {{WIRE}}
 -- The values a remote named `name` is given, as they go over the wire.
 local function wire_in(name, ...)
@@ -54,6 +56,10 @@ local function wire_in(name, ...)
 	if not ok then
 		error(`the check sends {name} a value it can't pack: {b}`, 2)
 	end
+	if wire_latest[name] then
+		wire_latest[name] = (wire_latest[name] + 1) % 65536
+		buffer.writeu16(b, 0, wire_latest[name])
+	end
 	return b, x
 end
 -- What goes over the wire for a remote named `name`, as its values again.
@@ -61,6 +67,8 @@ local function wire_out(name, ...)
 	if select("#", ...) == 0 then
 		return ...
 	end
+	-- An `@latest` remote's RemoteEvent carries the same values.
+	name = string.gsub(name, "!$", "")
 	if wire_unpack[name] then
 		return wire_unpack[name](...)
 	elseif wire_checked[name] then
@@ -111,20 +119,27 @@ local function server()
 	}, { __index = function(_, k) return real[k] end })
 	s.Instance = {
 		new = function(class)
-			if class ~= "RemoteEvent" then
+			if class ~= "RemoteEvent" and class ~= "UnreliableRemoteEvent" then
 				-- A check may stand in for some of an Instance's events, which
 				-- a script can't fire: `fakes_for(class, inst)` gives them.
 				local inst = RealInstance.new(class)
 				return wrap(inst, s.fakes_for and s.fakes_for(class, inst))
 			end
-			local r = { handlers = {}, sent = {} }
+			local r = { handlers = {}, sent = {}, unreliable = class == "UnreliableRemoteEvent" }
 			r.OnServerEvent = { Connect = function(_, f) table.insert(r.handlers, f) end }
-			-- What a client remote sends is kept as its values.
+			-- What a client remote sends is kept as its values, and given as
+			-- sent to `s.on_fire`, when a check sets it.
 			function r.FireClient(_, p, ...)
 				table.insert(r.sent, { p, wire_out(r.Name, ...) })
+				if s.on_fire then
+					s.on_fire(r, p, ...)
+				end
 			end
 			function r.FireAllClients(_, ...)
 				table.insert(r.sent, { false, wire_out(r.Name, ...) })
+				if s.on_fire then
+					s.on_fire(r, false, ...)
+				end
 			end
 			table.insert(remotes, r)
 			return r

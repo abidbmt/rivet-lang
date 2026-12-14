@@ -550,7 +550,7 @@ A game can run under Roblox's Server Authority: the server runs every character,
 authority = "server"
 ```
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps. `@latest` before a `client remote fn` sends it unreliably, for state where only the newest value matters, such as a clock: a call may be lost, and the client runs only a call newer than the last it ran. The newest still arrives, sent again reliably within 2 seconds, a player's first call goes reliably, and a player who joins gets the last `.all` call. A remote whose values always pack past 997 bytes can't be `@latest`, and a call that does goes reliably.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
@@ -561,9 +561,14 @@ server remote fn place_wall(player: Player, at: Vector3) {
 client remote fn show_text(text: string) {
     label.Text = text
 }
+@latest
+client remote fn show_clock(seconds: int) {
+    label.Text = "{seconds} s"
+}
 @limit(per_second: 4)
 server remote fn wave(player: Player) {
     show_text.all("{player.Name} waves")
+    show_clock.all(30)
 }
 @limit(per_second: 1, text: 500)
 server remote fn shout(player: Player, text: string) {

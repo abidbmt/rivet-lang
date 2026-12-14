@@ -4,7 +4,7 @@
 -- Written by Rivet from test-roblox.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 240 11 241 12 243 11 244 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 262 11 263 12 265 11 266 24 267 26 269 25 274 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -141,7 +141,23 @@ end
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_buy = rivet_remotes:WaitForChild("buy")
+local remote_show_coins = rivet_remotes:WaitForChild("show_coins")
+local remote_show_coins_sure = rivet_remotes:WaitForChild("show_coins!")
 local remote_find = rivet_remotes:WaitForChild("find")
+local function rivet_newest(f: (buffer, any) -> ())
+	local last = nil
+	return function(b: buffer, x: any)
+		local n = buffer.readu16(b, 0)
+		if last ~= nil then
+			local ahead = (n - last) % 65536
+			if ahead == 0 or ahead >= 32768 then
+				return
+			end
+		end
+		last = n
+		f(b, x)
+	end
+end
 local rivet_pack, rivet_unpack = {}, {}
 do
 	local out, room = buffer.create(256), 256
@@ -236,9 +252,23 @@ do
 		at = int(at, a1)
 		return taken(at)
 	end
+	function rivet_unpack.show_coins(b, x)
+		local len, at = buffer.len(b), 2
+		local a1
+		a1, at = readint(b, at, len)
+		return a1
+	end
 end
 local function tell(text: string)
 	print(text)
 end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+local function show_coins(coins: number)
+	print(`{coins} coins`)
+end
+local remote_show_coins_heard = rivet_thread("remote `show_coins`", rivet_newest(function(...)
+	show_coins(rivet_unpack.show_coins(...))
+end), true)
+remote_show_coins.OnClientEvent:Connect(remote_show_coins_heard)
+remote_show_coins_sure.OnClientEvent:Connect(remote_show_coins_heard)
 return nil

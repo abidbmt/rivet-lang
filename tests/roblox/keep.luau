@@ -106,7 +106,7 @@ check("with no coins and every power at 1", h.coins == 0 and next(h.levels) == n
 local stats = p.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and the best wave", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Best wave") ~= nil)
 check("the yard, the heart and four gates are built", workspace:FindFirstChild("Heart") ~= nil and #workspace:GetChildren() >= 8)
-check("a joining player hears the round", A.last("show_round", p) ~= nil)
+check("a joining player hears the round, reliably", A.last("show_round!", p) ~= nil)
 check("the round counts down once someone is here", wait_for(function() return round().stage == "Starting" and round().seconds > 0 end, 3))
 check("wave 1 starts after the countdown", wait_for(function() return round().stage == "Fighting" and round().wave == 1 end, 20))
 check("its monsters come from the gates", wait_for(function() return workspace:FindFirstChild("Grunt") ~= nil end, 3))
