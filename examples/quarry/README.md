@@ -18,6 +18,7 @@ of Rivet, in seven files:
 | [miner.rivet](miner.rivet) | The saved `Miner`, buying a pick, notes, and the leaderboard |
 | [digging.rivet](digging.rivet) | The `strike`, `pay` and `sell` remotes, and the news of an opened gate |
 | [screen.rivet](screen.rivet) | Each player's screen, and the labels over rocks, gates and carts |
+| [rivet.toml](rivet.toml) | `[place] authority = "server"`: the game runs under Roblox's Server Authority |
 | [main.rivet](main.rivet) | The start |
 
 ```sh

@@ -22,8 +22,9 @@
     python3 tests/roblox/run.py quarry --server-authority
 
 With --server-authority the check runs under Roblox's Server Authority, as
-every place Rivet builds does: it downloads the test place, saves it with
-`rivet place` (AuthorityMode = Server and the five settings it needs) as a
+a game that asks for it in rivet.toml does: it downloads the test place,
+saves it as `rivet place` builds Quarry, which asks for it (AuthorityMode =
+Server and the five settings it needs), as a
 new version, not published, runs each part on that version, then saves the
 downloaded place back on top. The test place ends as it began, with two more
 entries in its version history. The owner chose this on 2026-12-14 for one
@@ -139,10 +140,10 @@ if authority:
     with open(template, "wb") as f:
         f.write(before)
     subprocess.run(
-        ["cargo", "run", "-q", "--", "place", os.path.join(ROOT, "examples/hello"), "--template", template],
+        ["cargo", "run", "-q", "--", "place", os.path.join(ROOT, "examples/quarry"), "--template", template],
         cwd=os.path.join(ROOT, "compiler"), check=True,
     )
-    with open(os.path.join(ROOT, "examples/hello/build/place.rbxl"), "rb") as f:
+    with open(os.path.join(ROOT, "examples/quarry/build/place.rbxl"), "rb") as f:
         version = archive_run.save(universe, place, f.read())
     print(f"saved the test place with Server Authority as version {version}")
     env["RIVET_PLACE_VERSION"] = str(version)

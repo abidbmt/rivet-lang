@@ -613,14 +613,56 @@ pub fn baseplate() -> Dom {
     dom
 }
 
-/// Every place Rivet builds runs under Roblox's Server Authority: the server
-/// runs the characters and their physics, and a client only predicts its own
-/// moves, so a client that moves faster or further than the server lets it is
-/// put back. `AuthorityMode = Server` needs the five settings after it, which
-/// Studio turns on with it; a place file has to say each (create.roblox.com/
-/// docs/projects/server-authority, "Setup", read 2026-12-14). The names are
-/// the ones a place file holds: `SignalBehavior` is saved as
-/// `SignalBehavior2` (the owner's test place, version 17).
+/// A game asks for Roblox's Server Authority in its `rivet.toml`:
+///
+/// ```toml
+/// [place]
+/// authority = "server"
+/// ```
+///
+/// The server then runs every character and a client only predicts its own,
+/// so a client that moves faster or further than the server lets it is put
+/// back. It changes how a game must be written (streaming, prediction and
+/// rollback, deferred signals), so it is the game's choice, off unless asked
+/// (decisions.md). `"automatic"`, or no `[place]`, leaves the template's
+/// setting as it is.
+pub fn place_settings(dir: &Path) -> Result<bool, String> {
+    use crate::packages::toml;
+    let path = dir.join(crate::packages::MANIFEST);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(false);
+    };
+    let at = |e: String| format!("{}: {e}", path.display());
+    let mut server = false;
+    for t in toml::parse(&text).map_err(at)? {
+        if t.name != "place" {
+            continue;
+        }
+        for (key, v, line) in &t.entries {
+            match (key.as_str(), v) {
+                ("authority", toml::Val::Str(s)) if s == "server" => server = true,
+                ("authority", toml::Val::Str(s)) if s == "automatic" => server = false,
+                ("authority", _) => {
+                    return Err(at(format!(
+                        "line {line}: `authority` is \"server\" or \"automatic\""
+                    )));
+                }
+                _ => {
+                    return Err(at(format!(
+                        "line {line}: `{key}` is not a setting `[place]` has; it has `authority`"
+                    )));
+                }
+            }
+        }
+    }
+    Ok(server)
+}
+
+/// Server Authority in a place: `Workspace.AuthorityMode = Server` needs the
+/// five settings after it, which Studio turns on with it; a place file has to
+/// say each (create.roblox.com/docs/projects/server-authority, "Setup", read
+/// 2026-12-14). The names are the ones a place file holds: `SignalBehavior`
+/// is saved as `SignalBehavior2` (the owner's test place, version 17).
 pub fn server_authority(dom: &mut Dom) {
     const ENABLED: u32 = 2; // Enum.RolloutState.Enabled
     let workspace = dom.service("Workspace");
@@ -743,8 +785,9 @@ pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
 
 /// Builds a project, then its place file and the model of its scripts. With a
 /// template, the place is the template with Rivet's folders put in, so every
-/// setting saved in it stays but Server Authority, which is always on
-/// (`server_authority`); without one, a plain baseplate. The template may
+/// setting saved in it stays, but Server Authority when the game's
+/// `rivet.toml` asks for it (`place_settings`); without one, a plain
+/// baseplate. The template may
 /// be a place file or a Roblox Archive; with an archive, or with `archive`
 /// asked for, the place is written as `build/place.rbx`, an archive holding
 /// everything the template's archive held, and the place inside it holds
@@ -787,7 +830,9 @@ pub fn place(
         None => baseplate(),
     };
     put_folders(&mut place, &built.layout);
-    server_authority(&mut place);
+    if place_settings(dir)? {
+        server_authority(&mut place);
+    }
     let place = place.write()?;
     let model = model.write()?;
     let write = |path: &Path, bytes: &[u8]| {
