@@ -19,24 +19,32 @@ buildRemote.OnServerEvent:Connect(function(player, kind, at)
 	if type(kind) ~= "string" or not KINDS[kind] then
 		return
 	end
+
 	if typeof(at) ~= "Vector3" or at ~= at then
 		return
 	end
+
 	local progress = profiles[player]
+
 	if progress == nil then
 		return
 	end
+
 	local data = progress.Data
 	local cost = price(kind)
+
 	if data.coins < cost then
 		sayRemote:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {data.coins}`)
 		return
 	end
+
 	local key = keyOf(at)
+
 	if grid[key] ~= nil or at.Magnitude > 120 then
 		sayRemote:FireClient(player, "You can't build there")
 		return
 	end
+
 	local spot = Vector3.new(math.floor(at.X / CELL + 0.5) * CELL, 0, math.floor(at.Z / CELL + 0.5) * CELL)
 	local height = if kind == "Turret" then 5 else 3
 	local part = Instance.new("Part")
@@ -61,18 +69,23 @@ rivet: main.rivet "        match enemy.goal {"
 ```luau
 for _, enemy in enemies do
 	local goal = enemy.goal
+
 	if goal.kind == "Walking" then
 		if enemy.next > #PATH then
 			baseHealth -= 1
 			enemy.health = 0
 			continue
 		end
+
 		local building = grid[keyOf(enemy.position)]
+
 		if building ~= nil then
 			enemy.goal = { kind = "Hitting", building = building, nextSwing = now + SWING }
 			continue
 		end
+
 		local offset = PATH[enemy.next] - enemy.position
+
 		if offset.Magnitude <= reach then
 			enemy.position = PATH[enemy.next]
 			enemy.next += 1

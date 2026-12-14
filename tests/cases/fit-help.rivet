@@ -1,0 +1,51 @@
+enum Ore {
+    Coal
+    Iron
+}
+
+struct Share {
+    each: int
+    left: int
+}
+
+struct Rock {
+    ore: Ore
+    hits: int
+}
+
+fn share(chest: int, people: int) -> Share {
+    Share(each: chest / people, left: chest % people)
+}
+
+fn sum(items: [number], value: fn(number) -> int) -> int {
+    var total = 0
+
+    for item in items {
+        total += value(item)
+    }
+
+    total
+}
+
+let weights = sum([1.5, 2], |w| w * 2)
+let rock = Rock(ore: "Iorn", hits: 3)
+let same = rock.ore == "Coal"
+let three = rock.hits == "3"
+
+fn place(at: Vector3) {
+    print(at.X)
+}
+
+let hit = CFrame(1, 2, 3)
+place(hit)
+let wall = Part(Material: "Neon")
+
+struct Garden {
+    coins: int = 0
+}
+
+let garden = Garden()
+garden.coins += 3 * 1.5
+garden.coins /= 2
+var score = 0
+score += 2.5

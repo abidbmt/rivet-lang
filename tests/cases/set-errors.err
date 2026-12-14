@@ -2,7 +2,7 @@ set-errors.rivet:1:8: error: a set cannot hold nil, and this holds int?
   1 | let a: Set[int?] = Set([])
     |        ^^^^^^^^^
    help: hold the values themselves: `Set[Part]`
-set-errors.rivet:2:9: error: an empty set needs its type: `let seen: Set[string] = Set([])`
+set-errors.rivet:2:9: error: an empty set needs its type: `let b: Set[string] = Set([])`
   2 | let b = Set([])
     |         ^^^^^^^
 set-errors.rivet:3:13: error: a set is made from a list, and this is int

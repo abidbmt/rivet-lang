@@ -18,6 +18,7 @@ local function isFitting(f): boolean
 	if type(f) ~= "table" then
 		return false
 	end
+
 	if f.kind == "Sail" then
 		return isInt(f.height)
 	elseif f.kind == "Oars" then
@@ -25,6 +26,7 @@ local function isFitting(f): boolean
 	elseif f.kind == "Flag" then
 		return typeof(f.color) == "Color3"
 	end
+
 	return f.kind == "Lantern"
 end
 
@@ -32,19 +34,25 @@ local function isDesign(d): boolean
 	if type(d) ~= "table" or not HULLS[d.hull] then
 		return false
 	end
+
 	if d.name ~= nil and (type(d.name) ~= "string" or #d.name > 800 or (utf8.len(d.name) or 201) > 200) then
 		return false
 	end
+
 	if type(d.fittings) ~= "table" then
 		return false
 	end
+
 	local count = 0
+
 	for i, f in d.fittings do
 		count += 1
+
 		if type(i) ~= "number" or not isFitting(f) then
 			return false
 		end
 	end
+
 	return count == #d.fittings
 end
 
@@ -52,36 +60,47 @@ local lastLaunch: { [Player]: number } = {}
 
 launchRemote.OnServerEvent:Connect(function(player, design)
 	local now = os.clock()
+
 	if now - (lastLaunch[player] or -1) < 1 then
 		return
 	end
+
 	lastLaunch[player] = now
+
 	if not isDesign(design) then
 		return
 	end
+
 	local captain = Profiles.dataOf(player)
+
 	if captain == nil then
 		return
 	end
+
 	if not open then
 		tell(player, "The race is on: launch for the next one")
 		return
 	end
+
 	for _, entry in entries do
 		if entry.player == player then
 			tell(player, `{entry.name} is already at the dock`)
 			return
 		end
 	end
+
 	if #entries >= LANES then
 		tell(player, "The dock is full: launch for the next race")
 		return
 	end
+
 	local price, why = check(design, captain.coins)
+
 	if price == nil then
 		tell(player, why)
 		return
 	end
+
 	captain.coins -= price
 	local lane = #entries + 1
 	local name = design.name or `{player.Name}'s {hullName(design.hull)}`

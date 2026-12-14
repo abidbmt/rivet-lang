@@ -44,6 +44,7 @@ local function shopRow(helper: string): Frame
 	local buyCorner = Instance.new("UICorner")
 	buyCorner.CornerRadius = UDim.new(0, 6)
 	buyCorner.Parent = buy
+
 	buy.Activated:Connect(function()
 		hireRemote:FireServer(helper)
 	end)
@@ -55,6 +56,7 @@ local function shopRow(helper: string): Frame
 		buy.Text = short(cost)
 		buy.BackgroundColor3 = if mine.gears >= cost then GREEN else GREY
 	end
+
 	update()
 	table.insert(updaters, update)
 	return row
@@ -62,6 +64,7 @@ end
 
 workshopRemote.OnClientEvent:Connect(function(workshop)
 	mine = workshop
+
 	for _, update in updaters do
 		update()
 	end

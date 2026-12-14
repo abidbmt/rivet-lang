@@ -9,7 +9,7 @@ sides.rivet:16:20: error: `score` lives on the server, and this runs on the clie
 sides.rivet:22:5: error: `label` lives on the client, and this runs on the server
   22 |     label.Text = ""
      |     ^^^^^
-    help: the server hears from a client through a server remote
+    help: the server changes what a client has through a `client remote fn`, which runs there
 sides.rivet:33:5: error: `tell.all` is the server's call to every client; this runs on the client
   33 |     tell.all("again")
      |     ^^^^^^^^^^^^^^^^^

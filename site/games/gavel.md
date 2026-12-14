@@ -13,6 +13,7 @@ local Auction = {}
 Auction.LotChanged = Instance.new("RemoteEvent")
 Auction.LotChanged.Name = "LotChanged"
 Auction.LotChanged.Parent = script
+
 -- ...and SalesChanged, BoardChanged the same way
 return Auction
 
@@ -35,18 +36,22 @@ Auction.LotChanged.OnClientEvent:Connect(function(value)
 	if type(value) ~= "table" then
 		return
 	end
+
 	lot = value
 	headline.Text = headlineText()
 	bidLabel.Text = bidText()
 	clock.Text = clockText()
+
 	for _, button in bidButtons do
 		updateBidButton(button)
 	end
 end)
+
 Auction.SalesChanged.OnClientEvent:Connect(function(value)
 	sales = value
 	redrawSales()
 end)
+
 Auction.BoardChanged.OnClientEvent:Connect(function(value)
 	board = value
 	redrawBoard()
@@ -65,7 +70,9 @@ local function sendLot()
 	if lotDirty then
 		return
 	end
+
 	lotDirty = true
+
 	task.defer(function()
 		lotDirty = false
 		Auction.LotChanged:FireAllClients(lot)
@@ -75,9 +82,11 @@ end
 local function place(name: string, price: number)
 	lot.bid = price
 	lot.leader = name
+
 	if lot.seconds < LAST_CALL then
 		lot.seconds = LAST_CALL
 	end
+
 	sendLot() -- forgotten here, and the screens show the old bid
 end
 ```
