@@ -6,11 +6,11 @@ children-wait-errors.rivet:7:16: error: `await x as? BasePart` waits for childre
   7 |     let same = await part as? BasePart
     |                ^^^^^^^^^^^^^^^^^^^^^^^
    help: a class or a tag never comes later: check it with `as?` alone
-children-wait-errors.rivet:8:16: error: this may be nil (BasePart?), so it has no `Position` yet
+children-wait-errors.rivet:8:16: error: `player.Character?.Head` may be nil (BasePart?), so it has no `Position`
   8 |     let head = player.Character?.Head.Position
     |                ^^^^^^^^^^^^^^^^^^^^^^
-   help: handle the nil first: `let x = value ?? return`
-children-wait-errors.rivet:9:15: error: this may be nil (PlayerGui?), so it has no `Name` yet
+   help: read through the nil with `?.`: `player.Character?.Head?.Position`
+children-wait-errors.rivet:9:15: error: `player.PlayerGui` may be nil (PlayerGui?), so it has no `Name`
   9 |     let gui = player.PlayerGui.Name
     |               ^^^^^^^^^^^^^^^^
-   help: handle the nil first: `let x = value ?? return`
+   help: read through the nil with `?.`: `player.PlayerGui?.Name`

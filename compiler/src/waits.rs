@@ -33,12 +33,16 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         // A product's save is written as soon as its lines end, so it is
         // given exactly once: nothing may happen in between.
         if f.product.is_some() && waits[i] {
+            let at = first_wait(p, &waits, &f.body).unwrap_or(f.span);
             c.diags.push(
                 Diagnostic::new(
-                    f.span,
-                    format!("the product `{}` waits, and a product can't", f.name),
+                    at,
+                    format!(
+                        "`{}` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once",
+                        f.name
+                    ),
                 )
-                .help("its save is written as soon as its lines end, so the purchase is given exactly once; start the wait in a `spawn`"),
+                .help("wait in a `spawn { }`, which runs on after the save"),
             );
         }
     }
@@ -104,6 +108,52 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
         _ => false,
     }
+}
+
+/// Where a block's own lines first wait: the `await`, or the call.
+fn first_wait(p: &Program, waits: &[bool], b: &Block) -> Option<crate::source::Span> {
+    for s in &b.stmts {
+        if let Some(e) = crate::effects::stmt_roots(s)
+            .into_iter()
+            .find(|&e| expr_waits(p, waits, e))
+        {
+            return Some(wait_in(p, waits, e));
+        }
+        if let TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } = s
+            && let Some(at) = first_wait(p, waits, body)
+        {
+            return Some(at);
+        }
+    }
+    b.tail
+        .filter(|&t| expr_waits(p, waits, t))
+        .map(|t| wait_in(p, waits, t))
+}
+
+/// The waiting call inside an expression that waits, with its `await`.
+fn wait_in(p: &Program, waits: &[bool], e: TExprId) -> crate::source::Span {
+    if let TExprKind::Await(a) = p.expr(e).kind
+        && call_waits(p, waits, a)
+    {
+        return p.expr(e).span;
+    }
+    if call_waits(p, waits, e) {
+        return p.expr(e).span;
+    }
+    for c in p.children(e) {
+        if expr_waits(p, waits, c) {
+            return wait_in(p, waits, c);
+        }
+    }
+    for b in p.inner_blocks(e) {
+        if let Some(at) = first_wait(p, waits, b) {
+            return at;
+        }
+    }
+    p.expr(e).span
 }
 
 /// Whether a block's own lines can wait: not those of the handlers, timers,

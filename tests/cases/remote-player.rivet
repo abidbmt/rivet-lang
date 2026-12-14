@@ -1,0 +1,11 @@
+client let note = TextLabel(Text: "")
+client remote fn tell(text: string, seconds: int) {
+    note.Text = "{text} ({seconds})"
+}
+server remote fn launch(player: Player, speed: int) {
+    tell(speed, 3)
+    tell("Off you go", 3)
+}
+client {
+    launch(Players.LocalPlayer, 5)
+}
