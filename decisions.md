@@ -449,4 +449,11 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   after:   bench/wave-step: main.rivet, bar.luau (one list per field), bar-tables.luau (a table per enemy), one output
   why:     the bar has to do exactly what the game's step does; it does, since all three print the same world after 60 steps.
   undo:    easy
+
+2026-12-14  A place is built into the owner's test place, as a template
+  before:  rivet place examples/wave-defense       a plain baseplate from Rojo
+  after:   python3 tools/roblox-template.py ~/.cache/rivet/template.rbxl
+           rivet place examples/wave-defense --template ~/.cache/rivet/template.rbxl
+  why:     the owner asked: the place keeps every setting saved in the test place, and Rivet replaces only its own two Rivet folders. Lune 0.11.2 stands in for reading and writing place files.
+  undo:    easy: leave out --template
 ```

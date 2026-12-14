@@ -142,8 +142,18 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     Ok(Built { build, layout })
 }
 
-/// Builds a project, then its place file and the model of its scripts.
-pub fn place(dir: &Path, level: Level) -> Result<standin::rojo::Outputs, String> {
+/// Builds a project, then its place file and the model of its scripts. With a
+/// template, the place is the template with Rivet's folders put in, so every
+/// setting saved in it stays; without one, a plain baseplate.
+pub fn place(
+    dir: &Path,
+    level: Level,
+    template: Option<&Path>,
+) -> Result<standin::rojo::Outputs, String> {
     let built = build(dir, level)?;
-    standin::rojo::build(&built.build)
+    let outputs = standin::rojo::build(&built.build)?;
+    if let Some(template) = template {
+        standin::lune::merge(&built.build, template, &outputs.place)?;
+    }
+    Ok(outputs)
 }
