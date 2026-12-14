@@ -218,17 +218,89 @@ While the map runs, the compiler's back half is built: types, the optimizer, the
 
 **5. Game 2, the wave defense round.** Enemies walk a path, turrets fire, players place buildings, coins are saved. Written fresh. The 50,000-enemy speed check is read here.
 
-**6. Games 3 and on.** The old roadmap's games in order: the arena with networking, abilities and a backpack, a lobby that runs matches, saving progress, the screens, then one whole game. Each is a place you play.
+**6. Games 3 to 10. Done 14 December.** The arena, a lobby that runs matches, saving progress and the screens, then games picked by the highest-ranked pain no game had answered yet: Beacons (tests written in Rivet), Lanterns (`Result`, `try`, `?.` and `rivet fmt`) and Harbor (whole numbers, generic functions, and errors that name their Rivet lines). Each is a place you play. After game 10, the only pains left in the top 20 are tools, which no game can answer.
+
+## The next part: to Rivet's first version
+
+Written 14 December, when steps 0 to 6 had taken about 7½ hours instead of the weeks guessed. A step says what done looks like, never how long it takes.
+
+### The finish line
+
+Rivet's first version is done when you would rather write your next real game in Rivet than in Luau. That is true when four things are:
+
+1. **A whole game is built in it.** A round-based team game: a lobby, two teams, weapons and abilities, many projectiles, the screens, saving and a purchase. A few thousand lines, played on real Roblox.
+2. **You can work in it day to day.** Your editor colours Rivet, shows errors as you type, completes names and jumps to where a name is made. One `rivet` command builds, syncs to Studio while you edit, and runs tests without Studio.
+3. **It beats the best hand-written Luau on speed**, not only matches it. "Best" means the fastest code for the same work in the collected projects, timed by us.
+4. **Each of the 20 worst pains is answered**, or has a written reason why not, by [the ranking](research/pains/ranking.md).
+
+The sheet stays as it is. After the first version, Rivet stays private until you say otherwise.
+
+### The steps
+
+Three tracks run side by side, because their work doesn't touch the same files: the whole game, the tools, and speed. Steps 13 and 14 come after all three.
+
+```
+Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
+  7. The whole game           8. The rivet command          11. Set the speed target
+                              9. The editor extension       12. Beat it
+                             10. Packages
+                  \                  |                  /
+                      13. Rivet's own framework
+                      14. Your turn
+                      First version done
+```
+
+**Track 1, the whole game**
+
+**7. The whole game.** Game 8, Beacons, grown into the round-based team game above: more weapons and abilities, many projectiles, the full screens, and a purchase with Robux. A few thousand lines, in many files. Done when: two test players on opposite teams play a whole match on real Roblox, and a test purchase gives its item exactly once.
+
+Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down.
+
+**Track 2, working in Rivet day to day**
+
+**8. The `rivet` command.** One command that builds a game, syncs it to Studio while you edit, and runs its tests. Rojo and Lune are no longer needed. Answers pains 30, 33 and 35. Done when: you change a line, save, and see the change in Studio without doing anything else.
+
+**9. The editor extension,** for VS Code first. Colours, errors as you type, completing names, jumping to where a name is made, and renaming, on Rivet's own language server. The colours come from how the compiler reads the code, so they always match the language. Answers pain 32. Done when: you open a game in your editor, type a mistake, and see the error under it before you save.
+
+**10. Packages.** `rivet` adds a community Luau package, or a Rivet one, to a game with one command. Answers pain 34. Done when: a game uses a package added that way, and its tests pass.
+
+Threads can't open Studio or your editor, so they prove steps 8 and 9 with their own tests and land them. You try them when you have time.
+
+**Track 3, speed**
+
+**11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does.
+
+**12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it.
+
+**After the three tracks**
+
+**13. Rivet's own framework.** What the games each wrote again, such as start-up, players joining and leaving, rounds, teams and cleanup, moves into a framework written in Rivet, or into the language where the compiler can check it or make it faster. Answers what is left of pain 24. Done when: every game built so far is rewritten on it, each one shorter, with the same tests passing.
+
+**14. Your turn.** You write a small game of your own in Rivet, in your editor, with the tools above. What gets in your way becomes the next list. Done when: you say so. That is also the finish line's real test.
+
+### Alongside, each part before the step that needs it
+
+- **What Roblox and Luau ship,** asked of every change: what can Rivet do with this? See "Keeping up" below.
+- **Roblox Archives (`.rbx`),** the new place format ([announcement](https://devforum.roblox.com/t/5027517), [spec](https://create.roblox.com/docs/format/rbx)). From mid-January 2027, places are saved to the cloud as archives by default, so the download of your test place must handle them before then. `rivet` could write archives itself.
+- **Every library for every pain,** compared group by group, as `research/` does.
+- **Rivet's own screens, timed** on the same jobs as the screen libraries in [research/screens.md](research/screens.md). One risk to check: when one row of a list changes, Rivet makes the whole row again.
+- **Which forms real code uses most,** so the most-written forms are the clearest and shortest. Before step 7 ends.
+- **The syntax tried on more real code** from the collected projects, not only on our own games. Before step 7 ends.
+
+### So the map never runs out
+
+- **Work that is found becomes work.** The watch, and any thread that finds work it won't do itself, writes it under "Start now" in the state file. The coordinator starts a thread for each.
+- **The coordinator watches the end of the map.** When every step left is already running, it tells you once and asks for the next part. It never invents the next step itself.
 
 ## Rivet's own framework and tools
 
-**Rivet's own framework.** Rivet gets its own framework, the one that fixes what Knit and Flamework get wrong. The open question is where the line sits: what goes into the language, which the compiler checks and speeds up, and what goes into the framework, written in Rivet, which is easier to change. The games decide it, one part at a time, and the syntax map keeps room for both.
+**Rivet's own framework.** Rivet gets its own framework, the one that fixes what Knit and Flamework get wrong. The open question is where the line sits: what goes into the language, which the compiler checks and speeds up, and what goes into the framework, written in Rivet, which is easier to change. The games decide it, one part at a time, and the syntax map keeps room for both. Step 13 builds it.
 
-**Rivet's own tooling.** The same goes for the rest of the tools: one `rivet` command that builds, syncs to Studio, builds a place file, runs tests off Roblox, formats, lints and manages packages, plus Rivet's own language server. Each is built when a game first needs it. Until then a community tool, such as Rojo, stands in for the first games only, and is marked as a stand-in. A stand-in never shapes Rivet: Rivet decides its own project layout, and the compiler writes a build folder and the stand-in's config from it. Nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
+**Rivet's own tooling.** The same goes for the rest of the tools: one `rivet` command that builds, syncs to Studio, builds a place file, runs tests off Roblox, formats, lints and manages packages, plus Rivet's own language server. Steps 8 to 10 build them; they no longer wait for a game to need them. Until then a community tool, such as Rojo, stands in, and is marked as a stand-in. A stand-in never shapes Rivet: Rivet decides its own project layout, and the compiler writes a build folder and the stand-in's config from it. Nobody writes Rojo files, and replacing Rojo changes nothing in a game's source.
 
 ## Keeping up with Roblox, Luau and the community
 
-The old weekly platform watch carries over ([platform/watch.md](platform/watch.md)), widened from "what changed in Luau and Roblox" to "what changes for Rivet". Each week it reads:
+The platform watch ([platform/watch.md](platform/watch.md)) asks one question of every change: what can Rivet do with this? It runs every day and reads:
 
 - **Roblox:** release notes, DevForum announcements, Creator Hub docs, Open Cloud APIs and RDC.
 - **Luau:** releases, RFCs open and merged, and Lute.
@@ -242,4 +314,6 @@ Each item is sorted by what it changes for Rivet:
 - **Breaks:** something deprecated or changed that Rivet, its tools or a game relies on.
 - **A rival moved:** a new version of a tool or library Rivet compares against, read again before it is next used.
 
-Items that change a choice already made, or open something worth building, lead the next daily note. The rest go into the platform log.
+Every item gets its own line, read from its own page, never a row of several. What breaks, opens something or makes Rivet faster is written as a task under "Start now" in the state file, and the coordinator starts a thread for it. A breaking item names its deadline. The rest go into the platform log.
+
+A one-time sweep asks the same question of the past: every Luau release and RFC in Luau's whole public history, every Roblox announcement and release note since January 2022, and today's Open Cloud and engine docs. The watch filed Roblox Archives as "Nothing yet" on 12 December; the sweep is there so other items like it get a second look.
