@@ -1,0 +1,20 @@
+towers: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+octotree on Roblox: task printed ---
+[ERROR] TaskScript:550: Script timeout: exhausted allowed execution time
+    Stack Begin
+    Script 'TaskScript', Line 348 - function SearchRadius
+    Script 'TaskScript', Line 550 - function step
+    Script 'TaskScript', Line 507 - function run
+    Script 'TaskScript', Line 557
+    Stack End
+---
+error SCRIPT_ERROR: TaskScript:550: Script timeout: exhausted allowed execution time
+
+target on Roblox: POST https://apis.roblox.com/cloud/v2/universes/10787179085/places/91749230632284/luau-execution-session-tasks answered 429: {"errors":[{"code":0,"message":""}]}
+
+
+== on Roblox 0.750, Luau execution tasks
+octotree                 failed
+quickzone                    69.750 ms a step   (1 runs: 69.75)
+target                   failed
+target --!native              7.314 ms a step   (1 runs: 7.314)

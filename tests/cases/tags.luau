@@ -4,7 +4,7 @@
 -- Written by Rivet from tags.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 210 17 211 18 216 19 217 18 218 22 219 23 220 24 221 25 222 26 223 27 226 32 227 33 228 34 230 36 231 34 232 39 233 40 237 41 238 42 241 45 242 46 244 49 245 50 247 53 248 54 252 55 253 56 255 59 256 60 258 59 265 0", {"tags.rivet", 0}, debug.info(1, "l") - 7
+	local map, files, shift = "1 0 220 19 221 20 226 21 227 20 228 24 229 25 230 26 231 27 232 28 233 29 236 34 237 35 238 36 240 38 241 36 242 42 243 43 244 44 246 45 248 47 251 48 253 51 254 52 258 53 259 54 262 57 263 58 265 61 266 62 268 65 269 66 273 67 274 68 275 69 277 72 278 73 280 72 287 0", {"tags.rivet", 0}, debug.info(1, "l") - 7
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -201,6 +201,16 @@ local function rivet_Rock_hits(i: Instance): any
 	end
 	return 3
 end
+local function rivet_Rock_vein(i: Instance): any
+	local v = i:GetAttribute("vein")
+	if typeof(v) == "InstanceHandle" then
+		v = v:Get()
+		if v ~= nil and v.Parent ~= nil and v:IsA("BasePart") and v:HasTag("Rock") then
+			return v
+		end
+	end
+	return nil
+end
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_hit = Instance.new("RemoteEvent")
@@ -229,6 +239,17 @@ local function first_rock()
 	end
 	return nil
 end
+local function link(rock, next)
+	rock:SetAttribute("vein", next)
+	local vein = rivet_Rock_vein(rock)
+	if vein ~= nil then
+		print(`{rock.Name} runs on to {vein.Name}`)
+	end
+	local _1 = workspace:FindFirstChild("Cart")
+	if _1 ~= nil and not _1:IsA("Model") then _1 = nil end
+	rock:SetAttribute("cart", _1)
+	rock:SetAttribute("cart", nil)
+end
 local function worn()
 	local rock = first_rock()
 	if rock == nil then
@@ -238,19 +259,20 @@ local function worn()
 	local rock_ = make(Vector3.new(0, 0, 0))
 	rock_:SetAttribute("hits", rivet_Rock_hits(rock_) + 1)
 end
-rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:45", function(rock)
+rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:57", function(rock)
 	print(`{rock.Name} holds {if rivet_Rock_ore(rock) == "Gold" then "gold" else "stone"}`)
 end, true))
-rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:49", function(rock)
+rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:61", function(rock)
 	print(rivet_Rock_hits(rock))
 end, true))
-workspace.ChildAdded:Connect(rivet_thread("`on` at tags.rivet:53", function(child)
+workspace.ChildAdded:Connect(rivet_thread("`on` at tags.rivet:65", function(child)
 	local rock = rivet_as_tag(child, "Rock", "BasePart")
 	if rock == nil then
 		return
 	end
 	strike(rock)
 	worn()
+	link(rock, make(rock.Position + Vector3.new(0, 0, 4)))
 end, true))
 local function hit(player, rock)
 	strike(rock)

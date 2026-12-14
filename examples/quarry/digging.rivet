@@ -1,5 +1,5 @@
 use rules.{REACH, power, bag_size, bag_count, sale, toll, ore_name}
-use quarry.{Rock, Gate, Cart, regrow, open, swing_open}
+use quarry.{Rock, Gate, Cart, regrow, shut_by, swing_open}
 use miner.{Miner, tell}
 
 -- Is the player's character near enough to this part to reach it?
@@ -19,8 +19,8 @@ pub server remote fn strike(player: Player, rock: Rock) {
         tell(player, "Walk up to the rock to mine it")
         return
     }
-    if not open(rock.zone) {
-        tell(player, "That rock is past a closed gate")
+    if let gate = shut_by(rock) {
+        tell(player, "That rock is past the {gate.label}")
         return
     }
     if bag_count(miner.bag) >= bag_size(miner.pick) {

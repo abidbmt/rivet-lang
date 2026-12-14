@@ -1,0 +1,173 @@
+snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                         7.988 us a snapshot   (9 runs: 13.687, 7.988, 7.459, 9.071, 8.016, 8.12, 7.442, 7.484, 7.862)
+bitbuffer                   137.649 us a snapshot   (9 runs: 147.264, 138.377, 130.411, 143.852, 131.819, 132.003, 143.503, 131.604, 137.649)
+blink                        52.431 us a snapshot   (9 runs: 50.331, 81.207, 50.225, 52.471, 53.274, 48.017, 52.431, 50.222, 54.116)
+bufferizer                   86.280 us a snapshot   (9 runs: 114.73, 93.994, 98.796, 84.362, 92.866, 82.512, 85.06, 86.28, 84.915)
+bytenet                      87.065 us a snapshot   (9 runs: 88.904, 87.135, 85.536, 83.825, 78.598, 83.322, 87.065, 90.177, 95.233)
+bytenet-fixed                82.964 us a snapshot   (9 runs: 83.778, 82.807, 84.754, 78.526, 82.964, 80.445, 87.978, 91.685, 78.404)
+bytenet-max                  91.168 us a snapshot   (9 runs: 102.503, 96.623, 86.264, 100.288, 85.499, 83.606, 85.338, 91.168, 99.762)
+luau-struct                 826.122 us a snapshot   (9 runs: 794.01, 786.155, 832.505, 799.046, 833.685, 806.151, 826.122, 1021.679, 905.01)
+lux                          96.780 us a snapshot   (9 runs: 95.2, 94.366, 95.762, 105.662, 101.753, 97.415, 93.882, 119.273, 96.78)
+lync                        184.116 us a snapshot   (9 runs: 184.343, 171.701, 172.593, 180.021, 184.116, 174.579, 194.16, 193.428, 306.956)
+msgpack                     459.931 us a snapshot   (9 runs: 494.821, 450.858, 453.407, 459.931, 470.142, 461.924, 479.264, 447.387, 458.002)
+netray                       59.067 us a snapshot   (9 runs: 65.882, 63.105, 57.617, 58.29, 56.143, 59.067, 59.646, 59.722, 53.843)
+netweave                    141.061 us a snapshot   (9 runs: 156.703, 151.051, 135.604, 139.465, 133.013, 142.583, 141.061, 137.682, 156.676)
+pack                        146.061 us a snapshot   (9 runs: 163.446, 154.78, 135.567, 146.896, 132.815, 139.259, 136.776, 146.061, 149.77)
+pact                         62.985 us a snapshot   (9 runs: 61.178, 64.763, 60.293, 63.377, 59.163, 60.429, 64.984, 62.985, 63.368)
+pancakes                    129.306 us a snapshot   (9 runs: 136.328, 133.775, 128.64, 129.229, 129.461, 128.377, 129.306, 139.805, 128.607)
+satset                       45.161 us a snapshot   (9 runs: 45.227, 45.161, 44.317, 42.491, 46.689, 45.433, 42.648, 45.057, 62.218)
+scrivener                   100.574 us a snapshot   (9 runs: 97.648, 102.327, 97.016, 100.111, 100.574, 100.35, 103.039, 100.693, 113.51)
+sendbufs                    103.824 us a snapshot   (9 runs: 102.418, 113.071, 99.508, 109.261, 106.113, 103.824, 100.197, 108.698, 98.839)
+sera                         84.023 us a snapshot   (9 runs: 84.828, 79.195, 75.957, 95.939, 78.16, 84.023, 87.322, 81.905, 96.353)
+squash                      173.987 us a snapshot   (9 runs: 185.887, 173.457, 167.346, 170.821, 178.588, 162.614, 181.784, 173.987, 179.515)
+target                       20.786 us a snapshot   (9 runs: 21.83, 20.366, 19.428, 19.721, 21.102, 20.136, 21.086, 20.786, 21.136)
+voidsentry-ultimate          54.032 us a snapshot   (9 runs: 60.897, 54.032, 53.152, 53.941, 51.853, 58.71, 66.267, 53.471, 63.31)
+warp                         98.746 us a snapshot   (9 runs: 98.746, 101.894, 94.237, 93.995, 96.952, 98.296, 120.251, 101.638, 108.054)
+yetanothernet               846.815 us a snapshot   (9 runs: 901.557, 866.696, 849.583, 827.783, 846.815, 841.703, 818.922, 858.078, 840.521)
+zap                          78.976 us a snapshot   (9 runs: 81.926, 81.239, 80.449, 74.316, 76.417, 78.976, 73.965, 76.512, 84.47)
+zucchini                    181.290 us a snapshot   (9 runs: 173.071, 182.804, 178.351, 181.29, 183.665, 197.846, 174.062, 194.898, 177.899)
+!! the forms differ in what they hold after:
+   rivet, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
+   luau-struct: seen 10721722, spot -980000, attacking 35000
+rivet                         0.841 us a cast   (9 runs: 1.404, 0.845, 0.778, 0.984, 0.832, 0.841, 0.842, 0.786, 0.835)
+bitbuffer                     1.392 us a cast   (9 runs: 1.448, 1.41, 1.366, 1.506, 1.397, 1.383, 1.392, 1.356, 1.386)
+blink                         0.887 us a cast   (9 runs: 0.858, 1.588, 0.818, 0.825, 0.901, 0.887, 0.913, 0.883, 0.911)
+bufferizer                    3.260 us a cast   (9 runs: 3.326, 3.414, 3.415, 2.982, 3.26, 3.027, 3.029, 3.259, 3.333)
+bytenet                       1.363 us a cast   (9 runs: 1.454, 1.571, 1.363, 1.344, 1.201, 1.34, 1.38, 1.29, 1.411)
+bytenet-fixed                 1.324 us a cast   (9 runs: 1.325, 1.275, 1.324, 1.246, 1.279, 1.253, 1.333, 1.514, 1.34)
+bytenet-max                   1.386 us a cast   (9 runs: 1.629, 1.7, 1.416, 1.375, 1.378, 1.346, 1.369, 1.386, 1.669)
+luau-struct                   6.246 us a cast   (9 runs: 6.056, 5.88, 6.291, 6.613, 6.25, 6.217, 6.098, 6.592, 6.246)
+lux                           0.866 us a cast   (9 runs: 0.861, 0.836, 0.863, 0.893, 0.872, 0.892, 0.845, 0.909, 0.866)
+lync                          1.954 us a cast   (9 runs: 2.032, 1.898, 1.855, 1.925, 1.989, 1.898, 2.159, 1.954, 2.364)
+msgpack                       3.853 us a cast   (9 runs: 5.065, 3.822, 3.896, 3.867, 3.826, 3.938, 3.828, 3.726, 3.853)
+netray                        1.179 us a cast   (9 runs: 1.238, 1.168, 1.099, 1.191, 1.179, 1.181, 1.175, 1.233, 1.107)
+netweave                      1.896 us a cast   (9 runs: 1.787, 2.01, 1.78, 1.965, 1.721, 1.896, 1.854, 2.02, 2.05)
+pack                          1.831 us a cast   (9 runs: 1.792, 1.981, 1.824, 1.831, 1.764, 1.894, 1.824, 1.853, 1.991)
+pact                          0.752 us a cast   (9 runs: 0.738, 0.806, 0.881, 0.738, 0.736, 0.739, 0.81, 0.752, 0.844)
+pancakes                      2.813 us a cast   (9 runs: 3.229, 3.017, 2.746, 2.813, 2.699, 2.727, 2.655, 2.893, 2.866)
+satset                        1.019 us a cast   (9 runs: 1.01, 1.015, 1.056, 1.019, 1.146, 1.035, 0.986, 1.015, 1.591)
+scrivener                     1.368 us a cast   (9 runs: 1.408, 1.369, 1.261, 1.242, 1.332, 1.274, 1.391, 1.368, 1.378)
+sendbufs                      1.596 us a cast   (9 runs: 1.611, 1.696, 1.564, 1.562, 1.596, 1.571, 1.616, 1.637, 1.56)
+sera                          0.914 us a cast   (9 runs: 0.879, 0.888, 0.842, 1.092, 0.844, 0.976, 1.02, 0.914, 1.034)
+squash                        1.605 us a cast   (9 runs: 1.796, 1.605, 1.508, 1.52, 1.752, 1.561, 1.653, 1.589, 1.607)
+target                        0.364 us a cast   (9 runs: 0.378, 0.373, 0.37, 0.349, 0.359, 0.364, 0.366, 0.364, 0.359)
+voidsentry-ultimate           0.865 us a cast   (9 runs: 0.922, 0.865, 0.802, 0.801, 0.795, 0.886, 0.955, 0.767, 0.902)
+warp                          1.206 us a cast   (9 runs: 1.206, 1.2, 1.094, 1.168, 1.114, 1.222, 1.442, 1.211, 1.257)
+yetanothernet                 4.260 us a cast   (9 runs: 4.91, 4.574, 4.331, 4.232, 4.223, 4.056, 4.12, 4.438, 4.26)
+zap                           0.913 us a cast   (9 runs: 1.108, 0.949, 0.873, 0.901, 0.913, 0.957, 0.903, 0.904, 1.079)
+zucchini                      2.282 us a cast   (9 runs: 2.208, 2.386, 2.486, 2.282, 2.211, 2.421, 2.235, 2.337, 2.255)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 7011, cast 32
+bitbuffer                show 1531, cast 33
+blink                    show 1617, cast 32
+bufferizer               show 1612, cast 29
+bytenet                  show 1615, cast 30
+bytenet-fixed            show 1615, cast 30
+bytenet-max              show 1615, cast 30
+luau-struct              show 1621, cast 29
+lux                      show 1613, cast 29
+lync                     show 1614, cast 29
+msgpack                  show 2537, cast 37
+netray                   show 1614, cast 30
+netweave                 show 1614, cast 29
+pack                     show 1614, cast 29
+pact                     show 1614, cast 29
+pancakes                 show 1713, cast 33
+satset                   show 1620, cast 29
+scrivener                show 1613, cast 29
+sendbufs                 show 1614, cast 30
+sera                     show 1612, cast 29
+squash                   show 1613, cast 29
+target                   show 1612, cast 29
+voidsentry-ultimate      show 1614, cast 29
+warp                     show 1613, cast 29
+yetanothernet            show 7412, cast 51
+zap                      show 1617, cast 32
+zucchini                 show 1613, cast 29
+== off Roblox, native, --codegen -O2
+rivet                         2.900 us a snapshot   (9 runs: 2.682, 3.296, 2.9, 3.655, 3.413, 2.75, 2.735, 4.082, 2.698)
+bitbuffer                    45.091 us a snapshot   (9 runs: 43.364, 44.067, 45.084, 46.247, 60.036, 45.091, 45.4, 56.27, 42.85)
+blink                        43.859 us a snapshot   (9 runs: 39.099, 38.834, 43.55, 43.859, 47.696, 38.28, 44.394, 72.883, 44.808)
+bufferizer                   61.741 us a snapshot   (9 runs: 60.992, 64.68, 62.27, 81.193, 59.852, 59.835, 97.34, 61.741, 60.395)
+bytenet                      63.137 us a snapshot   (9 runs: 59.241, 66.5, 59.636, 81.103, 63.801, 60.19, 89.749, 57.255, 63.137)
+bytenet-fixed                62.959 us a snapshot   (9 runs: 62.959, 61.308, 66.89, 57.089, 57.796, 61.74, 77.162, 71.281, 65.172)
+bytenet-max                  71.396 us a snapshot   (9 runs: 76.553, 69.89, 60.759, 71.396, 92.815, 64.271, 85.185, 88.949, 68.577)
+luau-struct                 707.950 us a snapshot   (9 runs: 764.997, 716.672, 707.95, 737.441, 650.313, 707.026, 827.919, 682.484, 686.565)
+lux                          98.719 us a snapshot   (9 runs: 98.006, 96.94, 114.434, 101.399, 98.719, 97.271, 105.456, 119.123, 94.502)
+lync                        101.811 us a snapshot   (9 runs: 101.863, 96.542, 124.905, 99.407, 101.811, 99.172, 107.71, 101.051, 107.02)
+msgpack                     183.284 us a snapshot   (9 runs: 178.965, 183.284, 200.501, 195.82, 190.56, 199.37, 178.684, 178.239, 180.088)
+netray                       32.508 us a snapshot   (9 runs: 39.065, 31.341, 51.443, 50.014, 33.1, 31.192, 32.393, 31.237, 32.508)
+netweave                     72.183 us a snapshot   (9 runs: 72.183, 71.539, 137.866, 81.838, 71.928, 80.54, 69.31, 72.123, 74.437)
+pack                         90.458 us a snapshot   (9 runs: 91.413, 89.78, 137.629, 84.136, 84.089, 90.458, 96.577, 106.699, 85.452)
+pact                         44.163 us a snapshot   (9 runs: 44.163, 45.322, 63.575, 54.522, 39.659, 40.324, 48.386, 43.932, 39.823)
+pancakes                     78.744 us a snapshot   (9 runs: 77.862, 73.923, 85.729, 111.574, 78.744, 72.808, 76.271, 85.826, 90.918)
+satset                       24.651 us a snapshot   (9 runs: 22.338, 24.651, 23.937, 25.007, 26.911, 23.269, 21.297, 25.721, 24.952)
+scrivener                    71.331 us a snapshot   (9 runs: 67.905, 71.331, 103.785, 72.09, 91.108, 70.012, 66.109, 72.722, 70.318)
+sendbufs                    105.458 us a snapshot   (9 runs: 116.457, 105.211, 144.764, 111.798, 105.458, 104.228, 102.941, 117.36, 96.694)
+sera                         59.086 us a snapshot   (9 runs: 52.786, 55.9, 61.692, 59.086, 55.677, 60.165, 52.171, 103.436, 70.727)
+squash                      103.851 us a snapshot   (9 runs: 121.341, 96.963, 198.807, 103.851, 105.105, 102.94, 99.187, 121.189, 99.805)
+target                        4.601 us a snapshot   (9 runs: 4.601, 4.554, 5.811, 4.77, 4.304, 4.982, 4.211, 5.438, 4.34)
+voidsentry-ultimate          39.489 us a snapshot   (9 runs: 40.675, 37.037, 40.097, 47.329, 47.363, 39.489, 35.521, 36.162, 36.418)
+warp                         62.479 us a snapshot   (9 runs: 62.479, 73.475, 63.669, 60.891, 64.938, 69.726, 57.636, 59.511, 62.344)
+yetanothernet               723.934 us a snapshot   (9 runs: 676.891, 732.78, 847.553, 909.727, 708.571, 741.4, 723.934, 714.641, 700.775)
+zap                          57.651 us a snapshot   (9 runs: 54.635, 57.651, 55.559, 73.879, 58.704, 61.114, 54.231, 67.831, 55.471)
+zucchini                    124.881 us a snapshot   (9 runs: 132.777, 130.087, 123.73, 122.699, 122.205, 119.695, 136.869, 129.564, 124.881)
+!! the forms differ in what they hold after:
+   rivet, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
+   luau-struct: seen 10721722, spot -980000, attacking 35000
+rivet                         0.811 us a cast   (9 runs: 0.661, 0.927, 0.732, 0.953, 1.091, 0.697, 0.811, 1.359, 0.729)
+bitbuffer                     0.594 us a cast   (9 runs: 0.594, 0.578, 0.585, 0.586, 0.911, 0.616, 0.606, 0.818, 0.556)
+blink                         0.830 us a cast   (9 runs: 0.756, 0.797, 0.878, 0.824, 0.882, 0.738, 0.973, 1.436, 0.83)
+bufferizer                    2.514 us a cast   (9 runs: 2.395, 2.514, 2.998, 3.521, 2.534, 2.357, 3.743, 2.505, 2.433)
+bytenet                       0.970 us a cast   (9 runs: 0.986, 1.112, 0.97, 1.501, 0.97, 0.967, 1.603, 0.924, 0.928)
+bytenet-fixed                 1.017 us a cast   (9 runs: 1.017, 0.973, 1.13, 0.93, 0.943, 0.989, 1.222, 1.068, 1.039)
+bytenet-max                   1.154 us a cast   (9 runs: 1.198, 1.022, 1.044, 1.154, 1.786, 0.995, 1.165, 1.227, 1.088)
+luau-struct                   5.125 us a cast   (9 runs: 5.164, 5.125, 5.261, 5.497, 4.869, 5.074, 5.879, 5.061, 4.929)
+lux                           0.920 us a cast   (9 runs: 1.06, 0.925, 0.952, 0.905, 0.88, 0.851, 0.92, 1.175, 0.866)
+lync                          1.400 us a cast   (9 runs: 1.478, 1.262, 2.146, 1.49, 1.314, 1.386, 1.36, 1.426, 1.4)
+msgpack                       1.795 us a cast   (9 runs: 1.735, 1.817, 1.865, 1.745, 1.839, 1.89, 1.706, 1.712, 1.795)
+netray                        0.820 us a cast   (9 runs: 0.856, 0.82, 1.443, 1.313, 0.805, 0.86, 0.783, 0.785, 0.796)
+netweave                      1.102 us a cast   (9 runs: 1.075, 1.139, 2.112, 1.194, 1.102, 1.279, 1.037, 1.065, 1.084)
+pack                          1.411 us a cast   (9 runs: 1.459, 1.411, 1.618, 1.391, 1.359, 1.388, 1.424, 1.677, 1.338)
+pact                          0.529 us a cast   (9 runs: 0.543, 0.529, 0.917, 0.549, 0.452, 0.522, 0.621, 0.529, 0.518)
+pancakes                      1.749 us a cast   (9 runs: 1.705, 1.617, 1.958, 2.57, 1.749, 1.579, 1.695, 1.809, 2.086)
+satset                        0.901 us a cast   (9 runs: 0.853, 0.922, 0.868, 0.927, 0.96, 0.902, 0.885, 0.901, 0.837)
+scrivener                     1.118 us a cast   (9 runs: 1.05, 1.143, 1.527, 1.095, 1.291, 1.118, 1.057, 1.041, 1.217)
+sendbufs                      1.671 us a cast   (9 runs: 1.754, 1.814, 2.24, 1.726, 1.558, 1.671, 1.549, 1.599, 1.518)
+sera                          0.709 us a cast   (9 runs: 0.638, 0.709, 0.702, 0.713, 0.669, 0.724, 0.664, 1.371, 0.851)
+squash                        1.116 us a cast   (9 runs: 1.116, 1.075, 2.144, 1.158, 1.089, 1.088, 1.045, 1.129, 1.209)
+target                        0.197 us a cast   (9 runs: 0.187, 0.205, 0.275, 0.197, 0.178, 0.194, 0.19, 0.198, 0.253)
+voidsentry-ultimate           0.660 us a cast   (9 runs: 0.623, 0.686, 0.707, 0.971, 0.794, 0.66, 0.615, 0.616, 0.657)
+warp                          0.774 us a cast   (9 runs: 0.741, 0.794, 0.756, 0.866, 0.774, 0.948, 0.778, 0.746, 0.747)
+yetanothernet                 3.740 us a cast   (9 runs: 3.635, 3.492, 4.874, 4.81, 3.599, 4.005, 3.74, 3.759, 3.663)
+zap                           0.683 us a cast   (9 runs: 0.676, 0.715, 0.658, 0.776, 0.741, 0.695, 0.683, 0.671, 0.681)
+zucchini                      1.774 us a cast   (9 runs: 1.86, 1.74, 1.734, 1.714, 1.745, 1.794, 1.802, 1.828, 1.774)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 7011, cast 32
+bitbuffer                show 1531, cast 33
+blink                    show 1617, cast 32
+bufferizer               show 1612, cast 29
+bytenet                  show 1615, cast 30
+bytenet-fixed            show 1615, cast 30
+bytenet-max              show 1615, cast 30
+luau-struct              show 1621, cast 29
+lux                      show 1613, cast 29
+lync                     show 1614, cast 29
+msgpack                  show 2537, cast 37
+netray                   show 1614, cast 30
+netweave                 show 1614, cast 29
+pack                     show 1614, cast 29
+pact                     show 1614, cast 29
+pancakes                 show 1713, cast 33
+satset                   show 1620, cast 29
+scrivener                show 1613, cast 29
+sendbufs                 show 1614, cast 30
+sera                     show 1612, cast 29
+squash                   show 1613, cast 29
+target                   show 1612, cast 29
+voidsentry-ultimate      show 1614, cast 29
+warp                     show 1613, cast 29
+yetanothernet            show 7412, cast 51
+zap                      show 1617, cast 32
+zucchini                 show 1613, cast 29
