@@ -1,0 +1,96 @@
+use rules.{Design, Fitting, Hull, LANES, COURSE}
+use look.{WATER, SAND, PLANK, CANVAS, BUOY, GOLD}
+
+let START = -120.0
+let SEA = 1.0        -- the water's top
+let SPREAD = 11      -- studs between lanes
+
+pub fn lane_x(lane: int) -> number {
+    (lane - (LANES + 1) / 2) * SPREAD
+}
+
+-- Where a boat in a lane stands, `along` studs down the course.
+pub fn spot(lane: int, along: number) -> CFrame {
+    CFrame(lane_x(lane), SEA + 0.6, START + along)
+}
+
+pub fn build_lake() {
+    Lighting.ClockTime = 17.5
+    Folder(Name: "Lake", Parent: workspace) {
+        Part(Name: "Water", Size: Vector3(140, 1, 340), CFrame: CFrame(0, SEA - 0.5, 0), Color: WATER, Material: .SmoothPlastic, Transparency: 0.15, Anchored: true)
+        Part(Name: "Shore", Size: Vector3(160, 1, 40), CFrame: CFrame(0, SEA - 0.4, START - 34), Color: SAND, Material: .Sand, Anchored: true)
+        Part(Name: "Dock", Size: Vector3(LANES * SPREAD + 6, 1, 8), CFrame: CFrame(0, SEA + 0.2, START - 9), Color: PLANK, Material: .WoodPlanks, Anchored: true)
+        SpawnLocation(Size: Vector3(10, 1, 6), CFrame: CFrame(0, SEA, START - 22), Anchored: true, Neutral: true, Transparency: 1, CanCollide: false)
+    }
+    for lane in 0..LANES {
+        let x = lane_x(lane) + SPREAD / 2
+        buoy(Vector3(x, SEA, START + 10))
+        buoy(Vector3(x, SEA, START + COURSE))
+    }
+    Part(Name: "Finish", Size: Vector3(LANES * SPREAD, 0.2, 1), CFrame: CFrame(0, SEA + 0.1, START + COURSE), Color: GOLD, Material: .Neon, Anchored: true, CanCollide: false, Parent: workspace)
+}
+
+fn buoy(at: Vector3) {
+    Part(Name: "Buoy", Shape: .Ball, Size: Vector3(1.6, 1.6, 1.6), CFrame: CFrame(at), Color: BUOY, Anchored: true, Parent: workspace)
+}
+
+fn hull_size(hull: Hull) -> Vector3 {
+    match hull {
+        Raft => Vector3(5, 0.8, 7)
+        Sloop => Vector3(5, 1.4, 10)
+        Clipper => Vector3(6, 1.6, 14)
+    }
+}
+
+-- A boat made from a design, at the start of its lane, its name over it.
+pub fn build_boat(design: Design, name: string, lane: int) -> Model {
+    let size = hull_size(design.hull)
+    let boat = Model(Name: name)
+    let hull = Part(Name: "Hull", Size: size, CFrame: spot(lane, 0), Color: PLANK, Material: if design.hull == .Raft { .WoodPlanks } else { .Wood }, Anchored: true, CanCollide: false, Parent: boat) {
+        BillboardGui(Size: UDim2(0, 200, 0, 30), StudsOffset: Vector3(0, 9, 0), MaxDistance: 200) {
+            TextLabel(Text: name, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: CANVAS, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        }
+    }
+    boat.PrimaryPart = hull
+    -- Fittings stand in a row from the bow back.
+    let count = design.fittings.len()
+    var slot = 0
+    for fitting in design.fittings {
+        slot += 1
+        let z = size.Z / 2 - size.Z * slot / (count + 1)
+        let at = hull.CFrame * CFrame(0, size.Y / 2, z)
+        fit(boat, fitting, at)
+    }
+    boat.Parent = workspace
+    boat
+}
+
+fn fit(boat: Model, fitting: Fitting, at: CFrame) {
+    let part = |name: string, size: Vector3, offset: CFrame, color: Color3| {
+        Part(Name: name, Size: size, CFrame: at * offset, Color: color, Anchored: true, CanCollide: false, Parent: boat)
+    }
+    match fitting {
+        Sail(height) => {
+            let tall = 3 + 2.5 * height
+            part("Mast", Vector3(0.3, tall, 0.3), CFrame(0, tall / 2, 0), PLANK)
+            let sail = part("Sail", Vector3(4, tall - 1.5, 0.15), CFrame(0, tall / 2 + 0.5, -0.3), CANVAS)
+            sail.Material = .Fabric
+        }
+        Oars(pairs) => {
+            for i in 1..pairs {
+                let z = (i - (pairs + 1) / 2) * 0.9
+                part("Oar", Vector3(7, 0.2, 0.3), CFrame(0, 0.2, z) * CFrame.Angles(0, 0, 0.25), PLANK)
+                part("Oar", Vector3(7, 0.2, 0.3), CFrame(0, 0.2, z) * CFrame.Angles(0, 0, -0.25), PLANK)
+            }
+        }
+        Flag(color) => {
+            part("Pole", Vector3(0.2, 4, 0.2), CFrame(0, 2, 0), PLANK)
+            part("Flag", Vector3(0.1, 1.2, 1.8), CFrame(0, 3.4, -0.9), color)
+        }
+        Lantern => {
+            let lamp = part("Lantern", Vector3(0.8, 1, 0.8), CFrame(0, 0.5, 0), GOLD)
+            lamp.Material = .Neon
+            PointLight(Color: GOLD, Range: 14, Brightness: 2, Parent: lamp)
+        }
+    }
+}

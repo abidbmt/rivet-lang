@@ -250,9 +250,11 @@ pub fn storage(p: &Program) -> Storage {
 /// the struct's own fields.
 fn flat_fields(p: &Program, out: &mut Storage) {
     let kept = p.kept();
+    let sent = p.sent();
     for (s, def) in p.structs.iter().enumerate() {
-        // An entity's fields are columns already, a value each.
-        if kept[s] || def.entity.is_some() {
+        // An entity's fields are columns already, a value each; a remote
+        // reads and writes a struct it carries as a table, its cases too.
+        if kept[s] || sent[s] || def.entity.is_some() {
             continue;
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();

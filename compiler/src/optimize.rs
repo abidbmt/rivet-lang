@@ -142,6 +142,19 @@ fn reachable(p: &Program) -> Vec<TExprId> {
         for c in p.children(e) {
             visit(p, c, seen, out);
         }
+        // A `match`'s guards and values run too, though no block holds them.
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                for pat in &arm.pats {
+                    if let Pattern::Value(v) = pat {
+                        visit(p, *v, seen, out);
+                    }
+                }
+                if let Some(g) = arm.guard {
+                    visit(p, g, seen, out);
+                }
+            }
+        }
         out.push(e);
     }
     for r in roots {

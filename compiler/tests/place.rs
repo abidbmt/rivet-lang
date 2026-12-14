@@ -352,9 +352,9 @@ fn studio_folders_hold_what_the_place_holds() {
     }
 }
 
-/// A template keeps everything it holds but its authority mode, which Rivet
-/// sets to Server with the five settings it needs; Rivet's folders replace
-/// any earlier ones.
+/// A template keeps everything it holds, its authority mode too unless the
+/// game's rivet.toml asks for Server Authority, which comes with the five
+/// settings it needs; Rivet's folders replace any earlier ones.
 #[test]
 fn a_template_keeps_its_place() {
     let tmp = std::env::temp_dir().join(format!("rivet-template-{}", std::process::id()));
@@ -385,16 +385,9 @@ fn a_template_keeps_its_place() {
     let ws = place.child_of_class(None, "Workspace").unwrap();
     let w = &place.instances[ws];
     assert_eq!(w.get("Gravity"), Some(&Value::Float32(50.)));
-    assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(0)));
-    assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(2)));
-    for rollout in [
-        "NextGenerationReplication",
-        "PlayerScriptsUseInputActionSystem",
-        "UseFixedSimulation",
-    ] {
-        assert_eq!(w.get(rollout), Some(&Value::Enum(2)), "{rollout}");
-    }
-    assert_eq!(w.get("StreamingEnabled"), Some(&Value::Bool(true)));
+    assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(1)));
+    assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(1)));
+    assert_eq!(w.get("StreamingEnabled"), None);
     let tower = place.child(Some(ws), "Tower").unwrap();
     let points = place.child(Some(ws), "Points").unwrap();
     assert_eq!(
@@ -416,6 +409,45 @@ fn a_template_keeps_its_place() {
     assert!(!src.starts_with(b"error('old')"));
     let player = place.child_of_class(None, "StarterPlayer").unwrap();
     assert!(place.instances[player].service);
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// `[place] authority = "server"` in rivet.toml turns on Server Authority
+/// and the five settings it needs; anything else under `[place]` is an error.
+#[test]
+fn rivet_toml_asks_for_server_authority() {
+    let tmp = std::env::temp_dir().join(format!("rivet-authority-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    copy(&root().join("examples/hello"), &tmp);
+    let mut template = Dom::default();
+    let ws = template.service("Workspace");
+    template.instances[ws].set("AuthorityMode", Value::Enum(1));
+    template.instances[ws].set("Gravity", Value::Float32(50.));
+    let path = tmp.join("template.rbxl");
+    std::fs::write(&path, template.write().unwrap()).unwrap();
+    std::fs::write(tmp.join("rivet.toml"), "[place]\nauthority = \"server\"\n").unwrap();
+    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
+    let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
+    let w = &place.instances[place.child_of_class(None, "Workspace").unwrap()];
+    assert_eq!(w.get("Gravity"), Some(&Value::Float32(50.)));
+    assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(0)));
+    assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(2)));
+    for rollout in [
+        "NextGenerationReplication",
+        "PlayerScriptsUseInputActionSystem",
+        "UseFixedSimulation",
+    ] {
+        assert_eq!(w.get(rollout), Some(&Value::Enum(2)), "{rollout}");
+    }
+    assert_eq!(w.get("StreamingEnabled"), Some(&Value::Bool(true)));
+    std::fs::write(tmp.join("rivet.toml"), "[place]\nauthority = \"client\"\n").unwrap();
+    let err = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false)
+        .err()
+        .unwrap();
+    assert!(
+        err.contains("`authority` is \"server\" or \"automatic\""),
+        "{err}"
+    );
     let _ = std::fs::remove_dir_all(&tmp);
 }
 

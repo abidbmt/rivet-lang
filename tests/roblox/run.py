@@ -12,15 +12,18 @@
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
     python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes as entities
     python3 tests/roblox/run.py hedge     # game 13 played by a test player, chased by the gardener
+    python3 tests/roblox/run.py regatta   # game 15: a boat drawn on the screen, sent, checked and built
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
     python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
+    python3 tests/roblox/run.py sends     # structs, lists and cases a client sends, read whole, and cheats dropped
     python3 tests/roblox/run.py quarry --server-authority
 
 With --server-authority the check runs under Roblox's Server Authority, as
-every place Rivet builds does: it downloads the test place, saves it with
-`rivet place` (AuthorityMode = Server and the five settings it needs) as a
+a game that asks for it in rivet.toml does: it downloads the test place,
+saves it as `rivet place` builds Quarry, which asks for it (AuthorityMode =
+Server and the five settings it needs), as a
 new version, not published, runs each part on that version, then saves the
 downloaded place back on top. The test place ends as it began, with two more
 entries in its version history. The owner chose this on 2026-12-14 for one
@@ -54,10 +57,12 @@ CHECKS = {
     "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
     "starfall": ("examples/starfall/main.rivet", "Gatherer", ["one"]),
     "hedge": ("examples/hedge/main.rivet", "Keeper", ["one"]),
+    "regatta": ("examples/regatta/main.rivet", "Captain", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
     "wire": ("tests/cases/wire.rivet", "", ["one"]),
+    "sends": ("tests/cases/sends.rivet", "", ["one"]),
 }
 
 args = sys.argv[1:]
@@ -130,10 +135,10 @@ if authority:
     with open(template, "wb") as f:
         f.write(before)
     subprocess.run(
-        ["cargo", "run", "-q", "--", "place", os.path.join(ROOT, "examples/hello"), "--template", template],
+        ["cargo", "run", "-q", "--", "place", os.path.join(ROOT, "examples/quarry"), "--template", template],
         cwd=os.path.join(ROOT, "compiler"), check=True,
     )
-    with open(os.path.join(ROOT, "examples/hello/build/place.rbxl"), "rb") as f:
+    with open(os.path.join(ROOT, "examples/quarry/build/place.rbxl"), "rb") as f:
         version = archive_run.save(universe, place, f.read())
     print(f"saved the test place with Server Authority as version {version}")
     env["RIVET_PLACE_VERSION"] = str(version)

@@ -6,6 +6,9 @@
 //!                     [packages]
 //!                     astar = "daemon6109/astar-pathfinding@1.1.8"
 //!                     shapes = "../shapes"
+//!                   and how its place is set up (`project::place_settings`):
+//!                     [place]
+//!                     authority = "server"
 //! rivet.lock        the exact version of every package, each Luau package's
 //!                   BLAKE3, and what each one's dependencies resolved to
 //! packages/
@@ -151,7 +154,7 @@ pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
                     });
                 }
             }
-            "" | "package" if !t.array => {}
+            "" | "package" | "place" if !t.array => {}
             other => {
                 return Err(at(format!(
                     "line {}: `[{other}]` is not a table rivet.toml has",
