@@ -1,9 +1,9 @@
 --!optimize 2
 -- Written by Rivet from screens.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 518 16 519 57 520 58 521 60 522 61 525 60 526 64 527 65 528 64 529 69 530 70 533 71 539 70 540 71 541 75 543 76 547 77 554 78 558 79 567 80 574 81 580 80 581 83 582 84 584 85 586 87 592 88 596 89 599 90 604 92 606 93 615 87 617 78 621 0", {"screens.rivet", 0}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 582 16 583 57 584 58 585 60 586 61 589 60 590 64 591 65 592 64 593 69 594 70 597 71 603 70 604 71 605 75 607 76 611 77 618 78 622 79 631 80 638 81 644 80 645 83 646 84 648 85 650 87 656 88 660 89 663 90 668 92 670 93 679 87 681 78 685 0", {"screens.rivet", 0}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -55,11 +55,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -522,7 +586,7 @@ local function show_board(entries)
 	board = entries
 	rivet_show(rivet_shows[5])
 end
-remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board))
+remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", show_board, true))
 local function coins_text()
 	return `{Progress.record.coins} coins`
 end
@@ -582,7 +646,7 @@ do
 				tab = "Shop"
 				rivet_show(rivet_shows[4])
 				remote_earn:FireServer()
-			end))
+			end, true))
 			local frame_ = Instance.new("Frame")
 			local function _7()
 				return tab == "Board"

@@ -1,0 +1,36 @@
+struct Kind {
+    value: int
+}
+
+tag struct Bare {
+    size: int = 1
+}
+
+tag struct Odd: Kind {
+    size: int = 1
+}
+
+tag struct Door: BasePart {
+    Color: int = 1
+    kind: Kind = Kind(value: 1)
+    cost: int
+    owner: Player? = nil
+}
+
+fn misuse(door: Door) {
+    door.cst = 3
+    let x = door.Colr
+    door.cost = "free"
+    Door.add(door, cots: 2)
+    Door.add(cost: 2)
+    let all = Door
+    let s = Door.everyone
+    door.cost()
+}
+
+fn lost(label: TextLabel) {
+    let door = label as? Door
+    on Door.added |d| {
+        print(d.cost)
+    }
+}

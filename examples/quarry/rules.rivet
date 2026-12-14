@@ -1,0 +1,193 @@
+-- The quarry's rules, on plain values, so the tests below run them off Roblox.
+
+pub enum Ore {
+    Stone
+    Copper
+    Iron
+    Silver
+    Gold
+    Crystal
+}
+
+pub let MAX_PICK = 5
+pub let REACH = 14          -- how near a rock, cart or gate a player must stand
+pub let REGROW = 12         -- seconds before a broken rock grows back
+pub let TOLL_STEP = 25      -- coins a click puts toward a gate
+
+-- Every ore, commonest first.
+pub fn ores() -> [Ore] {
+    [.Stone, .Copper, .Iron, .Silver, .Gold, .Crystal]
+}
+
+pub fn ore_name(ore: Ore) -> string {
+    match ore {
+        Stone => "Stone"
+        Copper => "Copper"
+        Iron => "Iron"
+        Silver => "Silver"
+        Gold => "Gold"
+        Crystal => "Crystal"
+    }
+}
+
+-- What one piece of ore sells for at a cart that pays the usual price.
+pub fn worth(ore: Ore) -> int {
+    match ore {
+        Stone => 1
+        Copper => 3
+        Iron => 7
+        Silver => 15
+        Gold => 32
+        Crystal => 80
+    }
+}
+
+-- How many strikes of the first pick break a rock of this ore.
+pub fn toughness(ore: Ore) -> int {
+    match ore {
+        Stone => 3
+        Copper => 5
+        Iron => 8
+        Silver => 12
+        Gold => 18
+        Crystal => 30
+    }
+}
+
+-- How much a strike takes off a rock.
+pub fn power(pick: int) -> int {
+    match pick {
+        1 => 1
+        2 => 2
+        3 => 3
+        4 => 5
+        _ => 8
+    }
+}
+
+-- What the pick after this one costs.
+pub fn pick_price(pick: int) -> int {
+    math.round(40 * 3 ^ (pick - 1))
+}
+
+-- How much ore a bag holds.
+pub fn bag_size(pick: int) -> int {
+    10 + pick * 10
+}
+
+-- The ores each zone grows, with how often each, beside the others.
+pub fn chance(zone: int, ore: Ore) -> number {
+    match zone {
+        1 => match ore {
+            Stone => 60
+            Copper => 30
+            Iron => 10
+            _ => 0
+        }
+        2 => match ore {
+            Iron => 50
+            Silver => 35
+            Gold => 15
+            _ => 0
+        }
+        _ => match ore {
+            Gold => 70
+            Crystal => 30
+            _ => 0
+        }
+    }
+}
+
+-- The ore a rock in a zone grows, from a roll between 0 and 1.
+pub fn grow(zone: int, roll: number) -> Ore {
+    var left = roll * total(ores(), |o| chance(zone, o))
+    for ore in ores() {
+        left -= chance(zone, ore)
+        if left < 0 {
+            return ore
+        }
+    }
+    Ore.Stone
+}
+
+-- What a bag of ore sells for at a cart paying `rate` in hundredths.
+pub fn sale(bag: [Ore: int], rate: int) -> int {
+    var coins = 0
+    for ore in ores() {
+        coins += (bag[ore] ?? 0) * worth(ore)
+    }
+    coins * rate // 100
+}
+
+pub fn bag_count(bag: [Ore: int]) -> int {
+    var n = 0
+    for ore in ores() {
+        n += bag[ore] ?? 0
+    }
+    n
+}
+
+-- What a player puts toward a gate: a step, no more than they have or the gate still needs.
+pub fn toll(coins: int, left: int) -> int {
+    math.max(0, math.min(TOLL_STEP, coins, left))
+}
+
+pub fn title(mined: int) -> string {
+    if mined >= 1000 {
+        "Deepwright"
+    } else if mined >= 300 {
+        "Delver"
+    } else if mined >= 100 {
+        "Prospector"
+    } else if mined >= 25 {
+        "Miner"
+    } else {
+        "Digger"
+    }
+}
+
+pub fn total[T](items: [T], score: fn(T) -> number) -> number {
+    var sum = 0.0
+    for item in items {
+        sum += score(item)
+    }
+    sum
+}
+
+test("a better pick strikes harder and costs three times the last") {
+    expect(power(1) == 1)
+    expect(power(MAX_PICK) == 8)
+    expect(pick_price(2) == 120)
+    expect(pick_price(3) == 360)
+    expect(pick_price(1) == 40)
+}
+
+test("each zone grows only its own ores") {
+    expect(grow(1, 0) == .Stone)
+    expect(grow(1, 0.999) == .Iron)
+    expect(grow(2, 0) == .Iron)
+    expect(grow(3, 0.999) == .Crystal)
+    expect(chance(1, .Crystal) == 0)
+}
+
+test("a bag sells for its ore's worth at the cart's rate") {
+    let bag: [Ore: int] = [.Stone: 4, .Gold: 1]
+    expect(sale(bag, 100) == 36)
+    expect(sale(bag, 150) == 54)
+    expect(bag_count(bag) == 5)
+    expect(sale([:], 150) == 0)
+}
+
+test("a toll is a step, never more than a player has or a gate needs") {
+    expect(toll(100, 300) == TOLL_STEP)
+    expect(toll(10, 300) == 10)
+    expect(toll(100, 7) == 7)
+    expect(toll(0, 300) == 0)
+    expect(toll(50, 0) == 0)
+}
+
+test("titles grow with the ore mined") {
+    expect(title(0) == "Digger")
+    expect(title(25) == "Miner")
+    expect(title(1000) == "Deepwright")
+}

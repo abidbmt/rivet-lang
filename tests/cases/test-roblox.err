@@ -10,3 +10,7 @@ test-roblox.rivet:22:1: error: this test reaches `task.wait` at test-roblox.rive
   22 | test("waits") {
      | ^^^^^^^^^^^^^^^
     help: test the logic in a function that takes and gives plain values
+test-roblox.rivet:40:1: error: this test reaches the tag struct `Door` at test-roblox.rivet:35, by way of `first_door`: tests run off Roblox, without its services, Instances or waits
+  40 | test("a door's toll") {
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+    help: test the logic in a function that takes and gives plain values

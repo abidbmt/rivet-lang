@@ -1,0 +1,89 @@
+use rules.{REACH, power, bag_size, bag_count, sale, toll, ore_name}
+use quarry.{Rock, Gate, Cart, regrow, open, swing_open}
+use miner.{Miner, tell}
+
+-- Is the player's character near enough to this part to reach it?
+fn near(player: Player, part: BasePart) -> bool {
+    let root = player.Character?.FindFirstChild("HumanoidRootPart") as? BasePart ?? return false
+    (root.Position - part.Position).Magnitude <= REACH + part.Size.Magnitude / 2
+}
+
+-- A strike at a rock. Any number of players can strike the same rock; the strike that breaks it takes the ore.
+@limit(per_second: 6)
+pub server remote fn strike(player: Player, rock: Rock) {
+    let miner = Miner.of(player) ?? return
+    if rock.hits <= 0 {
+        return
+    }
+    if not near(player, rock) {
+        tell(player, "Walk up to the rock to mine it")
+        return
+    }
+    if not open(rock.zone) {
+        tell(player, "That rock is past a closed gate")
+        return
+    }
+    if bag_count(miner.bag) >= bag_size(miner.pick) {
+        tell(player, "Your bag is full: sell your ore at a cart")
+        return
+    }
+    rock.hits = math.max(0, rock.hits - power(miner.pick))
+    if rock.hits > 0 {
+        return
+    }
+    miner.bag[rock.ore] = (miner.bag[rock.ore] ?? 0) + 1
+    miner.mined += 1
+    tell(player, "+1 {ore_name(rock.ore)}")
+    regrow(rock)
+}
+
+-- Coins toward a gate. Everyone's coins count, and the coin that fills the toll opens it for the whole server.
+@limit(per_second: 4)
+pub server remote fn pay(player: Player, gate: Gate) {
+    let miner = Miner.of(player) ?? return
+    if gate.paid >= gate.cost {
+        return
+    }
+    if not near(player, gate) {
+        tell(player, "Walk up to the gate to pay toward it")
+        return
+    }
+    let give = toll(miner.coins, gate.cost - gate.paid)
+    if give == 0 {
+        tell(player, "You have no coins: sell your ore at a cart")
+        return
+    }
+    miner.coins -= give
+    gate.paid += give
+    if gate.paid >= gate.cost {
+        swing_open(gate)
+        opened.all(player.Name, gate.label)
+    }
+}
+
+@limit(per_second: 2)
+pub server remote fn sell(player: Player, cart: Cart) {
+    let miner = Miner.of(player) ?? return
+    if not near(player, cart) {
+        tell(player, "Walk up to the cart to sell")
+        return
+    }
+    let count = bag_count(miner.bag)
+    if count == 0 {
+        tell(player, "Your bag is empty: click a rock to mine it")
+        return
+    }
+    let coins = sale(miner.bag, cart.rate)
+    miner.coins += coins
+    miner.bag = [:]
+    tell(player, "Sold {count} ore for {coins} coins")
+}
+
+pub client var news = ""
+
+client remote fn opened(who: string, label: string) {
+    news = "{who} opened the {label}"
+    after(6) {
+        news = ""
+    }
+}

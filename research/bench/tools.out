@@ -1,0 +1,28 @@
+2026-12-14, 4 cores, a shared cloud machine
+== build: 1717 files, 266874 lines of Nevermore's Luau, into one place; median of 9 runs
+build | Rojo 7.7.1 | 170 ms | 2,497,532 bytes | 3,208 Instances
+build | Argon 2.0.29 | 190 ms | 2,514,377 bytes | 3,208 Instances
+build | Fuse 0.2.0 | 120 ms | 2,499,118 bytes | 3,208 Instances
+build | Argon 2.0.29 | lines that differ from Rojo's tree: 0 (none)
+build | Fuse 0.2.0 | lines that differ from Rojo's tree: 270 (LocalScript 32, Script(Client) 32, Script(Legacy) 103, Script(Server) 103)
+== build: Nevermore as published, with its own default.project.json; median of 9 runs
+published | Rojo 7.7.1 | 302 ms | 2,659,490 bytes | 2,456 Instances
+published | Argon 2.0.29 | 227 ms | 2,681,071 bytes | 2,459 Instances
+published | Argon 2.0.29 | lines that differ from Rojo's tree: 3
+published | Argon 2.0.29 | only Argon: Nevermore/README	StringValue	451f04a9ab4583e56a91e72d6feff1ef0785277e
+published | Argon 2.0.29 | only Argon: Nevermore/camera/Client/Effects/README	StringValue	3862fbdce1fa37994b6a13e4326e9f2da8c7fb3b
+published | Argon 2.0.29 | only Argon: Nevermore/sprites/Shared/InputImageLibrary/Spritesheets/Keyboard/readme	StringValue	c0d02a9f72fa3d5e8daff9757349aa7ace52c474
+== format: corpus F, 2253 files, 252031 lines from 148 projects; median of 5 runs, each on a fresh copy
+format | corpus | Luau 0.750 cannot compile 13 of the files as they are
+format | StyLua 2.7.0 | 4082 ms | changed 807 of 2253 files | refused 12, of which Luau parses 2 | broken 0 | compiles differently 0, of which only lines moved 0 | changed by a second run 10
+format | StyLua 2.7.0 | changed by a second run: 1ForeverHD_TopbarPlus/src/Types.lua
+format | StyLua 2.7.0 | changed by a second run: Faizdzn_ropinia/src/Store.lua
+format | StyLua 2.7.0 | changed by a second run: KashTheKing_library/plugins/eclipse-mcp-helper/plugin/Stories/HelperRow.story.luau
+format | larvae 0.11.0 | 190 ms | changed 1514 of 2253 files | refused 32, of which Luau parses 20 | broken 0 | compiles differently 0, of which only lines moved 0 | changed by a second run 0
+format | breathers 0.6.7 | 869 ms | changed 1400 of 2253 files | refused 4, of which Luau parses 0 | broken 0 | compiles differently 0, of which only lines moved 0 | changed by a second run 0
+format | instar 0.2.8 | 1893 ms | changed 1276 of 2253 files | refused 5, of which Luau parses 1 | broken 0 | compiles differently 47, of which only lines moved 47 | changed by a second run 2
+format | instar 0.2.8 | compiles differently (lines moved): 1ForeverHD_TopbarPlus/src/Utility.lua
+format | instar 0.2.8 | compiles differently (lines moved): Elentium_VoidSentry/src/sections/types/any.luau
+format | instar 0.2.8 | compiles differently (lines moved): Faizdzn_ropinia/tests/VueState.spec.lua
+format | instar 0.2.8 | changed by a second run: jsdotlua_react-lua/jest-setup/matchers/reactTestMatchers.luau
+format | instar 0.2.8 | changed by a second run: jsdotlua_react-lua/jest-setup/matchers/schedulerTestMatchers.luau

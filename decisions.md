@@ -898,6 +898,63 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 20: "easy to lose, and hard to trace". Every thread Rivet starts, a handler, a timer, a `spawn` block or a remote, runs through `rivet_thread`, an `xpcall` whose handler reads the Luau stack and turns each of the module's lines into its Rivet line through a copy of the line map the module carries (one string, the Luau line where each Rivet line starts), then raises the stop again, so Roblox still shows it as the thread's error, red, in Studio and in the game's error report. The thread's start is a string written at compile time. Nothing new to write: the game code is the same. The cost is one `xpcall` per handler call and a few KB per module; the 50,000-enemy step runs in one handler call a frame. Roblox's own trace beside it still names the Luau line, where Rivet raises it again. Tried and dropped: `ScriptContext.Error`, which sees every error with no per-call cost, but prints each stop twice and cannot know where a thread started. `let job = spawn { ... }` with `await job` giving the stop back to whoever waits stays unbuilt: no game has needed to wait for a thread it started.
   undo:    easy: runtime.rs THREADS, luau.rs started
 
+2026-12-14  Game 11 is Quarry, and it brings typed tags and attributes, remote calls named in stops, and slow threads reported
+  before:  -- games 1 to 10 touch no pain on attributes and tags, reproducing multiplayer bugs, or slow code
+  after:   examples/quarry: a quarry of rocks, carts and gates; rocks hold their ore as attributes, and the server's players open gates together
+  why:     the highest-ranked pains still open that a game exercises (research/pains/ranking.md): 29, multiplayer bugs are hard to reproduce (26th overall); 26, attributes, names and tags are untyped strings (27th); 39, slow code is invisible (29th); 27 in part. 33, 34 and 32 rank above them but need Studio, a registry or an editor, so they stay with the tools track (plan step 8). A quarry has all of them in its plain work: rocks, gates and carts are parts whose values every client must see, a rock's last strike is contested by two players, and a stop in a remote must say whose call it was.
+  undo:    easy: it is one example
+
+2026-12-14  `tag struct`: a CollectionService tag and its attributes, as one typed struct
+  before:  CollectionService:AddTag(part, "Rock")
+           part:SetAttribute("hits", 3)
+           local hits = part:GetAttribute("hits") :: number    -- "hist" or a string is found by playing
+           for _, rock in CollectionService:GetTagged("Rock") do ... end
+           CollectionService:GetInstanceAddedSignal("Rock"):Connect(paint)   -- misses the ones already there
+  after:   tag struct Rock: BasePart {
+               ore: Ore = .Stone
+               hits: int = 3
+           }
+           let rock = Rock.add(part, hits: 3)
+           rock.hits -= 1
+           for rock in Rock { ... }
+           on Rock.added |rock| { paint(rock) }                -- the ones there already, then each new one
+           let rock = target as? Rock ?? return                -- the class and the tag
+  why:     pain 26. The struct's name is the tag; its fields are attributes, so Roblox copies them to every client and Studio shows and edits them, which a ModuleScript table cannot do. Each field's type is one Roblox can store (int, number, string, bool, Vector3, Vector2, CFrame, Color3, UDim, UDim2, an enum without data, or optional), and each has a default, which a read gives when the attribute is missing or holds another type: a part tagged by hand in Studio with no attributes is a valid `Rock`. A read is `rivet_Rock_hits(part)`, a type check and a fallback; a write is `SetAttribute`. Flamework's components are the nearest answer in the collection (research/flamework.md, pain 26: "Mostly"): attributes typed through a generated guard per component, which throws on an invalid one unless the config gives a default, while the tag stays a string in a decorator. Rivet's struct names the tag too, falls back to the default instead of throwing, and checks names and types at compile time. A wider read of every tag library waits for the research thread on that pain. `Rock.added` fires for those already tagged first, since GetInstanceAddedSignal alone misses them. CollectionService's new Collections (CreateCollection) are not used: no game needed more than tags.
+  undo:    medium: check.rs tag_fields, tag_call; luau.rs attr_reader; runtime.rs TAGS
+
+2026-12-14  Only the server changes a tag struct's fields or tags
+  before:  part:SetAttribute("hits", 0)   -- in a LocalScript: only this client sees it
+  after:   error: a client's change to a `Rock`'s tag or fields stays on that client: the server and the other players never see it
+             help: change it on the server, from a server remote
+  why:     pain 26 and pain 11. A client's SetAttribute does not replicate, so the client and server disagree and nothing says so. Rivet knows which side each line runs on, so the mismatch is a compile error. A client reads them freely.
+  undo:    easy: check.rs side check
+
+2026-12-14  A property that reads a tag struct's field follows the attribute
+  before:  label.Text = rock_text(rock)
+           rock:GetAttributeChangedSignal("hits"):Connect(function() label.Text = rock_text(rock) end)
+           rock:GetAttributeChangedSignal("ore"):Connect(function() label.Text = rock_text(rock) end)
+  after:   TextLabel(Text: rock_text(rock))   -- set again when `hits` or `ore` changes, on the client too
+  why:     pain 40, as for `var`s and saved structs: the screen check already knows what a property reads, through the functions it calls. An attribute read is one more thing it follows, through GetAttributeChangedSignal on that Instance; a `for x in Rock` follows the tag's added and removed signals. The connections end with the label.
+  undo:    easy: follow.rs Attr, Tagged; runtime.rs TAG_WATCH
+
+2026-12-14  A stop on the server names the remote's sender and values, and the last calls the server heard
+  before:  digging.rivet:7: the body is gone
+             in the remote `strike`
+  after:   digging.rivet:7: the body is gone
+             in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)
+             the last calls the server heard, oldest first:
+               Bo (9942): pay(Workspace.Quarry.Iron Gate), 3.1 s before
+               Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
+  why:     pain 29. A multiplayer bug needs the order of the calls to be played again, and Roblox's error report gives only the trace. Each server remote writes its call into a ring of twelve (the player, the name, the time and the values as text, made only when a stop prints), so a call costs one table write. Twelve covers a few seconds of play with @limit on; more grows the stop without helping. Values print as Rivet shows them: an Instance by its full name, a struct by its fields. A recording of whole sessions to replay is left for the tools track: it needs a plugin.
+  undo:    easy: runtime.rs THREADS heard; luau.rs said_how
+
+2026-12-14  A thread that can't wait is timed: past 4 ms it warns, and it shows in the MicroProfiler by its name
+  before:  -- a slow remote is found by opening the MicroProfiler and reading "Script/main" frames
+  after:   slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
+           -- and debug.profilebegin("the remote `crunch`") around it
+  why:     pain 39. Most handlers can't wait (the compiler knows: waits.rs), so they run in one go, and one that runs long holds the frame. Those are timed with os.clock, two calls per run, and labelled for the MicroProfiler with the same name the stops use. 4 ms is a quarter of a frame at 60 fps: past it, one handler is a visible share of the frame. Once in 30 seconds per thread, so a slow handler on Heartbeat doesn't flood the output. A thread that may wait is not timed, since its time includes the wait; it is still labelled where it starts. The 50,000-enemy step's Luau is byte-for-byte the same as before: it runs its loop in a handler that was already counted.
+  undo:    easy: runtime.rs THREADS slow; luau.rs can_wait
+
 2026-12-14  rivet place reads and writes Roblox Archives
   before:  python3 tools/roblox-template.py ~/.cache/rivet/template.rbxl   -- fails once Roblox sends an archive
            rivet place examples/wave-defense --template ~/.cache/rivet/template.rbxl

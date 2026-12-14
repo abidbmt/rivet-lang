@@ -331,10 +331,10 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
     match &p.expr(signal).kind {
         TExprKind::SavedLoaded(_) => true,
         TExprKind::Field(o, event) => {
-            let Ty::Class(c) = p.types.get(p.expr(*o).ty) else {
+            let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;
             };
-            let c = *c as usize;
+            let c = c as usize;
             let class = |name: &str| api.class(name).is_some_and(|k| api.is_a(c, k));
             (class("RunService")
                 && matches!(
@@ -461,9 +461,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             _ => d.all = true,
         },
         TExprKind::Method(o, name, _) => {
-            if let Ty::Class(c) = p.types.get(p.expr(*o).ty) {
+            if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
-                if let Some((_, Member::Method(sig))) = api.member(*c as usize, name)
+                if let Some((_, Member::Method(sig))) = api.member(c as usize, name)
                     && sig.yields
                 {
                     d.yields = true;
@@ -485,6 +485,13 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Printing fires LogService.MessageOut.
         TExprKind::Builtin(Builtin::Print, _) => d.roblox = true,
         TExprKind::NewInstance(..) | TExprKind::FireAll(..) => d.roblox = true,
+        // Attributes and tags are the engine's: setting one fires its signals.
+        TExprKind::Attr(..)
+        | TExprKind::SetAttr(..)
+        | TExprKind::TagAdd(..)
+        | TExprKind::TagRemove(..)
+        | TExprKind::Tagged(_)
+        | TExprKind::AsTag(..) => d.roblox = true,
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::Remake { .. } => d.roblox = true,
         // Runs what follows a change: properties, and blocks that may do

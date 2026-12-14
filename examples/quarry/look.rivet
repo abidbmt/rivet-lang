@@ -1,0 +1,35 @@
+use rules.{Ore}
+
+pub let PANEL = Color3.fromRGB(28, 26, 32)
+pub let LIGHT = Color3.fromRGB(236, 230, 220)
+pub let GOLD = Color3.fromRGB(246, 196, 84)
+pub let GREY = Color3.fromRGB(96, 98, 108)
+pub let DUST = Color3.fromRGB(150, 136, 118)
+pub let SLATE = Color3.fromRGB(74, 76, 86)
+pub let DEEP = Color3.fromRGB(52, 40, 70)
+pub let CLIFF = Color3.fromRGB(110, 96, 84)
+pub let IRON_GATE = Color3.fromRGB(120, 70, 50)
+pub let OPEN = Color3.fromRGB(120, 220, 140)
+pub let WOOD = Color3.fromRGB(110, 80, 54)
+
+pub fn ore_color(ore: Ore) -> Color3 {
+    match ore {
+        Stone => Color3.fromRGB(140, 136, 130)
+        Copper => Color3.fromRGB(200, 110, 60)
+        Iron => Color3.fromRGB(170, 150, 140)
+        Silver => Color3.fromRGB(210, 220, 235)
+        Gold => Color3.fromRGB(250, 200, 60)
+        Crystal => Color3.fromRGB(150, 110, 255)
+    }
+}
+
+-- 12345 as "12.3K".
+pub fn short(n: int) -> string {
+    if n >= 1_000_000 {
+        "{n // 100_000 / 10}M"
+    } else if n >= 10_000 {
+        "{n // 100 / 10}K"
+    } else {
+        "{n}"
+    }
+}

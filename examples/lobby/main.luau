@@ -5,9 +5,9 @@ local RunService = game:GetService("RunService")
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 533 4 534 5 535 14 537 15 538 16 539 17 540 18 541 19 542 20 543 21 544 14 545 23 547 24 548 25 549 26 550 27 551 23 552 36 553 38 554 39 557 40 563 43 564 44 566 47 567 48 571 49 572 50 576 51 578 54 579 55 583 56 585 60 586 61 590 62 597 63 598 64 600 66 601 64 602 69 603 70 607 71 609 76 610 77 613 79 614 80 615 81 616 82 617 83 618 84 619 85 620 86 621 87 622 88 623 89 624 91 625 92 626 93 627 94 629 96 636 97 638 98 639 99 640 100 641 101 642 102 648 108 649 102 650 113 651 114 652 115 653 116 654 117 656 118 657 119 658 120 661 123 662 124 663 125 665 127 666 129 667 130 681 135 682 136 683 137 684 138 685 139 686 140 687 141 688 142 689 143 690 145 691 146 692 147 693 148 694 149 695 150 696 151 697 152 698 153 699 154 700 155 702 157 706 158 707 159 708 160 709 161 710 162 711 163 712 164 716 169 717 170 718 171 719 172 720 173 721 174 734 175 736 176 738 178 742 181 743 182 744 183 745 184 747 186 752 188 754 189 755 190 757 192 758 193 759 194 762 197 764 188 765 199 766 200 767 201 770 206 771 207 775 208 776 209 778 211 779 212 780 213 781 212 782 218 783 219 784 220 785 221 786 222 787 223 789 225 790 226 792 228 795 280 796 281 797 282 798 283 799 284 802 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 597 4 598 5 599 14 601 15 602 16 603 17 604 18 605 19 606 20 607 21 608 14 609 23 611 24 612 25 613 26 614 27 615 23 616 36 617 38 618 39 621 40 627 43 628 44 630 47 631 48 635 49 636 50 640 51 642 54 643 55 647 56 649 60 650 61 654 62 661 63 662 64 664 66 665 64 666 69 667 70 671 71 673 76 674 77 677 79 678 80 679 81 680 82 681 83 682 84 683 85 684 86 685 87 686 88 687 89 688 91 689 92 690 93 691 94 693 96 700 97 702 98 703 99 704 100 705 101 706 102 712 108 713 102 714 113 715 114 716 115 717 116 718 117 720 118 721 119 722 120 725 123 726 124 727 125 729 127 730 129 731 130 745 135 746 136 747 137 748 138 749 139 750 140 751 141 752 142 753 143 754 145 755 146 756 147 757 148 758 149 759 150 760 151 761 152 762 153 763 154 764 155 766 157 770 158 771 159 772 160 773 161 774 162 775 163 776 164 780 169 781 170 782 171 783 172 784 173 785 174 798 175 800 176 802 178 806 181 807 182 808 183 809 184 811 186 816 188 818 189 819 190 821 192 822 193 823 194 826 197 828 188 829 199 830 200 831 201 834 206 835 207 839 208 840 209 842 211 843 212 844 213 845 212 846 218 847 219 848 220 849 221 850 222 851 223 853 225 854 226 856 228 859 280 860 281 861 282 862 283 863 284 866 0", {"main.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -59,11 +59,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -559,10 +623,10 @@ Record.loaded:Connect(rivet_thread("`on` at main.rivet:38", function(player, rec
 	_3.Value = record.wins
 	_3.Parent = stats
 	counters[player] = _3
-end))
+end, true))
 Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:43", function(player)
 	counters[player] = nil
-end))
+end, true))
 local function add_win(player)
 	local record = Record.saves[player]
 	if record == nil then
@@ -640,9 +704,9 @@ local function build_arena()
 					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:100", function()
 						tile.Anchored = false
 						tile.CanCollide = false
-					end)), arena)
+					end, true)), arena)
 				end
-			end))
+			end, true))
 		end
 	end
 	return arena
@@ -677,7 +741,7 @@ local function play(players)
 				alive[_5] = nil
 			end
 		end
-	end)), arena)
+	end, true)), arena)
 	local sweeper = Instance.new("Part")
 	sweeper.Name = "Sweeper"
 	sweeper.Size = Vector3.new(36, 2, 2)
@@ -712,7 +776,7 @@ local function play(players)
 				remote_knocked:FireClient(player, sweeper.CFrame.LookVector * side * 70 + Vector3.new(0, 35, 0))
 			end
 		end
-	end)), arena)
+	end, true)), arena)
 	remote_shout:FireAllClients("Go! Don't fall")
 	local start = os.clock()
 	local ends = start + 90

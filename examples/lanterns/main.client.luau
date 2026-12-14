@@ -1,9 +1,9 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local rivet_thread, rivet_heard
 do
-	local map, files, shift = "1 0 415 63 416 64 417 65 418 64 419 66 420 64 421 67 422 64 423 68 424 64 425 63 426 72 427 73 428 74 429 73 430 75 431 73 432 76 433 73 434 77 435 73 436 72 437 82 438 83 439 84 440 83 441 85 442 83 443 86 444 83 445 82 446 123 447 124 448 123 449 226 450 227 451 229 452 230 454 231 455 232 456 233 457 234 458 235 463 229 464 264 465 265 466 266 467 267 468 272 469 273 470 274 471 273 472 275 473 273 474 276 475 273 476 277 477 273 478 272 479 497 480 498 481 499 482 500 483 499 484 501 489 502 490 501 491 504 492 501 493 506 494 501 495 499 496 498 497 510 498 511 499 512 503 513 504 514 505 515 506 516 510 517 511 518 512 519 513 520 514 521 520 523 521 524 523 526 524 524 525 529 527 530 528 531 535 532 539 534 541 535 545 536 546 537 547 538 548 539 549 540 550 541 551 542 552 543 553 534 555 545 557 546 558 547 559 548 560 549 561 550 562 551 563 552 564 553 565 545 567 557 573 558 578 559 579 560 580 561 581 562 582 563 583 564 584 565 585 566 586 567 587 568 588 569 594 559 595 571 596 572 597 573 598 574 599 575 603 576 604 577 605 578 606 579 607 580 613 571 614 582 615 583 616 584 618 586 623 587 624 588 625 589 626 590 628 586 630 557 631 594 632 595 636 596 640 597 641 598 642 599 643 600 644 601 645 602 646 603 647 604 653 594 655 532 659 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 6
+	local map, files, shift = "1 0 479 63 480 64 481 65 482 64 483 66 484 64 485 67 486 64 487 68 488 64 489 63 490 72 491 73 492 74 493 73 494 75 495 73 496 76 497 73 498 77 499 73 500 72 501 82 502 83 503 84 504 83 505 85 506 83 507 86 508 83 509 82 510 123 511 124 512 123 513 226 514 227 515 229 516 230 518 231 519 232 520 233 521 234 522 235 527 229 528 264 529 265 530 266 531 267 532 272 533 273 534 274 535 273 536 275 537 273 538 276 539 273 540 277 541 273 542 272 543 497 544 498 545 499 546 500 547 499 548 501 553 502 554 501 555 504 556 501 557 506 558 501 559 499 560 498 561 510 562 511 563 512 567 513 568 514 569 515 570 516 574 517 575 518 576 519 577 520 578 521 584 523 585 524 587 526 588 524 589 529 591 530 592 531 599 532 603 534 605 535 609 536 610 537 611 538 612 539 613 540 614 541 615 542 616 543 617 534 619 545 621 546 622 547 623 548 624 549 625 550 626 551 627 552 628 553 629 545 631 557 637 558 642 559 643 560 644 561 645 562 646 563 647 564 648 565 649 566 650 567 651 568 652 569 658 559 659 571 660 572 661 573 662 574 663 575 667 576 668 577 669 578 670 579 671 580 677 571 678 582 679 583 680 584 682 586 687 587 688 588 689 589 690 590 692 586 694 557 695 594 696 595 700 596 704 597 705 598 706 599 707 600 708 601 709 602 710 603 711 604 717 594 719 532 723 0", {"rules.rivet", 0, "keeper.rivet", 214, "look.rivet", 260, "meadow.rivet", 279, "lanterns.rivet", 347, "screen.rivet", 491, "main.rivet", 607}, debug.info(1, "l") - 6
 	local source = debug.info(1, "s")
 	local starts, lines
 	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
@@ -55,11 +55,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -458,9 +522,9 @@ local function tell(text)
 			note = ""
 			rivet_show(rivet_shows[1])
 		end
-	end))
+	end, true))
 end
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell))
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local PANEL = Color3.fromRGB(24, 26, 44)
 local GOLD = Color3.fromRGB(255, 196, 92)
 local LIGHT = Color3.fromRGB(240, 236, 226)
@@ -519,7 +583,7 @@ local function hue_button(hue, x)
 	end
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:32", function()
 		remote_pick_hue:FireServer(hue)
-	end))
+	end, true))
 	return button
 end
 do
@@ -614,7 +678,7 @@ do
 				send.Activated:Connect(rivet_thread("`on` at screen.rivet:91", function()
 					remote_release:FireServer(wish.Text)
 					wish.Text = ""
-				end))
+				end, true))
 				local frame_ = Instance.new("Frame")
 				frame_.Position = UDim2.new(0, 8, 0, 74)
 				frame_.Size = UDim2.new(1, -16, 0, 48)

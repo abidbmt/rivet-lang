@@ -32,7 +32,7 @@ end"#;
 /// the Rivet line from there on (0: Rivet's own Luau), and `RIVET_FILES` each
 /// file with the lines before it. `RIVET_LINE` is the map's own line, so a
 /// module that is run inside another script still finds its lines.
-pub const THREADS: &str = r#"local rivet_thread
+pub const THREADS: &str = r#"local rivet_thread, rivet_heard
 do
 	local map, files, shift = "RIVET_MAP", RIVET_FILES, debug.info(1, "l") - RIVET_LINE
 	local source = debug.info(1, "s")
@@ -86,11 +86,75 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-	function rivet_thread(started: string, f: (...any) -> ...any): (...any) -> ()
+	-- The last remote calls the server heard, for a stop to name: who sent
+	-- what, in order. `how` says how to write each value: an Instance by its
+	-- place, an enum's case, a string in quotes.
+	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
+	function rivet_heard(player: Player, name: string, how: string, ...: any)
+		local call = { os.clock(), player, name, how, table.pack(...) }
+		at = at % 12 + 1
+		heard[at] = call
+		hearing[coroutine.running()] = call
+	end
+	local function said(v: any, how: string): string
+		if v == nil then
+			return "nil"
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "e" then
+			return `.{v}`
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+		return tostring(v)
+	end
+	local function call_text(call: { any }): string
+		local values = {}
+		for k = 1, call[5].n do
+			table.insert(values, said(call[5][k], string.sub(call[4], k, k)))
+		end
+		return `{call[2].Name} ({call[2].UserId}): {call[3]}({table.concat(values, ", ")})`
+	end
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	function rivet_thread(started: string, f: (...any) -> ...any, timed: boolean?): (...any) -> ()
 		return function(...)
+			local t = 0
+			if timed then
+				if begin then
+					begin(started)
+				end
+				t = os.clock()
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if timed then
+				local took = os.clock() - t
+				if finish then
+					finish()
+				end
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					warn(`slow: the {started} ran {string.format("%.1f", took * 1000)} ms in one go (a frame has 16.7 ms)`)
+				end
+			end
 			if not ok then
-				error(`{message}\n  in the {started}`, 0)
+				local text = `{message}\n  in the {started}`
+				local this = hearing[coroutine.running()]
+				if this ~= nil and string.sub(started, 1, 6) == "remote" then
+					text ..= `, sent by {call_text(this)}`
+				end
+				if at > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:"
+					local now = os.clock()
+					for k = 1, 12 do
+						local call = heard[(at + k - 1) % 12 + 1]
+						if call ~= nil then
+							text ..= `\n    {call_text(call)}, {string.format("%.1f", now - call[1])} s before`
+						end
+					end
+				end
+				error(text, 0)
 			end
 		end
 	end
@@ -126,6 +190,100 @@ local function rivet_until<T>(item: T, owner: Instance): T
 		table.insert(bag.connections, item)
 	end
 	return item
+end"#;
+
+/// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
+/// `Rock`, of the class, is a Rock, and its fields are its attributes.
+/// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
+/// tag sees them. `rivet_tag_signal` is `Rock.added` and `Rock.removed`: an
+/// `on Rock.added` runs for each Instance that has the tag already, each on
+/// its own thread, then for each that gets it, once until it loses it.
+/// `rivet_watch_tag` runs a followed set when a field changes on any Rock,
+/// or when the Rocks change.
+pub const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
+local function rivet_tag(i: Instance, tag: string, ...: any): any
+	for k = 1, select("#", ...), 2 do
+		local name, value = select(k, ...)
+		i:SetAttribute(name, value)
+	end
+	i:AddTag(tag)
+	return i
+end
+local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
+		return i
+	end
+	return nil
+end
+local function rivet_tagged(tag: string, class: string): { any }
+	local out = {}
+	for _, i in rivet_tags:GetTagged(tag) do
+		if i:IsA(class) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+local function rivet_tag_signal(tag: string, class: string, added: boolean)
+	return {
+		Connect = function(_, f)
+			if not added then
+				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+					if i:IsA(class) then
+						f(i)
+					end
+				end)
+			end
+			local seen = setmetatable({}, { __mode = "k" })
+			local function run(i)
+				if i:IsA(class) and not seen[i] then
+					seen[i] = true
+					f(i)
+				end
+			end
+			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				seen[i] = nil
+			end)
+			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			for _, i in rivet_tags:GetTagged(tag) do
+				task.spawn(run, i)
+			end
+			return {
+				Disconnect = function()
+					came:Disconnect()
+					gone:Disconnect()
+				end,
+			}
+		end,
+	}
+end"##;
+
+/// What follows a tag struct's field, or which Instances have the tag, runs
+/// again when the attribute changes on any of them, or when the tag comes or
+/// goes.
+pub const TAG_WATCH: &str = r#"local function rivet_watch_tag(tag: string, class: string, attribute: string?, set: any)
+	local seen = setmetatable({}, { __mode = "k" })
+	local function watch(i: Instance)
+		if not i:IsA(class) then
+			return
+		end
+		if attribute == nil then
+			rivet_show(set)
+		elseif not seen[i] then
+			seen[i] = true
+			i:GetAttributeChangedSignal(attribute):Connect(function()
+				rivet_show(set)
+			end)
+		end
+	end
+	rivet_tags:GetInstanceAddedSignal(tag):Connect(watch)
+	if attribute == nil then
+		rivet_tags:GetInstanceRemovedSignal(tag):Connect(watch)
+	else
+		for _, i in rivet_tags:GetTagged(tag) do
+			watch(i)
+		end
+	end
 end"#;
 
 /// `@limit(per_second: n)` on a server remote: each player has a bucket of n

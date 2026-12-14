@@ -1,0 +1,113 @@
+use rules.{Ore, grow, toughness, REGROW}
+use look.{DUST, SLATE, DEEP, CLIFF, IRON_GATE, OPEN, WOOD, ore_color}
+
+-- A rock to mine: tagged `Rock`, its values kept as attributes every client sees.
+pub tag struct Rock: BasePart {
+    ore: Ore = .Stone
+    hits: int = 3      -- strikes left; 0 while it grows back
+    zone: int = 1
+}
+
+-- A gate into a deeper zone, opened by the coins everyone puts toward it.
+pub tag struct Gate: BasePart {
+    label: string = "Gate"
+    cost: int = 300
+    paid: int = 0
+    zone: int = 2
+}
+
+-- A cart that buys ore, at `rate` hundredths of its worth.
+pub tag struct Cart: BasePart {
+    rate: int = 100
+}
+
+pub fn paint(rock: Rock) {
+    rock.Color = ore_color(rock.ore)
+    rock.Material = if rock.ore == .Crystal { .Neon } else if rock.ore == .Stone { .Slate } else { .Pebble }
+    rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }
+    rock.CanCollide = rock.hits > 0
+}
+
+-- Every rock looks like its ore: the quarry's own, and any part tagged Rock in Studio.
+on Rock.added |rock| {
+    paint(rock)
+}
+
+-- A broken rock grows back as a fresh one of its zone.
+pub fn regrow(rock: Rock) {
+    paint(rock)
+    after(REGROW) until rock {
+        let ore = grow(rock.zone, math.random())
+        rock.ore = ore
+        rock.hits = toughness(ore)
+        paint(rock)
+    }
+}
+
+pub fn open(zone: int) -> bool {
+    for gate in Gate {
+        if gate.zone == zone and gate.paid < gate.cost {
+            return false
+        }
+    }
+    true
+}
+
+pub fn swing_open(gate: Gate) {
+    gate.Color = OPEN
+    gate.Transparency = 0.7
+    gate.CanCollide = false
+}
+
+pub fn build_quarry() {
+    Lighting.ClockTime = 15.5
+    let quarry = Folder(Name: "Quarry", Parent: workspace) {
+        Part(Name: "Pit", Size: Vector3(88, 1, 70), CFrame: CFrame(0, 0.5, -15), Color: DUST, Material: .Ground, Anchored: true)
+        Part(Name: "Deep", Size: Vector3(88, 1, 48), CFrame: CFrame(0, 0.5, 46), Color: SLATE, Material: .Slate, Anchored: true)
+        Part(Name: "Heart", Size: Vector3(88, 1, 40), CFrame: CFrame(0, 0.5, 90), Color: DEEP, Material: .Basalt, Anchored: true)
+    }
+    -- Cliffs around the Deep and the Heart, with a gate into each.
+    wall(Vector3(-44, 0, 67), Vector3(4, 24, 90), quarry)
+    wall(Vector3(44, 0, 67), Vector3(4, 24, 90), quarry)
+    wall(Vector3(0, 0, 112), Vector3(92, 24, 4), quarry)
+    for z in [22, 70] {
+        wall(Vector3(-25, 0, z), Vector3(38, 24, 4), quarry)
+        wall(Vector3(25, 0, z), Vector3(38, 24, 4), quarry)
+        wall(Vector3(0, 16, z), Vector3(12, 8, 4), quarry)
+    }
+    gate(Vector3(0, 6, 22), "Iron Gate", 300, 2, quarry)
+    gate(Vector3(0, 6, 70), "Crystal Gate", 1500, 3, quarry)
+    for i in 0..14 {
+        rock(Vector3(-36 + (i % 5) * 18, 0, -42 + (i // 5) * 22), 1, quarry)
+    }
+    for i in 0..7 {
+        rock(Vector3(-33 + (i % 4) * 22, 0, 34 + (i // 4) * 22), 2, quarry)
+    }
+    for i in 0..4 {
+        rock(Vector3(-32 + i * 14, 0, 92), 3, quarry)
+    }
+    cart(Vector3(-30, 0, 8), 100, quarry)
+    cart(Vector3(30, 0, 100), 150, quarry)
+}
+
+fn wall(at: Vector3, size: Vector3, quarry: Folder) {
+    Part(Name: "Cliff", Size: size, CFrame: CFrame(at + Vector3(0, size.Y / 2, 0)), Color: CLIFF, Material: .Rock, Anchored: true, Parent: quarry)
+}
+
+fn gate(at: Vector3, label: string, cost: int, zone: int, quarry: Folder) {
+    let part = Part(Name: label, Size: Vector3(12, 12, 2), CFrame: CFrame(at), Color: IRON_GATE, Material: .DiamondPlate, Anchored: true, Parent: quarry)
+    Gate.add(part, label: label, cost: cost, zone: zone)
+}
+
+fn rock(at: Vector3, zone: int, quarry: Folder) {
+    let spot = at + Vector3(math.random(-4, 4), 2, math.random(-4, 4))
+    let size = 3.5 + zone * 0.8
+    let part = Part(Name: "Rock", Shape: .Ball, Size: Vector3(size, size, size), CFrame: CFrame(spot), Anchored: true, Parent: quarry)
+    let ore = grow(zone, math.random())
+    Rock.add(part, ore: ore, hits: toughness(ore), zone: zone)
+}
+
+fn cart(at: Vector3, rate: int, quarry: Folder) {
+    let part = Part(Name: "Cart", Size: Vector3(6, 4, 4), CFrame: CFrame(at + Vector3(0, 3, 0)), Color: WOOD, Material: .WoodPlanks, Anchored: true, Parent: quarry)
+    Cart.add(part, rate: rate)
+}

@@ -148,6 +148,9 @@ pub struct StructDef {
     pub saved: bool,
     /// For a saved struct, the value a new player starts with.
     pub fresh: Option<TExprId>,
+    /// For a `tag struct`, the Roblox class it tags: its fields are the
+    /// Instance's attributes, and its name is the tag.
+    pub tag: Option<u32>,
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
@@ -425,6 +428,27 @@ pub enum TExprKind {
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil.
     AsClass(TExprId, String),
+    /// `value as? Rock`, for a tag struct: the Instance when it is of the
+    /// tag struct's class and carries its tag, else nil.
+    AsTag(TExprId, StructId),
+    /// `rock.hits`: a tag struct's field, read from the Instance's
+    /// attribute; its default when the attribute is missing or not of the
+    /// field's type.
+    Attr(TExprId, StructId, u32),
+    /// `rock.hits = value`: sets the Instance's attribute.
+    SetAttr(TExprId, StructId, u32, TExprId),
+    /// `Rock.add(part, hits: 3)`: sets the attributes given, then the tag;
+    /// gives the part as a `Rock`.
+    TagAdd(StructId, TExprId, Vec<(u32, TExprId)>),
+    /// `Rock.remove(rock)`: takes the tag off.
+    TagRemove(StructId, TExprId),
+    /// `Rock.added` (true) or `Rock.removed` (false): an event for each
+    /// Instance that gets or loses the tag; `on Rock.added` runs for those
+    /// that have it already, too.
+    TagSignal(StructId, bool),
+    /// Every Instance with the tag and of the class, as a list: `for rock in
+    /// Rock`.
+    Tagged(StructId),
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
@@ -473,6 +497,11 @@ pub enum ShowKey {
     List(TypeId),
     /// The entries of maps of this type.
     Map(TypeId),
+    /// A tag struct's field, on any Instance with the tag: changed by
+    /// whichever side sets it, and seen through the attribute's signal.
+    Attr(StructId, u32),
+    /// Which Instances have a tag.
+    Tagged(StructId),
 }
 
 #[derive(Debug, Clone)]
@@ -561,6 +590,8 @@ impl Program {
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
             | TExprKind::SavedMine(_)
+            | TExprKind::TagSignal(..)
+            | TExprKind::Tagged(_)
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
@@ -593,6 +624,13 @@ impl Program {
             TExprKind::MakeErr(a) | TExprKind::Try(a) | TExprKind::TryCall(a) => vec![*a],
             TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
             TExprKind::AsClass(a, _) | TExprKind::Await(a) => vec![*a],
+            TExprKind::AsTag(a, _) | TExprKind::Attr(a, _, _) | TExprKind::TagRemove(_, a) => {
+                vec![*a]
+            }
+            TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
+            TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
+                .chain(values.iter().map(|(_, v)| *v))
+                .collect(),
             TExprKind::Return(a) => a.iter().copied().collect(),
             TExprKind::Call(f, args) => std::iter::once(*f).chain(args.iter().copied()).collect(),
             TExprKind::Method(o, _, args) => {
@@ -623,6 +661,12 @@ impl Program {
             | TExprKind::Break
             | TExprKind::Continue
             | TExprKind::AsClass(..)
+            | TExprKind::AsTag(..)
+            | TExprKind::Attr(..)
+            | TExprKind::SetAttr(..)
+            | TExprKind::TagAdd(..)
+            | TExprKind::TagRemove(..)
+            | TExprKind::Tagged(_)
             | TExprKind::ListIndex(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)

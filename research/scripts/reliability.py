@@ -9,6 +9,10 @@ folder of the repository's clone, for a library that lives in a monorepo: its li
 its commits, its bug fixes (a commit touching the folder whose first line says it fixes something,
 by research/pains/pains.py's FIX, as fixes.py counts them), its last commit and its authors.
 A folder with its own license file shows that license. `Label=` names the row. An npm package with no repository shows its newest version and its date.
+
+`--any-language` first: a tool is counted in the language most of its code is in (Rust,
+TypeScript, Go, C#, Luau...), not in Luau alone, and the table gains a Language column. Its Tests
+column then counts tests, not lines (any_language below).
 """
 import glob
 import json
@@ -54,11 +58,58 @@ def folder(clones, name, path):
     return lines, tests, last, year, authors, fixes, len(log)
 
 
+LANGUAGES = {".rs": "Rust", ".ts": "TypeScript", ".tsx": "TypeScript", ".go": "Go", ".zig": "Zig",
+             ".cpp": "C++", ".hpp": "C++", ".cc": "C++", ".h": "C++", ".c": "C", ".cs": "C#", ".lua": "Luau",
+             ".luau": "Luau", ".js": "JavaScript", ".py": "Python"}
+VENDORED = {".git", "node_modules", "vendor", "target", "packages", "dist", "out", "build", "_index", "devpackages", ".pnpm"}
+TEST_PATH = re.compile(r"(^|/)(tests?|specs?|__tests__|fixtures|testez)(/|$)|\.(spec|test)\.", re.I)
+
+
+TEST_MARK = {
+    "Rust": re.compile(r"#\[(\w+::)?test\b"),
+    "Go": re.compile(r"^func (Test|Fuzz)\w*\(", re.M),
+    "C#": re.compile(r"\[(Fact|Theory|Test|TestMethod|TestCase)\b"),
+}
+TEST_CALL = re.compile(r"(^|[^\w.:])(it|test|bench)\s*\(\s*[\"'`]", re.M)
+
+
+def any_language(clones, name):
+    """The language most of a repository's code is in, its lines of code in it (without blank
+    lines, comment lines and vendored folders), and its tests in any language: test functions in Rust, Go and
+    C#, wherever they are; `it(`, `test(` and `bench(` calls in files under a test path elsewhere."""
+    repo = os.path.join(clones, name.replace("/", "_"))
+    code, tests = {}, {}
+    for base, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d.lower() not in VENDORED]
+        for f in files:
+            lang = LANGUAGES.get(os.path.splitext(f)[1])
+            if not lang or f.endswith(".d.ts"):
+                continue
+            full = os.path.join(base, f)
+            text = open(full, encoding="utf-8", errors="replace").read()
+            in_tests = TEST_PATH.search(os.path.relpath(full, repo))
+            if lang in TEST_MARK:
+                tests[lang] = tests.get(lang, 0) + len(TEST_MARK[lang].findall(text))
+            elif in_tests:
+                tests[lang] = tests.get(lang, 0) + len(TEST_CALL.findall(text))
+            if not in_tests:
+                code[lang] = code.get(lang, 0) + sum(
+                    1 for line in text.splitlines()
+                    if line.strip() and not line.strip().startswith(("--", "//", "#", "/*", "*")))
+    if not code:
+        return "", 0, sum(tests.values())
+    lang = max(code, key=code.get)
+    return lang, code[lang], sum(tests.values())
+
+
 def main():
-    clones, *specs = sys.argv[1:]
+    args = sys.argv[1:]
+    languages = "--any-language" in args
+    clones, *specs = [a for a in args if a != "--any-language"]
     rows = {r["name"].lower(): r for r in json.load(open(os.path.join(RESEARCH, "out", "census.json")))}
-    print("| Library | Lines | Tests | License | Last commit | Commits, last year | Authors | Bug fixes | CI runs tests | Notice | npm a month |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    lang_head, lang_rule = ("Language | ", "---|") if languages else ("", "")
+    print(f"| Library | {lang_head}Lines | Tests | License | Last commit | Commits, last year | Authors | Bug fixes | CI runs tests | Notice | npm a month |")
+    print(f"|---|{lang_rule}---|---|---|---|---|---|---|---|---|---|")
     for spec in specs:
         label, _, target = spec.rpartition("=") if "=" in spec else ("", "", spec)
         name, _, path = target.partition(":")
@@ -68,7 +119,7 @@ def main():
         label = label or r["name"]
         n = lambda x: "" if x is None else f"{x:,}"
         if r["source"] == "npm":
-            print(f"| [{label}]({r['link']}) | npm only | | | {r['last']} ({r['head']}) | | | | | {r['notice']} | {n(r['downloads'])} |")
+            print(f"| [{label}]({r['link']}) | {'| ' if languages else ''}npm only | | | {r['last']} ({r['head']}) | | | | | {r['notice']} | {n(r['downloads'])} |")
             continue
         ci = "yes" if r["ci"] else "no" if r["ci"] is False else "none"
         link = r["link"] + (f"/tree/{r['head']}/{path}" if path else "")
@@ -83,8 +134,12 @@ def main():
         else:
             lines, tests, last, year, authors = r["lines"], r["tests"], r["last"], r["commits_year"], r["authors"]
             fixes, commits, where = r["fixes"], r["commits"], ""
+        lang = ""
+        if languages:
+            lang, lines, tests = any_language(clones, r["name"])
+            lang = f"{lang or 'none'} | "
         fx = "" if fixes is None else f"{fixes} of {commits}"
-        print(f"| [{label}]({link}){where} | {n(lines)} | {n(tests)} | {lic} | {last} | {n(year)} | "
+        print(f"| [{label}]({link}){where} | {lang}{n(lines)} | {n(tests)} | {lic} | {last} | {n(year)} | "
               f"{n(authors)} | {fx} | {ci} | {r['notice']} | {n(r['downloads'])} |")
 
 

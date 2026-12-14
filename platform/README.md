@@ -11,7 +11,7 @@ Nothing here is a Rivet decision. Where a line says what a fact "touches", that 
 | [roblox.md](roblox.md) | The Roblox engine as it bears on scripts and compiled code: what shipped from release 640 (2024-08-29) to 745 (2026-10-27), grouped by topic. Releases 700 to 748 read again on 2026-11-24, with each note's status that day, and 600 to 639 read the same day. |
 | [roblox-coming.md](roblox-coming.md) | What Roblox announced at RDC 2026 (2026-09-11) and put on its Creator Roadmap, and what it has said is in beta or being removed. |
 | [large-files/](large-files/README.md) | How large a script must be for Studio to stop type checking it (release 738), and how large the Luau Rivet writes is, measured on 2026-11-24. |
-| [log.md](log.md) | The weekly platform watch. Its first full run covers Roblox 746 and 747 and announcements from 2026-10-27. The deep run of 2026-11-24 reads back over Luau 0.700 to 0.748, Roblox 700 to 748, the RFCs merged in that year, Roblox's Luau flag names by version, and Rust 1.97 to 1.100; a second back-read the same day reaches Luau 0.600, Roblox 600, the RFCs from 2023-10 and Rust 1.83. |
+| [log.md](log.md) | The daily platform watch (weekly until 2026-12-13). Its first full run covers Roblox 746 and 747 and announcements from 2026-10-27. The deep run of 2026-11-24 reads back over Luau 0.700 to 0.748, Roblox 700 to 748, the RFCs merged in that year, Roblox's Luau flag names by version, and Rust 1.97 to 1.100; a second back-read the same day reaches Luau 0.600, Roblox 600, the RFCs from 2023-10 and Rust 1.83. |
 
 ## How these files were made
 
@@ -28,6 +28,6 @@ What could not be read is said where it matters, with where it was looked for.
 
 ## Keeping it current
 
-The weekly watch in [watch.md](watch.md) adds new releases to [log.md](log.md) and, in the same run, corrects any line in these files that a new item makes wrong (step 5 of a run), citing the log entry. A thread that finds a line out of date between runs corrects it the same way.
+The daily watch in [watch.md](watch.md) adds new releases to [log.md](log.md) and, in the same run, corrects any line in these files that a new item makes wrong (step 5 of a run), citing the log entry. A thread that finds a line out of date between runs corrects it the same way.
 
 Older evidence from the old project is in `reference/research/`, among it [0170-luau-0745-features.md](../reference/research/0170-luau-0745-features.md), which checked Luau 0.743 to 0.745 against Roblox's flags on 2026-11-03. It agrees with what was read here, except where this folder says otherwise.
