@@ -16,6 +16,7 @@ use std::fmt::Write as _;
 
 use crate::linemap::LineMap;
 use crate::source::SourceFile;
+use crate::storage::Storage;
 use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
@@ -59,7 +60,7 @@ const LUAU_GLOBALS_USED: &[&str] = &[
 ];
 
 pub fn write(program: &Program, file: &SourceFile, header: &str) -> Luau {
-    write_side(program, file, header, Side::Server)
+    write_side(program, &Storage::default(), file, header, Side::Server)
 }
 
 /// Whether any of the program runs on each player's client.
@@ -92,7 +93,13 @@ fn belongs(p: &Program, s: &TStmt, side: Side) -> bool {
 }
 
 /// The module of one side: the server's, or each player's client's.
-pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side) -> Luau {
+pub fn write_side(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+    side: Side,
+) -> Luau {
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     let remotes: Vec<FnId> = (0..program.fns.len() as FnId)
@@ -144,6 +151,25 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
     let mut for_locals = reserved.clone();
     for_locals.extend(fn_names.iter().cloned());
     let names = local_names(program, &for_locals);
+    // A loop over a list kept one list per field names each column it uses
+    // `<list>_<field>`, a name no Rivet name or other column takes.
+    let mut taken: HashSet<String> = for_locals.clone();
+    taken.extend(names.iter().cloned());
+    taken.extend(program.locals.iter().map(|l| l.name.clone()));
+    let mut cols = HashMap::new();
+    let mut lists: Vec<(&LocalId, &StructId)> = storage.columns.iter().collect();
+    lists.sort();
+    for (&l, &s) in lists {
+        for key in storage.keys(program, s) {
+            let n = free_name(
+                &format!("{}_{key}", names[l as usize]),
+                &taken,
+                &HashSet::new(),
+            );
+            taken.insert(n.clone());
+            cols.insert((l, key), n);
+        }
+    }
     let body = Block {
         stmts: program
             .body
@@ -169,6 +195,8 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
         remote_names,
         case_consts,
         saved_names,
+        storage,
+        cols,
     };
     // Luau's level 2 inlines local functions. Live games run at 2 already, and
     // Studio's tests at 1 unless a script asks (decisions.md).
@@ -193,6 +221,7 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
     let mut note = |e: TExprId| {
         if let TExprKind::NewCase(en, c, vs) = &program.expr(e).kind
             && vs.is_empty()
+            && !storage.in_parts.contains(&e)
         {
             wanted.insert((*en, *c));
         }
@@ -210,6 +239,14 @@ pub fn write_side(program: &Program, file: &SourceFile, header: &str, side: Side
             && let Some(f) = st.fresh
         {
             program.each_expr(f, &mut note);
+        }
+    }
+    // A case read whole out of a struct's fields is its shared table again.
+    for &en in &storage.whole {
+        for (c, case) in program.enums[en as usize].cases.iter().enumerate() {
+            if case.fields.is_empty() {
+                wanted.insert((en, c as u32));
+            }
         }
     }
     let mut consts: Vec<((EnumId, u32), String)> = w
@@ -412,19 +449,39 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
     let rivet: HashSet<&str> = p
         .locals
         .iter()
+        .filter(|l| l.made == Made::No)
         .map(|l| l.name.as_str())
         .chain(p.fns.iter().map(|f| f.name.as_str()))
         .collect();
-    p.locals
+    let mut names: Vec<String> = p
+        .locals
         .iter()
         .map(|l| {
-            if l.name == "_" {
+            if l.name == "_" || l.made != Made::No {
                 "_".to_string()
             } else {
                 free_name(&l.name, reserved, &rivet)
             }
         })
-        .collect()
+        .collect();
+    // A name the optimizer made to hold a value read once is unlike every
+    // other, so it hides none. One that holds a top-level name's value takes
+    // that name, and hides it where it reads the same.
+    let mut taken: HashSet<String> = reserved.clone();
+    taken.extend(rivet.iter().map(|n| n.to_string()));
+    taken.extend(names.iter().cloned());
+    for (i, l) in p.locals.iter().enumerate() {
+        match l.made {
+            Made::No => {}
+            Made::Read => {
+                let n = free_name(&l.name, &taken, &HashSet::new());
+                taken.insert(n.clone());
+                names[i] = n;
+            }
+            Made::Copy(src) => names[i] = names[src as usize].clone(),
+        }
+    }
+    names
 }
 
 /// The services these expressions use, in the order of first use.
@@ -493,6 +550,15 @@ impl Val {
         Val { text, prec: P_ATOM }
     }
 
+    /// The text, as something a field or an index can follow.
+    fn at_atom(&self) -> String {
+        if self.prec < P_ATOM {
+            format!("({})", self.text)
+        } else {
+            self.text.clone()
+        }
+    }
+
     /// The text, in parentheses if it binds looser than `min`.
     fn at(self, min: u8) -> String {
         if self.prec < min {
@@ -523,6 +589,12 @@ struct Writer<'a> {
     case_consts: HashMap<(EnumId, u32), String>,
     /// Each saved struct's Luau name, by struct.
     saved_names: Vec<String>,
+    /// Where values live: lists kept one list per field, enum values in
+    /// their struct's fields.
+    storage: &'a Storage,
+    /// The local each loop over a list kept by field reads a column through,
+    /// by list and column.
+    cols: HashMap<(LocalId, String), String>,
 }
 
 impl Writer<'_> {
@@ -653,6 +725,463 @@ impl Writer<'_> {
         format!("_{}", self.temps)
     }
 
+    // ---- Where values live ----
+
+    /// Whether working out `e` could change a struct's field: it calls
+    /// something, or changes a list or a map.
+    fn may_change(&self, e: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(e, &mut |x| {
+            found |= matches!(
+                self.p.expr(x).kind,
+                TExprKind::Call(..)
+                    | TExprKind::Method(..)
+                    | TExprKind::Static(..)
+                    | TExprKind::Builtin(..)
+                    | TExprKind::NewInstance(..)
+                    | TExprKind::Push(..)
+                    | TExprKind::Clear(_)
+                    | TExprKind::Retain(..)
+                    | TExprKind::Remove(..)
+                    | TExprKind::FireAll(..)
+            ) || self.p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+        });
+        found
+    }
+
+    /// The list kept by field that an expression names, if it does.
+    fn columnar(&self, e: TExprId) -> Option<LocalId> {
+        match self.p.expr(e).kind {
+            TExprKind::Local(l) if self.storage.columns.contains_key(&l) => Some(l),
+            _ => None,
+        }
+    }
+
+    /// The list kept by field that a name holds a place of.
+    fn item_of(&self, o: TExprId) -> Option<LocalId> {
+        self.storage.item_list(self.p, o)
+    }
+
+    /// A field of `o`, written `ov`: `ov.key`, or `list_key[ov]` where `o`
+    /// is a place in a list kept one list per field.
+    fn field_at(&self, o: TExprId, ov: &str, key: &str) -> String {
+        match self.item_of(o) {
+            Some(l) => format!("{}[{ov}]", self.cols[&(l, key.to_string())]),
+            None => format!("{ov}{}", field_access(key)),
+        }
+    }
+
+    /// The slots of a struct field that keeps an enum's case in the
+    /// struct's own fields.
+    fn flat(&self, o: TExprId, field: &str) -> Option<Vec<String>> {
+        self.storage.slots(self.p, o, field).cloned()
+    }
+
+    /// `field == .Case` on a field kept flat: the field and the case's name.
+    fn flat_compare(&self, a: TExprId, b: TExprId) -> Option<(TExprId, String, String)> {
+        let one = |x: TExprId, y: TExprId| {
+            let TExprKind::Field(o, f) = &self.p.expr(x).kind else {
+                return None;
+            };
+            self.flat(*o, f)?;
+            let TExprKind::NewCase(en, c, vs) = &self.p.expr(y).kind else {
+                return None;
+            };
+            vs.is_empty().then(|| {
+                let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
+                (*o, f.clone(), name)
+            })
+        };
+        one(a, b).or_else(|| one(b, a))
+    }
+
+    /// A flat field read whole: its case's table again. A case with no
+    /// values is the file's one table for it, so `==` still holds.
+    fn whole_case(&mut self, o: TExprId, f: &str, slots: &[String]) -> Val {
+        let v = self.value(o);
+        let ov = if self.rereadable(o) {
+            v.at(P_ATOM)
+        } else {
+            self.held(o, v)
+        };
+        let Ty::OwnEnum(en) = self.p.types.get(self.field_type(o, f)) else {
+            unreachable!("a flat field holds an enum")
+        };
+        let en = *en;
+        let tag = self.field_at(o, &ov, f);
+        let mut parts = vec![tag.clone()];
+        parts.extend(slots.iter().map(|k| self.field_at(o, &ov, k)));
+        let mut text = format!("{{{}}}", parts.join(", "));
+        let mut prec = P_ATOM;
+        for (c, case) in self.p.enums[en as usize].cases.iter().enumerate().rev() {
+            if let Some(name) = self.case_consts.get(&(en, c as u32))
+                && case.fields.is_empty()
+            {
+                text = format!("if {tag} == \"{}\" then {name} else {text}", case.name);
+                prec = 0;
+            }
+        }
+        Val { text, prec }
+    }
+
+    /// The type of a struct's field.
+    fn field_type(&self, o: TExprId, f: &str) -> crate::types::TypeId {
+        let Ty::Struct(s) = self.p.types.get(self.p.expr(o).ty) else {
+            unreachable!("only a struct's field is kept flat")
+        };
+        self.p.structs[*s as usize]
+            .fields
+            .iter()
+            .find(|(n, _, _)| n == f)
+            .map(|(_, t, _)| *t)
+            .unwrap()
+    }
+
+    /// The columns of a list kept by field that `item` reads or sets in a
+    /// block, in the struct's order.
+    fn item_keys(&self, item: LocalId, b: &Block) -> Vec<String> {
+        let mut used = HashSet::new();
+        let is_item = |o: TExprId| self.p.expr(o).kind == TExprKind::Local(item);
+        self.p.each_expr_in_block(b, &mut |e| {
+            if let TExprKind::Field(o, f) = &self.p.expr(e).kind
+                && is_item(*o)
+            {
+                used.insert(f.clone());
+            }
+        });
+        for inner in crate::effects::blocks_within(self.p, b) {
+            for st in &inner.stmts {
+                if let TStmt::Assign {
+                    place: Place::Field(o, f),
+                    ..
+                } = st
+                    && is_item(*o)
+                {
+                    used.insert(f.clone());
+                }
+            }
+        }
+        let l = self.storage.items[&item];
+        let s = self.storage.columns[&l];
+        let mut out = Vec::new();
+        for (name, _, _) in &self.p.structs[s as usize].fields {
+            if used.contains(name) {
+                out.push(name.clone());
+                if let Some(slots) = self.storage.flat.get(&(s, name.clone())) {
+                    out.extend(slots.iter().cloned());
+                }
+            }
+        }
+        out
+    }
+
+    /// `local list_a, list_b = list.a, list.b`: the columns a loop reads
+    /// through locals.
+    fn cache_columns(&mut self, l: LocalId, keys: &[String]) {
+        if keys.is_empty() {
+            return;
+        }
+        let list = self.names[l as usize].clone();
+        let names: Vec<String> = keys
+            .iter()
+            .map(|k| self.cols[&(l, k.clone())].clone())
+            .collect();
+        let reads: Vec<String> = keys
+            .iter()
+            .map(|k| format!("{list}{}", field_access(k)))
+            .collect();
+        self.line(&format!(
+            "local {} = {}",
+            names.join(", "),
+            reads.join(", ")
+        ));
+    }
+
+    /// The length of a list kept by field: its first column that is never
+    /// nil, through its local when `cached` holds it.
+    fn column_len(&self, l: LocalId, cached: &[String]) -> String {
+        let s = self.storage.columns[&l];
+        let key = self.storage.length_key(self.p, s);
+        if cached.contains(&key) {
+            format!("#{}", self.cols[&(l, key)])
+        } else {
+            format!("#{}{}", self.names[l as usize], field_access(&key))
+        }
+    }
+
+    /// `for item in list` over a list kept by field: `item` is the place.
+    fn each_columns(&mut self, l: LocalId, var: Option<LocalId>, body: &Block) {
+        let keys = var.map_or_else(Vec::new, |v| self.item_keys(v, body));
+        self.line("do");
+        self.indent += 1;
+        self.cache_columns(l, &keys);
+        let len = self.column_len(l, &keys);
+        let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
+        self.line(&format!("for {name} = 1, {len} do"));
+        self.indent += 1;
+        self.block(body, &Tail::Discard);
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// `list.push(value)` onto a list kept by field: the value's fields go
+    /// to the end of each column. A struct made in place has its values
+    /// worked out first, in the order written; a struct named by a `let`
+    /// used for nothing else is copied field by field.
+    fn push_columns(&mut self, l: LocalId, v: TExprId) {
+        let s = self.storage.columns[&l];
+        let list = self.names[l as usize].clone();
+        self.line("do");
+        self.indent += 1;
+        let parts: Vec<(String, String)> = match &self.p.expr(v).kind {
+            TExprKind::NewStruct(_, fields) => {
+                let fields = fields.clone();
+                // Anything that could see the columns runs before they change.
+                let parts = self.struct_parts(s, &fields);
+                let mut held = Vec::new();
+                for (k, text) in parts {
+                    if is_plain_text(&text) {
+                        held.push((k, text));
+                    } else {
+                        let t = self.temp();
+                        self.line(&format!("local {t} = {text}"));
+                        held.push((k, t));
+                    }
+                }
+                held
+            }
+            TExprKind::Local(fresh) => {
+                let name = self.names[*fresh as usize].clone();
+                self.storage
+                    .keys(self.p, s)
+                    .into_iter()
+                    .map(|k| {
+                        let read = format!("{name}{}", field_access(&k));
+                        (k, read)
+                    })
+                    .collect()
+            }
+            _ => unreachable!("the layout keeps by field only lists pushed fresh structs"),
+        };
+        let n = self.temp();
+        let len = self.column_len(l, &[]);
+        self.line(&format!("local {n} = {len} + 1"));
+        let order = self.storage.keys(self.p, s);
+        for k in order {
+            let (_, text) = parts.iter().find(|(key, _)| *key == k).unwrap();
+            self.line(&format!("{list}{}[{n}] = {text}", field_access(&k)));
+        }
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// `list.retain(|item| keep)` on a list kept by field: kept places move
+    /// down in every column, and the places left over are cleared.
+    fn retain_columns(&mut self, l: LocalId, keep: TExprId) {
+        let TExprKind::Closure { params, body } = &self.p.expr(keep).kind else {
+            unreachable!(
+                "the layout keeps by field only lists retained with a function written in place"
+            )
+        };
+        let item = params[0];
+        let s = self.storage.columns[&l];
+        let keys = self.storage.keys(self.p, s);
+        self.line("do");
+        self.indent += 1;
+        self.cache_columns(l, &keys);
+        let n = self.temp();
+        let m = self.temp();
+        self.line(&format!("local {n} = 0"));
+        let len = self.column_len(l, &keys);
+        self.line(&format!("local {m} = {len}"));
+        let name = self.names[item as usize].clone();
+        self.line(&format!("for {name} = 1, {m} do"));
+        self.indent += 1;
+        let cond = match body.tail {
+            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => self.value(t).text,
+            _ => {
+                let k = self.temp();
+                self.line(&format!("local {k}"));
+                self.block(body, &Tail::Assign(k.clone()));
+                k
+            }
+        };
+        self.line(&format!("if {cond} then"));
+        self.indent += 1;
+        self.line(&format!("{n} += 1"));
+        for k in &keys {
+            let c = &self.cols[&(l, k.clone())];
+            self.line(&format!("{c}[{n}] = {c}[{name}]"));
+        }
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
+        let i = self.temp();
+        self.line(&format!("for {i} = {m}, {n} + 1, -1 do"));
+        self.indent += 1;
+        for k in &keys {
+            let c = &self.cols[&(l, k.clone())];
+            self.line(&format!("{c}[{i}] = nil"));
+        }
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// The Luau of each column of a struct made in place, by key, its values
+    /// worked out in the order written. A value that takes statements, or
+    /// one read more than once, is put in a local first.
+    fn struct_parts(&mut self, s: StructId, fields: &[(String, TExprId)]) -> Vec<(String, String)> {
+        enum Part {
+            Plain(String),
+            Case(String, Vec<String>, String, usize),
+            Copy(String, Vec<String>, TExprId, String, Vec<String>),
+            Whole(String, Vec<String>),
+        }
+        let mut parts = Vec::new();
+        let mut es = Vec::new();
+        let mut force = Vec::new();
+        for (n, v) in fields {
+            match self.storage.flat.get(&(s, n.clone())).cloned() {
+                None => {
+                    parts.push(Part::Plain(n.clone()));
+                    es.push(*v);
+                    force.push(false);
+                }
+                Some(slots) => match &self.p.expr(*v).kind {
+                    TExprKind::NewCase(en, c, vals) => {
+                        let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
+                        parts.push(Part::Case(n.clone(), slots, name, vals.len()));
+                        for &x in vals {
+                            es.push(x);
+                            force.push(false);
+                        }
+                    }
+                    TExprKind::Field(o2, f2) if self.flat(*o2, f2).is_some() => {
+                        let slots2 = self.flat(*o2, f2).unwrap();
+                        parts.push(Part::Copy(n.clone(), slots, *o2, f2.clone(), slots2));
+                        es.push(*o2);
+                        force.push(!self.rereadable(*o2));
+                    }
+                    _ => {
+                        parts.push(Part::Whole(n.clone(), slots));
+                        es.push(*v);
+                        force.push(true);
+                    }
+                },
+            }
+        }
+        let mut vs = self.values_forced(&es, &force).into_iter();
+        let mut out = Vec::new();
+        for part in parts {
+            match part {
+                Part::Plain(n) => out.push((n, vs.next().unwrap().text)),
+                Part::Case(n, slots, name, count) => {
+                    out.push((n, format!("\"{name}\"")));
+                    for (i, k) in slots.into_iter().enumerate() {
+                        // Slots past the case's values hold `false`, so the
+                        // table is made with room for every slot.
+                        let v = if i < count {
+                            vs.next().unwrap().text
+                        } else {
+                            "false".to_string()
+                        };
+                        out.push((k, v));
+                    }
+                }
+                Part::Copy(n, slots, o2, f2, slots2) => {
+                    let ov = vs.next().unwrap().at(P_ATOM);
+                    out.push((n, self.field_at(o2, &ov, &f2)));
+                    for (k, k2) in slots.into_iter().zip(slots2) {
+                        out.push((k, self.field_at(o2, &ov, &k2)));
+                    }
+                }
+                Part::Whole(n, slots) => {
+                    let t = vs.next().unwrap().text;
+                    out.push((n, format!("{t}[1]")));
+                    for (i, k) in slots.into_iter().enumerate() {
+                        out.push((k, format!("{t}[{}]", i + 2)));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// `values`, with the values `force` names put in a local in any case.
+    fn values_forced(&mut self, es: &[TExprId], force: &[bool]) -> Vec<Val> {
+        let last = es
+            .iter()
+            .zip(force)
+            .rposition(|(&e, &f)| f || self.needs_stmts(e));
+        let mut out = Vec::new();
+        for (i, (&e, &f)) in es.iter().zip(force).enumerate() {
+            let v = self.value(e);
+            if f || (last.is_some_and(|l| i < l) && !self.stable(e)) {
+                if f && self.stable(e) {
+                    out.push(Val::atom(v.at(P_ATOM)));
+                    continue;
+                }
+                let t = self.temp();
+                self.line(&format!("local {t} = {}", v.text));
+                out.push(Val::atom(t));
+            } else {
+                out.push(v);
+            }
+        }
+        out
+    }
+
+    /// `o.f = value` for a field that keeps its enum's case in the struct's
+    /// own fields: the case's name and each of its values, set at once once
+    /// all are worked out.
+    fn assign_flat(&mut self, o: TExprId, f: &str, slots: &[String], value: TExprId) {
+        let (ov, values) = match &self.p.expr(value).kind {
+            TExprKind::NewCase(en, c, vals) => {
+                let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
+                let mut es = vec![o];
+                es.extend(vals.iter().copied());
+                let mut force = vec![false; es.len()];
+                force[0] = !self.stable(o);
+                let mut it = self.values_forced(&es, &force).into_iter();
+                let ov = it.next().unwrap().at(P_ATOM);
+                let mut values = vec![format!("\"{name}\"")];
+                values.extend(it.map(|v| v.text));
+                // The slots this case leaves empty let go of what they held.
+                values.resize(slots.len() + 1, "false".to_string());
+                (ov, values)
+            }
+            TExprKind::Field(o2, f2) if self.flat(*o2, f2).is_some() => {
+                // Every slot is copied: which the case uses is known only
+                // when the code runs.
+                let (o2, f2) = (*o2, f2.clone());
+                let slots2 = self.flat(o2, &f2).unwrap();
+                let force = [!self.stable(o), !self.rereadable(o2)];
+                let vs = self.values_forced(&[o, o2], &force);
+                let o2v = vs[1].at_atom();
+                let mut values = vec![self.field_at(o2, &o2v, &f2)];
+                values.extend(slots2.iter().map(|k| self.field_at(o2, &o2v, k)));
+                (vs[0].at_atom(), values)
+            }
+            _ => {
+                // A case's table, from anywhere else: its parts, by place.
+                let force = [!self.stable(o), true];
+                let vs = self.values_forced(&[o, value], &force);
+                let t = vs[1].at_atom();
+                let mut values = vec![format!("{t}[1]")];
+                values.extend((0..slots.len()).map(|i| format!("{t}[{}]", i + 2)));
+                (vs[0].at_atom(), values)
+            }
+        };
+        let mut targets = vec![self.field_at(o, &ov, f)];
+        targets.extend(slots.iter().map(|k| self.field_at(o, &ov, k)));
+        self.line(&format!("{} = {}", targets.join(", "), values.join(", ")));
+    }
+
     // ---- What needs statements ----
 
     /// Whether writing `e` takes statements before the line that uses it.
@@ -696,6 +1225,14 @@ impl Writer<'_> {
             TExprKind::AsClass(v, _) => !self.stable(*v),
             TExprKind::Binary(BinOp::And | BinOp::Or, a, b) => {
                 self.needs_stmts(*a) || self.needs_stmts(*b)
+            }
+            TExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b)
+                if let Some((o, _, _)) = self.flat_compare(*a, *b) =>
+            {
+                self.needs_stmts(o)
+            }
+            TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
+                !self.rereadable(*o) || self.needs_stmts(*o)
             }
             _ => self.p.children(e).into_iter().any(|c| self.needs_stmts(c)),
         }
@@ -881,7 +1418,8 @@ impl Writer<'_> {
                 if let Some((op, rhs)) = self.compound(place, *value) {
                     let target = match place {
                         Place::Field(o, f) => {
-                            format!("{}{}", self.value(*o).at(P_ATOM), field_access(f))
+                            let ov = self.value(*o).at(P_ATOM);
+                            self.field_at(*o, &ov, f)
                         }
                         _ => self.place_name(place),
                     };
@@ -891,11 +1429,15 @@ impl Writer<'_> {
                 }
                 let (target, v) = match place {
                     Place::Local(l) => (self.names[*l as usize].clone(), self.value(*value)),
+                    Place::Field(o, f) if let Some(slots) = self.flat(*o, f) => {
+                        self.assign_flat(*o, f, &slots, *value);
+                        return;
+                    }
                     Place::Field(o, f) => {
                         let mut vs = self.values(&[*o, *value]);
                         let v = vs.pop().unwrap();
-                        let o = vs.pop().unwrap();
-                        (format!("{}{}", o.at(P_ATOM), field_access(f)), v)
+                        let ov = vs.pop().unwrap().at(P_ATOM);
+                        (self.field_at(*o, &ov, f), v)
                     }
                     Place::Index(o, k) => {
                         let mut vs = self.values(&[*o, *k, *value]);
@@ -958,6 +1500,9 @@ impl Writer<'_> {
                 self.indent -= 1;
                 self.line("end");
             }
+            TStmt::Each {
+                var, list, body, ..
+            } if let Some(c) = self.columnar(*list) => self.each_columns(c, *var, body),
             TStmt::Each {
                 var, list, body, ..
             } => {
@@ -1101,6 +1646,23 @@ impl Writer<'_> {
 
     fn let_(&mut self, local: LocalId, value: TExprId) {
         let name = self.names[local as usize].clone();
+        if let Some(&s) = self.storage.columns.get(&local) {
+            // A list kept by field: a table of columns, one per field.
+            let cols: Vec<String> = self
+                .storage
+                .keys(self.p, s)
+                .iter()
+                .map(|k| {
+                    if is_luau_name(k) {
+                        format!("{k} = {{}}")
+                    } else {
+                        format!("[\"{k}\"] = {{}}")
+                    }
+                })
+                .collect();
+            self.line(&format!("local {name} = {{{}}}", cols.join(", ")));
+            return;
+        }
         if self.mentions(value, &name, local) {
             // The value reads an outer local of the same Luau name, which the
             // new local would hide while its value is worked out.
@@ -1227,6 +1789,17 @@ impl Writer<'_> {
             } => self.if_stmt(*cond, *bind, then, els.as_ref(), &Tail::Discard),
             TExprKind::Match { scrutinee, arms } => {
                 self.match_stmt(*scrutinee, arms, &Tail::Discard)
+            }
+            TExprKind::Push(l, v) if let Some(c) = self.columnar(*l) => self.push_columns(c, *v),
+            TExprKind::Clear(l) if let Some(c) = self.columnar(*l) => {
+                let s = self.storage.columns[&c];
+                let list = self.names[c as usize].clone();
+                for k in self.storage.keys(self.p, s) {
+                    self.line(&format!("table.clear({list}{})", field_access(&k)));
+                }
+            }
+            TExprKind::Retain(l, keep) if let Some(c) = self.columnar(*l) => {
+                self.retain_columns(c, *keep)
             }
             TExprKind::Push(l, v) => {
                 let vs = self.values(&[*l, *v]);
@@ -1374,23 +1947,54 @@ impl Writer<'_> {
     /// needs lines of its own is worked out only once the pattern fits.
     fn match_stmt(&mut self, scrutinee: TExprId, arms: &[Arm], tail: &Tail) {
         let sty = self.p.expr(scrutinee).ty;
-        let v = self.value(scrutinee);
-        let sv = self.held(scrutinee, v);
         let en = match self.p.types.get(sty) {
             Ty::OwnEnum(e) => Some(*e),
             _ => None,
         };
         let data = en.is_some_and(|e| self.p.enums[e as usize].has_data());
-        let tag = if data
-            && arms
-                .iter()
-                .any(|a| a.pats.iter().any(|p| matches!(p, Pattern::Case(..))))
-        {
+        let cases = arms
+            .iter()
+            .any(|a| a.pats.iter().any(|p| matches!(p, Pattern::Case(..))));
+        // A field that keeps its case in the struct's own fields is read in
+        // place: the case, then each value an arm uses when it runs. A guard
+        // that could change the field reads the whole case first instead.
+        let flat = match &self.p.expr(scrutinee).kind {
+            TExprKind::Field(o, f)
+                if !arms
+                    .iter()
+                    .any(|a| a.guard.is_some_and(|g| self.may_change(g))) =>
+            {
+                self.flat(*o, f).map(|slots| (*o, f.clone(), slots))
+            }
+            _ => None,
+        };
+        let (sv, tag, reads) = if let Some((o, f, slots)) = flat {
+            let v = self.value(o);
+            let ov = self.held(o, v);
             let t = self.temp();
-            self.line(&format!("local {t} = {sv}[1]"));
-            t
+            self.line(&format!("local {t} = {}", self.field_at(o, &ov, &f)));
+            let reads: Vec<String> = slots.iter().map(|k| self.field_at(o, &ov, k)).collect();
+            (t.clone(), t, reads)
         } else {
-            sv.clone()
+            let v = self.value(scrutinee);
+            let sv = self.held(scrutinee, v);
+            let most = en.map_or(0, |e| {
+                self.p.enums[e as usize]
+                    .cases
+                    .iter()
+                    .map(|c| c.fields.len())
+                    .max()
+                    .unwrap_or(0)
+            });
+            let reads: Vec<String> = (0..most).map(|k| format!("{sv}[{}]", k + 2)).collect();
+            let tag = if data && cases {
+                let t = self.temp();
+                self.line(&format!("local {t} = {sv}[1]"));
+                t
+            } else {
+                sv.clone()
+            };
+            (sv, tag, reads)
         };
         // An unguarded last arm takes what is left, since the checker found
         // every case handled.
@@ -1410,14 +2014,14 @@ impl Writer<'_> {
                     levels.push(false);
                 }
                 self.indent += 1;
-                self.arm_body(arm, &sv, tail);
+                self.arm_body(arm, &reads, tail);
                 self.indent -= 1;
                 break;
             }
             let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en));
             let simple = arm.guard.is_none_or(|g| !self.needs_stmts(g));
             if simple {
-                let g = arm.guard.map(|g| self.guard_text(arm, g, &sv));
+                let g = arm.guard.map(|g| self.guard_text(arm, g, &reads));
                 let cond = match (pat, g) {
                     (Some(p), Some(g)) => format!("{} and {}", p.at(P_AND), g.at(P_AND + 1)),
                     (Some(p), None) => p.text,
@@ -1432,7 +2036,7 @@ impl Writer<'_> {
                     chain = true;
                 }
                 self.indent += 1;
-                self.arm_body(arm, &sv, tail);
+                self.arm_body(arm, &reads, tail);
                 self.indent -= 1;
             } else {
                 let nested = chain;
@@ -1446,7 +2050,7 @@ impl Writer<'_> {
                     self.line(&format!("if {} then", p.text));
                     self.indent += 1;
                 }
-                self.declare_binds(arm, &sv, None);
+                self.declare_binds(arm, &reads, None);
                 let gv = self.value(arm.guard.unwrap());
                 self.line(&format!("{g} = {}", gv.text));
                 if pat.is_some() {
@@ -1457,7 +2061,7 @@ impl Writer<'_> {
                 levels.push(nested);
                 chain = true;
                 self.indent += 1;
-                self.arm_body(arm, &sv, tail);
+                self.arm_body(arm, &reads, tail);
                 self.indent -= 1;
             }
         }
@@ -1493,7 +2097,12 @@ impl Writer<'_> {
 
     /// The names an arm's pattern gives a case's values, as reads of its
     /// table. With a block, only the ones the block reads.
-    fn arm_names(&self, arm: &Arm, sv: &str, reads: Option<&Block>) -> Vec<(LocalId, String)> {
+    fn arm_names(
+        &self,
+        arm: &Arm,
+        slots: &[String],
+        reads: Option<&Block>,
+    ) -> Vec<(LocalId, String)> {
         let mut out = Vec::new();
         if let [Pattern::Case(_, binds)] = arm.pats.as_slice() {
             for (k, b) in binds.iter().enumerate() {
@@ -1511,7 +2120,7 @@ impl Writer<'_> {
                         }
                     };
                     if used {
-                        out.push((*l, format!("{sv}[{}]", k + 2)));
+                        out.push((*l, slots[k].clone()));
                     }
                 }
             }
@@ -1519,8 +2128,8 @@ impl Writer<'_> {
         out
     }
 
-    fn declare_binds(&mut self, arm: &Arm, sv: &str, reads: Option<&Block>) {
-        let binds = self.arm_names(arm, sv, reads);
+    fn declare_binds(&mut self, arm: &Arm, slots: &[String], reads: Option<&Block>) {
+        let binds = self.arm_names(arm, slots, reads);
         if binds.is_empty() {
             return;
         }
@@ -1536,14 +2145,14 @@ impl Writer<'_> {
         ));
     }
 
-    fn arm_body(&mut self, arm: &Arm, sv: &str, tail: &Tail) {
-        self.declare_binds(arm, sv, Some(&arm.body));
+    fn arm_body(&mut self, arm: &Arm, slots: &[String], tail: &Tail) {
+        self.declare_binds(arm, slots, Some(&arm.body));
         self.block(&arm.body, tail);
     }
 
     /// A guard with no lines of its own, reading the case's values in place.
-    fn guard_text(&mut self, arm: &Arm, g: TExprId, sv: &str) -> Val {
-        let binds = self.arm_names(arm, sv, None);
+    fn guard_text(&mut self, arm: &Arm, g: TExprId, slots: &[String]) -> Val {
+        let binds = self.arm_names(arm, slots, None);
         let saved: Vec<(LocalId, String)> = binds
             .iter()
             .map(|(l, read)| {
@@ -1676,6 +2285,16 @@ impl Writer<'_> {
                 self.line("end");
                 Val::atom(t)
             }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if let Some((o, f, name)) = self.flat_compare(*a, *b) =>
+            {
+                let sym = if *op == BinOp::Eq { "==" } else { "~=" };
+                let ov = self.value(o).at(P_ATOM);
+                Val {
+                    text: format!("{} {sym} \"{name}\"", self.field_at(o, &ov, &f)),
+                    prec: P_CMP,
+                }
+            }
             TExprKind::Binary(op, a, b) => {
                 let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
@@ -1771,8 +2390,12 @@ impl Writer<'_> {
                     let o = self.value(*o).text;
                     return Val::atom(format!("vector.{call}({o})"));
                 }
-                let o = self.value(*o).at(P_ATOM);
-                Val::atom(format!("{o}{}", field_access(f)))
+                if let Some(slots) = self.flat(*o, f) {
+                    return self.whole_case(*o, f, &slots);
+                }
+                let o2 = *o;
+                let ov = self.value(o2).at(P_ATOM);
+                Val::atom(self.field_at(o2, &ov, f))
             }
             TExprKind::Index(o, k) => {
                 let vs = self.values(&[*o, *k]);
@@ -1820,6 +2443,10 @@ impl Writer<'_> {
                     }
                 }
             }
+            TExprKind::ListLen(l) if let Some(c) = self.columnar(*l) => Val {
+                text: self.column_len(c, &[]),
+                prec: P_UNARY,
+            },
             TExprKind::ListLen(l) => {
                 let v = self.value(*l);
                 Val {
@@ -1900,17 +2527,16 @@ impl Writer<'_> {
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.saved_names[*sid as usize]))
             }
-            TExprKind::NewStruct(_, fields) => {
-                let es: Vec<TExprId> = fields.iter().map(|(_, v)| *v).collect();
-                let vs = self.values(&es);
-                let parts: Vec<String> = fields
-                    .iter()
-                    .zip(vs)
-                    .map(|((n, _), v)| {
-                        if is_luau_name(n) {
-                            format!("{n} = {}", v.text)
+            TExprKind::NewStruct(s, fields) => {
+                let (s, fields) = (*s, fields.clone());
+                let parts: Vec<String> = self
+                    .struct_parts(s, &fields)
+                    .into_iter()
+                    .map(|(n, v)| {
+                        if is_luau_name(&n) {
+                            format!("{n} = {v}")
                         } else {
-                            format!("[\"{n}\"] = {}", v.text)
+                            format!("[\"{n}\"] = {v}")
                         }
                     })
                     .collect();
@@ -2073,4 +2699,15 @@ fn string(out: &mut String, s: &str) {
         }
     }
     out.push('"');
+}
+
+/// Luau text that reads nothing that can change: a number, a string, a
+/// name, `true`, `false` or `nil`.
+fn is_plain_text(text: &str) -> bool {
+    let t = text.trim();
+    t.parse::<f64>().is_ok()
+        || (t.starts_with('"') && t.ends_with('"') && !t[1..t.len() - 1].contains('"'))
+        || (!t.is_empty()
+            && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !t.starts_with(|c: char| c.is_ascii_digit()))
 }

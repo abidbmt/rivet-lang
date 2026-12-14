@@ -44,6 +44,8 @@ pub struct Sig {
     /// `...: T`: any number of `T` after the named ones.
     pub rest: Option<ApiType>,
     pub ret: ApiType,
+    /// The method may yield: other code can run before it returns.
+    pub yields: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -264,7 +266,12 @@ fn parse(text: &str) -> Result<Api, String> {
                         )
                     }
                     "fn" => {
-                        let (name, sig) = name_and_sig(rest).map_err(fail)?;
+                        let (text, yields) = match rest.strip_suffix(" yields") {
+                            Some(t) => (t, true),
+                            None => (rest, false),
+                        };
+                        let (name, mut sig) = name_and_sig(text).map_err(fail)?;
+                        sig.yields = yields;
                         (name, Member::Method(sig))
                     }
                     "callback" => {
@@ -383,6 +390,7 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
             params,
             rest,
             ret: ty_of(ret)?,
+            yields: false,
         },
     ))
 }

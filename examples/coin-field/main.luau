@@ -38,10 +38,11 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 local function place_coin()
 	local kind = kind_for(math.random(1, 100))
+	local kind_size = kind.size
 	local coin = Instance.new("Part")
 	coin.Name = "Coin"
 	coin.Shape = Enum.PartType.Cylinder
-	coin.Size = Vector3.new(0.4, kind.size, kind.size)
+	coin.Size = Vector3.new(0.4, kind_size, kind_size)
 	coin.Color = kind.color
 	coin.Material = Enum.Material.Neon
 	coin.Anchored = true

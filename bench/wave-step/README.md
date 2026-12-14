@@ -8,16 +8,46 @@ seven times and prints the middle timing and what the world holds after.
 
 - [bar.luau](bar.luau) is the bar: the same step written by hand for speed, with one list per field,
   as carried/bench/wave-step found fastest.
-- [bar-tables.luau](bar-tables.luau) is the bar with one table per enemy, as Rivet keeps them. It
-  splits the gap into where the fields live and how the code is written.
+- [bar-tables.luau](bar-tables.luau) is the bar with one table per enemy, as Rivet kept them before
+  -O1 kept a list of structs by field (-O0 still does). It shows what the layout alone is worth.
 - [stand-in.luau](stand-in.luau) makes `Vector3.new` Luau's `vector.create` off Roblox. On Roblox a
   Vector3 is that vector type.
 
 Every form prints the same world after its steps, so they do the same work.
 
-## Results, 2026-12-14
+## Results, 2026-12-14, after the storage and shared reads work
 
-Off Roblox, Luau 0.750 ([bench.out](bench.out), middle of five runs, `sh bench.sh`):
+Off Roblox, Luau 0.750 ([bench.out](bench.out), middle of nine runs, taking turns, `sh bench.sh`):
+
+| | Interpreted, -O2 | Native, --codegen -O2 |
+|---|---|---|
+| Rivet | 3.88 ms | 1.26 ms |
+| bar with a table per enemy | 5.17 ms | 1.83 ms |
+| bar | 3.90 ms | 1.25 ms |
+| Rivet ÷ bar | 1.00 | 1.01 |
+
+The best of 21 timings in one process, the steadiest number this machine gives, says the same:
+Rivet 2.92 to 2.93 ms against the bar's 2.90 to 2.97 interpreted, 0.95 against 0.96 to 0.98 native,
+over three sets of turns.
+
+On Roblox 0.750 ([roblox.out](roblox.out), middle of five tasks each): Rivet 5.17 ms, bar 5.29 ms,
+bar with a table per enemy 6.81 ms. Tasks still move by up to 40% from one to the next, and
+`--!native` still makes no difference.
+
+**Hard limit 3 holds, and Rivet is level with the bar (hard limit 2):** the two differ by less than
+the machine's noise, in a third of a 60 Hz frame on Roblox, because Rivet now writes the bar's code: one list per field, the case and its values in the enemy's own fields, every read made
+once, the path and grid read into locals before the loop. What is left, in Rivet's step and not the
+bar's:
+
+- `PATH[enemy_next] or rivet_past_end(PATH, enemy_next)`: the past-end check. The line above rules
+  out the far end; nothing yet proves `next` is at least 1, so the check stays (hard limit 2: checks
+  the compiler cannot prove never fire stay).
+- A `match` arm reads all its values at its top: the Hitting arm reads `next_swing` even when the
+  building is gone.
+
+Taking both out by hand moved nothing past the noise.
+
+## Results, 2026-12-14, game 2 as first merged
 
 | | Interpreted, -O2 | Native, --codegen -O2 |
 |---|---|---|
@@ -26,24 +56,9 @@ Off Roblox, Luau 0.750 ([bench.out](bench.out), middle of five runs, `sh bench.s
 | bar | 3.78 ms | 1.21 ms |
 | Rivet ÷ bar | 1.49 | 1.72 |
 
-On Roblox 0.750 ([roblox.out](roblox.out), middle of three tasks each): Rivet 6.50 ms, bar with a
-table per enemy 5.52 ms, bar 3.42 ms. One task's timing moves by up to 40% from the next, and
-`--!native` made no difference inside a Luau execution task.
-
-**Hard limit 3 holds:** a step takes a third of a 60 Hz frame at most, interpreted, on Roblox.
-**Hard limit 2 does not yet:** Rivet is 1.5 to 1.7 times slower than the bar. Of that, about a
-third is code and two thirds where the fields live:
-
-- **Code (Rivet against the table-per-enemy bar, 1.2 to 1.3).** An enum case with data is a new
-  table, `{"Hitting", building, 3}`, made on every swing and read through `goal[1]`; the bar keeps
-  the case and its data in the enemy's own fields. `PATH[enemy.next]` is read twice, each time with
-  its past-end check, which the line above already makes needless. `enemy.position` is read three
-  times.
-- **Where the fields live (the two bars, 1.2 to 1.4).** One list per field beats a table per enemy.
-
-Two fixes went in with this check: `.Magnitude` and `.Unit` of a Vector3 are written
-`vector.magnitude` and `vector.normalize` (same results on Roblox for every value tried, two to three
-times faster), and functions are written `local function` where nothing above names them, so Luau
-inlines them (that alone took Rivet from 6.5 to 5.6 ms interpreted, 2.7 to 2.1 native). Closing the rest is compiler work of its
-own: enum data kept in the struct's fields, reads shared within a step, and lists of structs kept
-one list per field.
+On Roblox: Rivet 6.50 ms, bar with a table per enemy 5.52 ms, bar 3.42 ms. An enum case with data
+was a new table on every change, `PATH[enemy.next]` and `enemy.position` were read more than once,
+and one table per enemy is slower than one list per field. Two fixes went in with the check:
+`.Magnitude` and `.Unit` of a Vector3 are written `vector.magnitude` and `vector.normalize`, and
+functions are written `local function` where nothing above names them, so Luau inlines them (6.5 to
+5.6 ms interpreted, 2.7 to 2.1 native).

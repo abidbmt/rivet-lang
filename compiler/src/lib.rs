@@ -1,19 +1,23 @@
 //! The Rivet compiler. compiler/README.md lays out the stages:
 //!
 //! source → syntax tree (`syntax`) → typed program (`check`, `typed`)
-//! → optimizer (`optimize`) → Luau and line map (`luau`, `linemap`)
+//! → optimizer (`optimize`, `effects`) → where values live (`storage`)
+//! → Luau and line map (`luau`, `linemap`)
 //! → build folder and place (`project`, `standin`).
 
 pub mod check;
 pub mod diag;
+pub mod effects;
 pub mod linemap;
 pub mod luau;
 pub mod optimize;
 pub mod project;
 pub mod roblox;
 pub mod runtime;
+pub mod share;
 pub mod source;
 pub mod standin;
+pub mod storage;
 pub mod syntax;
 pub mod typed;
 pub mod types;
@@ -40,6 +44,12 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
     let program = check::check(&tree)?;
     let program = optimize::optimize(program, level);
+    // Where values live: one list per field, enum values in their struct's
+    // fields. `-O0` keeps a table each, so the tests compare the two.
+    let storage = match level {
+        Level::O0 => storage::Storage::default(),
+        Level::O1 => storage::storage(&program),
+    };
     let header = |side: &str| {
         format!(
             "-- Written by Rivet from {}{side} at {}. Edit the Rivet file, not this one.",
@@ -47,10 +57,11 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
             level.name()
         )
     };
-    let server = luau::write_side(&program, file, &header(""), luau::Side::Server);
+    let server = luau::write_side(&program, &storage, file, &header(""), luau::Side::Server);
     let client = luau::has_client(&program).then(|| {
         luau::write_side(
             &program,
+            &storage,
             file,
             &header(", the client's part,"),
             luau::Side::Client,

@@ -1,0 +1,51 @@
+struct Tower {
+    size: number
+    hits: int = 0
+}
+
+let towers: [Tower] = []
+let spots = [Vector3(0, 1, 0), Vector3(4, 1, 0)]
+let base = Part(Name: "Base", Anchored: true, Parent: workspace)
+
+on base.Changed |name| {
+    for t in towers {
+        t.size += 1
+    }
+}
+
+on base.Touched |hit| {
+    for t in towers {
+        t.hits += 1
+    }
+}
+
+fn grow(t: Tower) {
+    let before = t.size
+    base.Transparency = 0.5
+    print(before + t.size)
+}
+
+fn count(t: Tower) {
+    let before = t.hits
+    base.Transparency = 0.25
+    print(before + t.hits)
+}
+
+fn wait_for(t: Tower) {
+    let before = t.hits
+    let found = workspace.WaitForChild("Base", 5)
+    print(before + t.hits)
+}
+
+fn place() {
+    for t in towers {
+        print((spots[1] + spots[2] * t.size).X)
+    }
+}
+
+fn place_slowly() {
+    for t in towers {
+        let found = workspace.WaitForChild("Base", 5)
+        print((spots[1] + spots[2] * t.size).X)
+    }
+}

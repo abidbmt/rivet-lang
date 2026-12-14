@@ -28,6 +28,7 @@ The current build's version is at `https://clientsettingscdn.roblox.com/v2/clien
 - Event parameters and method parameters are as the dump says, not optional, unless the docs mark them `?`.
 - Where the docs' prose says more than their types, the tool lists the signature Rivet uses, with the sentence it comes from (`OVERRIDES` in the tool): `math.random(m: int, n: int) -> int`.
 - A type Rivet cannot say yet, such as a union or a dictionary, is `any`.
+- A method the dump tags `Yields` or `CanYield` ends in ` yields`: other code may run before it returns, which the optimizer must know (`WaitForChild`, every `...Async`).
 
 The format, one line each, members indented under their owner:
 
@@ -35,6 +36,7 @@ The format, one line each, members indented under their owner:
 class Part FormFactorPart creatable
   prop Shape: Enum.PartType
   fn GetPlayerFromCharacter(character: Model) -> Player?
+  fn WaitForChild(childName: string, timeOut: number) -> Instance? yields
   event Touched(otherPart: BasePart)
 enum PartType
   item Cylinder 2

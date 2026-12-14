@@ -220,7 +220,9 @@ def main():
             elif kind == "Function":
                 docs = doc_member(c["Name"], "methods", name)
                 ps = params(m["Parameters"], docs)
-                w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}")
+                # A method that may yield lets any other code run before it returns.
+                yields = " yields" if {"Yields", "CanYield"} & set(m.get("Tags") or []) else ""
+                w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}")
             elif kind == "Event":
                 w(f"  event {name}{params(m['Parameters'])}")
             elif kind == "Callback":
