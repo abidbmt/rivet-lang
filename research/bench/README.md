@@ -26,6 +26,12 @@ ROBLOX=1 sh research/bench/run.sh validators > research/bench/validators.out   #
 ROBLOX=1 sh research/bench/run.sh nils > research/bench/nils.out   # helpers for missing values, on Roblox too
 python3 research/bench/solvers.py > research/bench/solvers.out    # Luau's two solvers on corpus F
 sh research/bench/generics.sh > research/bench/generics.out       # type-level libraries and f<<T>>() on both solvers
+ROBLOX=1 sh research/bench/testing.sh > research/bench/testing.out   # testing: the six tests in every framework, on Roblox too
+sh research/bench/testing-jest.sh >> research/bench/testing.out   # the same in Jest Roblox, on Lute
+sh research/bench/testing-runtest.sh >> research/bench/testing.out   # the same in runtest, on Lune
+sh research/bench/testing-rivet.sh >> research/bench/testing.out   # the same in `rivet test`
+ROBLOX=1 sh research/bench/run.sh mocks > research/bench/mocks.out   # stand-ins for data stores and memory stores, on Roblox too
+python3 tools/roblox-run.py research/bench/testing-probe.luau > research/bench/testing-probe.out   # what Roblox refuses
 ```
 
 | File | What it is |
@@ -53,6 +59,12 @@ sh research/bench/generics.sh > research/bench/generics.out       # type-level l
 | `typed-tree.sh` | lays out typed (metamethods/typed) as ember installs it, its engine where its `@packages` alias looks |
 | `solvers.py` | luau-lsp and luau-analyze, each with the old solver and the new one, on every file of corpus F that Luau compiles |
 | `generics.sh`, `generics/` | three files with planted mistakes, using ClassNameTypePairs, typeforge and `f<<T>>()`, checked by both solvers |
+| `testing.luau`, `testing.sh` | six tests (one fails on purpose, one throws, one waits, one compares tables, one makes a Part) in every test framework that runs as Luau, then 200 one-check tests timed; one Luau process or Roblox task per framework |
+| `testing-jest.sh`, `testing-jest/` | the six and the 200 as Jest specs, run by jest-portable on Lute |
+| `testing-runtest.sh`, `testing-runtest/` | the six and the timed tests as runtest specs, on Lune |
+| `testing-rivet.sh`, `testing-rivet/` | the six as Rivet tests, and `rivet test` timed on programs of 1, 50 and 200 tests |
+| `mocks.luau` | 16 checks of what Roblox's data stores do, by their documentation, on every stand-in for them, and 5 on the memory store stand-in |
+| `testing-probe.luau` | `loadstring`, `debug.loadmodule` and `HttpService:JSONEncode` asked of Roblox in a Luau execution task |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator, and one Wally package). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 
@@ -73,3 +85,5 @@ Tooling is timed off Roblox ([tooling.md](../tooling.md)). A build or a formatte
 Runtimes, editors and packages are timed off Roblox too ([editors-packages-runtimes.md](../editors-packages-runtimes.md)). Each runtime and server runs with no network; the package managers are the one exception, since installing is fetching. A runtime is timed less its start, which is timed on its own. A language server is driven through stdio by `lsp.py` and started fresh for each of five runs. r-engine is GPL-3.0: it runs as its own program and nothing of it is copied.
 
 Types and checks ([types-and-checks.md](../types-and-checks.md)). The runtime checkers run like the other libraries, off Roblox and on it. Their bundle is 1.5 MB, past Roblox's limit, so `run.sh` sends Roblox only the 487 modules the run off Roblox loaded, without comments (759 KB); every checker's verdicts came out the same in both places. The stand-in's `typeof` now says `Vector3` for its vectors, as Roblox does, since checkers test for that name. class-validator's decorators are plain functions of a class and a field name, so the bench calls them on two class tables, with Flamework's `Reflect` (`@flamework/core` 1.3.2) holding what they record. The solver and generics checks are not timed per library: they run luau-lsp and luau-analyze on files, and the times printed are for all the files at once.
+
+Testing ([testing.md](../testing.md)). Each framework runs in a Luau process or Roblox task of its own, since some change the environment their tests run in, and a few keep every test they were ever given: `testing.luau` times those first and divides each run by the tests it held. A framework's failure message counts as naming the line when the first line number in it is a line of the benchmark, where the check was written. `stand-in-data.luau` now steps aside on Roblox, so `mocks.luau` can ask it for `HttpService:JSONEncode` off Roblox and get Roblox's own on it.

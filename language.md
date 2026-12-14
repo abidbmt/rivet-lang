@@ -6,7 +6,7 @@ Each form is either **built**, shown as working code, or **planned**, shown as a
 
 ## Built
 
-Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 11 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
+Everything in this section compiles today, as one program: a test reads these blocks and compiles them together, a block that starts `-- name.rivet` as a file of its own. Games 1 to 12 are written in these forms. `rivet fmt` puts a file in the one layout these blocks are in: four spaces, the spacing shown, and the line breaks as written.
 
 ### Lines
 
@@ -513,6 +513,38 @@ client {
 }
 ```
 
+### Entities
+
+An `entity struct` is for things a game makes by the thousand and throws away: motes, bullets, enemies. Each field is one column, so a hundred thousand of them are a few tables, and a thing keeps its place while it lives: the collector has nothing new to sweep each frame. `Spark.add(...)` gives a handle, a whole number never reused, with the fields given and the defaults; `Spark.remove(x)` takes one out, and does nothing for one already out. `Spark.has(x)` asks whether it is still there, and `Spark.len()` counts them. `for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited. Reading or setting a field of one removed stops, naming the line. A loop over them can't wait. They live on the server, or on each client with `client entity struct`, and can't be saved or sent: send what they hold.
+
+```rivet
+entity struct Spark {
+    at: Vector3
+    speed: Vector3 = Vector3(0, 10, 0)
+    age: number = 0
+}
+client entity struct Glow {
+    life: number = 1
+}
+let spark = Spark.add(at: Vector3(0, 5, 0))
+spark.age += 1
+on RunService.Heartbeat |dt| {
+    for one in Spark {
+        one.age += dt
+        if one.age > 3 {
+            Spark.remove(one)
+            continue
+        }
+        one.at += one.speed * dt
+    }
+}
+print("{Spark.len()} sparks, the first still here: {Spark.has(spark)}")
+client {
+    let glow = Glow.add()
+    glow.life -= 0.5
+}
+```
+
 ### Screens
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it.
@@ -783,6 +815,25 @@ fn cheapest[T: Priced](items: [T]) -> T? {
 type PlayerId = int
 ```
 
+A struct or enum takes type parameters as a function does:
+
+```rivet
+struct Signal[T] {
+    listeners: [fn(T)] = []
+
+    fn fire(self, value: T) {
+        for listener in self.listeners {
+            listener(value)
+        }
+    }
+}
+enum Outcome[T] {
+    Done(value: T)
+    Failed(error: string)
+}
+let clicks: Signal[int] = Signal()
+```
+
 ### Types
 
 ```rivet
@@ -791,6 +842,18 @@ let i: (int, string) = (1, "i")
 let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
 let on_hit: (fn(Part) -> ())? = nil
+```
+
+### Errors
+
+`catch` before a Roblox call gives its error as a value, a `Result[T, string]`, where `try` would pass it up:
+
+```rivet
+match catch await store.SetAsync(key, coins) {
+    Ok(_) => print("saved")
+    Err(message) => warn("not saved: {message}")
+}
+let name = catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 ```
 
 ### Modules
@@ -819,6 +882,21 @@ defer {
 }
 ```
 
+A function that makes an Instance takes a block of children, as the Instance does; they go into what it gives:
+
+```rivet
+client fn card(title: string) -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 100)) {
+        TextLabel(Text: title)
+    }
+}
+ScreenGui(Name: "Shop") {
+    card("Swords") {
+        TextButton(Text: "Buy")
+    }
+}
+```
+
 A remote can give back a value:
 
 ```rivet
@@ -828,19 +906,12 @@ server remote fn buy(player: Player, item: Item, count: int) -> bool {
 }
 ```
 
-A saved field whose type changed, read through a function from its old value; entities:
+A saved field whose type changed, read through a function from its old value:
 
 ```rivet
 saved struct Progress {
     @was(gold, |old: number| old // 1)
     coins: int = 0
-}
-entity struct Enemy {
-    position: Vector3
-    health: number = 20
-}
-for enemy in Enemy {
-    enemy.remove()
 }
 ```
 

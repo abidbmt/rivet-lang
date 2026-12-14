@@ -154,6 +154,9 @@ pub struct StructDef {
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
+    /// For an `entity struct`, the side its things live on: `Ty::Entity`
+    /// is a handle, and the fields are columns of one table.
+    pub entity: Option<Side>,
 }
 
 #[derive(Debug, Clone)]
@@ -466,6 +469,18 @@ pub enum TExprKind {
     /// Every Instance with the tag and of the class, as a list: `for rock in
     /// Rock`.
     Tagged(StructId),
+    /// `Mote.add(at: p)`: a new thing of an entity struct, with the values
+    /// given in the order written; gives its handle.
+    EntityAdd(StructId, Vec<(u32, TExprId)>),
+    /// `Mote.remove(mote)`: the thing is gone; its fields can't be read.
+    EntityRemove(StructId, TExprId),
+    /// `Mote.has(mote)`: whether the thing is still there.
+    EntityHas(StructId, TExprId),
+    /// `Mote.len()`: how many there are.
+    EntityLen(StructId),
+    /// `for mote in Mote`: every one there is when the loop starts. Only the
+    /// head of a `for`.
+    Entities(StructId),
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
@@ -609,6 +624,8 @@ impl Program {
             | TExprKind::SavedMine(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
+            | TExprKind::EntityLen(_)
+            | TExprKind::Entities(_)
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
@@ -646,6 +663,8 @@ impl Program {
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
             TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
+            TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => vec![*a],
+            TExprKind::EntityAdd(_, values) => values.iter().map(|(_, v)| *v).collect(),
             TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
                 .chain(values.iter().map(|(_, v)| *v))
                 .collect(),
@@ -686,6 +705,8 @@ impl Program {
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
             | TExprKind::Tagged(_)
+            | TExprKind::EntityAdd(..)
+            | TExprKind::EntityRemove(..)
             | TExprKind::ListIndex(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)

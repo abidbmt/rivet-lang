@@ -7,7 +7,7 @@ local function import(const: number, goto: number)
 end
 local class: number = 1
 local export: number = 2
-local catch: number = 3
+local implements: number = 3
 local typeof_: number = 4
 local extends: number = 5
 local public: number = 6
@@ -16,7 +16,7 @@ local open: number = 8
 local declare: number = 9
 local extern: number = 10
 local override: number = 11
-class += catch
+class += implements
 export += typeof_
 local shape: {any} = {class = class, export = export}
 print(import(shape.class, shape.export))

@@ -1,0 +1,6 @@
+sent 878 bytes to place 91749230632284 in a Luau execution task
+probe | loadstring | false loadstring() is not available
+probe | debug.loadmodule | false debug.loadmodule is not enabled.
+probe | set ModuleScript.Source | true
+probe | JSONEncode, a Vector3 in a table | true {"at":null}
+probe | JSONEncode, NaN in a table | true {"x":{"m":null,"t":"numeric","v":"nan"}}

@@ -1,0 +1,191 @@
+-- Vesteria's treasureChests.client.lua (Apache-2.0, © 2020 Vesteria, Inc.; original/), rewritten in Rivet: a chest
+-- opens when its player opens it, and the chests they opened before stand open.
+
+use progress.{Progress}
+use chests.{Opening, open_chest}
+use effects.{Alert, alert, tween, play_sound, time_to_string}
+
+-- A chest in the world, tagged in Studio; the model it shows is an attribute.
+tag struct TreasureChest: Model {
+    model: string = "defaultChest"
+}
+tag struct Interact: BasePart {}
+tag struct Attackable: BasePart {}
+
+struct Chest {
+    root: TreasureChest
+    model: Model
+    open_track: AnimationTrack
+    locked_track: AnimationTrack
+    loop_track: AnimationTrack
+    open: bool = false
+}
+
+-- A day starts at 7 AM and 7 PM, Pacific time.
+let INTERVAL = 30 * 60 * 24
+
+client let chests: [string: Chest] = [:]
+client let billboards: [BillboardGui] = []
+
+fn now() -> number {
+    os.time() - INTERVAL / 12
+}
+
+client fn add_billboard(chest: Model) {
+    if chest.FindFirstChild("progressUi") != nil {
+        return
+    }
+    var total = 0
+    var opened = 0
+    for (_, info) in chests {
+        total += 1
+        if info.open {
+            opened += 1
+        }
+    }
+    let ui = BillboardGui(Name: "progressUi", Adornee: chest.PrimaryPart, Parent: chest) {
+        let image = ImageLabel(ImageTransparency: 1)
+        let label = TextLabel(Text: "{opened}/{total}", TextTransparency: 1, TextStrokeTransparency: 1)
+        tween(image, ["ImageTransparency"], 0, 1)
+        tween(label, ["TextTransparency", "TextStrokeTransparency"], 0, 1)
+    }
+    billboards.push(ui)
+}
+
+-- Puts the chest's model in the world, hides its box, and opens it if its player opened it today.
+client fn register(root: TreasureChest, assets: Folder, scripts: Folder) {
+    let old_style = root.PrimaryPart is Interact
+    let models = assets.FindFirstChild("chests") ?? return
+    let template = models.FindFirstChild(root.model) as? Model
+        ?? models.FindFirstChild("defaultChest") as? Model
+        ?? return
+    let model: Model = if old_style {
+        root
+    } else {
+        let copy = template.Clone() as? Model ?? return
+        copy.Parent = root
+        copy
+    }
+
+    let controller = await model.WaitForChild("AnimationController", 10) ?? return
+    let animator = controller.FindFirstChildOfClass("Animator") as? Animator ?? return
+    let open_animation = await model.WaitForChild("chestOpen", 10) as? Animation ?? return
+    let loop_animation = await model.WaitForChild("chestOpenLoop", 10) as? Animation ?? return
+    let locked_animation = Animation(Name: "chestLocked", AnimationId: "rbxassetid://3916391981", Parent: model)
+
+    let open_track = animator.LoadAnimation(open_animation) ?? return
+    open_track.Looped = false
+    open_track.Priority = .Action
+    let locked_track = animator.LoadAnimation(locked_animation) ?? return
+    locked_track.Looped = false
+    locked_track.Priority = .Action
+    let loop_track = animator.LoadAnimation(loop_animation) ?? return
+    loop_track.Looped = true
+    loop_track.Priority = .Core
+
+    let root_part = root.PrimaryPart ?? await root.WaitForChild("RootPart", 10) as? BasePart ?? return
+    let model_part = model.PrimaryPart ?? return
+    model.PivotTo(root_part.CFrame * CFrame(0, -root_part.Size.Y / 2 + model_part.Size.Y / 2, 0))
+    root_part.Transparency = 1
+
+    if not old_style {
+        let attack = scripts.FindFirstChild("attackableScript") ?? return
+        let copy = attack.Clone() ?? return
+        copy.Parent = model_part
+        Attackable.add(model_part)
+    }
+
+    let chest = Chest(
+        root: root,
+        model: model,
+        open_track: open_track,
+        locked_track: locked_track,
+        loop_track: loop_track,
+    )
+    chests[root.Name] = chest
+
+    let today = now() // INTERVAL
+    let place = Progress.mine.treasure["place-{game.PlaceId}"] ?? return
+    let day = place.chests[model.Name]?.day ?? return
+    let special = model.FindFirstChild("inventory") ?? model.FindFirstChild("ironChest") ?? model.FindFirstChild("goldChest")
+    if special != nil or day >= today {
+        chest.loop_track.Play()
+        chest.open = true
+        if let glow = model.FindFirstChild("Glow") as? BasePart {
+            glow.Transparency = 1
+        }
+    }
+}
+
+-- Opens a chest for whoever asks on this client; the server says what was in it.
+pub client fn open_treasure_chest(root: TreasureChest) -> Result[bool, string] {
+    let chest = chests[root.Name] ?? return Err("You can't open that.")
+    if chest.open {
+        return Err("You can't open that.")
+    }
+    let model = chest.model
+    let glow = model.FindFirstChild("Glow") as? BasePart
+    play_sound("chest_unlock", model.PrimaryPart)
+    if let lock = model.FindFirstChild("Lock") as? BasePart {
+        tween(lock, ["Transparency"], 1, 1)
+    }
+
+    let opening = await open_chest(root)
+    chest.open = true
+    match opening {
+        Rewarded => {
+            chest.open_track.Play()
+            on chest.open_track.KeyframeReached |key| {
+                if key != "opened" {
+                    return
+                }
+                chest.loop_track.Play()
+                if let glow = glow {
+                    glow.Transparency = 0
+                    tween(glow, ["Transparency"], 1, 1)
+                    if let particles = glow.FindFirstChild("ParticleEmitter") as? ParticleEmitter {
+                        particles.Color = ColorSequence(glow.Color)
+                        particles.Emit(50)
+                    }
+                }
+                play_sound("chest_reward", glow)
+            }
+            Ok(true)
+        }
+        Wait(seconds) => {
+            if let glow = glow {
+                glow.Transparency = 1
+            }
+            chest.locked_track.Play()
+            on chest.locked_track.KeyframeReached |key| {
+                if key == "opened" {
+                    chest.loop_track.Play()
+                }
+            }
+            if model.FindFirstChild("goldChest") != nil or model.FindFirstChild("ironChest") != nil {
+                alert(Alert(text: "You've already opened this chest.", background: Color3(0.9, 0.3, 0.2), id: "goldchest{model.Name}"), 2)
+            } else {
+                for i in 0..2 {
+                    let text = "Chest can be opened again in {time_to_string(seconds - i)}"
+                    alert(Alert(text: text, background: Color3(0.9, 0.75, 0.2), id: "chest{model.Name}"), 1)
+                    await task.wait(1)
+                }
+                let text = "Chest can be opened again in {time_to_string(seconds - 3)}"
+                alert(Alert(text: text, background: Color3(0.9, 0.75, 0.2), id: "chest{model.Name}"), 0.5)
+            }
+            Ok(false)
+        }
+        Refused(why) => Err(why)
+    }
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    await me.WaitForChild("dataLoaded", 60)
+    let assets = await ReplicatedStorage.WaitForChild("assets", 10) as? Folder ?? return
+    let player_scripts = await me.WaitForChild("PlayerScripts", 10) ?? return
+    let scripts = await player_scripts.WaitForChild("assets", 10) as? Folder ?? return
+    on TreasureChest.added |root| {
+        await register(root, assets, scripts)
+    }
+}
