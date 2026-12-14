@@ -1,0 +1,12 @@
+towers: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                         5.945 ms a step   (9 runs: 7.926, 5.873, 5.731, 5.801, 5.652, 5.945, 6.067, 8.679, 8.352)
+target                        6.406 ms a step   (9 runs: 6.408, 6.634, 6.104, 6.428, 6.147, 6.198, 6.625, 6.406, 5.935)
+== off Roblox, native, --codegen -O2
+rivet                         1.949 ms a step   (9 runs: 1.949, 2.068, 1.905, 1.907, 2.035, 1.95, 1.973, 1.93, 1.926)
+target                        2.868 ms a step   (9 runs: 2.96, 2.868, 2.793, 2.862, 2.827, 3.029, 3.002, 2.857, 2.942)
+== on Roblox 0.750, Luau execution tasks
+rivet                         9.124 ms a step   (3 runs: 9.124, 9.643, 7.303)
+target                        9.941 ms a step   (3 runs: 10.952, 9.648, 9.941)
+rivet --!native               9.459 ms a step   (3 runs: 9.673, 9.005, 9.459)
+target --!native              9.103 ms a step   (3 runs: 9.801, 8.781, 9.103)

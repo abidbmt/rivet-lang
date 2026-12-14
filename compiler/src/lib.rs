@@ -18,6 +18,7 @@ pub mod entities;
 pub mod follow;
 pub mod json;
 pub mod linemap;
+pub mod lists;
 pub mod luau;
 pub mod names;
 pub mod optimize;
@@ -91,7 +92,11 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
 /// The typed program.
 fn checked(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    check::check(&tree, &file.parts)
+    let mut program = check::check(&tree, &file.parts)?;
+    // How entity structs are kept is chosen before any optimization level,
+    // so every level keeps them the same way.
+    program.grouped = entities::grouped(&program);
+    Ok(program)
 }
 
 /// Every test of a program, and the modules that run them: the tests off
