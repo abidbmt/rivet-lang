@@ -1,0 +1,6 @@
+use rules.{carve}
+use garden.{build_garden}
+use gardener.{start_gardener}
+
+let open = carve(os.time())
+start_gardener(open, build_garden(open))
