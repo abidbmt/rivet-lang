@@ -1,0 +1,11 @@
+use shared.enemy.{Enemy, alive, damage}
+
+pub fn dump(enemy: Enemy) -> string {
+    "{enemy.health} at speed {enemy.speed}"
+}
+
+pub fn heal(enemy: Enemy) {
+    if not alive(enemy) {
+        damage(enemy, -100)
+    }
+}
