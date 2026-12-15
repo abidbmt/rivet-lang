@@ -294,7 +294,7 @@ Three tracks run side by side, because their work doesn't touch the same files: 
 ```
 Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
   7. The whole game           8. The rivet command          11. Set the speed target
-                              9. The editor extension       12. Beat it
+                              9. The editor extension       12. As fast as possible
                              10. Packages
                   \                  |                  /
                       13. Rivet's own framework
