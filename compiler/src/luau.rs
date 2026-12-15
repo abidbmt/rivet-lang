@@ -10422,8 +10422,15 @@ fn field_key(name: &str) -> String {
     }
 }
 
+/// Whether `name` can be written bare in Luau: a name that is no keyword.
+/// An operator method's name, `+`, can't.
 fn is_luau_name(name: &str) -> bool {
-    !LUAU_KEYWORDS.contains(&name)
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !LUAU_KEYWORDS.contains(&name)
 }
 
 /// Whether `name` is one of Luau's reserved words.

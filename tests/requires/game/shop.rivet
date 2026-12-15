@@ -26,6 +26,10 @@ pub struct Bag {
     fn full() -> Bag {
         Bag(coins: 1_000)
     }
+
+    fn +(self, other: Bag) -> Bag {
+        Bag(coins: self.coins + other.coins, items: self.items.copy())
+    }
 }
 
 pub fn price(item: Item) -> int {
