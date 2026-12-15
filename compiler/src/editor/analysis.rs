@@ -630,6 +630,7 @@ impl Analysis {
                 | "Result"
                 | "Set"
                 | "Character"
+                | "Aim"
                 | "Iterator"
                 | "Moves"
         ) {
@@ -1230,6 +1231,12 @@ impl Analysis {
                     "Character",
                     Kind::Type,
                     "Character, a player's character: a Model with Humanoid, HumanoidRootPart and Head?".to_string(),
+                    &mut out,
+                );
+                add(
+                    "Aim",
+                    Kind::Type,
+                    "Aim, an input struct's button whose press says where the player aims: at: Vector3, part: BasePart?".to_string(),
                     &mut out,
                 );
                 for c in &api.classes {

@@ -88,8 +88,8 @@ client fn board_row(line: Line) -> TextLabel {
 }
 
 client input struct Spells {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Bolt")
-    bolt: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    bolt: Aim
 
     @keys(.Q, .ButtonL1, touch: "Nova")
     nova: bool
@@ -235,10 +235,8 @@ client {
         }
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Spells.bolt.Pressed {
-        bolt(mouse.Hit.Position)
+    on Spells.bolt.Pressed |aim| {
+        bolt(aim.at)
     }
 
     on Spells.nova.Pressed {

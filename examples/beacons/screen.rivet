@@ -163,8 +163,8 @@ client fn feed_text(line: Line) -> string {
 }
 
 client input struct Controls {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
-    fire: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    fire: Aim
 
     @keys(.Q, .ButtonL1, touch: "Ability")
     ability: bool
@@ -551,11 +551,9 @@ client {
         }
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Controls.fire.Pressed {
+    on Controls.fire.Pressed |aim| {
         if Soldier.mine.side != nil and not shop_open {
-            fire(mouse.Hit.Position)
+            fire(aim.at)
         }
     }
 

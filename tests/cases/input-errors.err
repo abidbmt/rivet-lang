@@ -26,10 +26,10 @@ input-errors.rivet:14:15: error[input]: `zoom` is a `number`, from -1 to 1: one 
   14 |     @keys(.Q, .ButtonR1, touch: nil)
      |               ^^^^^^^^^
     help: two keys, the one for -1 first, `(.Q, .E)`, or a trigger, `.ButtonR2`
-input-errors.rivet:18:5: error[input]: an action is a `bool`, a `number` or a `Vector2`, which is what its keys give: `run` is a `string`
+input-errors.rivet:18:5: error[input]: an action is a `bool`, a `number`, a `Vector2` or an `Aim`, which is what its keys give: `run` is a `string`
   18 |     run: string
      |     ^^^
-    help: a button is a `bool`; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`
+    help: a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`
 input-errors.rivet:20:50: error[planned]: a `Vector2` has no touch button: a stick on the screen is planned
   20 |     @keys((.W, .A, .S, .D), .Thumbstick2, touch: "Stick")
      |                                                  ^^^^^^^

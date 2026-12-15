@@ -397,8 +397,8 @@ on RunService.Heartbeat |dt| {
 
 -- Each player's screen: the cooldowns, and who defeated whom.
 client input struct Casting {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
-    cast: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    cast: Aim
 }
 
 client fn waiting(ability: Ability) -> string {
@@ -431,13 +431,11 @@ client {
         )
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Casting.cast.Pressed {
+    on Casting.cast.Pressed |aim| {
         let character = me.Character ?? return
         let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
         let ability = ability_named(tool.Name) ?? return
-        cast(ability, mouse.Hit.Position)
+        cast(ability, aim.at)
     }
 }
 
