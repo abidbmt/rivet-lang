@@ -24,6 +24,8 @@ on Lava.added |lava| {
 
 A player is in a part while their body overlaps the part's box. The body is a box as wide and deep as their root part, from half a stud under their feet up to their head, so standing on a part counts. Only a living character counts. Rivet works this out each frame from where the bodies and the parts are, not from `Touched`, so an anchored part, a part moved by code, or one that is `CanCollide: false` counts the same.
 
+A body can go through a thin part between two frames: a player falling at 120 studs a second moves 2 studs a frame. Rivet follows the way each body went since the last frame, so a fall through a finish line, a dash or a car still comes in, and goes out in the same frame: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so a teleport comes into nothing on the way.
+
 A part is its box: a ball or a cylinder counts as the box around it. A part outside the Workspace holds nobody.
 
 ## Who is in it now

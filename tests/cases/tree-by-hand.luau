@@ -65,10 +65,20 @@ local function lamp(stand)
 	spare.Parent = stand
 end
 
+local function card(stand)
+	local card_ = Instance.new("Frame")
+	card_.Name = "Card"
+	local _4 = Instance.new("UICorner")
+	_4.Parent = card_
+	_4.CornerRadius = UDim.new(0, 8)
+	card_.Parent = stand
+end
+
 local stand = Instance.new("Folder")
 stand.Name = "Stand"
 stand.Parent = workspace
 lamp(stand)
+card(stand)
 tag_by_hand(dummy_by_hand(Vector3.new(0, 3, 0)))
 tag_by_hand(dummy(Vector3.new(5, 3, 0)))
 return nil

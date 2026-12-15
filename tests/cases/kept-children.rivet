@@ -1,0 +1,30 @@
+-- A child a check found is read again once code has run that could move it.
+pub type Body = Model {
+    Humanoid: Humanoid
+    HumanoidRootPart: BasePart
+}
+
+fn health_twice(found: Instance, between: fn(Body)) -> number {
+    let body = found as? Body ?? return 0
+    let before = body.Humanoid.Health
+    between(body)
+    before + body.Humanoid.Health
+}
+
+fn swap(body: Body) {
+    body.Humanoid.Destroy()
+    Humanoid(Health: 50, Parent: body)
+}
+
+test("a child swapped by a call between two reads is read again") {
+    let model = Model(Parent: workspace)
+    Humanoid(Parent: model)
+    Part(Name: "HumanoidRootPart", Anchored: true, Parent: model)
+    expect(health_twice(model, swap) == 150)
+}
+
+test("a model without its children is no body") {
+    let model = Model(Parent: workspace)
+    Humanoid(Parent: model)
+    expect(health_twice(model, swap) == 0)
+}
