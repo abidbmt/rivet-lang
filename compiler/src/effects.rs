@@ -287,6 +287,17 @@ impl Analysis {
     }
 }
 
+/// What the program's code changes anywhere, each block by itself, calls
+/// aside: every function, handler and function value is a block of its own,
+/// so a list, name or field this doesn't hold is never changed once made.
+pub fn anywhere(p: &Program) -> Effects {
+    let mut out = Effects::default();
+    for b in all_blocks(p) {
+        out.add(&direct_block(p, b));
+    }
+    out
+}
+
 /// Every block of the program, function bodies, handlers and the blocks
 /// inside expressions included.
 pub fn all_blocks(p: &Program) -> Vec<&Block> {

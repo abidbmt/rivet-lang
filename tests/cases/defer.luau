@@ -146,12 +146,12 @@ end
 		note("seats checked")
 	end)
 
-	for i = 1, #seats do
+	for i: number, taken: boolean in seats do
 		local _5 = rivet_defer(function()
 			note(`seat {i} looked at`)
 		end)
 
-		if seats[i] then
+		if taken then
 			rivet_done(_5)
 			continue
 		end

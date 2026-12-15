@@ -105,8 +105,8 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..Fish.all().len() {
-                journal_row(Fish.all()[i], i)
+            for (i, fish) in Fish.all().enumerate() {
+                journal_row(fish, i)
             }
         }
 

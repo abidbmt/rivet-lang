@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1713 11 1720 16 1722 19 1723 20 1725 22 1726 23 1729 26 1730 23 1732 30 1733 31 1734 32 1735 34 1739 35 1752 36 1764 38 1766 39 1778 41 1780 42 1801 34 1802 47 1804 57 1805 59 1809 60 1811 61 1832 63 1834 64 1858 59 1860 69 1886 70 1890 69 1893 73 1919 74 1923 73 1926 77 1927 78 1931 77 1939 81 1940 82 1944 81 1956 85 1957 86 1961 85 1969 89 1970 90 1976 91 1978 92 1983 89 1991 143 1992 144 1995 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1715 11 1722 16 1724 19 1725 20 1727 22 1728 23 1731 26 1732 23 1734 30 1735 31 1736 32 1737 34 1741 35 1754 36 1766 38 1768 39 1780 41 1782 42 1803 34 1804 47 1806 57 1807 59 1811 60 1813 61 1834 63 1836 64 1860 59 1862 69 1888 70 1892 69 1895 73 1921 74 1925 73 1928 77 1929 78 1933 77 1941 81 1942 82 1946 81 1958 85 1959 86 1963 85 1971 89 1972 90 1978 91 1980 92 1985 89 1993 143 1994 144 1997 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -486,7 +486,7 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
@@ -588,28 +588,30 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			table.insert(new, r)
 		end
 
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 				keep(r, item)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 					keep(r, item)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 
 			if known ~= nil then

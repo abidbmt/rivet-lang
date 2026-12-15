@@ -1,0 +1,44 @@
+struct Racer {
+    name: string
+    laps: int = 0
+}
+
+var racers: [Racer] = []
+
+fn board(holder: Instance) -> Folder {
+    Folder(Name: "Board", Parent: holder) {
+        for (i, racer) in racers.enumerate() {
+            TextLabel(Name: racer.name, Text: "{i}. {racer.name} {racer.laps}")
+        }
+    }
+}
+
+let shelf = board(workspace)
+
+fn label(name: string) -> TextLabel? {
+    shelf.FindFirstChild(name) as? TextLabel
+}
+
+fn shown(name: string) -> string {
+    label(name)?.Text ?? "gone"
+}
+
+test("a row stays while its item stays at its place") {
+    racers.push(Racer(name: "Ana"))
+    racers.push(Racer(name: "Bo"))
+    expect(shown("Ana") == "1. Ana 0")
+    expect(shown("Bo") == "2. Bo 0")
+    let ana = label("Ana")
+    let bo = label("Bo")
+    racers.push(Racer(name: "Cy"))
+    expect(shown("Cy") == "3. Cy 0")
+    expect(label("Ana") == ana)
+    expect(label("Bo") == bo)
+    racers[2].laps += 1
+    expect(shown("Bo") == "2. Bo 1")
+    racers.remove(1)
+    expect(shown("Ana") == "gone")
+    expect(shown("Bo") == "1. Bo 1")
+    expect(shown("Cy") == "2. Cy 0")
+    expect(label("Bo") != bo)
+}

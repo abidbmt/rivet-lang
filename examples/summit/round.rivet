@@ -75,10 +75,8 @@ fn begin_round() {
         row.points = 0
     }
 
-    let players = Players.GetPlayers()
-
-    for i in 1..players.len() {
-        put(players[i], start_of(i))
+    for (i, player) in Players.GetPlayers().enumerate() {
+        put(player, start_of(i))
     }
 }
 

@@ -450,7 +450,21 @@ if feed.len() > 3 {
 
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, `for item in list`. When the place matters too, as a row's number on a board or the nearest one found, walk both with `for (i, item) in list.enumerate()`, never `for i in 1..list.len()` and `list[i]`; the warning names the walk. Keep `list[i]` for a place the loop writes, `list[i] = ...`, or a neighbour it reads, `list[i + 1]`. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+
+```rivet
+let finishers = ["Ana", "Bo", "Cy"]
+
+for (place, name) in finishers.enumerate() {
+    print("{place}. {name}")
+}
+```
+
+```rivet,avoid
+for i in 1..finishers.len() {
+    print("{i}. {finishers[i]}")
+}
+```
 
 ## Building the world
 

@@ -91,6 +91,10 @@ pub enum Lint {
     InputByHand,
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
+    /// `for i in 1..list.len()` reading `list[i]`, which `for item in list`
+    /// says, or with the place, `for (i, item) in list.enumerate()`; and
+    /// `enumerate()` with its place or its item unnamed.
+    IndexLoop,
 }
 
 impl Lint {
@@ -124,6 +128,7 @@ impl Lint {
             Lint::AssetId => "asset_id",
             Lint::InputByHand => "input_by_hand",
             Lint::NotUploaded => "not_uploaded",
+            Lint::IndexLoop => "index_loop",
         }
     }
 
@@ -150,6 +155,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         matches: HashMap::new(),
         else_ifs: HashSet::new(),
         joined: HashSet::new(),
+        analysis: None,
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -191,6 +197,9 @@ struct Linter<'a> {
     else_ifs: HashSet<ExprId>,
     /// The strings joined with `+` already said, by span.
     joined: HashSet<(u32, u32)>,
+    /// What each block can change, and what the program's code changes
+    /// anywhere, made when a lint first needs them.
+    analysis: Option<(crate::effects::Analysis, crate::effects::Effects)>,
 }
 
 impl<'a> Linter<'a> {
@@ -480,8 +489,9 @@ impl<'a> Linter<'a> {
                 self.cond(cond);
                 self.block(body);
             }
-            StmtKind::For(_, iter, body) => {
+            StmtKind::For(pat, iter, body) => {
                 self.backward(*iter);
+                self.enumerate_half(*pat, *iter);
                 self.empty_loop(body, span);
                 self.expr(*iter);
                 self.block(body);
@@ -825,6 +835,47 @@ impl<'a> Linter<'a> {
                 },
                 "this loop's block is empty".into(),
                 "remove it, or fill it in",
+            );
+        }
+    }
+
+    /// `for (_, item) in list.enumerate()`, which `for item in list` says,
+    /// and `for (i, _) in list.enumerate()`, which `for i in 1..list.len()`
+    /// says.
+    fn enumerate_half(&mut self, pat: tree::PatId, iter: ExprId) {
+        let ExprKind::Call(callee, args) = &self.tree.expr(iter).kind else {
+            return;
+        };
+        let ExprKind::Field(list, m) = &self.tree.expr(*callee).kind else {
+            return;
+        };
+        let tree::PatKind::Tuple(parts) = &self.tree.pat(pat).kind else {
+            return;
+        };
+        if m.text != "enumerate" || !args.is_empty() || parts.len() != 2 {
+            return;
+        }
+        let unnamed =
+            |q: tree::PatId| matches!(&self.tree.pat(q).kind, tree::PatKind::Name(n) if n == "_");
+        let list = self.text(self.tree.expr(*list).span).to_string();
+        let span = self.tree.pat(pat).span;
+        if unnamed(parts[0]) {
+            let item = self.text(self.tree.pat(parts[1]).span).to_string();
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!("the place is never read: `for {item} in {list}` walks the items"),
+                &format!("write `for {item} in {list}`"),
+            );
+        } else if unnamed(parts[1]) {
+            let place = self.text(self.tree.pat(parts[0]).span).to_string();
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!(
+                    "the item is never read: `for {place} in 1..{list}.len()` counts the places"
+                ),
+                &format!("write `for {place} in 1..{list}.len()`"),
             );
         }
     }

@@ -833,8 +833,8 @@ end
 	local best_: number = 0
 	local studs: number = 9
 
-	for i = 1, #flies do
-		local away: number = vector.magnitude(flies[i].part.Position - at)
+	for i: number, fly: {any} in flies do
+		local away: number = vector.magnitude(fly.part.Position - at)
 
 		if away <= studs then
 			best_ = i
