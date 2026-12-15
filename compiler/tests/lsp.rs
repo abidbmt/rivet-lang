@@ -35,6 +35,11 @@ impl Editor {
                 std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
             }
         }
+        Editor::start(dir)
+    }
+
+    /// The server started on a game already in its folder.
+    fn start(dir: PathBuf) -> Editor {
         let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
             .arg("lsp")
             .stdin(Stdio::piped())
@@ -388,6 +393,40 @@ fn colours_come_from_the_checker() {
         "{c:?}"
     );
     assert!(c.iter().any(|(p, k)| p == "Side" && k == "enum"), "{c:?}");
+    e.close();
+}
+
+#[test]
+fn a_game_of_several_places_is_checked_with_its_shared_files() {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-places-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let made = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["new", dir.to_str().unwrap(), "lobby"])
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let mut e = Editor::start(dir);
+    e.open("match/main.rivet");
+    e.open("places.rivet");
+    assert_eq!(e.errors("match/main.rivet"), vec![]);
+    assert_eq!(e.errors("places.rivet"), vec![]);
+
+    // A slip in a shared file shows in that file, where it is.
+    let good = e.text("places.rivet");
+    e.change("places.rivet", &good.replacen("id_of(to)", "id_off(to)", 1));
+    let errs = e.errors("places.rivet");
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].3.starts_with("no name `id_off` here"), "{errs:?}");
+    e.change("places.rivet", &good);
+    assert_eq!(e.errors("places.rivet"), vec![]);
+
+    // A place's `Record` is the shared file's.
+    let (line, col) = e.find("match/main.rivet", "Record.of", 0);
+    let d = e.request(
+        "textDocument/definition",
+        &e.at("match/main.rivet", line, col + 1),
+    );
+    assert_eq!(d.at("uri").str(), Some(e.uri("record.rivet").as_str()));
     e.close();
 }
 

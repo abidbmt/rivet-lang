@@ -26,9 +26,18 @@ rivet, built from main at 7a935885bcd3
 
 A `rivet` built by hand says `rivet, built here (not by CI)`.
 
-### `rivet new <folder>`
+### `rivet new <folder> [<start>]`
 
-Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as players step on it, and one test. It refuses if `main.rivet` is already there.
+Makes a game to start from in `<folder>`, from one of four starting points:
+
+| Start | What it is |
+|---|---|
+| `pad` | the default: a pad that changes colour as players step on it, and one test |
+| `obby` | an obstacle course whose checkpoints are kept between visits |
+| `round` | rounds: wait for players, count down, take the most coins; wins kept |
+| `lobby` | a lobby and a match, two places of one game sharing code ([several places](project.md#several-places)) |
+
+Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitignore`, which leaves out `build/`, and `.github/workflows/rivet.yml`, which checks and tests the game on GitHub on every pull request and push to main: it installs Rivet, then runs `rivet fmt --check`, `rivet check` and `rivet test`. While Rivet is private the repository needs a secret, `RIVET_TOKEN`, a GitHub token that can read Rivet's releases. `rivet new` writes over nothing.
 
 ## Working
 
