@@ -4,6 +4,8 @@ The pains (research/pains) ask what hurts in Luau. This asks the other question:
 
 ## The answer
 
+**Checked again 2026-12-15, on main at PR 205, after plan steps 15 to 21 were built:** of the 33 product items, 31 are built, one has a written reason why not (P23, roblox-ts packages from npm, PR 165), and one is part built: P27, products are made through Open Cloud (PR 141), but game passes and badges are not, since no game sells or gives one yet and the Open Cloud key can't reach passes. All 16 language features are built. [ranking.md](ranking.md) has each with the pull request that built it. What follows is the first reading, at PR 117.
+
 Rivet answers the pains, but around the language it ships less than any of ten reference toolchains. The owner had to ask for `rivet setup`, `rivet new` and `rivet update`; every toolchain read ships all three. [ranking.md](ranking.md) has the full order. These come first:
 
 **Getting, starting and shipping a game**, out of 33 items:
