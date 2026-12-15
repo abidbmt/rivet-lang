@@ -1,0 +1,299 @@
+use look.{GRASS, DIRT, STONE, DARK_STONE, side_color}
+
+-- The two sides, each with its banner and its end of the field.
+pub enum Side {
+    Stags
+    Boars
+
+    fn other(self) -> Side {
+        match self {
+            Stags => .Boars
+            Boars => .Stags
+        }
+    }
+
+    -- Which way along the field the side's end is: its fighters come from there.
+    fn end(self) -> number {
+        match self {
+            Stags => 1
+            Boars => -1
+        }
+    }
+}
+
+-- The field runs from z = -LONG to LONG, and x = -WIDE to WIDE.
+pub let WIDE = 110
+pub let LONG = 100
+
+-- Each side comes in within this of its end.
+pub let MUSTER = 12
+
+-- The hill in the middle: tiers, each a step higher, each this far across from the middle.
+pub let TIERS = [36, 23, 11]
+pub let STEP = 1.8
+
+-- A wall of the ruins: its middle on the ground, and its size.
+pub value struct Wall {
+    at: Vector3
+    size: Vector3
+}
+
+-- The ruins: a broken ring round the hill, and a few walls in each side's half to fight round.
+pub fn ruins() -> [Wall] {
+    let walls: [Wall] = []
+
+    for i in 1..8 {
+        if i % 4 == 1 {
+            continue
+        }
+
+        let turn = (i - 1) * math.pi / 4
+        let at = Vector3(math.sin(turn) * 52, 0, math.cos(turn) * 52)
+        let along = math.abs(math.cos(turn)) > math.abs(math.sin(turn))
+        let size = if along { Vector3(22, 9, 3) } else { Vector3(3, 9, 22) }
+        walls.push(Wall(at: at, size: size))
+    }
+
+    for end in [1, -1] {
+        walls.push(Wall(at: Vector3(-60, 0, end * 72), size: Vector3(26, 7, 3)))
+        walls.push(Wall(at: Vector3(62, 0, end * 66), size: Vector3(3, 7, 20)))
+        walls.push(Wall(at: Vector3(0, 0, end * 82), size: Vector3(16, 5, 3)))
+    }
+
+    walls
+}
+
+pub let WALLS = ruins()
+
+-- How high the ground is at a place: the hill's tiers, flat everywhere else.
+pub fn ground_at(x: number, z: number) -> number {
+    let from_middle = math.sqrt(x * x + z * z)
+    var high = 0.0
+
+    for (i, across) in TIERS.enumerate() {
+        if from_middle <= across {
+            high = i * STEP
+        }
+    }
+
+    high
+}
+
+-- Whether a straight line between two places goes through a wall of the ruins.
+pub fn walled(from: Vector3, to: Vector3) -> bool {
+    for wall in WALLS {
+        if crosses(from, to, wall) {
+            return true
+        }
+    }
+
+    false
+}
+
+-- A segment against a box, slab by slab: it meets the box where its times inside every slab
+-- overlap.
+fn crosses(from: Vector3, to: Vector3, wall: Wall) -> bool {
+    let low = wall.at - Vector3(wall.size.X / 2, 0, wall.size.Z / 2)
+    let high = wall.at + Vector3(wall.size.X / 2, wall.size.Y, wall.size.Z / 2)
+    let d = to - from
+    var enter = 0.0
+    var leave = 1.0
+
+    for (start, way, lo, hi) in [
+        (from.X, d.X, low.X, high.X),
+        (from.Y, d.Y, low.Y, high.Y),
+        (from.Z, d.Z, low.Z, high.Z),
+    ] {
+        if math.abs(way) < 0.000001 {
+            if start < lo or start > hi {
+                return false
+            }
+
+            continue
+        }
+
+        let a = (lo - start) / way
+        let b = (hi - start) / way
+        enter = math.max(enter, math.min(a, b))
+        leave = math.min(leave, math.max(a, b))
+
+        if enter > leave {
+            return false
+        }
+    }
+
+    true
+}
+
+-- A place moved out of every wall it is inside, `round` studs clear, and kept on the field.
+pub fn clear_of_walls(at: Vector3, round: number) -> Vector3 {
+    var x = math.clamp(at.X, -WIDE, WIDE)
+    var z = math.clamp(at.Z, -LONG, LONG)
+
+    for wall in WALLS {
+        let half_x = wall.size.X / 2 + round
+        let half_z = wall.size.Z / 2 + round
+        let dx = x - wall.at.X
+        let dz = z - wall.at.Z
+
+        if math.abs(dx) >= half_x or math.abs(dz) >= half_z {
+            continue
+        }
+
+        -- Out by the nearer side.
+        if half_x - math.abs(dx) < half_z - math.abs(dz) {
+            x = wall.at.X + math.sign(dx) * half_x
+        } else {
+            z = wall.at.Z + math.sign(dz) * half_z
+        }
+    }
+
+    Vector3(x, ground_at(x, z), z)
+}
+
+-- Where the n-th fighter of a side comes onto the field: in rows at its end.
+pub fn muster(side: Side, n: int) -> Vector3 {
+    let row = (n - 1) // 12
+    let x = ((n - 1) % 12 - 5.5) * 6
+    let z = side.end() * (LONG - MUSTER + 4 - row * 4)
+    Vector3(x, 0, z)
+}
+
+-- The way a side faces when it comes in: toward the other end.
+pub fn facing(side: Side) -> number {
+    if side == .Stags { math.pi } else { 0 }
+}
+
+pub fn build_field() -> Model {
+    Model(Name: "Field", Parent: workspace) {
+        Part(
+            Name: "Ground",
+            Size: Vector3(WIDE * 2 + 40, 4, LONG * 2 + 40),
+            Position: Vector3(0, -2, 0),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        for (i, across) in TIERS.enumerate() {
+            Part(
+                Name: "Hill",
+                Shape: .Cylinder,
+                Size: Vector3(i * STEP, across * 2, across * 2),
+                CFrame: CFrame(0, i * STEP / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+                Color: if i == TIERS.len() { STONE } else { DIRT },
+                Material: if i == TIERS.len() { Enum.Material.Cobblestone } else { Enum.Material.Ground },
+                Anchored: true,
+            )
+        }
+
+        for wall in WALLS {
+            Part(
+                Name: "Wall",
+                Size: wall.size,
+                Position: wall.at + Vector3(0, wall.size.Y / 2, 0),
+                Color: STONE,
+                Material: .Cobblestone,
+                Anchored: true,
+            )
+
+            Part(
+                Name: "Coping",
+                Size: Vector3(wall.size.X + 0.6, 0.6, wall.size.Z + 0.6),
+                Position: wall.at + Vector3(0, wall.size.Y + 0.3, 0),
+                Color: DARK_STONE,
+                Material: .Slate,
+                Anchored: true,
+            )
+        }
+
+        for side in [Side.Stags, Side.Boars] {
+            Part(
+                Name: "Muster",
+                Size: Vector3(WIDE * 2, 0.2, MUSTER * 2),
+                Position: Vector3(0, 0.1, side.end() * (LONG - MUSTER)),
+                Color: side_color(side),
+                Transparency: 0.75,
+                Anchored: true,
+                CanCollide: false,
+                CanQuery: false,
+            )
+
+            for x in [-WIDE + 6, -30, 30, WIDE - 6] {
+                banner(Vector3(x, 0, side.end() * (LONG + 4)), side)
+            }
+        }
+
+        SpawnLocation(
+            Name: "Waiting",
+            Size: Vector3(12, 1, 12),
+            Position: Vector3(0, 120, 0),
+            Anchored: true,
+            Neutral: true,
+            Transparency: 1,
+            CanCollide: true,
+        )
+
+        Part(
+            Name: "Gallery",
+            Size: Vector3(40, 1, 40),
+            Position: Vector3(0, 119, 0),
+            Color: DARK_STONE,
+            Material: .Slate,
+            Anchored: true,
+        )
+    }
+}
+
+fn banner(at: Vector3, side: Side) -> Model {
+    Model(Name: "Banner") {
+        Part(
+            Name: "Pole",
+            Size: Vector3(0.6, 16, 0.6),
+            Position: at + Vector3(0, 8, 0),
+            Color: DARK_STONE,
+            Material: .Wood,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Cloth",
+            Size: Vector3(5, 7, 0.2),
+            Position: at + Vector3(2.8, 12, 0),
+            Color: side_color(side),
+            Material: .Fabric,
+            Anchored: true,
+            CanCollide: false,
+        )
+    }
+}
+
+test("the ground is flat but for the hill's tiers") {
+    expect(ground_at(80, 0) == 0)
+    expect(ground_at(30, 0) == STEP)
+    expect(ground_at(0, 15) == 2 * STEP)
+    expect(ground_at(3, 4) == 3 * STEP)
+}
+
+test("a line through a wall of the ruins is walled, one past it is not") {
+    let wall = WALLS[1]
+    let through_from = wall.at + Vector3(-20, 2, -20)
+    let through_to = wall.at + Vector3(20, 2, 20)
+    expect(walled(through_from, through_to))
+    expect(not walled(wall.at + Vector3(0, 20, -20), wall.at + Vector3(0, 20, 20)))
+    expect(not walled(Vector3(-100, 1, 0), Vector3(-90, 1, 0)))
+}
+
+test("a place inside a wall is moved out by its nearer side") {
+    let wall = WALLS.find(|w| w.at.X > 50) ?? error("no wall east of the hill")
+    let out = clear_of_walls(wall.at + Vector3(0.5, 0, 1), 1)
+    expect(math.abs(out.X - (wall.at.X + 2.5)) < 0.001 and math.abs(out.Z - (wall.at.Z + 1)) < 0.001)
+    expect(clear_of_walls(Vector3(500, 0, -500), 1) == Vector3(WIDE, 0, -LONG))
+}
+
+test("each side musters at its own end, in rows of twelve") {
+    expect(muster(.Stags, 1).Z > LONG - MUSTER - 4)
+    expect(muster(.Boars, 1).Z < -(LONG - MUSTER - 4))
+    expect(muster(.Stags, 13).Z == muster(.Stags, 1).Z - 4)
+    expect(muster(.Stags, 12).X == -muster(.Stags, 1).X)
+}

@@ -17091,17 +17091,28 @@ impl<'a> Checker<'a> {
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
         let ty = self.p.expr(v).ty;
-        let plain = matches!(
-            self.p.types.get(self.p.types.base(ty)),
+        let plain = match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int
-                | Ty::Number
-                | Ty::String
-                | Ty::Rich
-                | Ty::Bool
-                | Ty::Data(..)
-                | Ty::Enum(_)
-                | Ty::OwnEnum(..)
-        );
+            | Ty::Number
+            | Ty::String
+            | Ty::Rich
+            | Ty::Bool
+            | Ty::Data(..)
+            | Ty::Enum(_)
+            | Ty::OwnEnum(..) => true,
+            // A table of written values, such as a game's moves or prices:
+            // each side makes its own, as it does a number.
+            Ty::List(_) => true,
+            Ty::Struct(s, _) => {
+                let def = &self.p.structs[*s as usize];
+                !def.saved
+                    && !def.per_player
+                    && def.tag.is_none()
+                    && def.children.is_none()
+                    && def.entity.is_none()
+            }
+            _ => false,
+        };
         plain && self.pure(v)
     }
 
@@ -17121,7 +17132,9 @@ impl<'a> Checker<'a> {
             | TExprKind::Binary(..)
             | TExprKind::Neg(_)
             | TExprKind::Not(_)
-            | TExprKind::Interp(_) => true,
+            | TExprKind::Interp(_)
+            | TExprKind::NewStruct(..)
+            | TExprKind::NewList(_) => true,
             TExprKind::Local(l) => self.p.locals[*l as usize].side == Side::Both,
             TExprKind::Global(g) | TExprKind::Static(g, _) => {
                 api.datatype_index

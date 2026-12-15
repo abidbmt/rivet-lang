@@ -1,0 +1,266 @@
+use moves.{Weapon, Move, Moveset}
+use field.{Side}
+
+pub let HEALTH = 100
+pub let STAMINA = 100
+
+-- What a fighter is doing. Each case says what it may become: a swing runs into the next of a
+-- combo, a wind-up taken back is a feint into a block, and only a fall is the end.
+pub enum Stance {
+    Ready -> Attacking | Blocking | Dodging | Staggered | Down
+    Attacking(move: int, heavy: bool, since: Moment, wind: number) -> Attacking | Ready | Blocking | Dodging | Staggered | Down
+    Blocking(since: Moment) -> Ready | Attacking | Dodging | Staggered | Down
+    Dodging(since: Moment, way: Vector3) -> Ready | Staggered | Down
+    Staggered(ends: Moment) -> Staggered | Ready | Down
+    Down
+}
+
+-- What a fighter asks to do: a player's press, or a bot's choice.
+pub enum Act {
+    Light
+    Heavy
+    Block
+    Lower
+    Dodge(way: Vector3)
+}
+
+-- What a bot is about.
+pub enum Goal {
+    Muster -> Close | Fight | Wait | Muster
+    Close(foe: Fighter) -> Close | Fight | Muster | Wait
+    Fight(foe: Fighter, round: number) -> Fight | Close | Wait | Muster
+    Wait(foe: Fighter, round: number) -> Wait | Close | Fight | Muster
+}
+
+-- Everyone fighting: players and bots alike, by the same rules. A player's fighter follows their
+-- character; a bot's is all there is of it on the server.
+pub entity struct Fighter {
+    side: Side
+    weapon: Weapon
+    player: Player? = nil
+    wire: int
+    at: Vector3
+    face: number = 0
+    hp: int = HEALTH
+    stamina: number = STAMINA
+    rested: Moment = Moment.now()
+    stance: Stance = .Ready
+    combo: int = 0
+    combo_ended: Moment = Moment.now()
+    struck: [Fighter] = []
+    swept: number = 0
+    riposte: Moment = Moment.now()
+    dodge_ready: Moment = Moment.now()
+    queued: Act? = nil
+    queued_at: Moment = Moment.now()
+    push: Vector3 = Vector3(0, 0, 0)
+    past: [Vector3] = []
+    attackers: int = 0
+    goal: Goal = .Muster
+    think_at: Moment = Moment.now()
+    skill: number = 0.5
+    walking: Vector3 = Vector3(0, 0, 0)
+    last_by: Fighter? = nil
+}
+
+-- The move a stance swings.
+pub fn move_of(set: Moveset, move: int, heavy: bool) -> Move {
+    if heavy { set.heavy } else { set.lights[move] }
+}
+
+-- How a stance looks to a client: its case, without what the server keeps in it.
+pub enum Shown {
+    Ready
+    Attacking
+    Blocking
+    Dodging
+    Staggered
+    Down
+}
+
+pub fn shown(stance: Stance) -> Shown {
+    match stance {
+        Ready => .Ready
+        Attacking(_, _, _, _) => .Attacking
+        Blocking(_) => .Blocking
+        Dodging(_, _) => .Dodging
+        Staggered(_) => .Staggered
+        Down => .Down
+    }
+}
+
+-- What a blow did, for the client to show.
+pub enum Strike {
+    Hurt
+    Stopped
+    Parried
+    Broke
+    Glanced
+    Dodged
+}
+
+-- What every client hears of the fight, a list a step: fighters coming in, changing stance, struck
+-- and falling. Where bots stand goes apart, unreliably (`Spot`).
+pub enum News {
+    Came(wire: int, side: Side, weapon: Weapon, player: Player?, at: Vector3)
+    Took(wire: int, stance: Shown, move: int, heavy: bool, since: Moment, wind: number)
+    Struck(wire: int, by: int, how: Strike, amount: int)
+    Fell(wire: int, by: int)
+    Went(wire: int)
+}
+
+-- Where a bot stands, as few bytes: its place to a quarter of a stud, and the way it faces as one
+-- of 256.
+pub struct Spot {
+    wire: int
+    x: int
+    y: int
+    z: int
+    face: int
+}
+
+pub fn spot_of(wire: int, at: Vector3, face: number) -> Spot {
+    Spot(
+        wire: math.clamp(wire, 0, 1023),
+        x: math.clamp(math.round(at.X * 4), -32000, 32000),
+        y: math.clamp(math.round(at.Y * 4), -32000, 32000),
+        z: math.clamp(math.round(at.Z * 4), -32000, 32000),
+        face: math.round(face / (2 * math.pi) * 256) % 256,
+    )
+}
+
+pub fn place_of(spot: Spot) -> Vector3 {
+    Vector3(spot.x / 4, spot.y / 4, spot.z / 4)
+}
+
+pub fn face_from(spot: Spot) -> number {
+    spot.face / 256 * 2 * math.pi
+}
+
+-- The numbers clients know fighters by, 1 to 1023, each given back when its fighter goes.
+let free_wires: [int] = []
+var wires_made = 0
+
+pub fn take_wire() -> int {
+    if let wire = free_wires.pop() {
+        return wire
+    }
+
+    wires_made += 1
+    wires_made
+}
+
+pub fn give_back_wire(wire: int) {
+    free_wires.push(wire)
+}
+
+-- Who stood where in the last steps, for judging a player's blow where they saw it.
+pub let LOOK_BACK = 16
+pub let LOOK_BACK_MOST = 0.25
+let stamps: [Moment] = []
+var stamp_at = 0
+
+pub fn remember(now: Moment) {
+    stamp_at = stamp_at % LOOK_BACK + 1
+
+    if stamps.len() < LOOK_BACK {
+        stamps.push(now)
+    } else {
+        stamps[stamp_at] = now
+    }
+
+    for f in Fighter {
+        if f.past.len() < LOOK_BACK {
+            f.past.push(f.at)
+        } else {
+            f.past[stamp_at] = f.at
+        }
+    }
+}
+
+-- The step whose time is nearest `seconds` ago, or 0 for now.
+pub fn step_ago(now: Moment, seconds: number) -> int {
+    if seconds <= 0 or stamps.len() == 0 {
+        return 0
+    }
+
+    let want = now - math.min(seconds, LOOK_BACK_MOST)
+    var best = 0
+    var off = math.huge
+
+    for (i, stamp) in stamps.enumerate() {
+        let d = math.abs(stamp - want)
+
+        if d < off {
+            off = d
+            best = i
+        }
+    }
+
+    best
+}
+
+-- Where a fighter stood at a remembered step, or stands now.
+pub fn stood(f: Fighter, step: int) -> Vector3 {
+    if step == 0 or step > f.past.len() {
+        f.at
+    } else {
+        f.past[step]
+    }
+}
+
+-- The grid: each fighter in the cell of the field it stands in, so a fighter asks only the
+-- fighters in the cells round it.
+pub let CELL = 10
+let cells: [int: [Fighter]] = [:]
+let used: [[Fighter]] = []
+
+fn cell_of(x: number, z: number) -> int {
+    (math.floor(x / CELL) + 512) * 1024 + math.floor(z / CELL) + 512
+}
+
+pub fn sort_into_cells() {
+    for list in used {
+        list.clear()
+    }
+
+    for f in Fighter {
+        if f.stance == .Down {
+            continue
+        }
+
+        let key = cell_of(f.at.X, f.at.Z)
+
+        if let list = cells[key] {
+            list.push(f)
+        } else {
+            let list = [f]
+            cells[key] = list
+            used.push(list)
+        }
+    }
+}
+
+-- Every fighter standing within `reach` of a place, into `found`, which is emptied first.
+pub fn near(at: Vector3, reach: number, found: [Fighter]) {
+    found.clear()
+    let low_x = math.floor((at.X - reach) / CELL)
+    let high_x = math.floor((at.X + reach) / CELL)
+    let low_z = math.floor((at.Z - reach) / CELL)
+    let high_z = math.floor((at.Z + reach) / CELL)
+    let most = reach * reach
+
+    for cx in low_x..high_x {
+        for cz in low_z..high_z {
+            let list = cells[(cx + 512) * 1024 + cz + 512] ?? continue
+
+            for f in list {
+                let d = f.at - at
+
+                if d.X * d.X + d.Z * d.Z <= most {
+                    found.push(f)
+                }
+            }
+        }
+    }
+}

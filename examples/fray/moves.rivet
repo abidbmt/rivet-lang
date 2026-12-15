@@ -1,0 +1,516 @@
+-- Angles are degrees round a fighter, 0 straight ahead and more to their right.
+pub type Degrees: number
+
+-- A blade's way through the air: across in front, down from above, or straight out.
+pub enum Plane {
+    Flat
+    Down
+    Thrust
+}
+
+-- One swing of a weapon. Its times are seconds: the wind-up others can read, the swing the blade
+-- can hit in, and the recovery after. `from` and `to` are where the blade starts and ends: round
+-- the fighter for a flat swing, up and down for one from above. `reach` is how far the blade's tip
+-- goes from the fighter's middle, `near` the closest it hits.
+pub struct Move {
+    name: string
+    plane: Plane
+    wind: number
+    swing: number
+    recover: number
+    from: Degrees = 0
+    to: Degrees = 0
+    reach: number
+    near: number = 0
+    damage: int
+    stamina: int
+    stagger: number            -- seconds the one it hits can't act
+    knock: number = 0          -- studs a second it throws them back
+    breaks: bool = false       -- through a block
+
+    fn length(self) -> number {
+        self.wind + self.swing + self.recover
+    }
+}
+
+pub struct Moveset {
+    lights: [Move]
+    heavy: Move
+    blade: number              -- studs of blade, for drawing it
+    grip: number               -- studs from the hand to where the blade starts
+    walk: number               -- studs a second, ready
+    guard: number              -- a block's stamina for each point of damage stopped
+}
+
+pub let SWORD = Moveset(
+    lights: [
+        Move(name: "slash", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8, stagger: 0.5),
+        Move(name: "backhand", plane: .Flat, wind: 0.28, swing: 0.18, recover: 0.3, from: -75, to: 75, reach: 6, damage: 22, stamina: 8, stagger: 0.5),
+        Move(name: "cleave", plane: .Down, wind: 0.34, swing: 0.16, recover: 0.32, from: 75, to: -25, reach: 6, damage: 28, stamina: 10, stagger: 0.55),
+        Move(name: "lunge", plane: .Thrust, wind: 0.3, swing: 0.14, recover: 0.4, reach: 6.8, near: 1.5, damage: 30, stamina: 10, stagger: 0.6, knock: 42),
+    ],
+    heavy: Move(name: "great slash", plane: .Flat, wind: 0.65, swing: 0.24, recover: 0.5, from: 100, to: -100, reach: 6.5, damage: 45, stamina: 20, stagger: 0.8, knock: 30, breaks: true),
+    blade: 3.6,
+    grip: 0.6,
+    walk: 15,
+    guard: 0.6,
+)
+
+pub let GREATAXE = Moveset(
+    lights: [
+        Move(name: "chop", plane: .Flat, wind: 0.48, swing: 0.24, recover: 0.42, from: 85, to: -85, reach: 7, damage: 34, stamina: 12, stagger: 0.7),
+        Move(name: "hew", plane: .Down, wind: 0.5, swing: 0.2, recover: 0.45, from: 80, to: -30, reach: 7, near: 1, damage: 40, stamina: 13, stagger: 0.75),
+        Move(name: "reap", plane: .Flat, wind: 0.5, swing: 0.28, recover: 0.55, from: -105, to: 105, reach: 7.2, damage: 42, stamina: 14, stagger: 0.8, knock: 55),
+    ],
+    heavy: Move(name: "headsman", plane: .Down, wind: 0.9, swing: 0.22, recover: 0.7, from: 85, to: -35, reach: 7.4, near: 1, damage: 70, stamina: 26, stagger: 1.1, knock: 45, breaks: true),
+    blade: 4.4,
+    grip: 1.2,
+    walk: 13,
+    guard: 0.8,
+)
+
+pub let SPEAR = Moveset(
+    lights: [
+        Move(name: "jab", plane: .Thrust, wind: 0.3, swing: 0.15, recover: 0.32, reach: 9.5, near: 3, damage: 20, stamina: 7, stagger: 0.45),
+        Move(name: "sweep", plane: .Flat, wind: 0.34, swing: 0.2, recover: 0.36, from: 45, to: -45, reach: 8.5, near: 2.5, damage: 18, stamina: 8, stagger: 0.45),
+        Move(name: "jab", plane: .Thrust, wind: 0.28, swing: 0.15, recover: 0.32, reach: 9.5, near: 3, damage: 24, stamina: 7, stagger: 0.5),
+        Move(name: "drive", plane: .Thrust, wind: 0.34, swing: 0.16, recover: 0.45, reach: 10, near: 3, damage: 26, stamina: 10, stagger: 0.6, knock: 45),
+    ],
+    heavy: Move(name: "skewer", plane: .Thrust, wind: 0.7, swing: 0.18, recover: 0.55, reach: 11, near: 3, damage: 48, stamina: 20, stagger: 0.85, knock: 35, breaks: true),
+    blade: 7.5,
+    grip: -1.5,
+    walk: 14,
+    guard: 0.7,
+)
+
+pub let DAGGERS = Moveset(
+    lights: [
+        Move(name: "cut", plane: .Flat, wind: 0.17, swing: 0.11, recover: 0.2, from: 60, to: -60, reach: 4.6, damage: 12, stamina: 5, stagger: 0.35),
+        Move(name: "cut", plane: .Flat, wind: 0.17, swing: 0.11, recover: 0.2, from: -60, to: 60, reach: 4.6, damage: 12, stamina: 5, stagger: 0.35),
+        Move(name: "stab", plane: .Thrust, wind: 0.18, swing: 0.1, recover: 0.22, reach: 4.8, near: 1, damage: 14, stamina: 5, stagger: 0.4),
+        Move(name: "flurry", plane: .Down, wind: 0.22, swing: 0.12, recover: 0.35, from: 70, to: -30, reach: 4.6, damage: 18, stamina: 7, stagger: 0.5, knock: 30),
+    ],
+    heavy: Move(name: "gut", plane: .Thrust, wind: 0.45, swing: 0.14, recover: 0.4, reach: 5.2, near: 1, damage: 34, stamina: 15, stagger: 0.7, knock: 20, breaks: true),
+    blade: 1.6,
+    grip: 0.2,
+    walk: 17,
+    guard: 0.9,
+)
+
+pub enum Weapon {
+    Sword
+    Greataxe
+    Spear
+    Daggers
+
+    fn set(self) -> Moveset {
+        match self {
+            Sword => SWORD
+            Greataxe => GREATAXE
+            Spear => SPEAR
+            Daggers => DAGGERS
+        }
+    }
+
+    fn told(self) -> string {
+        match self {
+            Sword => "Even: a slash each way, one from above, a thrust to finish"
+            Greataxe => "Slow and wide: each blow hits hard and throws them back"
+            Spear => "Long and narrow: thrusts that keep them at a distance"
+            Daggers => "Quick and short: four cuts before they can answer"
+        }
+    }
+}
+
+-- How a fighter is round: the blade meets them within this of their middle.
+pub let BODY = 1.5
+
+-- Roughly how high above a fighter's feet their middle is.
+pub let MIDDLE = 2.5
+
+-- Seconds before a hit that a block raised parries it, and how long the parried are open.
+pub let PARRY = 0.25
+pub let PARRIED = 0.9
+
+-- After a parry, the next swing within this many seconds winds up this much faster.
+pub let RIPOSTE = 1.2
+pub let RIPOSTE_WIND = 0.5
+
+-- A block stops hits from within this of straight ahead, either side.
+pub let GUARD: Degrees = 65
+
+-- A guard broken by a heavy blow or by running out of stamina.
+pub let BROKEN = 0.9
+pub let BROKEN_HURT = 0.35
+
+-- A feint: a wind-up taken back, for stamina.
+pub let FEINT = 12
+
+-- A dodge: a quick step, with a moment no hit lands.
+pub let DODGE = 0.35
+pub let DODGE_SAFE = 0.25
+pub let DODGE_SPEED = 38
+pub let DODGE_COST = 18
+pub let DODGE_EVERY = 0.9
+
+-- A blade that meets a wall glances off, and its wielder reels.
+pub let GLANCE = 0.55
+
+-- The next light swing goes on with the combo within this many seconds of a swing ending.
+pub let COMBO_GAP = 0.6
+
+-- A press made while a fighter can't act runs when they can, if it isn't older than this.
+pub let BUFFER = 0.35
+pub let STAMINA_BACK = 28      -- a second, once resting
+pub let STAMINA_REST = 0.8     -- seconds after spending before it comes back
+
+-- The part of a move a fighter is in, `t` seconds after it started.
+pub enum Phase {
+    Winding
+    Swinging(at: number)       -- seconds into the swing
+    Recovering
+    Done
+}
+
+pub fn phase_of(move: Move, t: number, wind: number) -> Phase {
+    if t < wind {
+        .Winding
+    } else if t < wind + move.swing {
+        .Swinging(at: t - wind)
+    } else if t < wind + move.swing + move.recover {
+        .Recovering
+    } else {
+        .Done
+    }
+}
+
+-- A move's wind-up, shorter in a riposte.
+pub fn wind_of(move: Move, riposte: bool) -> number {
+    if riposte { move.wind * RIPOSTE_WIND } else { move.wind }
+}
+
+-- How far through its swing a blade is, eased: slow at the ends, fast in the middle.
+pub fn eased(move: Move, at: number) -> number {
+    let x = math.clamp(at / move.swing, 0, 1)
+    x * x * (3 - 2 * x)
+}
+
+-- Where a blade points `at` seconds into its swing: round the fighter for a flat swing, up and
+-- down for one from above. A thrust points straight ahead.
+pub fn blade_angle(move: Move, at: number) -> Degrees {
+    math.lerp(move.from, move.to, eased(move, at)) as Degrees
+}
+
+-- How far out a thrust's tip is, `at` seconds into its swing.
+pub fn thrust_reach(move: Move, at: number) -> number {
+    math.lerp(move.near, move.reach, eased(move, at))
+}
+
+-- Where one fighter stands as another sees them: how far round from straight ahead, how far off
+-- on the ground, and how far up or down, from the other's place and the way they face.
+pub value struct Seen {
+    turn: Degrees
+    far: number
+    rise: Degrees
+}
+
+pub fn seen_from(at: Vector3, face: number, other: Vector3) -> Seen {
+    let d = other - at
+    let far = math.sqrt(d.X * d.X + d.Z * d.Z)
+    let ahead = Vector3(math.sin(face), 0, math.cos(face))
+    let right = Vector3(-math.cos(face), 0, math.sin(face))
+    let turn = math.deg(math.atan2(d.X * right.X + d.Z * right.Z, d.X * ahead.X + d.Z * ahead.Z)) as Degrees
+    let rise = math.deg(math.atan2(d.Y, math.max(far, 0.5))) as Degrees
+    Seen(turn: turn, far: far, rise: rise)
+}
+
+-- Whether a blade passed through a fighter seen at `seen` between two moments of its swing,
+-- `before` and `now` seconds in. The blade sweeps everything between where it was and where it
+-- is, so a swing a stalled server steps through in one go hits all it passed.
+pub fn passes(move: Move, before: number, now: number, seen: Seen) -> bool {
+    if seen.far - BODY > move.reach + 0.5 or seen.far + BODY < move.near {
+        return false
+    }
+
+    let wide = math.deg(math.atan(BODY / math.max(seen.far, 0.5))) as Degrees
+
+    match move.plane {
+        Flat => {
+            let a = blade_angle(move, before)
+            let b = blade_angle(move, now)
+            seen.turn >= math.min(a, b) - wide and seen.turn <= math.max(a, b) + wide
+        }
+        Down => {
+            if math.abs(seen.turn) > 18 + wide {
+                return false
+            }
+
+            let a = blade_angle(move, before)
+            let b = blade_angle(move, now)
+            seen.rise + 20 >= math.min(a, b) and seen.rise - 20 <= math.max(a, b)
+        }
+        Thrust => {
+            math.abs(seen.turn) <= 10 + wide and seen.far - BODY <= thrust_reach(move, now)
+        }
+    }
+}
+
+-- Whether a block stops a blow from `turn` round the one who blocks.
+pub fn guarded(turn: Degrees) -> bool {
+    math.abs(turn) <= GUARD
+}
+
+-- What a blow does to one who blocks: parried if the block went up just before it, stopped, or
+-- broken through.
+pub enum Block {
+    Parried
+    Stopped(cost: int)
+    Broken
+}
+
+pub fn blocked(move: Move, raised_for: number, stamina: int, guard: number) -> Block {
+    if raised_for <= PARRY {
+        return .Parried
+    }
+
+    let cost = math.ceil(move.damage * guard)
+
+    if move.breaks or cost > stamina {
+        .Broken
+    } else {
+        .Stopped(cost)
+    }
+}
+
+-- The light swing that comes after `last` in a combo, or the first again once it ran out or the
+-- gap was too long.
+pub fn next_light(set: Moveset, last: int, gap: number) -> int {
+    if last == 0 or last >= set.lights.len() or gap > COMBO_GAP {
+        1
+    } else {
+        last + 1
+    }
+}
+
+-- The way a fighter faces as a number of radians, from the way they look.
+pub fn face_of(look: Vector3) -> number {
+    math.atan2(look.X, look.Z)
+}
+
+-- A place turned to face `face`, as Roblox's CFrames face.
+pub fn facing_at(at: Vector3, face: number) -> CFrame {
+    CFrame(at) * CFrame.Angles(0, face + math.pi, 0)
+}
+
+-- Straight ahead of a fighter facing `face`, turned `turn` to their right, along the ground.
+pub fn toward(face: number, turn: Degrees) -> Vector3 {
+    let way = face - math.rad(turn)
+    Vector3(math.sin(way), 0, math.cos(way))
+}
+
+-- How a fighter holds their weapon at a moment: the hand round them and out from them, and the
+-- blade's way, round and up.
+pub struct Pose {
+    turn: Degrees
+    out: number
+    aim: Degrees
+    pitch: Degrees
+}
+
+pub let RESTING = Pose(turn: 40, out: 1.2, aim: 25, pitch: 55)
+pub let GUARDING = Pose(turn: 0, out: 1.6, aim: -80, pitch: 25)
+pub let REELING = Pose(turn: 50, out: 0.8, aim: 60, pitch: -35)
+pub let FALLEN = Pose(turn: 30, out: 0.6, aim: 30, pitch: -80)
+
+fn between(a: Pose, b: Pose, x: number) -> Pose {
+    let k = math.clamp(x, 0, 1)
+
+    Pose(
+        turn: math.lerp(a.turn, b.turn, k) as Degrees,
+        out: math.lerp(a.out, b.out, k),
+        aim: math.lerp(a.aim, b.aim, k) as Degrees,
+        pitch: math.lerp(a.pitch, b.pitch, k) as Degrees,
+    )
+}
+
+-- Where a swing holds the blade `at` seconds into it, so the blade's tip is where the server
+-- sweeps it.
+fn swinging(set: Moveset, move: Move, at: number) -> Pose {
+    let tip = move.reach - set.grip - set.blade
+
+    match move.plane {
+        Flat => {
+            let turn = blade_angle(move, at)
+            Pose(turn: turn, out: tip, aim: turn, pitch: 0)
+        }
+        Down => Pose(turn: 0, out: tip, aim: 0, pitch: blade_angle(move, at))
+        Thrust => Pose(turn: 0, out: math.max(0.3, thrust_reach(move, at) - set.grip - set.blade), aim: 0, pitch: 0)
+    }
+}
+
+-- How a fighter holds their weapon, `t` seconds into what they do.
+pub fn pose_of(set: Moveset, move: Move, attacking: bool, t: number, wind: number) -> Pose {
+    if not attacking {
+        return RESTING
+    }
+
+    if t < wind {
+        between(RESTING, swinging(set, move, 0), t / wind)
+    } else if t < wind + move.swing {
+        swinging(set, move, t - wind)
+    } else {
+        between(swinging(set, move, move.swing), RESTING, (t - wind - move.swing) / move.recover)
+    }
+}
+
+test("each weapon's combo has three or four swings, and the last throws back") {
+    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+        let set = weapon.set()
+        expect(set.lights.len() >= 3 and set.lights.len() <= 4)
+        expect(set.lights[set.lights.len()].knock > 0)
+        expect(set.heavy.breaks)
+    }
+}
+
+fn swinging_at(phase: Phase) -> number {
+    match phase {
+        Swinging(at) => at
+        Winding | Recovering | Done => -1
+    }
+}
+
+test("a swing is wind-up, then the blade, then recovery") {
+    let slash = SWORD.lights[1]
+    expect(phase_of(slash, 0.1, slash.wind) == .Winding)
+    expect(math.abs(swinging_at(phase_of(slash, 0.4, slash.wind)) - 0.1) < 0.000001)
+    expect(phase_of(slash, 0.6, slash.wind) == .Recovering)
+    expect(phase_of(slash, 0.8, slash.wind) == .Done)
+}
+
+test("a riposte winds up in half the time") {
+    let slash = SWORD.lights[1]
+    expect(wind_of(slash, true) == slash.wind / 2)
+    expect(math.abs(swinging_at(phase_of(slash, 0.2, wind_of(slash, true))) - 0.05) < 0.000001)
+}
+
+test("one fighter sees another ahead, to the right, and above") {
+    expect((toward(0, 90) - Vector3(-1, 0, 0)).Magnitude < 0.001)
+    expect(math.abs(face_of(facing_at(Vector3(0, 0, 0), 2).LookVector) - 2) < 0.001)
+    expect(math.abs(seen_from(Vector3(0, 0, 0), 1, toward(1, 30) * 4).turn - 30) < 0.001)
+    let ahead = seen_from(Vector3(0, 0, 0), 0, Vector3(0, 0, 5))
+    expect(math.abs(ahead.turn) < 0.001 and math.abs(ahead.far - 5) < 0.001)
+    let right = seen_from(Vector3(0, 0, 0), 0, Vector3(-5, 0, 0))
+    expect(math.abs(right.turn - 90) < 0.001)
+    let up = seen_from(Vector3(0, 0, 0), 0, Vector3(0, 5, 5))
+    expect(math.abs(up.rise - 45) < 0.001)
+    let turned = seen_from(Vector3(0, 0, 0), math.pi / 2, Vector3(5, 0, 0))
+    expect(math.abs(turned.turn) < 0.001)
+}
+
+-- Every fighter a swing passes, stepped through in `steps` even steps.
+fn struck(move: Move, steps: int, round: [Seen]) -> int {
+    var hit = 0
+
+    for seen in round {
+        for i in 1..steps {
+            if passes(move, move.swing * (i - 1) / steps, move.swing * i / steps, seen) {
+                hit += 1
+                break
+            }
+        }
+    }
+
+    hit
+}
+
+test("a swing in three steps hits all that one in twelve does, and nothing behind or out of reach") {
+    let ring: [Seen] = []
+
+    for turn in [-60, -30, 0, 30, 60] {
+        ring.push(Seen(turn: turn as Degrees, far: 3.25, rise: 0))
+    }
+
+    let behind = Seen(turn: 180, far: 3.25, rise: 0)
+    let far_off = Seen(turn: 0, far: 12, rise: 0)
+
+    for move in [SWORD.lights[1], SWORD.lights[2], SWORD.heavy, GREATAXE.lights[3], DAGGERS.lights[1]] {
+        expect(struck(move, 12, ring) == 5)
+        expect(struck(move, 3, ring) == 5)
+        expect(struck(move, 1, ring) == 5)
+        expect(struck(move, 12, [behind, far_off]) == 0)
+    }
+}
+
+test("a thrust hits only what is straight ahead, out to its reach") {
+    let jab = SPEAR.lights[1]
+    expect(struck(jab, 3, [Seen(turn: 0, far: 9, rise: 0)]) == 1)
+    expect(struck(jab, 3, [Seen(turn: 45, far: 6, rise: 0)]) == 0)
+    expect(struck(jab, 3, [Seen(turn: 0, far: 12, rise: 0)]) == 0)
+    expect(struck(jab, 3, [Seen(turn: 0, far: 1, rise: 0)]) == 0)
+}
+
+test("a blow from above meets one in front, on the level or a little below") {
+    let cleave = SWORD.lights[3]
+    expect(struck(cleave, 2, [Seen(turn: 5, far: 4, rise: 0)]) == 1)
+    expect(struck(cleave, 2, [Seen(turn: 5, far: 4, rise: -20)]) == 1)
+    expect(struck(cleave, 2, [Seen(turn: 60, far: 4, rise: 0)]) == 0)
+}
+
+test("a drawn swing's tip is where the server sweeps it") {
+    for set in [SWORD, GREATAXE, SPEAR, DAGGERS] {
+        let move = set.lights[1]
+        let pose = pose_of(set, move, true, move.wind + move.swing / 2, move.wind)
+
+        if move.plane == .Flat {
+            expect(math.abs(pose.turn - blade_angle(move, move.swing / 2)) < 0.001)
+            expect(math.abs(pose.out + set.grip + set.blade - move.reach) < 0.001)
+        }
+
+        expect(pose_of(set, move, true, 0, move.wind).turn == RESTING.turn)
+        expect(math.abs(pose_of(set, move, true, move.length(), move.wind).pitch - RESTING.pitch) < 0.001)
+    }
+}
+
+test("a block raised just before a blow parries it; a heavy blow or no stamina breaks it") {
+    let slash = SWORD.lights[1]
+    expect(blocked(slash, 0.1, 100, SWORD.guard) == .Parried)
+
+    expect(match blocked(slash, 1, 100, SWORD.guard) {
+        Stopped(cost) => cost == 14
+        Parried | Broken => false
+    })
+
+    expect(blocked(slash, 1, 5, SWORD.guard) == .Broken)
+    expect(blocked(SWORD.heavy, 1, 100, SWORD.guard) == .Broken)
+    expect(guarded(30) and not guarded(120))
+}
+
+test("a parried swing leaves its wielder open longer than the parrier's quickest riposte takes") {
+    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+        let first = weapon.set().lights[1]
+        expect(PARRIED > wind_of(first, true) + first.swing)
+    }
+}
+
+test("a combo goes on within its gap, and starts again after its last swing or a pause") {
+    expect(next_light(SWORD, 0, 0) == 1)
+    expect(next_light(SWORD, 1, 0.2) == 2)
+    expect(next_light(SWORD, 3, 0.2) == 4)
+    expect(next_light(SWORD, 4, 0.2) == 1)
+    expect(next_light(SWORD, 2, 1) == 1)
+    expect(next_light(GREATAXE, 3, 0.1) == 1)
+}
+
+test("a combo's stagger holds its victim until the next blow lands") {
+    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+        let lights = weapon.set().lights
+
+        for i in 1..lights.len() - 1 {
+            let now = lights[i]
+            let next = lights[i + 1]
+
+            -- The next blow starts in this one's recovery, at the soonest, and lands after its wind-up.
+            expect(now.stagger >= next.wind + next.swing / 2 - now.recover / 2)
+        }
+    }
+}
