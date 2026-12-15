@@ -13,7 +13,7 @@ usage:
                                     Studio plugin
   rivet update                      install the newest build from GitHub: rivet, luau, the
                                     VS Code extension and the Studio plugin, as `rivet setup` does
-  rivet --version                   the commit this rivet was built from
+  rivet --version                   the numbered release this rivet is
   rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Rivet's Studio plugin puts each build in the open place
@@ -127,7 +127,7 @@ fn command() -> ExitCode {
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
         ["update"] => rivet::update::update().map(|r| print!("{r}")),
         ["--version"] | ["version"] => {
-            print!("{}", rivet::update::version());
+            print!("{}", rivet::version::describe());
             Ok(())
         }
         ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),

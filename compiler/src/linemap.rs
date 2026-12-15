@@ -124,8 +124,15 @@ impl LineMap {
     /// `chunk` is the name Luau gave the module, such as `build/luau/main.luau`
     /// off Roblox or `ServerScriptService.Rivet.main` on it.
     pub fn translate(&self, text: &str, chunk: &str) -> String {
+        // Luau on Windows ends lines with `\r\n`, and names a file with `/`
+        // where Windows wrote `\`.
+        let mut text = text.replace("\r\n", "\n");
+        let slashed = chunk.replace('\\', "/");
+        if slashed != chunk {
+            text = text.replace(&format!("{slashed}:"), &format!("{chunk}:"));
+        }
         let mut out = String::with_capacity(text.len());
-        let mut rest = text;
+        let mut rest = text.as_str();
         let pattern = format!("{chunk}:");
         while let Some(at) = rest.find(&pattern) {
             out.push_str(&rest[..at]);
