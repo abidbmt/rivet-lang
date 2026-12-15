@@ -644,9 +644,15 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 d.all = true;
                 d.yields = true;
             }
-            Play::Call(_) | Play::Input(..) => d.all = true,
+            Play::Call(_) | Play::Input(..) | Play::Crash => d.all = true,
             Play::Last(_) => {}
         },
+        // A trade changes two players' saves, and waits for them to be
+        // written.
+        TExprKind::SavedTrade(..) => {
+            d.all = true;
+            d.yields = true;
+        }
         _ => {}
     }
 }

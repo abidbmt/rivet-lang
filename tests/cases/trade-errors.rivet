@@ -1,0 +1,27 @@
+saved struct Purse {
+    coins: int = 0
+}
+
+server remote fn give(player: Player, to: Player) {
+    await Purse.trade(player, to, |a, b| {
+        a.coins -= 1
+        b.coins += 1
+    })
+
+    let waited = await Purse.trade(player, to, |a, b| {
+        await task.wait(1)
+        a.coins -= 1
+    })
+
+    let one = await Purse.trade(player, to, |a| {
+        a.coins -= 1
+    })
+
+    let three = await Purse.trade(player, |a, b| {
+        a.coins -= 1
+    })
+}
+
+test("crash takes how many writes") {
+    crash(after: 2)
+}

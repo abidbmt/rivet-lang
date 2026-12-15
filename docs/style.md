@@ -864,6 +864,30 @@ on Players.PlayerAdded |player| {
 }
 ```
 
+Anything that changes two players' saves, a trade, a gift or a stake, is one `trade`, with its checks inside it, and the players are told after it.
+
+```rivet
+fn gift(from: Player, to: Player, coins: int) -> bool {
+    await Racer.trade(from, to, |giver, taker| {
+        if giver.coins < coins {
+            return
+        }
+
+        giver.coins -= coins
+        taker.coins += coins
+    })
+}
+```
+
+```rivet,avoid
+fn gift_by_hand(from: Player, to: Player, coins: int) {
+    let giver = Racer.of(from) ?? return
+    let taker = Racer.of(to) ?? return
+    giver.coins -= coins
+    taker.coins += coins
+}
+```
+
 ## Server and client
 
 A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.

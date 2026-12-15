@@ -321,6 +321,7 @@ impl Walk<'_> {
                 return self.stop(format!("the remote `{name}`"), span);
             }
             TExprKind::SavedOf(s, _)
+            | TExprKind::SavedTrade(s, ..)
             | TExprKind::SavedLoaded(s)
             | TExprKind::SavedMine(s)
             | TExprKind::PlayerOf(s, _)
@@ -371,6 +372,7 @@ impl Walk<'_> {
                             format!("the remote `{}`", self.p.fns[*f as usize].name)
                         }
                         Play::Input(..) => "a player's input".into(),
+                        Play::Crash => "`crash`".into(),
                     },
                     span,
                 );

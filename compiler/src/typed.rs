@@ -772,6 +772,10 @@ pub enum TExprKind {
     FireAll(FnId, Vec<TExprId>),
     /// `Progress.of(player)`: the player's saved struct, once loaded.
     SavedOf(StructId, TExprId),
+    /// `Progress.trade(a, b, |x, y| { ... })`: both players' saves changed
+    /// by the function, kept whole or not at all. Waits; gives whether it was
+    /// kept.
+    SavedTrade(StructId, TExprId, TExprId, TExprId),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
@@ -975,6 +979,10 @@ pub enum Play {
     /// player's client sends for each action the key or touch button is
     /// bound to (`Program::input_plays`).
     Input(InputVerb, u32),
+    /// `crash(after_writes: 2)`: the server stops just after its next writes
+    /// to a data store, as if Roblox lost it: nothing more is written and
+    /// its locks stay.
+    Crash,
 }
 
 /// What a test does with a key: presses it and lets go, holds it down, lets
@@ -1275,6 +1283,7 @@ impl Program {
             | TExprKind::AssetOf(_, _, a)
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
+            TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
@@ -1370,6 +1379,7 @@ impl Program {
             | TExprKind::Pop(_)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
+            | TExprKind::SavedTrade(..)
             | TExprKind::PlayerOf(..)
             | TExprKind::PlayerReset(_)
             | TExprKind::AssetOf(..)
