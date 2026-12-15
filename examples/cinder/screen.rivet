@@ -13,23 +13,11 @@ client fn holding() -> bool {
 }
 
 client fn playing() -> bool {
-    for name in round.playing {
-        if name == me() {
-            return true
-        }
-    }
-
-    false
+    round.playing.contains(me())
 }
 
 client fn waiting() -> bool {
-    for name in round.ready {
-        if name == me() {
-            return true
-        }
-    }
-
-    false
+    round.ready.contains(me())
 }
 
 client fn banner_color() -> Color3 {

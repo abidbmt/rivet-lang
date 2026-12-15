@@ -1,4 +1,4 @@
-use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other}
+use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, lob, pellet}
 use look.{side_color, ability_color}
 use fighter.{Fighter}
 use arena.{Turret, Soldier}
@@ -60,7 +60,7 @@ pub server remote fn fire(player: Player, at: Vector3) {
     let root = body_of(player)?.HumanoidRootPart ?? return
     let weapon = fighter.weapon
     let level = fighter.guns[weapon] ?? return
-    let g = gun(weapon)
+    let g = weapon.gun()
     let now = os.clock()
 
     if now < soldier.fire {
@@ -118,8 +118,8 @@ pub server remote fn use_ability(player: Player) {
         return
     }
 
-    soldier.ability = now + cooldown(ability)
-    ability_used(player, cooldown(ability))
+    soldier.ability = now + ability.cooldown()
+    ability_used(player, ability.cooldown())
 
     match ability {
         Dash => dash(root)
@@ -212,9 +212,9 @@ fn set_turret(player: Player, root: BasePart, side: Side) {
         while os.clock() < ends and turret.hp > 0 and fighting {
             await task.wait(TURRET_WAIT)
             let eye = turret.Position + Vector3(0, 2.4, 0)
-            let target = nearest(eye, other(side)) ?? continue
+            let target = nearest(eye, side.other()) ?? continue
             let aim = (target - eye).Unit
-            launch(.Blaster, side, player, 1, eye + aim * 2, aim * gun(.Blaster).speed, true)
+            launch(.Blaster, side, player, 1, eye + aim * 2, aim * Weapon.Blaster.gun().speed, true)
         }
 
         part.Destroy()

@@ -137,28 +137,28 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`.
 
 ```rivet
 enum Weapon {
     Blaster
     Scatter
     Lance
-}
 
-fn damage(weapon: Weapon, close: bool) -> int {
-    match weapon {
-        Blaster => 12
-        Scatter => if close { 30 } else { 8 }
-        Lance => 40
+    fn damage(self, close: bool) -> int {
+        match self {
+            Blaster => 12
+            Scatter => if close { 30 } else { 8 }
+            Lance => 40
+        }
     }
-}
 
-fn weapon_name(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Blaster"
-        Scatter => "Scatter"
-        Lance => "Lance"
+    fn name(self) -> string {
+        match self {
+            Blaster => "Blaster"
+            Scatter => "Scatter"
+            Lance => "Lance"
+        }
     }
 }
 ```
@@ -183,7 +183,15 @@ fn damage(weapon: string, close: bool) -> int {
 }
 ```
 
-A function that names each case, as `weapon_name` does, sits beside its enum until enums have methods of their own.
+```rivet,avoid
+fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+    }
+}
+```
 
 ## Functions
 
@@ -907,7 +915,7 @@ client fn stage_text() -> string {
 
 client fn weapon_button(weapon: Weapon) -> TextButton {
     let button = TextButton(
-        Text: weapon_name(weapon),
+        Text: weapon.name(),
         Size: UDim2(0, 120, 0, 40),
         BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
     )
@@ -958,6 +966,13 @@ A step that can fail in a way the caller should handle gives a `Result`, with an
 enum BuyError {
     TooPoor
     SoldOut
+
+    fn why(self) -> string {
+        match self {
+            TooPoor => "not enough coins"
+            SoldOut => "none left"
+        }
+    }
 }
 
 fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
@@ -972,16 +987,9 @@ fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
     Ok(coins - price)
 }
 
-fn why(e: BuyError) -> string {
-    match e {
-        TooPoor => "not enough coins"
-        SoldOut => "none left"
-    }
-}
-
 match buy(30, 40, 2) {
     Ok(change) => print("bought, {change} left")
-    Err(e) => print("not bought: {why(e)}")
+    Err(e) => print("not bought: {e.why()}")
 }
 
 fn shown_name(id: User) -> string {

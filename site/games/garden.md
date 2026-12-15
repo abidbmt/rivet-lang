@@ -100,6 +100,6 @@ main.rivet: `        Sunflower => 70` → ``
 In Luau, a ripe sunflower sells for `nil`, and `coins += nil` stops the harvest.
 
 ## slip: A number where a whole number is saved
-main.rivet: `    garden.coins += worth(plant.seed)` → `    garden.coins += worth(plant.seed) * 1.5`
+main.rivet: `    garden.coins += plant.seed.worth()` → `    garden.coins += plant.seed.worth() * 1.5`
 
 In Luau, coins become 7.5, and the half coin is saved and shown with no word.

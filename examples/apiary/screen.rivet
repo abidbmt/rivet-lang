@@ -7,14 +7,7 @@ use bees.{Bee}
 
 client fn mine() -> Row? {
     let me = Players.LocalPlayer!.Name
-
-    for row in board {
-        if row.name == me {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == me)
 }
 
 -- A phone shows Rivet's touch button, so it needs no hint.

@@ -1,4 +1,4 @@
-use rules.{Find, BURIED, REACH, BACK, pick, worth}
+use rules.{Find, BURIED, REACH, BACK, pick}
 use look.{SAND, WOOD, BRASS, find_color}
 use comber.{Comber, Digger, keep}
 use rivet.note.{tell}
@@ -185,7 +185,7 @@ client remote fn unearthed(chest: Model, find: Find) {
         Parent: whole.Prize,
     ) {
         TextLabel(
-            Text: "+{worth(find)}",
+            Text: "+{find.worth()}",
             Size: UDim2(1, 0, 1, 0),
             BackgroundTransparency: 1,
             TextColor3: find_color(find),

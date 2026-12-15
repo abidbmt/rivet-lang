@@ -420,6 +420,11 @@ impl Parser {
                 self.bump();
                 let name = self.name("the enum's name")?;
                 let generics = self.generics()?;
+                let supers = if self.eat(&Tok::Colon) {
+                    self.bounds()?
+                } else {
+                    Vec::new()
+                };
                 self.expect(&Tok::LBrace, "`{`")?;
                 let mut members = Vec::new();
                 while !self.at(&Tok::RBrace) {
@@ -452,6 +457,7 @@ impl Parser {
                 Ok(DeclKind::Enum {
                     name,
                     generics,
+                    supers,
                     members,
                 })
             }
