@@ -341,6 +341,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "match",
         &[
+            "* is named as a case, and the value is *",
+            "the value is *, not *",
+            "a pattern names a case alone*",
             "this `match` misses *",
             "two * values are compared with `match`",
             "two tuples are compared value by value",

@@ -1,4 +1,4 @@
-match-within-dot.rivet:12:9: error: expected a pattern, found `.`
+match-within-dot.rivet:12:9: error[syntax]: expected a pattern, found `.`
   12 |     Err(.TooPoor) => print("too poor")
      |         ^
     help: a pattern names a case alone: `TooPoor`

@@ -21,21 +21,17 @@ fn buy(coins: int, price: int) -> Result[int, BuyError] {
 
 ## Looking at a Result
 
-`match` takes it apart:
+`match` takes it apart, and an arm can name the error's case:
 
 ```rivet
-fn reason(why: BuyError) -> string {
-    match why {
-        TooPoor => "too poor"
-        SoldOut => "sold out"
-    }
-}
-
 match buy(25, 10) {
     Ok(left) => print("bought, {left} left")
-    Err(why) => print(reason(why))
+    Err(TooPoor) => print("too poor")
+    Err(SoldOut) => print("sold out")
 }
 ```
+
+`Err(why)` takes any error, to pass it on or show it.
 
 `??` gives a value instead of an error, as it does for `nil`:
 
