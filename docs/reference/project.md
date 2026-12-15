@@ -10,6 +10,7 @@ my-game/
   place/              what the game keeps of its place: built in Studio, or its own Luau
   rivet.lock          written by rivet: the exact packages it builds with
   products.lock       written by rivet: each developer product's id on Roblox
+  saves.lock          written by rivet: the data store each saved struct keeps saves in
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
 ```
@@ -70,6 +71,15 @@ game = 10787179085
 
 [products]
 "250 coins" = 3746135600
+```
+
+## saves.lock
+
+Every build writes it: each saved struct's data store, by the name players' saves are kept under, and the struct that keeps them there. Every check reads it. A store an earlier build had that no saved struct keeps now is an error, on the saved struct that is new since: one renamed keeps its store with `@was(old)` above it ([changing a save's shape](../guides/saving.md#changing-a-saves-shape)). To let a store's saves go, take its line out. Keep it in version control.
+
+```toml
+[saves]
+Plot = "Garden"
 ```
 
 ## build

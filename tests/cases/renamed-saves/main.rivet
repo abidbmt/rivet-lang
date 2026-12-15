@@ -1,0 +1,46 @@
+@was(Garden)
+saved struct Yard {
+    coins: int = 40
+}
+
+@was(Spinner)
+tag struct Wheel: BasePart {
+    speed: number = 90
+}
+
+on Yard.added |player, yard| {
+    print("{player.Name} has {yard.coins} coins")
+}
+
+on Wheel.added |wheel| {
+    print("{wheel.Name} turns at {wheel.speed}")
+}
+
+test("a save written as Garden loads as Yard, and is written there again") {
+    let store = DataStoreService.GetDataStore("Garden")!
+    let bo = await join("Bo")
+    await leave(bo)
+    await store.SetAsync("player_{bo.UserId}", ["coins": 12])
+    let back = await join("Bo")
+    expect(Yard.of(back)!.coins == 12)
+    Yard.of(back)!.coins += 5
+    await leave(back)
+    let (saved, _) = await store.GetAsync("player_{back.UserId}")
+    let fields = saved as? [string: any] ?? [:]
+    expect(fields["coins"] as? int == 17)
+}
+
+test("a part tagged Spinner in Studio is a Wheel, and a new Wheel is tagged Spinner") {
+    let old = Part(Name: "Old", Anchored: true, Parent: workspace)
+    old.AddTag("Spinner")
+    expect((old as? Wheel)?.speed == 90)
+    let wheel = Wheel.add(Part(Name: "New", Anchored: true, Parent: workspace), speed: 3)
+    expect(wheel.HasTag("Spinner"))
+    var count = 0
+
+    for _ in Wheel {
+        count += 1
+    }
+
+    expect(count == 2)
+}

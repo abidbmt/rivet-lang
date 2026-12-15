@@ -47,6 +47,7 @@ pub mod ranges;
 pub mod repl;
 pub mod roblox;
 pub mod runtime;
+pub mod saves;
 pub mod setup;
 pub mod share;
 pub mod source;
@@ -80,6 +81,9 @@ pub struct Sides {
     /// What the lints found (`lints.rs`): code that checks, and is likely a
     /// mistake. The Luau is written all the same.
     pub warnings: Vec<Diagnostic>,
+    /// Each saved struct's data store and its name, which a build keeps in
+    /// saves.lock (`saves.rs`).
+    pub saves: Vec<(String, String)>,
 }
 
 /// One Rivet file to the Luau of each side.
@@ -147,6 +151,7 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
         server,
         client,
         warnings,
+        saves: saves::of(&program),
     })
 }
 
@@ -254,6 +259,8 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(plugin::mistakes(&tree));
     }
+    // A saved struct an earlier build had, whose saves none keeps now.
+    diags.extend(saves::lost(&program, &names, file));
     if !diags.is_empty() {
         return Err(diags);
     }

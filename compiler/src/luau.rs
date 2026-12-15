@@ -4125,6 +4125,9 @@ impl Writer<'_> {
                 sets.join(", ")
             ));
         }
+        if let Some((old, _)) = &def.kept_as {
+            self.line(&format!("{name}.store = \"{old}\""));
+        }
         if mirror != "false" {
             self.line(&format!(
                 "{name}.remote = rivet_mirror_remote(\"{}\")",
@@ -4590,7 +4593,7 @@ impl Writer<'_> {
                 let name = &api.classes[def.tag.unwrap() as usize].name;
                 format!(
                     "typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\") and {v}:HasTag(\"{}\")",
-                    def.name
+                    def.kept_name()
                 )
             }
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
@@ -4849,7 +4852,7 @@ impl Writer<'_> {
         let class = crate::roblox::api().classes[def.tag.unwrap() as usize]
             .name
             .clone();
-        (def.name.clone(), class)
+        (def.kept_name().to_string(), class)
     }
 
     fn line(&mut self, text: &str) {
