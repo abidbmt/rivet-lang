@@ -659,7 +659,6 @@ fn write_with(
         "CFrame",
         "rivet_until",
         "rivet_owned",
-        "rivet_made",
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
@@ -1283,9 +1282,6 @@ fn write_with(
         used.iter()
             .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
     };
-    if used_static("rivet_made") {
-        w.lines(crate::runtime::MADE);
-    }
     let until = uses_until(program, &body)
         || used_static("rivet_until")
         || !followed.is_empty()
@@ -10644,6 +10640,14 @@ impl Writer<'_> {
             }
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
+            }
+            // `let glow = Highlight(...) until round`: what `rivet_tie` or
+            // `rivet_until` holds, as it holds a connection, so neither asks
+            // what it holds. A table and a function a part, and no name at
+            // the top of the module.
+            TExprKind::Static(path, args) if path == "rivet_made" => {
+                let item = self.value(args[0]).at(P_ATOM);
+                Val::atom(format!("{{ Disconnect = function() {item}:Destroy() end }}"))
             }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);

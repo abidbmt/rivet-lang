@@ -9230,7 +9230,7 @@ impl<'a> Checker<'a> {
 
     /// `let glow = Highlight(...) until round`: the Instance `local` holds
     /// is tied to the owner, which destroys it when it ends: in a table whose
-    /// `Disconnect` destroys it (`runtime::MADE`), held by a `Lifetime`
+    /// `Disconnect` destroys it (`rivet_made` in luau.rs), held by a `Lifetime`
     /// through `rivet_tie` and by an Instance through `rivet_until`, as a
     /// handler is. One tied to what has ended already is destroyed at once.
     fn lasts(

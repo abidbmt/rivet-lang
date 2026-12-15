@@ -20,14 +20,15 @@
            (read as one of Roblox's properties, which it is not). It goes before an Instance's children,
            `Model(...) until round { ... }`, as before a handler's block, and after `part.Clone()`, which it
            destroys if there is one; anything else before it is an error. The Instance is tied as a handler
-           is, last tied first, so an `on round.ended` block tied after it still finds it: in a small table whose
-           `Disconnect` destroys it, which `rivet_tie` and `rivet_until` hold as they hold a connection, so
-           neither asks what it holds. On Roblox 0.751 a part made and destroyed costs 7.0 to 7.6 µs; made
-           `until life` 8.0 to 8.9, by hand in `on life.ended` 11.5 to 12.1, since by hand is a function and
-           a thread per Instance (python3 tools/roblox-run.py research/bench/made-until, 3 rounds, middle of
-           9 runs of 5,000). Programs that tie no Instance get the same Luau as before.
+           is, last tied first, so an `on round.ended` block tied after it still finds it: as a table whose
+           `Disconnect` destroys it, `{ Disconnect = function() glow:Destroy() end }`, which `rivet_tie` and
+           `rivet_until` hold as they hold a connection, so neither asks what it holds and the module gains
+           no name. On Roblox 0.751 a part made and destroyed costs 7.2 to 7.6 µs; made `until life` 8.7 to
+           9.3, by hand in `on life.ended` 10.9 to 12.7, since by hand is a function and a thread per
+           Instance (python3 tools/roblox-run.py research/bench/made-until, 3 rounds, middle of 9 runs of
+           5,000). Programs that tie no Instance get the same Luau as before.
            `on life.ended { x.Destroy() }` for an Instance made in the same block warns
            (`destroyed_by_hand`), naming the `until`. Its 7 tests pass off Roblox and on real servers
            (`rivet test tests/cases/made-until.rivet --roblox`), and timber's 35 checks on Roblox with the
            log's weld made `until carrying` (`python3 tests/roblox/run.py timber`).
-  undo:    easy: parser.rs `let`, check.rs `lasts` and `made_until`, runtime.rs MADE, lints/older.rs `destroyed_by_hand`
+  undo:    easy: parser.rs `let`, check.rs `lasts` and `made_until`, luau.rs `rivet_made`, lints/older.rs `destroyed_by_hand`
