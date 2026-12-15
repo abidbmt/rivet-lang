@@ -2197,7 +2197,14 @@ shop.init()
 print(shop.VERSION)
 ```
 
-A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+A module the game only starts, and calls nothing of, is named by its path alone: the server requires each as the game starts, in the order written, before the game's own lines run. A Luau game's server script that is a list of `require`s is this list. A test runs without them.
+
+```rivet
+use "@game/ServerScriptService/RoundHandler"
+use "@game/ServerScriptService/Chat/FilterDead"
+```
+
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there. A ModuleScript with children is `Name/init.luau` beside them. A service's own settings, such as `Workspace.Gravity`, are kept as `place/Workspace.rbxmx`, the service with its properties and no children.
 
 ```text
 my-game/

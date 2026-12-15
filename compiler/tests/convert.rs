@@ -427,7 +427,11 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
         "local Bag = {}\nBag.__index = Bag\n\nfunction Bag.new()\n\tlocal self = {}\n\tself.count = 0\n\treturn setmetatable(self, Bag)\nend\n\nreturn Bag\n",
     )
     .unwrap();
-    std::fs::write(dir.join("game/src/Main.server.lua"), "print(\"hi\")\n").unwrap();
+    std::fs::write(
+        dir.join("game/src/Main.server.lua"),
+        "require(script.Parent.Bag)\nprint(\"hi\")\n",
+    )
+    .unwrap();
     let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     assert_eq!(out.kept.len(), 1, "kept as Luau: {:?}", out.kept);
     assert_eq!(out.kept[0].0, "place/ServerScriptService/Bag.luau");
@@ -438,9 +442,158 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
     );
     let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
     assert!(
-        main.contains("print(\"hi\")"),
+        main.starts_with("use \"@game/ServerScriptService/Bag\"\n\nprint(\"hi\")"),
         "rivet convert wrote:\n{main}"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A game laid out as Traitor! is: a project file of its own name, scripts
+/// that run by their `RunContext`, settings in `init.meta.json`, models in
+/// `.model.json` and `.rbxm`, an empty folder, a module with children, a
+/// module found by a loop, and a library that is a Rojo project of its own.
+/// What Rivet can't write is kept where it sits, and the place it builds
+/// holds all of it.
+#[test]
+fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
+    use rivet::place::{Dom, Instance, Value};
+    let dir = std::env::temp_dir().join(format!("rivet-convert-rojo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let game = dir.join("game");
+    let files: &[(&str, &str)] = &[
+        (
+            "build.project.json",
+            r#"{
+  // Rojo reads comments here.
+  "name": "Whole",
+  "emitLegacyScripts": false,
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {"$path": "Services/Workspace"},
+    "ServerScriptService": {"$path": "Server"},
+    "ReplicatedStorage": {
+      "Shared": {"$className": "Folder", "$path": "Shared"},
+      "Assets": {"$className": "Folder", "$path": "Assets"},
+      "Lib": {"$path": "Lib"}
+    }
+  }
+}"#,
+        ),
+        (
+            "Services/Workspace/init.meta.json",
+            r#"{"properties": {"Gravity": 50}}"#,
+        ),
+        (
+            "Server/Main.server.luau",
+            "require(script.Parent.Rounds)\nprint(\"started\")\n",
+        ),
+        (
+            "Server/Rounds/init.luau",
+            "for _, m in script.Modes:GetChildren() do\n\trequire(m)\nend\nlocal env = getfenv()\nreturn {}\n",
+        ),
+        (
+            "Server/Rounds/Modes/Duel.luau",
+            "print(\"duel\")\nreturn {}\n",
+        ),
+        ("Shared/Hello.client.luau", "print(\"client\")\n"),
+        ("Assets/Maps/.gitkeep", ""),
+        (
+            "Assets/Crate.model.json",
+            r#"{"className": "Part", "properties": {"Anchored": true}}"#,
+        ),
+        (
+            "Lib/default.project.json",
+            r#"{"name": "Lib", "tree": {"$path": "src"}}"#,
+        ),
+        ("Lib/rokit.toml", "[tools]\n"),
+        ("Lib/src/init.luau", "return {}\n"),
+    ];
+    for (name, text) in files {
+        let p = game.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    let mut barrel = Dom::default();
+    let mut part = Instance::new("Part", "Barrel");
+    part.set("Anchored", Value::Bool(true));
+    barrel.add(part, None);
+    std::fs::write(game.join("Assets/Barrel.rbxm"), barrel.write().unwrap()).unwrap();
+
+    let out = rivet::convert::convert(&game.join("build.project.json"), &[], &dir.join("scratch"))
+        .unwrap();
+    let mut kept: Vec<&str> = out.kept.iter().map(|(n, _, _)| n.as_str()).collect();
+    kept.sort();
+    assert_eq!(
+        kept,
+        [
+            "place/ReplicatedStorage/Lib.luau",
+            "place/ServerScriptService/Rounds/Modes/Duel.luau",
+            "place/ServerScriptService/Rounds/init.luau",
+        ],
+        "{}",
+        rivet::convert::report(&out)
+    );
+    let mut models: Vec<&str> = out.world.iter().map(|(n, _)| n.as_str()).collect();
+    models.sort();
+    assert_eq!(
+        models,
+        [
+            "place/ReplicatedStorage/Assets/Barrel.rbxm",
+            "place/ReplicatedStorage/Assets/Crate.rbxmx",
+            "place/ReplicatedStorage/Assets/Maps.rbxmx",
+            "place/ReplicatedStorage/Shared/Hello.rbxmx",
+            "place/Workspace.rbxmx",
+        ],
+        "{}",
+        rivet::convert::report(&out)
+    );
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    assert!(
+        main.starts_with("use \"@game/ServerScriptService/Rounds\"\n\nprint(\"started\")"),
+        "rivet convert wrote:\n{main}"
+    );
+
+    let to = dir.join("rivet");
+    for (name, text) in &out.files {
+        std::fs::create_dir_all(to.join(name).parent().unwrap()).unwrap();
+        std::fs::write(to.join(name), text).unwrap();
+    }
+    for (name, text, _) in &out.kept {
+        std::fs::create_dir_all(to.join(name).parent().unwrap()).unwrap();
+        std::fs::write(to.join(name), text).unwrap();
+    }
+    for (name, bytes) in &out.world {
+        std::fs::create_dir_all(to.join(name).parent().unwrap()).unwrap();
+        std::fs::write(to.join(name), bytes).unwrap();
+    }
+    let built = rivet::project::place(&to, Level::O1, None, false).unwrap();
+    let place = Dom::read(&std::fs::read(&built.place).unwrap()).unwrap();
+    let ws = place.child_of_class(None, "Workspace").unwrap();
+    assert_eq!(
+        place.instances[ws].get("Gravity"),
+        Some(&Value::Float32(50.))
+    );
+    let rs = place.child_of_class(None, "ReplicatedStorage").unwrap();
+    let assets = place.child(Some(rs), "Assets").unwrap();
+    for (name, class) in [("Maps", "Folder"), ("Crate", "Part"), ("Barrel", "Part")] {
+        let c = place
+            .child(Some(assets), name)
+            .unwrap_or_else(|| panic!("no {name}"));
+        assert_eq!(place.instances[c].class, class);
+    }
+    let shared = place.child(Some(rs), "Shared").unwrap();
+    let hello = place.child(Some(shared), "Hello").unwrap();
+    assert_eq!(place.instances[hello].class, "Script");
+    assert_eq!(
+        place.instances[hello].get("RunContext"),
+        Some(&Value::Enum(2))
+    );
+    let sss = place.child_of_class(None, "ServerScriptService").unwrap();
+    let rounds = place.child(Some(sss), "Rounds").unwrap();
+    assert_eq!(place.instances[rounds].class, "ModuleScript");
+    let modes = place.child(Some(rounds), "Modes").unwrap();
+    assert!(place.child(Some(modes), "Duel").is_some());
+    assert!(place.child(Some(rs), "Lib").is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

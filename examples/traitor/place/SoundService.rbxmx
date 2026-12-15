@@ -1,0 +1,11 @@
+<roblox version="4">
+  <Item class="SoundService" referent="RBX0">
+    <Properties>
+      <string name="Name">SoundService</string>
+      <bool name="AcousticSimulationEnabled">false</bool>
+      <token name="CharacterSoundsUseNewApi">2</token>
+      <bool name="RespectFilteringEnabled">true</bool>
+      <token name="VolumetricAudio">2</token>
+    </Properties>
+  </Item>
+</roblox>

@@ -7,6 +7,7 @@
 
 pub mod binary;
 pub mod lz4;
+pub mod rojo;
 pub mod xml;
 pub mod zstd;
 
@@ -251,7 +252,56 @@ impl Dom {
 
     /// Writes the instances reachable from the roots as a binary file.
     pub fn write(&self) -> Result<Vec<u8>, String> {
-        binary::write(self)
+        match self.one_string_type() {
+            Some(fixed) => binary::write(&fixed),
+            None => binary::write(self),
+        }
+    }
+
+    /// A copy whose properties of one class hold strings of one type, when
+    /// they don't: models saved by different Studios hold `Tags` as a string
+    /// or as a shared string, and a place file holds one type a property.
+    /// Each shared string goes in as a plain string where any of the class's
+    /// is one, the older form, which Roblox still reads.
+    fn one_string_type(&self) -> Option<Dom> {
+        let mut plain: std::collections::HashSet<(&str, &str)> = Default::default();
+        for i in &self.instances {
+            for (n, v) in &i.props {
+                if matches!(v, Value::String(_)) {
+                    plain.insert((i.class.as_str(), n.as_str()));
+                }
+            }
+        }
+        let mixed = self.instances.iter().any(|i| {
+            i.props.iter().any(|(n, v)| {
+                matches!(v, Value::SharedString(_))
+                    && plain.contains(&(i.class.as_str(), n.as_str()))
+            })
+        });
+        if !mixed {
+            return None;
+        }
+        let shared: std::collections::HashSet<(String, String)> = plain
+            .into_iter()
+            .map(|(c, n)| (c.to_string(), n.to_string()))
+            .collect();
+        let mut out = self.clone();
+        for k in 0..out.instances.len() {
+            for j in 0..out.instances[k].props.len() {
+                let (n, v) = &out.instances[k].props[j];
+                if let Value::SharedString(at) = v
+                    && shared.contains(&(out.instances[k].class.clone(), n.clone()))
+                {
+                    let bytes = out
+                        .shared
+                        .get(*at)
+                        .map(|(_, b)| b.clone())
+                        .unwrap_or_default();
+                    out.instances[k].props[j].1 = Value::String(bytes);
+                }
+            }
+        }
+        Some(out)
     }
 
     /// Adds an instance under `parent`, or as a root, after its siblings.

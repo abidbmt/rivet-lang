@@ -1,3 +1,6 @@
+use "@game/ServerScriptService/Rounds"
+use "@game/ReplicatedStorage/Logging"
+
 use "@game/ServerScriptService/Modules/ShopManager" as shop {
     fn init()
     fn applyUpgrades(player: Player, character: Model)
