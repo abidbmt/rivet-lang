@@ -125,10 +125,8 @@ pub fn build_boat(design: Design, name: string, lane: int) -> Model {
 
         -- Fittings stand in a row from the bow back.
         let count = design.fittings.len()
-        var slot = 0
 
-        for fitting in design.fittings {
-            slot += 1
+        for (slot, fitting) in design.fittings.enumerate() {
             let z = size.Z / 2 - size.Z * slot / (count + 1)
             let at = hull.CFrame * CFrame(0, size.Y / 2, z)
             fit(boat, fitting, at)
