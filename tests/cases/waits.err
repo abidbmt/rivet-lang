@@ -18,10 +18,10 @@ waits.rivet:18:8: error: this event never ends, and these lines can run more tha
   18 |     on RunService.Heartbeat |dt| {
      |        ^^^^^^^^^^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-waits.rivet:26:20: error: `until` needs an Instance, which ends it when destroyed, and this is int
+waits.rivet:26:20: error: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is int
   26 |     after(1) until 5 {
      |                    ^
-waits.rivet:30:17: error: `until` needs an Instance, which ends it when destroyed, and this is Instance?
+waits.rivet:30:17: error: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is Instance?
   30 |     spawn until arena.Parent {
      |                 ^^^^^^^^^^^^
     help: it may be nil: name it first, as in `let arena = x ?? return`

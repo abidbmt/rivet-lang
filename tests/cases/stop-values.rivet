@@ -1,0 +1,27 @@
+-- `error` gives no value, so it stands where any value is wanted.
+fn half(n: int) -> int {
+    if n % 2 == 0 {
+        return n // 2
+    }
+
+    error("{n} is odd")
+}
+
+fn sign(n: int) -> string {
+    if n > 0 { "up" } else if n < 0 { "down" } else { error("no sign for 0") }
+}
+
+fn name_of(names: [int: string], id: int) -> string {
+    names[id] ?? error("no name for {id}")
+}
+
+fn flag(flags: [string: bool], key: string) -> bool {
+    flags[key] ?? error("no flag {key}")
+}
+
+let names = [1: "Ana", 2: "Bo"]
+print(half(8))
+print(sign(-3))
+print(name_of(names, 2))
+print(flag(["on": false], "on"))
+print(name_of(names, 3))

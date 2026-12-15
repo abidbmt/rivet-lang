@@ -1,0 +1,42 @@
+-- `?.` reads the rest of its chain only when the value before it is there.
+struct Stats {
+    perks: [string: bool] = [:]
+    hits: [int] = [3, 5]
+
+    fn total(self) -> int {
+        self.hits[1] + self.hits[2]
+    }
+}
+
+struct Data {
+    name: string
+    stats: Stats = Stats()
+    best: Stats? = nil
+}
+
+fn perks_of(data: Data?) -> int {
+    var count = 0
+
+    for (_, active) in data?.stats.perks ?? [:] {
+        if active {
+            count += 1
+        }
+    }
+
+    count
+}
+
+let ana = Data(name: "Ana", stats: Stats(perks: ["thorns": true, "idle": false]))
+let nobody: Data? = nil
+let some: Data? = ana
+print(perks_of(ana))
+print(perks_of(nil))
+print(some?.stats.hits[2] ?? -1)
+print(nobody?.stats.hits[2] ?? -1)
+print(some?.stats.total() ?? 0)
+print(nobody?.stats.total() ?? 0)
+print(some?.best?.hits.len() ?? -1)
+ana.best = Stats(hits: [7])
+print(some?.best?.hits.len() ?? -1)
+print(some?.name ?? "nobody")
+print(nobody?.name ?? "nobody")

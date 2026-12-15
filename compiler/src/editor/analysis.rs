@@ -145,7 +145,7 @@ const MODIFIERS: &[&str] = &[
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
-    "spawn", "after", "defer", "test", "client", "Ok", "Err",
+    "spawn", "after", "defer", "test", "client", "Ok", "Err", "time", "require", "Lifetime",
 ];
 
 impl Analysis {
@@ -351,9 +351,13 @@ impl Analysis {
                     if let Some(t) = dt.fields.get(name) {
                         Some((Kind::Property, format!("{}.{name}: {}", dt.name, api_ty(t))))
                     } else {
-                        dt.methods
-                            .get(name)
-                            .map(|s| (Kind::Method, format!("{}:{name}{}", dt.name, sig_text(s))))
+                        dt.methods.get(name).map(|forms| {
+                            let lines: Vec<String> = forms
+                                .iter()
+                                .map(|s| format!("{}:{name}{}", dt.name, sig_text(s)))
+                                .collect();
+                            (Kind::Method, lines.join("\n"))
+                        })
                     }
                 }
                 Ty::Struct(s, _) if name == "copy" => {
@@ -366,6 +370,17 @@ impl Analysis {
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
+                Ty::Lifetime => match name {
+                    "end" => Some((
+                        Kind::Method,
+                        "Lifetime.end(), ends what is tied to it, last tied first".to_string(),
+                    )),
+                    "ended" => Some((
+                        Kind::Event,
+                        "Lifetime.ended: an event giving (), once it ends".to_string(),
+                    )),
+                    _ => None,
+                },
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),

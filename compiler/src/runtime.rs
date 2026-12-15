@@ -622,6 +622,110 @@ pub fn until(defer: bool) -> String {
     out
 }
 
+/// `Lifetime()`: a table of what is tied to it, which `life.end()`, or the
+/// end of what it is within, ends last tied first: a handler disconnected, a
+/// thread cancelled, a lifetime within it ended, an `on life.ended` block
+/// run. Each is numbered as it is tied, so every run ends them in one order.
+/// Threads are held weakly, so one that has ended is let go before then, and
+/// a lifetime that ends lets go of itself where it was held. Anything tied to
+/// a lifetime that has ended ends at once: a `spawn` block never starts.
+/// The lifetime is a connection to what holds it, and an event to `on`.
+const LIFE: &str = r#"local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+		return item
+	end
+	rivet_tied += 1
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+	return item
+end
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+	life.live = false
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+	local ending = {}
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+rivet_lives.Disconnect = rivet_life_end
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+	return life
+end"#;
+
+/// LIFE; in a module with `defer` and threads, a thread ends through
+/// `rivet_end`, which runs what it deferred, and which `END` gives unless
+/// `until`'s runtime gave it already.
+pub fn life(defer: bool, end_written: bool) -> String {
+    if !defer {
+        return LIFE.to_string();
+    }
+    let cancel = "\t\tif not pcall(task.cancel, item) then
+\t\t\ttask.defer(task.cancel, item)
+\t\tend";
+    let out = LIFE.replacen(cancel, "\t\trivet_end(item)", 1);
+    debug_assert!(out.contains("rivet_end(item)"));
+    if end_written {
+        out
+    } else {
+        format!("{END}{out}")
+    }
+}
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the

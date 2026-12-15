@@ -2645,6 +2645,79 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     each read is a `FindFirstChild` or a `GetAttribute` and a test. Children and attributes are the engine's, and any script in the place may change them: under Immediate signals, still Roblox's default outside Server Authority (platform/roblox.md), a property set, a Roblox method, a new Instance, an attribute set or a print runs every script's handlers before it returns. So a child or tag field is shared only between two reads with none of those, nor a wait, between them (`effects.rs` `engine`): Cove's `Prize` once a turn, not twice, but its `Lid` set still ends the `Prize` read before it. Reading a child, an attribute or a tag fires nothing, so those reads no longer count as Roblox calls, and a struct's field is shared across them too (Orchard's `grower.basket`). A child that stops when gone is read first in its line, so the stop names the same line.
   undo:    easy: share.rs `Key::Child`, `Key::Attr`; effects.rs `engine`
 
+2026-12-14  `time()` and `require(module)` are called; `tick()` is an error
+  before:  if workspace.DistributedGameTime - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {   -- Vesteria's port, 14 lines
+           -- require: the stand-in handed over the ids a weapon's module gives
+  after:   if time() - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+           let weaponAnimationData = require(weaponAnimationModule) as? [string: any] ?? continue
+           -- Luau: time() - arrowData.timestamp; require(weaponAnimationModule)
+  why:     pains 24 and 61. Vesteria's original calls `tick()`, `time()` and `require`, and none of Roblox's global functions could be called. `time()` is "the time in seconds since the current game instance started running", typed `() -> number` (creator-docs `f1ece7cb`, 2026-12-12). `tick()` is an error that names what to use instead: the docs say it "isn't officially deprecated" but "can be off by up to one second and returns inconsistent results across time zones and operating systems". `require` takes a `ModuleScript`, checked, and gives `any`, since a module gives whatever it gives; `as?` reads it. A Luau module named by its path is still `use "@game/…"`, which checks its functions, so `require("…")` points there. `tonumber` is `int.parse`, from the gaps the ports found.
+  undo:    easy: check.rs `global_call`
+
+2026-12-14  A data type's method takes every form Roblox gives it
+  before:  if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {      -- `NextNumber()` was refused: "takes 2 values"
+  after:   if crit > 0 and crit >= critChanceRandom.NextNumber() {
+           -- Luau: critChanceRandom:NextNumber()
+  why:     Roblox's API lists `Random:NextNumber()` and `Random:NextNumber(min, max)` as two forms, and Rivet kept the last. A data type's method now keeps each form in order and takes the one the written values fit, as constructors and Instance methods already did. The editor shows every form.
+  undo:    easy: roblox.rs `DataType.methods`
+
+2026-12-14  `?.` skips the rest of its chain
+  before:  let noPerks: [string: bool] = [:]
+           for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {     -- `?.stats.activePerks` was refused
+  after:   for (perkName, active) in attackerData?.stats.activePerks ?? [:] {
+           -- Luau: (if attackerData ~= nil then attackerData.stats.activePerks else nil) or {}
+  why:     pains 1 and 19. `a?.b.c` gives `nil` when `a` is `nil` and reads `b.c` otherwise, as in Swift, C# and TypeScript: the `.` after a `?.` reads a value that is there, so it needs no `?` of its own, and one written where the value can't be `nil` is an error saying to write `.`. A `?.` on a `b` that may itself be `nil` is still needed, so nothing is hidden. With the left side typed, `?? [:]` needs no named empty map.
+  undo:    easy: check.rs `opt_below`, `opt_chain`
+
+2026-12-14  `x?.Character as? Model` is the character as it is
+  before:  let cy = Players.FindFirstChild("Cy") as? Player ?? return false     -- Vesteria's port: `cy?.Character as? Model` checked Roblox's rig
+           hitbox.Parent != cy.Character as? Model
+  after:   let cy = Players.FindFirstChild("Cy") as? Player
+           hitbox.Parent != cy?.Character as? Model
+  why:     `player.Character as? Model` reads the character as it is, for games whose characters have no `Humanoid`; through a `?.` it went to Roblox's rig first, and was always `nil` in Vesteria. The `as?` now looks at the `Character` it is written on, however it is reached.
+  undo:    easy: check.rs `as_is`
+
+2026-12-14  `error` gives no value, so `x ?? error("…")` is `x`
+  before:  pub let network = (ReplicatedStorage.FindFirstChild("network") as? Network)!     -- `?? error(…)`: "`??` gives Network or ()"
+  after:   pub let network = ReplicatedStorage.FindFirstChild("network") as? Network ?? error("ReplicatedStorage has no network folder")
+           -- Luau: local network = ... or error("ReplicatedStorage has no network folder")
+  why:     pains 1 and 8. `!` names the expression; a game often knows better what is missing. `error` never gives a value, so it is typed as no value at all, as `return` and `break` are after `??`, and fits wherever a value goes, as Rust's `panic!` and Swift's `fatalError` do. The Luau is Luau's own `x or error(...)`.
+  undo:    easy: check.rs `builtin`; luau.rs `stops`
+
+2026-12-14  Two Instances of different classes meet at the nearest class both are
+  before:  let holder = manifest.Parent as? Model             -- Vesteria's port: `?? manifest` was refused (Model or BasePart)
+           "guid-{holder?.Name ?? manifest.Name}"
+  after:   let holder = manifest.Parent as? Model ?? manifest
+           "guid-{holder.Name}"
+  why:     a `??`, an `if` or a list whose values are a `Model` and a `BasePart` is a `PVInstance`, the nearest class in Roblox's API both are, as the original's `holder` is either. The class is the nearest, so what the code can read stays the most it can be. Classes that share only `Instance` meet there.
+  undo:    easy: types.rs `join`
+
+2026-12-14  `Lifetime`: what code ends, as an Instance's destroy ends `until`
+  before:  var scope = Folder(Name: "Activation")      -- WTH's port: a Folder never parented, made to be destroyed
+           implement(scope, instance, when_activated)  -- `on prompt.Triggered until scope |player| { ... }`, and the rest
+
+           on instance.GetAttributeChangedSignal("Activatable") until instance {
+               scope.Destroy()
+               scope = Folder(Name: "Activation")
+               implement(scope, instance, when_activated)
+           }
+
+           on instance.Destroying {
+               scope.Destroy()
+           }
+  after:   var activation = Lifetime(within: instance)
+           implement(activation, instance, when_activated)
+
+           on instance.GetAttributeChangedSignal("Activatable") until instance {
+               activation.end()
+               activation = Lifetime(within: instance)
+               implement(activation, instance, when_activated)
+           }
+           -- Luau: local activation = rivet_life(instance)
+           --       rivet_tie(prompt.Triggered:Connect(...), life); rivet_life_end(activation)
+  why:     pains 18 and 45. `until owner` ended a handler only with an Instance, so a round or a turn that ends in code made a Folder to destroy, and the destroy reaches handlers at the end of the moment, not when the code says. `Lifetime()` is a bag of handlers, timers and threads, as Maid, Janitor, Trove and Fusion's scopes are (research/cleanup-and-waits.md); `within:` ties it to an Instance or another lifetime, as Trove's `extend()` and `AttachToInstance` and Janitor's `LinkToInstance` do. It ends last tied first, as Fusion's scopes ("since objects are added in order of construction") and Rivet's own `defer` do; Trove says its order is "not guaranteed", Maid ends connections first, and Janitor ends in `next()` order. So WTH's port, whose original is @rbxts/trove 1.3.0, which ends in the order added, prints two lines in another order (its README). A thread is cancelled, running its `defer`s; something tied after the end ends at once, so a `spawn` never starts; ending twice does nothing. An Instance's lifetime holds one `Destroying` connection of its own, let go when it ends, so a lifetime made again and again leaves nothing behind.
+  undo:    medium: check.rs `new_life`, `life_field`, `life_method`; runtime.rs LIFE; WTH's port back to Folders
+
 2026-12-15  Game 19 is Fireflies: catch fireflies in a meadow at night, with any device in hand
   before:  -- pain 41, the top open pain from the 27 found on 14 December (plan.md): every game wrote its
            -- controls by hand for the keyboard, and some for touch; none for the gamepad
