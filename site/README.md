@@ -4,10 +4,18 @@ Plan.md's "Seeing Rivet and saying what you think", as two things the owner open
 
 | What | Where | Made from |
 |---|---|---|
-| The playground and a page per game: Rivet beside Luau, and its slips with what Rivet says | the artifact "Rivet playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples |
+| The docs, the playground and a page per game: Rivet beside Luau, and its slips with what Rivet says | the artifact "Rivet playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples, `docs/` and language.md |
 | language.md, to comment on | the doc "Rivet's forms", https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq (doc `5d4bbf59-432c-4fc0-8c41-ce735c29eeda`) | `mirror.py` over language.md |
 
-The page's addresses: `#playground` (the start), `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
+The page's addresses: `#playground` (the start), `#docs`, `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it), `#docs-forms` (language.md); plain names, which the artifact's address keeps, `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
+
+## The docs
+
+`build.sh` puts every page of `docs/` and language.md into `docs.json`, in the order the sidebar shows them: the overview and getting started, then the tour, the guides and the reference, each in the order its README links its pages, then the rest. The page reads the markdown itself. Each `rivet` sample has "Open in the playground", which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with (`new` starts again, `fails` and `warns` stand alone, `-- name.rivet` is that file), with the cursor on the sample. A language.md sample has it only when it compiles alone. A heading's id is GitHub's, so `players.md#the-leaderboard` lands on the same heading on both, and `cargo test --test docs` checks each one is there.
+
+```sh
+node site/check.js    # after build.sh: every link between pages lands, every sample opens and compiles
+```
 
 ## A game's page
 
@@ -38,10 +46,10 @@ The line after a `beside` or `slip` heading names its lines or its change. `rive
 ## Publishing the page
 
 ```sh
-sh site/build.sh      # site/build/: index.html, rivet.wasm, pages.json, examples.json
+sh site/build.sh      # site/build/: index.html, rivet.wasm, pages.json, examples.json, docs.json
 ```
 
-Then publish `site/build/` (`index.html`, `rivet.wasm`, `pages.json`, `examples.json`) to the artifact with `publish_files`, `slug` above and `base_version` from `get_artifact`. Do it after a game is added or the compiler changes what it writes.
+Then publish `site/build/` (`index.html`, `rivet.wasm`, `pages.json`, `examples.json`, `docs.json`) to the artifact with `publish_files`, `slug` above and `base_version` from `get_artifact`. Do it after a game is added, a page of the docs changes, or the compiler changes what it writes.
 
 ## Mirroring language.md
 
