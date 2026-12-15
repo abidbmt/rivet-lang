@@ -1,0 +1,6 @@
+ok    the bank is as Studio built it
+ok    what was tagged in Studio is a Vault, with its attributes
+ok    each Vault tagged in Studio is added as the game starts
+skip  a value only Roblox can make is read there
+      runs on Roblox, with --roblox: the stand-in server can't read `BrickColorValue.Value` as kept from Studio: it has no BrickColor `361`, at main.rivet:49
+4 tests: 3 passed, 0 failed, 1 on Roblox not run

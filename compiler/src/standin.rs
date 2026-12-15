@@ -307,8 +307,8 @@ fn run_in(
     if module.kept.is_empty() {
         write("data.luau", &data(&module.text))?;
     } else {
-        let kept = kept_luau(&module.kept);
-        write("data.luau", &data(&format!("{}\n{kept}", module.text)))?;
+        let (kept, names) = kept_luau(&module.kept);
+        write("data.luau", &data(&format!("{}\n{names}", module.text)))?;
         write("kept.luau", &kept)?;
     }
     // The game's packages, as the tests off Roblox have them.
@@ -545,194 +545,501 @@ const SAVED_AS: &[(&str, &str)] = &[
     ("WorldPivotData", "WorldPivot"),
 ];
 
-/// The Luau that makes, on the stand-in, what a game keeps of its place
-/// (`project::kept`): a function of the stand-in that gives a Folder holding,
-/// for each kept instance, a Folder named by its path with the instance in
-/// it. A test's task on Roblox gets the same Folder as its binary input
-/// (`project::input_model`), and `tests::PUT_KEPT` puts each in its place.
-/// A saved property no script can set, such as a part's `UniqueId`, is left
-/// out: the stand-in has no way to hold it.
-pub fn kept_luau(kept: &[crate::project::Kept]) -> String {
-    use crate::place::Value;
-    let api = api();
-    let mut classes: Vec<String> = Vec::new();
-    let mut enums: Vec<String> = Vec::new();
-    let index = |list: &mut Vec<String>, name: &str| match list.iter().position(|c| c == name) {
-        Some(i) => i + 1,
-        None => {
-            list.push(name.to_string());
-            list.len()
-        }
-    };
-    let num = |n: f64| {
-        if n.is_nan() {
-            "0/0".to_string()
-        } else if n.is_infinite() {
-            if n > 0.0 { "math.huge" } else { "-math.huge" }.to_string()
-        } else {
-            format!("{n}")
-        }
-    };
-    let f = |n: f32| num(n as f64);
-    let fs = |ns: &[f32]| ns.iter().map(|&n| f(n)).collect::<Vec<_>>().join(", ");
-    let mut body = String::new();
-    let mut n = 0usize;
+/// What a game keeps of its place (`project::kept`), for the stand-in to
+/// make in each test's world: `kept.luau`, a function of the stand-in that
+/// gives a Folder holding, for each kept instance, a Folder named by its
+/// path with the instance in it, and the names of the classes and enums it
+/// uses, for `data`. A test's task on Roblox gets the same Folder as its
+/// binary input (`project::input_model`), and `tests::PUT_KEPT` puts each in
+/// its place.
+///
+/// The world is written once a run, as bytes the stand-in reads
+/// (`S.kept` in server.luau), not as Luau that makes each instance: Miner's
+/// Haven keeps 56,000 instances, which took Luau 5 s a test to compile as
+/// code. Each test's Luau reads its own copy. A saved property no script can
+/// set, such as a part's `UniqueId`, is left out; a value the stand-in has no
+/// way to make, such as a `PhysicalProperties`, is kept as read, and a test
+/// that reads it is set aside for `--roblox`.
+pub fn kept_luau(kept: &[crate::project::Kept]) -> (String, String) {
+    let mut w = KeptWriter::default();
+    w.u32(kept.len() as u32);
     for k in kept {
-        index(&mut classes, &k.path[0]);
-        let dom = &k.dom;
-        n += 1;
-        let holder = n;
-        body.push_str(&format!(
-            "n[{holder}] = make({}, 0, {})\nn[{holder}].Parent = kept\n",
-            index(&mut classes, "Folder"),
-            luau_string(k.key().as_bytes())
-        ));
-        // References name an instance of the file by its index there: each
-        // is set once every instance of the file is made.
-        let mut refs: Vec<(usize, &str, usize)> = Vec::new();
-        // Each instance of the file, parents first, by its number here.
-        let mut at: Vec<usize> = vec![0; dom.instances.len()];
-        let mut todo: Vec<(usize, usize)> = vec![(dom.roots[0], holder)];
-        while let Some((i, parent)) = todo.pop() {
-            let inst = &dom.instances[i];
-            n += 1;
-            at[i] = n;
-            let me = n;
-            body.push_str(&format!(
-                "n[{me}] = make({}, {parent}, {})\n",
-                index(&mut classes, &inst.class),
-                luau_string(inst.name().as_bytes())
-            ));
-            let class = api.class(&inst.class);
-            for (saved, value) in &inst.props {
-                if saved == "Name" {
-                    continue;
-                }
-                if saved == "Tags" {
-                    if let Value::String(bytes) = value {
-                        for tag in bytes.split(|&b| b == 0).filter(|t| !t.is_empty()) {
-                            body.push_str(&format!("n[{me}]:AddTag({})\n", luau_string(tag)));
-                        }
-                    }
-                    continue;
-                }
-                let name = SAVED_AS
-                    .iter()
-                    .find(|(s, _)| s == saved)
-                    .map_or(saved.as_str(), |(_, to)| to);
-                let Some((
-                    _,
-                    Member::Prop {
-                        ty,
-                        readonly: false,
-                    },
-                )) = class.and_then(|c| api.member(c, name))
-                else {
-                    continue;
-                };
-                let expr = match value {
-                    Value::String(s) => Some(luau_string(s)),
-                    Value::Bool(b) => Some(b.to_string()),
-                    Value::Int32(v) => Some(v.to_string()),
-                    Value::Int64(v) => Some(v.to_string()),
-                    Value::Float32(v) => Some(f(*v)),
-                    Value::Float64(v) => Some(num(*v)),
-                    Value::UDim(s, o) => Some(format!("UDim.new({}, {o})", f(*s))),
-                    Value::UDim2(s, o) => Some(format!(
-                        "UDim2.new({}, {}, {}, {})",
-                        f(s[0]),
-                        o[0],
-                        f(s[1]),
-                        o[1]
-                    )),
-                    Value::BrickColor(c) => Some(format!("BrickColor.new({c})")),
-                    Value::Color3(c) => Some(format!("Color3.new({})", fs(c))),
-                    Value::Color3uint8([r, g, b]) => Some(format!("Color3.fromRGB({r}, {g}, {b})")),
-                    Value::Vector2(v) => Some(format!("Vector2.new({})", fs(v))),
-                    Value::Vector3(v) => Some(format!("Vector3.new({})", fs(v))),
-                    Value::CFrame { rot, pos, .. } => {
-                        Some(format!("CFrame.new({}, {})", fs(pos), fs(rot)))
-                    }
-                    Value::OptionalCFrame(Some((rot, _, pos))) => {
-                        Some(format!("CFrame.new({}, {})", fs(pos), fs(rot)))
-                    }
-                    Value::NumberRange(a, b) => {
-                        Some(format!("NumberRange.new({}, {})", f(*a), f(*b)))
-                    }
-                    Value::Enum(v) => match ty {
-                        ApiType::Enum(e) => {
-                            Some(format!("enums[{}]:FromValue({v})", index(&mut enums, e)))
-                        }
-                        _ => None,
-                    },
-                    Value::Content(crate::place::Content::Uri(s)) => Some(luau_string(s)),
-                    Value::Ref(Some(r)) => {
-                        refs.push((me, name, *r));
-                        None
-                    }
-                    _ => None,
-                };
-                if let Some(expr) = expr {
-                    body.push_str(&format!(
-                        "n[{me}][{}] = {expr}\n",
-                        luau_string(name.as_bytes())
-                    ));
-                }
-            }
-            for &c in inst.children.iter().rev() {
-                todo.push((c, me));
-            }
+        w.kept(k);
+    }
+    let mut out = Vec::new();
+    out.extend((w.strings.len() as u32).to_le_bytes());
+    for s in &w.strings {
+        out.extend((s.len() as u32).to_le_bytes());
+        out.extend(s);
+    }
+    out.extend((w.pairs.len() as u32).to_le_bytes());
+    for p in &w.pairs {
+        out.extend(p);
+    }
+    out.extend(&w.out);
+    let text = format!(
+        "-- What the game keeps of its place, for the stand-in, written by Rivet.\n\
+         return function(S)\n\
+         \treturn S.kept({})\n\
+         end\n",
+        luau_string(&out)
+    );
+    let mut names: Vec<String> = w.classes.iter().map(|c| format!("\"{c}\"")).collect();
+    names.extend(w.enums.iter().map(|e| format!("Enum.{e}")));
+    (text, names.join(" "))
+}
+
+/// The bytes `S.kept` reads: strings by their number in one list; each
+/// property or attribute with its value, by its number in another, since
+/// most of a world's parts share most of theirs (Miner's Haven's 55,724
+/// instances hold 890,606, of which 63,322 differ); then each kept file's
+/// instances, parents first, each with its class, parent (by its number in
+/// the file, 0 for the file's Folder), name, properties, the properties that
+/// name another instance of the file, tags and attributes.
+#[derive(Default)]
+struct KeptWriter {
+    out: Vec<u8>,
+    strings: Vec<Vec<u8>>,
+    index: std::collections::HashMap<Vec<u8>, u32>,
+    pairs: Vec<Vec<u8>>,
+    pair_index: std::collections::HashMap<Vec<u8>, u32>,
+    classes: BTreeSet<String>,
+    enums: BTreeSet<String>,
+}
+
+/// The kind of each value `S.kept` reads, before the value.
+mod tag {
+    pub const UNKNOWN: u8 = 0;
+    pub const STRING: u8 = 1;
+    pub const TRUE: u8 = 2;
+    pub const FALSE: u8 = 3;
+    pub const NUMBER: u8 = 4;
+    pub const UDIM: u8 = 5;
+    pub const UDIM2: u8 = 6;
+    pub const BRICK_COLOR: u8 = 7;
+    pub const COLOR3: u8 = 8;
+    pub const VECTOR2: u8 = 9;
+    pub const VECTOR3: u8 = 10;
+    pub const CFRAME: u8 = 11;
+    pub const NUMBER_RANGE: u8 = 12;
+    pub const ENUM: u8 = 13;
+    pub const RECT: u8 = 15;
+    pub const NUMBER_SEQUENCE: u8 = 16;
+    pub const COLOR_SEQUENCE: u8 = 17;
+    pub const COLOR3_BYTES: u8 = 18;
+}
+
+impl KeptWriter {
+    fn u8(&mut self, n: u8) {
+        self.out.push(n);
+    }
+    fn u16(&mut self, n: u16) {
+        self.out.extend(n.to_le_bytes());
+    }
+    fn u32(&mut self, n: u32) {
+        self.out.extend(n.to_le_bytes());
+    }
+    fn f32(&mut self, n: f32) {
+        self.out.extend(n.to_le_bytes());
+    }
+    fn f64(&mut self, n: f64) {
+        self.out.extend(n.to_le_bytes());
+    }
+    fn f32s(&mut self, ns: &[f32]) {
+        for &n in ns {
+            self.f32(n);
         }
-        for (me, name, r) in refs {
-            if let Some(&to) = at.get(r).filter(|&&to| to != 0) {
-                body.push_str(&format!(
-                    "n[{me}][{}] = n[{to}]\n",
-                    luau_string(name.as_bytes())
-                ));
+    }
+    fn string(&mut self, s: &[u8]) {
+        let n = match self.index.get(s) {
+            Some(&n) => n,
+            None => {
+                self.strings.push(s.to_vec());
+                let n = self.strings.len() as u32;
+                self.index.insert(s.to_vec(), n);
+                n
+            }
+        };
+        self.u32(n);
+    }
+    fn unknown(&mut self, what: &str) {
+        self.u8(tag::UNKNOWN);
+        self.string(what.as_bytes());
+    }
+    /// A name and its value, by its number among the pairs.
+    fn pair(&mut self, name: &[u8], value: impl FnOnce(&mut Self)) -> u32 {
+        let start = self.out.len();
+        self.string(name);
+        value(self);
+        let bytes = self.out.split_off(start);
+        match self.pair_index.get(&bytes) {
+            Some(&n) => n,
+            None => {
+                self.pairs.push(bytes.clone());
+                let n = self.pairs.len() as u32;
+                self.pair_index.insert(bytes, n);
+                n
             }
         }
     }
-    let quoted = |list: &[String]| {
-        list.iter()
-            .map(|c| luau_string(c.as_bytes()))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let enum_list: Vec<String> = enums.iter().map(|e| format!("Enum.{e}")).collect();
-    format!(
-        "-- What the game keeps of its place, made on the stand-in by Rivet.\n\
-         return function(S)\n\
-         local Instance, Vector2, Vector3, CFrame, Color3, BrickColor, UDim, UDim2, NumberRange, Enum = S.Instance, S.Vector2, S.Vector3, S.CFrame, S.Color3, S.BrickColor, S.UDim, S.UDim2, S.NumberRange, S.Enum\n\
-         local classes = {{ {} }}\n\
-         local enums = {{ {} }}\n\
-         local n = {{}}\n\
-         local function make(class, parent, name)\n\
-         \tlocal i = Instance.new(classes[class])\n\
-         \ti.Name = name\n\
-         \tif parent ~= 0 then\n\
-         \t\ti.Parent = n[parent]\n\
-         \tend\n\
-         \treturn i\n\
-         end\n\
-         local kept = Instance.new(\"Folder\")\n\
-         kept.Name = \"Kept\"\n\
-         {body}\
-         return kept\n\
-         end\n",
-        quoted(&classes),
-        enum_list.join(", "),
-    )
+
+    fn kept(&mut self, k: &crate::project::Kept) {
+        let dom = &k.dom;
+        self.classes.insert(k.path[0].clone());
+        self.string(k.key().as_bytes());
+        // Each instance by its number in the file, parents first.
+        let mut order: Vec<(usize, u32)> = Vec::new();
+        let mut at: Vec<u32> = vec![0; dom.instances.len()];
+        let mut todo: Vec<(usize, u32)> = vec![(dom.roots[0], 0)];
+        while let Some((i, parent)) = todo.pop() {
+            order.push((i, parent));
+            at[i] = order.len() as u32;
+            for &c in dom.instances[i].children.iter().rev() {
+                todo.push((c, at[i]));
+            }
+        }
+        self.u32(order.len() as u32);
+        for (i, parent) in order {
+            self.instance(dom, i, parent, &at);
+        }
+    }
+
+    fn instance(&mut self, dom: &crate::place::Dom, i: usize, parent: u32, at: &[u32]) {
+        use crate::place::Value;
+        let api = api();
+        let inst = &dom.instances[i];
+        self.classes.insert(inst.class.clone());
+        self.string(inst.class.as_bytes());
+        self.u32(parent);
+        self.string(inst.name().as_bytes());
+        let class = api.class(&inst.class);
+        let has_color = inst.props.iter().any(|(k, _)| k == "Color3uint8");
+        // Each property a script could set, by its script's name.
+        let mut props: Vec<(&str, &ApiType, &Value)> = Vec::new();
+        let mut tags: Vec<&[u8]> = Vec::new();
+        let mut attributes: Option<&[u8]> = None;
+        for (saved, value) in &inst.props {
+            match (saved.as_str(), value) {
+                ("Name", _) => continue,
+                ("Tags", Value::String(bytes)) => {
+                    tags.extend(bytes.split(|&b| b == 0).filter(|t| !t.is_empty()));
+                    continue;
+                }
+                ("AttributesSerialize", Value::String(bytes)) => {
+                    attributes = Some(bytes);
+                    continue;
+                }
+                // A part saved with both keeps its colour, not the nearest
+                // BrickColor.
+                ("BrickColor", _) if has_color => continue,
+                _ => {}
+            }
+            let name = SAVED_AS
+                .iter()
+                .find(|(s, _)| s == saved)
+                .map_or(saved.as_str(), |(_, to)| to);
+            if let Some((
+                _,
+                Member::Prop {
+                    ty,
+                    readonly: false,
+                },
+            )) = class.and_then(|c| api.member(c, name))
+            {
+                props.push((name, ty, value));
+            }
+        }
+        let mut plain = Vec::new();
+        let mut refs = Vec::new();
+        for (name, ty, value) in props {
+            match value {
+                Value::Ref(Some(r)) if at.get(*r).is_some_and(|&n| n != 0) => {
+                    refs.push((name, at[*r]))
+                }
+                _ => plain.push(self.pair(name.as_bytes(), |w| w.value(value, ty, &dom.shared))),
+            }
+        }
+        let list = attributes.map(read_attributes).unwrap_or_default();
+        let attrs: Vec<u32> = list
+            .iter()
+            .map(|(name, value)| {
+                self.pair(name, |w| match value {
+                    Ok(v) => w.value(v, &ApiType::Number, &[]),
+                    Err(what) => w.unknown(what),
+                })
+            })
+            .collect();
+        self.u16(plain.len() as u16);
+        for n in plain {
+            self.u32(n);
+        }
+        self.u16(refs.len() as u16);
+        for (name, n) in refs {
+            self.string(name.as_bytes());
+            self.u32(n);
+        }
+        self.u16(tags.len() as u16);
+        for t in tags {
+            self.string(t);
+        }
+        self.u16(attrs.len() as u16);
+        for n in attrs {
+            self.u32(n);
+        }
+    }
+
+    fn value(&mut self, value: &crate::place::Value, ty: &ApiType, shared: &[([u8; 16], Vec<u8>)]) {
+        use crate::place::{Content, Value};
+        match value {
+            Value::String(s) => {
+                self.u8(tag::STRING);
+                self.string(s);
+            }
+            Value::SharedString(n) => match shared.get(*n) {
+                Some((_, s)) => {
+                    self.u8(tag::STRING);
+                    self.string(&s.clone());
+                }
+                None => self.unknown("a `SharedString`"),
+            },
+            Value::Bool(b) => self.u8(if *b { tag::TRUE } else { tag::FALSE }),
+            Value::Int32(v) => {
+                self.u8(tag::NUMBER);
+                self.f64(*v as f64);
+            }
+            Value::Int64(v) => {
+                self.u8(tag::NUMBER);
+                self.f64(*v as f64);
+            }
+            Value::Float32(v) => {
+                self.u8(tag::NUMBER);
+                self.f64(*v as f64);
+            }
+            Value::Float64(v) => {
+                self.u8(tag::NUMBER);
+                self.f64(*v);
+            }
+            Value::UDim(s, o) => {
+                self.u8(tag::UDIM);
+                self.f32(*s);
+                self.f64(*o as f64);
+            }
+            Value::UDim2(s, o) => {
+                self.u8(tag::UDIM2);
+                self.f32(s[0]);
+                self.f64(o[0] as f64);
+                self.f32(s[1]);
+                self.f64(o[1] as f64);
+            }
+            Value::BrickColor(c) => {
+                self.u8(tag::BRICK_COLOR);
+                self.u32(*c);
+            }
+            Value::Color3(c) => {
+                self.u8(tag::COLOR3);
+                self.f32s(c);
+            }
+            Value::Color3uint8(c) => {
+                self.u8(tag::COLOR3_BYTES);
+                self.out.extend(c);
+            }
+            Value::Vector2(v) => {
+                self.u8(tag::VECTOR2);
+                self.f32s(v);
+            }
+            Value::Vector3(v) => {
+                self.u8(tag::VECTOR3);
+                self.f32s(v);
+            }
+            Value::CFrame { rot, pos, .. } | Value::OptionalCFrame(Some((rot, _, pos))) => {
+                self.u8(tag::CFRAME);
+                self.f32s(pos);
+                self.f32s(rot);
+            }
+            Value::NumberRange(a, b) => {
+                self.u8(tag::NUMBER_RANGE);
+                self.f32s(&[*a, *b]);
+            }
+            Value::Rect(r) => {
+                self.u8(tag::RECT);
+                self.f32s(r);
+            }
+            Value::NumberSequence(keys) => {
+                self.u8(tag::NUMBER_SEQUENCE);
+                self.u32((keys.len() / 3) as u32);
+                self.f32s(keys);
+            }
+            Value::ColorSequence(keys) => {
+                self.u8(tag::COLOR_SEQUENCE);
+                self.u32((keys.len() / 5) as u32);
+                self.f32s(keys);
+            }
+            Value::Enum(v) => match ty {
+                ApiType::Enum(e) => {
+                    self.enums.insert(e.clone());
+                    self.u8(tag::ENUM);
+                    self.string(e.as_bytes());
+                    self.u32(*v);
+                }
+                _ => self.unknown("an enum item of no known enum"),
+            },
+            Value::Content(Content::Uri(s)) => {
+                self.u8(tag::STRING);
+                self.string(s);
+            }
+            Value::Ref(Some(_)) => self.unknown("an Instance outside the file it was kept in"),
+            Value::Ref(None) | Value::OptionalCFrame(None) => self.unknown("nil"),
+            Value::Content(_) => self.unknown("a `Content` other than a URI"),
+            Value::Ray(_) => self.unknown("a `Ray`"),
+            Value::Faces(_) => self.unknown("a `Faces`"),
+            Value::Axes(_) => self.unknown("an `Axes`"),
+            Value::Vector3int16(_) => self.unknown("a `Vector3int16`"),
+            Value::PhysicalProperties { .. } => self.unknown("a `PhysicalProperties`"),
+            Value::Font { .. } => self.unknown("a `Font`"),
+            Value::UniqueId(_)
+            | Value::Bytecode(_)
+            | Value::SecurityCapabilities(_)
+            | Value::AssetContentMap(_)
+            | Value::Stored(_) => self.unknown("a value no script can make"),
+        }
+    }
 }
 
-/// A Luau string literal of any bytes.
+/// The attributes a place file holds (`AttributesSerialize`), by the
+/// layout in rbx-dom's docs/attributes.md (read 2026-12-15): a u32 count,
+/// then each a name (u32 length and bytes), a type byte and its value. A
+/// value of a type the stand-in can't make is its name; a blob cut short
+/// ends the list where it stops.
+fn read_attributes(b: &[u8]) -> Vec<(Vec<u8>, Result<crate::place::Value, &'static str>)> {
+    use crate::place::Value;
+    struct R<'a>(&'a [u8], usize);
+    impl R<'_> {
+        fn take(&mut self, n: usize) -> Option<&[u8]> {
+            let s = self.0.get(self.1..self.1 + n)?;
+            self.1 += n;
+            Some(s)
+        }
+        fn u8(&mut self) -> Option<u8> {
+            Some(self.take(1)?[0])
+        }
+        fn u16(&mut self) -> Option<u16> {
+            Some(u16::from_le_bytes(self.take(2)?.try_into().ok()?))
+        }
+        fn u32(&mut self) -> Option<u32> {
+            Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
+        }
+        fn f32(&mut self) -> Option<f32> {
+            Some(f32::from_le_bytes(self.take(4)?.try_into().ok()?))
+        }
+        fn f32s<const N: usize>(&mut self) -> Option<[f32; N]> {
+            let mut out = [0.0; N];
+            for x in &mut out {
+                *x = self.f32()?;
+            }
+            Some(out)
+        }
+        fn bytes(&mut self) -> Option<Vec<u8>> {
+            let n = self.u32()? as usize;
+            Some(self.take(n)?.to_vec())
+        }
+        fn one(&mut self) -> Option<(Vec<u8>, Result<Value, &'static str>)> {
+            let name = self.bytes()?;
+            let value = match self.u8()? {
+                0x02 => Ok(Value::String(self.bytes()?)),
+                0x03 => Ok(Value::Bool(self.u8()? != 0)),
+                0x04 => Ok(Value::Int32(self.u32()? as i32)),
+                0x05 => Ok(Value::Float32(self.f32()?)),
+                0x06 => Ok(Value::Float64(f64::from_le_bytes(
+                    self.take(8)?.try_into().ok()?,
+                ))),
+                0x09 => Ok(Value::UDim(self.f32()?, self.u32()? as i32)),
+                0x0A => {
+                    let (xs, xo) = (self.f32()?, self.u32()? as i32);
+                    let (ys, yo) = (self.f32()?, self.u32()? as i32);
+                    Ok(Value::UDim2([xs, ys], [xo, yo]))
+                }
+                0x0E => Ok(Value::BrickColor(self.u32()?)),
+                0x0F => Ok(Value::Color3(self.f32s::<3>()?)),
+                0x10 => Ok(Value::Vector2(self.f32s::<2>()?)),
+                0x11 => Ok(Value::Vector3(self.f32s::<3>()?)),
+                0x14 => {
+                    let pos = self.f32s::<3>()?;
+                    let id = self.u8()?;
+                    if id == 0 {
+                        let rot = self.f32s::<9>()?;
+                        Ok(Value::CFrame { rot, id, pos })
+                    } else {
+                        match crate::place::binary::special_rotation(id) {
+                            Some(rot) => Ok(Value::CFrame { rot, id, pos }),
+                            None => Err("a `CFrame` of a rotation id no file has"),
+                        }
+                    }
+                }
+                0x15 => {
+                    self.bytes()?;
+                    self.u32()?;
+                    Err("an `EnumItem`")
+                }
+                0x17 => {
+                    let n = self.u32()? as usize;
+                    let mut keys = Vec::new();
+                    for _ in 0..n {
+                        let [envelope, time, value] = self.f32s::<3>()?;
+                        keys.extend([time, value, envelope]);
+                    }
+                    Ok(Value::NumberSequence(keys))
+                }
+                0x19 => {
+                    let n = self.u32()? as usize;
+                    let mut keys = Vec::new();
+                    for _ in 0..n {
+                        let [_, time, r, g, b] = self.f32s::<5>()?;
+                        keys.extend([time, r, g, b, 0.0]);
+                    }
+                    Ok(Value::ColorSequence(keys))
+                }
+                0x1B => {
+                    let [a, b] = self.f32s::<2>()?;
+                    Ok(Value::NumberRange(a, b))
+                }
+                0x1C => Ok(Value::Rect(self.f32s::<4>()?)),
+                0x21 => {
+                    self.u16()?;
+                    self.u8()?;
+                    self.bytes()?;
+                    self.bytes()?;
+                    Err("a `Font`")
+                }
+                _ => return None,
+            };
+            Some((name, value))
+        }
+    }
+    let mut r = R(b, 0);
+    let n = r.u32().unwrap_or(0);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        match r.one() {
+            Some(one) => out.push(one),
+            None => break,
+        }
+    }
+    out
+}
+
+/// A Luau string literal of any bytes. A byte escaped by its number takes
+/// as few digits as it can: `\0`, unless a digit follows.
 fn luau_string(bytes: &[u8]) -> String {
     let mut out = String::from("\"");
-    for &b in bytes {
+    for (i, &b) in bytes.iter().enumerate() {
         match b {
             b'"' => out.push_str("\\\""),
             b'\\' => out.push_str("\\\\"),
             0x20..=0x7e => out.push(b as char),
-            _ => out.push_str(&format!("\\{b:03}")),
+            _ if bytes.get(i + 1).is_some_and(u8::is_ascii_digit) => {
+                out.push_str(&format!("\\{b:03}"))
+            }
+            _ => out.push_str(&format!("\\{b}")),
         }
     }
     out.push('"');
