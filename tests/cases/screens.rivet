@@ -111,8 +111,8 @@ client fn row(entry: Entry) -> Frame {
 }
 
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Shop", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: coins_text(), TextColor3: GOLD)

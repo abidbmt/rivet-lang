@@ -57,7 +57,7 @@ fn chop(body: Model) {
 }
 
 client {
-    let me = Players.LocalPlayer ?? return
+    let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
     Axe.of(gui).swish.Play()
 }

@@ -12,8 +12,10 @@ how to fetch them):
   (Vector3, Color3, ...), the libraries (math, task, ...) and the globals, which
   the dump lacks, and the element types of lists the dump calls `Objects`.
 
-Only what a game script may use is written: no member that needs plugin or
-Roblox security, nothing deprecated, nothing not scriptable. A type Rivet cannot
+What a game script may use is written, and what only a Studio plugin may
+(PluginSecurity), its line ending in ` plugin`; a property a plugin may set
+and a game only read ends in ` plugin-set`. No member that needs Roblox's own
+security, nothing deprecated, nothing not scriptable. A type Rivet cannot
 say yet is written `any`.
 
 Needs PyYAML.
@@ -356,14 +358,20 @@ def main():
             t += "?"
         return t
 
+    # Which scripts may use a member: "game" for any script, "plugin" for a
+    # Studio plugin alone (PluginSecurity), or None.
     def usable(m):
         tags = set(m.get("Tags") or [])
         if tags & {"Deprecated", "NotScriptable"}:
-            return False
+            return None
         sec = m.get("Security")
         if isinstance(sec, dict):
-            return sec.get("Read") == "None"
-        return sec in (None, "None")
+            sec = sec.get("Read")
+        if sec in (None, "None"):
+            return "game"
+        if sec == "PluginSecurity":
+            return "plugin"
+        return None
 
     out = []
     w = out.append
@@ -386,8 +394,11 @@ def main():
             line += " deprecated"
         w(line)
         for m in sorted(c["Members"], key=lambda m: (m["MemberType"], m["Name"])):
-            if not usable(m):
+            who = usable(m)
+            if not who:
                 continue
+            # A member only a Studio plugin may use ends in ` plugin`.
+            only = " plugin" if who == "plugin" else ""
             kind, name = m["MemberType"], m["Name"]
             if kind == "Property":
                 t = dump_type(m["ValueType"])
@@ -399,8 +410,16 @@ def main():
                 if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
                     t += "?"
                 sec = m.get("Security") or {}
-                readonly = "ReadOnly" in (m.get("Tags") or []) or sec.get("Write") != "None"
-                w(f"  prop {name}: {t}" + (" readonly" if readonly else ""))
+                fixed = "ReadOnly" in (m.get("Tags") or [])
+                readonly = fixed or sec.get("Write") not in ("None", "PluginSecurity")
+                # A plugin may set what a game may only read.
+                plugin_set = not readonly and not only and sec.get("Write") == "PluginSecurity"
+                w(
+                    f"  prop {name}: {t}"
+                    + (" readonly" if readonly else "")
+                    + (" plugin-set" if plugin_set else "")
+                    + only
+                )
             elif kind == "Function":
                 docs = doc_member(c["Name"], "methods", name)
                 ps = params(m["Parameters"], docs)
@@ -408,13 +427,13 @@ def main():
                 yields = " yields" if {"Yields", "CanYield"} & set(m.get("Tags") or []) else ""
                 if (c["Name"], name) in OVERRIDES:
                     for sig in OVERRIDES[(c["Name"], name)]:
-                        w(f"  fn {sig}{yields}")
+                        w(f"  fn {sig}{yields}{only}")
                     continue
-                w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}")
+                w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}{only}")
             elif kind == "Event":
-                w(f"  event {name}{params(m['Parameters'])}")
+                w(f"  event {name}{params(m['Parameters'])}{only}")
             elif kind == "Callback":
-                w(f"  callback {name}{params(m['Parameters'])} -> {dump_type(m['ReturnType'])}")
+                w(f"  callback {name}{params(m['Parameters'])} -> {dump_type(m['ReturnType'])}{only}")
     w("")
 
     for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
@@ -504,7 +523,9 @@ def main():
         for m in d.get("properties") or []:
             if live(m):
                 t = docs_type(m.get("type") or "") or "any"
-                w(f"global {m['name']}: {t}")
+                # `plugin` is there only in a Studio plugin's script.
+                only = " plugin" if m["name"] == "plugin" else ""
+                w(f"global {m['name']}: {t}{only}")
         for m in d.get("functions") or []:
             if live(m):
                 w(f"global fn {m['name']}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")

@@ -251,6 +251,10 @@ fn client_attr(a: &tree::Attr) -> bool {
     a.name.text == "latest"
 }
 
+/// What makes a folder a Studio plugin, said where a game uses what only a
+/// plugin may.
+const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
+
 /// The fewest bytes a value of this type packs into (luau/wire.rs): what a
 /// remote sends at least, whatever its values hold.
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
@@ -1713,6 +1717,11 @@ impl<'a> Checker<'a> {
             )
             .help(format!("write `use {name}` at the top of this file"))
             .fix(Fix::Use(name.to_string()));
+        } else if roblox::plugin_base().globals.contains_key(name)
+            && !api.globals.contains_key(name)
+        {
+            d = Diagnostic::new(span, format!("`{name}` is there only in a Studio plugin"))
+                .help(PLUGIN_HELP);
         } else if self.below.iter().any(|n| n == name) {
             d = d.help(format!(
                 "`{name}` is made further down: a function inside a block is called after it"
@@ -7870,7 +7879,7 @@ impl<'a> Checker<'a> {
         }
         if let Some(roblox::Global::Value(t)) = api.globals.get(name)
             && !matches!(t, roblox::ApiType::Any)
-            && matches!(name, "workspace" | "game" | "script")
+            && matches!(name, "workspace" | "game" | "script" | "plugin")
         {
             let ty = self.p.types.from_api(t);
             return self.p.add(TExprKind::Global(name.to_string()), ty, span);
@@ -8170,7 +8179,20 @@ impl<'a> Checker<'a> {
             field.span,
             format!("{} has no `{}`", api.classes[class].name, field.text),
         );
-        if matches!(field.text.as_str(), "entered" | "players") {
+        let plugin = roblox::plugin_base();
+        let in_plugin = plugin
+            .class(&api.classes[class].name)
+            .is_some_and(|c| plugin.member(c, &field.text).is_some());
+        if in_plugin {
+            d = Diagnostic::new(
+                field.span,
+                format!(
+                    "only a Studio plugin may use `{}.{}`",
+                    api.classes[class].name, field.text
+                ),
+            )
+            .help(PLUGIN_HELP);
+        } else if matches!(field.text.as_str(), "entered" | "players") {
             d = d.help("a part holds players: `entered` and `players` are a `BasePart`'s");
         } else if let Some(near) = near {
             d = d.did_you_mean(&near);

@@ -1544,6 +1544,18 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+### The Rivet a game needs
+
+A game names the Rivet it needs, or newer, at the top of its `rivet.toml`. `rivet new` writes the Rivet that made it. An older Rivet stops before reading any code, with the command to run:
+
+```toml
+rivet = "0.2.14"
+```
+
+```
+this game needs Rivet 0.2.14 or newer, and this is Rivet 0.2.9: run `rivet update`
+```
+
 ### Packages
 
 `rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
@@ -1682,6 +1694,39 @@ fn start_round() {
 
 client {
     TextLabel(Text: note, Visible: note != "")
+}
+```
+
+### Studio plugins
+
+A folder whose `rivet.toml` has `[plugin]` is a Studio plugin, not a game. It may use what Roblox lets only a plugin use, such as `plugin`, `Selection.Get()` and `ChangeHistoryService`; a game that does is told so. A plugin runs in Studio's editor, so `client`, remotes, `saved`, `player`, `synced` and `input` are errors in one. `rivet place` builds `build/plugin.rbxm`, and `rivet dev` puts each build in Studio's plugins folder, named for the folder. Its tests run off Roblox as a game's do.
+
+```toml
+# rivet.toml
+[plugin]
+```
+
+```rivet
+-- tidy/main.rivet
+fn snapped(at: Vector3, grid: number) -> Vector3 {
+    Vector3(math.round(at.X / grid) * grid, at.Y, math.round(at.Z / grid) * grid)
+}
+
+let toolbar = plugin.CreateToolbar("Tidy")!
+let snap = toolbar.CreateButton("TidySnap", "Move each selected part onto the grid", "", "Snap")!
+
+on snap.Click {
+    let id = ChangeHistoryService.TryBeginRecording("Snap", "Snap") as? string
+
+    for picked in Selection.Get() {
+        if let part = picked as? BasePart {
+            part.Position = snapped(part.Position, plugin.GridSize)
+        }
+    }
+
+    if let recording = id {
+        ChangeHistoryService.FinishRecording(recording, .Commit, nil)
+    }
 }
 ```
 

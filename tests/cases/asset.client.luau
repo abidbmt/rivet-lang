@@ -207,12 +207,7 @@ local asset_Axe = {
 
 do
 	local function _1()
-		local me = Players.LocalPlayer
-
-		if me == nil then
-			return
-		end
-
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "asset.rivet:61")
 
 		if gui == nil then
