@@ -1,0 +1,19 @@
+fn show(saved: any?) {
+    if let saved = saved {
+        if let saved = saved as? int {
+            print("a number, {saved}")
+        } else if let saved = saved as? [string: any] {
+            print("a table, {saved["coins"] as? int ?? 0} coins")
+        } else {
+            print("something else")
+        }
+    } else {
+        print("nothing")
+    }
+}
+
+show(5)
+let table: [string: any] = ["coins": 12]
+show(table)
+show("old")
+show(nil)

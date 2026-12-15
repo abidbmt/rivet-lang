@@ -1,0 +1,7 @@
+use "@game/StarterPlayer/StarterPlayerScripts/Modules/ClientShop" as client_shop {
+    fn init()
+}
+
+client {
+    client_shop.init()
+}

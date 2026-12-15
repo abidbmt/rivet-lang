@@ -1,0 +1,142 @@
+pub struct CoinStats {
+    value: int
+    diameter: number
+    thickness: number
+    color: BrickColor
+}
+
+-- ==========================================
+-- 1. PURE LOGIC (Ideal for testing)
+-- ==========================================
+
+-- Check if a rare coin should drop (20% chance)
+pub fn is_rare(random_roll: int) -> bool {
+    random_roll <= 20
+}
+
+-- Get all coin stats based on rarity
+pub fn get_coin_stats(is_rare: bool) -> CoinStats {
+    if is_rare {
+        return CoinStats(value: 5, diameter: 4, thickness: 0.4, color: BrickColor("Really red"))
+    } else {
+        return CoinStats(
+            value: 1,
+            diameter: 2.5,
+            thickness: 0.2,
+            color: BrickColor("Bright yellow"),
+        )
+    }
+}
+
+-- ==========================================
+-- 2. ROBLOX ENGINE LOGIC (Effects and Spawn)
+-- ==========================================
+pub fn create_collect_effect(position: Vector3, color: Color3) {
+    let attachment = Attachment(Position: position, Parent: workspace.Terrain)
+
+    let particle = ParticleEmitter(
+        Color: ColorSequence(color),
+        Size: NumberSequence([NumberSequenceKeypoint(0, 0.5), NumberSequenceKeypoint(1, 0)]),
+        Speed: NumberRange(15, 25),
+        Lifetime: NumberRange(0.5, 1),
+        SpreadAngle: Vector2(180, 180),
+        Parent: attachment,
+    )
+
+    particle.Emit(30)
+    Debris.AddItem(attachment, 1.5)
+}
+
+pub fn spawn_coin() {
+    -- Use our testable logic
+    let random_roll = math.random(1, 100)
+    let is_rare = is_rare(random_roll)
+    let stats = get_coin_stats(is_rare)
+
+    -- Create physical object (Hitbox only)
+    let coin = Part(
+        Name: if is_rare { "RareCoin" } else { "Coin" },
+        Shape: Enum.PartType.Cylinder,
+        Size: Vector3(stats.thickness, stats.diameter, stats.diameter),
+    )
+
+    -- === NEW SAFE SPAWN LOGIC ===
+    let start_y = 4
+    var final_pos = Vector3(0, start_y, 0)
+
+    -- Give the server 15 attempts to find an empty spot
+    for _ in 1..15 {
+        let test_pos = Vector3(math.random(-20, 20), start_y, math.random(-20, 20))
+
+        -- Virtually check a box the size of the coin at this point
+        let parts_inside = workspace.GetPartBoundsInBox(CFrame(test_pos), coin.Size)
+
+        -- If the array is empty, there is nothing at this spot
+        if parts_inside.len() == 0 {
+            final_pos = test_pos
+            break -- Found a free spot, break out of the loop!
+        }
+    }
+
+    coin.Position = final_pos
+
+    -- =======================================
+    coin.Transparency = 1 -- Invisible on the server
+    coin.BrickColor = stats.color
+    coin.Material = Enum.Material.Neon
+    coin.Anchored = true
+    coin.CanCollide = false
+
+    -- Tag the coin so the client knows to animate it
+    CollectionService.AddTag(coin, "AnimatedCoin")
+
+    coin.Parent = workspace
+
+    -- Setup Memory Management
+    let coin_trove = Lifetime(within: coin) -- Ensures trove cleans up if coin is destroyed externally
+
+    -- Collecting event
+    on coin.Touched until coin_trove |other_part| {
+        await handle_coin_touched(other_part, coin, coin_trove, stats)
+    }
+}
+
+pub fn handle_coin_touched(other_part: BasePart, coin: BasePart, coin_trove: Lifetime, stats: CoinStats) {
+    let character = other_part.Parent as? Model ?? return
+
+    let humanoid = character.FindFirstChild("Humanoid")
+
+    if humanoid != nil {
+        if let player = Players.GetPlayerFromCharacter(character) {
+            let collect_pos = coin.Position
+            let collect_color = coin.Color
+
+            -- This will disconnect touched event and destroy the coin
+            coin_trove.end()
+
+            if coin.Parent != nil {
+                coin.Destroy()
+            }
+
+            if let leaderstats = player.FindFirstChild("leaderstats") {
+                if let coins = leaderstats.FindFirstChild("Coins") as? IntValue {
+                    coins.Value += stats.value
+                }
+            }
+
+            let sound = Sound(
+                SoundId: "rbxassetid://127645268874265",
+                Volume: 0.8,
+                Parent: character.FindFirstChild("Head") ?? workspace,
+            )
+
+            sound.Play()
+            Debris.AddItem(sound, 2)
+
+            create_collect_effect(collect_pos, collect_color)
+
+            await task.wait(1)
+            spawn_coin()
+        }
+    }
+}
