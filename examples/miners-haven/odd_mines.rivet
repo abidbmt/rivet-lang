@@ -918,3 +918,56 @@ pub fn octagnium(item: Item) {
         await task.wait(0.15)
     }
 }
+
+-- The Industrial Rainbow Mine's colours, in turn, and what its ore is worth
+-- dropped in each.
+let rainbow = [
+    ("Really red", 100),
+    ("Bright orange", 300),
+    ("New Yeller", 600),
+    ("Lime green", 1000),
+    ("Teal", 2300),
+    ("Really blue", 4500),
+    ("Royal purple", 10000),
+]
+
+-- The Industrial Rainbow Mine's drop and stripes turn through the rainbow,
+-- a colour each 0.3 seconds.
+pub fn rainbow_cycle(item: Item) {
+    spawn until item {
+        loop {
+            for (color, _) in rainbow {
+                for child in item.Model.GetChildren() {
+                    if child.Name == "Rainbow" or child.Name == "Drop" {
+                        if let part = child as? BasePart {
+                            part.BrickColor = BrickColor.new(color)
+                        }
+                    }
+                }
+
+                await task.wait(0.3)
+            }
+        }
+    }
+}
+
+-- An Industrial Rainbow Mine's ore takes its drop's colour, and is worth
+-- more the further along the rainbow.
+pub fn rainbow_ore(ore: Ore, item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    ore.BrickColor = parts.Drop.BrickColor
+    ore.Cash.Value = 1
+
+    for (color, worth) in rainbow {
+        if parts.Drop.BrickColor == BrickColor.new(color) {
+            ore.Cash.Value = worth
+        }
+    }
+}
+
+-- An Industrial Firecrystal Mine's ore is see-through, and shines up to
+-- 0.2.
+pub fn firecrystal(ore: Ore, _: Item) {
+    ore.Transparency = 0.5
+    ore.Reflectance = (math.random(1, 5) - 1) / 20
+}

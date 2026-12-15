@@ -25,16 +25,19 @@ test("a mine's worth is its own or a roll in its range") {
 }
 
 -- When a mine drops: on its own, every so many seconds; when its button is
--- clicked; or when its owner calls every remote mine on their base at once.
+-- clicked; when its owner calls every remote mine on their base at once; or
+-- when fuel ore falls into its lava, which it burns.
 pub enum When {
     Every(seconds: number)
     Clicked
     Called
+    Fueled
 }
 
 -- A mine and the ore it drops. `count` ore drop each time, `apart` seconds
 -- from each other; `then` changes each ore after the rest. An `owned` mine
--- starts only on a base whose owner is in the game.
+-- starts only on a base whose owner is in the game. `runs` runs as it is
+-- placed.
 pub struct Mine {
     worth: Worth
     when: When = .Every(2)
@@ -53,6 +56,7 @@ pub struct Mine {
     quiet: bool = false
     owned: bool = false
     then: (fn(Ore, Item) -> ())? = nil
+    runs: (fn(Item) -> ())? = nil
 }
 
 -- A mine as its model holds it.

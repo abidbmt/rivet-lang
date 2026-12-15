@@ -1,4 +1,6 @@
+use furnaces.{start_furnace}
 use mines.{start_mine}
+use movers.{start_mover}
 use upgraders.{start_upgrader}
 use world.{Island, Item}
 
@@ -9,8 +11,8 @@ spawn {
         on tycoon.ChildAdded |child| {
             let item = child as? Item ?? return
 
-            if not start_mine(item) {
-                start_upgrader(item)
+            if not start_mine(item) and not start_upgrader(item) and not start_mover(item) {
+                start_furnace(item)
             }
         }
     }
