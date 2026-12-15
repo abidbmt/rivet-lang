@@ -1066,8 +1066,8 @@ local base_health: number = 10
 local round: {any} = {"Lobby", os.clock() + 15}
 
 for i = 1, #PATH - 1 do
-	local a: vector = (PATH[i] or rivet_past_end(PATH, i)) - Vector3.new(0, 0.9, 0)
-	local b: vector = (PATH[i + 1] or rivet_past_end(PATH, i + 1)) - Vector3.new(0, 0.9, 0)
+	local a: vector = PATH[i] - Vector3.new(0, 0.9, 0)
+	local b: vector = PATH[i + 1] - Vector3.new(0, 0.9, 0)
 
 	do
 		local _1 = Instance.new("Part")

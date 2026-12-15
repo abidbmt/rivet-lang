@@ -2,10 +2,6 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from defaults.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local function spread(count: number, radius: number, label: string)
 	return `{label} {count} {radius}`
 end
@@ -28,7 +24,7 @@ local function first(items: {any}, fallback)
 		return fallback
 	end
 
-	return items[1] or rivet_past_end(items, 1)
+	return items[1]
 end
 
 print(spread(8, 10, "ring"))

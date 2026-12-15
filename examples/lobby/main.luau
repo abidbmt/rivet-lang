@@ -1138,7 +1138,7 @@ end
 		local alive_len_: number = #alive
 
 		if alive_len_ == 1 then
-			remote_shout:FireAllClients(`{(alive[1] or rivet_past_end(alive, 1)).Name} wins!`)
+			remote_shout:FireAllClients(`{alive[1].Name} wins!`)
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		elseif alive_len_ > 1 then
 			remote_shout:FireAllClients(`Time! {alive_len_} players share the win`)

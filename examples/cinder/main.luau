@@ -1824,16 +1824,16 @@ end
 	end
 
 	if names_len == 1 then
-		return names_[1] or rivet_past_end(names_, 1)
+		return names_[1]
 	end
 
-	local text: string = names_[1] or rivet_past_end(names_, 1)
+	local text: string = names_[1]
 
 	for i = 2, names_len - 1 do
-		text = `{text}, {names_[i] or rivet_past_end(names_, i)}`
+		text = `{text}, {names_[i]}`
 	end
 
-	return `{text} and {names_[names_len] or rivet_past_end(names_, names_len)}`
+	return `{text} and {names_[names_len]}`
 end
 
 Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:27", function(player, keeper: {any})
@@ -2318,7 +2318,7 @@ end
 	end
 
 	if #players == 1 then
-		win(players[1] or rivet_past_end(players, 1))
+		win(players[1])
 		return
 	end
 
@@ -2388,7 +2388,7 @@ end
 	rivet_synced(1)
 
 	if #players == 1 then
-		win(players[1] or rivet_past_end(players, 1))
+		win(players[1])
 		return
 	end
 

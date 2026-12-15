@@ -1694,7 +1694,7 @@ end
 
 				if Mote_age_[_19] > 0.6 then
 					for i = 1, #spots do
-						local d: number = vector.magnitude((spots[i] or rivet_past_end(spots, i)) - Mote_at_[_19])
+						local d: number = vector.magnitude(spots[i] - Mote_at_[_19])
 
 						if d < near then
 							near = d

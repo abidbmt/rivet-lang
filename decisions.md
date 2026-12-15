@@ -2608,3 +2608,39 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            ok    a generic package function and type
   why:     a test on Roblox is a Luau execution task with no `script`, so the game's server `Packages` folder is sent as the tasks' binary input (one upload, as tests/roblox/run.py does for hedge) and the module requires from it. Off Roblox, each package file gets the tests' own `task`, `warn`, `os` and `Vector3`, on its first line so its lines keep their numbers, through a module the tests fill in, found by an alias in a `.luaurc` beside them; `Random` is a Park-Miller generator of its own, since dancodesrbx/math makes one as it loads. On the stand-in server (game 18), a test's packages are that same copy, required with Luau's own `require` kept as `rivet_require`, since the stand-in's `require` is a gap for a script's ModuleScript; so `tests/cases/kits` passes all four off Roblox.
   undo:    easy: tests.rs `binary_input`, `task_script`; packages/mod.rs `STAND_INS`
+
+2026-12-14  An int division by a value proven never 0, and a list's place proven in range, are written without their test
+  before:  pub fn share(chest: int, people: int) -> Share {
+               if people == 0 {
+                   return Share(each: 0, left: chest)
+               }
+
+               Share(each: chest // people, left: chest % people)
+           }
+           -- Luau: return {each = chest // (if people == 0 then rivet_nonzero(0, "//") else people), left = chest % (if people == 0 then rivet_nonzero(0, "%") else people)}
+           for i in 2..names.len() - 1 {
+               text = "{text}, {names[i]}"
+           }
+           -- Luau: text = `{text}, {names_[i] or rivet_past_end(names_, i)}`
+  after:   -- the same Rivet
+           -- Luau: return {each = chest // people, left = chest % people}
+           -- Luau: text = `{text}, {names_[i]}`
+  why:     hard limit 2: a check that cannot fire costs a compare and a branch, and says nothing. A pass after the shared reads (`proofs.rs`) walks each body in the order it runs and keeps, for each int it reads, its least and most, whether it is never 0, whether it is surely a number, and at most which list's length plus how much. It learns from numbers, lengths, `for i in a..b`, tests (`if n == 0 { return }`, `if xs.len() > 0 { ... }`), `+ - * %`, `math.min` and `math.max`, and a function whose every value given back is known (Orchard's `needs` gives 3, 2 or 1). What it knows dies where a shared read would. A false test says nothing of a NaN, which a product too big for an int can give, so an index must surely be a number. 20 tests are gone from 10 games; a loop that shortens its list keeps its test and stops (`tests/cases/proofs.rivet`), as does a `//` by a var changed after its test (`proofs-zero.rivet`).
+  undo:    easy: proofs.rs; luau.rs `checked_division` and `ListIndex` read `p.proven`
+
+2026-12-14  A child or a tag field is read once while nothing could change it, as a struct's field is
+  before:  for step in 1..12 {
+               whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)
+               whole.Prize.CFrame = whole.Prize.CFrame * CFrame(0, 0.12, 0)
+               await task.wait(0.03)
+           }
+           -- Luau: rivet_child_sure(whole, "Prize").CFrame = rivet_child_sure(whole, "Prize").CFrame * CFrame.new(0, 0.12, 0)
+           rock.Material = if rock.ore == .Crystal { .Neon } else if rock.ore == .Stone { .Slate } else { .Pebble }
+           -- Luau: rock_.Material = if rivet_Rock_ore(rock_) == 5 then ... else if rivet_Rock_ore(rock_) == 0 then ...
+  after:   -- the same Rivet
+           -- Luau: local whole_Prize = rivet_child_sure(whole, "Prize")
+           --       whole_Prize.CFrame = whole_Prize.CFrame * CFrame.new(0, 0.12, 0)
+           -- Luau: local rock_ore: number = rivet_Rock_ore(rock_)
+           --       rock_.Material = if rock_ore == 5 then ... else if rock_ore == 0 then ...
+  why:     each read is a `FindFirstChild` or a `GetAttribute` and a test. Children and attributes are the engine's, and any script in the place may change them: under Immediate signals, still Roblox's default outside Server Authority (platform/roblox.md), a property set, a Roblox method, a new Instance, an attribute set or a print runs every script's handlers before it returns. So a child or tag field is shared only between two reads with none of those, nor a wait, between them (`effects.rs` `engine`): Cove's `Prize` once a turn, not twice, but its `Lid` set still ends the `Prize` read before it. Reading a child, an attribute or a tag fires nothing, so those reads no longer count as Roblox calls, and a struct's field is shared across them too (Orchard's `grower.basket`). A child that stops when gone is read first in its line, so the stop names the same line.
+  undo:    easy: share.rs `Key::Child`, `Key::Attr`; effects.rs `engine`

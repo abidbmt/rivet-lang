@@ -1,0 +1,107 @@
+enum Fruit {
+    Apple
+    Pear
+    Plum
+}
+
+fn needs(fruit: Fruit) -> int {
+    match fruit {
+        Apple => 3
+        Pear => 2
+        Plum => 1
+    }
+}
+
+fn share(chest: int, people: int) -> (int, int) {
+    if people == 0 {
+        return (0, chest)
+    }
+
+    (chest // people, chest % people)
+}
+
+fn names_of(names: [string]) -> string {
+    if names.len() == 0 {
+        return "nobody"
+    }
+
+    if names.len() == 1 {
+        return names[1]
+    }
+
+    var text = names[1]
+
+    for i in 2..names.len() - 1 {
+        text = "{text}, {names[i]}"
+    }
+
+    "{text} and {names[names.len()]}"
+}
+
+fn pairs(xs: [int]) -> int {
+    var sum = 0
+
+    for i in 1..xs.len() - 1 {
+        sum += xs[i] * xs[i + 1]
+    }
+
+    sum
+}
+
+fn last_or(xs: [int], none: int) -> int {
+    if xs.len() > 0 { xs[xs.len()] } else { none }
+}
+
+fn per_head(total: int, xs: [int]) -> int {
+    var n = xs.len()
+
+    if n == 0 {
+        n = 1
+    }
+
+    total // n
+}
+
+fn top_three(xs: [int]) -> int {
+    var sum = 0
+
+    for i in 1..math.min(xs.len(), 3) {
+        sum += xs[i]
+    }
+
+    sum
+}
+
+fn wrap(i: int, xs: [int]) -> int {
+    if xs.len() == 0 {
+        return 0
+    }
+
+    xs[i % xs.len() + 1]
+}
+
+fn pies(apples: int, pears: int) -> int {
+    math.min(apples // needs(.Apple), pears // needs(.Pear))
+}
+
+let (each, left) = share(100, 3)
+print("{each} {left}")
+let (none, all) = share(7, 0)
+print("{none} {all}")
+print("{names_of([])}; {names_of(["Ana"])}; {names_of(["Ana", "Bo", "Cy"])}")
+print(pairs([1, 2, 3, 4]))
+print("{last_or([4, 5], 0)} {last_or([], 9)}")
+print("{per_head(12, [])} {per_head(12, [1, 2, 3])}")
+print("{top_three([5, 6])} {top_three([1, 2, 3, 4])}")
+print("{wrap(7, [10, 20, 30])} {wrap(-1, [10, 20, 30])}")
+print(pies(9, 9))
+
+-- A list that gets shorter in the loop is tested each time: the third turn stops.
+let short: [int] = [1, 2, 3]
+var seen = 0
+
+for i in 1..short.len() {
+    seen += short[i]
+    short.retain(|v| v > 1)
+    print(seen)
+}
