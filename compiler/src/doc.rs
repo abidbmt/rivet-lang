@@ -180,13 +180,13 @@ fn one(a: &Analysis, name: &str) -> Option<String> {
 const FUNCTIONS: &[(&str, &str, &str)] = &[
     (
         "print",
-        "print(value: int | number | string | bool)",
-        "Writes the value to the output.",
+        "print(value)",
+        "Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: \"Ana\", points: 3)`.",
     ),
     (
         "warn",
-        "warn(value: int | number | string | bool)",
-        "Writes the value to the output as a warning, in yellow in Studio.",
+        "warn(value)",
+        "Writes any value to the output as a warning, in yellow in Studio.",
     ),
     (
         "error",
@@ -197,6 +197,11 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
         "expect",
         "expect(ok: bool)",
         "In a `test`: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.",
+    ),
+    (
+        "assert",
+        "assert(ok: bool, why?: string)",
+        "Stops here unless `ok` is true, with `why` if given: for what must hold while the game runs.",
     ),
     (
         "time",
@@ -532,7 +537,8 @@ fn builtin(name: &str) -> Option<String> {
         "list" => (
             list_method,
             &[
-                "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+                "len", "push", "pop", "find", "contains", "filter", "map", "clear", "retain",
+                "sort", "remove", "join", "copy",
             ],
         ),
         "map" => (map_method, &["len", "remove", "clear", "copy"]),

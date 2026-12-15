@@ -427,6 +427,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "generic",
         &[
+            "*, and * is a type parameter here",
+            "* names itself: a type alias is *",
             "* is given its types where it is named*",
             "* takes * type* in `[]`",
             "* takes no types in `[]`",
@@ -487,6 +489,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "values",
         &[
+            "`assert` takes *",
             "* takes one `*`",
             "* needs *, which * no default",
             "* holds no values",
@@ -521,6 +524,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "no-member",
         &[
+            "* is another name for the type *, not a value",
             "* is a remote: call it",
             "`Enum.*` is an enum; name one of its items",
             "* is a function: call it",

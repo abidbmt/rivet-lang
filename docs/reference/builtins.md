@@ -11,17 +11,17 @@ Rivet knows 970 classes, 670 enums, 45 data types and 11 libraries, from Studio 
 ### `print`
 
 ```text
-print(value: int | number | string | bool)
+print(value)
 
-    Writes the value to the output.
+    Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: "Ana", points: 3)`.
 ```
 
 ### `warn`
 
 ```text
-warn(value: int | number | string | bool)
+warn(value)
 
-    Writes the value to the output as a warning, in yellow in Studio.
+    Writes any value to the output as a warning, in yellow in Studio.
 ```
 
 ### `error`
@@ -38,6 +38,14 @@ error(message: string)
 expect(ok: bool)
 
     In a `test`: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.
+```
+
+### `assert`
+
+```text
+assert(ok: bool, why?: string)
+
+    Stops here unless `ok` is true, with `why` if given: for what must hold while the game runs.
 ```
 
 ### `time`
@@ -84,6 +92,11 @@ workspace: Workspace
 list
     list.len() -> int
     list.push(value)
+    list.pop() -> value?, the last one taken out, or nil
+    list.find(|value| wanted) -> value?, the first one, or nil
+    list.contains(value) -> bool
+    list.filter(|value| keep) -> list, a new list of those kept
+    list.map(|value| made) -> list, a new list of what each made
     list.clear()
     list.retain(|value| keep)
     list.sort(|a, b| a before b), keeping the order of values neither is before
