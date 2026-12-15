@@ -10,6 +10,7 @@ use halls.{raze}
 let NEAR = 4 * FINE      -- nearer than this a unit heads straight for its spot
 let LOOK_EVERY = 4       -- steps between looks for a fight
 let GIVE_UP = 80         -- steps a unit chases what it picked itself
+let CHASE_BY_FIELD = 12 * FINE   -- farther than this a chase follows a field
 
 -- Steps a unit toward `tx, tz`, by its field to `goal` while far: whether it is there.
 pub fn go(m: Match, unit: Unit, tx: int, tz: int, goal: int) -> bool {
@@ -219,7 +220,8 @@ fn strike_unit(m: Match, unit: Unit, target: Unit, at: Mark) {
             }
         }
 
-        let goal = cell_of(target.x, target.z)
+        -- A target near enough is chased straight: a field to where it stands now is old by the next step.
+        let goal = if far > CHASE_BY_FIELD { cell_of(target.x, target.z) } else { -1 }
         go(m, unit, target.x, target.z, goal)
         return
     }

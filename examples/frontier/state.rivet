@@ -6,8 +6,8 @@ use rules.{Kind, Build, Tech, Res, Stock, Learned}
 use map.{Ground}
 
 -- A bucket of the unit grid is 4 cells a side.
-pub let BUCKET = 4 * FINE
-pub let BUCKETS = 32
+pub let BUCKET = 2 * FINE
+pub let BUCKETS = 64
 
 -- What a side scored, shown at the end.
 pub struct Score {
