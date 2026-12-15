@@ -253,6 +253,9 @@ pub struct Built {
     /// The program's warnings, as the `rivet` command prints them. They
     /// never stop a build.
     pub warnings: String,
+    /// In `rivet dev`'s build, each `@file` not uploaded yet, and where under
+    /// Studio's content folder the build shows it from: `rivet/<game>/<path>`.
+    pub in_studio: Vec<(PathBuf, String)>,
 }
 
 /// A project's files as one source, in the order they run: each file after
@@ -980,13 +983,36 @@ fn visit(
 /// Compiles a project into its build folder. On a mistake, the errors as the
 /// `rivet` command prints them, and the build folder as it was.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
+    build_for(dir, level, false)
+}
+
+/// `build`, and with `studio`, the build `rivet dev` sends to Studio alone:
+/// each `@file` not in `assets.lock` is its copy in Studio's content folder,
+/// which `Built::in_studio` lists for `rivet dev` to make.
+pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String> {
     let dir = dir
         .canonicalize()
         .map_err(|e| format!("{}: {e}", dir.display()))?;
     let game = game_of(&dir)?;
     let name = game.name();
     crate::packages::install(&game.root, &mut |line| eprintln!("{line}"))?;
-    let file = load(&dir)?;
+    let mut file = load(&dir)?;
+    let mut in_studio = Vec::new();
+    if studio {
+        let folder = studio_folder(&name);
+        // A game that doesn't check gives its errors below, from the build.
+        let wanted = if file.text.contains("@file") {
+            crate::assets::wanted(&file).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        for (path, _) in wanted {
+            if !file.assets.contains_key(&path) {
+                in_studio.push((dir.join(&path), format!("{folder}/{path}")));
+            }
+        }
+        file.in_studio = Some(folder);
+    }
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
     // Where its saves are, so a later build that loses one says so.
@@ -1075,7 +1101,26 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         layout,
         changed,
         warnings,
+        in_studio,
     })
+}
+
+/// The folder under Studio's content folder that holds a game's files
+/// before they are uploaded: `rivet/<game>`, its name in lower case with
+/// anything but letters, digits, `-`, `_` and `/` as `-`.
+pub fn studio_folder(game: &str) -> String {
+    let name: String = game
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '/') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("rivet/{name}")
 }
 
 /// The folder in `build/` where `rivet publish` keeps each uploaded

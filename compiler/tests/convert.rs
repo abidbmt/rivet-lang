@@ -404,17 +404,51 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Shapes from Traitor! that stopped the whole conversion: a type alias
-/// read through a call that gives it, and `setmetatable` on a table made
-/// earlier. Each file still converts or stays Luau; nothing stops.
+/// A class made the long way, `setmetatable(self, Class)` on a table made
+/// before it, as Maid and Promise are: the module is kept as Luau with why,
+/// and the rest of the game is still written.
 #[test]
-fn a_file_rivet_cannot_write_stays_luau_and_the_rest_converts() {
-    let dir = std::env::temp_dir().join(format!("rivet-convert-keeps-{}", std::process::id()));
+fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-kept-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("game/src")).unwrap();
     std::fs::write(
         dir.join("game/default.project.json"),
-        r#"{"name": "Keeps", "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage", "$path": "src"}}}"#,
+        r#"{"name": "Kept", "tree": {"$className": "DataModel", "ServerScriptService": {"$className": "ServerScriptService", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Bag.lua"),
+        "local Bag = {}\nBag.__index = Bag\n\nfunction Bag.new()\n\tlocal self = {}\n\tself.count = 0\n\treturn setmetatable(self, Bag)\nend\n\nreturn Bag\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("game/src/Main.server.lua"), "print(\"hi\")\n").unwrap();
+    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    assert_eq!(out.kept.len(), 1, "kept as Luau: {:?}", out.kept);
+    assert_eq!(out.kept[0].0, "place/ServerScriptService/Bag.luau");
+    assert!(
+        out.kept[0].2.contains("setmetatable"),
+        "{:?}",
+        out.kept[0].2
+    );
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    assert!(
+        main.contains("print(\"hi\")"),
+        "rivet convert wrote:\n{main}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Traitor!'s shape that overflowed the stack: a type alias read through a
+/// call that gives it. The alias is `any` there, and the game converts.
+#[test]
+fn a_type_alias_that_reads_itself_converts() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-alias-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Alias", "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage", "$path": "src"}}}"#,
     )
     .unwrap();
     std::fs::write(
@@ -422,17 +456,6 @@ fn a_file_rivet_cannot_write_stays_luau_and_the_rest_converts() {
         "local Point = {}\ntype Point = typeof(Point.new(0))\nfunction Point.new(x: number): Point\n\treturn { x = x }\nend\nfunction Point.copy(p: Point): Point\n\treturn Point.new(p.x)\nend\nreturn Point\n",
     )
     .unwrap();
-    std::fs::write(
-        dir.join("game/src/Module.luau"),
-        "local module = {}\nfunction module.go(): number\n\treturn 1\nend\nsetmetatable(module, {\n\t__call = function(_, n: number): number\n\t\treturn n\n\tend,\n})\nreturn module\n",
-    )
-    .unwrap();
-    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
-    let module = out
-        .kept
-        .iter()
-        .find(|(p, _, _)| p == "place/ReplicatedStorage/Module.luau")
-        .unwrap_or_else(|| panic!("{:?}", out.kept));
-    assert!(module.2.contains("setmetatable"), "{:?}", module.2);
+    rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }

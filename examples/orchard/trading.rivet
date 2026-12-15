@@ -6,18 +6,15 @@ use orchard.{Stall}
 -- A seller's offer, waiting for its buyer to take it or not.
 struct Offer {
     seller: Player
-    buyer: Player
     fruit: Fruit
     count: int
     asked: int
 }
 
-var offers: [Offer] = []
-
-pub client var offered = ""
-
-client remote fn show_offer(text: string) {
-    offered = text
+-- The offer each player may take, and what they see of it.
+pub player struct Trader {
+    offer: Offer? = nil
+    offered: string = ""
 }
 
 -- One offer waits for each buyer: a new one takes the old one's place.
@@ -39,27 +36,24 @@ pub server remote fn offer(player: Player, buyer: Player, fruit: Fruit, count: i
         return
     }
 
-    offers.retain(|o| o.buyer != buyer)
-    offers.push(Offer(seller: player, buyer: buyer, fruit: fruit, count: count, asked: asked))
-    show_offer(buyer, "{player.Name} offers {fruit.name(count)} for {asked} coins")
+    let trader = Trader.of(buyer) ?? return
+    trader.offer = Offer(seller: player, fruit: fruit, count: count, asked: asked)
+    trader.offered = "{player.Name} offers {fruit.name(count)} for {asked} coins"
     tell(player, "You offered {buyer.Name} {fruit.name(count)} for {asked} coins")
 }
 
-fn offer_to(buyer: Player) -> Offer? {
-    offers.find(|o| o.buyer == buyer)
-}
-
-fn withdraw(o: Offer) {
-    offers.retain(|other| other.buyer != o.buyer)
-    show_offer(o.buyer, "")
+fn withdraw(trader: Trader) {
+    trader.offer = nil
+    trader.offered = ""
 }
 
 -- The buyer takes the offer: the fruit and the coins change hands once, or not at all.
 @limit(per_second: 2)
 pub server remote fn accept(player: Player) {
     let buyer = Grower.of(player) ?? return
-    let o = offer_to(player) ?? return
-    withdraw(o)
+    let trader = Trader.of(player) ?? return
+    let o = trader.offer ?? return
+    withdraw(trader)
     let seller = Grower.of(o.seller) ?? return
 
     if held(seller.basket, o.fruit) < o.count {
@@ -89,20 +83,21 @@ pub server remote fn accept(player: Player) {
 
 @limit(per_second: 2)
 pub server remote fn decline(player: Player) {
-    let o = offer_to(player) ?? return
-    withdraw(o)
+    let trader = Trader.of(player) ?? return
+    let o = trader.offer ?? return
+    withdraw(trader)
     tell(o.seller, "{player.Name} turned down your offer")
 }
 
--- Offers to or from a player who leaves go with them.
+-- An offer from a player who leaves goes with them, as one to them goes with their Trader.
 on Players.PlayerRemoving |player| {
-    for o in offers {
-        if o.seller == player {
-            show_offer(o.buyer, "")
+    for other in Players.playing {
+        let trader = Trader.of(other) ?? continue
+
+        if trader.offer?.seller == player {
+            withdraw(trader)
         }
     }
-
-    offers.retain(|o| o.seller != player and o.buyer != player)
 }
 
 -- On Roblox, with two test players.
@@ -113,7 +108,7 @@ test("a trade moves the fruit and the coins once, however often it is accepted")
     Grower.of(ana)!.basket = [.Plum: 2]
     Grower.of(bo)!.coins = 30
     offer(ana, bo, .Plum, 2, 12)
-    expect(show_offer.last(bo) == "Ana offers 2 Plums for 12 coins")
+    expect(Trader.of(bo)!.offered == "Ana offers 2 Plums for 12 coins")
     accept(bo)
     accept(bo)
     expect(Grower.of(ana)!.coins == 12)
@@ -131,7 +126,7 @@ test("an offer leaves with its seller, and the fruit stays theirs") {
     Grower.of(bo)!.coins = 30
     offer(ana, bo, .Plum, 2, 12)
     await leave(ana)
-    expect(show_offer.last(bo) == "")
+    expect(Trader.of(bo)!.offered == "")
     accept(bo)
     expect(Grower.of(bo)!.coins == 30)
     let back = await join("Ana")
@@ -161,11 +156,11 @@ test("nobody trades with themselves, asks too much, or offers what they lack") {
     let bo = await join("Bo")
     Grower.of(ana)!.basket = [.Plum: 2]
     offer(ana, ana, .Plum, 2, 12)
-    expect(show_offer.last(ana) == nil)
+    expect(Trader.of(ana)!.offered == "")
     offer(ana, bo, .Plum, 2, 1000)
     expect(tell.last(ana) == "A trade asks 1 to 999 coins")
     await task.wait(1)
     offer(ana, bo, .Plum, 3, 12)
     expect(tell.last(ana) == "You have 2 Plums to offer")
-    expect(show_offer.last(bo) == nil)
+    expect(Trader.of(bo)!.offered == "")
 }

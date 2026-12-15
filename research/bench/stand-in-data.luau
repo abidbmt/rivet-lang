@@ -1,13 +1,20 @@
--- STAND-IN for Roblox's data stores, memory stores, messaging and one player, off Roblox only,
--- for research/bench/saving.luau. Every request is counted by its kind, takes a tenth of a
--- virtual second, and keeps its value as JSON, as a data store does. Written for the saving
--- benchmark only: it does what the saving libraries ask of Roblox, and nothing more.
+-- STAND-IN for Roblox's data stores, memory stores, messaging and players, off Roblox only, for
+-- research/bench/saving.luau and research/bench/trades.luau. Every request is counted by its kind,
+-- takes a tenth of a virtual second, and keeps its value as JSON, as a data store does. Written
+-- for these benchmarks only: it does what the saving libraries ask of Roblox, and nothing more.
 -- research/bench/mocks.luau takes its HttpService JSON too.
+-- For trades.luau: `__fault` stops the server after a set number of writes have landed (the
+-- write that lands last is in the stores, the request never answers, and no request after it is
+-- sent); `__snapshot()` gives the stores and memory stores then as JSON, and `__restore(json)`
+-- puts them in a new process with its clock moved on to theirs, as a new server finds them.
 local __requests = {}
 local __stores = {}
 local __advance
 local __player
 local __join, __leave
+local __newPlayer
+local __fault = { counting = false, requests = 0, writes = 0, crash_after = nil, crashed = false, snapshot = nil, at = nil }
+local __snapshot, __restore
 if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	local HttpService = game:GetService("HttpService")
 
@@ -128,10 +135,25 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	HttpService.JSONEncode = function(_, v) return jsonEncode(v) end
 	HttpService.JSONDecode = function(_, s) return jsonDecode(s) end
 
-	-- Every request: counted, then a tenth of a second passes.
+	-- Every request: counted, then a tenth of a second passes. A stopped server sends nothing more:
+	-- the thread that asks waits for ever.
 	local function request(kind)
+		if __fault.crashed then coroutine.yield() end
+		if __fault.counting then __fault.requests += 1 end
 		__requests[kind] = (__requests[kind] or 0) + 1
 		task.wait(0.1)
+		if __fault.crashed then coroutine.yield() end
+	end
+	-- A write has landed: past the set number, the server stops here, before it hears the answer.
+	local function landed()
+		if not __fault.counting then return end
+		__fault.writes += 1
+		if __fault.crash_after == __fault.writes then
+			__fault.crashed = true
+			__fault.at = time()
+			__fault.snapshot = __snapshot()
+			coroutine.yield()
+		end
 	end
 	local function clock() return math.floor(time() * 1000) end
 
@@ -147,6 +169,7 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	DataStore.__index = DataStore
 	function DataStore:IsA(c) return c == "DataStore" or c == "GlobalDataStore" or c == "Instance" end
 	local function write(store, key, value, userIds, metadata)
+		key = tostring(key)
 		local entry = store._data[key]
 		if not entry then
 			entry = { created = clock(), version = 0 }
@@ -160,6 +183,7 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 		return entry
 	end
 	local function read(store, key)
+		key = tostring(key)
 		local entry = store._data[key]
 		if not entry or entry.json == nil then return nil, nil end
 		return jsonDecode(entry.json), keyInfo(entry)
@@ -171,6 +195,7 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	function DataStore:SetAsync(key, value, userIds, options)
 		request("SetAsync")
 		local entry = write(self, key, value, userIds, options and options:GetMetadata())
+		landed()
 		return tostring(entry.version)
 	end
 	function DataStore:UpdateAsync(key, transform)
@@ -179,18 +204,21 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 		local new, userIds, metadata = transform(value, info)
 		if new == nil then return nil, nil end
 		local entry = write(self, key, new, userIds, metadata)
+		landed()
 		return jsonDecode(entry.json), keyInfo(entry)
 	end
 	function DataStore:RemoveAsync(key)
 		request("RemoveAsync")
 		local value, info = read(self, key)
-		self._data[key] = nil
+		self._data[tostring(key)] = nil
+		landed()
 		return value, info
 	end
 	function DataStore:IncrementAsync(key, delta, userIds)
 		request("IncrementAsync")
 		local value = read(self, key) or 0
 		local entry = write(self, key, value + (delta or 1), userIds)
+		landed()
 		return jsonDecode(entry.json), keyInfo(entry)
 	end
 	function DataStore:GetVersionAsync(key)
@@ -262,6 +290,7 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	local MemoryMap = { __type = "MemoryStoreSortedMap" }
 	MemoryMap.__index = MemoryMap
 	local function live(map, key)
+		key = tostring(key)
 		local e = map._data[key]
 		if e and e.expires <= time() then map._data[key] = nil; e = nil end
 		return e
@@ -274,7 +303,8 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	end
 	function MemoryMap:SetAsync(key, value, expiration, sortKey)
 		request("MemoryStore")
-		self._data[key] = { json = jsonEncode(value), expires = time() + expiration, sortKey = sortKey }
+		self._data[tostring(key)] = { json = jsonEncode(value), expires = time() + expiration, sortKey = sortKey }
+		landed()
 		return true
 	end
 	function MemoryMap:UpdateAsync(key, transform, expiration)
@@ -282,12 +312,14 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 		local e = live(self, key)
 		local new, sortKey = transform(if e then jsonDecode(e.json) else nil, if e then e.sortKey else nil)
 		if new == nil then return nil end
-		self._data[key] = { json = jsonEncode(new), expires = time() + expiration, sortKey = sortKey }
+		self._data[tostring(key)] = { json = jsonEncode(new), expires = time() + expiration, sortKey = sortKey }
+		landed()
 		return new
 	end
 	function MemoryMap:RemoveAsync(key)
 		request("MemoryStore")
-		self._data[key] = nil
+		self._data[tostring(key)] = nil
+		landed()
 	end
 	-- Ordered by key (the sort key is not modelled), after `lower` and before `upper`.
 	function MemoryMap:GetRangeAsync(direction, count, lower, upper)
@@ -310,6 +342,41 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 	local function getMap(_, name)
 		maps[name] = maps[name] or setmetatable({ _data = {} }, MemoryMap)
 		return maps[name]
+	end
+	-- What a server leaves behind: every data store and memory store, and the clock.
+	__snapshot = function()
+		local out = { time = time(), stores = {}, maps = {} }
+		for id, store in __stores do
+			local data = {}
+			for key, entry in store._data do data[key] = entry end
+			out.stores[id] = data
+		end
+		for name, map in maps do
+			local data = {}
+			for key, entry in map._data do data[key] = entry end
+			out.maps[name] = data
+		end
+		return jsonEncode(out)
+	end
+	local restoreStores = function(saved)
+		for id, data in saved.stores do
+			local ordered, name, scope = string.match(id, "^(ordered:)(.-)/([^/]*)$")
+			if not ordered then name, scope = string.match(id, "^(.-)/([^/]*)$") end
+			local store = if ordered then DataStoreService:GetOrderedDataStore(name, scope) else getStore(nil, name, scope)
+			for key, entry in data do
+				if type(entry.userIds) == "table" and next(entry.userIds) == nil then entry.userIds = {} end
+				store._data[key] = entry
+			end
+		end
+		for name, data in saved.maps do
+			local map = getMap(nil, name)
+			for key, entry in data do map._data[key] = entry end
+		end
+	end
+	__restore = function(json)
+		local saved = jsonDecode(json)
+		restoreStores(saved)
+		__advance(math.max(0, saved.time - time()))
 	end
 	MemoryStoreService.GetSortedMap = getMap
 	MemoryStoreService.GetHashMap = getMap
@@ -339,26 +406,32 @@ if __standin then -- off Roblox only; on Roblox, Roblox's own services answer
 		end }
 	end
 
-	-- One player, who joins and leaves when the benchmark says.
+	-- Players, who join and leave when the benchmark says: one by default, more with __newPlayer.
 	local Players = game:GetService("Players")
 	local present = {}
 	Players.GetPlayers = function() return table.clone(present) end
 	Players.GetPlayerByUserId = function(_, id) for _, p in present do if p.UserId == id then return p end end return nil end
 	Players.GetPlayerFromCharacter = function() return nil end
-	__player = realNew("Player")
-	__player.Name = "Player1"
-	__player.UserId = 1
-	__player.Kick = function() end
-	__join = function()
-		__player.Parent = Players
-		table.insert(present, __player)
-		Players.PlayerAdded:Fire(__player)
+	__newPlayer = function(name, id)
+		local player = realNew("Player")
+		player.Name = name
+		player.UserId = id
+		player.Kick = function() end
+		return player
 	end
-	__leave = function()
-		Players.PlayerRemoving:Fire(__player)
+	__player = __newPlayer("Player1", 1)
+	__join = function(player)
+		player = player or __player
+		player.Parent = Players
+		table.insert(present, player)
+		Players.PlayerAdded:Fire(player)
+	end
+	__leave = function(player)
+		player = player or __player
+		Players.PlayerRemoving:Fire(player)
 		task.defer(function()
-			table.remove(present, table.find(present, __player))
-			__player.Parent = nil
+			table.remove(present, table.find(present, player))
+			player.Parent = nil
 		end)
 	end
 

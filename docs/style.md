@@ -1283,6 +1283,38 @@ fn to_start(spot: CFrame) {
 }
 ```
 
+What a character does while alive, a regen, a carried load, a timer from a press, ends with its life: `until life`, from `on Players.spawned |player, character, life|` or `player.life`, not `until` the body from `CharacterAdded`, which goes on in a dead body until the next spawn.
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+}
+
+fn slow(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 8
+
+    after(2) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
+```rivet,avoid
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded until player |body| {
+        let character = body as? Character ?? return
+
+        on RunService.Heartbeat until body |dt| {
+            character.Humanoid.Health += dt
+        }
+    }
+}
+```
+
 Anything that changes two players' saves, a trade, a gift or a stake, is one `trade`, with its checks inside it, and the players are told after it.
 
 ```rivet
@@ -1538,6 +1570,23 @@ ding.Play()
 ```
 
 A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
+
+An image is named the same way, an `Image` field, and shown by name.
+
+```rivet
+asset struct Look {
+    @id(86471768414552)
+    coin: Image
+}
+
+client fn coin_icon(hud: ScreenGui) -> ImageLabel {
+    ImageLabel(Image: Look.coin, Parent: hud)
+}
+```
+
+```rivet,avoid
+let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+```
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 

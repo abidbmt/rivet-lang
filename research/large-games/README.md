@@ -1,7 +1,9 @@
-# What the large games' makers struggled with
+# What each large game's makers struggled with
 
-Each large game of plan step 22 starts by studying its kind: post-mortems, talks, developer blogs and patch notes, and the Roblox games' own code and DevForum posts first. The kinds and their games are in [../large-games.md](../large-games.md). A difficulty Rivet could answer joins the pain list in plan.md.
+One file for each large game of plan.md's step 22, written before its Rivet: what the makers of its kind of game struggled with, from post-mortems, talks, developer blogs, patch notes and, for Roblox games, their DevForum posts and their own commits. Each difficulty says whether it holds on Roblox and what Rivet could do. [large-games.md](../large-games.md) sorts the owner's games into these kinds.
 
-| Study | Large game | Pains it added |
+| File | Kind | Read at |
 |---|---|---|
-| [traitor.md](traitor.md) | Traitor!, ported: a tactical shooter of hidden roles | 68, 69, 70 |
+| [traitor.md](traitor.md) | Tactical shooter: Traitor!'s 864 fix commits and its round library's 95, the DevForum on judging hits, Roblox's laser tag tutorial, VALORANT, Siege, Counter-Strike 2, Overwatch, Trouble in Terrorist Town; pains 68 to 70 | Traitor at `af1798d`, RoundRule at `87a817a`, 2026-12-15 |
+| [vesteria.md](vesteria.md) | MMO and RPG: Vesteria's code and its makers' posts (25 remotes called and never made, a start order that does nothing, six years of dupes), WoW, RuneScape, Fallout 76, Kingdom Come, SWTOR | Vesteria at `d99de18`, 2026-12-15 |
+| [zombie-strike.md](zombie-strike.md) | Survival and co-op: Zombie Strike's 170 fix commits, Zombie Uprising, Left 4 Dead, Helldivers 2, Deep Rock Galactic; the port's feature list | Zombie Strike at `9a3497e`, 2026-12-15 |

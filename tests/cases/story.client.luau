@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 636 7 647 9 648 10 654 11 655 10 657 14 658 15 659 16 660 17 662 18 663 19 669 21 672 22 677 23 678 21 681 26 684 27 689 28 690 29 691 26 695 15 696 26 698 34 699 35 700 36 702 37 707 38 709 39 714 35 715 34 717 43 719 44 725 46 729 47 730 48 733 46 739 0", {"story.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 636 12 647 14 648 15 654 16 655 15 657 19 658 20 659 21 660 22 662 23 663 24 669 26 672 27 677 28 678 26 681 31 684 32 689 33 690 34 691 31 695 20 696 31 698 39 699 40 700 41 702 42 707 43 709 44 714 40 715 39 717 48 719 49 725 51 729 52 730 53 733 51 739 0", {"story.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -716,7 +716,7 @@ end
 
 do
 	local function _9()
-		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "story.rivet:44")
+		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "story.rivet:49")
 
 		if gui == nil then
 			return
