@@ -1,0 +1,4 @@
+ok    a set is saved and loads back
+ok    an old save's map to bools loads as the keys set to true
+ok    an old save's list loads as its items
+3 tests: 3 passed, 0 failed

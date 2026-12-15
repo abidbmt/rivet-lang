@@ -1,4 +1,4 @@
-use shared.money.{short}
+use shared.money.{Purse, short}
 use shop.{Bag, Item, buy, price, sold, third}
 
 let bag = Bag()
@@ -8,4 +8,6 @@ print(buy(bag, .Shield(strength: 300)))
 print("{bag.coins} coins, {bag.items.len()} items, {short(12_345)}")
 sold += 2
 print("sold {sold}")
+let purse = Purse(coins: 1, gems: 2) + Purse(coins: 3, gems: 4)
+print("{purse.coins} coins and {purse.gems} gems in the purse")
 print(price(third(bag)))

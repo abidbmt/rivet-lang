@@ -98,8 +98,7 @@ for frame in 1..900 {
     }
 
     if frame % 10 == 0 {
-        let s = sim.state
-        let cd = sim.character_data
+        let Simulation(state: s, character_data: cd) = sim
         print("{frame} pos {v(s.pos)} vel {v(s.vel)} angle {f(s.angle)} up {f(s.step_up)} air {f(s.in_air)} {cd.anim} {cd.plays}")
     }
 }

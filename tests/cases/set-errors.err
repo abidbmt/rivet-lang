@@ -36,7 +36,7 @@ set-errors.rivet:16:1: error[needs-type]: a set's values are put in with `add`
   16 | d["y"] = true
      | ^^^^^^
     help: `set.add(value)`, and `set.remove(value)` takes one out
-set-errors.rivet:19:5: error[save]: a data store can't keep `badges`, which is Set[string]
-  19 |     badges: Set[string] = Set([])
-     |     ^^^^^^
-    help: a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
+set-errors.rivet:20:5: error[save]: a data store can't keep `spots`, which is Set[Vector3]
+  20 |     spots: Set[Vector3] = Set([])
+     |     ^^^^^
+    help: a saved set holds ints, strings or an enum's cases
