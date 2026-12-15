@@ -7,7 +7,7 @@
 A whole repository is read from research/out/census.json (census.py); one found for pains 41 to 67
 (research/pains/new/projects.tsv), which the census does not list, is read from its clone the same
 way, its vendored folders left out. `repo:path` reads only that
-folder of the repository's clone, for a library that lives in a monorepo: its lines and test lines,
+folder or file of the repository's clone (several, split by commas), for a library that lives in a monorepo: its lines and test lines,
 its commits, its bug fixes (a commit touching the folder whose first line says it fixes something,
 by research/pains/pains.py's FIX, as fixes.py counts them), its last commit and its authors.
 A folder with its own license file shows that license. `Label=` names the row. An npm package with no repository shows its newest version and its date.
@@ -41,18 +41,24 @@ def git(repo, *args):
 def folder(clones, name, path, skip=(".git", "node_modules")):
     repo = os.path.join(clones, name.replace("/", "_"))
     lines = tests = 0
-    for base, dirs, files in os.walk(os.path.join(repo, path)):
-        dirs[:] = [d for d in dirs if d.lower() not in skip]
-        for f in files:
-            if f.endswith((".lua", ".luau", ".ts", ".tsx")) and not f.endswith(".d.ts"):
-                full = os.path.join(base, f)
-                n = sum(1 for line in open(full, encoding="utf-8", errors="replace")
-                        if line.strip() and not line.strip().startswith(("--", "//")))
-                if TEST.search(os.path.relpath(full, repo)):
-                    tests += n
-                else:
-                    lines += n
-    log = git(repo, "log", "--no-merges", "--format=%H%x09%cs%x09%aE%x09%s", "--", path).splitlines()
+    paths = path.split(",")
+    found = []
+    for p in paths:
+        top = os.path.join(repo, p)
+        if os.path.isfile(top):
+            found.append(top)
+        for base, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if d.lower() not in skip]
+            found += [os.path.join(base, f) for f in files]
+    for full in found:
+        if full.endswith((".lua", ".luau", ".ts", ".tsx")) and not full.endswith(".d.ts"):
+            n = sum(1 for line in open(full, encoding="utf-8", errors="replace")
+                    if line.strip() and not line.strip().startswith(("--", "//")))
+            if TEST.search(os.path.relpath(full, repo)):
+                tests += n
+            else:
+                lines += n
+    log = git(repo, "log", "--no-merges", "--format=%H%x09%cs%x09%aE%x09%s", "--", *paths).splitlines()
     fixes = sum(1 for l in log if FIX.search(l.split("\t", 3)[3]) and not NOT_FIX.search(l.split("\t", 3)[3]))
     year = sum(1 for l in log if l.split("\t")[1] >= YEAR_AGO)
     authors = len({l.split("\t")[2] for l in log})
@@ -156,13 +162,13 @@ def main():
             print(f"| [{label}]({r['link']}) | {'| ' if languages else ''}npm only | | | {r['last']} ({r['head']}) | | | | | {r['notice']} | {n(r['downloads'])} |")
             continue
         ci = "yes" if r["ci"] else "no" if r["ci"] is False else "none"
-        link = r["link"] + (f"/tree/{r['head']}/{path}" if path else "")
+        link = r["link"] + (f"/tree/{r['head']}/{path.split(',')[0]}" if path else "")
         lic = r["license"]
         if path:
             lines, tests, last, year, authors, fixes, commits = folder(clones, r["name"], path)
             where = f" (`{path}`)"
             repo = os.path.join(clones, r["name"].replace("/", "_"))
-            own = sorted(glob.glob(os.path.join(repo, path, "LICEN[CS]E*")))
+            own = sorted(glob.glob(os.path.join(repo, path.split(",")[0], "LICEN[CS]E*")))
             if own:
                 lic = license_file(repo, os.path.relpath(own[0], repo)) + f" (the folder's own)"
         elif r.get("lines") is None:
