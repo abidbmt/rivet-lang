@@ -1,0 +1,111 @@
+use rules.{BODY_RADIUS, HEAD_RADIUS, SLOW_SWING, segment_gap, edge_of, blow, is_stab}
+use body.{Smith, buzz}
+use items.{Item, holder_of, make_item}
+use foes.{Mind, automatons, body_of, head_of, hurt_foe, spawn_foe}
+use sounds.{Steel}
+
+-- Where each blade was last step, to sweep it through what lay between.
+let last: [Item: CFrame] = [:]
+
+let AGAIN = 0.4     -- seconds before one player's blade hurts the same automaton again
+
+-- A blade's edge swept from where it was to where it is: the path of its tip and the edge where
+-- it stopped. A blow lands on an automaton whose body or head either passes near enough.
+fn swing(item: Item, player: Player, was: CFrame, now: CFrame, dt: number) {
+    let (from_low, from_tip) = edge_of(item.kind, was)
+    let (low, tip) = edge_of(item.kind, now)
+    let speed = (tip - from_tip).Magnitude / math.max(dt, 1 / 60)
+
+    if speed < SLOW_SWING {
+        return
+    }
+
+    let clock = os.clock()
+
+    for a in automatons {
+        let (bottom, top) = body_of(a)
+        let head = head_of(a)
+        let on_body = math.min(segment_gap(from_tip, tip, bottom, top), segment_gap(low, tip, bottom, top)) <= BODY_RADIUS
+        let on_head = math.min(segment_gap(from_tip, tip, head, head), segment_gap(low, tip, head, head)) <= HEAD_RADIUS
+
+        if not (on_body or on_head) {
+            continue
+        }
+
+        if let struck = a.struck_by[player] {
+            if clock - struck < AGAIN {
+                continue
+            }
+        }
+
+        a.struck_by[player] = clock
+        let damage = blow(item.kind, speed, is_stab(item.kind, was, now))
+        let at = if on_head { head } else { tip }
+
+        if hurt_foe(a, damage, by: player, at: at, from: from_low) {
+            buzz(player, item.hand, math.clamp(damage / 50, 0.2, 1))
+        } else {
+            buzz(player, item.hand, 0.8)
+        }
+    }
+
+    if speed > SLOW_SWING * 2 {
+        Steel.of(item).swish.Play()
+    }
+}
+
+-- Each step, after the held things move, every blade in a hand sweeps.
+on RunService.Heartbeat |dt| {
+    for item in Item {
+        if not item.kind.is_blade() or item.place != .Held {
+            last.remove(item)
+            continue
+        }
+
+        let player = holder_of(item) ?? continue
+        let now = item.GetPivot()
+
+        if let was = last[item] {
+            swing(item, player, was, now, dt)
+        }
+
+        last[item] = now
+    }
+}
+
+test("a fast swing hurts by its speed, once a swing, and the last blow pays") {
+    let cy = await join("Cy", at: Vector3(0, 3, 0))
+    let sword = make_item(.Sword, CFrame(-2, 4, -1.5))
+    pose(cy, .RightHand, CFrame(-2, 4, -1.5))
+    press(cy, .E)
+    await task.wait(0.2)
+    let brawler = spawn_foe(.Brawler, Vector3(0, 0, -5))
+    pose(cy, .RightHand, CFrame(2, 4, -1.5))
+    await task.wait(0.1)
+    expect(brawler.health == 80 - 45)
+    expect(sword.place == .Held)
+
+    pose(cy, .RightHand, CFrame(-2, 4, -1.5))
+    await task.wait(0.5)
+    expect(brawler.health == 80 - 45)
+    pose(cy, .RightHand, CFrame(2, 4, -1.5))
+    await task.wait(0.1)
+    expect(brawler.mind == .Broken)
+    expect(Smith.of(cy)!.coins == 5)
+}
+
+test("a slow touch hurts nothing") {
+    let di = await join("Di", at: Vector3(0, 3, 0))
+    make_item(.Sword, CFrame(-1, 4, -1.5))
+    pose(di, .RightHand, CFrame(-1, 4, -1.5))
+    press(di, .E)
+    await task.wait(0.2)
+    let brawler = spawn_foe(.Brawler, Vector3(0, 0, -5))
+
+    for step in 1..10 {
+        pose(di, .RightHand, CFrame(-1 + step * 0.1, 4, -1.5))
+        await task.wait(0.05)
+    }
+
+    expect(brawler.health == 80)
+}

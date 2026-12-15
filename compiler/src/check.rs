@@ -880,7 +880,7 @@ fn decl_name(d: &DeclKind) -> &'static str {
         DeclKind::Impl { .. } => "`impl`",
         DeclKind::TypeAlias { .. } => "`type`",
         DeclKind::Text { .. } => "`text`",
-        DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
+        DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. } => "`use`",
     }
 }
 
@@ -1324,12 +1324,10 @@ impl<'a> Checker<'a> {
                         name.text
                     ),
                 )
-                .help(
-                    format!(
-                        "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
-                        name.text
-                    ),
-                ),
+                .help(format!(
+                    "in a block after it: `use \"{path}\" as {} {{ fn init() }}`; or, to run it as the game starts and call nothing of it, `use \"{path}\"`",
+                    name.text
+                )),
             );
             return;
         }
@@ -1459,6 +1457,27 @@ impl<'a> Checker<'a> {
         let span = self.tree.stmt(id).span;
         let (path, kind) = match decl {
             DeclKind::Use { path, kind } => (path, kind),
+            DeclKind::RunLuau { path } => {
+                if stage == Stage::Values {
+                    if !mods.is_empty() {
+                        self.error(mods[0].span, "`use` takes no words before it");
+                    }
+                    if !path.starts_with("@game/") {
+                        self.diags.push(
+                            Diagnostic::new(
+                                span,
+                                "a Luau module of the place is named by its path from `@game/`",
+                            )
+                            .help("as in `use \"@game/ServerScriptService/RoundHandler\"`"),
+                        );
+                    } else if self.p.runs.contains(path) {
+                        self.error(span, format!("`{path}` is already run above"));
+                    } else {
+                        self.p.runs.push(path.clone());
+                    }
+                }
+                return;
+            }
             DeclKind::UseLuau { path, name, items } => {
                 self.pkg_uses[self.cur].insert(name.text.clone());
                 if stage == Stage::Values {
@@ -4535,18 +4554,24 @@ impl<'a> Checker<'a> {
                 Some(ActionKind::Direction2D)
             }
             Ty::Struct(s, _) if Some(*s) == self.aim => Some(ActionKind::Aim),
+            Ty::Data(d, _) if api().datatypes[*d as usize].name == "CFrame" => {
+                Some(ActionKind::Pose)
+            }
             _ => None,
         };
         let Some(kind) = kind else {
             self.diags.push(
                 Diagnostic::new(
                     name.span,
-                    format!("an action is a `bool`, a `number`, a `Vector2` or an `Aim`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
+                    format!("an action is a `bool`, a `number`, a `Vector2`, an `Aim` or a `CFrame`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
                 )
-                .help("a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`"),
+                .help("a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`; a head or hand a `CFrame` with `@track(.RightHand)`"),
             );
             return ty;
         };
+        if kind == ActionKind::Pose {
+            return self.pose(sid, attrs, name, ty, default);
+        }
         let state = if kind == ActionKind::Aim { BOOL } else { ty };
         if let Some(d) = default {
             self.diags.push(
@@ -4575,6 +4600,7 @@ impl<'a> Checker<'a> {
         let mut found = false;
         let mut limit = None;
         let mut limited = false;
+        let mut vr: Option<Option<Keys>> = None;
         for a in attrs {
             if a.name.text == "limit" {
                 if limited {
@@ -4586,10 +4612,17 @@ impl<'a> Checker<'a> {
                 continue;
             }
             if a.name.text != "keys" {
+                let help = if matches!(a.name.text.as_str(), "track" | "reach") {
+                    format!(
+                        "`@{}` goes before a `CFrame`, a head or hand the player moves; `{n}` is pressed or moved by keys",
+                        a.name.text
+                    )
+                } else {
+                    "an action says its keys, `@keys(.Space, .ButtonA, touch: \"Jump\")`, and may take `@limit(per_second: 4)`".to_string()
+                };
                 self.diags.push(
-                    Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text)).help(
-                        "an action says its keys, `@keys(.Space, .ButtonA, touch: \"Jump\")`, and may take `@limit(per_second: 4)`",
-                    ),
+                    Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text))
+                        .help(help),
                 );
                 continue;
             }
@@ -4630,15 +4663,39 @@ impl<'a> Checker<'a> {
                             );
                         }
                     }
+                    Some(t) if t.text == "vr" => {
+                        if vr.is_some() {
+                            self.error(t.span, "an action takes one `vr:` button".to_string());
+                            continue;
+                        }
+                        if matches!(self.tree.expr(arg.value).kind, ExprKind::Nil) {
+                            vr = Some(None);
+                            continue;
+                        }
+                        let Some(k) = self.keys(arg.value, kind, n) else {
+                            continue;
+                        };
+                        if k.parts()
+                            .iter()
+                            .any(|(key, _)| device(key) != Device::Gamepad)
+                        {
+                            self.diags.push(
+                                Diagnostic::new(at, "`vr:` is a button of a headset's controllers, which report as a gamepad's".to_string())
+                                    .help("`vr: .ButtonR1` for a grip, `.ButtonR2` for a trigger, `.ButtonA`, `.Thumbstick2`, or `vr: nil` for none in a headset"),
+                            );
+                            continue;
+                        }
+                        vr = Some(Some(k));
+                    }
                     Some(other) => self.diags.push(
                         Diagnostic::new(
                             other.span,
                             format!(
-                                "`@keys` takes keys, then `touch:`; it has no `{}:`",
+                                "`@keys` takes keys, then `vr:` and `touch:`; it has no `{}:`",
                                 other.text
                             ),
                         )
-                        .help("`@keys(.Space, .ButtonA, touch: \"Jump\")`"),
+                        .help("`@keys(.Space, .ButtonA, vr: .ButtonB, touch: \"Jump\")`"),
                     ),
                     None => {
                         if let Some(k) = self.keys(arg.value, kind, n) {
@@ -4703,6 +4760,8 @@ impl<'a> Checker<'a> {
             touch,
             hears: Hears::Nothing,
             limit,
+            vr,
+            track: None,
         };
         match def {
             Some(d) => d.actions.push(action),
@@ -4715,6 +4774,160 @@ impl<'a> Checker<'a> {
             self.aim_buttons.push((sid, n.clone(), at));
         }
         state
+    }
+
+    /// Whether an input struct's action is a head or hand, a `Pose`.
+    fn is_pose(&self, sid: StructId, i: u32) -> bool {
+        self.p
+            .inputs
+            .iter()
+            .find(|d| d.sid == sid)
+            .and_then(|d| d.actions.get(i as usize))
+            .is_some_and(|a| a.kind == ActionKind::Pose)
+    }
+
+    /// A `CFrame` action: a head or hand the player moves, `@track(.Head)`,
+    /// `.LeftHand` or `.RightHand`, with `@reach(n)`, the studs past which
+    /// the server pulls it back. It has no keys: a headset moves it, and
+    /// without one the camera and where the player aims.
+    fn pose(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        name: &tree::Name,
+        ty: TypeId,
+        default: Option<ExprId>,
+    ) -> TypeId {
+        let n = &name.text;
+        if let Some(d) = default {
+            self.diags.push(
+                Diagnostic::new(
+                    self.tree.expr(d).span,
+                    "a head or hand is where the player has it: it starts nowhere of the game's"
+                        .to_string(),
+                )
+                .help("take the `= ...` away"),
+            );
+        }
+        let mut track: Option<String> = None;
+        let mut reach: Option<f64> = None;
+        let mut seen_track = false;
+        let mut seen_reach = false;
+        for a in attrs {
+            let args = a.args.as_deref().unwrap_or(&[]);
+            match a.name.text.as_str() {
+                "track" => {
+                    if seen_track {
+                        self.error(a.span, "a pose takes one `@track`".to_string());
+                        continue;
+                    }
+                    seen_track = true;
+                    let item = match args {
+                        [arg] if arg.name.is_none() => match &self.tree.expr(arg.value).kind {
+                            ExprKind::Case(k) => Some(k.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    match item {
+                        Some(k) if matches!(k.text.as_str(), "Head" | "LeftHand" | "RightHand") => {
+                            self.track_member(k.span);
+                            track = Some(k.text.clone())
+                        }
+                        Some(k) if k.text == "Floor" => self.diags.push(
+                            Diagnostic::new(k.span, "`.Floor` is where the play area is, not something the player moves".to_string())
+                                .help("`@track(.Head)`, `@track(.LeftHand)` or `@track(.RightHand)`"),
+                        ),
+                        _ => self.diags.push(
+                            Diagnostic::new(a.span, "`@track` names what the player moves: `.Head`, `.LeftHand` or `.RightHand`".to_string())
+                                .help("`@track(.RightHand)`"),
+                        ),
+                    }
+                }
+                "reach" => {
+                    if seen_reach {
+                        self.error(a.span, "a pose takes one `@reach`".to_string());
+                        continue;
+                    }
+                    seen_reach = true;
+                    let value = match args {
+                        [arg] if arg.name.is_none() => match self.tree.expr(arg.value).kind {
+                            ExprKind::Number(x, _) if x > 0.0 && x.is_finite() => Some(x),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    match value {
+                        Some(x) => reach = Some(x),
+                        None => self.diags.push(
+                            Diagnostic::new(a.span, "`@reach` is how many studs a hand may be from the head, or the head from the character's root, a number above 0 written out".to_string())
+                                .help("`@reach(4)`"),
+                        ),
+                    }
+                }
+                "keys" => self.diags.push(
+                    Diagnostic::new(a.span, format!("`{n}` is a `CFrame`, a head or hand the player moves: no key moves it"))
+                        .help("`@track(.RightHand)` names the hand; without a headset Rivet puts it where the player aims"),
+                ),
+                "limit" => self.diags.push(
+                    Diagnostic::new(a.span, format!("`{n}` is sent at most 20 times a second already, and with each press"))
+                        .help("take `@limit` away"),
+                ),
+                other => self.diags.push(
+                    Diagnostic::new(a.span, format!("a pose has no `@{other}`"))
+                        .help("`@track(.RightHand)` and `@reach(4)`"),
+                ),
+            }
+        }
+        if !seen_track {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` is a `CFrame`, so it is a head or hand the player moves, and says which"))
+                    .help("`@track(.RightHand)` before it, with `@reach(4)`"),
+            );
+            return ty;
+        }
+        if !seen_reach {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` doesn't say how far it reaches, so the server can't tell a hand from one a client made up"))
+                    .help(if track.as_deref() == Some("Head") {
+                        "`@reach(3)`: the studs the head may be from the character's root"
+                    } else {
+                        "`@reach(4)`: the studs the hand may be from the head"
+                    }),
+            );
+            return ty;
+        }
+        let (Some(track), Some(reach)) = (track, reach) else {
+            return ty;
+        };
+        let twice = self.p.inputs.iter().find(|d| d.sid == sid).and_then(|d| {
+            d.actions
+                .iter()
+                .find(|a| a.track.as_ref().is_some_and(|t| t.0 == track))
+                .map(|a| a.name.clone())
+        });
+        if let Some(other) = twice {
+            self.error(name.span, format!("`{other}` tracks `.{track}` already"));
+            return ty;
+        }
+        let action = ActionDef {
+            name: n.clone(),
+            kind: ActionKind::Pose,
+            keys: Vec::new(),
+            touch: None,
+            hears: Hears::Nothing,
+            limit: None,
+            vr: None,
+            track: Some((track, reach)),
+        };
+        match self.p.inputs.iter_mut().find(|d| d.sid == sid) {
+            Some(d) => d.actions.push(action),
+            None => self.p.inputs.push(InputDef {
+                sid,
+                actions: vec![action],
+            }),
+        }
+        ty
     }
 
     /// `@limit(per_second: n)` before an action the server hears: how many
@@ -4838,6 +5051,13 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// For the editor: `.RightHand` in `@track` or `pose` is a `UserCFrame`.
+    fn track_member(&mut self, span: Span) {
+        if let Some(&e) = api().enum_index.get("UserCFrame") {
+            self.member(span, Recv::RobloxEnum(e));
+        }
+    }
+
     /// For the editor: `Pressed` or `GetState` names an InputAction's member.
     fn action_member(&mut self, span: Span) {
         let ty = self
@@ -4931,6 +5151,7 @@ impl<'a> Checker<'a> {
             {
                 Some(Keys::Four(u.clone(), l.clone(), d.clone(), r.clone()))
             }
+            (ActionKind::Pose, _) => None,
             (ActionKind::Direction2D, _) => wrong(
                 self,
                 format!("`{action}` is a `Vector2`"),
@@ -6588,7 +6809,10 @@ impl<'a> Checker<'a> {
             return;
         }
         if let StmtKind::Decl { mods, decl, .. } = &stmt.kind {
-            if matches!(decl, DeclKind::Use { .. } | DeclKind::UseLuau { .. }) {
+            if matches!(
+                decl,
+                DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. }
+            ) {
                 if !self.at_top() || self.owner.is_some() {
                     self.error(span, "`use` goes at the top of a file");
                 } else {
@@ -11676,6 +11900,13 @@ impl<'a> Checker<'a> {
                     let Some(i) = self.action_index(sid, field) else {
                         return self.err_expr(span);
                     };
+                    if self.is_pose(sid, i) {
+                        self.diags.push(
+                            Diagnostic::new(span, format!("`{n}.{}` is a head or hand, Rivet's own and not an `InputAction`", field.text))
+                                .help(format!("read where it is with `{n}.{}.GetState()` on a client, `{n}.of(player).{}` on the server", field.text, field.text)),
+                        );
+                        return self.err_expr(span);
+                    }
                     let ty = self
                         .p
                         .types
@@ -13529,6 +13760,11 @@ impl<'a> Checker<'a> {
                 return self.play_input(verb, args, span);
             }
             ExprKind::Name(name)
+                if self.lookup(name).is_none() && self.in_test && name == "pose" =>
+            {
+                return self.play_pose(args, span);
+            }
+            ExprKind::Name(name)
                 if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
             {
                 for a in args {
@@ -15167,6 +15403,67 @@ impl<'a> Checker<'a> {
     /// Vector2(0, 1))` in a test: what that player's client sends for each
     /// action of an `input struct` the key, or the touch button of that
     /// text, is bound to.
+    /// `pose(ana, .RightHand, at)` in a test: Ana's client has that hand
+    /// at `at`, a `CFrame` in the world, and sends where her heads and hands
+    /// are, as a client does, to each `Pose` the server hears tracking it.
+    fn play_pose(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let usage = "`pose` takes the player, `.Head`, `.LeftHand` or `.RightHand`, and where it is: `pose(ana, .RightHand, CFrame(2, 4, -1))`";
+        if args.len() != 3 || args.iter().any(|a| a.name.is_some()) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, usage.to_string());
+            return self.err_expr(span);
+        }
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let cframe = self
+            .p
+            .types
+            .add(Ty::Data(api().datatype_index["CFrame"] as u32, Vec::new()));
+        let who = self.expr_to(args[0].value, player);
+        let key = self.tree.expr(args[1].value).clone();
+        let at = self.expr_to(args[2].value, cframe);
+        let what = match &key.kind {
+            ExprKind::Case(k) if matches!(k.text.as_str(), "Head" | "LeftHand" | "RightHand") => {
+                self.track_member(k.span);
+                k.text.clone()
+            }
+            _ => {
+                self.error(key.span, usage.to_string());
+                return self.err_expr(span);
+            }
+        };
+        let mut moves: Vec<(StructId, u32, &'static str)> = Vec::new();
+        for def in &self.p.inputs {
+            if self.p.structs[def.sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            for (i, a) in def.actions.iter().enumerate() {
+                if a.track.as_ref().is_some_and(|t| t.0 == what) {
+                    moves.push((def.sid, i as u32, ""));
+                }
+            }
+        }
+        if moves.is_empty() {
+            self.diags.push(
+                Diagnostic::new(key.span, format!("no input struct the server hears tracks `.{what}`"))
+                    .help(format!("a test poses what an `input struct` tracks: `@track(.{what})` before a `CFrame` field")),
+            );
+            return self.err_expr(span);
+        }
+        let k = self.p.input_plays.len() as u32;
+        self.p.input_plays.push(moves);
+        self.plays.push((k, key.span, what, false));
+        self.p.add(
+            TExprKind::Play(Play::Input(InputVerb::Pose, k), vec![who, at]),
+            UNIT,
+            span,
+        )
+    }
+
     fn play_input(&mut self, verb: InputVerb, args: &[Arg], span: Span) -> TExprId {
         let player = self
             .p
@@ -15182,7 +15479,7 @@ impl<'a> Checker<'a> {
             InputVerb::Hold => {
                 "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
             }
-            InputVerb::Release => {
+            InputVerb::Release | InputVerb::Pose => {
                 "`release` takes the player and a key, or a touch button's text: `release(ana, .LeftShift)`"
             }
         };

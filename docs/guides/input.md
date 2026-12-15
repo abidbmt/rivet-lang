@@ -265,6 +265,66 @@ ok    a throw lands where Ana aims
 
 Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them. Don't aim with a mouse's `Hit` or `Target` either: on a gamepad it is where a mouse last was, and on touch the last tap.
 
+## Heads and hands, for VR
+
+In a headset the player's head and hands are input too. A `CFrame` in an `input struct` is one of them: `@track` names which, and `@reach` how far it may be from the body, so the server can tell a hand from one a client made up.
+
+```rivet,new
+input struct Body {
+    @track(.Head)
+    @reach(3)
+    head: CFrame
+
+    @track(.RightHand)
+    @reach(4)
+    right: CFrame
+
+    @keys(.MouseLeftButton, .ButtonR2, vr: .ButtonR1, touch: "Grab")
+    grab: bool
+
+    @keys(.R, .ButtonX, vr: nil, touch: "Reload")
+    reload: bool
+}
+
+var grabbed: [Vector3] = []
+
+on Body.grab.Pressed |player| {
+    grabbed.push(Body.of(player).right.Position)
+}
+```
+
+`Body.of(player).right` is where the server last heard the hand, and `on Body.right.StateChanged |player, at|` runs on each change. A client sends the hands before each press and release, so a grab finds the hand where it was when the player gripped, and between presses at most 20 times a second while one moves. The server drops a pose that isn't a finite `CFrame`, and pulls one past its reach back: the head to 3 studs of the character's root, the hand to 4 of the head.
+
+A headset's controllers report as a gamepad, so `vr: .ButtonR1` binds the grip in place of the action's gamepad buttons while a headset is worn, and `vr: nil` binds none: a player in a headset reloads with their hands.
+
+Without a headset Rivet stands in for the poses, so the same game plays at a computer, on a gamepad or on a phone:
+
+| | In a headset | Without one |
+|---|---|---|
+| `.Head` | where the player's head is | the camera |
+| `.RightHand` | the right controller | 2.2 studs along the aim, through the mouse or the middle of the screen |
+| `.LeftHand` | the left controller | low before the camera |
+
+On a client, `Body.right.GetState()` is where the hand is now, in the world.
+
+In a test, `pose(ana, .RightHand, CFrame(1, 4, -2))` moves Ana's hand there, as her headset would, through the same checks:
+
+```rivet
+test("a grab finds the hand where it was") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    pose(ana, .RightHand, CFrame(1, 4, -2))
+    press(ana, .MouseLeftButton)
+    await task.wait(0.1)
+    expect(grabbed[1] == Vector3(1, 4, -2))
+}
+```
+
+```text
+$ rivet test my-game
+ok    a grab finds the hand where it was
+1 test: 1 passed, 0 failed
+```
+
 ## Where it is in the reference
 
 [language.md, Input](../../language.md#input).

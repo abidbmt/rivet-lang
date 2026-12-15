@@ -1,0 +1,16 @@
+let JOINED = Color3.fromRGB(100, 207, 100)
+
+fn joined(name: string) -> Rich {
+    "<font color='{JOINED}'>{name} has joined the server.</font>"
+}
+
+fn left(name: string) -> Rich {
+    "<font color={JOINED}>{name} has left the server.</font>"
+}
+
+test("a colour in quotes is written as hex, as one out of them") {
+    let hex: Rich = "<font color='#64cf64'>Ana has joined the server.</font>"
+    expect(joined("Ana") == hex)
+    let out: Rich = "<font color='#64cf64'>Bo has left the server.</font>"
+    expect(left("Bo") == out)
+}

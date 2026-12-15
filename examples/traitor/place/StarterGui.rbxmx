@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="StarterGui" referent="RBX0">
+    <Properties>
+      <string name="Name">StarterGui</string>
+      <token name="ScreenOrientation">2</token>
+      <token name="VirtualCursorMode">2</token>
+    </Properties>
+  </Item>
+</roblox>

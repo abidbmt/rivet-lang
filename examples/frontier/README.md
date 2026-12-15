@@ -52,8 +52,8 @@ Written before any Rivet, from what Age of Empires 2 and StarCraft 2 do and what
 **Under it, from the study**
 
 26. The server steps the match 10 times a second (Age of Empires' turns, Planetary Annihilation's ticks), and every client draws between steps.
-27. The simulation is in whole numbers, with its own random numbers, so a match played again from its seed and its orders comes out the same: off Roblox and on it, interpreted and native, at every optimization level. Each match ends with a check number of its state, and a test replays a match to the same number. (Pain 74.)
-28. Each player is sent, 10 times a second, only the units and buildings their side sees, and of those only what changed since they last heard, rounded to what the screen needs. (Pain 73.)
+27. The simulation is in whole numbers, with its own random numbers, so a match played again from its seed and its orders comes out the same: off Roblox and on it, interpreted and native, at every optimization level. Each match ends with a check number of its state, and a test replays a match to the same number. (Pain 75.)
+28. Each player is sent, 10 times a second, only the units and buildings their side sees, and of those only what changed since they last heard, rounded to what the screen needs. (Pains 73 and 74.)
 29. Scale: 1,600 units, 8 sides at 200, step within the server's frame; the bytes each player gets a second are measured beside careful hand-written Luau.
 
 ## Playing it
@@ -106,8 +106,8 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 
 ## The pains it removes
 
-73. **Each player is sent only what they may see, and only what changed.** Not yet a form: `unit_news` in wire.rivet keeps what each player was told and compares, as Astro Force does by hand. What Rivet does give: the lists of structs go packed by shape, each field in the bytes its bounds need, with no table per unit.
-74. **A simulation that comes out the same everywhere.** Ints are exact in Rivet and every optimization level keeps results (limit 1), so a match played from its seed and commands gives one check number off Roblox, on a real server, interpreted and native. The tests hold it to that.
+73. **Each player is sent only what they may see,** and 74, **only what changed.** Not yet a form: `unit_news` in wire.rivet keeps what each player was told and compares, as Astro Force does by hand. What Rivet does give: the lists of structs go packed by shape, each field in the bytes its bounds need, with no table per unit.
+75. **A simulation that comes out the same everywhere.** Ints are exact in Rivet and every optimization level keeps results (limit 1), so a match played from its seed and commands gives one check number off Roblox, on a real server, interpreted and native. The tests hold it to that.
 13. **Sending less by hand.** `see_units(player, gone, fresh, moved)` is a call; the compiler packs it.
 16. **Rate limits and checks.** `@limit(per_second: 30, units: 200)` on `command`, and every command is checked against the side's own units and buildings in orders.rivet.
 41. **Every device.** One `input struct` gives keyboard, gamepad and touch their bindings: `@keys(.MouseLeftButton, .ButtonA, touch: "Select") pick: Aim`.

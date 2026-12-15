@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="TextChatService" referent="RBX0">
+    <Properties>
+      <string name="Name">TextChatService</string>
+      <token name="ChatVersion">1</token>
+      <bool name="CreateDefaultCommands">false</bool>
+    </Properties>
+  </Item>
+</roblox>

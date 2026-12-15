@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="ChatWindowConfiguration" referent="RBX0">
+    <Properties>
+      <string name="Name">ChatWindowConfiguration</string>
+      <bool name="Enabled">false</bool>
+      <Font name="FontFace"><Family><url>rbxasset://fonts/families/BuilderSans.json</url></Family><Weight>400</Weight><Style>Normal</Style><CachedFaceId><url></url></CachedFaceId></Font>
+      <int64 name="TextSize">18</int64>
+    </Properties>
+  </Item>
+</roblox>
