@@ -696,11 +696,13 @@ pub fn spawn_foe(region: Spawns) -> Brain? {
     let size = info.size * scale
     let health = info.health * health_times
 
+    let place = CFrame(at + Vector3(0, size, 0)) * CFrame.Angles(0, math.rad(math.random(1, 360)), 0)
+
     let part = Part(
         Name: info.name,
         Shape: .Ball,
         Size: Vector3(size, size, size),
-        CFrame: CFrame(at + Vector3(0, size, 0)) * CFrame.Angles(0, math.rad(math.random(1, 360)), 0),
+        CFrame: place,
         Transparency: 1,
         CustomPhysicalProperties: PhysicalProperties.new(5, 0.4, 0.2),
         Parent: foe_folder,
@@ -721,7 +723,7 @@ pub fn spawn_foe(region: Spawns) -> Brain? {
         )
     }
 
-    turn.CFrame = part.CFrame
+    turn.CFrame = place
     part.SetNetworkOwner()
 
     let body = Foe.add(

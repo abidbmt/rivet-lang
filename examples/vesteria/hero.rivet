@@ -60,6 +60,11 @@ pub player struct Vitals {
     health_pool: number = 0
     mana_pool: number = 0
     placed: bool = false
+    stamina: number = 3
+    running: bool = false
+    tired: bool = false
+    still: bool = false
+    jumped: Moment = Moment.now() - 60
 }
 
 asset struct Cheers {
@@ -79,11 +84,21 @@ pub fn refresh(player: Player) {
 
     vitals.stats = stats_of(hero.level, hero.points, hero.gear, food)
     vitals.mana = math.min(vitals.mana, vitals.stats.max_mana)
+    vitals.stamina = math.min(vitals.stamina, vitals.stats.stamina)
     let humanoid = player.Character?.Humanoid ?? return
+    let walk = vitals.stats.walk_speed
     humanoid.MaxHealth = vitals.stats.max_health
-    humanoid.WalkSpeed = vitals.stats.walk_speed
     humanoid.UseJumpPower = true
-    humanoid.JumpPower = vitals.stats.jump
+
+    humanoid.WalkSpeed = if vitals.still {
+        0
+    } else if vitals.running {
+        walk * 2 + 1
+    } else {
+        walk
+    }
+
+    humanoid.JumpPower = if vitals.still or vitals.tired { 0 } else { vitals.stats.jump }
 }
 
 pub fn alive(player: Player) -> bool {
@@ -394,9 +409,13 @@ fn fell(player: Player, at: CFrame) {
 on Players.spawned |player, character, life| {
     let hero = Hero.of(player) ?? return
     let vitals = Vitals.of(player) ?? return
+    vitals.running = false
+    vitals.tired = false
+    vitals.still = false
     refresh(player)
     character.Humanoid.Health = character.Humanoid.MaxHealth
     vitals.mana = vitals.stats.max_mana
+    vitals.stamina = vitals.stats.stamina
 
     if not vitals.placed {
         vitals.placed = true

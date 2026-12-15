@@ -1,6 +1,8 @@
-use items.{Slot, Stat}
+use items.{Item, Slot, Stat}
 use hero.{Hero, Vitals, Stack, BAG_SIZE, raise, equip, unequip, use_item, drop_item, go_home}
 use levels.{exp_to_next_level}
+use shop.{Keeper, shelf, price, buy, sell}
+use skills.{Skill, Casting, Cast, icon_of}
 use rivet.note.{note}
 use rivet.text.{grouped}
 
@@ -12,6 +14,8 @@ let HEALTH = Color3.fromRGB(214, 52, 48)
 let MANA = Color3.fromRGB(60, 120, 230)
 let EXP = Color3.fromRGB(240, 200, 60)
 let GOLD = Color3.fromRGB(255, 210, 60)
+let STAMINA = Color3.fromRGB(46, 153, 46)
+let TIRED = Color3.fromRGB(255, 255, 127)
 
 client input struct Menus {
     @keys(.B, .ButtonY, touch: "Bag")
@@ -26,6 +30,7 @@ client var max_health: number = 1
 client var bag_open = false
 client var stats_open = false
 client var picked: int? = nil
+client var shop_open = false
 
 client fn bar(color: Color3, filled: number, text: string, y: int) -> Frame {
     Frame(
@@ -175,6 +180,16 @@ client fn action_text(stack: Stack?) -> string {
     }
 }
 
+client fn drop_text(stack: Stack?) -> string {
+    let held = stack ?? return ""
+
+    if shop_open {
+        "Sell for {grouped(held.item.info().sell * held.count)}"
+    } else {
+        "Drop"
+    }
+}
+
 client fn bag_window() -> Frame {
     Frame(
         AnchorPoint: Vector2(1, 0.5),
@@ -243,7 +258,7 @@ client fn bag_window() -> Frame {
             Position: UDim2(0.52, 0, 0, 474),
             Size: UDim2(0.48, 0, 0, 34),
             BackgroundColor3: EDGE,
-            Text: "Drop",
+            Text: drop_text(picked_stack()),
             TextColor3: LIGHT,
             Font: .SourceSansBold,
             TextScaled: true,
@@ -264,8 +279,14 @@ client fn bag_window() -> Frame {
 
         on drop.Activated {
             let place = picked ?? return
-            drop_item(place)
+            let stack = picked_stack() ?? return
             picked = nil
+
+            if shop_open {
+                await sell(place, stack.count)
+            } else {
+                drop_item(place)
+            }
         }
     }
 }
@@ -349,6 +370,185 @@ client fn stats_window() -> Frame {
     }
 }
 
+-- Stamina, beside the screen's middle, only while it isn't full.
+client fn stamina_bar() -> Frame {
+    let vitals = Vitals.mine
+    let most = vitals.stats.stamina
+
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0.5, 60, 0.5, 0),
+        Size: UDim2(0, 10, 0, most * 10),
+        BackgroundColor3: PANEL,
+        BorderSizePixel: if vitals.tired { 2 } else { 0 },
+        BorderColor3: TIRED,
+        Visible: vitals.stamina < most,
+    ) {
+        Frame(
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 0, 1, 0),
+            Size: UDim2(1, 0, math.clamp(vitals.stamina / most, 0, 1), 0),
+            BackgroundColor3: STAMINA,
+            BorderSizePixel: 0,
+        )
+    }
+}
+
+client fn skill_button(skill: Skill, action: InputAction) -> Frame {
+    let info = skill.info()
+    let cooling = Casting.mine.cooling.has(skill)
+    let short = Vitals.mine.mana < info.mana
+
+    Frame(
+        Size: UDim2(0, 64, 0, 64),
+        BackgroundColor3: PANEL,
+        BorderSizePixel: 0,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        ImageLabel(
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            Image: icon_of(skill),
+            ImageTransparency: if cooling or short { 0.6 } else { 0 },
+        )
+
+        InputActionLabel(
+            AnchorPoint: Vector2(0, 0),
+            Position: UDim2(0, 2, 0, 2),
+            Size: UDim2(0, 20, 0, 20),
+            InputAction: action,
+        )
+
+        TextLabel(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 1, 2),
+            Size: UDim2(1, 20, 0, 16),
+            BackgroundTransparency: 1,
+            Text: "{info.name}  {info.mana} MP",
+            TextColor3: if short { HEALTH } else { DIM },
+            TextStrokeTransparency: 0.5,
+            Font: .SourceSans,
+            TextScaled: true,
+        )
+    }
+}
+
+client fn skill_bar() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 1),
+        Position: UDim2(0.5, 0, 1, -30),
+        Size: UDim2(0, 140, 0, 64),
+        BackgroundTransparency: 1,
+    ) {
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 12))
+        skill_button(.Regeneration, Cast.regenerate)
+        skill_button(.GroundSlam, Cast.slam)
+    }
+}
+
+client fn ware(item: Item) -> Frame {
+    let info = item.info()
+    let cost = price(item)
+
+    Frame(Size: UDim2(1, 0, 0, 44), BackgroundColor3: PANEL, BorderSizePixel: 0) {
+        UICorner(CornerRadius: UDim(0, 6))
+        ImageLabel(Size: UDim2(0, 44, 0, 44), BackgroundTransparency: 1, Image: info.icon)
+
+        TextLabel(
+            Position: UDim2(0, 52, 0, 2),
+            Size: UDim2(1, -140, 0, 22),
+            BackgroundTransparency: 1,
+            Text: info.name,
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        TextLabel(
+            Position: UDim2(0, 52, 0, 24),
+            Size: UDim2(1, -140, 0, 18),
+            BackgroundTransparency: 1,
+            Text: "{grouped(cost)} gold",
+            TextColor3: if Hero.mine.gold >= cost { GOLD } else { DIM },
+            Font: .SourceSans,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let buying = TextButton(
+            AnchorPoint: Vector2(1, 0.5),
+            Position: UDim2(1, -6, 0.5, 0),
+            Size: UDim2(0, 76, 0, 32),
+            BackgroundColor3: EDGE,
+            Text: "Buy",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        on buying.Activated {
+            await buy(item, 1)
+        }
+    }
+}
+
+client fn shop_window() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0, 16, 0.5, -40),
+        Size: UDim2(0, 320, 0, 460),
+        BackgroundColor3: Color3.fromRGB(24, 20, 30),
+        BackgroundTransparency: 0.1,
+        Visible: shop_open,
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+        UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+        TextLabel(
+            Size: UDim2(1, -40, 0, 26),
+            BackgroundTransparency: 1,
+            Text: "Shop",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let close = TextButton(
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, 0, 0, 0),
+            Size: UDim2(0, 30, 0, 26),
+            BackgroundColor3: EDGE,
+            Text: "X",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        on close.Activated {
+            shop_open = false
+        }
+
+        ScrollingFrame(
+            Position: UDim2(0, 0, 0, 34),
+            Size: UDim2(1, 0, 1, -44),
+            BackgroundTransparency: 1,
+            AutomaticCanvasSize: .Y,
+            CanvasSize: UDim2(0, 0, 0, 0),
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+
+            for item in shelf() {
+                ware(item)
+            }
+        }
+    }
+}
+
 client fn fallen_window() -> Frame {
     Frame(
         Size: UDim2(1, 0, 1, 0),
@@ -397,6 +597,28 @@ client {
 
     on Menus.stats.Pressed {
         stats_open = not stats_open
+        shop_open = false
+    }
+
+    on Keeper.added |keeper| {
+        let prompt = ProximityPrompt(
+            ActionText: "Shop",
+            ObjectText: keeper.name,
+            MaxActivationDistance: 12,
+            HoldDuration: 0,
+            RequiresLineOfSight: false,
+            Parent: keeper,
+        )
+
+        on prompt.Triggered {
+            shop_open = true
+            stats_open = false
+            bag_open = true
+        }
+
+        on prompt.PromptHidden {
+            shop_open = false
+        }
     }
 
     on Players.spawned |player, character, life| {
@@ -424,8 +646,11 @@ client {
 
     ScreenGui(Name: "Vesteria", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         hud()
+        skill_bar()
+        stamina_bar()
         bag_window()
         stats_window()
+        shop_window()
         fallen_window()
 
         TextLabel(
