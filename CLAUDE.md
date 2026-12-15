@@ -4,7 +4,7 @@ Rivet is a language made for Roblox games that compiles to Luau. It is private, 
 
 ## The method
 
-1. **One goal at a time: the next game the owner can play.** All work moves toward it, following plan.md's steps in order. A game is a few hundred lines of Rivet, built into a place the owner opens in Studio. It names the pains it removes, by number.
+1. **One goal at a time: the next game the owner can play.** All work moves toward it, following plan.md's steps in order. A small game is a few hundred lines of Rivet, built into a place the owner opens in Studio. It names the pains it removes, by number. One large game, the size of a real one, grows beside them: every form a small game adds lands in it too (plan.md, step 22).
 2. **Claude makes the choices.** Judge each one on the sheet (plan.md, "The sheet"), as a whole, on the same game code. Write it as one entry, a file of its own in [decisions/](decisions/README.md), with the code before and after. No branches per option, pages, pick notes, reviews or look-backs. Ask the owner no design questions.
 3. **Two ways only when truly unsure,** and both fit in an afternoon. The same thread tries both on the same code and writes one line on the result.
 4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, keeps the old form as an error whose fix writes the new one (`Diagnostic::old_form`), and rewrites the games and tests with `rivet fix`. Nothing changes Rivet's look without showing up there.
