@@ -155,6 +155,7 @@ pub fn check_names(
     c.p.body = body;
     c.hidden_params();
     c.heard();
+    c.changed_tables();
     c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
@@ -2287,6 +2288,81 @@ impl<'a> Checker<'a> {
             words.push(name);
             Some(words.join(" "))
         })
+    }
+
+    /// A top-level `let` of a list or struct is on both sides, each its own
+    /// copy, only while no code changes it: one changed in place, `moves.push(x)`
+    /// or `best.score = 3`, is state, and the server's.
+    fn changed_tables(&mut self) {
+        let p = &self.p;
+        let root = |mut e: TExprId| loop {
+            match &p.expr(e).kind {
+                TExprKind::Field(o, _) | TExprKind::ListIndex(o, _) | TExprKind::Index(o, _) => {
+                    e = *o
+                }
+                TExprKind::Local(l) => return Some(*l),
+                _ => return None,
+            }
+        };
+        let mut changed: Vec<LocalId> = Vec::new();
+        for e in 0..p.exprs.len() as TExprId {
+            match &p.expr(e).kind {
+                TExprKind::Push(o, _)
+                | TExprKind::Clear(o)
+                | TExprKind::Retain(o, _)
+                | TExprKind::Sort(o, _)
+                | TExprKind::ListRemove(o, _)
+                | TExprKind::Pop(o)
+                | TExprKind::SetAdd(o, _) => changed.extend(root(*o)),
+                _ => {}
+            }
+        }
+        let mut blocks: Vec<&Block> = vec![&p.body];
+        blocks.extend(p.fns.iter().map(|f| &f.body));
+        for id in 0..p.exprs.len() as TExprId {
+            blocks.extend(p.inner_blocks(id));
+        }
+        while let Some(b) = blocks.pop() {
+            for s in &b.stmts {
+                match s {
+                    TStmt::Assign {
+                        place: Place::Field(o, _) | Place::Index(o, _) | Place::ListIndex(o, _),
+                        ..
+                    } => changed.extend(root(*o)),
+                    TStmt::While { body, .. }
+                    | TStmt::Range { body, .. }
+                    | TStmt::Each { body, .. }
+                    | TStmt::On { body, .. }
+                    | TStmt::After { body, .. }
+                    | TStmt::Spawn { body, .. }
+                    | TStmt::Client { body, .. }
+                    | TStmt::Defer { body, .. } => blocks.push(body),
+                    _ => {}
+                }
+            }
+        }
+        let top: HashSet<LocalId> = p
+            .body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Let { local, .. } => Some(*local),
+                _ => None,
+            })
+            .collect();
+        for l in changed {
+            let local = &mut self.p.locals[l as usize];
+            if top.contains(&l)
+                && !local.mutable
+                && local.side == Side::Both
+                && matches!(
+                    self.p.types.get(self.p.types.base(local.ty)),
+                    Ty::List(_) | Ty::Struct(..)
+                )
+            {
+                local.side = Side::Server;
+            }
+        }
     }
 
     /// Reads of a name made further down whose function runs on the side
@@ -18149,17 +18225,28 @@ impl<'a> Checker<'a> {
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
         let ty = self.p.expr(v).ty;
-        let plain = matches!(
-            self.p.types.get(self.p.types.base(ty)),
+        let plain = match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int
-                | Ty::Number
-                | Ty::String
-                | Ty::Rich
-                | Ty::Bool
-                | Ty::Data(..)
-                | Ty::Enum(_)
-                | Ty::OwnEnum(..)
-        );
+            | Ty::Number
+            | Ty::String
+            | Ty::Rich
+            | Ty::Bool
+            | Ty::Data(..)
+            | Ty::Enum(_)
+            | Ty::OwnEnum(..) => true,
+            // A table of written values, such as a game's moves or prices:
+            // each side makes its own, as it does a number.
+            Ty::List(_) => true,
+            Ty::Struct(s, _) => {
+                let def = &self.p.structs[*s as usize];
+                !def.saved
+                    && !def.per_player
+                    && def.tag.is_none()
+                    && def.children.is_none()
+                    && def.entity.is_none()
+            }
+            _ => false,
+        };
         plain && self.pure(v)
     }
 
@@ -18179,7 +18266,9 @@ impl<'a> Checker<'a> {
             | TExprKind::Binary(..)
             | TExprKind::Neg(_)
             | TExprKind::Not(_)
-            | TExprKind::Interp(_) => true,
+            | TExprKind::Interp(_)
+            | TExprKind::NewStruct(..)
+            | TExprKind::NewList(_) => true,
             TExprKind::Local(l) => self.p.locals[*l as usize].side == Side::Both,
             TExprKind::Global(g) | TExprKind::Static(g, _) => {
                 api.datatype_index

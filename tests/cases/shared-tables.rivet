@@ -1,0 +1,29 @@
+struct Move {
+    name: string
+    damage: int
+}
+
+let MOVES = [
+    Move(name: "slash", damage: 22),
+    Move(name: "thrust", damage: 18),
+]
+
+let HEAVY = Move(name: "overhead", damage: 45)
+
+fn told(move: Move) -> string {
+    "{move.name} for {move.damage}"
+}
+
+client {
+    for move in MOVES {
+        print(told(move))
+    }
+
+    print(told(HEAVY))
+}
+
+for move in MOVES {
+    print(told(move))
+}
+
+print(told(HEAVY))
