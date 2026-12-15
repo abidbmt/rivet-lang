@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 464 15 465 16 467 18 468 19 469 20 470 21 473 24 476 27 477 28 478 29 482 35 485 37 486 38 489 37 497 51 498 52 500 53 508 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 31}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 464 15 465 16 466 17 468 19 469 20 470 21 471 22 474 25 477 28 478 29 479 30 483 36 486 38 487 39 490 38 498 52 499 53 501 54 509 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 32}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -462,11 +462,12 @@ do
 end
 
 @native local function count_down(seconds: number, shown)
+	local ends: number = os.clock() + seconds
 	local left: number = seconds
 
 	while left > 0 do
 		shown(left)
-		task.wait(1)
+		task.wait(ends - (left - 1) - os.clock())
 		left -= 1
 	end
 

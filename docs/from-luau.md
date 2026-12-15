@@ -16,6 +16,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `for i = 1, 10 do ... end` | `for i in 1..10 { ... }` |
 | `for _, v in list do` / `for k, v in map do` | `for v in list` / `for (k, v) in map` |
 | `while x do ... end`, `repeat ... until x` | `while x { ... }`, `loop { ... }` with `break` |
+| `task.delay(5, f)` | `after(5) { ... }` |
+| `task.spawn` of `while true do task.wait(5) ... end` | `every(5) { ... }`, on a schedule that doesn't drift |
 | `~=`, `..`, `#t` | `!=`, `"{a}{b}"` or `+`, `t.len()` |
 | `obj:Method(x)` | `obj.Method(x)` |
 | `Instance.new("Part")` | `Part(...)` |

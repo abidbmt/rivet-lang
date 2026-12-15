@@ -225,27 +225,19 @@ Part(
 }
 
 -- Each second every helper makes its gears; every third, the board goes out.
-spawn {
-    var ticks = 0
-
-    loop {
-        await task.wait(1)
-
-        for player in Players.GetPlayers() {
-            let workshop = Workshop.of(player) ?? continue
-            let made = rate(workshop)
-            workshop.gears += made
-            workshop.made += made
-            workshop.seen = os.time()
-            total += made
-        }
-
-        ticks += 1
-
-        if ticks % 3 == 0 {
-            board = ranking()
-        }
+every(1) {
+    for player in Players.GetPlayers() {
+        let workshop = Workshop.of(player) ?? continue
+        let made = rate(workshop)
+        workshop.gears += made
+        workshop.made += made
+        workshop.seen = os.time()
+        total += made
     }
+}
+
+every(3) {
+    board = ranking()
 }
 
 -- Helpers work at half speed while their owner is away, for up to 8 hours.

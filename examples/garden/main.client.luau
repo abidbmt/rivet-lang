@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1035 69 1046 134 1056 1 1057 2 1059 4 1060 5 1062 6 1063 7 1065 9 1066 10 1067 11 1073 4 1075 294 1076 295 1078 296 1079 297 1080 298 1081 297 1083 321 1085 322 1086 323 1092 325 1097 326 1099 327 1100 328 1101 329 1102 330 1104 331 1113 326 1116 334 1118 335 1119 336 1120 337 1121 338 1122 339 1123 334 1127 325 1128 343 1134 345 1135 346 1138 349 1139 350 1144 353 1145 354 1150 357 1151 358 1156 361 1157 362 1160 365 1161 366 1168 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1035 69 1046 134 1056 1 1057 2 1059 4 1060 5 1062 6 1063 7 1065 9 1066 10 1067 11 1073 4 1075 290 1076 291 1078 292 1079 293 1080 294 1081 293 1083 317 1085 318 1086 319 1092 321 1097 322 1099 323 1100 324 1101 325 1102 326 1104 327 1113 322 1116 330 1118 331 1119 332 1120 333 1121 334 1122 335 1123 330 1127 321 1128 339 1134 341 1135 342 1138 345 1139 346 1144 349 1145 350 1150 353 1151 354 1156 357 1157 358 1160 361 1161 362 1168 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1073,17 +1073,17 @@ end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 local function line_of(garden: {any})
-	local garden_seeds__: {any} = garden.seeds
-	local carrots: number = garden_seeds__[0] or 0
-	local pumpkins: number = garden_seeds__[1] or 0
-	local sunflowers: number = garden_seeds__[2] or 0
+	local garden_seeds___: {any} = garden.seeds
+	local carrots: number = garden_seeds___[0] or 0
+	local pumpkins: number = garden_seeds___[1] or 0
+	local sunflowers: number = garden_seeds___[2] or 0
 	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {rivet_show_Seed(garden.chosen)}`
 end
 
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:309")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:305")
 
 		if gui == nil then
 			return
@@ -1131,33 +1131,33 @@ do
 			return
 		end
 
-		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:331", function()
+		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:327", function()
 			remote_tap:FireServer(mouse.Hit.Position)
 		end, true))
 
-		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:335", function()
+		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:331", function()
 			local _5 = buffer.create(1)
 			buffer.writeu8(_5, 0, 0)
 			remote_pick:FireServer(_5)
 		end, true))
 
-		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
+		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:335", function()
 			local _6 = buffer.create(1)
 			buffer.writeu8(_6, 0, 1)
 			remote_pick:FireServer(_6)
 		end, true))
 
-		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
+		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
 			local _7 = buffer.create(1)
 			buffer.writeu8(_7, 0, 2)
 			remote_pick:FireServer(_7)
 		end, true))
 
-		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
+		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
 			remote_buy:FireServer()
 		end, true))
 
-		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:351", function()
+		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
 			remote_paint:FireServer()
 		end, true))
 	end

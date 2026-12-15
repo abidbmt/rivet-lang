@@ -1,4 +1,4 @@
--- `spawn`, `await` and `until`: a round that waits, and cleans up after itself.
+-- `spawn`, `every`, `await` and `until`: a round that waits, and cleans up after itself.
 fn countdown(from: int) {
     for i in 0..from - 1 {
         print("{from - i}")
@@ -18,11 +18,8 @@ fn round(number: int) {
         print("too late")
     }
 
-    spawn until arena {
-        loop {
-            await task.wait(0.5)
-            print("ticking")
-        }
+    every(0.5) until arena {
+        print("ticking")
     }
 
     await countdown(3)

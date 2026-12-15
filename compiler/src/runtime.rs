@@ -416,6 +416,33 @@ RIVET_LAST				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 	end
 end"#;
 
+/// `every(n) { ... }`: the function of a thread that runs its block at n,
+/// 2n, 3n seconds from where the repeat started, each turn in the first frame
+/// after it is due, as `task.wait` resumes, so the schedule never drifts. A
+/// turn whose lines wait holds up the next. The next turn is the first due
+/// after a turn ends, so turns missed while the server stalled, or while a
+/// turn waited, are skipped, not run late in a heap. Each turn runs through
+/// `rivet_thread`, as an `on` block's run does, so a stop ends that turn
+/// alone: it is shown from a thread of its own, and the repeat goes on. The
+/// seconds are read once, as it starts; the `...` keeps Luau from inlining
+/// this at level 2, which would lose the caller's line.
+pub const EVERY: &str = r#"local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+	return function()
+		local start, n = os.clock(), 1
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end
+end"#;
+
 /// `defer { ... }`: `rivet_defer` puts the block on the running thread's
 /// list as it is reached, and `rivet_done` runs it where its block ends, with
 /// any left above it (by a call that stopped inside a `try`'s `pcall`), last

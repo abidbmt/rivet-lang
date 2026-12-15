@@ -47,6 +47,16 @@ on Players.PlayerAdded |player| {
 }
 ```
 
+`every(n)` runs its block every `n` seconds, the first `n` seconds on:
+
+```rivet
+every(1) {
+    pad.Transparency = if pad.Transparency == 0 { 0.5 } else { 0 }
+}
+```
+
+It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs.
+
 ## Waiting
 
 Some calls wait: a data store's answer, `task.wait`, a model streaming in. While one waits, other code runs, so when it comes back the world may have changed: the player may have left, the part may be gone. In Luau nothing marks such a call. In Rivet each one is written with `await`, so you can see every place the world can change under you:
@@ -123,6 +133,10 @@ fn start_match(seconds: int) {
         print("time is up")
     }
 
+    every(10) until arena {
+        print("ten seconds more")
+    }
+
     spawn until arena {
         await task.wait(seconds)
         arena.Destroy()
@@ -130,7 +144,7 @@ fn start_match(seconds: int) {
 }
 ```
 
-Rivet makes you say it: a handler inside a function, on an event that never ends, is a compile error without `until`, since each call would add one more and none would ever go.
+Rivet makes you say it: a handler inside a function, on an event that never ends, is a compile error without `until`, and so is an `every`, since each call would add one more and none would ever go.
 
 ```rivet,fails
 fn start_match() {

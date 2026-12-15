@@ -28,5 +28,6 @@ by hand client_shop.rivet:103: `WaitForChild` waits for a child by a name nothin
 by hand client_shop.rivet:104: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 by hand coin_manager.rivet:127: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
 by hand environment_manager.rivet:23: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
+by hand game_logic.rivet:62: this repeat waits after each turn, so it falls behind by up to a frame a turn, and its first stop ends it: write `every(60) until arena { ... }`: it keeps its schedule, and a stop ends that turn alone
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 by hand music_player.rivet:32: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name

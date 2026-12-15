@@ -4,7 +4,8 @@
 # compiled by roblox-ts 3.0.0), run by clocks.luau. On Roblox every version runs in one Luau
 # execution task, so all of a task's times are on one machine; RUNS tasks (10), and each time is the
 # median of the tasks on one server speed (input-merge.py, each version's lines with its task's
-# fixed loop). clocks-runs.out keeps every task. ONLY="a,b" runs those versions alone.
+# fixed loop). clocks-runs.out keeps every task. ONLY="a,b" runs those versions alone, and keeps its
+# tasks in $TMPDIR instead; with only the versions by hand and Rivet, it needs no library or npm.
 #   ROBLOX=1 sh research/bench/clocks.sh > research/bench/clocks.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -26,15 +27,28 @@ fns=$(grep -o '^pub fn [a-z_]*' "$here/clocks.rivet" | sed 's/^pub fn //' | awk 
 awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
 grep -q '^return { after_one' "$T/game/rivet-program.luau" || { echo "clocks.sh: Rivet's program did not end in return nil"; exit 1; }
 
+# Whether ONLY names only versions written here, by hand and Rivet, which need no library.
+own=yes
+if [ -n "$ONLY" ]; then
+  echo "$ONLY" | tr ',' '\n' | while read -r name; do
+    case "$name" in "by hand: task"|"by hand: Heartbeat"|"by hand: the usual way"|"Rivet") ;; *) exit 1 ;; esac
+  done || own=
+else
+  own=
+fi
+
 # The roblox-ts versions.
-rm -rf "$T/ts" && cp -r "$here/clocks/ts" "$T/ts"
-(cd "$T/ts" && npm install --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null && ./node_modules/.bin/rbxtsc > "$T/rbxtsc.out" 2>&1) ||
-  { echo "clocks.sh: roblox-ts did not compile the versions"; cat "$T/rbxtsc.out"; exit 1; }
-for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
+if [ -z "$own" ]; then
+  rm -rf "$T/ts" && cp -r "$here/clocks/ts" "$T/ts"
+  (cd "$T/ts" && npm install --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null && ./node_modules/.bin/rbxtsc > "$T/rbxtsc.out" 2>&1) ||
+    { echo "clocks.sh: roblox-ts did not compile the versions"; cat "$T/rbxtsc.out"; exit 1; }
+  for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
+fi
 
 # The mounts; Nevermore's modules, each from its package's src as it is, find each other through
 # the loader's stand-in (as in events.sh).
-specs="Game=$T/game Nevermore/loader=$here/nevermore-loader.luau $(awk '$1 == "clocks" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")"
+specs="Game=$T/game"
+[ -n "$own" ] || specs="$specs Nevermore/loader=$here/nevermore-loader.luau $(awk '$1 == "clocks" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")"
 
 [ -n "$ROBLOX" ] || exit 0
 
@@ -50,7 +64,7 @@ for run in $(seq "$RUNS"); do
   done
   echo "$out" | { grep ' | ' || true; } > "$T/runs/task-$run"
 done
-cat "$T"/runs/task-* > "$here/clocks-runs.out"
+if [ -n "$ONLY" ]; then cat "$T"/runs/task-* > "$T/clocks-runs.out"; else cat "$T"/runs/task-* > "$here/clocks-runs.out"; fi
 # Each version's lines from every task, after its task's loop, for input-merge.py.
 python3 - "$T/runs" <<'EOF'
 import glob, os, sys
