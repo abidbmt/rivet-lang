@@ -63,6 +63,11 @@ pub struct Luau {
     /// Luau name.
     regions: Vec<(u32, u32)>,
     lets: Vec<(u32, u32, LocalId, String)>,
+    /// The kept lists that set fields again, as written, and whether a
+    /// change written before its list would write its lines if written again
+    /// with them.
+    layouts: HashMap<TExprId, RowLayout>,
+    late: bool,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -184,6 +189,47 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
 /// table, `rivet_top`, so a big game still compiles (pain 9).
 const TOP_LOCALS: usize = 180;
 
+/// What a kept row's array holds before its places (`runtime::ROWS`): its
+/// item's copy, its place, the first Instance it put in the owner and the
+/// rest.
+const ROW_HEAD: usize = 4;
+
+/// A kept row's function as it is written: the row's name, the owner whose
+/// `Parent` sets it names, when it names them, where its places start (after
+/// its head and the item's fields it keeps) and the places it keeps.
+struct RowMaking {
+    r: String,
+    owner: Option<LocalId>,
+    head: usize,
+    places: RowPlaces,
+}
+
+/// The places a kept row keeps for Instances whose properties one item's
+/// field sets again: each Instance's Luau name and its place in the row, and
+/// each such property, in the order written, with its place, its access
+/// (`.Text`), the fields it reads and its value's function.
+#[derive(Default)]
+struct RowPlaces {
+    slots: Vec<(String, usize)>,
+    props: Vec<(usize, String, Vec<String>, TExprId)>,
+}
+
+/// A kept list whose rows set fields again by themselves, as it was written:
+/// the row's item and place, the fields set again, the item's fields the row
+/// keeps or how it copies the item, and the properties in their places. A
+/// change to one of those fields, where only this list shows the set it
+/// changes, writes the same lines there (`ShowItem`); the module is written
+/// twice when the list comes after the change (`write_module`).
+#[derive(Clone)]
+pub(crate) struct RowLayout {
+    item: LocalId,
+    place: Option<LocalId>,
+    fields: Vec<String>,
+    kept: Option<Vec<String>>,
+    flat: bool,
+    props: Vec<(usize, String, Vec<String>, TExprId)>,
+}
+
 /// The module of one side: the server's, or each player's client's.
 pub fn write_side(
     program: &Program,
@@ -245,11 +291,42 @@ fn write_module(
     tests: Option<&Reach>,
 ) -> Luau {
     let mut spill = Spill::default();
-    let mut out = write_with(program, storage, file, header, side, &spill, tests);
+    let mut layouts = HashMap::new();
+    let mut out = write_with(
+        program,
+        storage,
+        file,
+        header,
+        side,
+        Learned::new(&spill, &layouts),
+        tests,
+    );
+    // A change written before the kept list it reaches writes the list's
+    // lines once the list has been written.
+    if out.late {
+        layouts = std::mem::take(&mut out.layouts);
+        out = write_with(
+            program,
+            storage,
+            file,
+            header,
+            side,
+            Learned::new(&spill, &layouts),
+            tests,
+        );
+    }
     let count = top_locals(&out.text);
     if count > TOP_LOCALS {
         spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
-        out = write_with(program, storage, file, header, side, &spill, tests);
+        out = write_with(
+            program,
+            storage,
+            file,
+            header,
+            side,
+            Learned::new(&spill, &layouts),
+            tests,
+        );
     }
     // Luau's own count, on what was written: a function past `ROOM` moves
     // the locals it reads least into a table of its own, until none is or
@@ -265,7 +342,15 @@ fn write_module(
         if report.past.is_empty() || !spill.grow(program, storage, &out, &report, &reads) {
             break;
         }
-        out = write_with(program, storage, file, header, side, &spill, tests);
+        out = write_with(
+            program,
+            storage,
+            file,
+            header,
+            side,
+            Learned::new(&spill, &layouts),
+            tests,
+        );
     }
     out.past = past_limits(&out, file);
     out
@@ -554,15 +639,30 @@ impl Spill {
     }
 }
 
+/// What earlier writes of a module learned, which the next one uses: the
+/// locals kept in tables, and the kept lists as written.
+#[derive(Clone, Copy)]
+struct Learned<'a> {
+    spill: &'a Spill,
+    layouts: &'a HashMap<TExprId, RowLayout>,
+}
+
+impl<'a> Learned<'a> {
+    fn new(spill: &'a Spill, layouts: &'a HashMap<TExprId, RowLayout>) -> Self {
+        Learned { spill, layouts }
+    }
+}
+
 fn write_with(
     program: &Program,
     storage: &Storage,
     file: &SourceFile,
     header: &str,
     side: Side,
-    spill: &Spill,
+    learned: Learned,
     tests: Option<&Reach>,
 ) -> Luau {
+    let Learned { spill, layouts } = learned;
     let testing = tests.is_some_and(|r| !r.on_roblox && !r.stories);
     let story = tests.is_some_and(|r| r.stories);
     let mut reserved = reserved_names(program);
@@ -736,7 +836,6 @@ fn write_with(
         "rivet_rows",
         "rivet_row",
         "rivet_made",
-        "rivet_field",
         "rivet_copy",
         "rivet_sending",
         "rivet_changed",
@@ -916,8 +1015,16 @@ fn write_with(
         at_top: false,
         waiting: crate::waits::waiting_fns(program),
         row_each: None,
+        row_kept: 0,
         row: None,
+        row_made: None,
         patch_rows: false,
+        fast_fields: HashMap::new(),
+        fast_pairs: Vec::new(),
+        fast_rows: HashMap::new(),
+        row_sites: HashMap::new(),
+        layouts,
+        layouts_made: HashMap::new(),
         spilled: spill
             .locals
             .iter()
@@ -1400,7 +1507,7 @@ fn write_with(
         w.lines(crate::runtime::TAGS);
     }
     if !followed.is_empty() {
-        w.lines(crate::runtime::FOLLOW);
+        w.lines(&crate::runtime::follow(patch_rows));
         if keyed_rows {
             w.lines(&crate::runtime::rows(patch_rows));
         }
@@ -1456,6 +1563,81 @@ fn write_with(
             }
             w.indent -= 1;
             w.line("}");
+        }
+        // The one kept list on this side that follows each set.
+        let mut sites: HashMap<u32, Vec<TExprId>> = HashMap::new();
+        for &e in &used {
+            if let TExprKind::Remake {
+                shows, keyed: true, ..
+            } = &program.expr(e).kind
+            {
+                for &i in shows.iter().filter(|i| followed.contains(i)) {
+                    let at = sites.entry(i).or_default();
+                    if !at.contains(&e) {
+                        at.push(e);
+                    }
+                }
+            }
+        }
+        w.row_sites = sites
+            .into_iter()
+            .filter_map(|(i, at)| match at.as_slice() {
+                [e] => Some((i, *e)),
+                _ => None,
+            })
+            .collect();
+        // A set whose items' fields kept rows set again gets a local for each
+        // field changed somewhere, which its `fast` sets to the function of
+        // its one kept list (`rivet_one`); the change calls it at once. When
+        // only one list follows the set, and a pass has written it, the
+        // change writes the list's lines itself, given the rows by item.
+        let mut fast: Vec<(u32, String)> = Vec::new();
+        for &e in &used {
+            if let TExprKind::ShowItem(shows, list, _, field) = &program.expr(e).kind
+                && let Some(i) = w.fast_show(shows, *list, field)
+                && !fast.contains(&(i, field.clone()))
+            {
+                fast.push((i, field.clone()));
+            }
+        }
+        fast.sort();
+        w.fast_pairs = fast.clone();
+        let mut sets: Vec<u32> = fast.iter().map(|(i, _)| *i).collect();
+        sets.dedup();
+        for i in sets {
+            let set = match &program.shows[i as usize] {
+                ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
+                _ => format!("set{}", i + 1),
+            };
+            let mut tells = Vec::new();
+            for (_, field) in fast.iter().filter(|(j, _)| *j == i) {
+                if w.inline_layout(i, field, w.layouts).is_some() {
+                    if !w.fast_rows.contains_key(&i) {
+                        let name =
+                            free_name(&format!("rivet_{set}_rows"), &w.taken, &HashSet::new());
+                        w.taken.insert(name.clone());
+                        w.line(&format!("local {name}: {{ [any]: any }}? = nil"));
+                        tells.push(format!("{name} = rows"));
+                        w.fast_rows.insert(i, name);
+                    }
+                    continue;
+                }
+                let name = free_name(&format!("rivet_{set}_{field}"), &w.taken, &HashSet::new());
+                w.taken.insert(name.clone());
+                w.line(&format!("local {name}: ((any) -> ())? = nil"));
+                tells.push(format!("{name} = fast{}", field_access(field)));
+                w.fast_fields.insert((i, field.clone()), name);
+            }
+            w.line(&format!(
+                "rivet_shows[{}].fast = function(fast, rows)",
+                i + 1
+            ));
+            w.indent += 1;
+            for line in tells {
+                w.line(&line);
+            }
+            w.indent -= 1;
+            w.line("end");
         }
         // Attributes and tags change on either side, or in Studio: their
         // signals run what follows them.
@@ -1813,6 +1995,7 @@ fn write_with(
         w.line("}");
         w.lines(crate::runtime::STORIES);
         let moved = w.space_apart();
+        let late = w.late();
         let mut text = w.text;
         if let Some(line) = own_line {
             text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
@@ -1835,6 +2018,8 @@ fn write_with(
             stops: Vec::new(),
             regions: w.regions,
             lets: w.lets,
+            layouts: w.layouts_made,
+            late,
         };
     }
     if testing {
@@ -1875,6 +2060,7 @@ fn write_with(
             .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
             .collect();
         w.space_apart();
+        let late = w.late();
         return Luau {
             text: w.text,
             map: w.map,
@@ -1889,6 +2075,8 @@ fn write_with(
             stops: w.stops,
             regions: w.regions,
             lets: w.lets,
+            layouts: w.layouts_made,
+            late,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -2016,6 +2204,7 @@ fn write_with(
         Vec::new()
     };
     let moved = w.space_apart();
+    let late = w.late();
     let mut text = w.text;
     if let Some(line) = own_line {
         text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
@@ -2038,6 +2227,8 @@ fn write_with(
         stops: Vec::new(),
         regions: w.regions,
         lets: w.lets,
+        layouts: w.layouts_made,
+        late,
     }
 }
 
@@ -3576,12 +3767,32 @@ struct Writer<'a> {
     /// function, `rivet_row(item, make)`; with the owner when its rows name
     /// what they put in it themselves (`rivet_made`).
     row_each: Option<Option<LocalId>>,
-    /// While a row's function is written: its table's name, and the owner
-    /// whose `Parent` sets it names, when it names them.
-    row: Option<(String, Option<LocalId>)>,
+    /// How many of the item's fields the next row keeps after its head.
+    row_kept: usize,
+    /// While a row's function is written: its table's name, the owner whose
+    /// `Parent` sets it names, when it names them, and the places it keeps.
+    row: Option<RowMaking>,
+    /// The places the row function written last keeps, for its `rivet_rows`.
+    row_made: Option<RowPlaces>,
     /// Some kept rows on this side set a field's properties again by
-    /// themselves (`rivet_field`), told the item and field that changed.
+    /// themselves (their `patch`), told the item and field that changed.
     patch_rows: bool,
+    /// For a set of `rivet_shows` and a field changed in one of its items,
+    /// the top-level local that holds the function its one kept list sets
+    /// the field again with, which the set's `fast` tells it.
+    fast_fields: HashMap<(u32, String), String>,
+    /// Each such set and field, in order.
+    fast_pairs: Vec<(u32, String)>,
+    /// For a set some change writes its list's lines for, the top-level
+    /// local that holds that list's rows by item, which the set's `fast`
+    /// sets.
+    fast_rows: HashMap<u32, String>,
+    /// For a set of `rivet_shows`, the one kept list on this side that
+    /// follows it, by its `Remake`.
+    row_sites: HashMap<u32, TExprId>,
+    /// The kept lists an earlier pass wrote, and those this pass writes.
+    layouts: &'a HashMap<TExprId, RowLayout>,
+    layouts_made: HashMap<TExprId, RowLayout>,
     /// Locals kept in a table, `rivet_top` or a function's own, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -7529,6 +7740,87 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether a change to one item's field is shown with the item and the
+    /// field, which kept rows set again by themselves.
+    fn item_shown(&self, shows: &[u32], list: TExprId, field: &str) -> bool {
+        shows.iter().any(|i| self.followed.contains(i))
+            && self.patch_rows
+            && self.columnar(list).is_none()
+            && !self.flat_item_field(list, field)
+    }
+
+    /// The one set, of `rivet_shows`, that shows such a change, whose kept
+    /// list's function for the field the change can call at once.
+    fn fast_show(&self, shows: &[u32], list: TExprId, field: &str) -> Option<u32> {
+        let mut here = shows.iter().filter(|i| self.followed.contains(i));
+        match (here.next(), here.next()) {
+            (Some(&i), None) if self.item_shown(shows, list, field) => {
+                match &self.p.shows[i as usize] {
+                    ShowKey::Local(l) if self.own_shows.contains_key(l) => None,
+                    _ => Some(i),
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The kept list whose lines a change to `field` of an item of set `i`
+    /// writes where it is: the one list on this side that follows the set,
+    /// as a pass wrote it, when it sets the field again and every property
+    /// that reads the field reads only the item and plain values, so the
+    /// lines mean the same anywhere.
+    fn inline_layout<'m>(
+        &self,
+        i: u32,
+        field: &str,
+        layouts: &'m HashMap<TExprId, RowLayout>,
+    ) -> Option<&'m RowLayout> {
+        let layout = layouts.get(self.row_sites.get(&i)?)?;
+        if !layout.fields.iter().any(|f| f == field) {
+            return None;
+        }
+        let p = self.p;
+        let plain = |f: TExprId| {
+            let mut ok = true;
+            p.each_expr(f, &mut |x| {
+                ok &= match &p.expr(x).kind {
+                    TExprKind::Closure { .. } => x == f,
+                    TExprKind::Local(l) => *l == layout.item,
+                    TExprKind::Number(_)
+                    | TExprKind::String(_)
+                    | TExprKind::Bool(_)
+                    | TExprKind::Nil
+                    | TExprKind::Global(_)
+                    | TExprKind::Binary(..)
+                    | TExprKind::Not(_)
+                    | TExprKind::Neg(_)
+                    | TExprKind::Field(..)
+                    | TExprKind::Interp(_)
+                    | TExprKind::EnumItem(..)
+                    | TExprKind::Static(..)
+                    | TExprKind::Coalesce(..) => true,
+                    _ => false,
+                };
+            });
+            ok
+        };
+        layout
+            .props
+            .iter()
+            .filter(|(_, _, reads, _)| reads.iter().any(|x| x == field))
+            .all(|(_, _, _, f)| plain(*f))
+            .then_some(layout)
+    }
+
+    /// Whether writing the module again with the kept lists this pass wrote
+    /// would write some list's lines where its field changes.
+    fn late(&self) -> bool {
+        self.fast_pairs.iter().any(|(i, f)| {
+            self.inline_layout(*i, f, &self.layouts_made).is_some()
+                && self.inline_layout(*i, f, self.layouts).is_none()
+        })
+    }
+
     /// The Luau that names the set of what follows show key `i`.
     fn show_set(&self, i: u32) -> String {
         match &self.p.shows[i as usize] {
@@ -7982,21 +8274,37 @@ impl Writer<'_> {
                 self.line(&format!("rivet_follow({})", args.join(", ")));
                 continue;
             }
+            // Set now; the row keeps the Instance in a place of its own, and
+            // its fields' functions set it again from there.
             if let TExprKind::RowField(fields, f) = &self.p.expr(*v).kind {
-                let TExprKind::Closure { params, .. } = &self.p.expr(*f).kind else {
-                    unreachable!("a row's field property is a function value")
-                };
-                let item = self.names[params[0] as usize].clone();
                 let (fields, f) = (fields.clone(), *f);
-                let set = self.temp();
-                self.setter(&set, f, &target, None, false);
-                self.line(&format!("{set}({item})"));
-                let row = match &self.row {
-                    Some((r, _)) => r.clone(),
-                    None => unreachable!("a row's field property is made in its row"),
+                let plain = matches!(&self.p.expr(f).kind, TExprKind::Closure { body, .. } if body.stmts.is_empty());
+                if plain {
+                    self.set_to(f, &target, None, false);
+                } else {
+                    self.line("do");
+                    self.indent += 1;
+                    self.set_to(f, &target, None, false);
+                    self.indent -= 1;
+                    self.line("end");
+                }
+                let Some(row) = self.row.as_mut() else {
+                    unreachable!("a row's field property is made in its row")
                 };
-                for field in fields {
-                    self.line(&format!("rivet_field({row}, {set}, \"{field}\")"));
+                let kept = row
+                    .places
+                    .slots
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .map(|s| s.1);
+                let place = kept.unwrap_or(row.head + row.places.slots.len() + 1);
+                row.places
+                    .props
+                    .push((place, field_access(prop), fields, f));
+                if kept.is_none() {
+                    row.places.slots.push((name.to_string(), place));
+                    let r = row.r.clone();
+                    self.line(&format!("{r}[{place}] = {name}"));
                 }
                 continue;
             }
@@ -8020,7 +8328,14 @@ impl Writer<'_> {
     /// and the row names what it makes there.
     fn made_in_owner(&self, parent: TExprId) -> Option<String> {
         match (&self.row, &self.p.expr(parent).kind) {
-            (Some((r, Some(owner))), TExprKind::Local(l)) if l == owner => Some(r.clone()),
+            (
+                Some(RowMaking {
+                    r,
+                    owner: Some(owner),
+                    ..
+                }),
+                TExprKind::Local(l),
+            ) if l == owner => Some(r.clone()),
             _ => None,
         }
     }
@@ -8067,6 +8382,19 @@ impl Writer<'_> {
         };
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
+        self.set_to(f, target, last, true);
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// `target = <value>`, the value the function value `f` gives, written
+    /// in place: as a function's body (`own`) by [`Self::setter`] and in a
+    /// row's fields' functions, and where a row's Instance is made for a
+    /// `RowField`. With `last`, set only when it differs from it.
+    fn set_to(&mut self, f: TExprId, target: &str, last: Option<&str>, own: bool) {
+        let TExprKind::Closure { body, .. } = &self.p.expr(f).kind else {
+            unreachable!("a following property's value is a function value")
+        };
         let given = body.tail.map(|t| self.p.expr(t).ty);
         // In a test on Roblox a test player is a table, and Roblox gets the
         // Instance that stands in for it.
@@ -8075,15 +8403,22 @@ impl Writer<'_> {
                 let t = self.p.types.strip_optional(t);
                 matches!(self.p.types.get(t), Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player")
             });
+        let write = |w: &mut Self, tail: &Tail| {
+            if own {
+                w.fn_block(body, tail)
+            } else {
+                w.block(body, tail)
+            }
+        };
         if player {
             let t = self.temp();
             self.line(&format!("local {t}"));
-            self.fn_block(body, &Tail::Assign(t.clone()));
+            write(self, &Tail::Assign(t.clone()));
             self.line(&format!("{target} = rivet_play.real({t})"));
         } else if let Some(last) = last {
             let t = self.temp();
             self.line(&format!("local {t}"));
-            self.fn_block(body, &Tail::Assign(t.clone()));
+            write(self, &Tail::Assign(t.clone()));
             self.line(&format!("if {t} ~= {last} then"));
             self.indent += 1;
             self.line(&format!("{last} = {t}"));
@@ -8091,10 +8426,8 @@ impl Writer<'_> {
             self.indent -= 1;
             self.line("end");
         } else {
-            self.fn_block(body, &Tail::Assign(target.to_string()));
+            write(self, &Tail::Assign(target.to_string()));
         }
-        self.indent -= 1;
-        self.line("end");
     }
 
     /// The properties that follow the clock and can be worked out in their
@@ -8380,12 +8713,108 @@ impl Writer<'_> {
             None => self.line(&format!("local function {make}({item}, {r})")),
         }
         self.indent += 1;
-        let outer = self.row.replace((r, owner));
+        let making = RowMaking {
+            r,
+            owner,
+            head: ROW_HEAD + std::mem::take(&mut self.row_kept),
+            places: RowPlaces::default(),
+        };
+        let outer = self.row.replace(making);
         self.fn_block(body, &Tail::Discard);
-        self.row = outer;
+        let made = std::mem::replace(&mut self.row, outer);
+        self.row_made = made.map(|m| m.places);
         self.indent -= 1;
         self.line("end");
         make
+    }
+
+    /// What makes the function of each field a kept row sets again, as
+    /// `rivet_rows` takes them: `field = function(rows, all) return
+    /// function(item) ... end end`. Given an item, the function finds its row
+    /// (else runs the whole list) and sets the field again on it
+    /// (`patch_row`).
+    fn row_patches(&mut self, layout: &RowLayout) {
+        let item_name = self.names[layout.item as usize].clone();
+        for field in &layout.fields {
+            let (by_item, all, r) = (self.temp(), self.temp(), self.temp());
+            self.line(&format!(
+                "{} = function({by_item}, {all})",
+                field_key(field)
+            ));
+            self.indent += 1;
+            self.line(&format!("return function({item_name})"));
+            self.indent += 1;
+            self.line(&format!("local {r} = {by_item}[{item_name}]"));
+            self.line(&format!("if {r} then"));
+            self.indent += 1;
+            self.patch_row(&r, field, layout);
+            self.indent -= 1;
+            self.line("else");
+            self.indent += 1;
+            self.line(&format!("{all}()"));
+            self.indent -= 1;
+            self.line("end");
+            self.indent -= 1;
+            self.line("end");
+            self.indent -= 1;
+            self.line("end,");
+        }
+    }
+
+    /// One field of the item named as the row's item is, set again on its
+    /// row `r`: copied into the row (its place among the `kept` fields, or
+    /// the row's copy of the item), then, in the order they were made, the
+    /// properties that read it, on the Instances the row keeps in its places.
+    fn patch_row(&mut self, r: &str, field: &str, layout: &RowLayout) {
+        let item_name = self.names[layout.item as usize].clone();
+        let access = field_access(field);
+        // Over `enumerate()`, the row keeps its place.
+        if let Some(k) = layout.place {
+            let reads = layout.props.iter().any(|(_, _, reads, f)| {
+                let mut found = false;
+                self.p.each_expr(*f, &mut |x| {
+                    found |= self.p.expr(x).kind == TExprKind::Local(k);
+                });
+                found && reads.iter().any(|x| x == field)
+            });
+            if reads {
+                self.line(&format!("local {} = {r}[2]", self.typed_name(k)));
+            }
+        }
+        let kept = layout.kept.as_ref();
+        if let Some(at) = kept.and_then(|k| k.iter().position(|f| f == field)) {
+            let at = ROW_HEAD + at + 1;
+            self.line(&format!("{r}[{at}] = {item_name}{access}"));
+        } else if layout.flat {
+            self.line(&format!("{r}[1]{access} = {item_name}{access}"));
+        } else {
+            self.line(&format!(
+                "{r}[1]{access} = rivet_copy({item_name}{access}, 1)"
+            ));
+        }
+        let mut last: Option<usize> = None;
+        let mut held = String::new();
+        for (at, prop, reads, f) in &layout.props {
+            if !reads.iter().any(|x| x == field) {
+                continue;
+            }
+            if last != Some(*at) {
+                if last.is_some() {
+                    self.indent -= 1;
+                    self.line("end");
+                }
+                held = self.temp();
+                self.line(&format!("local {held} = {r}[{at}]"));
+                self.line(&format!("if {held} then"));
+                self.indent += 1;
+                last = Some(*at);
+            }
+            self.set_to(*f, &format!("{held}{prop}"), None, true);
+        }
+        if last.is_some() {
+            self.indent -= 1;
+            self.line("end");
+        }
     }
 
     /// Whether a kept row names each Instance it puts in its owner itself
@@ -8424,6 +8853,22 @@ impl Writer<'_> {
                 .fields
                 .iter()
                 .all(|(_, t, _)| self.holds_no_table(*t))
+    }
+
+    /// The fields a kept row keeps in itself, after its head, in order: all
+    /// of its struct's, when none is ever nil or a table in Luau, so each
+    /// compares with `~=` and fills its place.
+    fn row_fields(&self, item: TypeId) -> Option<Vec<String>> {
+        let Ty::Struct(s, args) = self.p.types.get(item) else {
+            return None;
+        };
+        let def = &self.p.structs[*s as usize];
+        let plain = |t: TypeId| {
+            self.holds_no_table(t)
+                && !matches!(self.p.types.get(t), Ty::Optional(_) | Ty::Nil | Ty::Unit)
+        };
+        (args.is_empty() && def.fields.iter().all(|(_, t, _)| plain(*t)))
+            .then(|| def.fields.iter().map(|(n, _, _)| n.clone()).collect())
     }
 
     /// Whether a value of this type is never a table in Luau.
@@ -8570,16 +9015,61 @@ impl Writer<'_> {
                     .filter(|i| self.followed.contains(i))
                     .map(|&i| self.show_set(i))
                     .collect();
-                if !here.is_empty()
-                    && self.patch_rows
-                    && self.columnar(*list).is_none()
-                    && !self.flat_item_field(*list, field)
-                {
+                if self.item_shown(shows, *list, field) {
                     let (field, list, index) = (field.clone(), *list, *index);
                     let l = self.value(list);
                     let i = self.value(index);
                     let item = format!("{}[{}]", l.at(P_ATOM), i.text);
-                    self.show(&here, Some((&item, &field)));
+                    let set = self.fast_show(shows, list, &field);
+                    let fast = set.and_then(|i| self.fast_fields.get(&(i, field.clone())).cloned());
+                    let rows = set.and_then(|i| self.fast_rows.get(&i).cloned());
+                    let layout = match set {
+                        Some(i) if rows.is_some() => {
+                            self.inline_layout(i, &field, self.layouts).cloned()
+                        }
+                        _ => None,
+                    };
+                    if let (Some(rows), Some(layout)) = (rows, layout) {
+                        // The set's one function, when it is its one kept
+                        // list's, told it the rows by item: the item's row
+                        // is set here, as the list's own function would.
+                        self.line("do");
+                        self.indent += 1;
+                        let x = self.typed_name(layout.item);
+                        let name = self.names[layout.item as usize].clone();
+                        self.line(&format!("local {x} = {item}"));
+                        let r = self.temp();
+                        self.line(&format!(
+                            "local {r} = if {rows} ~= nil then {rows}[{name}] else nil"
+                        ));
+                        self.line(&format!("if {r} then"));
+                        self.indent += 1;
+                        self.patch_row(&r, &field, &layout);
+                        self.indent -= 1;
+                        self.line("else");
+                        self.indent += 1;
+                        self.show(&here, Some((&name, &field)));
+                        self.indent -= 1;
+                        self.line("end");
+                        self.indent -= 1;
+                        self.line("end");
+                    } else if let Some(f) = fast {
+                        // The set's one function, when it is a kept list's,
+                        // told it the field's own: it is called at once.
+                        let x = self.temp();
+                        self.line(&format!("local {x} = {item}"));
+                        self.line(&format!("if {f} ~= nil then"));
+                        self.indent += 1;
+                        self.line(&format!("{f}({x})"));
+                        self.indent -= 1;
+                        self.line("else");
+                        self.indent += 1;
+                        self.show(&here, Some((&x, &field)));
+                        self.indent -= 1;
+                        self.line("end");
+                    } else {
+                        self.show(&here, Some((&item, &field)));
+                    }
                 } else {
                     self.show(&here, None);
                 }
@@ -8646,7 +9136,7 @@ impl Writer<'_> {
                     let o = self.value(owner);
                     // Each row's own lines name what it puts in the owner,
                     // or the owner's children are read after it is made.
-                    let (listed, flat) = match b.stmts.as_slice() {
+                    let (listed, flat, kept) = match b.stmts.as_slice() {
                         [
                             TStmt::Each {
                                 var: Some(v),
@@ -8665,43 +9155,71 @@ impl Writer<'_> {
                                 TExprKind::Local(l) => self.rows_listed(l, row).then_some(l),
                                 _ => None,
                             };
-                            (listed, self.flat_row_item(self.p.locals[*v as usize].ty))
+                            let ty = self.p.locals[*v as usize].ty;
+                            (listed, self.flat_row_item(ty), self.row_fields(ty))
                         }
-                        _ => (None, false),
+                        _ => (None, false, None),
                     };
                     self.row_each = rows.then_some(listed);
+                    self.row_kept = kept.as_ref().map_or(0, Vec::len);
                     let f = self.value(body);
                     self.row_each = None;
+                    self.row_kept = 0;
                     if rows {
-                        // The fields a row sets again by itself; a field kept
-                        // in several slots is not one key of the item.
-                        let fields: Vec<String> = match b.stmts.as_slice() {
-                            [TStmt::Each { list, .. }] => fields
-                                .iter()
-                                .filter(|f| !self.flat_item_field(*list, f))
-                                .cloned()
-                                .collect(),
-                            _ => Vec::new(),
+                        let places = self.row_made.take().unwrap_or_default();
+                        let size =
+                            ROW_HEAD + kept.as_ref().map_or(0, Vec::len) + places.slots.len();
+                        let copy = match &kept {
+                            Some(kept) => {
+                                let names: Vec<String> =
+                                    kept.iter().map(|f| format!("\"{f}\"")).collect();
+                                format!("{{{}}}", names.join(", "))
+                            }
+                            None if flat => "\"flat\"".into(),
+                            None => "\"deep\"".into(),
                         };
-                        let fields = if !self.patch_rows {
-                            String::new()
-                        } else if fields.is_empty() {
-                            "nil, ".to_string()
-                        } else {
-                            let named: Vec<String> = fields
-                                .iter()
-                                .map(|f| format!("{} = true", field_key(f)))
-                                .collect();
-                            format!("{{ {} }}, ", named.join(", "))
-                        };
-                        self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {fields}{})",
+                        let head = format!(
+                            "rivet_rows({}, {}, {}, {copy}, {size}, ",
                             o.text,
                             f.text,
                             listed.is_some(),
-                            if flat { "flat" } else { "deep" },
-                            sets.join(", ")
-                        ));
+                        );
+                        // The fields a row sets again by itself; a field kept
+                        // in several slots is not one key of the item.
+                        let (fields, item, place) = match b.stmts.as_slice() {
+                            [TStmt::Each { list, var, key, .. }] => (
+                                fields
+                                    .iter()
+                                    .filter(|f| !self.flat_item_field(*list, f))
+                                    .cloned()
+                                    .collect(),
+                                *var,
+                                *key,
+                            ),
+                            _ => (Vec::new(), None, None),
+                        };
+                        match item {
+                            Some(item) if self.patch_rows && !fields.is_empty() => {
+                                let layout = RowLayout {
+                                    item,
+                                    place,
+                                    fields,
+                                    kept,
+                                    flat,
+                                    props: places.props,
+                                };
+                                self.line(&format!("{head}{{"));
+                                self.indent += 1;
+                                self.row_patches(&layout);
+                                self.indent -= 1;
+                                self.line(&format!("}}, {})", sets.join(", ")));
+                                self.layouts_made.insert(e, layout);
+                            }
+                            _ if self.patch_rows => {
+                                self.line(&format!("{head}nil, {})", sets.join(", ")))
+                            }
+                            _ => self.line(&format!("{head}{})", sets.join(", "))),
+                        }
                     } else {
                         self.line(&format!(
                             "rivet_remake({}, {}, {})",

@@ -1,0 +1,138 @@
+struct Ware {
+    name: string
+    price: int
+    stock: int
+    tags: [string] = []
+}
+
+var wares: [Ware] = []
+var coins = 0
+
+fn stall(holder: Instance) -> Folder {
+    Folder(Name: "Stall", Parent: holder) {
+        for ware in wares {
+            Frame(Name: ware.name) {
+                TextLabel(Name: "Price", Text: "{ware.price} coins")
+                TextLabel(Name: "Tag", Text: "{ware.name}: {ware.price}", Visible: ware.price > 0)
+                TextLabel(Name: "Coins", Text: "{coins} in hand")
+
+                if ware.stock == 0 {
+                    TextLabel(Name: "Out", Text: "{ware.name} sold out")
+                }
+            }
+        }
+    }
+}
+
+fn tags(holder: Instance) -> Folder {
+    Folder(Name: "Tags", Parent: holder) {
+        for ware in wares {
+            Frame(Name: ware.name) {
+                TextLabel(Name: "Stock", Text: "{ware.stock} left")
+
+                for tag in ware.tags {
+                    TextLabel(Name: tag, Text: "{tag}: {ware.price}")
+                }
+            }
+        }
+    }
+}
+
+fn sizes(holder: Instance) -> Folder {
+    Folder(Name: "Sizes", Parent: holder) {
+        for ware in wares {
+            let big = 2
+
+            TextLabel(Name: ware.name, Text: "{big}x {ware.price}")
+        }
+    }
+}
+
+fn text(holder: Instance, row: string, name: string) -> string {
+    (holder.FindFirstChild(row)?.FindFirstChild(name) as? TextLabel)?.Text ?? "gone"
+}
+
+test("a field's change sets again only what reads it, and the row stays") {
+    wares = [Ware(name: "hat", price: 5, stock: 2), Ware(name: "cap", price: 3, stock: 0)]
+    let shop = stall(workspace)
+    let hat = shop.FindFirstChild("hat")
+    expect(text(shop, "hat", "Price") == "5 coins")
+    expect(text(shop, "cap", "Out") == "cap sold out")
+    expect(text(shop, "hat", "Out") == "gone")
+    wares[1].price = 9
+    expect(text(shop, "hat", "Price") == "9 coins")
+    expect(text(shop, "hat", "Tag") == "hat: 9")
+    expect(shop.FindFirstChild("hat") == hat)
+    wares[2].name = "lid"
+    expect(text(shop, "lid", "Out") == "lid sold out")
+    expect(text(shop, "lid", "Tag") == "lid: 3")
+    wares[1].price = 0
+    let tag = shop.FindFirstChild("hat")?.FindFirstChild("Tag") as? TextLabel
+    expect(tag?.Visible == false)
+    coins = 4
+    expect(text(shop, "hat", "Coins") == "4 in hand")
+    wares[1].stock = 0
+    expect(text(shop, "hat", "Out") == "hat sold out")
+    expect(shop.FindFirstChild("hat") != hat)
+    shop.Destroy()
+    await task.wait(0.1)
+    coins = 5
+    wares[1].price = 1
+}
+
+test("a row shown twice is made again when its item changes") {
+    let hat = Ware(name: "hat", price: 5, stock: 2)
+    wares = [hat, hat]
+    let shop = stall(workspace)
+    wares[1].price = 7
+    let labels = shop.GetChildren()
+    expect(labels.len() == 2)
+
+    for frame in labels {
+        expect((frame.FindFirstChild("Price") as? TextLabel)?.Text == "7 coins")
+    }
+
+    shop.Destroy()
+}
+
+test("an Instance made in a loop of the row, or reading the row's own names, is made again with it") {
+    wares = [Ware(name: "hat", price: 5, stock: 2, tags: ["wool", "red"])]
+    let shown = tags(workspace)
+    let sized = sizes(workspace)
+    let hat = shown.FindFirstChild("hat")
+    wares[1].stock = 1
+    expect(text(shown, "hat", "Stock") == "1 left")
+    expect(shown.FindFirstChild("hat") == hat)
+    wares[1].price = 8
+    expect(text(shown, "hat", "wool") == "wool: 8")
+    expect(text(shown, "hat", "red") == "red: 8")
+    expect(shown.FindFirstChild("hat") != hat)
+    expect((sized.FindFirstChild("hat") as? TextLabel)?.Text == "2x 8")
+    shown.Destroy()
+    sized.Destroy()
+}
+
+fn first_price(holder: Instance) -> TextLabel {
+    TextLabel(Name: "First", Text: "first {wares[1].price}", Parent: holder)
+}
+
+test("two lists of the same wares, and a label beside them, each see a field's change") {
+    wares = [Ware(name: "hat", price: 5, stock: 2)]
+    let a = stall(workspace)
+    let b = stall(workspace)
+    let hat = a.FindFirstChild("hat")
+    wares[1].price = 6
+    expect(text(a, "hat", "Price") == "6 coins")
+    expect(text(b, "hat", "Price") == "6 coins")
+    expect(a.FindFirstChild("hat") == hat)
+    let first = first_price(workspace)
+    wares[1].price = 7
+    expect(first.Text == "first 7")
+    expect(text(b, "hat", "Price") == "7 coins")
+    first.Destroy()
+    a.Destroy()
+    await task.wait(0.1)
+    wares[1].price = 8
+    expect(text(b, "hat", "Price") == "8 coins")
+    b.Destroy()
+}

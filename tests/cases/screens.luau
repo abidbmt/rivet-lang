@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1779 11 1787 16 1789 19 1790 20 1792 22 1793 23 1796 26 1797 23 1799 30 1800 31 1801 32 1802 34 1806 35 1819 36 1831 38 1833 39 1845 41 1847 42 1868 34 1869 47 1871 57 1872 59 1876 60 1878 61 1899 63 1901 64 1925 59 1927 69 1953 70 1957 69 1960 73 1986 74 1990 73 1993 77 1994 78 1998 77 2006 81 2007 82 2011 81 2023 85 2024 86 2028 85 2036 89 2037 90 2043 91 2045 92 2050 89 2058 143 2059 144 2062 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1833 11 1841 16 1843 19 1844 20 1846 22 1847 23 1850 26 1851 23 1853 30 1854 31 1855 32 1856 34 1860 35 1873 36 1885 38 1887 39 1899 41 1901 42 1922 34 1923 47 1925 57 1926 59 1930 60 1932 61 1941 63 1943 64 1969 61 1971 64 1992 61 1993 64 2002 59 2004 69 2030 70 2041 61 2042 70 2049 69 2052 73 2078 74 2082 73 2085 77 2086 78 2090 77 2098 81 2099 82 2103 81 2115 85 2116 86 2120 85 2128 89 2129 90 2135 91 2137 92 2142 89 2150 143 2151 144 2154 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -379,12 +379,34 @@ local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	end
 end
 
+-- A set whose one function is a kept list's tells its `fast`, which the
+-- compiler writes, that list's function for each field it sets again on one
+-- item's row, and its rows by item: where the field is changed, that
+-- function is called at once, or the row found and set there. Any other
+-- function, or none, tells it no fields and no rows.
+local rivet_fast: { [any]: { fields: { [string]: (any) -> () }, rows: { [any]: any } } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function rivet_one(set: any, one: ((any?, string?) -> ())?)
+	set.one = one
+	local tell = set.fast
+
+	if tell ~= nil then
+		local list = if one ~= nil then rivet_fast[one] else nil
+
+		if list ~= nil then
+			tell(list.fields, list.rows)
+		else
+			tell({}, nil)
+		end
+	end
+end
+
 -- A set with one function runs it alone, with no walk.
 local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
-		set.one = if #set.list - set.dead == 1 then show else nil
+		rivet_one(set, if #set.list - set.dead == 1 then show else nil)
 	end
 end
 
@@ -407,15 +429,17 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 				set.dead = 0
 			end
 
-			set.one = nil
+			local one = nil
 
 			if #set.list - set.dead == 1 then
 				for _, f in set.list do
 					if set.live[f] then
-						set.one = f
+						one = f
 					end
 				end
 			end
+
+			rivet_one(set, one)
 		end
 	end
 end
@@ -518,36 +542,20 @@ end
 
 local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
-local function rivet_made(row: any, instance: Instance)
-	if row.made == nil then
-		row.made = instance
-	elseif row.more == nil then
-		row.more = { instance }
+local function rivet_made(row: { any }, instance: Instance)
+	if row[3] == false then
+		row[3] = instance
+	elseif row[4] == false then
+		row[4] = { instance }
 	else
-		table.insert(row.more, instance)
+		table.insert(row[4], instance)
 	end
 end
 
-local function rivet_field(row: any, set: (any) -> (), field: string)
-	local fields = row.fields
-
-	if fields == nil then
-		row.fields = { [field] = set }
-	else
-		local before = fields[field]
-
-		fields[field] = if before == nil
-			then set
-			else function(item)
-				before(item)
-				set(item)
-			end
-	end
-end
-
-local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, fields: { [string]: boolean }?, ...: RivetSet)
+local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string | { string }, size: number, patch: { [string]: (any, () -> ()) -> (any) -> () }?, ...: RivetSet)
 	local sets = { ... }
 	local flat = copy == "flat"
+	local fields = if type(copy) == "table" then copy else nil
 	local rows = {}
 
 	-- Each item's row, or false when the item has two.
@@ -568,40 +576,41 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	local function clear(r, gone: boolean?)
-		for i = 1, #r do
+		for i = size + 1, #r do
 			r[i]()
 		end
 
-		if r.made ~= nil then
-			drop(r.made, gone)
+		local made = r[3]
+
+		if made then
+			drop(made, gone)
 		end
 
-		if r.more ~= nil then
-			for _, child in r.more do
+		local more = r[4]
+
+		if more then
+			for _, child in more do
 				drop(child, gone)
 			end
 		end
 	end
 
-	local function run(item: any?, field: string?)
-		-- One item's field changed: its row's properties that read it are
-		-- set again, and the row stays. Anything else runs the whole list.
-		if field ~= nil and fields ~= nil and fields[field] then
-			local r = by_item[item]
+	-- Whether a row was made for an item the same as this one.
+	local function same(r, item: any): boolean
+		if fields == nil then
+			return rivet_same(r[1], item)
+		end
 
-			if r then
-				r.item[field] = if flat then item[field] else rivet_copy(item[field], 1)
-				local setters = r.fields
-				local set = setters and setters[field]
-
-				if set ~= nil then
-					set(item)
-				end
-
-				return
+		for j, field in fields do
+			if r[4 + j] ~= item[field] then
+				return false
 			end
 		end
 
+		return true
+	end
+
+	local function all()
 		local old, new, taken = rows, {}, {}
 		local known = if listed then nil else {}
 
@@ -613,47 +622,56 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 
 		table.clear(by_item)
 
-		local function keep(r, item)
-			by_item[item] = if by_item[item] == nil then r else false
-			table.insert(new, r)
-		end
-
 		-- A row is kept while its item is the same, and over `enumerate()`
 		-- its place too.
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
+			local where = if place == nil then false else place
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r[2] == where and same(r, item) then
 				taken[at] = true
-				keep(r, item)
-				return
-			end
+			else
+				r = nil
 
-			for i, r in old do
-				if not taken[i] and r.place == place and rivet_same(r.item, item) then
-					taken[i] = true
-					keep(r, item)
-					return
+				for i, o in old do
+					if not taken[i] and o[2] == where and same(o, item) then
+						taken[i] = true
+						r = o
+						break
+					end
 				end
-			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
-			local outer = rivet_scope
-			rivet_scope = r
-			make(item, r, place)
-			rivet_scope = outer
+				if r == nil then
+					r = table.create(size, false)
 
-			if known ~= nil then
-				for _, child in owner:GetChildren() do
-					if not known[child] then
-						known[child] = true
-						rivet_made(r, child)
+					if fields ~= nil then
+						for j, field in fields do
+							r[4 + j] = item[field]
+						end
+					else
+						r[1] = if flat then table.clone(item) else rivet_copy(item, 0)
+					end
+
+					r[2] = where
+					local outer = rivet_scope
+					rivet_scope = r
+					make(item, r, place)
+					rivet_scope = outer
+
+					if known ~= nil then
+						for _, child in owner:GetChildren() do
+							if not known[child] then
+								known[child] = true
+								rivet_made(r, child)
+							end
+						end
 					end
 				end
 			end
 
-			keep(r, item)
+			by_item[item] = if by_item[item] == nil then r else false
+			new[at] = r
 		end
 
 		-- A stop in a row leaves the list as it was before this run.
@@ -674,6 +692,36 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 		end
 	end
 
+	-- Each field's function, made from `patch` with this list's rows: one
+	-- item's field changed, so its row's properties that read it are set
+	-- again, and the row stays. An item with no row, or two, runs it all.
+	local fast: { [string]: (any) -> () }? = nil
+
+	if patch ~= nil then
+		fast = {}
+
+		for field, make in patch do
+			fast[field] = make(by_item, all)
+		end
+	end
+
+	local function run(item: any?, field: string?)
+		if field ~= nil and fast ~= nil then
+			local f = fast[field]
+
+			if f ~= nil then
+				f(item)
+				return
+			end
+		end
+
+		all()
+	end
+
+	if fast ~= nil then
+		rivet_fast[run] = { fields = fast, rows = by_item }
+	end
+
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
 
@@ -686,7 +734,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	rivet_join(sets, run)
-	run()
+	all()
 
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
@@ -705,6 +753,12 @@ local rivet_shows = {
 	rivet_set(), -- open
 	rivet_set(), -- wares
 }
+
+local rivet_wares_rows: { [any]: any }? = nil
+
+rivet_shows[4].fast = function(fast, rows)
+	rivet_wares_rows = rows
+end
 
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
@@ -1858,7 +1912,7 @@ do
 				end
 			end
 
-			rivet_rows(sign, _8, true, "deep", nil, rivet_shows[2])
+			rivet_rows(sign, _8, true, "deep", 4, nil, rivet_shows[2])
 		end
 	end
 
@@ -1877,21 +1931,9 @@ do
 		local function _13(ware: {any}, _14)
 			do
 				local _15 = Instance.new("StringValue")
-
-				local function _16(ware: {any})
-					_15.Name = ware.name
-				end
-
-				_16(ware)
-				rivet_field(_14, _16, "name")
-
-				local function _17(ware: {any})
-					_15.Value = `{ware.name}: {ware.price}`
-				end
-
-				_17(ware)
-				rivet_field(_14, _17, "name")
-				rivet_field(_14, _17, "price")
+				_15.Name = ware.name
+				_14[8] = _15
+				_15.Value = `{ware.name}: {ware.price}`
 				_15.Parent = stall
 				rivet_made(_14, _15)
 			end
@@ -1899,16 +1941,11 @@ do
 			do
 				if ware.stock == 0 then
 					do
-						local _18 = Instance.new("BoolValue")
-
-						local function _19(ware: {any})
-							_18.Name = ware.name .. " sold out"
-						end
-
-						_19(ware)
-						rivet_field(_14, _19, "name")
-						_18.Parent = stall
-						rivet_made(_14, _18)
+						local _16 = Instance.new("BoolValue")
+						_16.Name = ware.name .. " sold out"
+						_14[9] = _16
+						_16.Parent = stall
+						rivet_made(_14, _16)
 					end
 				end
 			end
@@ -1919,7 +1956,47 @@ do
 		end
 	end
 
-	rivet_rows(stall, _12, true, "flat", { name = true, price = true }, rivet_shows[4])
+	rivet_rows(stall, _12, true, {"name", "price", "stock"}, 9, {
+		name = function(_17, _18)
+			return function(ware)
+				local _19 = _17[ware]
+
+				if _19 then
+					_19[5] = ware.name
+					local _20 = _19[8]
+
+					if _20 then
+						_20.Name = ware.name
+						_20.Value = `{ware.name}: {ware.price}`
+					end
+
+					local _21 = _19[9]
+
+					if _21 then
+						_21.Name = ware.name .. " sold out"
+					end
+				else
+					_18()
+				end
+			end
+		end,
+		price = function(_22, _23)
+			return function(ware)
+				local _24 = _22[ware]
+
+				if _24 then
+					_24[6] = ware.price
+					local _25 = _24[8]
+
+					if _25 then
+						_25.Value = `{ware.name}: {ware.price}`
+					end
+				else
+					_23()
+				end
+			end
+		end,
+	}, rivet_shows[4])
 end
 
 stall.Parent = workspace
@@ -1951,7 +2028,22 @@ local function reprice(player, rivet_b)
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	;(wares[i] or rivet_past_end(wares, i)).price = price
-	rivet_show(rivet_shows[4], wares[i], "price")
+
+	do
+		local ware: {any} = wares[i]
+		local _26 = if rivet_wares_rows ~= nil then rivet_wares_rows[ware] else nil
+
+		if _26 then
+			_26[6] = ware.price
+			local _27 = _26[8]
+
+			if _27 then
+				_27.Value = `{ware.name}: {ware.price}`
+			end
+		else
+			rivet_show(rivet_shows[4], ware, "price")
+		end
+	end
 end
 
 remote_reprice.OnServerEvent:Connect(rivet_thread("remote `reprice`", reprice, true, nil, 1))

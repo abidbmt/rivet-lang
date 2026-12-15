@@ -1,0 +1,5 @@
+ok    a field's change sets again only what reads it, and the row stays
+ok    a row shown twice is made again when its item changes
+ok    an Instance made in a loop of the row, or reading the row's own names, is made again with it
+ok    two lists of the same wares, and a label beside them, each see a field's change
+4 tests: 4 passed, 0 failed

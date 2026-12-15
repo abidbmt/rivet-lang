@@ -896,7 +896,7 @@ pub(crate) fn declared_in_expr(p: &Program, e: TExprId) -> HashSet<LocalId> {
     out
 }
 
-fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
+pub(crate) fn declared_in_block(p: &Program, b: &Block, out: &mut HashSet<LocalId>) {
     for inner in crate::effects::blocks_within(p, b) {
         for s in &inner.stmts {
             match s {
