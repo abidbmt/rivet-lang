@@ -127,6 +127,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "await",
         &[
             "* can wait, and other code runs meanwhile*",
+            "* can wait, so it is only called*",
             "`await` goes before *",
             "* can't wait*",
             "an Instance's children are made all at once, so nothing among them can wait",
@@ -201,6 +202,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a test can't buy a developer product*",
             "* is a developer product*",
             "a developer product is bought*",
+            "Roblox's `ProcessReceipt`*",
         ],
     ),
     (
@@ -211,6 +213,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a client remote *",
             "a remote *",
             "a server remote's first value*",
+            "Roblox's `OnServerInvoke`*",
+            "Roblox's `OnClientInvoke`*",
             "a client calls `*` without the player*",
             "* packs into at least *",
             "`@limit*",
@@ -426,6 +430,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "files",
         &[
+            "Roblox's `OnInvoke`*",
             "* is a Luau package, used whole",
             "* is a package of this game, not used here",
             "* is declared another way in another file",

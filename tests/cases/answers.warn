@@ -1,4 +1,4 @@
-answers.rivet:72:9: warning: `broken` is never read
-  72 |     let broken = await open_chest("broken")
+answers.rivet:83:9: warning: `broken` is never read
+  83 |     let broken = await open_chest("broken")
      |         ^^^^^^
     help: keep the value on a line of its own, without the `let`

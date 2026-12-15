@@ -11,8 +11,12 @@ server remote fn where_to(player: Player) -> Step {
     Step.Stay
 }
 
-server remote fn pair(player: Player) -> (int, int) {
-    (1, 2)
+server remote fn pair(player: Player) -> (int, string?) {
+    (1, nil)
+}
+
+server remote fn pairs(player: Player) -> (int, int)? {
+    nil
 }
 
 server remote fn count(player: Player) -> int {

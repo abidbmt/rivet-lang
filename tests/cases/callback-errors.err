@@ -1,0 +1,20 @@
+callback-errors.rivet:6:8: error[remote]: Roblox's `OnServerInvoke` is a `server remote fn` that gives back a value, which checks what the client sends
+  6 | remote.OnServerInvoke = buy
+    |        ^^^^^^^^^^^^^^
+   help: `server remote fn buy(player: Player, item: string) -> bool { ... }`, called on a client as `await buy(item)`
+callback-errors.rivet:7:29: error[files]: Roblox's `OnInvoke` is a function call in Rivet: a file's `pub fn` is called from any other file on its side
+  7 | let bind = BindableFunction(OnInvoke: buy)
+    |                             ^^^^^^^^
+   help: `use shop.{buy}`, then `buy(item)`
+callback-errors.rivet:8:20: error[product]: Roblox's `ProcessReceipt` is `@product` before a `server remote fn`, which gives each purchase exactly once
+  8 | MarketplaceService.ProcessReceipt = buy
+    |                    ^^^^^^^^^^^^^^
+   help: `@product("250 seeds", robux: 25)` before `server remote fn seed_pack(player: Player, garden: Garden)`
+callback-errors.rivet:9:8: error[remote]: Roblox's `OnClientInvoke` has no form in Rivet: the server would wait on a client, which could keep it waiting forever
+  9 | remote.OnClientInvoke = buy
+    |        ^^^^^^^^^^^^^^
+   help: the server sends with a `client remote fn`, and the client answers with a `server remote fn` of its own
+callback-errors.rivet:10:17: error[planned]: Roblox's callback `OnIncomingMessage` is planned, not built yet
+  10 | TextChatService.OnIncomingMessage = buy
+     |                 ^^^^^^^^^^^^^^^^^
+    help: language.md lists what is built and what is planned

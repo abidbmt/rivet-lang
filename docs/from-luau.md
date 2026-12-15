@@ -251,7 +251,7 @@ client {
 }
 ```
 
-One program for both sides. Rivet makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
+One program for both sides. Rivet makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. A RemoteFunction's `OnServerInvoke` is a server remote that gives back a value, or several, `-> (bool, string)`, which the client waits for with `await`. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
 
 ## ProfileStore
 

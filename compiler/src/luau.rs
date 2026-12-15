@@ -3201,7 +3201,7 @@ struct Writer<'a> {
     /// statements the ticks' loops go.
     at_top: bool,
     /// Which functions can wait, so a thread that can't is timed.
-    waiting: Vec<bool>,
+    waiting: crate::waits::Waits,
     /// The next `for` written is a keyed remake's: each row made by one
     /// function, `rivet_row(item, make)`; with the owner when its rows name
     /// what they put in it themselves (`rivet_made`).
@@ -6514,10 +6514,16 @@ impl Writer<'_> {
                 }
                 self.heard_row_line(f, &params[0], &raw);
                 if asks {
+                    // Several values go back as one list.
+                    let call = format!("{name}({})", params.join(", "));
+                    let call = if matches!(self.p.types.get(func.ret), Ty::Tuple(_)) {
+                        format!("{{{call}}}")
+                    } else {
+                        call
+                    };
                     self.line(&format!(
-                        "rivet_answer({}, rivet_n, true, {name}({}))",
-                        params[0],
-                        params.join(", ")
+                        "rivet_answer({}, rivet_n, true, {call})",
+                        params[0]
                     ));
                 } else {
                     self.line(&format!("{name}({})", params.join(", ")));
@@ -9254,7 +9260,13 @@ impl Writer<'_> {
                     // The client waits for the value the server gives back.
                     let name = &self.p.fns[fid as usize].name;
                     args.insert(0, format!("{r}, \"{name}\""));
-                    return Val::atom(format!("rivet_ask({})", args.join(", ")));
+                    let asked = format!("rivet_ask({})", args.join(", "));
+                    // Several values come as one list, given out as Luau's
+                    // several values.
+                    if let Ty::Tuple(ts) = self.p.types.get(self.p.fns[fid as usize].ret) {
+                        return Val::atom(format!("table.unpack({asked}, 1, {})", ts.len()));
+                    }
+                    return Val::atom(asked);
                 }
                 if self.p.fns[fid as usize].latest {
                     return Val::atom(format!("{r}_latest({})", args.join(", ")));
@@ -9678,7 +9690,16 @@ impl Writer<'_> {
                         if self.asks(*f) {
                             let name = &self.p.fns[*f as usize].name;
                             let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
-                            format!("rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})")
+                            let asked = format!(
+                                "rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})"
+                            );
+                            // Several values come as one list.
+                            match self.p.types.get(self.p.fns[*f as usize].ret) {
+                                Ty::Tuple(ts) => {
+                                    format!("table.unpack({asked}, 1, {})", ts.len())
+                                }
+                                _ => asked,
+                            }
                         } else {
                             format!("rivet_play.from({player}, {r}):FireServer({sent})")
                         }

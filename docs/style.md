@@ -890,7 +890,7 @@ fn gift_by_hand(from: Player, to: Player, coins: int) {
 
 ## Server and client
 
-A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state. A client that needs the server's answer waits on a server remote that gives it back, several values as a tuple, `-> (bool, string)`: not a RemoteFunction set up by hand with `OnServerInvoke`.
 
 ```rivet
 enum Stage {

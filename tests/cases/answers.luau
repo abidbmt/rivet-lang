@@ -9,7 +9,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 476 12 478 14 479 15 480 16 483 19 484 20 485 21 488 24 490 26 491 27 494 30 495 27 497 14 514 33 515 34 516 35 517 34 519 33 531 38 532 40 533 38 535 39 559 43 560 44 561 45 562 44 564 43 580 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 479 12 481 14 482 15 483 16 486 19 487 20 488 21 491 24 493 26 494 27 497 30 498 27 500 14 517 33 518 34 519 35 520 34 522 33 534 38 535 40 536 38 538 39 562 43 563 44 564 45 567 47 568 45 570 43 587 50 588 51 589 52 590 51 592 50 608 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -249,6 +249,9 @@ remote_offers.Parent = rivet_remotes
 local remote_ping = Instance.new("RemoteEvent")
 remote_ping.Name = "ping"
 remote_ping.Parent = rivet_remotes
+local remote_buy = Instance.new("RemoteEvent")
+remote_buy.Name = "buy"
+remote_buy.Parent = rivet_remotes
 local remote_later = Instance.new("RemoteEvent")
 remote_later.Name = "later"
 remote_later.Parent = rivet_remotes
@@ -556,6 +559,31 @@ end, true, rivet_unanswered, 3))
 
 rivet_said[3] = {"ping", rivet_unpack.ping, "v"}
 
+local function buy(player, item: string)
+	if item == "Speed" then
+		return true, "Success!"
+	end
+
+	return false, "Need 20 coins!"
+end
+
+remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, rivet_n, item)
+	if type(rivet_n) ~= "number" then
+		return
+	end
+
+	if not (type(item) == "string" and #item <= 800 and (utf8.len(item) or 201) <= 200) then
+		rivet_answer(player, rivet_n)
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, item
+	rivet_answer(player, rivet_n, true, {buy(player, item)})
+end, true, rivet_unanswered, 4))
+
+rivet_said[4] = {"buy", false, "s"}
+
 local function later(player, seconds: number)
 	task.wait(seconds)
 	return if seconds > 1 then nil else "waited"
@@ -572,9 +600,9 @@ remote_later.OnServerEvent:Connect(rivet_thread("remote `later`", function(playe
 	end
 
 	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, seconds
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 5, seconds
 	rivet_answer(player, rivet_n, true, later(player, seconds))
-end, nil, rivet_unanswered, 4))
+end, nil, rivet_unanswered, 5))
 
-rivet_said[4] = {"later", false, "v"}
+rivet_said[5] = {"later", false, "v"}
 return nil

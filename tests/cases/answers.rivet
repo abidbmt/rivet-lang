@@ -40,6 +40,13 @@ server remote fn ping(player: Player, count: int) -> int {
     count + 1
 }
 
+server remote fn buy(player: Player, item: string) -> (bool, string) {
+    if item == "Speed" {
+        return (true, "Success!")
+    }
+    (false, "Need 20 coins!")
+}
+
 server remote fn later(player: Player, seconds: number) -> string? {
     await task.wait(seconds)
     if seconds > 1 { nil } else { "waited" }
@@ -67,6 +74,10 @@ client {
     let list = await offers()
     print("{list.len()} offers, the last {list[2].item} for {list[2].price}")
     print("pinged {await ping(1)}")
+    let (bought, message) = await buy("Speed")
+    print("bought {bought}: {message}")
+    let (refused, why) = await buy("Jump")
+    print("bought {refused}: {why}")
     print(await later(0.2) ?? "nothing")
     print(await later(1.5) ?? "nothing")
     let broken = await open_chest("broken")

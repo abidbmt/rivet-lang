@@ -2786,6 +2786,7 @@ class Instance Object
   fn RemoveTag(tag: string) -> ()
   fn ResetPropertyToDefault(property: string) -> ()
   fn SetAttribute(attribute: string, value: any) -> ()
+  fn WaitForChild(childName: string) -> Instance yields
   fn WaitForChild(childName: string, timeOut: number) -> Instance? yields
   prop Archivable: bool
   prop Capabilities: SecurityCapabilities

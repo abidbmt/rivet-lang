@@ -107,6 +107,15 @@ OVERRIDES = {
     ("Instance", "Clone"): [
         "Clone() -> Self?",
     ],
+    # "If the child does not exist, it will yield the current thread until it
+    # does. If the `timeOut` parameter is specified, this method will time out
+    # after the specified number of seconds and return `nil`"; `timeOut` is
+    # "An optional time out parameter". So with the name alone it gives the
+    # child, never `nil`.
+    ("Instance", "WaitForChild"): [
+        "WaitForChild(childName: string) -> Instance",
+        "WaitForChild(childName: string, timeOut: number) -> Instance?",
+    ],
     # "returns an event that behaves exactly like the Changed event, except
     # that it only fires when the given property changes"; "this event will
     # not pass any arguments to a connected function".
