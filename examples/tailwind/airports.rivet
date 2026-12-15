@@ -1,0 +1,122 @@
+use units.{studs, metres}
+
+-- An airport: one runway, its apron beside it. Studs unless it says metres.
+pub struct Airport {
+    name: string
+    code: string
+    centre: Vector3           -- the runway's middle, on its surface
+    heading: number           -- degrees the runway's first end faces, from north (-z), clockwise
+    length: number            -- metres
+    width: number = 45        -- metres
+
+    -- Which way along the runway, flat, for one end: 1 the first, -1 the other.
+    fn along(self, way: int) -> Vector3 {
+        let r = math.rad(self.heading)
+        Vector3(math.sin(r), 0, -math.cos(r)) * way
+    }
+
+    fn across(self) -> Vector3 {
+        let a = self.along(1)
+        Vector3(-a.Z, 0, a.X)
+    }
+
+    -- The runway, flat, its look along the first end.
+    fn runway(self) -> CFrame {
+        CFrame.lookAt(self.centre, self.centre + self.along(1))
+    }
+
+    -- Where a landing that way starts: the threshold at the near end.
+    fn threshold(self, way: int) -> Vector3 {
+        self.centre - self.along(way) * studs(self.length / 2 - 30)
+    }
+
+    -- The number painted at the end a pilot lands on, facing `way`.
+    fn number(self, way: int) -> string {
+        let facing = (self.heading + if way == 1 { 0 } else { 180 }) % 360
+        let n = math.round(facing / 10)
+        let shown = if n == 0 { 36 } else { n }
+        if shown < 10 { "0{shown}" } else { "{shown}" }
+    }
+
+    -- Where a point is from the runway, in metres: along from the threshold landing `way`,
+    -- and across from the centre line.
+    fn place_of(self, at: Vector3, way: int) -> (number, number) {
+        let from = at - self.threshold(way)
+        (metres(from.Dot(self.along(way))), metres(from.Dot(self.across())))
+    }
+
+    fn on_runway(self, at: Vector3) -> bool {
+        let (down, off) = self.place_of(at, 1)
+        down > -40 and down < self.length + 10 and math.abs(off) < self.width / 2 + 3
+    }
+
+    -- The parking spots on the apron, beside the runway's middle, each facing the runway.
+    fn spots(self) -> [CFrame] {
+        let side = self.across()
+        var out: [CFrame] = []
+
+        for i in 1..6 {
+            let at = self.centre + side * studs(130) + self.along(1) * studs((i - 3.5) * 60)
+            out.push(CFrame.lookAt(at, at - side))
+        }
+
+        out
+    }
+
+    -- How far, in metres, to another airport.
+    fn distance(self, other: Airport) -> number {
+        metres((other.centre - self.centre).Magnitude)
+    }
+}
+
+pub fn airports() -> [Airport] {
+    [
+        Airport(name: "Gull Bay", code: "GUL", centre: Vector3(0, 12, 0), heading: 90, length: 2400),
+        Airport(name: "Pine Ridge", code: "PNR", centre: Vector3(11000, 40, -7000), heading: 10, length: 1900),
+        Airport(name: "Coral Key", code: "CRK", centre: Vector3(-10000, 8, -9000), heading: 220, length: 1400),
+    ]
+}
+
+-- The end facing most into the wind: a pilot lands and takes off into it.
+pub fn runway_in_use(airport: Airport, wind: Vector3) -> int {
+    if airport.along(1).Dot(wind) <= 0 { 1 } else { -1 }
+}
+
+-- The airport nearest a point, by its place in `airports()`, and how far it is in metres.
+pub fn nearest(at: Vector3) -> (int, number) {
+    let all = airports()
+    var best = 1
+
+    for (i, airport) in all.enumerate() {
+        if (airport.centre - at).Magnitude < (all[best].centre - at).Magnitude {
+            best = i
+        }
+    }
+
+    (best, metres((all[best].centre - at).Magnitude))
+}
+
+test("runway numbers are the way each end faces") {
+    let gull = airports()[1]
+    expect(gull.number(1) == "09")
+    expect(gull.number(-1) == "27")
+    let coral = airports()[3]
+    expect(coral.number(1) == "22")
+    expect(coral.number(-1) == "04")
+    expect(airports()[2].number(1) == "01")
+}
+
+test("the runway in use faces into the wind") {
+    let gull = airports()[1]
+    expect(runway_in_use(gull, Vector3(-6, 0, 0)) == 1)
+    expect(runway_in_use(gull, Vector3(6, 0, 1)) == -1)
+}
+
+test("a point's place on a runway") {
+    let gull = airports()[1]
+    let (down, off) = gull.place_of(gull.threshold(1) + Vector3(studs(300), 0, studs(4)), 1)
+    expect(math.abs(down - 300) < 0.01)
+    expect(math.abs(off - 4) < 0.01)
+    expect(gull.on_runway(gull.centre))
+    expect(not gull.on_runway(gull.centre + gull.across() * studs(40)))
+}

@@ -1,0 +1,330 @@
+use airports.{Airport, airports}
+use units.{studs}
+use look.{SEA, SAND, GRASS, ROCK, ASPHALT, PAINT, LAMP, CONCRETE, GLASS, LEAF, BARK}
+
+-- The sea's surface is at y = 0, and the map ends this far out.
+pub let EDGE = 16384
+
+let TILE = 2048
+
+pub fn build_map() -> Folder {
+    let world = Folder(Name: "World", Parent: workspace)
+    sea(world)
+
+    for (i, airport) in airports().enumerate() {
+        island(world, airport, Random.new(i * 7919))
+        runway(world, airport)
+        apron(world, airport)
+    }
+
+    lighthouse(world, Vector3(2600, 0, 1500))
+    world
+}
+
+fn sea(world: Folder) {
+    let tiles = Folder(Name: "Sea", Parent: world)
+    var x = -EDGE
+
+    while x < EDGE {
+        var z = -EDGE
+
+        while z < EDGE {
+            Part(
+                Name: "Sea",
+                Size: Vector3(TILE, 4, TILE),
+                CFrame: CFrame(x + TILE / 2, -2, z + TILE / 2),
+                Color: SEA,
+                Material: .SmoothPlastic,
+                Reflectance: 0.05,
+                Transparency: 0.1,
+                Anchored: true,
+                CanCollide: false,
+                CanTouch: false,
+                Parent: tiles,
+            )
+
+            z += TILE
+        }
+
+        x += TILE
+    }
+}
+
+-- A flat disc of ground, its top at `top`.
+fn disc(parent: Instance, at: Vector3, across: number, top: number, color: Color3, material: Enum.Material) {
+    let deep = top + 40
+
+    Part(
+        Name: "Ground",
+        Shape: .Cylinder,
+        Size: Vector3(deep, across, across),
+        CFrame: CFrame(at.X, top - deep / 2, at.Z) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: color,
+        Material: material,
+        Anchored: true,
+        Parent: parent,
+    )
+}
+
+-- An island under an airport: a beach, grass over it, hills and trees away from the runway.
+fn island(world: Folder, airport: Airport, dice: Random) {
+    let land = Model(Name: airport.name, Parent: world)
+    let top = airport.centre.Y
+    let along = airport.along(1)
+    let side = airport.across()
+    let reach = studs(airport.length / 2) + 500
+    var d = -reach
+
+    while d <= reach {
+        let at = airport.centre + along * d
+        disc(land, at + side * 200, 2000, top - 4, SAND, .Sand)
+        disc(land, at + side * 150, 1700, top, GRASS, .Grass)
+        d += 800
+    }
+
+    for _ in 1..14 {
+        let down = dice.NextNumber(-reach, reach)
+        let out = dice.NextNumber(600, 950) * (if dice.NextNumber() < 0.5 { -1 } else { 1 })
+        let size = dice.NextNumber(250, 700)
+        let at = airport.centre + along * down + side * out
+
+        Part(
+            Name: "Hill",
+            Shape: .Ball,
+            Size: Vector3(size, size, size),
+            CFrame: CFrame(at.X, top - size * 0.3, at.Z),
+            Color: if size > 550 { ROCK } else { GRASS },
+            Material: if size > 550 { .Rock } else { .Grass },
+            Anchored: true,
+            Parent: land,
+        )
+    }
+
+    for _ in 1..60 {
+        let down = dice.NextNumber(-reach, reach)
+        let out = dice.NextNumber(300, 800) * (if dice.NextNumber() < 0.5 { -1 } else { 1 })
+        tree(land, airport.centre + along * down + side * out)
+    }
+}
+
+fn tree(parent: Model, foot: Vector3) {
+    Part(
+        Name: "Trunk",
+        Size: Vector3(2, 14, 2),
+        CFrame: CFrame(foot + Vector3(0, 7, 0)),
+        Color: BARK,
+        Material: .Wood,
+        Anchored: true,
+        Parent: parent,
+    )
+
+    Part(
+        Name: "Leaves",
+        Shape: .Ball,
+        Size: Vector3(14, 14, 14),
+        CFrame: CFrame(foot + Vector3(0, 17, 0)),
+        Color: LEAF,
+        Material: .Grass,
+        Anchored: true,
+        Parent: parent,
+    )
+}
+
+-- A flat piece lying on the ground: paint, asphalt or concrete.
+fn slab(parent: Instance, at: Vector3, facing: Vector3, size: Vector3, color: Color3, material: Enum.Material, solid: bool) {
+    Part(
+        Name: if solid { "Paving" } else { "Paint" },
+        Size: size,
+        CFrame: CFrame.lookAt(at, at + facing),
+        Color: color,
+        Material: material,
+        Anchored: true,
+        CanCollide: solid,
+        CanQuery: solid,
+        CanTouch: false,
+        Parent: parent,
+    )
+}
+
+fn runway(world: Folder, airport: Airport) {
+    let strip = Model(Name: "Runway {airport.number(1)}/{airport.number(-1)}", Parent: world)
+    let along = airport.along(1)
+    let side = airport.across()
+    let long = studs(airport.length)
+    let wide = studs(airport.width)
+    let pieces = math.ceil(long / 2000)
+    let piece = long / pieces
+
+    for i in 1..pieces {
+        let at = airport.centre + along * ((i - 0.5) * piece - long / 2) - Vector3(0, 0.5, 0)
+        slab(strip, at, along, Vector3(wide, 1, piece), ASPHALT, .Asphalt, true)
+    }
+
+    let paint = Vector3(0, 0.06, 0)
+    var d = -long / 2 + 180
+
+    while d < long / 2 - 180 {
+        slab(strip, airport.centre + along * d + paint, along, Vector3(1.2, 0.1, 30), PAINT, .SmoothPlastic, false)
+        d += 60
+    }
+
+    for way in [1, -1] {
+        let end = airport.centre - along * (way * long / 2)
+        let toward = along * way
+
+        for k in 1..8 {
+            let x = (k - 4.5) * (wide / 9)
+            slab(strip, end + toward * 30 + side * x + paint, toward, Vector3(wide / 20, 0.1, 50), PAINT, .SmoothPlastic, false)
+        }
+
+        for k in [-1, 1] {
+            slab(strip, end + toward * studs(300) + side * (k * wide / 4) + paint, toward, Vector3(wide / 8, 0.1, 90), PAINT, .SmoothPlastic, false)
+        }
+
+        let sign = Part(
+            Name: "Number",
+            Size: Vector3(wide * 0.6, 0.1, 70),
+            CFrame: CFrame.lookAt(end + toward * 120 + paint, end + toward * 121 + paint),
+            Transparency: 1,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            Parent: strip,
+        ) {
+            SurfaceGui(Face: .Top, SizingMode: .PixelsPerStud, PixelsPerStud: 8) {
+                TextLabel(
+                    Text: airport.number(way),
+                    Size: UDim2(1, 0, 1, 0),
+                    Rotation: 180,
+                    BackgroundTransparency: 1,
+                    TextColor3: PAINT,
+                    TextScaled: true,
+                    Font: .GothamBlack,
+                )
+            }
+        }
+
+        sign.Name = "Number {airport.number(way)}"
+    }
+
+    var lamp = -long / 2
+
+    while lamp <= long / 2 {
+        for k in [-1, 1] {
+            Part(
+                Name: "Light",
+                Size: Vector3(1.2, 1.2, 1.2),
+                CFrame: CFrame(airport.centre + along * lamp + side * (k * (wide / 2 + 4)) + Vector3(0, 0.6, 0)),
+                Color: LAMP,
+                Material: .Neon,
+                Anchored: true,
+                CanCollide: false,
+                CanQuery: false,
+                CanTouch: false,
+                Parent: strip,
+            )
+        }
+
+        lamp += 120
+    }
+}
+
+fn apron(world: Folder, airport: Airport) {
+    let yard = Model(Name: "{airport.name} apron", Parent: world)
+    let along = airport.along(1)
+    let side = airport.across()
+    let ground = Vector3(0, -0.5, 0)
+    let middle = airport.centre + side * 130
+
+    slab(yard, middle + ground, along, Vector3(140, 1, 420), CONCRETE, .Concrete, true)
+    slab(yard, airport.centre + side * 70 + ground + Vector3(0, 0.02, 0), side, Vector3(36, 1, 70), ASPHALT, .Asphalt, true)
+
+    for spot in airport.spots() {
+        slab(yard, spot.Position + Vector3(0, 0.06, 0), spot.LookVector, Vector3(1, 0.1, 50), LAMP, .SmoothPlastic, false)
+    }
+
+    let tower_at = middle + side * 110 + along * 150
+
+    Part(
+        Name: "Tower",
+        Size: Vector3(18, 70, 18),
+        CFrame: CFrame(tower_at + Vector3(0, 35, 0)),
+        Color: CONCRETE,
+        Material: .Concrete,
+        Anchored: true,
+        Parent: yard,
+    )
+
+    Part(
+        Name: "Cab",
+        Size: Vector3(28, 14, 28),
+        CFrame: CFrame(tower_at + Vector3(0, 77, 0)),
+        Color: GLASS,
+        Material: .Glass,
+        Transparency: 0.3,
+        Anchored: true,
+        Parent: yard,
+    ) {
+        BillboardGui(Size: UDim2(0, 240, 0, 50), StudsOffset: Vector3(0, 16, 0), MaxDistance: 3000) {
+            TextLabel(
+                Text: "{airport.name} ({airport.code})",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: PAINT,
+                TextStrokeTransparency: 0.4,
+                TextScaled: true,
+                Font: .GothamBold,
+            )
+        }
+    }
+
+    Part(
+        Name: "Hangar",
+        Size: Vector3(90, 40, 70),
+        CFrame: CFrame.lookAt(middle + side * 110 - along * 120 + Vector3(0, 20, 0), middle - along * 120 + Vector3(0, 20, 0)),
+        Color: ROCK,
+        Material: .DiamondPlate,
+        Anchored: true,
+        Parent: yard,
+    )
+
+    SpawnLocation(
+        Name: "{airport.code} spawn",
+        Size: Vector3(12, 1, 12),
+        CFrame: CFrame(middle + side * 50 + along * 150),
+        Anchored: true,
+        Neutral: true,
+        Transparency: 1,
+        CanCollide: false,
+        Parent: yard,
+    )
+}
+
+fn lighthouse(world: Folder, at: Vector3) {
+    disc(world, at, 160, 6, ROCK, .Rock)
+
+    Part(
+        Name: "Lighthouse",
+        Shape: .Cylinder,
+        Size: Vector3(110, 26, 26),
+        CFrame: CFrame(at + Vector3(0, 61, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: PAINT,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        Parent: world,
+    )
+
+    Part(
+        Name: "Lamp",
+        Shape: .Ball,
+        Size: Vector3(18, 18, 18),
+        CFrame: CFrame(at + Vector3(0, 122, 0)),
+        Color: LAMP,
+        Material: .Neon,
+        Anchored: true,
+        Parent: world,
+    ) {
+        PointLight(Range: 60, Brightness: 3, Color: LAMP)
+    }
+}

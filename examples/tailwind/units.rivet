@@ -1,0 +1,56 @@
+-- The flight model works in metres, kilograms and seconds; the world is in studs;
+-- a pilot reads knots, feet and feet a minute.
+
+pub type Knots: number
+pub type Feet: number
+pub type FeetPerMinute: number
+
+pub let METRES_PER_STUD = 0.5
+pub let GRAVITY = 9.81
+
+let KNOTS_PER_MPS = 1.943844
+let FEET_PER_METRE = 3.28084
+
+pub fn knots(mps: number) -> Knots {
+    (mps * KNOTS_PER_MPS) as Knots
+}
+
+pub fn mps_of(speed: Knots) -> number {
+    speed / KNOTS_PER_MPS
+}
+
+pub fn feet(metres: number) -> Feet {
+    (metres * FEET_PER_METRE) as Feet
+}
+
+pub fn feet_per_minute(mps: number) -> FeetPerMinute {
+    (mps * FEET_PER_METRE * 60) as FeetPerMinute
+}
+
+pub fn studs(metres: number) -> number {
+    metres / METRES_PER_STUD
+}
+
+pub fn metres(studs: number) -> number {
+    studs * METRES_PER_STUD
+}
+
+-- Air density in kg/m³ at a height in metres, by the standard atmosphere up to 11 km.
+pub fn density(height: number) -> number {
+    let h = math.clamp(height, -500, 11000)
+    let temperature = 288.15 - 0.0065 * h
+    1.225 * (temperature / 288.15) ^ 4.2559
+}
+
+test("the air is thinner higher up") {
+    expect(math.abs(density(0) - 1.225) < 0.001)
+    expect(math.abs(density(3000) - 0.909) < 0.005)
+    expect(density(10000) < density(5000))
+}
+
+test("a pilot's units") {
+    expect(math.round(knots(51.44)) == 100)
+    expect(math.round(feet(1000)) == 3281)
+    expect(math.round(feet_per_minute(5.08)) == 1000)
+    expect(math.abs(mps_of(100 as Knots) - 51.44) < 0.01)
+}

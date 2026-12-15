@@ -1,0 +1,204 @@
+use airframes.{Plane, Airframe}
+use units.{studs}
+use look.{PAINT, GLASS, ASPHALT, ALARM}
+
+-- An aircraft in the world: a model of parts welded to one root at its centre of mass.
+pub tag struct Craft: Model {
+    plane: Plane = .Trainer
+    pilot: Player?
+}
+
+-- What every aircraft model holds.
+pub type Shell = Model {
+    Body: Part {
+        Hold: VectorForce
+    }
+
+    Seat: Seat
+}
+
+-- One visible piece, in metres from the centre of mass, in the aircraft's frame.
+struct Piece {
+    name: string
+    size: Vector3
+    at: Vector3
+    color: Color3
+    material: Enum.Material = Enum.Material.SmoothPlastic
+    shape: Enum.PartType = Enum.PartType.Block
+    turn: Vector3 = Vector3(0, 0, 0)      -- degrees about x, y and z
+}
+
+fn livery(plane: Plane) -> Color3 {
+    match plane {
+        Trainer => Color3.fromRGB(200, 60, 50)
+        Airliner => Color3.fromRGB(40, 90, 170)
+        Jet => Color3.fromRGB(110, 120, 130)
+    }
+}
+
+fn pieces(plane: Plane) -> [Piece] {
+    let stripe = livery(plane)
+
+    match plane {
+        Trainer => [
+            Piece(name: "Fuselage", size: Vector3(1.3, 1.5, 6.4), at: Vector3(0, 0, 0), color: PAINT),
+            Piece(name: "Cowling", size: Vector3(1.2, 1.2, 1.3), at: Vector3(0, -0.1, -3.7), color: stripe),
+            Piece(name: "Propeller", size: Vector3(0.12, 2, 0.12), at: Vector3(0, -0.1, -4.45), color: ASPHALT),
+            Piece(name: "Cabin", size: Vector3(1.25, 0.8, 1.8), at: Vector3(0, 0.9, -1), color: GLASS, material: .Glass),
+            Piece(name: "Tailboom", size: Vector3(0.7, 0.8, 2.6), at: Vector3(0, 0.25, 4.3), color: PAINT),
+            Piece(name: "Wing", size: Vector3(11, 0.18, 1.5), at: Vector3(0, 1.35, -0.6), color: PAINT),
+            Piece(name: "Wingtips", size: Vector3(11.1, 0.2, 0.4), at: Vector3(0, 1.36, -1.2), color: stripe),
+            Piece(name: "Stabiliser", size: Vector3(3.4, 0.12, 1), at: Vector3(0, 0.3, 5.2), color: PAINT),
+            Piece(name: "Fin", size: Vector3(0.12, 1.5, 1.1), at: Vector3(0, 1.2, 5.3), color: stripe),
+            Piece(name: "Strut", size: Vector3(0.1, 1.4, 0.1), at: Vector3(-1.2, -0.8, 0.3), color: ASPHALT),
+            Piece(name: "Strut", size: Vector3(0.1, 1.4, 0.1), at: Vector3(1.2, -0.8, 0.3), color: ASPHALT),
+            Piece(name: "Strut", size: Vector3(0.1, 1.2, 0.1), at: Vector3(0, -0.9, -1.6), color: ASPHALT),
+            Piece(name: "Wheel", size: Vector3(0.25, 0.6, 0.6), at: Vector3(-1.2, -1.2, 0.3), color: ASPHALT, shape: .Cylinder),
+            Piece(name: "Wheel", size: Vector3(0.25, 0.6, 0.6), at: Vector3(1.2, -1.2, 0.3), color: ASPHALT, shape: .Cylinder),
+            Piece(name: "Wheel", size: Vector3(0.25, 0.6, 0.6), at: Vector3(0, -1.2, -1.6), color: ASPHALT, shape: .Cylinder),
+        ]
+        Airliner => [
+            Piece(name: "Fuselage", size: Vector3(4, 4, 30), at: Vector3(0, 0, 0), color: PAINT),
+            Piece(name: "Nose", size: Vector3(3.9, 3.9, 3.9), at: Vector3(0, -0.1, -15.2), shape: .Ball, color: PAINT),
+            Piece(name: "Windows", size: Vector3(2.6, 0.6, 1), at: Vector3(0, 0.9, -16.3), color: GLASS, material: .Glass),
+            Piece(name: "Cheatline", size: Vector3(4.05, 0.5, 30), at: Vector3(0, 0.4, 0), color: stripe),
+            Piece(name: "Tailcone", size: Vector3(2.6, 2.6, 6), at: Vector3(0, 0.6, 17.5), color: PAINT),
+            Piece(name: "Wing", size: Vector3(34, 0.5, 4.2), at: Vector3(0, -1.4, 1), color: PAINT),
+            Piece(name: "Engine", size: Vector3(3.6, 1.9, 1.9), at: Vector3(-5.8, -2.6, -0.5), color: stripe, shape: .Cylinder, turn: Vector3(0, 90, 0)),
+            Piece(name: "Engine", size: Vector3(3.6, 1.9, 1.9), at: Vector3(5.8, -2.6, -0.5), color: stripe, shape: .Cylinder, turn: Vector3(0, 90, 0)),
+            Piece(name: "Stabiliser", size: Vector3(12, 0.3, 3), at: Vector3(0, 1, 17), color: PAINT),
+            Piece(name: "Fin", size: Vector3(0.4, 6, 4), at: Vector3(0, 4.5, 17), color: stripe),
+            Piece(name: "Wheel", size: Vector3(1.1, 1.1, 1.1), at: Vector3(-3.8, -3.1, 1.2), color: ASPHALT, shape: .Ball),
+            Piece(name: "Wheel", size: Vector3(1.1, 1.1, 1.1), at: Vector3(3.8, -3.1, 1.2), color: ASPHALT, shape: .Ball),
+            Piece(name: "Wheel", size: Vector3(0.9, 0.9, 0.9), at: Vector3(0, -3.2, -12.5), color: ASPHALT, shape: .Ball),
+        ]
+        Jet => [
+            Piece(name: "Fuselage", size: Vector3(1.4, 1.6, 11), at: Vector3(0, 0, 0), color: PAINT),
+            Piece(name: "Nose", size: Vector3(1, 1, 3), at: Vector3(0, -0.1, -7), shape: .Ball, color: PAINT),
+            Piece(name: "Canopy", size: Vector3(0.9, 0.7, 2.2), at: Vector3(0, 1, -3.4), color: GLASS, material: .Glass, shape: .Ball),
+            Piece(name: "Wing", size: Vector3(9.4, 0.2, 3.6), at: Vector3(0, -0.2, 1.4), color: PAINT),
+            Piece(name: "Wingtips", size: Vector3(9.5, 0.25, 0.6), at: Vector3(0, -0.2, 2.6), color: stripe),
+            Piece(name: "Stabiliser", size: Vector3(5.6, 0.15, 1.8), at: Vector3(0, -0.1, 5.4), color: PAINT),
+            Piece(name: "Fin", size: Vector3(0.15, 2.8, 2.4), at: Vector3(0, 1.9, 5), color: stripe),
+            Piece(name: "Nozzle", size: Vector3(1.2, 1.2, 1.2), at: Vector3(0, 0, 6), color: ASPHALT, shape: .Cylinder, turn: Vector3(0, 90, 0)),
+            Piece(name: "Wheel", size: Vector3(0.6, 0.6, 0.6), at: Vector3(-1.2, -1.7, 0.6), color: ASPHALT, shape: .Ball),
+            Piece(name: "Wheel", size: Vector3(0.6, 0.6, 0.6), at: Vector3(1.2, -1.7, 0.6), color: ASPHALT, shape: .Ball),
+            Piece(name: "Wheel", size: Vector3(0.5, 0.5, 0.5), at: Vector3(0, -1.75, -4.5), color: ASPHALT, shape: .Ball),
+        ]
+    }
+}
+
+-- Where the pilot sits, in metres from the centre of mass.
+fn seat_of(plane: Plane) -> Vector3 {
+    match plane {
+        Trainer => Vector3(0, -0.4, -1)
+        Airliner => Vector3(-0.8, 0.2, -14.5)
+        Jet => Vector3(0, 0.2, -3.4)
+    }
+}
+
+fn studs_of(metres: Vector3) -> Vector3 {
+    Vector3(studs(metres.X), studs(metres.Y), studs(metres.Z))
+}
+
+-- An aircraft, standing at `at` with its wheels on the ground, for a pilot. The server
+-- holds it still until its pilot's client takes it.
+pub fn build_craft(plane: Plane, at: CFrame, pilot: Player, parent: Instance) -> Craft {
+    let frame = plane.frame()
+    let leg = frame.legs[2]
+    let root_at = at * CFrame(0, studs(-leg.at.Y - leg.travel * frame.sag), 0)
+
+    let model = Model(Name: "{pilot.Name}'s {plane.title()}", Parent: parent) {
+        let body = Part(
+            Name: "Body",
+            Size: Vector3(1, 1, 1),
+            CFrame: root_at,
+            Transparency: 1,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            Anchored: true,
+        ) {
+            let hold_at = Attachment(Name: "Centre")
+            VectorForce(Name: "Hold", Attachment0: hold_at, RelativeTo: .World, ApplyAtCenterOfMass: true)
+        }
+
+        model.PrimaryPart = body
+
+        for piece in pieces(plane) {
+            let turn = piece.turn
+
+            let part = Part(
+                Name: piece.name,
+                Size: studs_of(piece.size),
+                Shape: piece.shape,
+                CFrame: root_at * CFrame(studs_of(piece.at)) * CFrame.Angles(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z)),
+                Color: piece.color,
+                Material: piece.material,
+                CanCollide: false,
+                CanTouch: false,
+                Massless: true,
+                EnableFluidForces: false,
+            )
+
+            WeldConstraint(Part0: body, Part1: part)
+        }
+
+        let seat = Seat(
+            Name: "Seat",
+            Size: Vector3(2, 0.4, 2),
+            CFrame: root_at * CFrame(studs_of(seat_of(plane))),
+            Transparency: 1,
+            CanCollide: false,
+            CanTouch: false,
+            Massless: true,
+        )
+
+        WeldConstraint(Part0: body, Part1: seat)
+
+        BillboardGui(Size: UDim2(0, 160, 0, 26), StudsOffset: Vector3(0, studs(frame.span / 6) + 4, 0), MaxDistance: 1500, Adornee: body) {
+            TextLabel(
+                Text: pilot.DisplayName,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: PAINT,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .GothamBold,
+            )
+        }
+    }
+
+    Craft.add(model, plane: plane, pilot: pilot)
+}
+
+-- What the aircraft weighs as Roblox counts it, so its `Hold` cancels gravity while the
+-- flight model, not Roblox, moves it.
+pub fn hold_up(shell: Shell) {
+    shell.Body.Hold.Force = Vector3(0, shell.Body.AssemblyMass * workspace.Gravity, 0)
+}
+
+-- A burst where an aircraft went down.
+pub fn wreckage(at: Vector3, frame: Airframe) {
+    let size = studs(frame.span / 2)
+
+    let fire = Part(
+        Name: "Wreck",
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: ALARM,
+        Material: .Neon,
+        Transparency: 0.2,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    ) {
+        Smoke(Size: 20, RiseVelocity: 20, Color: ASPHALT)
+    }
+
+    after(6) {
+        fire.Destroy()
+    }
+}

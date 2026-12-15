@@ -1702,10 +1702,35 @@ end
 function methods.GetAttributes(i)
 	return table.clone(rec[i].attrs)
 end
+-- An attribute that holds an Instance holds its InstanceHandle, one for each
+-- Instance; on the server `Get()` gives the Instance even once destroyed.
+local handles = setmetatable({}, { __mode = "k" })
+local handle_meta = { __type = "InstanceHandle" }
+handle_meta.__index = handle_meta
+function handle_meta.Get(h)
+	return h.instance
+end
+function handle_meta.Wait(h)
+	return h.instance
+end
+handle_meta.__tostring = function(h)
+	return tostring(h.instance)
+end
+local function handle_of(i)
+	local h = handles[i]
+	if h == nil then
+		h = setmetatable({ instance = i }, handle_meta)
+		handles[i] = h
+	end
+	return h
+end
 function methods.SetAttribute(i, name: string, v: any)
 	local t = roblox_typeof(v)
 	if t == "table" or t == "function" or t == "thread" then
 		fail(`{t} is not a supported attribute type`)
+	end
+	if t == "Instance" then
+		v = handle_of(v)
 	end
 	local r = rec[i]
 	if r.attrs[name] == v then

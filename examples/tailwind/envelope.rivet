@@ -1,0 +1,323 @@
+use airframes.{Plane}
+use flight.{Flight, Controls, Touch, Wreck, fly, parked, lift_of, STEP}
+use units.{GRAVITY, Knots, knots, mps_of, feet_per_minute, studs, metres, density}
+
+-- Each aircraft is held to the numbers its kind flies by, off Roblox, on a flat runway.
+
+-- The ground at y = 0, as far as the test goes, and the sea past x = 2000.
+fn flat(from: Vector3, toward: Vector3) -> Touch? {
+    if from.Y < 0 or from.Y + toward.Y >= 0 {
+        return nil
+    }
+
+    let at = from + toward * (from.Y / -toward.Y)
+    Touch(at: at, normal: Vector3(0, 1, 0), water: at.X > 2000)
+}
+
+fn calm(flight: Flight, controls: Controls, seconds: number) {
+    var t = 0.0
+
+    while t < seconds and flight.wreck == nil {
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+    }
+}
+
+-- Standing on its wheels at the start of a runway, facing along -z.
+fn on_runway(plane: Plane) -> Flight {
+    let frame = plane.frame()
+    let leg = frame.legs[2]
+    parked(frame, CFrame(0, studs(-leg.at.Y - leg.travel * frame.sag), 0))
+}
+
+-- Flying level at a height, at a speed, along -z, gear up.
+fn aloft(plane: Plane, height: number, speed: Knots) -> Flight {
+    let flight = parked(plane.frame(), CFrame(0, studs(height), 0))
+    flight.speed = Vector3(0, 0, -mps_of(speed))
+    flight.thrust = 0.6
+    flight.gear = 0
+    flight
+}
+
+fn height_of(flight: Flight) -> number {
+    metres(flight.at.Position.Y)
+}
+
+fn wings_level(flight: Flight, controls: Controls) {
+    controls.roll = math.clamp(flight.at.RightVector.Y * 3 + flight.spin.Z * 1.5, -1, 1)
+    controls.yaw = math.clamp(flight.spin.Y * -2, -1, 1)
+}
+
+-- A test pilot who holds a height with the elevator.
+fn hold_height(flight: Flight, height: number, controls: Controls) {
+    let off = height_of(flight) - height
+    let gentle = (60 / math.max(flight.airspeed, 60)) ^ 2
+    controls.pitch = math.clamp((-off * 0.02 - flight.speed.Y * 0.1 - flight.spin.X * 1.5) * gentle, -1, 1)
+    wings_level(flight, controls)
+}
+
+-- One who holds a speed with the elevator.
+fn hold_speed(flight: Flight, speed: Knots, controls: Controls) {
+    let off = flight.airspeed - mps_of(speed)
+    controls.pitch = math.clamp(off * 0.08 - flight.spin.X * 2, -1, 1)
+    wings_level(flight, controls)
+}
+
+-- Full power down the runway, the nose lifted at the rotate speed: metres rolled.
+fn take_off(flight: Flight, wind: Vector3) -> number {
+    let controls = Controls(throttle: 1, flaps: if flight.frame.plane == .Airliner { 0.5 } else { 0 })
+    var rolled = 0.0
+    var t = 0.0
+
+    while t < 120 and flight.wreck == nil and height_of(flight) < 60 {
+        if knots(flight.airspeed) > flight.frame.rotate {
+            controls.pitch = math.clamp(0.6 - flight.spin.X * 2 - (flight.at.LookVector.Y - 0.15) * 4, -1, 1)
+        }
+
+        fly(flight, controls, wind, flat, STEP * 4)
+        t += STEP * 4
+
+        if flight.wheels > 0 {
+            rolled = metres(-flight.at.Position.Z)
+        }
+    }
+
+    rolled
+}
+
+-- The slowest it flies level, from its wing: where full lift just holds its weight.
+fn stall_speed(plane: Plane, flaps: number) -> Knots {
+    let frame = plane.frame()
+    let (most, _) = lift_of(frame, frame.stall_angle - flaps * 0.03, flaps)
+    let weight = frame.mass(frame.fuel) * GRAVITY
+    knots(math.sqrt(2 * weight / (density(0) * frame.wing * most)))
+}
+
+test("each aircraft stands still on its wheels") {
+    for plane in Plane.all() {
+        let flight = on_runway(plane)
+        let start = flight.at.Position
+        calm(flight, Controls(), 10)
+        expect(flight.wreck == nil)
+        expect(flight.wheels == 3)
+        expect(flight.speed.Magnitude < 0.01)
+        expect((flight.at.Position - start).Magnitude < 0.5)
+    }
+}
+
+test("each aircraft leaves its runway in the distance its kind does") {
+    let trainer = take_off(on_runway(.Trainer), Vector3(0, 0, 0))
+    let airliner = take_off(on_runway(.Airliner), Vector3(0, 0, 0))
+    let jet = take_off(on_runway(.Jet), Vector3(0, 0, 0))
+    expect(trainer > 150 and trainer < 400)
+    expect(airliner > 700 and airliner < 1800)
+    expect(jet > 250 and jet < 900)
+}
+
+test("a headwind shortens the take-off run") {
+    let still = take_off(on_runway(.Trainer), Vector3(0, 0, 0))
+    let into = take_off(on_runway(.Trainer), Vector3(0, 0, 8))
+    expect(into < still * 0.8)
+}
+
+test("the trainer climbs 600 to 1,000 feet a minute") {
+    let flight = aloft(.Trainer, 300, 75)
+    let controls = Controls(throttle: 1, gear_down: false)
+    var t = 0.0
+    var from = 0.0
+
+    while t < 60 {
+        hold_speed(flight, 75, controls)
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+
+        if from == 0 and t >= 20 {
+            from = height_of(flight)
+        }
+    }
+
+    let climb = feet_per_minute((height_of(flight) - from) / 40)
+    expect(climb > 600 and climb < 1000)
+}
+
+-- Full power, holding a height near the sea, for two and a half minutes.
+fn full_power(plane: Plane) -> Flight {
+    let flight = aloft(plane, 500, plane.frame().cruise)
+    let controls = Controls(throttle: 1, gear_down: false)
+    var t = 0.0
+
+    while t < 150 and flight.wreck == nil {
+        hold_height(flight, 500, controls)
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+    }
+
+    flight
+}
+
+test("the trainer's and the jet's top speeds near the sea") {
+    let trainer = full_power(.Trainer)
+    let jet = full_power(.Jet)
+    expect(trainer.wreck == nil and jet.wreck == nil)
+    expect(knots(trainer.airspeed) > 105 and knots(trainer.airspeed) < 130)
+    expect(knots(jet.airspeed) > 550)
+}
+
+test("the airliner at full power near the sea passes its limit speed, and the pilot is warned") {
+    let flight = aloft(.Airliner, 500, 300)
+    let controls = Controls(throttle: 1, gear_down: false)
+    var warned = false
+    var t = 0.0
+
+    while t < 150 and flight.wreck == nil {
+        hold_height(flight, 500, controls)
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+        warned = warned or flight.overspeed
+    }
+
+    expect(warned)
+    expect(flight.wreck == Wreck.Overstress)
+}
+
+test("stall speeds come from each wing, and flaps lower them") {
+    let trainer = stall_speed(.Trainer, 0)
+    let airliner = stall_speed(.Airliner, 0)
+    let landing = stall_speed(.Airliner, 1)
+    expect(trainer > 46 and trainer < 54)
+    expect(airliner > 135 and airliner < 150)
+    expect(landing > 100 and landing < 120)
+
+    for plane in Plane.all() {
+        expect(stall_speed(plane, 1) < plane.frame().approach / 1.2)
+    }
+}
+
+test("a stick held back at idle stalls the wing, and the nose falls") {
+    let flight = aloft(.Trainer, 600, 70)
+    let controls = Controls(throttle: 0, gear_down: false, pitch: 1)
+    var stalled = false
+    var t = 0.0
+
+    while t < 20 {
+        wings_level(flight, controls)
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+        stalled = stalled or flight.stalling
+    }
+
+    expect(stalled)
+    expect(height_of(flight) < 600)
+}
+
+test("the trainer glides ten metres for each it falls") {
+    let flight = aloft(.Trainer, 1200, 70)
+    let controls = Controls(throttle: 0, gear_down: false)
+    calm(flight, controls, 5)
+    var t = 0.0
+    let from = flight.at.Position
+
+    while t < 40 {
+        hold_speed(flight, 70, controls)
+        fly(flight, controls, Vector3(0, 0, 0), flat, STEP * 4)
+        t += STEP * 4
+    }
+
+    let went = flight.at.Position - from
+    let ratio = Vector3(went.X, 0, went.Z).Magnitude / -went.Y
+    expect(ratio > 8 and ratio < 12)
+}
+
+test("full ailerons roll each aircraft as fast as its kind") {
+    var rates: [Plane: number] = [:]
+
+    for plane in Plane.all() {
+        let flight = aloft(plane, 1000, plane.frame().cruise)
+        calm(flight, Controls(throttle: 0.7, gear_down: false, roll: 1), 2)
+        rates[plane] = -math.deg(flight.spin.Z)
+    }
+
+    let trainer = rates[.Trainer] ?? 0
+    let airliner = rates[.Airliner] ?? 0
+    let jet = rates[.Jet] ?? 0
+    expect(trainer > 40 and trainer < 90)
+    expect(airliner > 15 and airliner < 50)
+    expect(jet > 150 and jet < 320)
+}
+
+test("brakes stop a rolling aircraft straight") {
+    for plane in Plane.all() {
+        let flight = on_runway(plane)
+        flight.speed = Vector3(0, 0, -30)
+        calm(flight, Controls(brakes: 1), 20)
+        expect(flight.speed.Magnitude < 0.2)
+        expect(metres(-flight.at.Position.Z) < 200)
+        expect(math.abs(flight.at.Position.X) < 0.01)
+    }
+}
+
+-- Comes down onto the runway at a sink rate, wings level: what the gear says.
+fn land_at(plane: Plane, sink: number) -> Flight {
+    let flight = on_runway(plane)
+    flight.at += Vector3(0, studs(0.2), 0)
+    flight.speed = Vector3(0, -sink, -mps_of(plane.frame().approach))
+    flight.gear = 1
+    calm(flight, Controls(), 3)
+    flight
+}
+
+test("a gentle landing rolls on; a hard one breaks the gear") {
+    for plane in Plane.all() {
+        let soft = land_at(plane, 1)
+        expect(soft.wreck == nil)
+        expect(soft.wheels > 0)
+        let touched = soft.touchdown!
+        expect(touched.sink > 0.5 and touched.sink < 1.6)
+        let hard = land_at(plane, plane.frame().limit_sink * 2.5)
+        expect(hard.wreck == Wreck.Gear)
+    }
+}
+
+test("the gear up, a landing is on the belly, and a crash") {
+    let flight = aloft(.Trainer, 3, 60)
+    flight.speed = Vector3(0, -2, -30)
+    calm(flight, Controls(gear_down: false), 4)
+    expect(flight.wreck == Wreck.Ground)
+}
+
+test("set down on the sea, it sinks") {
+    let flight = on_runway(.Trainer)
+    flight.at += Vector3(studs(2500), studs(1), 0)
+    flight.speed = Vector3(0, -1, -30)
+    calm(flight, Controls(), 3)
+    expect(flight.wreck == Wreck.Water)
+}
+
+test("with the tanks dry the engine stops") {
+    let flight = aloft(.Jet, 2000, 400)
+    flight.fuel = 5
+    calm(flight, Controls(throttle: 1, gear_down: false), 10)
+    expect(flight.fuel == 0)
+    expect(flight.thrust == 0)
+}
+
+test("pulling too hard breaks the airframe") {
+    let flight = aloft(.Airliner, 2000, 320)
+    calm(flight, Controls(throttle: 1, gear_down: false, pitch: 1), 8)
+    expect(flight.wreck == Wreck.Overstress)
+}
+
+bench("a tenth of a second of the trainer's flight, 24 steps") {
+    let flight = aloft(.Trainer, 800, 100)
+    let start = flight.at
+    let controls = Controls(throttle: 0.7, gear_down: false, pitch: 0.1, roll: 0.2)
+
+    measure {
+        flight.at = start
+        flight.speed = Vector3(0, 0, -50)
+        flight.spin = Vector3(0, 0, 0)
+        fly(flight, controls, Vector3(2, 0, 1), flat, STEP * 24)
+    }
+
+    expect(flight.wreck == nil)
+}

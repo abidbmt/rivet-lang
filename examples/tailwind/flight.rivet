@@ -1,0 +1,343 @@
+use units.{METRES_PER_STUD, GRAVITY, density, studs}
+use airframes.{Airframe}
+
+-- One step of the flight model, in seconds: 240 a second, whatever the frame rate.
+pub let STEP = 1 / 240
+
+-- What the pilot asks for.
+pub struct Controls {
+    pitch: number = 0         -- -1 to 1, + lifts the nose
+    roll: number = 0          -- + rolls right
+    yaw: number = 0           -- + turns the nose right
+    throttle: number = 0      -- 0 to 1
+    flaps: number = 0         -- 0 to 1
+    gear_down: bool = true
+    brakes: number = 0        -- 0 to 1
+    trim: number = 0          -- -1 to 1
+}
+
+-- Where a ray down met the ground.
+pub struct Touch {
+    at: Vector3               -- studs
+    normal: Vector3
+    water: bool = false
+}
+
+-- The first ground a ray meets, from a point along a direction, both in studs.
+pub type Probe = fn(Vector3, Vector3) -> Touch?
+
+pub enum Wreck {
+    Ground
+    Water
+    Gear
+    Overstress
+}
+
+-- A landing, as the pilot's own aircraft felt it.
+pub struct Touchdown {
+    sink: number              -- m/s down, the moment the wheels met the ground
+    speed: number             -- m/s over the ground
+    at: Vector3               -- studs
+}
+
+-- One aircraft in the air or on the ground.
+pub struct Flight {
+    frame: Airframe
+    at: CFrame                -- studs, and which way it points
+    speed: Vector3 = Vector3(0, 0, 0)   -- m/s in the world
+    spin: Vector3 = Vector3(0, 0, 0)    -- rad/s about its own x, y and z
+    fuel: number
+    running: bool = true
+    thrust: number = 0        -- how far the engines have spooled, 0 to 1
+    gear: number = 1          -- 0 up, 1 down
+    flaps: number = 0
+    clock: number = 0         -- time not yet stepped
+
+    alpha: number = 0         -- angle of attack
+    airspeed: number = 0      -- m/s through the air
+    load: number = 1          -- g
+    height: number = 1000     -- m above the ground under it, up to 300
+    wheels: int = 0           -- how many touch the ground
+    stalling: bool = false
+    overspeed: bool = false
+    afterburner: bool = false
+    touchdown: Touchdown? = nil
+    wreck: Wreck? = nil
+}
+
+pub fn parked(frame: Airframe, at: CFrame) -> Flight {
+    Flight(frame: frame, at: at, fuel: frame.fuel)
+}
+
+-- Steps the model through `dt` seconds, in steps of `STEP`.
+pub fn fly(flight: Flight, controls: Controls, wind: Vector3, ground: Probe, dt: number) {
+    if flight.wreck != nil {
+        return
+    }
+
+    flight.clock = math.min(flight.clock + dt, STEP * 24)
+    feel_height(flight, ground)
+
+    while flight.clock >= STEP {
+        flight.clock -= STEP
+        step(flight, controls, wind, ground)
+    }
+
+    check_hard_points(flight, ground)
+}
+
+-- How far it is to the ground right under it, up to 300 m.
+fn feel_height(flight: Flight, ground: Probe) {
+    let from = flight.at.Position
+    let reach = studs(300)
+
+    if let touch = ground(from, Vector3(0, -reach, 0)) {
+        flight.height = (from.Y - touch.at.Y) * METRES_PER_STUD
+    } else {
+        flight.height = 300
+    }
+}
+
+-- Lift for an angle of attack: a straight line up to the stall, then a flat plate's.
+pub fn lift_of(frame: Airframe, alpha: number, flaps: number) -> (number, number) {
+    let stall = frame.stall_angle - flaps * 0.03
+    let straight = frame.lift_zero + frame.lift_slope * alpha + frame.flap_lift * flaps
+    let plate = 1.1 * math.sin(2 * alpha)
+    let past = math.clamp((math.abs(alpha) - stall) / 0.12, 0, 1)
+    let top = frame.lift_zero + frame.lift_slope * stall * math.sign(alpha) + frame.flap_lift * flaps
+
+    let before = if math.abs(alpha) > stall { top } else { straight }
+    (math.lerp(before, plate, past), past)
+}
+
+-- A direction in the aircraft's frame, turned into the world's.
+pub fn to_world(cf: CFrame, v: Vector3) -> Vector3 {
+    cf.RightVector * v.X + cf.UpVector * v.Y - cf.LookVector * v.Z
+}
+
+-- A direction in the world, in the aircraft's own frame.
+pub fn to_body(cf: CFrame, v: Vector3) -> Vector3 {
+    Vector3(v.Dot(cf.RightVector), v.Dot(cf.UpVector), -v.Dot(cf.LookVector))
+}
+
+-- A point on the aircraft, in metres from its centre, in the world, in studs.
+pub fn point_of(cf: CFrame, metres: Vector3) -> Vector3 {
+    cf.Position + to_world(cf, metres / METRES_PER_STUD)
+}
+
+fn toward(value: number, goal: number, most: number) -> number {
+    if value < goal { math.min(value + most, goal) } else { math.max(value - most, goal) }
+}
+
+fn step(flight: Flight, controls: Controls, wind: Vector3, ground: Probe) {
+    let frame = flight.frame
+    let cf = flight.at
+    let right = cf.RightVector
+    let up = cf.UpVector
+    let ahead = cf.LookVector
+    let mass = frame.mass(flight.fuel)
+
+    flight.gear = toward(flight.gear, if controls.gear_down { 1 } else { 0 }, STEP / frame.gear_time)
+    flight.flaps = toward(flight.flaps, math.clamp(controls.flaps, 0, 1), STEP / frame.flap_time)
+    let wanted = if flight.running and flight.fuel > 0 { math.clamp(controls.throttle, 0, 1) } else { 0 }
+    flight.thrust = toward(flight.thrust, wanted, STEP / frame.spool)
+
+    let rho = density(cf.Position.Y * METRES_PER_STUD)
+    let air = flight.speed - wind
+    let v = air.Magnitude
+    let along = air.Dot(ahead)
+    let across = air.Dot(right)
+    let alpha = if v > 1 { math.atan2(-air.Dot(up), along) } else { 0 }
+    let beta = if v > 1 { math.asin(math.clamp(across / v, -1, 1)) } else { 0 }
+    let q = 0.5 * rho * v * v
+    flight.alpha = alpha
+    flight.airspeed = v
+
+    -- Near the ground the wing makes less drag for its lift.
+    let low = 16 * flight.height / frame.span
+    let ground_effect = low * low / (1 + low * low)
+
+    let (lift, past) = lift_of(frame, alpha, flight.flaps)
+    flight.stalling = past > 0.25 and v > 5
+    let induced = lift * lift / (math.pi * frame.aspect() * frame.oswald) * (0.4 + 0.6 * ground_effect)
+    let sideways = math.sin(alpha) ^ 2 * past
+    let compress = math.clamp((v / 340 - 0.85) / 0.2, 0, 1) * 0.04
+    let drag = frame.drag_zero + frame.flap_drag * flight.flaps + frame.gear_drag * flight.gear + induced + sideways + compress
+
+    var force = Vector3(0, -GRAVITY * mass, 0)
+
+    if v > 1 {
+        let wind_dir = air / v
+        let lift_dir = right.Cross(wind_dir).Unit
+        force += lift_dir * (q * frame.wing * lift)
+        force -= wind_dir * (q * frame.wing * drag)
+        force -= right * (q * frame.wing * frame.side_force * beta)
+    }
+
+    -- Thrust: a propeller's falls away with speed, every engine's with thinner air.
+    let thin = rho / 1.225
+    var push = frame.thrust * flight.thrust * thin ^ 0.75
+    flight.afterburner = frame.afterburner > 1 and flight.thrust > 0.95
+
+    if frame.propeller {
+        push *= math.max(0.1, 1 - (along / frame.prop_speed) ^ 2)
+    } else {
+        push *= 1 - 0.3 * math.clamp(along / 340, 0, 1)
+
+        if flight.afterburner {
+            push *= frame.afterburner
+        }
+    }
+
+    force += ahead * push
+    let burning = if flight.afterburner { frame.burn * 2.5 } else { frame.burn * flight.thrust }
+    flight.fuel = math.max(0, flight.fuel - (0.08 * frame.burn + burning) * STEP)
+
+    -- The tail flies in the air the propeller blows back, so a trainer steers on the ground.
+    let wash = frame.wash * flight.thrust
+    let q_tail = q + 0.5 * rho * wash * wash
+    let slow = math.max(v, 5)
+    let pitch_rate = flight.spin.X * frame.chord / (2 * slow)
+    let yaw_rate = flight.spin.Y * frame.span / (2 * slow)
+    let roll_rate = flight.spin.Z * frame.span / (2 * slow)
+    let stable_alpha = math.clamp(alpha, -0.5, 0.5)
+
+    let pitch = q * (frame.pitch_zero + frame.trim_power * controls.trim - frame.pitch_stability * stable_alpha - frame.pitch_damping * pitch_rate) +
+        q_tail * frame.elevator * controls.pitch
+
+    let yaw = q * (-frame.yaw_stability * beta - frame.yaw_damping * yaw_rate) - q_tail * frame.rudder * controls.yaw
+    let roll = q * (frame.dihedral * beta - frame.roll_damping * roll_rate - frame.aileron * controls.roll * (1 - 0.6 * past))
+
+    var torque = Vector3(
+        pitch * frame.wing * frame.chord,
+        yaw * frame.wing * frame.span,
+        roll * frame.wing * frame.span,
+    )
+
+    let aero_up = force.Dot(up) + GRAVITY * mass * up.Y
+    let (wheel_force, wheel_torque) = wheels(flight, controls, ground)
+    force += wheel_force
+    torque += wheel_torque
+    flight.load = aero_up / (mass * GRAVITY)
+
+    flight.speed += force / mass * STEP
+    flight.spin += Vector3(torque.X / frame.inertia.X, torque.Y / frame.inertia.Y, torque.Z / frame.inertia.Z) * STEP
+
+    let turn = flight.spin.Magnitude * STEP
+    let moved = flight.speed * (STEP / METRES_PER_STUD)
+
+    if turn > 1e-9 {
+        flight.at = cf * CFrame.fromAxisAngle(flight.spin.Unit, turn) + moved
+    } else {
+        flight.at = cf + moved
+    }
+
+    flight.overspeed = v > frame.limit_speed
+
+    if v > frame.limit_speed * 1.2 or math.abs(flight.load) > frame.limit_load * 1.5 {
+        flight.wreck = .Overstress
+    }
+}
+
+-- What the wheels on the ground push back with, in the world, and its turn about the
+-- centre of mass, in the aircraft's frame.
+fn wheels(flight: Flight, controls: Controls, ground: Probe) -> (Vector3, Vector3) {
+    var force = Vector3(0, 0, 0)
+    var torque = Vector3(0, 0, 0)
+    let frame = flight.frame
+    var touching = 0
+
+    if flight.gear < 0.99 or flight.height > 30 {
+        flight.wheels = 0
+        return (force, torque)
+    }
+
+    let cf = flight.at
+    let up = cf.UpVector
+    let spin = to_world(cf, flight.spin)
+    let (stiff, damp) = frame.spring()
+    let reach = 0.5
+
+    for leg in frame.legs {
+        let bottom = point_of(cf, leg.at)
+        let from = bottom + up * studs(leg.travel + reach)
+        let touch = ground(from, up * -studs(leg.travel + reach)) ?? continue
+        let squeezed = leg.travel + reach - (from - touch.at).Magnitude * METRES_PER_STUD
+
+        if squeezed <= 0 {
+            continue
+        }
+
+        if touch.water {
+            flight.wreck = .Water
+            continue
+        }
+
+        touching += 1
+        let arm = (touch.at - cf.Position) * METRES_PER_STUD
+        let moving = flight.speed + spin.Cross(arm)
+        let n = touch.normal
+        let closing = -moving.Dot(n)
+
+        if closing > frame.limit_sink {
+            flight.wreck = .Gear
+        }
+
+        let hold = math.max(0, stiff * math.min(squeezed, leg.travel) + damp * closing)
+        let bottomed = math.max(0, squeezed - leg.travel) * stiff * 20
+        let normal = hold + bottomed
+        let steer = if leg.steers { controls.yaw * frame.steering / (1 + flight.speed.Magnitude / 15) } else { 0 }
+        let pointing = to_world(cf, Vector3(math.sin(steer), 0, -math.cos(steer)))
+        let rolling_dir = (pointing - n * pointing.Dot(n)).Unit
+        let side_dir = rolling_dir.Cross(n)
+        let roll_speed = moving.Dot(rolling_dir)
+        let side_speed = moving.Dot(side_dir)
+        let braking = if leg.brakes { frame.braking * math.clamp(controls.brakes, 0, 1) } else { 0 }
+
+        let push = n * normal -
+            rolling_dir * ((frame.rolling + braking) * normal * math.clamp(roll_speed / 0.3, -1, 1)) -
+            side_dir * (frame.grip * normal * math.clamp(side_speed / 0.3, -1, 1))
+
+        force += push
+        torque += to_body(cf, arm.Cross(push))
+    }
+
+    if touching > 0 and flight.wheels == 0 and flight.touchdown == nil {
+        flight.touchdown = Touchdown(
+            sink: -flight.speed.Y,
+            speed: Vector3(flight.speed.X, 0, flight.speed.Z).Magnitude,
+            at: cf.Position,
+        )
+    }
+
+    flight.wheels = touching
+    (force, torque)
+}
+
+-- The nose, the tail, the wing tips and the roof: if the ground came between the centre
+-- and any of them, the aircraft hit it.
+fn check_hard_points(flight: Flight, ground: Probe) {
+    if flight.height > 40 or flight.wreck != nil {
+        return
+    }
+
+    let cf = flight.at
+    let gear_up = flight.gear < 0.99
+
+    for point in flight.frame.hard_points {
+        let tip = point_of(cf, point)
+
+        if let touch = ground(cf.Position, tip - cf.Position) {
+            flight.wreck = if touch.water { .Water } else { .Ground }
+            return
+        }
+    }
+
+    if gear_up {
+        let belly = point_of(cf, flight.frame.legs[2].at)
+
+        if ground(cf.Position, belly - cf.Position) != nil {
+            flight.wreck = .Ground
+        }
+    }
+}
