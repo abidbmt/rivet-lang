@@ -1,9 +1,9 @@
 name: tests
 
+# By hand only. Every check runs in the thread's own container before it
+# merges, with `sh tools/check.sh`: nothing waits on GitHub Actions' minutes.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # A push to a pull request ends its run that is still going; every merge to
 # main runs to the end.
@@ -158,12 +158,21 @@ jobs:
         nvim: [v0.13.0, v0.11.6]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      - name: Check out the branch
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
-        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
