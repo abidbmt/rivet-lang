@@ -1377,6 +1377,9 @@ local function get(i, r, key: string)
 	elseif key == "Archivable" then
 		return r.props.Archivable ~= false
 	end
+	if key == "MoveDirection" and r.unsure_move then
+		gap("can't say `Humanoid.MoveDirection` after a `Move` in a direction not one long")
+	end
 	if is_a(c, "Attachment") then
 		-- An attachment is where its part puts it.
 		local at = r.props.CFrame or CFrame.identity
@@ -1848,10 +1851,26 @@ function methods.GetNetworkOwner(i)
 	return owned_part(i).owner
 end
 -- A humanoid told to walk: only Roblox's physics walks it, and a Luau
--- execution task runs none, so there it goes nowhere either (Roblox 0.751,
--- 2026-12-15, research/bench/studio-skips.luau).
-function methods.Move(i, direction, relative: boolean?) end
-function methods.MoveTo(i, at, part) end
+-- execution task runs none, so there it goes nowhere either; it only takes
+-- the direction or the point (Roblox 0.751, 2026-12-15, a task on the test
+-- place: `Move(Vector3.new(1, 0, 0))` gives `MoveDirection` 1, 0, 0 and
+-- `MoveTo` its `WalkToPoint`). How Roblox scales a direction not one long
+-- is unasked, so reading `MoveDirection` after one is a gap.
+function methods.Move(i, direction, relative: boolean?)
+	local r = rec[i]
+	local long = vector.magnitude(direction)
+	if long == 1 or long == 0 then
+		r.unsure_move = nil
+		set(i, r, "MoveDirection", direction)
+	else
+		r.unsure_move = true
+	end
+end
+function methods.MoveTo(i, at, part)
+	local r = rec[i]
+	set(i, r, "WalkToPoint", at)
+	set(i, r, "WalkToPart", part)
+end
 -- Which states a humanoid may enter: every one until a game turns it off.
 -- The stand-in moves no humanoid between states, so only the asking shows it.
 function methods.SetStateEnabled(i, state, enabled: boolean)
