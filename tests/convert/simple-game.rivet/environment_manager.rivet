@@ -1,0 +1,101 @@
+pub struct SPAWNZONE {
+    x_min: int
+    x_max: int
+    z_min: int
+    z_max: int
+}
+
+let TREE_IDS = [12549617200]
+
+-- Divide the map into 5 zones to prevent trees from spawning clumped together
+let SPAWN_ZONES = [SPAWNZONE(x_min: -45, x_max: -15, z_min: -45, z_max: -15), SPAWNZONE(x_min: 15, x_max: 45, z_min: -45, z_max: -15), SPAWNZONE(x_min: -45, x_max: -15, z_min: 15, z_max: 45), SPAWNZONE(x_min: 15, x_max: 45, z_min: 15, z_max: 45), SPAWNZONE(x_min: -15, x_max: 15, z_min: -15, z_max: 15)]
+
+-- Top Left
+-- Top Right
+-- Bottom Left
+-- Bottom Right
+-- Center
+
+pub fn spawn_trees() {
+    -- Configure collision parameters to ignore the floor (Baseplate)
+    let overlap_params = OverlapParams()
+
+    if let baseplate = await workspace.WaitForChild("Baseplate", 5) {
+        overlap_params.FilterType = Enum.RaycastFilterType.Exclude
+        overlap_params.FilterDescendantsInstances = [baseplate]
+    }
+
+    for zone in SPAWN_ZONES {
+        let random_id = TREE_IDS[math.random(1, TREE_IDS.len())]
+
+        -- Load the asset model from the Roblox cloud
+        match catch await InsertService.LoadAsset(random_id) {
+            Ok(loaded_model) => {
+                if let loaded_model = loaded_model {
+                    -- Extract the tree itself from the InsertService wrapper
+                    let tree = loaded_model.GetChildren()[1] as? Model
+
+                    if tree == nil {
+                        loaded_model.Destroy()
+                        continue
+                    }
+
+                    let tree = tree!
+
+                    -- 🛡️ ANTI-VIRUS: Remove any scripts from the free model
+                    for desc in tree.GetDescendants() {
+                        if (desc is Script or desc is LocalScript) {
+                            desc.Destroy()
+                        }
+                    }
+
+                    -- Anchor all parts so the tree doesn't fall apart
+                    for part in tree.GetDescendants() {
+                        if let part = part as? BasePart {
+                            part.Anchored = true
+                        }
+                    }
+
+                    tree.Parent = workspace
+                    let (bounding_box_c_frame, size) = tree.GetBoundingBox()
+
+                    -- Search for a free spot in the current zone (up to 15 attempts)
+                    var final_delta: Vector3? = nil
+
+                    for _ in 1..15 {
+                        let random_x = math.random(zone.x_min, zone.x_max)
+                        let random_z = math.random(zone.z_min, zone.z_max)
+
+                        -- Calculate so that the bottom of the tree (BoundingBox) touches the floor (Y=1)
+                        let target_center_y = 1 + size.Y / 2
+                        let test_center_c_frame = CFrame(random_x, target_center_y, random_z)
+
+                        -- Check if there's a Leaderboard, spawn, or another tree here
+                        let parts_inside = workspace.GetPartBoundsInBox(test_center_c_frame, size, overlap_params)
+
+                        if parts_inside.len() == 0 {
+                            -- Calculate the shift from the original position to the new one
+                            final_delta = test_center_c_frame.Position - bounding_box_c_frame.Position
+                            break
+                        }
+                    }
+
+                    if let final_delta = final_delta {
+                        -- Smoothly move the model to the found location
+                        tree.PivotTo(tree.GetPivot() + final_delta)
+                    } else {
+                        -- If the zone is completely blocked, delete the tree
+                        tree.Destroy()
+                    }
+
+                    loaded_model.Destroy()
+                } else {
+                    warn("Failed to load tree with ID: {random_id}. Error: {"nil"}")
+                }
+            }
+            Err(message) => {
+                warn("Failed to load tree with ID: {random_id}. Error: {message}")
+            }
+        }
+    }
+}

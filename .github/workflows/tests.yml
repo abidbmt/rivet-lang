@@ -1,8 +1,11 @@
 name: tests
 
-# By hand only. Every check runs in the thread's own container before it
-# merges, with `sh tools/check.sh`: nothing waits on GitHub Actions' minutes.
+# Free while the repository is public. A thread also runs every check in its
+# own container first, with `sh tools/check.sh`.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # A push to a pull request ends its run that is still going; every merge to

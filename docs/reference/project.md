@@ -31,7 +31,7 @@ shapes = "../shapes"
 authority = "server"
 ```
 
-`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
 
 ## place/
 
