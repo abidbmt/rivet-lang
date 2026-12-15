@@ -82,6 +82,9 @@ pub enum Lint {
     TableCall,
     /// `WaitForChild`, which `await x as? T` says.
     WaitForChild,
+    /// CollectionService's `GetTagged` and `GetInstanceAddedSignal`, which
+    /// a `tag struct` says.
+    TagByHand,
     /// A file's map keyed by `Player`, which a `player struct` says.
     PlayerMap,
     /// A `leaderstats` folder made by hand, which `@leaderboard` says.
@@ -123,6 +126,7 @@ impl Lint {
             Lint::TaskCall => "task_call",
             Lint::TableCall => "table_call",
             Lint::WaitForChild => "wait_for_child",
+            Lint::TagByHand => "tag_by_hand",
             Lint::PlayerMap => "player_map",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",

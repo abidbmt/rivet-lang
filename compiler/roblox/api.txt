@@ -1229,8 +1229,8 @@ class CollectionService Instance service
   fn CreateCollection(query: string, root: Instance = default) -> any
   fn GetAllTags() -> any
   fn GetCollections(instance: Instance) -> any
-  fn GetInstanceAddedSignal(tag: string) -> RBXScriptSignal
-  fn GetInstanceRemovedSignal(tag: string) -> RBXScriptSignal
+  fn GetInstanceAddedSignal(tag: string) -> event(Instance)
+  fn GetInstanceRemovedSignal(tag: string) -> event(Instance)
   fn GetTagged(tag: string) -> [Instance]
   fn GetTags(instance: Instance) -> any
   fn HasTag(instance: Instance, tag: string) -> bool
