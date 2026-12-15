@@ -1,0 +1,269 @@
+-- Flow fields: one walk out from a goal, as far as needed, shared by every unit going there.
+-- A field holds each cell's distance from the goal; a unit steps to its neighbour nearest the goal.
+
+use numbers.{FINE, SIZE, root, cell_of, cell_x, cell_z, mid_x, mid_z, way_x, way_z, on_map}
+use state.{Match, new_match}
+use map.{start_of, WATER}
+
+let KEPT = 48         -- fields kept at once
+let BUDGET = 4000     -- cells walked in one step at most, over every field
+
+-- A walk out from a goal, as far as the units going there have needed: each cell's distance from
+-- the goal, and the cells still to walk from, by distance, four rings round.
+struct Field {
+    dist: buffer
+    rings: [[int]] = [[], [], [], []]
+    queued: int = 0
+    at: int = 0
+    shape: int
+    used: int
+}
+
+let fields: [int: Field] = [:]
+var walked = 0
+var walked_on = -1
+
+-- The cells a building stands on are a goal of their own: its number past the cells.
+pub fn building_goal(number: int) -> int {
+    SIZE * SIZE + number
+}
+
+-- Walks the field out until `cell`'s distance is sure, or this step has walked all it may: whether
+-- the distance is sure. A step across costs 2 and a step corner to corner 3, about 2 to √8.
+fn reach(m: Match, field: Field, cell: int) -> bool {
+    if walked_on != m.tick {
+        walked_on = m.tick
+        walked = 0
+    }
+
+    while buffer.readu16(field.dist, cell * 2) > field.at {
+        if field.queued == 0 or walked >= BUDGET {
+            return false
+        }
+
+        let ring = field.rings[field.at % 4 + 1]
+
+        if ring.len() == 0 {
+            field.at += 1
+            continue
+        }
+
+        let here = ring.pop() ?? continue
+        field.queued -= 1
+
+        if buffer.readu16(field.dist, here * 2) < field.at {
+            continue
+        }
+
+        walked += 1
+        let at = field.at
+        let cx = cell_x(here)
+        let cz = cell_z(here)
+
+        for way in 0..7 {
+            let nx = cx + way_x(way)
+            let nz = cz + way_z(way)
+
+            if not m.ground.open(nx, nz) {
+                continue
+            }
+
+            let corner = way % 2 == 1
+
+            if corner and not (m.ground.open(nx, cz) and m.ground.open(cx, nz)) {
+                continue
+            }
+
+            let next = nz * SIZE + nx
+            let cost = at + (if corner { 3 } else { 2 })
+
+            if cost < buffer.readu16(field.dist, next * 2) {
+                buffer.writeu16(field.dist, next * 2, cost)
+                field.rings[cost % 4 + 1].push(next)
+                field.queued += 1
+            }
+        }
+    }
+
+    true
+}
+
+fn seeds_of(m: Match, goal: int) -> [int] {
+    if goal < SIZE * SIZE {
+        return [goal]
+    }
+
+    let building = m.building(goal - SIZE * SIZE) ?? return []
+    let cells: [int] = []
+
+    for z in building.cz..building.cz + building.size() - 1 {
+        for x in building.cx..building.cx + building.size() - 1 {
+            cells.push(z * SIZE + x)
+        }
+    }
+
+    cells
+}
+
+-- The field to a goal, as far as it was walked: a new one when the ground changed since.
+fn field_to(m: Match, goal: int) -> Field {
+    if let field = fields[goal] {
+        if field.shape == m.shape {
+            field.used = m.tick
+            return field
+        }
+    }
+
+    if fields.len() >= KEPT {
+        var oldest = -1
+        var oldest_used = 0
+
+        for (key, field) in fields {
+            if oldest < 0 or field.used < oldest_used or (field.used == oldest_used and key < oldest) {
+                oldest = key
+                oldest_used = field.used
+            }
+        }
+
+        fields.remove(oldest)
+    }
+
+    let dist = buffer.create(SIZE * SIZE * 2)
+    buffer.fill(dist, 0, 255)
+    let field = Field(dist: dist, shape: m.shape, used: m.tick)
+
+    for cell in seeds_of(m, goal) {
+        buffer.writeu16(dist, cell * 2, 0)
+        field.rings[1].push(cell)
+        field.queued += 1
+    }
+
+    fields[goal] = field
+    field
+}
+
+pub fn forget_fields() {
+    fields.clear()
+    walked_on = -1
+}
+
+-- The point a unit at `x, z` should head for next on its way to `goal`, or nil when it is there,
+-- or no way leads there: then it heads straight.
+pub fn next_stop(m: Match, goal: int, x: int, z: int) -> (int, int)? {
+    let field = field_to(m, goal)
+    let here = cell_of(x, z)
+
+    if not reach(m, field, here) {
+        return nil
+    }
+
+    let far = buffer.readu16(field.dist, here * 2)
+
+    if far == 0 {
+        return nil
+    }
+
+    let cx = cell_x(here)
+    let cz = cell_z(here)
+    var best = -1
+    var best_far = far
+
+    for way in 0..7 {
+        let nx = cx + way_x(way)
+        let nz = cz + way_z(way)
+
+        if not on_map(nx, nz) {
+            continue
+        }
+
+        let next = nz * SIZE + nx
+        let next_far = buffer.readu16(field.dist, next * 2)
+
+        if next_far >= best_far {
+            continue
+        }
+
+        if way % 2 == 1 and not (m.ground.open(nx, cz) and m.ground.open(cx, nz)) {
+            continue
+        }
+
+        best = next
+        best_far = next_far
+    }
+
+    if best < 0 or best_far == 0 and not m.ground.open(cell_x(best), cell_z(best)) {
+        return nil
+    }
+
+    (mid_x(best), mid_z(best))
+}
+
+-- How far a cell is from a goal, in steps of the walk, or nil when no way leads there.
+pub fn way_from(m: Match, goal: int, x: int, z: int) -> int? {
+    let field = field_to(m, goal)
+    let cell = cell_of(x, z)
+
+    if reach(m, field, cell) { buffer.readu16(field.dist, cell * 2) } else { nil }
+}
+
+-- Steps from `x, z` toward `tx, tz` by `speed`: the new point.
+pub fn toward(x: int, z: int, tx: int, tz: int, speed: int) -> (int, int) {
+    let dx = tx - x
+    let dz = tz - z
+    let far = root(dx * dx + dz * dz)
+
+    if far <= speed {
+        return (tx, tz)
+    }
+
+    (x + dx * speed // far, z + dz * speed // far)
+}
+
+-- A step that would end in a cell no unit may stand on slides along it, or stays.
+pub fn slide(m: Match, x: int, z: int, nx: int, nz: int) -> (int, int) {
+    let into = cell_of(nx, nz)
+
+    if into == cell_of(x, z) or m.ground.open(cell_x(into), cell_z(into)) {
+        return (nx, nz)
+    }
+
+    if m.ground.open(nx // FINE, z // FINE) {
+        return (nx, z)
+    }
+
+    if m.ground.open(x // FINE, nz // FINE) {
+        return (x, nz)
+    }
+
+    (x, z)
+}
+
+test("a field leads round water to its goal") {
+    let m = new_match(5, ["Ana", "Bo"], [0, 0], [false, false])
+    let (sx, sz) = start_of(1, 2)
+
+    for z in sz - 4..sz + 4 {
+        m.ground.set(sx + 2, z, WATER)
+    }
+
+    let goal = sz * SIZE + sx + 4
+    var x = mid_x(sz * SIZE + sx)
+    var z = mid_z(sz * SIZE + sx)
+    var steps = 0
+
+    while let (tx, tz) = next_stop(m, goal, x, z) {
+        let (nx, nz) = toward(x, z, tx, tz, 26)
+        x = nx
+        z = nz
+        steps += 1
+        expect(m.ground.open(x // FINE, z // FINE))
+
+        if steps > 200 {
+            break
+        }
+    }
+
+    expect(cell_of(x, z) == goal)
+    expect(steps > 30)
+    expect((way_from(m, goal, mid_x(sz * SIZE + sx), mid_z(sz * SIZE + sx)) ?? 0) == 26)
+}

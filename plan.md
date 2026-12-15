@@ -226,6 +226,8 @@ Found on 15 December by the large games' studies of their kinds (step 22), each 
 71. A step that must run at a fixed rate is counted by hand: frame events come 30 to 240 times a second, so a physics model keeps its own clock and divides it, and Roblox's fixed step (`BindToSimulation`) is only reached through Luau.
 72. A control read from keys is all or nothing, so flying, driving and anything steered ramps it by hand.
 73. What each player is sent is picked by hand: a grid of who is near, kept up to date, and each send filtered by it, or every player is sent everything.
+74. Only what changed since a player last heard is worth sending, and finding it is written by hand: each player's last copy kept, compared and cleared.
+75. A simulation meant to come out the same everywhere, for replays, lockstep and tests, has no help: floats, Roblox's random numbers and a map's order of keys each break it quietly.
 
 ## Using the collected projects
 

@@ -1,0 +1,436 @@
+-- How a unit walks, fights and pushes others aside, a step at a time.
+
+use numbers.{FINE, apart, root, cell_of, facing}
+use rules.{Kind, ARROW_SPEED, TOWER_REACH, TOWER_RELOAD, blow, blow_to_building, tower_blow}
+use state.{Match, Unit, Arrow, Building, Mark, Task, Shot, BUCKETS, BUCKET, STILL, WALK, STRIKE, LOADED}
+use paths.{next_stop, toward, slide, building_goal}
+use work.{gather, carry, build, farm, haul}
+use halls.{raze}
+
+let NEAR = 4 * FINE      -- nearer than this a unit heads straight for its spot
+let LOOK_EVERY = 4       -- steps between looks for a fight
+let GIVE_UP = 80         -- steps a unit chases what it picked itself
+let CHASE_BY_FIELD = 12 * FINE   -- farther than this a chase follows a field
+
+-- Steps a unit toward `tx, tz`, by its field to `goal` while far: whether it is there.
+pub fn go(m: Match, unit: Unit, tx: int, tz: int, goal: int) -> bool {
+    let speed = unit.kind.speed()
+
+    if apart(unit.x, unit.z, tx, tz) <= speed {
+        let (sx, sz) = slide(m, unit.x, unit.z, tx, tz)
+        unit.x = sx
+        unit.z = sz
+        unit.act = STILL
+        return true
+    }
+
+    var aim_x = tx
+    var aim_z = tz
+
+    if goal >= 0 and apart(unit.x, unit.z, tx, tz) > NEAR {
+        if let (sx, sz) = next_stop(m, goal, unit.x, unit.z) {
+            aim_x = sx
+            aim_z = sz
+        }
+    }
+
+    let (nx, nz) = toward(unit.x, unit.z, aim_x, aim_z, speed)
+    let (fx, fz) = slide(m, unit.x, unit.z, nx, nz)
+
+    if fx == unit.x and fz == unit.z {
+        unit.chased += 1
+        unit.act = STILL
+        return unit.chased > 20
+    }
+
+    unit.face = facing(fx - unit.x, fz - unit.z)
+    unit.x = fx
+    unit.z = fz
+    unit.act = if unit.carry > 0 { LOADED } else { WALK }
+    false
+}
+
+pub fn stop(unit: Unit) {
+    unit.task = .Idle
+    unit.charge_x = -1
+    unit.field = -1
+    unit.chased = 0
+}
+
+-- What a unit goes back to once a fight is over.
+fn after_fight(unit: Unit) {
+    unit.own_target = false
+    unit.chased = 0
+
+    if unit.charge_x >= 0 {
+        unit.task = .Charge(x: unit.charge_x, z: unit.charge_z)
+    } else {
+        unit.task = .Idle
+    }
+}
+
+-- The nearest enemy within `cells` of a point that a unit of `side` may fight: a unit first, then a building.
+pub fn enemy_near(m: Match, side: int, x: int, z: int, cells: int, units: bool, buildings: bool) -> Mark? {
+    let reach = cells * FINE
+    let low_x = math.max((x - reach) // BUCKET, 0)
+    let high_x = math.min((x + reach) // BUCKET, BUCKETS - 1)
+    let low_z = math.max((z - reach) // BUCKET, 0)
+    let high_z = math.min((z + reach) // BUCKET, BUCKETS - 1)
+    var best: Unit? = nil
+    var best_far = reach + 1
+
+    if units {
+        for bz in low_z..high_z {
+            for bx in low_x..high_x {
+                for other in m.buckets[bz * BUCKETS + bx + 1] {
+                    if not Unit.has(other) or other.hp <= 0 or m.allied(side, other.side) {
+                        continue
+                    }
+
+                    let far = apart(x, z, other.x, other.z)
+
+                    if far < best_far or (far == best_far and other.id < (best?.id ?? 0)) {
+                        best = other
+                        best_far = far
+                    }
+                }
+            }
+        }
+    }
+
+    if let found = best {
+        return Mark.Troop(id: found.id)
+    }
+
+    if not buildings {
+        return nil
+    }
+
+    var hall: Building? = nil
+    var hall_far = reach + 1
+
+    for bz in math.max(low_z - 1, 0)..math.min(high_z + 1, BUCKETS - 1) {
+        for bx in math.max(low_x - 1, 0)..math.min(high_x + 1, BUCKETS - 1) {
+            for building in m.halls[bz * BUCKETS + bx + 1] {
+                if building.gone or m.allied(side, building.side) {
+                    continue
+                }
+
+                let far = building.edge_from(x, z)
+
+                if far < hall_far or (far == hall_far and building.number < (hall?.number ?? 0)) {
+                    hall = building
+                    hall_far = far
+                }
+            }
+        }
+    }
+
+    if let found = hall {
+        Mark.Hall(number: found.number)
+    } else {
+        nil
+    }
+}
+
+fn look_for_fight(m: Match, unit: Unit) -> Mark? {
+    if not unit.kind.army() or (m.tick + unit.id) % LOOK_EVERY != 0 {
+        return nil
+    }
+
+    enemy_near(m, unit.side, unit.x, unit.z, unit.kind.sight(), unit.kind != .Ram, true)
+}
+
+-- Takes `damage` off a unit; one that falls is counted, and goes at the end of the step.
+pub fn hurt(m: Match, unit: Unit, damage: int, by_side: int, by_id: int) {
+    if unit.hp <= 0 {
+        return
+    }
+
+    unit.hp -= damage
+
+    if unit.hp <= 0 {
+        m.sides[by_side].score.kills += 1
+        m.sides[unit.side].score.lost += 1
+        return
+    }
+
+    -- An idle soldier hit turns on who hit it.
+    if unit.task == .Idle and unit.kind.army() and by_id > 0 {
+        unit.task = .Strike(at: .Troop(id: by_id))
+        unit.own_target = true
+        unit.chased = 0
+    }
+}
+
+pub fn hurt_building(m: Match, building: Building, damage: int, by_side: int) {
+    if building.gone {
+        return
+    }
+
+    building.hp -= damage
+
+    if building.hp <= 0 {
+        raze(m, building, by_side)
+    }
+}
+
+fn strike(m: Match, unit: Unit, at: Mark) {
+    match at {
+        Troop(id) => {
+            if let target = m.unit(id) {
+                strike_unit(m, unit, target, at)
+            } else {
+                after_fight(unit)
+            }
+        }
+        Hall(number) => {
+            if let building = m.building(number) {
+                strike_building(m, unit, building, at)
+            } else {
+                after_fight(unit)
+            }
+        }
+    }
+}
+
+fn strike_unit(m: Match, unit: Unit, target: Unit, at: Mark) {
+    let side = m.sides[unit.side]
+    let reach = unit.kind.reach()
+
+    if not m.sees(unit.side, cell_of(target.x, target.z)) {
+        after_fight(unit)
+        return
+    }
+
+    if unit.kind == .Ram {
+        after_fight(unit)
+        return
+    }
+
+    let far = apart(unit.x, unit.z, target.x, target.z) - unit.kind.radius() - target.kind.radius()
+
+    if far > reach {
+        if unit.own_target {
+            unit.chased += 1
+
+            if unit.chased > GIVE_UP {
+                after_fight(unit)
+                return
+            }
+        }
+
+        -- A target near enough is chased straight: a field to where it stands now is old by the next step.
+        let goal = if far > CHASE_BY_FIELD { cell_of(target.x, target.z) } else { -1 }
+        go(m, unit, target.x, target.z, goal)
+        return
+    }
+
+    unit.face = facing(target.x - unit.x, target.z - unit.z)
+    unit.act = STRIKE
+
+    if unit.reload > 0 {
+        return
+    }
+
+    unit.reload = unit.kind.reload()
+    let damage = blow(unit.kind, side.learned, target.kind, m.sides[target.side].learned)
+
+    if unit.kind.ranged() {
+        shoot(m, unit.side, unit.x, unit.z, target.x, target.z, at, damage, 0)
+    } else {
+        hurt(m, target, damage, unit.side, unit.id)
+    }
+}
+
+fn strike_building(m: Match, unit: Unit, building: Building, at: Mark) {
+    let side = m.sides[unit.side]
+    let reach = unit.kind.reach()
+    let number = building.number
+    let far = building.edge_from(unit.x, unit.z) - unit.kind.radius()
+
+    if far > reach {
+        if unit.own_target {
+            unit.chased += 1
+
+            if unit.chased > GIVE_UP {
+                after_fight(unit)
+                return
+            }
+        }
+
+        go(m, unit, building.mid_x(), building.mid_z(), building_goal(number))
+        return
+    }
+
+    unit.face = facing(building.mid_x() - unit.x, building.mid_z() - unit.z)
+    unit.act = STRIKE
+
+    if unit.reload > 0 {
+        return
+    }
+
+    unit.reload = unit.kind.reload()
+    let damage = blow_to_building(unit.kind, side.learned, building.kind)
+
+    if unit.kind.ranged() {
+        shoot(m, unit.side, unit.x, unit.z, building.mid_x(), building.mid_z(), at, 0, damage)
+    } else {
+        hurt_building(m, building, damage, unit.side)
+    }
+}
+
+pub fn shoot(m: Match, side: int, x: int, z: int, tx: int, tz: int, at: Mark, damage: int, building_damage: int) {
+    let steps = math.max(1, apart(x, z, tx, tz) // ARROW_SPEED)
+    m.arrows.push(Arrow(side: side, at: at, damage: damage, building_damage: building_damage, left: steps))
+    m.shots.push(Shot(from_x: x, from_z: z, to_x: tx, to_z: tz, steps: steps))
+}
+
+pub fn fly(m: Match) {
+    for arrow in m.arrows {
+        arrow.left -= 1
+
+        if arrow.left > 0 {
+            continue
+        }
+
+        match arrow.at {
+            Troop(id) => {
+                if let target = m.unit(id) {
+                    hurt(m, target, arrow.damage, arrow.side, 0)
+                }
+            }
+            Hall(number) => {
+                if let building = m.building(number) {
+                    hurt_building(m, building, arrow.building_damage, arrow.side)
+                }
+            }
+        }
+    }
+
+    m.arrows.retain(|arrow| arrow.left > 0)
+}
+
+-- A tower shoots the nearest enemy in reach.
+pub fn tower(m: Match, building: Building) {
+    if building.reload > 0 {
+        building.reload -= 1
+        return
+    }
+
+    let x = building.mid_x()
+    let z = building.mid_z()
+    let at = enemy_near(m, building.side, x, z, TOWER_REACH // FINE, true, false) ?? return
+
+    match at {
+        Troop(id) => {
+            let target = m.unit(id) ?? return
+            let damage = tower_blow(m.sides[building.side].learned, target.kind, m.sides[target.side].learned)
+            shoot(m, building.side, x, z, target.x, target.z, at, damage, 0)
+            building.reload = TOWER_RELOAD
+        }
+        Hall(_) => {}
+    }
+}
+
+pub fn act(m: Match, unit: Unit) {
+    if unit.hp <= 0 {
+        return
+    }
+
+    if unit.reload > 0 {
+        unit.reload -= 1
+    }
+
+    match unit.task {
+        Idle => {
+            unit.act = STILL
+
+            if let found = look_for_fight(m, unit) {
+                unit.task = .Strike(at: found)
+                unit.own_target = true
+                unit.chased = 0
+            }
+        }
+        Move(x, z) => {
+            if go(m, unit, x, z, unit.field) {
+                stop(unit)
+            }
+        }
+        Charge(x, z) => {
+            if let found = look_for_fight(m, unit) {
+                unit.task = .Strike(at: found)
+                unit.own_target = true
+                unit.chased = 0
+            } else if go(m, unit, x, z, unit.field) {
+                stop(unit)
+            }
+        }
+        Strike(at) => strike(m, unit, at)
+        Gather(cell) => gather(m, unit, cell)
+        Carry(cell) => carry(m, unit, cell)
+        Build(number) => build(m, unit, number)
+        Farm(number) => farm(m, unit, number)
+        Haul(number) => haul(m, unit, number)
+    }
+}
+
+-- Units standing in each other step apart, each half the way, never into what no unit may stand on.
+pub fn spread(m: Match) {
+    for b in m.filled {
+        let bx = (b - 1) % BUCKETS
+        let bz = (b - 1) // BUCKETS
+
+        for unit in m.buckets[b] {
+            if unit.hp <= 0 {
+                continue
+            }
+
+            var push_x = 0
+            var push_z = 0
+
+            for nz in math.max(bz - 1, 0)..math.min(bz + 1, BUCKETS - 1) {
+                for nx in math.max(bx - 1, 0)..math.min(bx + 1, BUCKETS - 1) {
+                    for other in m.buckets[nz * BUCKETS + nx + 1] {
+                        if other.id == unit.id or other.hp <= 0 {
+                            continue
+                        }
+
+                        let room = unit.kind.radius() + other.kind.radius()
+                        let dx = unit.x - other.x
+                        let dz = unit.z - other.z
+
+                        if math.abs(dx) >= room or math.abs(dz) >= room {
+                            continue
+                        }
+
+                        let far = root(dx * dx + dz * dz)
+
+                        if far >= room {
+                            continue
+                        }
+
+                        let over = (room - far) // 2 + 1
+
+                        if far == 0 {
+                            push_x += if unit.id < other.id { -over } else { over }
+                        } else {
+                            push_x += dx * over // far
+                            push_z += dz * over // far
+                        }
+                    }
+                }
+            }
+
+            if push_x == 0 and push_z == 0 {
+                continue
+            }
+
+            -- A unit at work is pushed less, so it holds its place at a tree.
+            let most = if unit.act == STILL or unit.act == WALK { 24 } else { 8 }
+            let (sx, sz) = slide(m, unit.x, unit.z, unit.x + math.clamp(push_x, -most, most), unit.z + math.clamp(push_z, -most, most))
+            unit.x = sx
+            unit.z = sz
+        }
+    }
+}
