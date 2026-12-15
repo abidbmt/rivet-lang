@@ -335,8 +335,8 @@ client input struct Anvil {
 }
 
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
         -- What you have, what your helpers make, and how near the next sharpening is.

@@ -9,7 +9,7 @@ use crate::json::{Json, obj};
 use crate::syntax::lexer::keywords;
 
 /// The words before a declaration, which are names to the parser.
-const MODIFIERS: &[&str] = &[
+pub const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
     "event", "player",
 ];
@@ -83,6 +83,58 @@ pub fn textmate() -> String {
     let mut out = String::new();
     pretty(&grammar, 0, &mut out);
     out.push('\n');
+    out
+}
+
+/// The same colours as a Vim syntax file, for Neovim and Vim before the
+/// language server answers (`editors/nvim/syntax/rivet.vim`).
+pub fn vim() -> String {
+    let mut control: Vec<&str> = keywords()
+        .filter(|w| !matches!(*w, "true" | "false" | "nil" | "self"))
+        .collect();
+    control.sort();
+    let mut mods = MODIFIERS.to_vec();
+    mods.sort();
+    let mut out = String::from(
+        "\" Rivet's colours for Neovim and Vim, written by the compiler from its lexer's\n\
+         \" words (compiler/src/editor/grammar.rs): `RIVET_ACCEPT=1 cargo test` writes it\n\
+         \" again. The language server colours what a name is on top of these.\n\n\
+         if exists('b:current_syntax')\n  finish\nendif\n\n",
+    );
+    for chunk in control.chunks(12) {
+        out.push_str(&format!(
+            "syntax keyword rivetKeyword {}\n",
+            chunk.join(" ")
+        ));
+    }
+    out.push_str("syntax keyword rivetConstant true false nil\n");
+    out.push_str("syntax keyword rivetSelf self\n");
+    out.push_str(&format!(
+        "syntax match rivetModifier /\\v<({})>\\ze\\s+({}|fn|struct|enum|let|var|type|trait)>/\n",
+        mods.join("|"),
+        mods.join("|")
+    ));
+    out.push_str(
+        "syntax match rivetAttribute /@\\h\\w*/\n\
+         syntax match rivetNumber /\\v<(0x[0-9a-fA-F_]+|0b[01_]+|\\d[0-9_]*(\\.[0-9_]+)?([eE][+-]?[0-9_]+)?)>/\n\
+         syntax match rivetOperator /\\v\\?\\?|\\?\\.|-\\>|\\=\\>|\\.\\.|\\/\\/\\=?|[-+*/%^=!<>]\\=?/\n\
+         syntax region rivetString start=/\"/ skip=/\\\\./ end=/\"/ contains=rivetEscape,rivetInterpolation\n\
+         syntax match rivetEscape /\\\\./ contained\n\
+         syntax region rivetInterpolation matchgroup=rivetInterpolationDelimiter start=/{/ end=/}/ contained contains=TOP\n\
+         syntax match rivetComment /--.*$/ contains=@Spell\n\n\
+         highlight default link rivetKeyword Keyword\n\
+         highlight default link rivetConstant Constant\n\
+         highlight default link rivetSelf Identifier\n\
+         highlight default link rivetModifier StorageClass\n\
+         highlight default link rivetAttribute PreProc\n\
+         highlight default link rivetNumber Number\n\
+         highlight default link rivetOperator Operator\n\
+         highlight default link rivetString String\n\
+         highlight default link rivetEscape SpecialChar\n\
+         highlight default link rivetInterpolationDelimiter Delimiter\n\
+         highlight default link rivetComment Comment\n\n\
+         let b:current_syntax = 'rivet'\n",
+    );
     out
 }
 

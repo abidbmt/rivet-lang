@@ -155,12 +155,11 @@ fn world() {
         let enemy = Enemy(position: a + (b - a) * ((i * 37 % 1000) / 1000), next: leg + 1)
         let k = i % 8
 
-        if k == 5 {
-            enemy.goal = .Hitting(wall, next_swing: 0)
-        } else if k == 6 {
-            enemy.goal = .Stunned(ends: 1000000000)
-        } else if k == 7 {
-            enemy.health = 0
+        match k {
+            5 => enemy.goal = .Hitting(wall, next_swing: 0)
+            6 => enemy.goal = .Stunned(ends: 1000000000)
+            7 => enemy.health = 0
+            _ => {}
         }
 
         enemies.push(enemy)
@@ -168,28 +167,19 @@ fn world() {
 }
 
 fn middle(times: [number]) -> number {
-    for i in 2..times.len() {
-        var j = i
-
-        while j > 1 and times[j - 1] > times[j] {
-            let t = times[j]
-            times[j] = times[j - 1]
-            times[j - 1] = t
-            j -= 1
-        }
-    }
+    times.sort(|a, b| a < b)
 
     times[(times.len() + 1) // 2]
 }
 
 let times: [number] = []
 
-for run in 1..RUNS {
+for _ in 1..RUNS {
     world()
     var now = 0.0
     let started = os.clock()
 
-    for s in 1..STEPS {
+    for _ in 1..STEPS {
         now += 1 / 60
         step(now, 1 / 60)
         fire(now)

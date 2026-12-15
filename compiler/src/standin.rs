@@ -302,14 +302,16 @@ fn run_in(
     for (i, name) in names.iter().enumerate() {
         let file = dir.join(format!("task{}.luau", i + 1));
         std::fs::write(&file, task_file(module, i)).map_err(|e| e.to_string())?;
-        let out = Command::new(luau)
-            .arg(&file)
+        // By its bare name from its own folder, as `tests::run` does.
+        let bare = format!("./task{}.luau", i + 1);
+        let out = Command::new(crate::tests::absolute(luau))
+            .arg(&bare)
             .current_dir(dir)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
         let text = crate::tests::printed(&out);
-        let chunk = file.to_string_lossy();
-        let text = module.map.translate(&text, &chunk);
+        let chunk = bare.as_str();
+        let text = module.map.translate(&text, chunk);
         outcomes.push(outcome(name, &text));
     }
     Ok(outcomes)

@@ -27,7 +27,7 @@ on Net.jar.StateChanged |player, step| {
 }
 
 client {
-    let me = Players.LocalPlayer ?? return
+    let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     on Menu.scores.Pressed {

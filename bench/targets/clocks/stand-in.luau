@@ -1,0 +1,1 @@
+--!use research/bench/stand-in.luau

@@ -2460,8 +2460,8 @@ end
 
 do
 	local function _32()
-		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "shop.rivet:136")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "shop.rivet:136")
 
 		if gui == nil then
 			return
@@ -2852,8 +2852,8 @@ end
 
 do
 	local function _63()
-		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:183")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:183")
 
 		if gui == nil then
 			return
@@ -3584,7 +3584,7 @@ do
 			billboardgui_.Parent = relay_
 		end, true))
 
-		player.CharacterAdded:Connect(rivet_thread("`on` at screen.rivet:533", function(body)
+		me.CharacterAdded:Connect(rivet_thread("`on` at screen.rivet:533", function(body)
 			local character = rivet_wait_kids(body, nil, rivet_kids_Character, "screen.rivet:534")
 
 			if character == nil then
@@ -3603,7 +3603,7 @@ do
 			end, true))
 		end))
 
-		local mouse = player:GetMouse()
+		local mouse = me:GetMouse()
 
 		if mouse == nil then
 			return

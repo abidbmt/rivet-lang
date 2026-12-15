@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1030 91 1031 92 1032 93 1033 94 1034 235 1045 265 1056 407 1057 408 1059 410 1060 411 1062 412 1063 413 1065 415 1066 416 1067 417 1073 410 1075 550 1076 551 1089 553 1090 554 1091 555 1095 559 1096 555 1098 563 1099 564 1100 563 1102 567 1103 568 1104 569 1105 570 1106 571 1107 572 1108 573 1109 574 1110 568 1111 567 1113 578 1115 579 1116 580 1122 582 1127 583 1128 584 1129 585 1130 586 1131 587 1132 588 1134 589 1135 590 1141 592 1144 593 1149 594 1150 595 1151 596 1152 597 1153 598 1154 599 1155 592 1158 602 1159 603 1160 604 1161 605 1163 606 1164 607 1170 609 1172 610 1177 611 1179 612 1180 613 1187 609 1190 602 1193 583 1194 618 1195 619 1196 620 1197 621 1198 622 1199 623 1201 624 1202 625 1208 626 1216 627 1222 628 1270 629 1286 630 1302 632 1313 633 1315 634 1316 635 1317 636 1318 633 1321 639 1323 640 1324 641 1325 642 1326 643 1327 644 1328 645 1329 646 1330 639 1334 632 1337 618 1338 651 1339 652 1340 653 1341 654 1342 655 1343 656 1345 657 1346 658 1352 659 1360 660 1366 661 1368 663 1370 664 1383 651 1384 668 1386 669 1392 670 1397 671 1398 672 1399 673 1400 674 1401 675 1402 676 1403 677 1405 678 1406 679 1413 668 1416 582 1422 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 254, "bees.rivet", 323, "meadow.rivet", 381, "rivet/note.rivet", 406, "purse.rivet", 420, "quests.rivet", 446, "screen.rivet", 542, "main.rivet", 682}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1030 91 1031 92 1032 93 1033 94 1034 235 1045 265 1056 407 1057 408 1059 410 1060 411 1062 412 1063 413 1065 415 1066 416 1067 417 1073 410 1075 550 1076 551 1078 553 1079 554 1080 555 1084 559 1085 555 1087 563 1088 564 1089 563 1091 567 1092 568 1093 569 1094 570 1095 571 1096 572 1097 573 1098 574 1099 568 1100 567 1102 578 1104 579 1105 580 1111 582 1116 583 1117 584 1118 585 1119 586 1120 587 1121 588 1123 589 1124 590 1130 592 1133 593 1138 594 1139 595 1140 596 1141 597 1142 598 1143 599 1144 592 1147 602 1148 603 1149 604 1150 605 1152 606 1153 607 1159 609 1161 610 1166 611 1168 612 1169 613 1176 609 1179 602 1182 583 1183 618 1184 619 1185 620 1186 621 1187 622 1188 623 1190 624 1191 625 1197 626 1205 627 1211 628 1259 629 1275 630 1291 632 1302 633 1304 634 1305 635 1306 636 1307 633 1310 639 1312 640 1313 641 1314 642 1315 643 1316 644 1317 645 1318 646 1319 639 1323 632 1326 618 1327 651 1328 652 1329 653 1330 654 1331 655 1332 656 1334 657 1335 658 1341 659 1349 660 1355 661 1357 663 1359 664 1372 651 1373 668 1375 669 1381 670 1386 671 1387 672 1388 673 1389 674 1390 675 1391 676 1392 677 1394 678 1395 679 1402 668 1405 582 1411 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 254, "bees.rivet", 323, "meadow.rivet", 381, "rivet/note.rivet", 406, "purse.rivet", 420, "quests.rivet", 446, "screen.rivet", 542, "main.rivet", 682}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1073,18 +1073,7 @@ end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 @native local function mine()
-	local me: string
-	local it__ = Players.LocalPlayer
-
-	if it__ ~= nil then
-		me = it__.Name
-	else
-		me = nil
-	end
-
-	if me == nil then
-		return nil
-	end
+	local me: string = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name
 
 	for _, row: {any} in board do
 		if row.name == me then
@@ -1220,10 +1209,10 @@ do
 				end
 
 				local _13
-				local it___: {any}? = mine()
+				local it__: {any}? = mine()
 
-				if it___ ~= nil then
-					_13 = it___.quest
+				if it__ ~= nil then
+					_13 = it__.quest
 				else
 					_13 = nil
 				end
@@ -1236,10 +1225,10 @@ do
 
 				local _14 = _12
 				local _16
-				local it____: {any}? = mine()
+				local it___: {any}? = mine()
 
-				if it____ ~= nil then
-					_16 = it____.done
+				if it___ ~= nil then
+					_16 = it___.done
 				else
 					_16 = nil
 				end
@@ -1252,10 +1241,10 @@ do
 
 				local _17 = _15
 				local _19
-				local it_____: {any}? = mine()
+				local it____: {any}? = mine()
 
-				if it_____ ~= nil then
-					_19 = it_____.goal
+				if it____ ~= nil then
+					_19 = it____.goal
 				else
 					_19 = nil
 				end
@@ -1268,10 +1257,10 @@ do
 
 				label(`{_14}: {_17} of {_18}`, LIGHT, 24).Parent = frame___
 				local _21
-				local it______: {any}? = mine()
+				local it_____: {any}? = mine()
 
-				if it______ ~= nil then
-					_21 = it______.pouch
+				if it_____ ~= nil then
+					_21 = it_____.pouch
 				else
 					_21 = nil
 				end
@@ -1284,10 +1273,10 @@ do
 
 				label(`Pouch: {_20} of {6} nectar`, HONEY, 22).Parent = frame___
 				local _23
-				local it_______: {any}? = mine()
+				local it______: {any}? = mine()
 
-				if it_______ ~= nil then
-					_23 = it_______.coins
+				if it______ ~= nil then
+					_23 = it______.coins
 				else
 					_23 = nil
 				end

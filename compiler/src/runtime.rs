@@ -2416,6 +2416,10 @@ end
 function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
+-- `Moment.now()`, on the same clock.
+local function rivet_now(): number
+	return rivet_epoch + rivet_frame / 60
+end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
 local function rivet_thread(
 	started: string,

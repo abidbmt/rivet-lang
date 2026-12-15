@@ -1,0 +1,112 @@
+use rules.{FASTEST, BASE, BELL_AT, BELL_REACH, WIND, WOUND, JUMP, WOUND_JUMP}
+use board.{row_of}
+use round.{to_base}
+
+-- What a climber does, on a computer, a gamepad or a phone.
+pub input struct Tower {
+    @keys(.E, .ButtonX, touch: "Ring")
+    ring: bool
+
+    @keys(.Q, .ButtonY, touch: "Wind")
+    wind: bool
+}
+
+-- A climber rang the bell, this many seconds after their climb began.
+pub event fn rang(player: Player, took: number)
+
+-- When a climber can wind up again, on the server alone.
+player struct Climber {
+    wind_ready: Moment = Moment.now()
+}
+
+-- When this client's own wind is ready, as the server said.
+pub client var wind_ready = Moment.now()
+
+client remote fn wound(ready: Moment) {
+    wind_ready = ready
+}
+
+on Tower.ring.Pressed |player| {
+    let row = row_of(player) ?? return
+    let started = row.started ?? return
+    let body = player.Character ?? return
+
+    if (body.HumanoidRootPart.Position - BELL_AT).Magnitude > BELL_REACH {
+        return
+    }
+
+    let took = Moment.now() - started
+
+    if took < FASTEST {
+        return
+    }
+
+    row.rings += 1
+    row.best = math.min(took, row.best ?? took)
+    row.started = Moment.now()
+    rang(player, took)
+    to_base(player)
+}
+
+-- A wound climber jumps twice as high for a few seconds, then winds again.
+on Tower.wind.Pressed |player| {
+    let climber = Climber.of(player) ?? return
+    let body = player.Character ?? return
+
+    if Moment.now() < climber.wind_ready {
+        return
+    }
+
+    climber.wind_ready = Moment.now() + WIND
+    wound(player, climber.wind_ready)
+    let humanoid = body.Humanoid
+    humanoid.UseJumpPower = false
+    humanoid.JumpHeight = WOUND_JUMP
+
+    after(WOUND) until body {
+        humanoid.JumpHeight = JUMP
+    }
+}
+
+test("a climber rings the bell at the top, and climbs again from the foot") {
+    let ana = await join("Ana", at: BASE)
+    await task.wait(42.5)
+    let row = row_of(ana)!
+    let took = Moment.now() - row.started!
+    let root = ana.Character!.HumanoidRootPart
+    root.Position = BELL_AT + Vector3(4, -3, 0)
+    press(ana, .E)
+    expect(row.rings == 1)
+    expect(math.abs(row.best! - took) < 0.1)
+    expect(Moment.now() - row.started! < 0.1)
+    expect(root.Position.Y < 10)
+}
+
+test("the bell can't be rung from below, or quicker than anyone climbs") {
+    let bo = await join("Bo", at: BASE)
+    await task.wait(5)
+    let row = row_of(bo)!
+    let root = bo.Character!.HumanoidRootPart
+    root.Position = BELL_AT
+    press(bo, "Ring")
+    expect(row.rings == 0)
+    await task.wait(30)
+    root.Position = BASE
+    press(bo, .ButtonX)
+    expect(row.rings == 0)
+}
+
+test("a wind lasts a few seconds, and is ready again after its wait") {
+    let cy = await join("Cy", at: BASE)
+    let humanoid = cy.Character!.Humanoid
+    press(cy, .Q)
+    expect(humanoid.JumpHeight == WOUND_JUMP)
+    expect(math.abs(wound.last(cy)! - Moment.now() - WIND) < 0.1)
+    await task.wait(WOUND + 0.1)
+    expect(math.abs(humanoid.JumpHeight - JUMP) < 0.01)
+    press(cy, .Q)
+    expect(math.abs(humanoid.JumpHeight - JUMP) < 0.01)
+    await task.wait(WIND)
+    press(cy, .ButtonY)
+    expect(humanoid.JumpHeight == WOUND_JUMP)
+}

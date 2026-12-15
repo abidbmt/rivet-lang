@@ -4,7 +4,7 @@ asset struct Moves {
 }
 
 client {
-    let me = Players.LocalPlayer ?? return
+    let me = Players.LocalPlayer!
     let body = me.Character ?? return
     print(Moves.animates(body))
 }

@@ -101,11 +101,7 @@ fn run(dir: &Path, script: &Path, flags: &[&str]) -> String {
         .arg(script)
         .output()
         .unwrap();
-    format!(
-        "{}{}",
-        String::from_utf8_lossy(&done.stdout),
-        String::from_utf8_lossy(&done.stderr)
-    )
+    rivet::tests::printed(&done)
 }
 
 #[test]

@@ -1,0 +1,12 @@
+-- A block in a screen that reads the clock would be made again every frame.
+client let started = Moment.now()
+
+client {
+    ScreenGui(Name: "Clock") {
+        if Moment.now() > started + 5 {
+            TextLabel(Text: "late")
+        }
+
+        TextLabel(Text: "on time", Visible: Moment.now() < started + 5)
+    }
+}

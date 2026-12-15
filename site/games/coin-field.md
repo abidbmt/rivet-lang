@@ -5,7 +5,7 @@ Players walk around and touch coins, and a leaderboard counts them. A taken coin
 ## beside: A coin that pays once, then comes back
 rivet: main.rivet "on coin.Touched"
 
-Three things can be missing when a part touches a coin: a model, a player, the player's collector, gone once they leave. Rivet will not let the code read one before it handles the `nil`; `?? return` does.
+Three things can be missing when a part touches a coin: a model, a player, the player's collector, gone once they leave. Rivet will not let the code read one before it handles the `nil`; `?? return` does. A coin pays once: its handler ends with `untaken`, so no flag is tested on every touch.
 
 ```luau
 local taken = false
@@ -35,13 +35,9 @@ coin.Touched:Connect(function(hit)
 
 	taken = true
 	counter.Value += kind.value
-	coin.Parent = nil
+	coin:Destroy()
 
-	task.delay(COME_BACK, function()
-		coin.Position = randomSpot()
-		coin.Parent = workspace
-		taken = false
-	end)
+	task.delay(COME_BACK, placeCoin)
 end)
 ```
 

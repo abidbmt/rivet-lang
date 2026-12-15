@@ -5,8 +5,8 @@ use rivet.note.{note}
 use sky.{shower}
 
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Starfall", ResetOnSpawn: false, Parent: gui) {
         TextLabel(

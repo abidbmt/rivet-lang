@@ -986,6 +986,9 @@ pub enum ShowKey {
     /// An action's state, on a client: its `StateChanged` runs what follows
     /// it.
     Input(StructId, u32),
+    /// The clock, read by `Moment.now()`: what follows it is worked out
+    /// again every frame.
+    Clock,
 }
 
 #[derive(Debug, Clone)]
@@ -1317,6 +1320,7 @@ impl Program {
                         self.types.get(self.expr(id).ty),
                         crate::types::Ty::Int
                             | crate::types::Ty::Number
+                            | crate::types::Ty::Moment
                             | crate::types::Ty::Bool
                             | crate::types::Ty::String
                     )

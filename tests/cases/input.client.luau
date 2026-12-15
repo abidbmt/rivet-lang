@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 642 29 644 30 650 31 656 33 657 34 660 37 664 38 671 39 672 38 673 40 674 38 675 41 676 38 683 44 689 46 707 37 713 0", {"input.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 642 29 644 30 645 31 651 33 652 34 655 37 659 38 666 39 667 38 668 40 669 38 670 41 671 38 678 44 684 46 702 37 708 0", {"input.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -641,12 +641,7 @@ input_Net_actions.jar.StateChanged:Connect(function() rivet_show(rivet_shows[3])
 
 do
 	local function _1()
-		local me = Players.LocalPlayer
-
-		if me == nil then
-			return
-		end
-
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "input.rivet:31")
 
 		if gui == nil then
