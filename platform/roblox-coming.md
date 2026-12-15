@@ -34,7 +34,7 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 | Late 2027 | **Efficient collision pipeline**, **improved navigation** | Collision CPU and memory; a Pathfinding API with "easier primitives" | The Roblox API |
 | Late 2026, delayed from Late 2025 | **DataModel & script API updates** | Named in the list of delayed items only; no description in either post | Unknown; the Spring post's "DataModel isolation and script capabilities - API Updates" may be the same item ([roblox.md](roblox.md)) |
 
-Other RDC items (web play from Chrome, Wallet and Card, pre-roll ads, scene and texture generation, NPC behaviour from prompts, avatars, terrain, rendering, primitives, 2D cameras and UI, publishing and moderation rules) were read and are left out as not bearing on how code is written or run. They are in the two posts.
+Other RDC items (web play from Chrome, Wallet and Card, scene and texture generation, NPC behaviour from prompts, avatars, terrain, rendering, primitives, 2D cameras and UI, publishing and moderation rules) were read and are left out as not bearing on how code is written or run. They are in the two posts. Pre-roll ads were on this list until they shipped on 2026-12-14 with `Player.Presence`, which bears on when a game starts a joining player ([roblox.md](roblox.md), log 2026-12-15).
 
 ## Shipped from the roadmap before RDC 2026
 
