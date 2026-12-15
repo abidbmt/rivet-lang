@@ -3013,9 +3013,13 @@ end
 function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
--- `Moment.now()`, on the same clock.
+-- `Moment.now()`, on the same clock. Roblox's server time moves between two
+-- reads in one frame, by about a microsecond, so each read is a microsecond
+-- past the last.
+local rivet_now_last = 0
 local function rivet_now(): number
-	return rivet_epoch + rivet_frame / 60
+	rivet_now_last = math.max(rivet_now_last + 1e-6, rivet_epoch + rivet_frame / 60)
+	return rivet_now_last
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
 local function rivet_thread(
