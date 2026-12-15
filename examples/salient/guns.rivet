@@ -67,13 +67,17 @@ fn step_round(round: Round) {
     }
 
     if let victim = struck {
+        let gun = round.gun
+        let by = round.by
+        let at = round.at
+
         Round.remove(round)
 
         if alive(victim) {
-            hurt(victim, wound(round.gun, zone), round.by)
-            credit(round.by, .Hit)
-            hit_mark(round.by, zone)
-            hurt_you(victim, round.at)
+            hurt(victim, wound(gun, zone), by)
+            credit(by, .Hit)
+            hit_mark(by, zone)
+            hurt_you(victim, at)
         }
 
         return
@@ -123,7 +127,7 @@ pub fn settle_reload(soldier: Soldier) {
 -- A shot from a client: where it left their camera, the way it looks, and their clock's moment.
 -- The server checks each, then flies it from that moment, catching up on the steps it missed.
 @limit(per_second: 15)
-server remote fn fire(player: Player, from: Vector3, way: Vector3, fired: Moment) {
+pub server remote fn fire(player: Player, from: Vector3, way: Vector3, fired: Moment) {
     let soldier = Soldier.of(player) ?? return
     let now = Moment.now()
     settle_reload(soldier)

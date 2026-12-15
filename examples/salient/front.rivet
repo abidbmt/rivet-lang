@@ -1,6 +1,6 @@
 use rules.{Side, Point, Change, Outcome, Deed, Tickets, POINTS, POINT_RADIUS, START_TICKETS, POINT_TICKETS, MATCH_SECONDS, start_points, may_push, push_point, push_rate, outcome}
 use army.{Soldier, to_deploy}
-use near.{bodies_near, track_bodies}
+use near.{bodies_near}
 use map.{Flag, point_at}
 use look.{held_color}
 use ranks.{Record, Score, credit}
@@ -144,47 +144,4 @@ pub fn start_match() {
         soldier.ready = false
         to_deploy(player)
     }
-}
-
--- A test's soldier, on the field at a spot.
-fn field(player: Player, at: Vector3) {
-    let soldier = Soldier.of(player)!
-    soldier.life = .Alive
-    player.Character!.PivotTo(CFrame(at + Vector3(0, 3, 0)))
-}
-
-test("one soldier alone takes a neutral point in a minute, and earns for it") {
-    start_match()
-    let ana = await join("Ana", at: point_at(2))
-    field(ana, point_at(2))
-    track_bodies()
-
-    for _ in 1..121 {
-        push_points(0.5)
-    }
-
-    expect(points[2].held == .North)
-    expect(Score.of(ana)!.xp == 120 * Deed.Held.xp() + Deed.Took.xp())
-}
-
-test("a point the side may not push yet stays") {
-    start_match()
-    let bo = await join("Bo", at: point_at(3))
-    field(bo, point_at(3))
-    track_bodies()
-    push_points(30)
-    expect(points[3].bar == 0)
-}
-
-test("losing a held point costs tickets") {
-    start_match()
-    let cy = await join("Cy", at: point_at(1))
-    Soldier.of(cy)!.side = .South
-    field(cy, point_at(1))
-    points[2].held = .South
-    points[2].bar = -1
-    track_bodies()
-    push_points(70)
-    expect(points[1].held == nil)
-    expect(north_tickets == START_TICKETS - POINT_TICKETS)
 }

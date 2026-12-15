@@ -314,7 +314,19 @@ fn base(side: Side) {
     let color = side_color(side)
     block("Pad", Vector3(BASE_SIZE, 0.4, BASE_SIZE), CFrame(middle + Vector3(0, 0.2, 0)), STONE, .Concrete)
 
-    for (dx, dz, wide, deep) in [(0.0, -half, BASE_SIZE, 1.0), (0.0, half, BASE_SIZE, 1.0), (-half, 0.0, 1.0, BASE_SIZE), (half, 0.0, 1.0, BASE_SIZE)] {
+    -- The fence has a gate toward the field, wide enough for a truck.
+    let gate = 30.0
+    let field = if side == .North { half } else { -half }
+    let back = -field
+    let post = (BASE_SIZE - gate) / 2
+
+    for (dx, dz, wide, deep) in [
+        (0.0, back, BASE_SIZE, 1.0),
+        (-half, 0.0, 1.0, BASE_SIZE),
+        (half, 0.0, 1.0, BASE_SIZE),
+        (-(gate + post) / 2, field, post, 1.0),
+        ((gate + post) / 2, field, post, 1.0),
+    ] {
         block("Fence", Vector3(wide, 4, deep), CFrame(middle + Vector3(dx, 2, dz)), color, .Metal)
     }
 

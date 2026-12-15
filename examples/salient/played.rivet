@@ -1,0 +1,200 @@
+use rules.{Side, Role, Deed, POINT_TICKETS, START_TICKETS, TRUCK_LOAD, RADIO_COST, wound}
+use army.{Soldier, equip}
+use near.{track_bodies}
+use front.{points, north_tickets, push_points, start_match}
+use guns.{fire}
+use trucks.{trucks, steer}
+use bases.{Radio, build_radio}
+use squads.{create_squad, join_squad}
+use spawns.{deploy, spawn_wave}
+use ranks.{Score}
+use map.{point_at, main_at}
+
+-- The game played by test players, on the stand-in server, and with --roblox on real ones.
+
+-- A test's soldier of `side`, armed, on the field at a spot.
+fn field(player: Player, at: Vector3, side: Side = .North) {
+    let soldier = Soldier.of(player)!
+    soldier.side = side
+    soldier.life = .Alive
+    equip(soldier)
+    player.Character!.PivotTo(CFrame(at + Vector3(0, 3, 0)))
+}
+
+fn chest(player: Player) -> Vector3 {
+    player.Character!.HumanoidRootPart.Position
+}
+
+-- A shot from a player's head at a spot: where it leaves, and the way it goes.
+fn aim(player: Player, at: Vector3) -> (Vector3, Vector3) {
+    let from = chest(player) + Vector3(0, 1.5, 0)
+    (from, (at - from).Unit)
+}
+
+test("one soldier alone takes a neutral point in a minute, and earns for it") {
+    start_match()
+    let ana = await join("Ana", at: point_at(2))
+    field(ana, point_at(2))
+    track_bodies()
+
+    for _ in 1..121 {
+        push_points(0.5)
+    }
+
+    expect(points[2].held == .North)
+    expect(Score.of(ana)!.xp == 120 * Deed.Held.xp() + Deed.Took.xp())
+}
+
+test("a point the side may not push yet stays") {
+    start_match()
+    let bo = await join("Bo", at: point_at(3))
+    field(bo, point_at(3))
+    track_bodies()
+    push_points(30)
+    expect(points[3].bar == 0)
+}
+
+test("losing a held point costs tickets") {
+    start_match()
+    let cy = await join("Cy", at: point_at(1))
+    field(cy, point_at(1), side: .South)
+    points[2].held = .South
+    points[2].bar = -1
+    track_bodies()
+    push_points(70)
+    expect(points[1].held == nil)
+    expect(north_tickets == START_TICKETS - POINT_TICKETS)
+}
+
+test("a round flies to an enemy and wounds them where it strikes") {
+    let ana = await join("Ana", at: Vector3(300, 3, -150))
+    let bo = await join("Bo", at: Vector3(300, 3, -100))
+    field(ana, Vector3(300, 0, -150))
+    field(bo, Vector3(300, 0, -100), side: .South)
+    await task.wait(0.2)
+    let (from1, way1) = aim(ana, chest(bo))
+    fire(ana, from1, way1, Moment.now())
+    await task.wait(0.2)
+    let hit = Soldier.of(bo)!
+    expect(hit.health == 100 - wound(.Rifle, .Chest))
+    expect(hit.bleeding)
+    expect(Soldier.of(ana)!.rounds == 29)
+}
+
+test("a shot is judged where the shooter saw its target, not where it is now") {
+    let ana = await join("Ana", at: Vector3(300, 3, -150))
+    let bo = await join("Bo", at: Vector3(300, 3, -100))
+    field(ana, Vector3(300, 0, -150))
+    field(bo, Vector3(300, 0, -100), side: .South)
+    await task.wait(0.3)
+    let was = chest(bo)
+    bo.Character!.PivotTo(CFrame(was + Vector3(20, 0, 0)))
+    await task.wait(0.1)
+    let (from2, way2) = aim(ana, was)
+    fire(ana, from2, way2, Moment.now() - 0.1)
+    await task.wait(0.2)
+    expect(Soldier.of(bo)!.health < 100)
+    Soldier.of(bo)!.health = 100
+    Soldier.of(bo)!.bleeding = false
+    await task.wait(0.5)
+    let (from3, way3) = aim(ana, was)
+    fire(ana, from3, way3, Moment.now())
+    await task.wait(0.2)
+    expect(Soldier.of(bo)!.health == 100)
+}
+
+test("no shot from an empty gun, a friend, or far from the shooter's head") {
+    let ana = await join("Ana", at: Vector3(300, 3, -150))
+    let bo = await join("Bo", at: Vector3(300, 3, -100))
+    field(ana, Vector3(300, 0, -150))
+    field(bo, Vector3(300, 0, -100))
+    await task.wait(0.2)
+    let (from4, way4) = aim(ana, chest(bo))
+    fire(ana, from4, way4, Moment.now())
+    await task.wait(0.2)
+    expect(Soldier.of(bo)!.health == 100)
+    Soldier.of(bo)!.side = .South
+    fire(ana, chest(ana) + Vector3(0, 30, 0), Vector3(0, 0, 1), Moment.now())
+    Soldier.of(ana)!.rounds = 0
+    await task.wait(0.2)
+    let (from5, way5) = aim(ana, chest(bo))
+    fire(ana, from5, way5, Moment.now())
+    await task.wait(0.2)
+    expect(Soldier.of(bo)!.health == 100)
+}
+
+test("a medic brings back a downed soldier of their army") {
+    let bo = await join("Bo", at: Vector3(300, 3, -100))
+    let cy = await join("Cy", at: Vector3(303, 3, -100))
+    field(bo, Vector3(300, 0, -100), side: .South)
+    field(cy, Vector3(303, 0, -100), side: .South)
+    Soldier.of(cy)!.role = .Medic
+    let downed = Soldier.of(bo)!
+    downed.health = 0
+    downed.life = .Down
+    downed.bleeds_out = Moment.now() + 60
+    await task.wait(0.2)
+    hold(cy, .F)
+    await task.wait(3.5)
+    expect(downed.life == .Alive)
+    expect(downed.health == 50)
+}
+
+test("a downed soldier bleeds out, and their army loses a ticket") {
+    start_match()
+    let bo = await join("Bo", at: Vector3(300, 3, -100))
+    field(bo, Vector3(300, 0, -100))
+    let downed = Soldier.of(bo)!
+    downed.life = .Down
+    downed.bleeds_out = Moment.now() + 2
+    await task.wait(3.5)
+    expect(downed.life == .Waiting)
+    expect(north_tickets == START_TICKETS - 1)
+}
+
+test("a leader drives supply out, builds a base, and the army spawns there") {
+    let ana = await join("Ana", at: main_at(.North) + Vector3(0, 3, 10))
+    let bo = await join("Bo", at: Vector3(0, 3, 0))
+    field(ana, main_at(.North) + Vector3(0, 0, 10))
+    Soldier.of(bo)!.side = .North
+    create_squad(ana, "Ash")
+    join_squad(bo, Soldier.of(ana)!.squad)
+    expect(Soldier.of(ana)!.role == .Leader)
+    let truck = trucks.find(|t| t.side == .North)!
+    ana.Character!.PivotTo(truck.frame + Vector3(4, 0, 0))
+    await task.wait(0.2)
+    hold(ana, .F)
+    await task.wait(0.3)
+    release(ana, .F)
+    expect(truck.supply == TRUCK_LOAD)
+    ana.Character!.PivotTo(truck.frame + Vector3(4, 0, 0))
+    await task.wait(0.1)
+    press(ana, .E)
+    expect(Soldier.of(ana)!.truck == truck.id)
+    steer(ana, Vector2(0, 1))
+    await task.wait(9)
+    steer(ana, Vector2(0, 0))
+    await task.wait(4)
+    expect((truck.frame.Position - main_at(.North)).Magnitude > 400)
+    press(ana, .E)
+    await task.wait(0.1)
+    expect(Soldier.of(ana)!.truck == 0)
+    build_radio(ana)
+    var built: Radio? = nil
+
+    for radio in Radio {
+        built = radio
+    }
+
+    expect(built != nil)
+    expect(truck.supply == TRUCK_LOAD - RADIO_COST)
+    hold(ana, .F)
+    await task.wait(0.3)
+    release(ana, .F)
+    expect(truck.supply == 0)
+    expect(built!.supply == TRUCK_LOAD - RADIO_COST)
+    deploy(bo, .Radio, built!.GetAttribute("Id") as? int ?? 0)
+    spawn_wave()
+    expect(Soldier.of(bo)!.life == .Alive)
+    expect((chest(bo) - built!.Position).Magnitude < 15)
+}
