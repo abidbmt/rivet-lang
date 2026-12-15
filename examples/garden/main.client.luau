@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1035 69 1046 134 1056 1 1057 2 1059 4 1060 5 1062 6 1063 7 1065 9 1066 10 1067 11 1073 4 1075 290 1076 291 1078 292 1079 293 1080 294 1081 293 1083 317 1085 318 1086 319 1092 321 1097 322 1099 323 1100 324 1101 325 1102 326 1104 327 1113 322 1116 330 1118 331 1119 332 1120 333 1121 334 1122 335 1123 330 1127 321 1128 339 1134 341 1135 342 1138 345 1139 346 1144 349 1145 350 1150 353 1151 354 1156 357 1157 358 1160 361 1161 362 1168 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1227 69 1238 134 1248 1 1249 2 1251 4 1252 5 1254 6 1255 7 1257 9 1258 10 1259 11 1265 4 1267 290 1268 291 1270 292 1271 293 1272 294 1273 293 1275 317 1277 318 1278 319 1284 321 1289 322 1291 323 1292 324 1293 325 1294 326 1296 327 1305 322 1308 330 1310 331 1311 332 1312 333 1313 334 1314 335 1315 330 1319 321 1321 339 1322 340 1325 343 1326 344 1331 347 1332 348 1337 351 1338 352 1343 355 1344 356 1347 359 1348 360 1355 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -760,13 +760,205 @@ local function rivet_input(name: string, actions: { any })
 	return context, out
 end
 
+local rivet_aim_input = game:GetService("UserInputService")
+local rivet_aim_taps = {}
+
+local rivet_aim_dotted = false
+
+local function rivet_aim_through(ray: Ray)
+	local params = RaycastParams.new()
+	local player = game:GetService("Players").LocalPlayer
+
+	local character = player and player.Character
+
+	if character ~= nil then
+		params.FilterDescendantsInstances = { character }
+	end
+
+	local found = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+
+	if found ~= nil then
+		return { at = found.Position, part = found.Instance }
+	end
+
+	return { at = ray.Origin + ray.Direction * 1000, part = nil }
+end
+
+local function rivet_aim_now()
+	local camera = workspace.CurrentCamera
+
+	if rivet_aim_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = rivet_aim_input:GetMouseLocation()
+		return rivet_aim_through(camera:ViewportPointToRay(mouse.X, mouse.Y))
+	end
+
+	local size = camera.ViewportSize
+	return rivet_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
+end
+
+local function rivet_aim_dot()
+	if rivet_aim_dotted then
+		return
+	end
+
+	rivet_aim_dotted = true
+	local player = game:GetService("Players").LocalPlayer
+
+	local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+	if gui == nil then
+		return
+	end
+
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "Rivet aim"
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+
+	screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+
+	rivet_aim_input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+	end)
+
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(8, 8)
+	dot.BackgroundColor3 = Color3.new(1, 1, 1)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = dot
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 1.5
+	edge.Color = Color3.new(0, 0, 0)
+	edge.Parent = dot
+	dot.Parent = screen
+	screen.Parent = gui
+end
+
+local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+	local out = {}
+	local aims = {}
+
+	local picked = nil
+
+	local function shade()
+		for _, a in aims do
+			if a.button ~= nil then
+				a.button.BackgroundTransparency = if a == (picked or aims[1]) then 0.1 else 0.45
+			end
+		end
+	end
+
+	for _, d in defs do
+		local action = actions[d[1]]
+		local text, hears, remote = d[2], d[3], d[4]
+		local list = {}
+
+		local pressed = {}
+
+		function pressed.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		out[d[1]] = pressed
+		local tap = Instance.new("InputBinding")
+		tap.Name = "Tap"
+		tap.Type = Enum.InputBindingType.Scriptable
+		tap.Parent = action
+		local aim = { action = action, tap = tap }
+
+		table.insert(aims, aim)
+
+		action.Pressed:Connect(function()
+			local t = rivet_aim_taps[action]
+			rivet_aim_taps[action] = nil
+
+			local where = if t ~= nil and os.clock() - t[2] < 0.5 then t[1] else rivet_aim_now()
+
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], where)
+				end
+			end
+		end)
+
+		if remote ~= nil then
+			if hears == "presses" then
+				pressed:Connect(function(where)
+					remote:FireServer(where.at, where.part)
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			else
+				pressed:Connect(function(where)
+					remote:FireServer(true, where.at, where.part)
+				end)
+
+				action.Released:Connect(function()
+					remote:FireServer(false)
+				end)
+			end
+		end
+
+		if text ~= nil then
+			task.spawn(function()
+				local holder = {}
+				rivet_touch_button(text, holder)
+
+				aim.button = holder.UIButton
+
+				if aim.button ~= nil then
+					aim.button.Activated:Connect(function()
+						picked = aim
+						shade()
+					end)
+
+					shade()
+				end
+			end)
+		end
+	end
+
+	rivet_aim_input.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
+		local aim = picked or aims[1]
+
+		if processed or aim == nil or not context.Enabled or not aim.action.Enabled then
+			return
+		end
+
+		local camera = workspace.CurrentCamera
+		rivet_aim_taps[aim.action] = { rivet_aim_through(camera:ScreenPointToRay(position.X, position.Y)), os.clock() }
+		aim.tap:Fire(true)
+		aim.tap:Fire(false)
+	end)
+
+	task.spawn(rivet_aim_dot)
+	return out
+end
+
 local input_Gardening, input_Gardening_actions = rivet_input("Gardening", {
-	{ "tap", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Plant" },
+	{ "tap", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, nil },
 	{ "carrot", "Bool", { { KeyCode = Enum.KeyCode.One }, { KeyCode = Enum.KeyCode.DPadLeft } }, "Carrot" },
 	{ "pumpkin", "Bool", { { KeyCode = Enum.KeyCode.Two }, { KeyCode = Enum.KeyCode.DPadUp } }, "Pumpkin" },
 	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower" },
 	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy" },
 	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint" },
+})
+
+local input_Gardening_aims = rivet_aims(input_Gardening, input_Gardening_actions, {
+	{ "tap", nil },
 })
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -1125,39 +1317,34 @@ do
 		end
 
 		screengui.Parent = gui
-		local mouse = me:GetMouse()
 
-		if mouse == nil then
-			return
-		end
-
-		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:327", function()
-			remote_tap:FireServer(mouse.Hit.Position)
+		input_Gardening_aims.tap:Connect(rivet_thread("`on` at main.rivet:325", function(aim: {any})
+			remote_tap:FireServer(aim.at)
 		end, true))
 
-		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:331", function()
+		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:329", function()
 			local _5 = buffer.create(1)
 			buffer.writeu8(_5, 0, 0)
 			remote_pick:FireServer(_5)
 		end, true))
 
-		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:335", function()
+		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:333", function()
 			local _6 = buffer.create(1)
 			buffer.writeu8(_6, 0, 1)
 			remote_pick:FireServer(_6)
 		end, true))
 
-		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
+		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:337", function()
 			local _7 = buffer.create(1)
 			buffer.writeu8(_7, 0, 2)
 			remote_pick:FireServer(_7)
 		end, true))
 
-		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
+		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:341", function()
 			remote_buy:FireServer()
 		end, true))
 
-		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
+		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:345", function()
 			remote_paint:FireServer()
 		end, true))
 	end

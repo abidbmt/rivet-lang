@@ -629,6 +629,7 @@ impl Analysis {
                 | "Result"
                 | "Set"
                 | "Character"
+                | "Aim"
                 | "Iterator"
                 | "Moves"
         ) {
@@ -1092,8 +1093,20 @@ impl Analysis {
                 }
                 Ty::List(_) => {
                     names = [
-                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
-                        "find", "contains", "filter", "map",
+                        "len",
+                        "push",
+                        "pop",
+                        "clear",
+                        "retain",
+                        "sort",
+                        "remove",
+                        "join",
+                        "copy",
+                        "find",
+                        "contains",
+                        "filter",
+                        "map",
+                        "enumerate",
                     ]
                     .map(String::from)
                     .to_vec()
@@ -1231,6 +1244,12 @@ impl Analysis {
                     "Character, a player's character: a Model with Humanoid, HumanoidRootPart and Head?".to_string(),
                     &mut out,
                 );
+                add(
+                    "Aim",
+                    Kind::Type,
+                    "Aim, an input struct's button whose press says where the player aims: at: Vector3, part: BasePart?".to_string(),
+                    &mut out,
+                );
                 for c in &api.classes {
                     add(
                         &c.name,
@@ -1325,6 +1344,9 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "contains" => "list.contains(value) -> bool",
         "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
         "map" => "list.map(|value| made) -> list, a new list of what each made",
+        "enumerate" => {
+            "for (i, value) in list.enumerate(), each value with its place, from 1; only after `for`"
+        }
         _ => return None,
     })
 }

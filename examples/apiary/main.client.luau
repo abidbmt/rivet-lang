@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1030 91 1031 92 1032 93 1033 94 1034 235 1045 259 1056 401 1057 402 1059 404 1060 405 1062 406 1063 407 1065 409 1066 410 1067 411 1073 404 1075 544 1076 545 1077 546 1088 545 1090 550 1091 551 1092 550 1094 554 1095 555 1096 556 1097 557 1098 558 1099 559 1100 560 1101 561 1102 555 1103 554 1105 565 1107 566 1108 567 1114 569 1119 570 1120 571 1121 572 1122 573 1123 574 1124 575 1126 576 1127 577 1133 579 1136 580 1141 581 1142 582 1143 583 1144 584 1145 585 1146 586 1147 579 1150 589 1151 590 1152 591 1153 592 1155 593 1156 594 1162 596 1164 597 1169 598 1171 599 1172 600 1179 596 1182 589 1185 570 1186 605 1187 606 1188 607 1189 608 1190 609 1191 610 1193 611 1194 612 1200 613 1208 614 1214 615 1262 616 1278 617 1294 619 1305 620 1307 621 1308 622 1309 623 1310 620 1313 626 1315 627 1316 628 1317 629 1318 630 1319 631 1320 632 1321 633 1322 626 1326 619 1329 605 1330 638 1331 639 1332 640 1333 641 1334 642 1335 643 1337 644 1338 645 1344 646 1352 647 1358 648 1360 650 1362 651 1375 638 1376 655 1378 656 1384 657 1389 658 1390 659 1391 660 1392 661 1393 662 1394 663 1395 664 1397 665 1398 666 1405 655 1408 569 1414 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1032 91 1033 92 1034 93 1035 94 1036 235 1047 259 1058 401 1059 402 1061 404 1062 405 1064 406 1065 407 1067 409 1068 410 1069 411 1075 404 1077 544 1078 545 1079 546 1090 545 1092 550 1093 551 1094 550 1096 554 1097 555 1098 556 1099 557 1100 558 1101 559 1102 560 1103 561 1104 555 1105 554 1107 565 1109 566 1110 567 1116 569 1121 570 1122 571 1123 572 1124 573 1125 574 1126 575 1128 576 1129 577 1135 579 1138 580 1143 581 1144 582 1145 583 1146 584 1147 585 1148 586 1149 579 1152 589 1153 590 1154 591 1155 592 1157 593 1158 594 1164 596 1166 597 1171 598 1173 599 1174 600 1181 596 1184 589 1187 570 1188 605 1189 606 1190 607 1191 608 1192 609 1193 610 1195 611 1196 612 1202 613 1210 614 1216 615 1264 616 1280 617 1296 619 1307 620 1309 621 1310 622 1311 623 1312 620 1315 626 1317 627 1318 628 1319 629 1320 630 1321 631 1322 632 1323 633 1324 626 1328 619 1331 605 1332 638 1333 639 1334 640 1335 641 1336 642 1337 643 1339 644 1340 645 1346 646 1354 647 1360 648 1362 650 1364 651 1377 638 1378 655 1380 656 1386 657 1391 658 1392 659 1393 660 1394 661 1395 662 1396 663 1397 664 1399 665 1400 666 1407 655 1410 569 1416 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -396,7 +396,7 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
@@ -498,28 +498,30 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			table.insert(new, r)
 		end
 
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 				keep(r, item)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 					keep(r, item)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 
 			if known ~= nil then

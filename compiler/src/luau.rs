@@ -3600,7 +3600,12 @@ impl Writer<'_> {
             if heard.is_empty() {
                 return;
             }
-            self.lines(crate::runtime::INPUT_HEARD);
+            let aim = heard.iter().any(|d| {
+                d.actions
+                    .iter()
+                    .any(|a| a.kind == ActionKind::Aim && a.hears != Hears::Nothing)
+            });
+            self.lines(&crate::runtime::input_heard(aim));
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
                 self.line(&format!("local input_{name} = rivet_heard({{"));
@@ -3623,6 +3628,10 @@ impl Writer<'_> {
             return;
         }
         self.lines(crate::runtime::INPUT_CLIENT);
+        let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
+        if defs.iter().any(aims) {
+            self.lines(crate::runtime::INPUT_AIM);
+        }
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
@@ -3654,12 +3663,43 @@ impl Writer<'_> {
                 } else {
                     String::new()
                 };
+                // An `Aim` is a `Bool` to Roblox; its button and what it
+                // sends are `rivet_aims`'.
+                if a.kind == ActionKind::Aim {
+                    self.line(&format!(
+                        "{{ \"{}\", \"Bool\", {{ {} }}, nil }},",
+                        a.name,
+                        keys.join(", ")
+                    ));
+                    continue;
+                }
                 self.line(&format!(
                     "{{ \"{}\", \"{}\", {{ {} }}, {touch}{sends} }},",
                     a.name,
                     a.kind.name(),
                     keys.join(", ")
                 ));
+            }
+            self.indent -= 1;
+            self.line("})");
+            if !aims(d) {
+                continue;
+            }
+            self.line(&format!(
+                "local input_{name}_aims = rivet_aims(input_{name}, input_{name}_actions, {{"
+            ));
+            self.indent += 1;
+            for a in d.actions.iter().filter(|a| a.kind == ActionKind::Aim) {
+                let touch = match &a.touch {
+                    Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
+                    None => "nil".into(),
+                };
+                let sends = if server && a.hears != Hears::Nothing {
+                    format!(", {}, remote_input_{name}_{}", a.hears.luau(), a.name)
+                } else {
+                    String::new()
+                };
+                self.line(&format!("{{ \"{}\", {touch}{sends} }},", a.name));
             }
             self.indent -= 1;
             self.line("})");
@@ -3672,6 +3712,17 @@ impl Writer<'_> {
             );
             self.line(&line);
         }
+    }
+
+    /// Whether an input struct's action is an `Aim`.
+    fn aims(&self, sid: StructId, i: u32) -> bool {
+        let name = &self.p.structs[sid as usize].fields[i as usize].0;
+        self.p.inputs.iter().any(|d| {
+            d.sid == sid
+                && d.actions
+                    .iter()
+                    .any(|a| a.name == *name && a.kind == ActionKind::Aim)
+        })
     }
 
     /// A synced name's sender, `rivet_syncs[i]`: what it holds now, how it
@@ -4879,15 +4930,28 @@ impl Writer<'_> {
     }
 
     /// `for item in list` over a list kept by field: `item` is the place.
-    fn each_columns(&mut self, l: LocalId, var: Option<LocalId>, body: &Block) {
+    fn each_columns(
+        &mut self,
+        l: LocalId,
+        place: Option<LocalId>,
+        var: Option<LocalId>,
+        body: &Block,
+    ) {
         let keys = var.map_or_else(Vec::new, |v| self.item_keys(v, body));
         self.line("do");
         self.indent += 1;
         self.cache_columns(l, &keys);
         let len = self.column_len(l, &keys);
-        let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
+        // The item is its place in the columns.
+        let name = var
+            .or(place)
+            .map_or("_".to_string(), |v| self.names[v as usize].clone());
         self.line(&format!("for {name} = 1, {len} do"));
         self.indent += 1;
+        if let (Some(at), Some(_)) = (place, var) {
+            let typed = self.typed_name(at);
+            self.line(&format!("local {typed} = {name}"));
+        }
         self.enter_loop(body);
         self.loop_block(body, &Tail::Discard);
         self.leave_loop();
@@ -5947,7 +6011,7 @@ impl Writer<'_> {
                 // A row kept while its number stays in the range.
                 if let Some(owner) = row {
                     let typed = var.map_or("_".to_string(), |l| self.typed_name(l));
-                    let make = self.row_maker(&typed, owner, body);
+                    let make = self.row_maker(&typed, None, owner, body);
                     self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                     self.indent += 1;
                     self.line(&format!("rivet_row({name}, {make})"));
@@ -5978,8 +6042,12 @@ impl Writer<'_> {
                 self.fused_each(body)
             }
             TStmt::Each {
-                var, list, body, ..
-            } if let Some(c) = self.columnar(*list) => self.each_columns(c, *var, body),
+                key,
+                var,
+                list,
+                body,
+                ..
+            } if let Some(c) = self.columnar(*list) => self.each_columns(c, *key, *var, body),
             TStmt::Each {
                 var, list, body, ..
             } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
@@ -6020,12 +6088,18 @@ impl Writer<'_> {
                 } else {
                     l.text
                 };
-                // A row kept while its item stays the same.
+                // A row kept while its item stays the same, and at the same
+                // place when the row reads it.
                 if let Some(owner) = row {
-                    let make = self.row_maker(&typed, owner, body);
+                    let place = key.map(|k| (self.names[k as usize].clone(), k));
+                    let make =
+                        self.row_maker(&typed, place.as_ref().map(|_| k.as_str()), owner, body);
                     self.line(&format!("for {k}, {typed} in {over} do"));
                     self.indent += 1;
-                    self.line(&format!("rivet_row({name}, {make})"));
+                    match place {
+                        Some((at, _)) => self.line(&format!("rivet_row({name}, {make}, {at})")),
+                        None => self.line(&format!("rivet_row({name}, {make})")),
+                    }
                     self.indent -= 1;
                     self.line("end");
                     return;
@@ -7450,12 +7524,22 @@ impl Writer<'_> {
         ));
     }
 
-    /// A kept row's function, written before its `for`: given the item and
-    /// the row's table, it makes the row. Its name.
-    fn row_maker(&mut self, item: &str, owner: Option<LocalId>, body: &Block) -> String {
+    /// A kept row's function, written before its `for`: given the item, the
+    /// row's table and, over `enumerate()`, the item's place, it makes the
+    /// row. Its name.
+    fn row_maker(
+        &mut self,
+        item: &str,
+        place: Option<&str>,
+        owner: Option<LocalId>,
+        body: &Block,
+    ) -> String {
         let make = self.temp();
         let r = self.temp();
-        self.line(&format!("local function {make}({item}, {r})"));
+        match place {
+            Some(at) => self.line(&format!("local function {make}({item}, {r}, {at})")),
+            None => self.line(&format!("local function {make}({item}, {r})")),
+        }
         self.indent += 1;
         let outer = self.row.replace((r, owner));
         self.fn_block(body, &Tail::Discard);
@@ -7670,11 +7754,13 @@ impl Writer<'_> {
                         [
                             TStmt::Each {
                                 list,
-                                key: None,
+                                key,
                                 var: Some(_),
                                 ..
                             },
-                        ] => self.columnar(*list).is_none(),
+                        ] if key.is_none() || self.p.walks_list(*list) => {
+                            self.columnar(*list).is_none()
+                        }
                         [TStmt::Range { var: Some(_), .. }] => true,
                         _ => false,
                     };
@@ -10106,6 +10192,13 @@ impl Writer<'_> {
                     "input_{}.of({}).{}",
                     def.name, v.text, def.fields[*i as usize].0
                 ))
+            }
+            // On a client, an `Aim`'s press is Rivet's, with where it aims.
+            TExprKind::InputSignal(sid, i, 0)
+                if self.side == Side::Client && self.aims(*sid, *i) =>
+            {
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!("input_{}_aims.{}", def.name, def.fields[*i as usize].0))
             }
             TExprKind::InputSignal(sid, i, which) => {
                 let def = &self.p.structs[*sid as usize];

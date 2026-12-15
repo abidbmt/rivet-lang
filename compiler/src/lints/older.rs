@@ -458,6 +458,13 @@ impl<'a> Linter<'a> {
         match s {
             TStmt::On { signal, .. } => self.input_by_hand(*signal),
             TStmt::Spawn { until, body, span } => self.repeat_by_hand(*span, *until, body),
+            TStmt::Range {
+                var: Some(i),
+                from,
+                to,
+                body,
+                ..
+            } => self.index_loop(*i, *from, *to, body),
             TStmt::Assign {
                 place: Place::Field(_, name),
                 span,
@@ -508,6 +515,20 @@ impl<'a> Linter<'a> {
                         &format!("write {instead}: its block can wait, ends with `until`, and its stops name their lines"),
                     );
                 }
+            }
+            TExprKind::Field(o, name)
+                if (name == "Hit" || name == "Target")
+                    && matches!(p.types.get(p.expr(*o).ty), Ty::Class(c)
+                        if crate::roblox::api().classes[*c as usize].name.ends_with("Mouse")) =>
+            {
+                self.warn(
+                    Lint::MouseAim,
+                    x.span,
+                    format!(
+                        "a mouse's `{name}` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap"
+                    ),
+                    "make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device",
+                );
             }
             TExprKind::Method(_, name, _) if name == "WaitForChild" => {
                 self.warn(
@@ -624,6 +645,140 @@ impl<'a> Linter<'a> {
             "this repeat waits after each turn, so it falls behind by up to a frame a turn, and its first stop ends it".into(),
             &format!("write `every({n}){until} {{ ... }}`: it keeps its schedule, and a stop ends that turn alone"),
         );
+    }
+
+    /// `for i in 1..list.len()` that reads the list only at `list[i]`:
+    /// `for item in list` walks the items, and `for (i, item) in
+    /// list.enumerate()` the items with their places. Only where the two
+    /// do the same: the list is a name, or a field of one, that the loop
+    /// never sets, resizes or writes an item of, and no `list[i]` is read
+    /// later than its turn, in a function value or an `on`, `after`,
+    /// `spawn` or `defer`.
+    fn index_loop(&mut self, i: LocalId, from: TExprId, to: TExprId, body: &Block) {
+        let p = self.p;
+        if !matches!(p.expr(from).kind, TExprKind::Number(n) if n == 1.0) {
+            return;
+        }
+        let TExprKind::ListLen(list) = p.expr(to).kind else {
+            return;
+        };
+        if !self.steady(list, body) {
+            return;
+        }
+        let at_i = |e: TExprId| {
+            matches!(p.expr(e).kind, TExprKind::ListIndex(l, k)
+                if matches!(p.expr(k).kind, TExprKind::Local(x) if x == i) && same_list(p, l, list))
+        };
+        let (mut reads, mut places) = (0, 0);
+        p.each_expr_in_block(body, &mut |e| {
+            reads += usize::from(p.expr(e).kind == TExprKind::Local(i));
+            places += usize::from(at_i(e));
+        });
+        if places == 0 {
+            return;
+        }
+        // A function value made here, or a block run later, that reads
+        // `list[i]`: it reads the list when it runs.
+        let mut in_place: HashSet<TExprId> = HashSet::new();
+        p.each_expr_in_block(body, &mut |e| {
+            if let TExprKind::Retain(_, f) | TExprKind::Sort(_, f) | TExprKind::ListFn(_, _, f) =
+                &p.expr(e).kind
+            {
+                in_place.insert(*f);
+            }
+        });
+        let reads_place = |b: &Block| {
+            let mut found = false;
+            p.each_expr_in_block(b, &mut |e| found |= at_i(e));
+            found
+        };
+        let mut later = false;
+        p.each_expr_in_block(body, &mut |e| {
+            if let TExprKind::Closure { body: b, .. } = &p.expr(e).kind
+                && !in_place.contains(&e)
+            {
+                later |= reads_place(b);
+            }
+        });
+        for b in crate::effects::blocks_within(p, body) {
+            for s in &b.stmts {
+                match s {
+                    TStmt::On { body: b, .. }
+                    | TStmt::After { body: b, .. }
+                    | TStmt::Spawn { body: b, .. }
+                    | TStmt::Defer { body: b, .. } => later |= reads_place(b),
+                    TStmt::Assign {
+                        place: Place::ListIndex(l, _),
+                        ..
+                    } if same_list(p, *l, list) => return,
+                    _ => {}
+                }
+            }
+        }
+        if later {
+            return;
+        }
+        let name = p.locals[i as usize].name.clone();
+        let l = self.text(p.expr(list).span).to_string();
+        let span = Span {
+            start: p.expr(from).span.start,
+            end: p.expr(to).span.end,
+        };
+        if reads == places {
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!(
+                    "`{name}` is used only to read `{l}[{name}]`: `for item in {l}` walks the items"
+                ),
+                &format!("write `for item in {l}`, with `item` for each `{l}[{name}]`"),
+            );
+        } else {
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!("`{name}` reads `{l}[{name}]` and is used on its own: `{l}.enumerate()` gives both"),
+                &format!("write `for ({name}, item) in {l}.enumerate()`, with `item` for each `{l}[{name}]`"),
+            );
+        }
+    }
+
+    /// Whether a list is a name, or a field of one, that nothing in the
+    /// loop sets, resizes or writes an item of. A loop that calls into
+    /// Roblox or a function value may run any code, so then the list is
+    /// steady when no code anywhere changes it.
+    fn steady(&mut self, list: TExprId, body: &Block) -> bool {
+        let p = self.p;
+        let (a, anywhere) = self.analysis.get_or_insert_with(|| {
+            (
+                crate::effects::Analysis::new(p),
+                crate::effects::anywhere(p),
+            )
+        });
+        let mut eff = a.block(p, body);
+        if eff.all {
+            eff = anywhere.clone();
+        }
+        let lty = p.expr(list).ty;
+        if eff.resized.contains(&lty) || eff.items.contains(&lty) {
+            return false;
+        }
+        let mut e = list;
+        loop {
+            match &p.expr(e).kind {
+                TExprKind::Local(l) => return !eff.locals.contains(l),
+                TExprKind::Field(o, f) => {
+                    let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty) else {
+                        return false;
+                    };
+                    if eff.fields.contains(&(*s, f.clone())) {
+                        return false;
+                    }
+                    e = *o;
+                }
+                _ => return false,
+            }
+        }
     }
 
     /// The method that says a call of Luau's `table` library on a list or
@@ -777,4 +932,14 @@ fn returns(p: &Program, b: &Block) -> bool {
         found |= matches!(p.expr(e).kind, TExprKind::Return(_));
     });
     found
+}
+
+/// Whether two reads name the same list: the same name, through the same
+/// fields.
+fn same_list(p: &Program, a: TExprId, b: TExprId) -> bool {
+    match (&p.expr(a).kind, &p.expr(b).kind) {
+        (TExprKind::Local(x), TExprKind::Local(y)) => x == y,
+        (TExprKind::Field(o, f), TExprKind::Field(q, g)) => f == g && same_list(p, *o, *q),
+        _ => false,
+    }
 }

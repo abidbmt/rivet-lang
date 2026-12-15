@@ -67,6 +67,8 @@ pub fn check_names(
         }],
         owner: None,
         roblox_kids: HashMap::new(),
+        aim: None,
+        aim_buttons: Vec::new(),
         parts,
         cur: 0,
         tops: vec![HashMap::new(); modules],
@@ -514,6 +516,11 @@ struct Checker<'a> {
     /// The children Roblox makes itself, as types with children, made when
     /// first used: a player's `Character`, and a `Player`'s own children.
     roblox_kids: HashMap<&'static str, StructId>,
+    /// `Aim`, where a player aims, made when first named.
+    aim: Option<StructId>,
+    /// Each `Aim` action that names a touch button: its struct, its name,
+    /// and where `touch:` is (`aims_of`).
+    aim_buttons: Vec<(StructId, String, Span)>,
     /// The files of the program, in the order they run.
     parts: &'a [Part],
     /// The module, the file, being checked. `top` and `scopes[0]` are its
@@ -2563,6 +2570,10 @@ impl<'a> Checker<'a> {
                     let sid = self.roblox_kids("Character");
                     return self.p.types.add(Ty::Kids(sid));
                 }
+                if *name == "Aim" {
+                    let sid = self.aim_struct();
+                    return self.p.types.add(Ty::Struct(sid, Vec::new()));
+                }
                 if let Some(c) = api.class(name) {
                     return self.p.types.add(Ty::Class(c as u32));
                 }
@@ -2918,7 +2929,8 @@ impl<'a> Checker<'a> {
                             continue;
                         }
                         if self.p.structs[sid as usize].input.is_some() {
-                            self.action(sid, attrs, name, t, *default);
+                            // An `Aim`'s state is whether it is held.
+                            let t = self.action(sid, attrs, name, t, *default);
                             fields.push((name.text.clone(), t, None));
                             was.push(None);
                             continue;
@@ -2986,6 +2998,9 @@ impl<'a> Checker<'a> {
             }
             self.p.structs[sid as usize].fields = fields;
             self.p.structs[sid as usize].was = was;
+            if self.p.structs[sid as usize].input.is_some() {
+                self.aims_of(sid, span);
+            }
         }
         for (sid, kids, m) in kid_types {
             self.enter(m);
@@ -3121,6 +3136,49 @@ impl<'a> Checker<'a> {
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
+        sid
+    }
+
+    /// `Aim`: where a player aims as they press an `Aim` action, the point
+    /// and the part a ray from the camera meets there, as Roblox's
+    /// `Mouse.Hit` and `Mouse.Target` are; the point 1,000 studs away and no
+    /// part when it meets nothing.
+    fn aim_struct(&mut self) -> StructId {
+        if let Some(s) = self.aim {
+            return s;
+        }
+        let api = api();
+        let sid = self.p.structs.len() as StructId;
+        let at = self
+            .p
+            .types
+            .add(Ty::Data(api.datatype_index["Vector3"] as u32, Vec::new()));
+        let part = self
+            .p
+            .types
+            .add(Ty::Class(api.class("BasePart").unwrap() as u32));
+        let part = self.p.types.optional(part);
+        self.p.structs.push(StructDef {
+            name: "Aim".to_string(),
+            fields: vec![
+                ("at".to_string(), at, None),
+                ("part".to_string(), part, None),
+            ],
+            saved: false,
+            per_player: false,
+            fresh: None,
+            tag: None,
+            children: None,
+            was: vec![None, None],
+            entity: None,
+            params: Vec::new(),
+            methods: Vec::new(),
+            input: None,
+            asset: false,
+            value: false,
+        });
+        self.p.types.struct_names.push("Aim".to_string());
+        self.aim = Some(sid);
         sid
     }
 
@@ -4068,6 +4126,7 @@ impl<'a> Checker<'a> {
 
     /// An `input struct`'s field: an action, whose type says what its state
     /// is, and whose `@keys` say what moves it on each device.
+    /// Gives the field's type as a value: its state, a `bool` for an `Aim`.
     fn action(
         &mut self,
         sid: StructId,
@@ -4075,7 +4134,7 @@ impl<'a> Checker<'a> {
         name: &tree::Name,
         ty: TypeId,
         default: Option<ExprId>,
-    ) {
+    ) -> TypeId {
         let n = &name.text;
         let kind = match self.p.types.get(ty) {
             Ty::Bool => Some(ActionKind::Bool),
@@ -4083,18 +4142,20 @@ impl<'a> Checker<'a> {
             Ty::Data(d, _) if api().datatypes[*d as usize].name == "Vector2" => {
                 Some(ActionKind::Direction2D)
             }
+            Ty::Struct(s, _) if Some(*s) == self.aim => Some(ActionKind::Aim),
             _ => None,
         };
         let Some(kind) = kind else {
             self.diags.push(
                 Diagnostic::new(
                     name.span,
-                    format!("an action is a `bool`, a `number` or a `Vector2`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
+                    format!("an action is a `bool`, a `number`, a `Vector2` or an `Aim`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
                 )
-                .help("a button is a `bool`; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`"),
+                .help("a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`"),
             );
-            return;
+            return ty;
         };
+        let state = if kind == ActionKind::Aim { BOOL } else { ty };
         if let Some(d) = default {
             self.diags.push(
                 Diagnostic::new(
@@ -4118,6 +4179,7 @@ impl<'a> Checker<'a> {
         }
         let mut keys: Vec<Keys> = Vec::new();
         let mut touch: Option<Option<String>> = None;
+        let mut touch_at: Option<Span> = None;
         let mut found = false;
         for a in attrs {
             if a.name.text != "keys" {
@@ -4153,6 +4215,9 @@ impl<'a> Checker<'a> {
                                 .help("`touch: \"Jump\"`"),
                             ),
                         }
+                        if kind == ActionKind::Aim {
+                            touch_at = Some(at);
+                        }
                         if kind == ActionKind::Direction2D
                             && touch.as_ref().is_some_and(|t| t.is_some())
                         {
@@ -4182,12 +4247,18 @@ impl<'a> Checker<'a> {
         }
         if !found {
             self.diags.push(
-                Diagnostic::new(name.span, format!("`{n}` says no keys")).help(format!(
-                    "`@keys(.Space, .ButtonA, touch: \"{}\")` before it",
-                    title(n)
-                )),
+                Diagnostic::new(name.span, format!("`{n}` says no keys")).help(
+                    if kind == ActionKind::Aim {
+                        "`@keys(.MouseLeftButton, .ButtonR2)` before it".to_string()
+                    } else {
+                        format!(
+                            "`@keys(.Space, .ButtonA, touch: \"{}\")` before it",
+                            title(n)
+                        )
+                    },
+                ),
             );
-            return;
+            return state;
         }
         let devices: Vec<Device> = keys
             .iter()
@@ -4205,6 +4276,11 @@ impl<'a> Checker<'a> {
                     .help("give it one too, such as `.ButtonX`"),
             );
         }
+        // On touch an `Aim` is a tap on the world, so it needs no button.
+        let touch = match touch {
+            None if kind == ActionKind::Aim => Some(None),
+            t => t,
+        };
         let Some(touch) = touch else {
             self.diags.push(
                 Diagnostic::new(name.span, format!("`{n}` doesn't say what a player on a phone uses"))
@@ -4214,7 +4290,7 @@ impl<'a> Checker<'a> {
                         format!("add `touch: \"{}\"` to `@keys` for a button on the screen, or `touch: nil` for none", title(n))
                     }),
             );
-            return;
+            return state;
         };
         let def = &mut self.p.inputs.iter_mut().find(|d| d.sid == sid);
         let action = ActionDef {
@@ -4230,6 +4306,58 @@ impl<'a> Checker<'a> {
                 sid,
                 actions: vec![action],
             }),
+        }
+        if let Some(at) = touch_at {
+            self.aim_buttons.push((sid, n.clone(), at));
+        }
+        state
+    }
+
+    /// An input struct's `Aim`s, once all its actions are read. On touch, a
+    /// tap on the world presses one: with one, that one, so a button would
+    /// pick nothing; with several, the one picked last with its button, so
+    /// each needs one.
+    fn aims_of(&mut self, sid: StructId, at: Span) {
+        let buttons: Vec<(String, Span)> = self
+            .aim_buttons
+            .iter()
+            .filter(|(s, _, _)| *s == sid)
+            .map(|(_, n, at)| (n.clone(), *at))
+            .collect();
+        let Some(def) = self.p.inputs.iter().find(|d| d.sid == sid) else {
+            return;
+        };
+        let aims: Vec<(String, bool)> = def
+            .actions
+            .iter()
+            .filter(|a| a.kind == ActionKind::Aim)
+            .map(|a| (a.name.clone(), a.touch.is_some()))
+            .collect();
+        let name = self.p.structs[sid as usize].name.clone();
+        if aims.len() == 1 {
+            if let (true, Some((n, at))) = (aims[0].1, buttons.first()) {
+                self.diags.push(
+                    Diagnostic::new(*at, format!("`{n}` is the only `Aim` in `{name}`: on touch a tap on the world presses it, so a button would pick nothing"))
+                        .help("take `touch:` away"),
+                );
+            }
+            return;
+        }
+        let without: Vec<String> = aims
+            .iter()
+            .filter(|(_, b)| !b)
+            .map(|(n, _)| format!("`{n}`"))
+            .collect();
+        if aims.len() > 1 && !without.is_empty() {
+            let these = match without.as_slice() {
+                [one] => format!("{one} has"),
+                [rest @ .., last] => format!("{} and {last} have", rest.join(", ")),
+                [] => unreachable!(),
+            };
+            self.diags.push(
+                Diagnostic::new(at, format!("`{name}` has {} `Aim`s, and on touch a tap on the world presses the one picked with its button: {these} none", aims.len()))
+                    .help(format!("give each a button that picks it: `touch: \"{}\"`", title(aims.iter().find(|(_, b)| !b).map(|(n, _)| n.as_str()).unwrap_or("Aim")))),
+            );
         }
     }
 
@@ -4298,16 +4426,21 @@ impl<'a> Checker<'a> {
                 .push(Diagnostic::new(at, msg).help(help.to_string()));
             None
         };
+        let what = if kind == ActionKind::Aim {
+            "an `Aim`"
+        } else {
+            "a `bool`"
+        };
         match (kind, keys.as_slice()) {
-            (ActionKind::Bool, [k]) if stick(k) => wrong(
+            (ActionKind::Bool | ActionKind::Aim, [k]) if stick(k) => wrong(
                 self,
-                format!("`.{k}` is a stick, and `{action}` a `bool`"),
+                format!("`.{k}` is a stick, and `{action}` {what}"),
                 "a stick gives a `Vector2`",
             ),
-            (ActionKind::Bool, [k]) => Some(Keys::One(k.clone())),
-            (ActionKind::Bool, _) => wrong(
+            (ActionKind::Bool | ActionKind::Aim, [k]) => Some(Keys::One(k.clone())),
+            (ActionKind::Bool | ActionKind::Aim, _) => wrong(
                 self,
-                format!("`{action}` is a `bool`: each key presses it alone"),
+                format!("`{action}` is {what}: each key presses it alone"),
                 "write each key on its own: `@keys(.E, .F, .ButtonX, touch: nil)`",
             ),
             (ActionKind::Direction1D, [k]) if trigger(k) => Some(Keys::One(k.clone())),
@@ -4416,6 +4549,17 @@ impl<'a> Checker<'a> {
                 }
                 if which == 2 {
                     params.push(state);
+                }
+                // An `Aim`'s press says where.
+                let aims = self.p.inputs.iter().any(|d| {
+                    d.sid == sid
+                        && d.actions
+                            .iter()
+                            .any(|a| a.name == action.text && a.kind == ActionKind::Aim)
+                });
+                if which == 0 && aims {
+                    let aim = self.aim_struct();
+                    params.push(self.p.types.add(Ty::Struct(aim, Vec::new())));
                 }
                 let ty = self.p.types.add(Ty::Signal(params, false));
                 Some(self.p.add(TExprKind::InputSignal(sid, i, which), ty, span))
@@ -8665,6 +8809,107 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `for (i, item) in list.enumerate()`: each item of the list with its
+    /// place, counted from 1, walked as `for item in list` walks it.
+    #[allow(clippy::too_many_arguments)]
+    fn for_enumerate(
+        &mut self,
+        pat: tree::PatId,
+        obj: ExprId,
+        m: &tree::Name,
+        given: usize,
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let list = self.expr(obj, None);
+        let lty = self.p.expr(list).ty;
+        self.member(m.span, Recv::Ty(lty));
+        let item = match self.p.types.get(lty).clone() {
+            Ty::List(t) => t,
+            Ty::Error => ERROR,
+            Ty::Map(..) => {
+                self.diags.push(
+                    Diagnostic::new(
+                        m.span,
+                        "a map has no places: `enumerate()` walks a list, each item with its place",
+                    )
+                    .help("`for (name, age) in ages` walks each key and its value"),
+                );
+                return;
+            }
+            _ => {
+                let msg = format!(
+                    "`enumerate()` walks a list, each item with its place, and this is {}",
+                    self.name_of(lty)
+                );
+                self.error(m.span, msg);
+                return;
+            }
+        };
+        if given != 0 {
+            self.error(
+                m.span,
+                "`enumerate` takes no values: `for (i, item) in list.enumerate()`",
+            );
+            return;
+        }
+        let p = self.tree.pat(pat);
+        let parts = match &p.kind {
+            PatKind::Tuple(ps) if ps.len() == 2 => (ps[0], ps[1]),
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(
+                        p.span,
+                        "`for` over `enumerate()` names each place and its item",
+                    )
+                    .help("`for (i, item) in list.enumerate()`; `for item in list` walks the items alone"),
+                );
+                return;
+            }
+        };
+        let place = self.tree.pat(parts.0);
+        let PatKind::Name(place_name) = &place.kind else {
+            self.diags.push(
+                Diagnostic::new(place.span, "a place is an int: name it, as in `(i, item)`")
+                    .help("`for (i, item) in list.enumerate()`"),
+            );
+            return;
+        };
+        let (place_name, place_span) = (place_name.clone(), place.span);
+        self.scopes.push(HashMap::new());
+        let key = (place_name != "_").then(|| self.new_local(&place_name, INT, false, place_span));
+        let mut pre = Block::default();
+        let q = self.tree.pat(parts.1);
+        let var = match &q.kind {
+            PatKind::Name(name) => (name != "_").then(|| self.new_local(name, item, false, q.span)),
+            // `for (i, (name, score)) in scores.enumerate()`.
+            PatKind::Tuple(_) => {
+                let whole = self.parts_local(parts.1, item);
+                self.p.locals[whole as usize].made = Made::Read;
+                self.take_apart(parts.1, whole, Side::Both, span, &mut pre);
+                Some(whole)
+            }
+            _ => {
+                self.planned(q.span, "this pattern after `for`");
+                self.scopes.pop();
+                return;
+            }
+        };
+        self.fns.last_mut().unwrap().loops += 1;
+        let mut body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+        body.stmts.splice(0..0, pre.stmts);
+        self.fns.last_mut().unwrap().loops -= 1;
+        self.scopes.pop();
+        out.stmts.push(TStmt::Each {
+            key,
+            var,
+            list,
+            body,
+            span,
+        });
+    }
+
     fn for_(
         &mut self,
         pat: tree::PatId,
@@ -8675,6 +8920,14 @@ impl<'a> Checker<'a> {
     ) {
         self.saw(iter);
         let it = self.tree.expr(iter);
+        if let ExprKind::Call(callee, args) = &it.kind
+            && let ExprKind::Field(obj, m) = &self.tree.expr(*callee).kind
+            && m.text == "enumerate"
+        {
+            let (obj, m, given) = (*obj, m.clone(), args.len());
+            self.for_enumerate(pat, obj, &m, given, body, span, out);
+            return;
+        }
         let ExprKind::Binary(tree::BinOp::Range, from, to) = &it.kind else {
             let list = match &it.kind {
                 ExprKind::Name(n)
@@ -10311,6 +10564,7 @@ impl<'a> Checker<'a> {
                         | "contains"
                         | "filter"
                         | "map"
+                        | "enumerate"
                 ) =>
             {
                 self.error(
@@ -12521,7 +12775,7 @@ impl<'a> Checker<'a> {
                 "`tilt` takes the player, a stick or trigger, and where it is: `tilt(ana, .Thumbstick1, Vector2(0, 1))`, `tilt(ana, .ButtonR2, 0.5)`"
             }
             InputVerb::Press => {
-                "`press` takes the player and a key, or a touch button's text: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`"
+                "`press` takes the player and a key, or a touch button's text, and for an `Aim` where it aims: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`, `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`"
             }
             InputVerb::Hold => {
                 "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
@@ -12530,9 +12784,19 @@ impl<'a> Checker<'a> {
                 "`release` takes the player and a key, or a touch button's text: `release(ana, .LeftShift)`"
             }
         };
+        // `at:` says where a press of an `Aim` aims.
+        let at_arg = args
+            .iter()
+            .find(|a| a.name.as_ref().is_some_and(|n| n.text == "at"));
+        let args: Vec<Arg> = args
+            .iter()
+            .filter(|a| !a.name.as_ref().is_some_and(|n| n.text == "at"))
+            .cloned()
+            .collect();
+        let args = args.as_slice();
         let wanted = if verb == InputVerb::Tilt { 3 } else { 2 };
         if args.len() != wanted || args.iter().any(|a| a.name.is_some()) {
-            for a in args {
+            for a in args.iter().chain(at_arg) {
                 self.expr(a.value, None);
             }
             self.error(span, usage.to_string());
@@ -12584,6 +12848,89 @@ impl<'a> Checker<'a> {
             );
             return self.err_expr(span);
         }
+        let aimed: Vec<String> = moves
+            .iter()
+            .filter_map(|&(sid, i, _)| {
+                let def = self.p.inputs.iter().find(|d| d.sid == sid)?;
+                let a = def.actions.get(i as usize)?;
+                (a.kind == ActionKind::Aim).then(|| a.name.clone())
+            })
+            .collect();
+        let shown = if touch {
+            format!("\"{what}\"")
+        } else {
+            format!(".{what}")
+        };
+        let aim_at = match (at_arg, aimed.first()) {
+            (Some(a), Some(_)) if matches!(verb, InputVerb::Press | InputVerb::Hold) => {
+                let v = self.expr(a.value, None);
+                let ty = self.p.expr(v).ty;
+                let api = api();
+                let vector = self
+                    .p
+                    .types
+                    .add(Ty::Data(api.datatype_index["Vector3"] as u32, Vec::new()));
+                let part = self
+                    .p
+                    .types
+                    .add(Ty::Class(api.class("BasePart").unwrap() as u32));
+                if !self.p.types.fits(ty, vector)
+                    && !self.p.types.fits(ty, part)
+                    && !matches!(self.p.types.get(ty), Ty::Error)
+                {
+                    let at = self.tree.expr(a.value).span;
+                    let msg = format!(
+                        "`at:` is a point, a `Vector3`, or a part aimed at, and this is {}",
+                        self.name_of(ty)
+                    );
+                    self.diags.push(Diagnostic::new(at, msg).help(
+                        "`at: Vector3(0, 0, 20)` aims at that point and no part; `at: rock` at the part, from its position",
+                    ));
+                }
+                Some(v)
+            }
+            (Some(a), Some(_)) => {
+                self.expr(a.value, None);
+                let at = self.tree.expr(a.value).span;
+                self.diags.push(
+                    Diagnostic::new(at, format!("`at:` goes with a press, which says where an `Aim` aims, and `{}` lets go", match verb { InputVerb::Release => "release", _ => "tilt" }))
+                        .help(format!("`press(ana, {shown}, at: Vector3(0, 0, 20))`, or `hold`")),
+                );
+                None
+            }
+            (Some(a), None) => {
+                self.expr(a.value, None);
+                let at = self.tree.expr(a.value).span;
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        format!(
+                            "`at:` says where an `Aim` is pressed, and `{shown}` presses no `Aim`"
+                        ),
+                    )
+                    .help("take `at:` away"),
+                );
+                None
+            }
+            (None, Some(n)) if matches!(verb, InputVerb::Press | InputVerb::Hold) => {
+                let verb = if verb == InputVerb::Press {
+                    "press"
+                } else {
+                    "hold"
+                };
+                self.diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("`{n}` is an `Aim`, so its press says where the player aims"),
+                    )
+                    .help(format!(
+                        "`{verb}(ana, {shown}, at: Vector3(0, 0, 20))`, or `at:` a part"
+                    )),
+                );
+                None
+            }
+            (None, _) => None,
+        };
         let mut values = vec![who];
         if verb == InputVerb::Tilt {
             let stick = what == "Thumbstick1" || what == "Thumbstick2";
@@ -12601,6 +12948,9 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             };
             values.push(self.expr_to(args[2].value, t));
+        }
+        if let Some(v) = aim_at {
+            values.push(v);
         }
         let k = self.p.input_plays.len() as u32;
         self.p.input_plays.push(moves);
@@ -13401,12 +13751,35 @@ impl<'a> Checker<'a> {
                     }
                     "len" | "push" | "clear" | "retain" | "sort" | "remove" | "join" | "copy"
                     | "find" | "filter" | "map" | "contains" | "pop" => self.err_expr(span),
+                    // A walk, not a list: it is only a `for`'s head.
+                    "enumerate" => {
+                        self.diags.push(
+                            Diagnostic::new(
+                                name.span,
+                                "`enumerate()` walks a list in a `for`, each item with its place",
+                            )
+                            .help("`for (i, item) in list.enumerate() { ... }`; `list.map(...)` makes a new list"),
+                        );
+                        self.err_expr(span)
+                    }
                     other => {
                         let near = Self::nearest(
                             other,
                             [
-                                "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
-                                "find", "filter", "map", "contains", "pop",
+                                "len",
+                                "push",
+                                "clear",
+                                "retain",
+                                "sort",
+                                "remove",
+                                "join",
+                                "copy",
+                                "find",
+                                "filter",
+                                "map",
+                                "contains",
+                                "pop",
+                                "enumerate",
                             ]
                             .into_iter(),
                         );

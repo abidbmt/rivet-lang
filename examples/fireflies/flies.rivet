@@ -45,8 +45,8 @@ pub fn catch_near(at: Vector3) -> Glow? {
     var best = 0
     var studs = REACH * 1.0
 
-    for i in 1..flies.len() {
-        let away = (flies[i].part.Position - at).Magnitude
+    for (i, fly) in flies.enumerate() {
+        let away = (fly.part.Position - at).Magnitude
 
         if away <= studs {
             best = i

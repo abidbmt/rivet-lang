@@ -535,7 +535,21 @@ let served = table.remove(in_line) ?? "nobody"
 print(table.concat(in_line, ", "))
 ```
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, `for item in list`. When the place matters too, as a row's number on a board or the nearest one found, walk both with `for (i, item) in list.enumerate()`, never `for i in 1..list.len()` and `list[i]`; the warning names the walk. Keep `list[i]` for a place the loop writes, `list[i] = ...`, or a neighbour it reads, `list[i + 1]`. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+
+```rivet
+let finishers = ["Ana", "Bo", "Cy"]
+
+for (place, name) in finishers.enumerate() {
+    print("{place}. {name}")
+}
+```
+
+```rivet,avoid
+for i in 1..finishers.len() {
+    print("{i}. {finishers[i]}")
+}
+```
 
 ## Building the world
 
@@ -1124,9 +1138,20 @@ client {
 }
 ```
 
-A control that aims, such as a click that throws at the point under the mouse, is a `client input struct` action that calls a remote with the point:
+A control that aims, such as a click that throws at the point under the mouse, is an `Aim`. Its press says where: the mouse on a computer, the middle of the screen on a gamepad, the tap on touch. A mouse's `Hit` is where a mouse last was, which on a gamepad is nowhere the player looks.
 
 ```rivet
+input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    throw: Aim
+}
+
+on Throwing.throw.Pressed |player, aim| {
+    print("{player.Name} throws at {aim.at.X}, {aim.at.Z}")
+}
+```
+
+```rivet,avoid
 client input struct Throwing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Throw")
     throw: bool
@@ -1142,6 +1167,26 @@ client {
 
     on Throwing.throw.Pressed {
         throw_at(mouse.Hit.Position)
+    }
+}
+```
+
+A press the client decides on first, such as which tool is out, or one that needs a remote's `@limit`, is an `Aim` in a `client input struct` whose handler sends `aim.at` to a remote:
+
+```rivet
+client input struct Building {
+    @keys(.MouseLeftButton, .ButtonR2)
+    tower: Aim
+}
+
+@limit(per_second: 4)
+server remote fn build_tower(player: Player, at: Vector3) {
+    print("{player.Name} builds at {at.X}, {at.Z}")
+}
+
+client {
+    on Building.tower.Pressed |aim| {
+        build_tower(aim.at)
     }
 }
 ```

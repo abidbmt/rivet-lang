@@ -43,8 +43,8 @@ client fn rod_ready() -> bool {
 }
 
 client input struct Fishing {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
-    cast: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    cast: Aim
 }
 
 client {
@@ -105,8 +105,8 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..Fish.all().len() {
-                journal_row(Fish.all()[i], i)
+            for (i, fish) in Fish.all().enumerate() {
+                journal_row(fish, i)
             }
         }
 
@@ -162,9 +162,7 @@ client {
         }
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Fishing.cast.Pressed {
-        cast(mouse.Hit.Position)
+    on Fishing.cast.Pressed |aim| {
+        cast(aim.at)
     }
 }
