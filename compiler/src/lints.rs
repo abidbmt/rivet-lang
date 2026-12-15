@@ -95,6 +95,9 @@ pub enum Lint {
     /// Controls read from `InputBegan` or a mouse's buttons, which an
     /// `input struct` says.
     InputByHand,
+    /// A mouse's `Hit` or `Target`, where a mouse last was, which an `Aim`
+    /// says on a gamepad and on touch too.
+    MouseAim,
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
 }
@@ -131,6 +134,7 @@ impl Lint {
             Lint::AssetId => "asset_id",
             Lint::TreeByHand => "tree_by_hand",
             Lint::InputByHand => "input_by_hand",
+            Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
         }
     }

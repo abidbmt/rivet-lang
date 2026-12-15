@@ -55,7 +55,7 @@
           "title": "The client asks to build, the server checks",
           "file": "main.rivet",
           "line": 150,
-          "note": "The client calls `build(.Turret, mouse.Hit.Position)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.",
+          "note": "The client calls `build(.Turret, aim.at)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.",
           "rivet": "server remote fn build(player: Player, kind: Kind, at: Vector3) {\n    let progress = Progress.of(player) ?? return\n    let cost = kind.price()\n\n    if progress.coins < cost {\n        tell(player, \"A {kind.name()} costs {cost} coins, and you have {progress.coins}\")\n        return\n    }\n\n    let key = key_of(at)\n\n    if grid[key] != nil or at.Magnitude > 120 {\n        tell(player, \"You can't build there\")\n        return\n    }\n\n    let spot = Vector3(\n        math.floor(at.X / CELL + 0.5) * CELL,\n        0,\n        math.floor(at.Z / CELL + 0.5) * CELL,\n    )\n\n    let height = if kind == .Turret { 5 } else { 3 }\n\n    let part = Part(\n        Name: kind.name(),\n        Size: Vector3(CELL, height, CELL),\n        CFrame: CFrame(spot + Vector3(0, height / 2, 0)),\n        Color: if kind == .Turret { Color3.fromRGB(60, 120, 230) } else { Color3.fromRGB(130, 130, 130) },\n        Anchored: true,\n        Parent: workspace,\n    )\n\n    let building = Building(kind: kind, owner: player, key: key, center: spot, part: part)\n    buildings.push(building)\n    grid[key] = building\n    pay(player, -cost)\n}\n",
           "server": "local function build(player, rivet_b)\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal kind = buffer.readu8(rivet_b, rivet_at)\n\n\tif kind > 1 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal progress: {any} = Progress.saves[player]\n\n\tif progress == nil then\n\t\treturn\n\tend\n\n\tlocal cost: number = Kind_price(kind)\n\tlocal progress_coins: number = progress.coins\n\n\tif progress_coins < cost then\n\t\tremote_tell:FireClient(player, `A {Kind_name(kind)} costs {cost} coins, and you have {progress_coins}`)\n\t\treturn\n\tend\n\n\tlocal key: number = key_of(at)\n\n\tif grid[key] ~= nil or vector.magnitude(at) > 120 then\n\t\tremote_tell:FireClient(player, \"You can't build there\")\n\t\treturn\n\tend\n\n\tlocal spot: vector = Vector3.new(math.floor(at.X / 4 + 0.5) * 4, 0, math.floor(at.Z / 4 + 0.5) * 4)\n\tlocal height: number = if kind == 0 then 5 else 3\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = Kind_name(kind)\n\tpart.Size = Vector3.new(4, height, 4)\n\tpart.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))\n\tpart.Color = if kind == 0 then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)\n\tpart.Anchored = true\n\tpart.Parent = workspace\n\tlocal building: {any} = {kind = kind, owner = player, key = key, center = spot, part = part, health = 40, next_shot = 0}\n\ttable.insert(buildings, building)\n\tgrid[key] = building\n\tpay(player, -cost)\nend\n\nremote_build.OnServerEvent:Connect(rivet_thread(\"remote `build`\", build, true, nil, 1))\nrivet_said[1] = {\"build\", rivet_unpack.build, {\"Turret\", \"Wall\"}, \"v\"}\n\n",
           "client": null,
@@ -85,20 +85,20 @@
         {
           "title": "The wrong kind of value sent to the server",
           "file": "main.rivet",
-          "line": 413,
-          "before": "build(.Turret, mouse.Hit.Position)",
-          "after": "build(.Turret, mouse.Hit)",
-          "note": "In Luau, the server gets a CFrame where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.",
-          "error": "main.rivet:413:24: error[wrong-type]: expected Vector3, and this is CFrame\n  413 |         build(.Turret, mouse.Hit)\n      |                        ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
+          "line": 411,
+          "before": "build(.Turret, aim.at)",
+          "after": "build(.Turret, aim.part)",
+          "note": "In Luau, the server gets a part, or nothing at the sky, where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.",
+          "error": "main.rivet:411:24: error[maybe-nil]: expected Vector3, and this is BasePart?\n  411 |         build(.Turret, aim.part)\n      |                        ^^^^^^^^\n"
         },
         {
           "title": "Server code called from the client",
           "file": "main.rivet",
-          "line": 417,
-          "before": "build(.Wall, mouse.Hit.Position)",
+          "line": 415,
+          "before": "build(.Wall, aim.at)",
           "after": "pay(player, 1000)",
           "note": "In Luau, a client can't reach the server's functions, and the line stops with \"attempt to call a nil value\" when a player presses R.",
-          "error": "main.rivet:417:13: error[no-name]: no name `player` here\n  417 |         pay(player, 1000)\n      |             ^^^^^^\n     help: `Player` is a type: a value of it is named first, as a function's value `player: Player` or with `let player = ...`\n"
+          "error": "main.rivet:415:13: error[no-name]: no name `player` here\n  415 |         pay(player, 1000)\n      |             ^^^^^^\n     help: `Player` is a type: a value of it is named first, as a function's value `player: Player` or with `let player = ...`\n"
         }
       ]
     },
