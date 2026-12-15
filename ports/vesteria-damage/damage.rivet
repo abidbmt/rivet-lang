@@ -4,7 +4,7 @@
 -- attack animations at start, which fills a table nothing reads, are left out.
 
 use vesteria.{
-    ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
+    ARROW_POSITION, Item, MonsterData, PlayerData, Shot, Stack, WEAPON_POSITION,
         abilityLookup, abilityPVPDampening, bowMaxChargeDamageMultiplier, bowPullBackTime,
         calculateNumArrowsFromDex, calculatePierceFromStr, canPlayerDamageTarget, doNotApplyLevelMultiToPVP,
         doUseAbilitySecurityData, getEXPToNextLevel, getEntityGUIDByEntityManifest,
@@ -1154,48 +1154,53 @@ fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: strin
         }
     }
 
-    if animationName == "strike1" {
-        if current.state == "strike2" {
-            -- compare: minTimeForStrike2ToGetToStrike1
-            let strikes = timing ?? return true
-            let start = strikes["strike1"]!.slashPeriodStart
+    match animationName {
+        "strike1" => {
+            if current.state == "strike2" {
+                -- compare: minTimeForStrike2ToGetToStrike1
+                let strikes = timing ?? return true
+                let start = strikes["strike1"]!.slashPeriodStart
 
-            return isWithinBounds(
-                since,
-                start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                attackSpeed,
-            )
-        } else if current.state == "strike3" {
-            let strikes = timing ?? return true
-            let stop = strikes["strike3"]!.stopDamageSequence
+                return isWithinBounds(
+                    since,
+                    start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    attackSpeed,
+                )
+            } else if current.state == "strike3" {
+                let strikes = timing ?? return true
+                let stop = strikes["strike3"]!.stopDamageSequence
 
-            return isWithinBounds(
-                since,
-                stop - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                stop + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                attackSpeed,
-            )
+                return isWithinBounds(
+                    since,
+                    stop - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    stop + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    attackSpeed,
+                )
+            }
         }
-    } else if animationName == "strike2" {
-        if current.state == "strike1" {
-            -- compare: minTimeForStrike1ToGetToStrike2
-            let strikes = timing ?? return true
-            let start = strikes["strike2"]!.slashPeriodStart
+        "strike2" => {
+            if current.state == "strike1" {
+                -- compare: minTimeForStrike1ToGetToStrike2
+                let strikes = timing ?? return true
+                let start = strikes["strike2"]!.slashPeriodStart
 
-            return isWithinBounds(
-                since,
-                start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
-                attackSpeed,
-            )
-        } else if current.state == "strike2" {
-            return false
+                return isWithinBounds(
+                    since,
+                    start - DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    start + SLASH_CHAIN_WINDOW + DAMAGE_ANIMATION_REQUEST_MISMATCH_LATENCY_FORGIVENESS,
+                    attackSpeed,
+                )
+            } else if current.state == "strike2" {
+                return false
+            }
         }
-    } else if animationName == "strike3" {
-        if current.state == "strike2" {
-            return true
+        "strike3" => {
+            if current.state == "strike2" {
+                return true
+            }
         }
+        _ => {}
     }
 
     false
@@ -1284,99 +1289,104 @@ fn onPlayerAnimationReplicated(player: Player, animationSequence: string, animat
         return
     }
 
-    if animationName == "stretching_bow" {
-        playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: time())
-    } else if animationName == "firing_bow_stance" {
-        if tradeItemsBetweenPlayerAndNPC(player, [Stack(id: 87, stacks: 1)]) {
+    match animationName {
+        "stretching_bow" => {
+            playerBowAnimationStateData[player] = AnimationState(weaponType: weaponType, state: animationName, timestamp: time())
+        }
+        "firing_bow_stance" => {
+            if tradeItemsBetweenPlayerAndNPC(player, [Stack(id: 87, stacks: 1)]) {
+                let shot = shotOf(executionData) ?? return
+                let arrows = arrowsShotByPlayers[player] ?? []
+                arrowsShotByPlayers[player] = arrows
+
+                arrows.push(Arrow(
+                    serverCharacterPosition: character.Position,
+                    shot: shot,
+                    timestamp: time(),
+                    chargeTimeMultiplier: 1,
+                    piercesRemaining: 999,
+                    canAOE: false,
+                    sourceWeaponBaseData: itemBaseData,
+                ))
+            }
+        }
+        "firing_bow" => {
+            if executionData["canceled"] as? bool ?? false {
+                return
+            }
+
+            if playerBowAnimationStateData[player]?.state != "stretching_bow" {
+                return
+            }
+
+            let playerData = getPlayerData(player)!
+            let stats = playerData.stats
+
+            let isMagical = stats.int >= 30
+
+            let attackSpeedScalar = 1 + stats.attackSpeed
+
+            let timeElapsed = (time() - playerBowAnimationStateData[player]!.timestamp) * attackSpeedScalar
+
+            if timeElapsed < minBowChargeTime {
+                return
+            }
+
+            let playerCurrentPosition = character.Position
+
+            playerBowAnimationStateData.remove(player)
+
+            -- let other parts of the system make sure we need arrows, eh?
+            let arrowData = ArrowNeed(needsArrow: true)
+            network.events.Fire("playerWillUseArrow", player, arrowData)
+
+            let maxNumArrows = calculateNumArrowsFromDex(stats.dex)
+
+            var arrowsOwned = 0
+
+            for inventorySlotData in getPlayerData(player)?.inventory ?? [] {
+                if inventorySlotData.id == 87 {
+                    arrowsOwned = inventorySlotData.stacks
+                }
+            }
+
+            let numArrows = math.min(arrowsOwned, maxNumArrows)
+
+            let info = playerHasArrowToShoot(player)
+            var success = info != nil
+
+            if let id = info {
+                if arrowData.needsArrow {
+                    success = tradeItemsBetweenPlayerAndNPC(player, [Stack(id: id, stacks: numArrows)])
+                }
+            }
+
+            if not success {
+                warn("failed to take arrow(s) from player!")
+                return
+            }
+
             let shot = shotOf(executionData) ?? return
             let arrows = arrowsShotByPlayers[player] ?? []
             arrowsShotByPlayers[player] = arrows
 
-            arrows.push(Arrow(
-                serverCharacterPosition: character.Position,
-                shot: shot,
-                timestamp: time(),
-                chargeTimeMultiplier: 1,
-                piercesRemaining: 999,
-                canAOE: false,
-                sourceWeaponBaseData: itemBaseData,
-            ))
-        }
-    } else if animationName == "firing_bow" {
-        if executionData["canceled"] as? bool ?? false {
-            return
-        }
-
-        if playerBowAnimationStateData[player]?.state != "stretching_bow" {
-            return
-        }
-
-        let playerData = getPlayerData(player)!
-        let stats = playerData.stats
-
-        let isMagical = stats.int >= 30
-
-        let attackSpeedScalar = 1 + stats.attackSpeed
-
-        let timeElapsed = (time() - playerBowAnimationStateData[player]!.timestamp) * attackSpeedScalar
-
-        if timeElapsed < minBowChargeTime {
-            return
-        }
-
-        let playerCurrentPosition = character.Position
-
-        playerBowAnimationStateData.remove(player)
-
-        -- let other parts of the system make sure we need arrows, eh?
-        let arrowData = ArrowNeed(needsArrow: true)
-        network.events.Fire("playerWillUseArrow", player, arrowData)
-
-        let maxNumArrows = calculateNumArrowsFromDex(stats.dex)
-
-        var arrowsOwned = 0
-
-        for inventorySlotData in getPlayerData(player)?.inventory ?? [] {
-            if inventorySlotData.id == 87 {
-                arrowsOwned = inventorySlotData.stacks
+            for _ in 1..numArrows {
+                arrows.push(Arrow(
+                    serverCharacterPosition: playerCurrentPosition,
+                    shot: shot,
+                    timestamp: time(),
+                    chargeTimeMultiplier: getChargeTimeMultiplierFromChargeTime(timeElapsed),
+                    piercesRemaining: calculatePierceFromStr(stats.str),
+                    canAOE: isMagical,
+                    sourceWeaponBaseData: itemBaseData,
+                    arrowId: info,
+                    damageMultiplier: math.clamp(1 - (numArrows - 1) * 0.15, 0.10, 1),
+                ))
             }
         }
-
-        let numArrows = math.min(arrowsOwned, maxNumArrows)
-
-        let info = playerHasArrowToShoot(player)
-        var success = info != nil
-
-        if let id = info {
-            if arrowData.needsArrow {
-                success = tradeItemsBetweenPlayerAndNPC(player, [Stack(id: id, stacks: numArrows)])
-            }
+        _ => {
+            playerBowAnimationStateData.remove(player)
         }
-
-        if not success {
-            warn("failed to take arrow(s) from player!")
-            return
-        }
-
-        let shot = shotOf(executionData) ?? return
-        let arrows = arrowsShotByPlayers[player] ?? []
-        arrowsShotByPlayers[player] = arrows
-
-        for _ in 1..numArrows {
-            arrows.push(Arrow(
-                serverCharacterPosition: playerCurrentPosition,
-                shot: shot,
-                timestamp: time(),
-                chargeTimeMultiplier: getChargeTimeMultiplierFromChargeTime(timeElapsed),
-                piercesRemaining: calculatePierceFromStr(stats.str),
-                canAOE: isMagical,
-                sourceWeaponBaseData: itemBaseData,
-                arrowId: info,
-                damageMultiplier: math.clamp(1 - (numArrows - 1) * 0.15, 0.10, 1),
-            ))
-        }
-    } else {
-        playerBowAnimationStateData.remove(player)
     }
 }
 
@@ -1449,7 +1459,7 @@ pub fn init() {
 
         -- generic melee weapons
         for weaponType in WEAPON_TYPES_TO_SCAN {
-            let weaponAnimationModule = animationsLocation.FindFirstChild(weaponType + "Animations") as? ModuleScript ?? continue
+            let weaponAnimationModule = animationsLocation.FindFirstChild("{weaponType}Animations") as? ModuleScript ?? continue
             let weaponAnimationData = require(weaponAnimationModule) as? [string: any] ?? continue
             let validationTable: [string: Strike] = [:]
 

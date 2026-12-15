@@ -24,7 +24,7 @@ local names: {any} = {"Ana", "Bo", "Cy", "Di"}
 local gone: string = rivet_list_remove(names, 2)
 print(gone)
 print(table.concat(names, ", "))
-rivet_list_remove(names, #names)
+table.remove(names)
 print(table.concat(names, " and "))
 print(#names)
 local none: {any} = {}

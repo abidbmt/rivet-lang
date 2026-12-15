@@ -71,16 +71,7 @@ client remote fn send_casts() {
 }
 
 fn middle(times: [number]) -> number {
-    for i in 2..times.len() {
-        var j = i
-
-        while j > 1 and times[j - 1] > times[j] {
-            let t = times[j]
-            times[j] = times[j - 1]
-            times[j - 1] = t
-            j -= 1
-        }
-    }
+    times.sort(|a, b| a < b)
 
     math.floor(times[(times.len() + 1) // 2] * 1000000000 + 0.5) / 1000
 }

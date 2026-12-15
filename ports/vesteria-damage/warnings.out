@@ -2,46 +2,6 @@ vesteria.rivet:61:5: warning: `playerData` keeps a value for each player, by han
   61 | let playerData: [Player: PlayerData] = [:]
      |     ^^^^^^^^^^
     help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-vesteria.rivet:224:29: warning: `player` is never read
-  224 | pub fn monsterDamageRequest(player: Player, manifest: Hitbox, damageData: DamageData) -> bool {
-      |                             ^^^^^^
-     help: take it out of `monsterDamageRequest` and its calls, or call it `_player` if `monsterDamageRequest` must take it
-vesteria.rivet:229:5: warning: this sets `manifest.health.Value` from itself: `manifest.health.Value -= ...` says it
-  229 |     manifest.health.Value = manifest.health.Value - damageData.damage
-      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: write `manifest.health.Value -=` and the value after the operator
-vesteria.rivet:290:30: warning: `player` is never read
-  290 | pub fn canPlayerDamageTarget(player: Player, hitbox: BasePart) -> bool {
-      |                              ^^^^^^
-     help: take it out of `canPlayerDamageTarget` and its calls, or call it `_player` if `canPlayerDamageTarget` must take it
-vesteria.rivet:322:60: warning: `speed` is never read
-  322 | pub fn getUnitVelocityToImpact_predictive(origin: Vector3, speed: number, shot: Shot) -> (Vector3, Vector3) {
-      |                                                            ^^^^^
-     help: take it out of `getUnitVelocityToImpact_predictive` and its calls, or call it `_speed` if `getUnitVelocityToImpact_predictive` must take it
-vesteria.rivet:351:9: warning: this sets `damageData.damage` from itself: `damageData.damage *= ...` says it
-  351 |         damageData.damage = damageData.damage * 0.8
-      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: write `damageData.damage *=` and the value after the operator
-vesteria.rivet:356:13: warning: this sets `damageData.damage` from itself: `damageData.damage *= ...` says it
-  356 |             damageData.damage = damageData.damage * 1.2
-      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: write `damageData.damage *=` and the value after the operator
-vesteria.rivet:359:13: warning: this sets `damageData.damage` from itself: `damageData.damage += ...` says it
-  359 |             damageData.damage = damageData.damage + 5
-      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: write `damageData.damage +=` and the value after the operator
-damage.rivet:7:21: warning: `Ability` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                     ^^^^^^^
-   help: take `Ability` out of the `use`
-damage.rivet:7:30: warning: `AbilityCast` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                              ^^^^^^^^^^^
-   help: take `AbilityCast` out of the `use`
-damage.rivet:7:87: warning: `Stats` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                                                                                       ^^^^^
-   help: take `Stats` out of the `use`
 damage.rivet:140:5: warning: `playerDamageAnimationState` keeps a value for each player, by hand
   140 | let playerDamageAnimationState: [Player: AnimationState] = [:]
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -106,23 +66,11 @@ damage.rivet:1143:84: warning: `animationSequence` is never read
   1143 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
        |                                                                                    ^^^^^^^^^^^^^^^^^
       help: take it out of `isPlayerDamageAnimationStateTransitionValid` and its calls, or call it `_animationSequence` if `isPlayerDamageAnimationStateTransitionValid` must take it
-damage.rivet:1157:5: warning: each branch of this `if` compares `animationName` with a value: a `match` says it
-  1157 |     if animationName == "strike1" {
-       |     ^^
-      help: write `match animationName { ... }`, an arm for each value, `a | b` for either
-damage.rivet:1256:5: warning: `playerBowAnimationStateData` keeps a value for each player, by hand
-  1256 | let playerBowAnimationStateData: [Player: AnimationState] = [:]
+damage.rivet:1261:5: warning: `playerBowAnimationStateData` keeps a value for each player, by hand
+  1261 | let playerBowAnimationStateData: [Player: AnimationState] = [:]
        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
       help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:1287:5: warning: each branch of this `if` compares `animationName` with a value: a `match` says it
-  1287 |     if animationName == "stretching_bow" {
-       |     ^^
-      help: write `match animationName { ... }`, an arm for each value, `a | b` for either
-damage.rivet:1452:75: warning: a string joined with `+`: one string with `{ }` says it
-  1452 |             let weaponAnimationModule = animationsLocation.FindFirstChild(weaponType + "Animations") as? ModuleScript ?? continue
-       |                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^
-      help: write the values inside the string, as `"{name} has {coins} coins"`
-damage.rivet:1459:33: warning: an Animation's id written where it plays
-  1459 |                 let animation = Animation(AnimationId: animationData["animationId"] as? string ?? "")
+damage.rivet:1469:33: warning: an Animation's id written where it plays
+  1469 |                 let animation = Animation(AnimationId: animationData["animationId"] as? string ?? "")
        |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
       help: name it once in an `asset struct`, `@id(...) name: Animation`, and play it by name
