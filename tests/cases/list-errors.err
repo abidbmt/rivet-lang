@@ -14,10 +14,10 @@ list-errors.rivet:5:13: error[wrong-type]: expected int, and this is string
 list-errors.rivet:6:8: error[no-member]: a list has no method `add`
   6 | primes.add(7)
     |        ^^^
-list-errors.rivet:7:1: error[planned]: changing a list's value with `+=` is planned, not built yet
-  7 | primes[1] += 1
-    | ^^^^^^^^^
-   help: language.md lists what is built and what is planned
+list-errors.rivet:7:1: error[numbers]: `primes[1]` is an int, and this change makes it a number
+  7 | primes[1] += 0.5
+    | ^^^^^^^^^^^^^^^^
+   help: make the change whole: `primes[1] += math.round(0.5)`
 list-errors.rivet:8:21: error[wrong-type]: expected string, and this is int
   8 | let first: string = primes[1]
     |                     ^^^^^^^^^

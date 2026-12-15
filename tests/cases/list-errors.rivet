@@ -4,7 +4,7 @@ let mixed = [1, "two"]
 let primes = [2, 3, 5]
 primes.push("seven")
 primes.add(7)
-primes[1] += 1
+primes[1] += 0.5
 let first: string = primes[1]
 print(primes.len)
 let maybe = [nil, nil]

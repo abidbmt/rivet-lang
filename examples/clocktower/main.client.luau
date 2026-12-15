@@ -1440,8 +1440,8 @@ end
 		local ends = _5[2]
 		return clock_to(ends, 0)
 	else
-		local next = _5[2]
-		return clock_to(next, 0)
+		local at = _5[2]
+		return clock_to(at, 0)
 	end
 end
 

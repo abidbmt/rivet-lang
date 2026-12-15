@@ -9,8 +9,12 @@ pub value struct Cell {
     x: int
     y: int
 
-    fn step(self, way: Cell) -> Cell {
+    fn +(self, way: Cell) -> Cell {
         Cell(x: self.x + way.x, y: self.y + way.y)
+    }
+
+    fn //(self, by: int) -> Cell {
+        Cell(x: self.x // by, y: self.y // by)
     }
 
     fn inside(self) -> bool {
@@ -34,7 +38,7 @@ pub fn carve(seed: int) -> Set[Cell] {
         let at = stack[depth]
 
         let ways = [Cell(x: 2, y: 0), Cell(x: -2, y: 0), Cell(x: 0, y: 2), Cell(x: 0, y: -2)]
-            .filter(|way| at.step(way).inside() and not open.has(at.step(way)))
+            .filter(|way| (at + way).inside() and not open.has(at + way))
 
         if ways.len() == 0 {
             depth -= 1
@@ -43,8 +47,8 @@ pub fn carve(seed: int) -> Set[Cell] {
 
         roll = next(roll)
         let way = ways[roll % ways.len() + 1]
-        let room = at.step(way)
-        open.add(Cell(x: at.x + way.x // 2, y: at.y + way.y // 2))
+        let room = at + way
+        open.add(at + way // 2)
         open.add(room)
         depth += 1
 
@@ -74,7 +78,7 @@ pub fn dead_ends(open: Set[Cell]) -> [Cell] {
 
             if x % 2 == 1 and y % 2 == 1 and open.has(cell) and math.abs(x - MIDDLE) + math.abs(y - MIDDLE) > 4 {
                 let ways = [Cell(x: 1, y: 0), Cell(x: -1, y: 0), Cell(x: 0, y: 1), Cell(x: 0, y: -1)]
-                    .filter(|way| open.has(cell.step(way)))
+                    .filter(|way| open.has(cell + way))
 
                 if ways.len() == 1 {
                     ends.push(cell)
@@ -163,7 +167,7 @@ fn reached(open: Set[Cell]) -> int {
         at += 1
 
         for way in [Cell(x: 1, y: 0), Cell(x: -1, y: 0), Cell(x: 0, y: 1), Cell(x: 0, y: -1)] {
-            let beside = cell.step(way)
+            let beside = cell + way
 
             if open.has(beside) and not seen.has(beside) {
                 seen.add(beside)

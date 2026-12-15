@@ -19,10 +19,13 @@ saved struct Garden {
     notes: [int: string] = [:]
     best: number? = nil
     color: Color3 = Color3.fromRGB(90, 160, 60)
+    badges: Set[Seed] = Set([.Carrot])
+    visits: Set[int] = Set([])
 }
 
 on Garden.added |player, garden| {
     garden.plants.push(Plant(seed: .Pumpkin, spot: Vector3(1, 2, 3)))
     garden.gold += garden.seeds[.Carrot] ?? 0
+    garden.visits.add(7)
     print(player.Name)
 }
