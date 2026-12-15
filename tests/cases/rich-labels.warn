@@ -1,0 +1,4 @@
+rich-labels.rivet:10:36: warning: `<b>` in a string shows as written: a string's tags are plain text
+  10 |     TextLabel(Name: "Plain", Text: "<b>{"Cy"}</b>")
+     |                                    ^^^^^^^^^^^^^^^
+    help: a `Rich` reads them, and shows a value put in it as itself: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true`

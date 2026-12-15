@@ -1,0 +1,54 @@
+rich-errors.rivet:2:5: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
+  2 |     "<b>open"
+    |     ^^^^^^^^^
+   help: close it where it ends: `</b>`
+rich-errors.rivet:6:5: error[rich]: `</b>` closes `<b>` while `<i>` is open inside it, and Roblox shows every tag of this rich text as written
+  6 |     "<b><i>x</b></i>"
+    |     ^^^^^^^^^^^^^^^^^
+   help: close the last opened first: `</i></b>`
+rich-errors.rivet:10:5: error[rich]: rich text has no tag `<blink>`, and Roblox leaves out a tag it doesn't know with nothing said
+  10 |     "<blink>x</blink>"
+     |     ^^^^^^^^^^^^^^^^^^
+    help: its tags are `b`, `i`, `u`, `s`, `br`, `font`, `stroke`, `mark`, `uppercase` (`uc`) and `smallcaps` (`sc`)
+rich-errors.rivet:14:5: error[rich]: rich text's tags are written in lower case: `<b>`
+  14 |     "<B>x</B>"
+     |     ^^^^^^^^^^
+    help: `<b>`
+rich-errors.rivet:18:5: error[rich]: `color`'s value in rich text is in quotes or a `{value}`, and Roblox shows every tag of the text as written otherwise
+  18 |     "<font color=#ffd700>x</font>"
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `color='...'`, or `color={value}`
+rich-errors.rivet:22:5: error[rich]: `<font>` takes no `colour` in rich text
+  22 |     "<font colour='#ffd700'>x</font>"
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `<font>` takes `color`, `size`, `face`, `family`, `weight`, `transparency`
+rich-errors.rivet:26:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
+  26 |     "<font color='gold'>x</font>"
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+rich-errors.rivet:30:5: error[rich]: a transparency in rich text is from 0 to 1: `transparency='0.5'`
+  30 |     "<font transparency='2'>x</font>"
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+rich-errors.rivet:34:5: error[rich]: `&` starts an escape in rich text
+  34 |     "salt & pepper"
+     |     ^^^^^^^^^^^^^^^
+    help: `&amp;` writes `&`; `&lt;` and `&gt;` write `<` and `>`
+rich-errors.rivet:38:5: error[rich]: `<` starts a tag in rich text
+  38 |     "1 < 2"
+     |     ^^^^^^^
+    help: `&lt;` writes `<`: `"10 &lt; 100"`
+rich-errors.rivet:42:5: error[rich]: rich text has no escape `&nbsp;`
+  42 |     "a&nbsp;b"
+     |     ^^^^^^^^^^
+    help: its escapes are `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` and a character's number, `&#65;`
+rich-errors.rivet:46:7: error[rich]: a `Rich` in a plain string would show its tags as written
+  46 |     "{unclosed()} {name}"
+     |       ^^^^^^^^^^
+    help: make the string a `Rich` too, where it is given to one: `let line: Rich = "..."`
+rich-errors.rivet:49:40: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `text` is Rich
+  49 | server remote fn shout(player: Player, text: Rich) {
+     |                                        ^^^^
+    help: a player's text is a `string`: the server can't trust a client's tags, so it puts the text into a `Rich` where it is shown, `"<b>{name}</b>"`
+rich-errors.rivet:53:44: error[rich]: a `Rich` shows its tags only with `RichText` on
+  53 | let off = TextLabel(RichText: false, Text: unclosed())
+     |                                            ^^^^^^^^^^
+    help: leave `RichText` out: a label given a `Rich` turns it on
