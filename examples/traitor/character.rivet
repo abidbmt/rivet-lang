@@ -1,0 +1,8 @@
+use remotes.{from_clients}
+
+on from_clients.Crouch.OnServerEvent |player, crouching| {
+    let crouching = crouching as? bool ?? return
+    let body = player.Character ?? return
+
+    body.Humanoid.SetAttribute("IsCrouching", crouching)
+}

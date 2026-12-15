@@ -1,0 +1,31 @@
+use remotes.{from_clients, to_clients}
+
+let joints = UnreliableRemoteEvent(Name: "CameraJoints", Parent: to_clients)
+
+player struct Head {
+    next_turn: number = 0
+}
+
+on from_clients.RotateHead.OnServerEvent |player, angle| {
+    let head = Head.of(player) ?? return
+
+    if head.next_turn > os.clock() {
+        return
+    }
+
+    head.next_turn = os.clock() + 1 / 20
+
+    let angle = angle as? number ?? return
+
+    if not math.isfinite(angle) {
+        return
+    }
+
+    let body = player.Character as? Model ?? return
+
+    if body.HasTag("Ragdoll") {
+        return
+    }
+
+    joints.FireAllClients(body, math.clamp(angle, -1.4, 1.4))
+}

@@ -1,0 +1,8 @@
+type ClientServer = Folder {
+    Crouch: RemoteEvent
+    RotateHead: UnreliableRemoteEvent
+    SaveSettings: RemoteEvent
+}
+
+pub let from_clients = (ReplicatedStorage.FindFirstChild("Remotes")?.FindFirstChild("ClientServer") as? ClientServer)!
+pub let to_clients = (ReplicatedStorage.FindFirstChild("Remotes")?.FindFirstChild("ServerClient") as? Folder)!
