@@ -61,9 +61,9 @@ enum Found {
 }
 
 fn find(grid: [[int]], v: int) -> Found {
-    for y in 1..grid.len() {
-        for x in 1..grid[y].len() {
-            if grid[y][x] == v {
+    for (y, row) in grid.enumerate() {
+        for (x, cell) in row.enumerate() {
+            if cell == v {
                 return .At((x, y))
             }
         }

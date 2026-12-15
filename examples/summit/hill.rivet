@@ -44,10 +44,10 @@ pub fn build_hill() -> Part {
             Neutral: true,
         )
 
-        for i in 1..TIERS.len() {
+        for (i, wide) in TIERS.enumerate() {
             Part(
                 Name: "Tier {i}",
-                Size: Vector3(TIERS[i], TIER, TIERS[i]),
+                Size: Vector3(wide, TIER, wide),
                 CFrame: CFrame(0, i * TIER - TIER / 2, 0),
                 Color: if i % 2 == 1 { ROCK } else { DARK_ROCK },
                 Material: .Rock,

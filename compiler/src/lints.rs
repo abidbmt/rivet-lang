@@ -60,6 +60,9 @@ pub enum Lint {
     Dropped,
     /// `Color3.new(255, 0, 0)`: a part past 1.
     ColorRange,
+    /// `Moment.now()` read on both sides of a comparison or a `-`, where
+    /// Roblox's two reads may differ or not.
+    TwoNows,
     // Code a form of Rivet says better: each names the form, as
     // docs/style.md does.
     /// `x = x + v`, which `x += v` says.
@@ -100,6 +103,10 @@ pub enum Lint {
     MouseAim,
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
+    /// `for i in 1..list.len()` reading `list[i]`, which `for item in list`
+    /// says, or with the place, `for (i, item) in list.enumerate()`; and
+    /// `enumerate()` with its place or its item unnamed.
+    IndexLoop,
 }
 
 impl Lint {
@@ -120,6 +127,7 @@ impl Lint {
             Lint::Backward => "backward",
             Lint::Dropped => "dropped",
             Lint::ColorRange => "color_range",
+            Lint::TwoNows => "two_nows",
             Lint::Compound => "compound",
             Lint::Joined => "joined_string",
             Lint::BoolCompare => "bool_compare",
@@ -136,6 +144,7 @@ impl Lint {
             Lint::InputByHand => "input_by_hand",
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
+            Lint::IndexLoop => "index_loop",
         }
     }
 
@@ -162,6 +171,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         matches: HashMap::new(),
         else_ifs: HashSet::new(),
         joined: HashSet::new(),
+        analysis: None,
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -203,6 +213,9 @@ struct Linter<'a> {
     else_ifs: HashSet<ExprId>,
     /// The strings joined with `+` already said, by span.
     joined: HashSet<(u32, u32)>,
+    /// What each block can change, and what the program's code changes
+    /// anywhere, made when a lint first needs them.
+    analysis: Option<(crate::effects::Analysis, crate::effects::Effects)>,
 }
 
 impl<'a> Linter<'a> {
@@ -492,8 +505,9 @@ impl<'a> Linter<'a> {
                 self.cond(cond);
                 self.block(body);
             }
-            StmtKind::For(_, iter, body) => {
+            StmtKind::For(pat, iter, body) => {
                 self.backward(*iter);
+                self.enumerate_half(*pat, *iter);
                 self.empty_loop(body, span);
                 self.expr(*iter);
                 self.block(body);
@@ -642,7 +656,8 @@ impl<'a> Linter<'a> {
                     self.expr(*v);
                 }
             }
-            ExprKind::Binary(_, a, b) => {
+            ExprKind::Binary(op, a, b) => {
+                self.two_nows(*op, *a, *b, span);
                 let mut said = std::mem::take(&mut self.joined);
                 self.joined(e, &mut said);
                 self.joined = said;
@@ -841,6 +856,47 @@ impl<'a> Linter<'a> {
         }
     }
 
+    /// `for (_, item) in list.enumerate()`, which `for item in list` says,
+    /// and `for (i, _) in list.enumerate()`, which `for i in 1..list.len()`
+    /// says.
+    fn enumerate_half(&mut self, pat: tree::PatId, iter: ExprId) {
+        let ExprKind::Call(callee, args) = &self.tree.expr(iter).kind else {
+            return;
+        };
+        let ExprKind::Field(list, m) = &self.tree.expr(*callee).kind else {
+            return;
+        };
+        let tree::PatKind::Tuple(parts) = &self.tree.pat(pat).kind else {
+            return;
+        };
+        if m.text != "enumerate" || !args.is_empty() || parts.len() != 2 {
+            return;
+        }
+        let unnamed =
+            |q: tree::PatId| matches!(&self.tree.pat(q).kind, tree::PatKind::Name(n) if n == "_");
+        let list = self.text(self.tree.expr(*list).span).to_string();
+        let span = self.tree.pat(pat).span;
+        if unnamed(parts[0]) {
+            let item = self.text(self.tree.pat(parts[1]).span).to_string();
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!("the place is never read: `for {item} in {list}` walks the items"),
+                &format!("write `for {item} in {list}`"),
+            );
+        } else if unnamed(parts[1]) {
+            let place = self.text(self.tree.pat(parts[0]).span).to_string();
+            self.warn(
+                Lint::IndexLoop,
+                span,
+                format!(
+                    "the item is never read: `for {place} in 1..{list}.len()` counts the places"
+                ),
+                &format!("write `for {place} in 1..{list}.len()`"),
+            );
+        }
+    }
+
     /// `for i in 10..1`: written numbers, the first past the second.
     fn backward(&mut self, iter: ExprId) {
         let ExprKind::Binary(TBinOp::Range, a, b) = &self.tree.expr(iter).kind else {
@@ -896,6 +952,58 @@ impl<'a> Linter<'a> {
                 ),
                 &format!("keep the old value first: `let old = {a}`, then `{a} = {b}` and `{b} = old`"),
             );
+        }
+    }
+
+    /// `Moment.now() < (gift ?? Moment.now())`: on Roblox the server time
+    /// moves within a frame, so two reads differ about one time in five when
+    /// nothing runs between them (tests/standin/probe.luau), and the answer
+    /// is a coin toss.
+    fn two_nows(&mut self, op: TBinOp, a: ExprId, b: ExprId, span: Span) {
+        let compares = matches!(
+            op,
+            TBinOp::Eq
+                | TBinOp::Ne
+                | TBinOp::Lt
+                | TBinOp::Le
+                | TBinOp::Gt
+                | TBinOp::Ge
+                | TBinOp::Sub
+        );
+        if compares && self.reads_now(a) && self.reads_now(b) {
+            self.warn(
+                Lint::TwoNows,
+                span,
+                "this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not"
+                    .into(),
+                "read it once, into a `let`, and use that on both sides",
+            );
+        }
+    }
+
+    /// Whether an expression reads `Moment.now()`, outside any block or
+    /// function in it.
+    fn reads_now(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Call(callee, args) => {
+                let now = matches!(&self.tree.expr(*callee).kind,
+                    ExprKind::Field(o, f) if f.text == "now"
+                        && matches!(&self.tree.expr(*o).kind, ExprKind::Name(n) if n == "Moment"));
+                now || self.reads_now(*callee) || args.iter().any(|a| self.reads_now(a.value))
+            }
+            ExprKind::Binary(_, a, b) => self.reads_now(*a) || self.reads_now(*b),
+            ExprKind::Prefix(_, a)
+            | ExprKind::Is(a, _)
+            | ExprKind::As(a, _)
+            | ExprKind::AsOpt(a, _)
+            | ExprKind::Field(a, _)
+            | ExprKind::OptField(a, _)
+            | ExprKind::Unwrap(a) => self.reads_now(*a),
+            ExprKind::Index(o, keys) => {
+                self.reads_now(*o) || keys.iter().any(|&k| self.reads_now(k))
+            }
+            ExprKind::Tuple(xs) | ExprKind::List(xs) => xs.iter().any(|&x| self.reads_now(x)),
+            _ => false,
         }
     }
 

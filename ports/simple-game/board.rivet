@@ -41,8 +41,8 @@ fn update_board() {
     let none: [any] = []
     let top = page.GetCurrentPage() as? [any] ?? none
 
-    for rank in 1..top.len() {
-        let entry = top[rank] as? [string: any] ?? continue
+    for (rank, item) in top.enumerate() {
+        let entry = item as? [string: any] ?? continue
         let user_id = int.parse(entry["key"] as? string ?? "") ?? 0
         let coins = entry["value"] as? int ?? 0
 
