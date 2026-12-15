@@ -1136,10 +1136,10 @@ end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 local function line_of(garden: {any})
-	local garden_seeds__: {any} = garden.seeds
-	local carrots: number = garden_seeds__[0] or 0
-	local pumpkins: number = garden_seeds__[1] or 0
-	local sunflowers: number = garden_seeds__[2] or 0
+	local garden_seeds___: {any} = garden.seeds
+	local carrots: number = garden_seeds___[0] or 0
+	local pumpkins: number = garden_seeds___[1] or 0
+	local sunflowers: number = garden_seeds___[2] or 0
 	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {rivet_show_Seed(garden.chosen)}`
 end
 

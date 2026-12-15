@@ -74,6 +74,39 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
 
 `Lifetime(within: lamp)` also ends when `lamp` is destroyed, or when another `Lifetime` it is within ends. What is tied to one ends last tied first, the lifetimes within it end too, and ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
 
+## until a state
+
+A state machine's place, a struct's field or a top-level `var` whose enum says where each case goes ([the tour](../tour/06-enums.md#states-that-go-somewhere)), is something to tie to as well. `until gem.hold` ends a handler, timer or `spawn` block when the place is set again, to any case, its own too:
+
+```rivet
+enum Hold {
+    Stand -> Carried
+    Carried(by: Player) -> Dropped
+    Dropped(at: Vector3) -> Carried | Stand
+}
+
+struct Gem {
+    part: Part
+    hold: Hold = .Stand
+}
+
+fn drop(gem: Gem) {
+    match gem.hold {
+        Carried(_) => {
+            let at = gem.part.Position
+            gem.hold = .Dropped(at)
+
+            after(12) until gem.hold {
+                gem.hold = .Stand
+            }
+        }
+        Stand | Dropped(_) => {}
+    }
+}
+```
+
+A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Rivet knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
+
 ## defer
 
 `defer` runs its block when the block it is in ends: at its last line, at a `return`, `break` or `continue`, at a `?? return` or `try` that leaves, at a stop, or when `until` ends its thread.
@@ -98,6 +131,7 @@ The bubble goes after 10 seconds, or as soon as the arena does, whichever is fir
 
 - Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
 - Something made for a stretch of time that code decides, such as a round or a power-up: a `Lifetime`, ended by `life.end()`.
+- Something that belongs to one state of a thing, such as a dropped gem's way home: `until` the state's place.
 - Something one thread holds while it runs: `defer`.
 
 ## Where it is in the reference

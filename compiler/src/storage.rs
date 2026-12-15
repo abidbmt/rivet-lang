@@ -140,7 +140,7 @@ enum Parent {
     Each,
     /// The object of an assignment to a field: `x.f = v`.
     PlaceField,
-    /// The value of an assignment to a field: `x.f = v`.
+    /// The value of an assignment to a flat field: `x.f = v`.
     AssignedTo,
     /// Anything else a statement holds.
     Stmt,
@@ -148,7 +148,7 @@ enum Parent {
 
 /// Every reference to an expression node, by node; a node shared by two
 /// places is listed twice.
-fn parents(p: &Program) -> HashMap<TExprId, Vec<Parent>> {
+fn parents(p: &Program, storage: &Storage) -> HashMap<TExprId, Vec<Parent>> {
     let mut out: HashMap<TExprId, Vec<Parent>> = HashMap::new();
     fn visit(p: &Program, e: TExprId, parent: Parent, out: &mut HashMap<TExprId, Vec<Parent>>) {
         out.entry(e).or_default().push(parent);
@@ -173,12 +173,20 @@ fn parents(p: &Program) -> HashMap<TExprId, Vec<Parent>> {
             match s {
                 TStmt::Each { list, .. } => visit(p, *list, Parent::Each, &mut out),
                 TStmt::Assign {
-                    place: Place::Field(o, _),
+                    place: Place::Field(o, f),
                     value,
                     ..
                 } => {
                     visit(p, *o, Parent::PlaceField, &mut out);
-                    visit(p, *value, Parent::AssignedTo, &mut out);
+                    // A field kept whole, a saved or sent struct's, takes a
+                    // case's table.
+                    let flat = storage.slots(p, *o, f).is_some();
+                    let parent = if flat {
+                        Parent::AssignedTo
+                    } else {
+                        Parent::Stmt
+                    };
+                    visit(p, *value, parent, &mut out);
                 }
                 _ => {
                     for e in stmt_roots(s) {
@@ -246,7 +254,7 @@ fn each_ref(p: &Program, b: &Block, later: bool, f: &mut dyn FnMut(TExprId, bool
 pub fn storage(p: &Program) -> Storage {
     let mut out = Storage::default();
     flat_fields(p, &mut out);
-    let parents = parents(p);
+    let parents = parents(p, &out);
     whole_reads(p, &parents, &mut out);
     cases_in_parts(p, &parents, &mut out);
     columns(p, &parents, &mut out);

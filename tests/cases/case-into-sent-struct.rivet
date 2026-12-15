@@ -1,0 +1,24 @@
+-- A struct a remote carries keeps its enum's case whole, as a table: a case with no values set
+-- into it is its shared table, made once.
+enum Phase {
+    Idle
+    Busy(n: int)
+    Done
+}
+
+struct Job {
+    phase: Phase = .Idle
+}
+
+client remote fn hand(_job: Job) {}
+
+let job = Job()
+job.phase = .Busy(n: 2)
+job.phase = .Done
+
+match job.phase {
+    Done => print("done")
+    Idle | Busy(_) => print("not done")
+}
+
+hand.all(job)

@@ -14,6 +14,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`needs-type`](#needs-type-a-value-whose-type-rivet-cant-tell) | a value whose type Rivet can't tell |
 | [`maybe-nil`](#maybe-nil-a-value-that-may-be-nil-used-as-if-it-cant-be) | a value that may be nil, used as if it can't be |
 | [`match`](#match-a-match-that-misses-a-case) | a `match` that misses a case |
+| [`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to) | a state set to a case its case doesn't go to |
 | [`result`](#result-a-result-left-unread-or-try-misplaced) | a Result left unread, or `try` misplaced |
 | [`values`](#values-a-call-given-the-wrong-values) | a call given the wrong values |
 | [`generic`](#generic-type-parameters-and-traits) | type parameters and traits |
@@ -410,6 +411,61 @@ main.rivet:8:5: error[match]: this `match` misses `Staff`
 ```
 
 A `match` must handle every case, so a case added later can't be forgotten anywhere. Add the arm, or `_ => ...` for every case not named, if the rest really are all alike.
+
+## `goes`: a state set to a case its case doesn't go to
+
+```rivet,fails
+enum Watch {
+    Patrol -> Listen | Chase
+    Listen -> Chase | Patrol
+    Chase -> Patrol
+}
+
+struct Guard {
+    watch: Watch = .Patrol
+}
+
+fn step(guard: Guard) {
+    match guard.watch {
+        Patrol => guard.watch = .Listen
+        Listen => guard.watch = .Chase
+        Chase => guard.watch = .Listen
+    }
+}
+```
+
+```text
+main.rivet:15:18: error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Patrol
+  15 |         Chase => guard.watch = .Listen
+     |                  ^^^^^^^^^^^^^^^^^^^^^
+    help: if it may, name it after `Chase ->` in `enum Watch`
+```
+
+An enum whose cases say where they go, with `->`, is a state machine, and every place that holds one goes only where its case says. Where Rivet knows the case, in a `match` arm, after a set, in an `if` that compared it, or in a block tied `until` the place, a wrong move is this error, and a right one costs nothing when the game runs. Elsewhere the move is checked as it happens, and a wrong one [stops](#stops). If the guard may stop chasing to listen, say so: `Chase -> Patrol | Listen`.
+
+```rivet,fails
+enum Round {
+    Waiting -> Playing
+    Playing -> Over
+    Over -> Waiting
+    Closed
+}
+
+var round = Round.Waiting
+
+fn close() {
+    round = .Closed
+}
+```
+
+```text
+main.rivet:11:5: error[goes]: `round` can't go to Closed: no case of `Round` goes there
+  11 |     round = .Closed
+     |     ^^^^^^^^^^^^^^^
+    help: a place may start in any case, but goes only where a case's `->` says: name it after each case that may go there
+```
+
+A case with no `->` is an end: it goes nowhere. One that no case names after `->` can only be where a place starts, `var round = Round.Closed`.
 
 ## `result`: a Result left unread, or `try` misplaced
 
@@ -1104,6 +1160,7 @@ Some mistakes can only show while the game runs. Rivet stops at the line, naming
 | an int `//` by 0 | an int `//` or `%` by 0, which has no answer |
 | a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove` |
 | a child that is gone | a `type`'s child, not marked `?`, read after it was removed |
+| `` `guard.watch` can't go from Chase to Listen `` | a state machine's place set to a case its case doesn't go to, where Rivet couldn't tell the case before the game ran ([`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to)) |
 | `error("...")` | your own |
 
 Off Roblox, `rivet run` shows the stop with its Rivet line:

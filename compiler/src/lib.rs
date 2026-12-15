@@ -25,6 +25,7 @@ pub mod entities;
 pub mod fix;
 pub mod follow;
 pub mod framework;
+pub mod goes;
 pub mod json;
 pub mod linemap;
 pub mod lints;

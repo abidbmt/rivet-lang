@@ -846,6 +846,60 @@ on RunService.Heartbeat {
 }
 ```
 
+Something that moves among states each frame, a guard or a door, is an enum whose cases say where they go, `Patrol -> Listen | Chase`, and each frame is a `match` on it, its moves in the arms. What belongs to one state, a timer to give up or a gem's way home, is tied `until` the place, so it ends when the state does. Flags beside the state, and a table of allowed moves checked by hand, are what this replaces.
+
+```rivet
+enum Watch {
+    Patrol -> Listen
+    Listen -> Search | Patrol
+    Search -> Patrol
+}
+
+struct Guard {
+    watch: Watch = .Patrol
+}
+
+fn step(guard: Guard, heard: bool) {
+    match guard.watch {
+        Patrol => {
+            if heard {
+                guard.watch = .Listen
+
+                after(2) until guard.watch {
+                    guard.watch = .Search
+                }
+            }
+        }
+        Listen | Search => {}
+    }
+}
+```
+
+```rivet,avoid
+struct Guard {
+    watch: string = "Patrol"
+    listening_since: number = 0
+}
+
+let moves = [
+    "Patrol": ["Listen"],
+    "Listen": ["Search", "Patrol"],
+    "Search": ["Patrol"],
+]
+
+fn go(guard: Guard, to: string) {
+    if not moves[guard.watch]!.contains(to) {
+        return
+    }
+
+    guard.watch = to
+
+    if to == "Listen" {
+        guard.listening_since = os.clock()
+    }
+}
+```
+
 ## Cleaning up
 
 What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.

@@ -1,0 +1,227 @@
+use rules.{Hold, Kind, START, FENCE, DROPPED_FOR, BACK_IN, kinds}
+use look.{STONE}
+use thieves.{Heist, Haul, put}
+use rivet.note.{tell}
+
+let REACH = 7                   -- studs from a gem that a thief can grab it
+
+-- A gem, its stand and where it is now.
+pub struct Gem {
+    kind: Kind
+    part: Part
+    hold: Hold = .Stand
+}
+
+-- Who carries which gem, by name, and how many gems stand where they should: what every screen shows.
+pub synced var carried: [string: string] = [:]
+pub synced var on_stands = 6
+
+fn on_stand(kind: Kind) -> CFrame {
+    CFrame(kind.stand + Vector3(0, 5, 0))
+}
+
+fn make(kind: Kind) -> Gem {
+    Part(
+        Name: "{kind.name} stand",
+        Size: Vector3(3, 4, 3),
+        CFrame: CFrame(kind.stand + Vector3(0, 2, 0)),
+        Color: STONE,
+        Material: .Marble,
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    let part = Part(
+        Name: kind.name,
+        Shape: .Ball,
+        Size: Vector3(1.6, 1.6, 1.6),
+        CFrame: on_stand(kind),
+        Color: kind.colour,
+        Material: .Glass,
+        Transparency: 0.15,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    ) {
+        PointLight(Color: kind.colour, Range: 10, Brightness: 2)
+    }
+
+    Gem(kind: kind, part: part)
+}
+
+pub let gems = kinds().map(|kind| make(kind))
+
+-- Each screen's count of who carries what, and of the gems on their stands.
+fn tally() {
+    var held: [string: string] = [:]
+    var standing = 0
+
+    for gem in gems {
+        match gem.hold {
+            Stand => standing += 1
+            Carried(by) => held[by.Name] = gem.kind.name
+            Dropped(_) | Sold => {}
+        }
+    }
+
+    carried = held
+    on_stands = standing
+}
+
+-- The gem a thief carries, if any.
+pub fn carrying(player: Player) -> Gem? {
+    gems.find(|gem| match gem.hold {
+        Carried(by) => by == player
+        _ => false
+    })
+}
+
+-- A thief grabs the nearest gem in reach, on its stand or the floor, when their hands are free. It
+-- floats over their head while they carry it; if their body is gone, it drops where it was.
+on Heist.grab.Pressed |player| {
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    if carrying(player) != nil {
+        return
+    }
+
+    for gem in gems {
+        if (gem.part.Position - root.Position).Magnitude > REACH {
+            continue
+        }
+
+        match gem.hold {
+            Stand | Dropped(_) => {
+                gem.hold = .Carried(by: player)
+                gem.part.Transparency = 0.15
+                tell(player, "You took the {gem.kind.name}: bring it to the fence, outside")
+                tally()
+
+                on RunService.Heartbeat until gem.hold {
+                    let body = player.Character
+                    let alive = body != nil and body!.Humanoid.Health > 0
+
+                    if alive {
+                        gem.part.CFrame = CFrame(body!.HumanoidRootPart.Position + Vector3(0, 3.5, 0))
+                    } else {
+                        gem.hold = .Dropped(at: gem.part.Position)
+                        gem.part.CFrame = CFrame(gem.part.Position - Vector3(0, 3, 0))
+                        tally()
+
+                        after(DROPPED_FOR) until gem.hold {
+                            gem.hold = .Stand
+                            gem.part.CFrame = on_stand(gem.kind)
+                            tally()
+                        }
+                    }
+                }
+
+                return
+            }
+            Carried(_) | Sold => {}
+        }
+    }
+}
+
+-- A thief caught drops what they carry where they stand. It goes back to its stand after a while,
+-- unless someone takes it first.
+pub fn drop_from(player: Player) {
+    for gem in gems {
+        match gem.hold {
+            Carried(by) if by == player => {
+                let at = gem.part.Position - Vector3(0, 3, 0)
+                gem.hold = .Dropped(at)
+                gem.part.CFrame = CFrame(at)
+                tell(player, "You dropped the {gem.kind.name}")
+                tally()
+
+                after(DROPPED_FOR) until gem.hold {
+                    gem.hold = .Stand
+                    gem.part.CFrame = on_stand(gem.kind)
+                    tally()
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+-- The fence pays for what a thief brings, and the gem comes back to its stand later.
+pub fn sell_at(fence: Part) {
+    on fence.entered |player| {
+        for gem in gems {
+            match gem.hold {
+                Carried(by) if by == player => {
+                    gem.hold = .Sold
+                    gem.part.Transparency = 1
+                    gem.part.CFrame = on_stand(gem.kind)
+                    tally()
+
+                    if let haul = Haul.of(player) {
+                        haul.coins += gem.kind.worth
+                        haul.gems += 1
+                    }
+
+                    tell(player, "The fence paid {gem.kind.worth} coins for the {gem.kind.name}")
+
+                    after(BACK_IN) until gem.hold {
+                        gem.hold = .Stand
+                        gem.part.Transparency = 0.15
+                        tally()
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn gem_named(name: string) -> Gem {
+    gems.find(|gem| gem.kind.name == name)!
+}
+
+test("a thief grabs a gem and sells it to the fence, and it comes back to its stand later") {
+    let ana = await join("Ana", at: START)
+    hold(ana, .C)
+    let ruby = gem_named("Ruby")
+    put(ana, ruby.kind.stand + Vector3(3, 3, 0))
+    await task.wait(0.1)
+    press(ana, .E)
+    expect(carrying(ana) == ruby)
+    put(ana, START)
+    await task.wait(0.2)
+    expect(carried["Ana"] == "Ruby")
+    expect(on_stands == 5)
+    put(ana, FENCE)
+    await task.wait(0.2)
+    expect(carrying(ana) == nil)
+    expect(Haul.of(ana)!.coins == 10)
+    expect(Haul.of(ana)!.gems == 1)
+    expect(tell.last(ana) == "The fence paid 10 coins for the Ruby")
+    await task.wait(BACK_IN)
+    expect(on_stands == 6)
+}
+
+test("a dropped gem goes back to its stand, unless someone takes it first") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START + Vector3(-4, 0, 0))
+    hold(ana, .C)
+    let ruby = gem_named("Ruby")
+    put(ana, ruby.kind.stand + Vector3(3, 3, 0))
+    await task.wait(0.1)
+    press(ana, "Grab")
+    put(ana, START)
+    await task.wait(0.2)
+    drop_from(ana)
+    expect(tell.last(ana) == "You dropped the Ruby")
+    await task.wait(DROPPED_FOR - 4)
+    press(bo, .ButtonX)
+    expect(carrying(bo) == ruby)
+    await task.wait(8)
+    expect(carrying(bo) == ruby)
+    drop_from(bo)
+    await task.wait(DROPPED_FOR + 1)
+    expect(on_stands == 6)
+    expect(carried["Bo"] == nil)
+}
