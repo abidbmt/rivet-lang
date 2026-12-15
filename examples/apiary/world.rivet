@@ -18,6 +18,7 @@ pub fn plant(at: Vector3, most: int, colour: Color3, meadow: Instance) -> Flower
         Color: colour,
         Material: .SmoothPlastic,
         Anchored: true,
+        Parent: meadow,
     ) {
         Part(
             Name: "Stem",
@@ -29,7 +30,6 @@ pub fn plant(at: Vector3, most: int, colour: Color3, meadow: Instance) -> Flower
         )
     }
 
-    bloom.Parent = meadow
     Flower.add(bloom, nectar: most, most: most)
 }
 
