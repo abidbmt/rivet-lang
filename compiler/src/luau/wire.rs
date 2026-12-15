@@ -949,7 +949,7 @@ impl Writer<'_> {
         use crate::typed::{ITEM_CAP, STRING_CAP};
         match self.p.types.get(ty) {
             Ty::Int => Shape::Int,
-            Ty::Number => Shape::Number,
+            Ty::Number | Ty::Moment => Shape::Number,
             Ty::Bool => Shape::Bool,
             Ty::String => Shape::Str(cap.unwrap_or(STRING_CAP)),
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => Shape::Cases(*e),

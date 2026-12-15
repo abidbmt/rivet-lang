@@ -953,6 +953,28 @@ fn shield(character: Model, arena: Folder) {
 
 When the thread stops, what it deferred runs before the stop is shown; a `defer` that stops too is shown after it, as `then, cleaning up: ...`. One that stops as `until` ends its thread is shown on its own, and the rest still run.
 
+### The clock
+
+A `Moment` is a point on the clock that every side shares: the server and each client read the same `Moment.now()`, which Roblox keeps in step, so a moment the server sends, syncs or saves means the same time on a client and in a later server. It is Roblox's `workspace:GetServerTimeNow()`, seconds since 1970. A number of seconds added to or taken from a moment gives a moment; a moment taken from another gives the seconds between them; two moments compare with `<` and `==`. A moment plus a moment, a moment times a number, and a moment beside a number or `os.clock()` are errors. A moment is shown as the time to it or since it, through `rivet.time` (see "Rivet's framework"), never as its own number. `Moment.now()` moves on as code runs, within a frame too, so two reads that must agree read it once, into a `let`. `os.clock()` still measures how long something takes on one side; `os.time()` is the whole seconds of the wall clock.
+
+```rivet
+use rivet.time.{clock_to, clock_since}
+
+synced var ends = Moment.now()
+
+server remote fn start(player: Player) {
+    ends = Moment.now() + 180
+}
+
+client {
+    TextLabel(Text: "{clock_to(ends)} left", Visible: Moment.now() < ends)
+}
+
+fn took(started: Moment) -> string {
+    "{clock_since(started, places: 1)} s"
+}
+```
+
 ### Server and client
 
 The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides; any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
@@ -1306,7 +1328,7 @@ client {
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock is an error, since it would be made again every frame: read the clock in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1
@@ -1639,6 +1661,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` waits one second at a time, giving `shown` what is left, 0 last; `wait_for_players(count)` waits until that many players are here |
+| `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
 ```rivet
 -- start.rivet
