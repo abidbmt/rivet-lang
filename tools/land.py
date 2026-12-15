@@ -26,7 +26,8 @@ first put in it: one sent back and put back keeps its place. The lander:
    the main it merged. Each lands as main with it and those before it merged
    in, so the last leaves main the tree the checks passed on.
 5. if the checks fail, tries the first half of the batch, and so on down to
-   one pull request, which is sent back with the checks' last lines.
+   one pull request, which is sent back with the checks' last lines. When a
+   half passes and lands, the rest is known to fail, and is halved in turn.
 
 Sending back is a comment on the pull request saying why, and the label taken
 off; a thread subscribed to its pull request wakes on the comment. Only the
@@ -751,22 +752,38 @@ def run_batches(here=False, dry=False):
                     break
             if not batch:
                 break
-            # Half the batch on a failure, down to one, which goes back.
+            # On a failure, the first half; down to one, which goes back. Once a
+            # half passes and lands, the rest still fails on the main it left,
+            # so the halving goes on in the rest without checking it whole.
+            bad = None
             while batch:
                 done, failed = try_batch(batch, catch, here, dry)
                 landed += done
                 settled.update(done)
-                if not failed:
+                if failed:
+                    tried, log = failed
+                    bad, bad_log = [(n, pr) for n, pr, *_ in tried], log
+                    if len(bad) == 1:
+                        n = bad[0][0]
+                        send_back(n, f"merged with main ({rev('origin/main')[:10]}), `sh tools/check.sh` fails",
+                                  log, dry)
+                        settled.add(n)
+                        break
+                elif bad is None or dry or set(done) != {n for n, _ in batch}:
                     break
-                tried, log = failed
-                if len(tried) == 1:
-                    n = tried[0][0]
-                    send_back(n, f"merged with main ({rev('origin/main')[:10]}), `sh tools/check.sh` fails",
-                              log, dry)
-                    settled.add(n)
-                    break
-                batch = [(n, pr) for n, pr, *_ in tried[:len(tried) // 2]]
-                say(f"The checks fail on the batch; trying {', '.join(f'#{n}' for n, _ in batch)}")
+                else:
+                    passed = [f"#{n}" for n in done]
+                    bad = [(n, pr) for n, pr in bad if n not in done]
+                    if len(bad) == 1:
+                        n = bad[0][0]
+                        send_back(n, f"`sh tools/check.sh` failed on it merged with main and {', '.join(passed)}, "
+                                     "which passed without it and landed; the last lines are from that failure",
+                                  bad_log)
+                        settled.add(n)
+                        break
+                batch = bad[:len(bad) // 2]
+                say(f"The checks fail on {', '.join(f'#{n}' for n, _ in bad)}; "
+                    f"trying {', '.join(f'#{n}' for n, _ in batch)}")
         except (ApiError, RuntimeError) as e:
             # Something not the pull requests' doing: twice, and the lander stops until the next run.
             stumbled += 1
