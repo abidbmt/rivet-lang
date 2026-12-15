@@ -3480,3 +3480,52 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            }
   why:     the owner, 2026-12-15: the games aren't ideal Rivet. The second pass, over what the warnings can't see: wave-defense's round reads in the order it is played, as keep's does; lobby's arena is one tree, its tiles fall once through a `Lifetime`, and `defer` takes it away however the match ends; coin-field's coin pays once the same way; arena names `by:` and `size:` at the call and lets `by` default; fireflies' meadow, timber's trees and apiary's flowers go in as one tree; fifteen games' clients read `Players.LocalPlayer!`, named `me`; five Instances written on one line take a line a property. docs/style.md gains the two forms. Left as they are, for forms being built (step 20): 19 loops that find one item, and 74 functions that match one enum, which become `find` and enum methods.
   undo:    easy: each game's own diff
+
+2026-12-15  The ports, the cases and the bench harnesses in the guide's forms; a port keeps what its original prints
+  before:  pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               for e in playerData[player]?.equipment ?? [] {
+                   if e.position == position {
+                       return e
+                   }
+               }
+
+               nil
+           }
+
+           manifest.health.Value = manifest.health.Value - damageData.damage
+
+           if animationName == "strike1" { ... } else if animationName == "strike2" { ... } else if ...
+
+           fn middle(times: [number]) -> number {                -- every bench: an insertion sort by hand
+               for i in 2..times.len() {
+                   ...
+               }
+
+               times[(times.len() + 1) // 2]
+           }
+  after:   pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               playerData[player]?.equipment.find(|e| e.position == position)
+           }
+
+           manifest.health.Value -= damageData.damage
+
+           match animationName {
+               "strike1" => { ... }
+               "strike2" => { ... }
+               _ => {}
+           }
+
+           fn middle(times: [number]) -> number {
+               times.sort(|a, b| a < b)
+
+               times[(times.len() + 1) // 2]
+           }
+  why:     the owner, 2026-12-15: the ports and the code Claude wrote aren't ideal Rivet. Vesteria's and WTH's ports take
+           `+=`, `find` and `match`; seven cases read `Players.LocalPlayer!` once as `me`, build a model as one tree and
+           take `pop()`; the benches' set-up and timing lines take `sort`, `_` and `match`, and the timed lines are
+           unchanged, so every bench's world is the same as before. A port still prints exactly what its original prints,
+           so it keeps the original's shape where that shows: simple-game's hand-made leaderstats and Sound, Vesteria's
+           per-player maps and animation ids, WTH's `InputBegan`. Their warnings stay in each `warnings.out`, as the
+           record of what Rivet would write instead. The screens bench's four functions are called by its Luau harness,
+           so they stay.
+  undo:    easy: each file's own diff

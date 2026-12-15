@@ -1,6 +1,7 @@
-let part = Part(Size: Vector3(2, 4, 6))
-let model = Model(Name: "m")
-part.Parent = model
+let model = Model(Name: "m") {
+    Part(Size: Vector3(2, 4, 6))
+}
+
 let (_, size) = model.GetBoundingBox()
 print(size.Y)
 let (rx, ry, rz) = CFrame.Angles(0, 0.5, 0).ToOrientation()

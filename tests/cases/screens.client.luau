@@ -1117,13 +1117,13 @@ end
 
 do
 	local function _2()
-		local player = Players.LocalPlayer
+		local me = Players.LocalPlayer
 
-		if player == nil then
+		if me == nil then
 			return
 		end
 
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screens.rivet:115")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screens.rivet:115")
 
 		if gui == nil then
 			return

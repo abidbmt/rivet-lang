@@ -8,7 +8,7 @@ wave held pays 10. Coins and the best wave are saved between visits. About 390 l
 ```sh
 cd compiler
 cargo run -- place ../examples/wave-defense     # build/place.rbxl: open it in Studio and press Play
-python3 ../tools/roblox-run.py ../examples/wave-defense 70   # 70 s on real Roblox, no players
+python3 ../tools/roblox-run.py ../examples/wave-defense 95   # 95 s on real Roblox, no players
 ```
 
 Click the ground to place a turret (20 coins); press R for a wall (5 coins). On a gamepad, R2 and
@@ -41,5 +41,5 @@ The pains it removes (plan.md):
    is set again whenever either changes. The round is a loop that waits: the lobby's count down,
    each wave, the rest between them.
 
-Checked on real Roblox, 2026-12-14: 70 seconds in the test place ran the lobby, wave 1 and the start
-of wave 2 with no error.
+Checked on real Roblox, 2026-12-15: 95 seconds in the test place ran the lobby, wave 1, the rest
+and the start of wave 2, its 8 enemies on the path, with no error.

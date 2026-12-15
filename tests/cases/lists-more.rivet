@@ -2,7 +2,7 @@ let names = ["Ana", "Bo", "Cy", "Di"]
 let gone = names.remove(2)
 print(gone)
 print(names.join(", "))
-names.remove(names.len())
+names.pop()
 print(names.join(" and "))
 print(names.len())
 let none: [string] = []
