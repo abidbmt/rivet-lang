@@ -34,9 +34,9 @@ pub player struct Soldier {
     deaths: int = 0
     hurt: int = 0           -- damage to enemies
     broke: int = 0          -- damage to beacons, relays and turrets
-    shield: number = 0      -- when their shield goes down
-    fire_ready: Moment = Moment.now()       -- when they may fire and use their ability again
-    ability_ready: Moment = Moment.now()
+    shield: number = 0 until life       -- when their shield goes down
+    fire_ready: Moment = Moment.now() until life       -- when they may fire and use their ability again
+    ability_ready: Moment = Moment.now() until life
 }
 
 pub let red_team = Team(
@@ -292,4 +292,17 @@ pub fn back_to_lobby() {
         player.Team = nil
         send_to(player, LOBBY + Vector3(math.random(-12, 12), 4, math.random(-12, 12)))
     }
+}
+
+test("a soldier's shield and waits end with their life") {
+    let ana = await join("Ana", at: LOBBY)
+    let soldier = Soldier.of(ana)!
+    soldier.shield = os.clock() + 60
+    soldier.fire_ready = Moment.now() + 60
+    soldier.kills = 2
+    ana.Character!.Humanoid.Health = 0
+    await task.wait(0.1)
+    expect(soldier.shield == 0)
+    expect(Moment.now() >= soldier.fire_ready)
+    expect(soldier.kills == 2)
 }

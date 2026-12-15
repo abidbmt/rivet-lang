@@ -284,6 +284,9 @@ pub struct Types {
     /// Each unit's type aliases' tables.
     aliases: Vec<HashMap<String, (Vec<String>, Type)>>,
     alias_table: HashMap<(usize, String), usize>,
+    /// The aliases being worked out that aren't tables: one whose type
+    /// reads itself, through a `typeof` of a call that gives it, is `Dyn`.
+    alias_open: HashSet<(usize, String)>,
     work: Vec<N>,
     queued: Vec<bool>,
     /// Calls of Roblox's methods and functions, resolved: the member.
@@ -1473,10 +1476,15 @@ impl Walker<'_> {
             self.t.tables[root].alias = Some(name.to_string());
             return Some(Ty::Table(root));
         }
+        let key = (unit, name.to_string());
+        if !self.t.alias_open.insert(key.clone()) {
+            return Some(Ty::Dyn);
+        }
         let saved = self.unit;
         self.unit = unit;
         let t = self.annotation(&ty, name);
         self.unit = saved;
+        self.t.alias_open.remove(&key);
         Some(t)
     }
 

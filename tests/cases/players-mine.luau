@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 869 13 880 0 882 48 890 58 898 22 920 24 926 25 928 26 930 27 933 23 936 30 958 32 964 33 965 35 968 36 971 39 973 40 977 31 980 43 981 44 985 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 891 13 902 0 904 48 912 58 920 22 942 24 948 25 950 26 952 27 955 23 958 30 980 32 986 33 987 35 990 36 993 39 995 40 999 31 1002 43 1003 44 1007 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -248,6 +248,28 @@ do
 			end
 		end
 	end
+end
+
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+
+	return true
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -783,7 +805,7 @@ end
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 

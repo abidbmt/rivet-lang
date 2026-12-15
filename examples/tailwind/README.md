@@ -179,7 +179,7 @@ match follow(sortie.watch, sample) {
 
 ## What it found
 
-- **68. A fixed-rate step is counted by hand.** The model keeps its own clock and divides it:
+- **71. A fixed-rate step is counted by hand.** The model keeps its own clock and divides it:
 
 ```rivet
 flight.clock = math.min(flight.clock + dt, STEP * 24)
@@ -190,7 +190,7 @@ while flight.clock >= STEP {
 }
 ```
 
-- **69. Keys are all or nothing**, so each control is ramped by hand:
+- **72. Keys are all or nothing**, so each control is ramped by hand:
 
 ```rivet
 controls.pitch = toward(controls.pitch, -stick.Y, dt * 3)

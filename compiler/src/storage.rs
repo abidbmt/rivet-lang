@@ -75,6 +75,14 @@ impl Storage {
         }
     }
 
+    /// The Luau keys a flat field's slots take, after its own.
+    pub fn flat_slots(&self, s: StructId, field: &str) -> Vec<String> {
+        self.flat
+            .get(&(s, field.to_string()))
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// The Luau keys of a struct's columns, in field order, with a flat
     /// field's slots after it.
     pub fn keys(&self, p: &Program, s: StructId) -> Vec<String> {

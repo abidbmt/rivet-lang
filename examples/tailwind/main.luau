@@ -2567,7 +2567,7 @@ Logbook.remote = rivet_mirror_remote("Logbook")
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 
@@ -3880,7 +3880,7 @@ end
 
 function rivet_top.watch_every_aircraft(world)
 	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at flights.rivet:191", @native function(dt: number)
-		local now: number = time()
+		local now: number = os.clock()
 		local wind: number = vector.magnitude(weather.wind) * 2 + weather.gusts * 2
 
 		for _, player in rivet_playing() do

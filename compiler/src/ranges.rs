@@ -155,7 +155,9 @@ impl<'p> Walk<'p> {
                 Place::Local(l) => self.sets.entry(*l).or_default().push(*value),
                 Place::Field(o, name) => {
                     let p = self.p;
-                    if let Ty::Struct(st, _) = p.types.get(p.expr(*o).ty) {
+                    if let Ty::Struct(st, _) | Ty::Entity(st) | Ty::Tag(st) | Ty::Kids(st) =
+                        p.types.get(p.expr(*o).ty)
+                    {
                         if let Some(i) = p.structs[*st as usize].field_index(name) {
                             self.field_values
                                 .entry((*st, i as usize))

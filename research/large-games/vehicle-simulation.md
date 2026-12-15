@@ -33,10 +33,10 @@ Not found: a post-mortem from VTOL VR, Gunner HEAT PC, Le Mans Ultimate or Farmi
 
 ### What joins the pain list
 
-Two candidates, written into plan.md's list as 68 and 69:
+Two candidates, written into plan.md's list as 71 and 72 (pain 69, code that forgets the frame's length, from the tactical shooter's study, is near 71: there a frame's length is forgotten, here a fixed step is counted by hand):
 
-- **68. A step that must run at a fixed rate is counted by hand:** frame events run at 30 to 240 Hz, a model's step is accumulated and divided by hand, and Server Authority's fixed step, `BindToSimulation`, is only reached through Luau. (4, 12)
-- **69. A control read from keys is all or nothing, and ramped by hand** for flight, driving and anything steered. (7)
+- **71. A step that must run at a fixed rate is counted by hand:** frame events run at 30 to 240 Hz, a model's step is accumulated and divided by hand, and Server Authority's fixed step, `BindToSimulation`, is only reached through Luau. (4, 12)
+- **72. A control read from keys is all or nothing, and ramped by hand** for flight, driving and anything steered. (7)
 
 For the platform watch: flight sticks and wheels (6), and the replication rate of client-owned assemblies (1).
 

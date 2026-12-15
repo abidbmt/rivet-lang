@@ -240,6 +240,7 @@ on Garden.added |player, garden| {
     let slot = free[1]
     free.retain(|s| s != slot)
     let center = slot_center(slot)
+    let here = Lifetime(within: player)
 
     let ground = Part(
         Name: "{player.Name}'s garden",
@@ -249,14 +250,12 @@ on Garden.added |player, garden| {
         Material: .Ground,
         Anchored: true,
         Parent: workspace,
-    )
+    ) until here
 
     let plot = Plot(slot: slot, center: center, ground: ground, shown: [:])
     gardener.plot = plot
-    let here = Lifetime(within: player)
 
     on here.ended {
-        ground.Destroy()
         free.push(slot)
     }
 

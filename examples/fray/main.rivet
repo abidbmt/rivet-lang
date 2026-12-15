@@ -1,0 +1,15 @@
+use field.{build_field}
+use battle.{step, run_battle}
+
+build_field()
+Players.RespawnTime = 3
+
+on RunService.Heartbeat |dt| {
+    step(dt)
+}
+
+spawn {
+    loop {
+        await run_battle()
+    }
+}

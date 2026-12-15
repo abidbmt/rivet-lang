@@ -1276,7 +1276,14 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
+    // `let glow = Highlight(...) until round`: an Instance tied, to a
+    // `Lifetime` or to another Instance, in a table that destroys it.
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
     let until = uses_until(program, &body)
+        || used_static("rivet_until")
         || !followed.is_empty()
         || used.iter().any(|&e| {
             matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)
@@ -1370,7 +1377,7 @@ fn write_with(
     let mine_sent = side == Side::Server
         && !testing
         && !program.mine_shows.is_empty()
-        && program.structs.iter().any(|s| s.saved);
+        && program.structs.iter().any(|s| s.saved || s.per_player);
     let syncs = side == Side::Server && !testing && !program.synced.is_empty();
     if keyed_rows || mine_sent || syncs {
         w.lines(crate::runtime::SAME);
@@ -1706,7 +1713,10 @@ fn write_with(
         .filter(|&s| program.structs[s as usize].per_player)
         .collect();
     if side == Side::Server && !per_player.is_empty() && !testing {
-        w.lines(crate::runtime::PER_PLAYER);
+        let lives = per_player
+            .iter()
+            .any(|&s| !program.structs[s as usize].life.is_empty());
+        w.lines(&crate::runtime::per_player(lives, w.play));
         for &s in &per_player {
             w.per_player(s, mine.contains(&s));
         }
@@ -4187,7 +4197,25 @@ impl Writer<'_> {
             .iter()
             .map(|k| format!("\"{k}\""))
             .collect();
-        self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        let life: Vec<String> = def
+            .life
+            .iter()
+            .flat_map(|f| {
+                let mut ks = vec![f.clone()];
+                ks.extend(self.storage.flat_slots(s, f));
+                ks
+            })
+            .map(|k| format!("\"{k}\""))
+            .collect();
+        if life.is_empty() {
+            self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        } else {
+            self.line(&format!(
+                "end, {{ {} }}, {{ {} }})",
+                keys.join(", "),
+                life.join(", ")
+            ));
+        }
         if mirror {
             let title = def.name.clone();
             let sent = self.p.mirror_fields(s);
@@ -4981,6 +5009,7 @@ impl Writer<'_> {
                     | TExprKind::Push(..)
                     | TExprKind::Clear(_)
                     | TExprKind::PlayerReset(_)
+                    | TExprKind::PlayerLifeReset(..)
                     | TExprKind::Retain(..)
                     | TExprKind::Sort(..)
                     | TExprKind::ListFn(..)
@@ -5845,6 +5874,7 @@ impl Writer<'_> {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLifeReset(..)
             | TExprKind::Retain(..)
             | TExprKind::Sort(..)
             | TExprKind::ListFn(..) => true,
@@ -8514,6 +8544,11 @@ impl Writer<'_> {
                 let name = self.saved_names[*sid as usize].clone();
                 self.line(&format!("rivet_reset({name})"));
             }
+            TExprKind::PlayerLifeReset(sid, record) => {
+                let name = self.saved_names[*sid as usize].clone();
+                let v = self.value(*record);
+                self.line(&format!("{name}.life_reset({})", v.text));
+            }
             // A state machine's change, checked where `crate::goes` couldn't
             // prove it goes.
             TExprKind::Builtin(Builtin::Go, args) => {
@@ -10648,6 +10683,14 @@ impl Writer<'_> {
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
             }
+            // `let glow = Highlight(...) until round`: what `rivet_tie` or
+            // `rivet_until` holds, as it holds a connection, so neither asks
+            // what it holds. A table and a function a part, and no name at
+            // the top of the module.
+            TExprKind::Static(path, args) if path == "rivet_made" => {
+                let item = self.value(args[0]).at(P_ATOM);
+                Val::atom(format!("{{ Disconnect = function() {item}:Destroy() end }}"))
+            }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
@@ -11063,9 +11106,12 @@ impl Writer<'_> {
             TExprKind::PlayerAdded(sid) => {
                 Val::atom(format!("{}.added", self.saved_names[*sid as usize]))
             }
-            TExprKind::PlayerReset(_) => {
+            TExprKind::PlayerReset(_) | TExprKind::PlayerLifeReset(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::PlayerLife(sid) => {
+                Val::atom(format!("{}.life", self.saved_names[*sid as usize]))
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.saved_names[*sid as usize]))

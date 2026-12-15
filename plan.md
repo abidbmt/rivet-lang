@@ -216,10 +216,15 @@ Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most
 66. Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds.
 67. Roblox changes under a live game, and nothing runs a game's tests on the new Roblox first.
 
-**From the large games' studies** ([research/large-games/](research/large-games/)), not yet measured on the collection
+**What the large games' makers struggled with**
 
-68. A step that must run at a fixed rate is counted by hand: frame events come 30 to 240 times a second, so a physics model keeps its own clock and divides it, and Roblox's fixed step (`BindToSimulation`) is only reached through Luau.
-69. A control read from keys is all or nothing, so flying, driving and anything steered ramps it by hand.
+Found on 15 December by the large games' studies of their kinds (step 22), each in [research/large-games/](research/large-games/README.md).
+
+68. The server can't see the world as a shooter saw it: Roblox keeps no history to rewind, so hits are judged by hand-tuned distances against where players are now.
+69. Code run every frame that forgets the frame's length plays differently at each frame rate.
+70. Maps and items made by others run against a game's own code, and a change to it breaks them.
+71. A step that must run at a fixed rate is counted by hand: frame events come 30 to 240 times a second, so a physics model keeps its own clock and divides it, and Roblox's fixed step (`BindToSimulation`) is only reached through Luau.
+72. A control read from keys is all or nothing, so flying, driving and anything steered ramps it by hand.
 
 ## Using the collected projects
 
