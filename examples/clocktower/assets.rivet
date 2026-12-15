@@ -1,0 +1,5 @@
+-- The bell, from Roblox's own library.
+pub asset struct Bells {
+    @id(10128760939, volume: 1, range: 200)
+    toll: Sound
+}

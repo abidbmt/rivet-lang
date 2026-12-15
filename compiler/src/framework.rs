@@ -15,6 +15,10 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/round.rivet",
         include_str!("../../framework/round.rivet"),
     ),
+    (
+        "rivet/time.rivet",
+        include_str!("../../framework/time.rivet"),
+    ),
 ];
 
 /// The framework's name, which a game's file or folder can't take.

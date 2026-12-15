@@ -29,7 +29,7 @@ tuple-errors.rivet:18:22: error: an `if` on an arm that takes a tuple apart is p
 tuple-errors.rivet:23:5: error: a data store can't keep `pair`, which is (int, int)
   23 |     pair: (int, int) = (0, 0)
      |     ^^^^
-    help: a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
+    help: a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
 tuple-errors.rivet:26:39: error: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `pair` is (int, string)
   26 | server remote fn send(player: Player, pair: (int, string)) {
      |                                       ^^^^
