@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 814 10 816 14 817 15 818 16 824 18 828 27 829 28 831 30 835 31 842 32 845 33 849 37 851 30 855 40 856 30 858 45 859 46 860 47 862 49 863 50 869 51 871 53 872 54 873 55 877 59 882 60 883 59 885 64 886 65 887 66 888 67 889 68 890 69 891 72 893 74 894 75 896 77 897 78 901 108 903 110 904 111 905 112 906 113 907 114 908 115 909 116 910 117 912 120 913 121 914 122 917 125 918 122 920 165 921 166 922 167 923 168 924 169 925 170 927 173 929 174 930 175 931 176 932 177 933 178 934 179 935 180 936 173 938 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 817 10 819 14 820 15 821 16 827 18 831 27 832 28 834 30 838 31 845 32 848 33 852 37 854 30 858 40 859 30 861 45 862 46 863 47 865 49 866 50 872 51 874 53 875 54 876 55 880 59 885 60 886 59 888 64 889 65 890 66 891 67 892 68 893 69 894 72 896 74 897 75 899 77 900 78 904 108 906 110 907 111 908 112 909 113 910 114 911 115 912 116 913 117 915 120 916 121 917 122 920 125 921 122 923 165 924 166 925 167 926 168 927 169 928 170 930 173 932 174 933 175 934 176 935 177 936 178 937 179 938 180 939 173 941 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -405,6 +405,7 @@ local rivet_zones = {}
 local rivet_zone_beat = nil
 local rivet_zone_time = 0
 local rivet_zone_last = {}
+local rivet_zone_spare = {}
 
 local function rivet_body(player: any): (CFrame?, vector, number, BasePart?)
 	local body = player.Character
@@ -535,7 +536,7 @@ local function rivet_zone_step(dt: number)
 	rivet_zone_time += dt
 	local time = rivet_zone_time
 	local last = rivet_zone_last
-	local seen = {}
+	local seen = rivet_zone_spare
 	local bodies = {}
 
 	for _, player in rivet_zone_players:GetPlayers() do
@@ -572,6 +573,8 @@ local function rivet_zone_step(dt: number)
 	end
 
 	rivet_zone_last = seen
+	rivet_zone_spare = last
+	table.clear(last)
 
 	for part, zone in rivet_zones do
 		local now = {}
@@ -657,7 +660,7 @@ local function rivet_zone_drop(part: BasePart, h: any)
 			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
 				rivet_zone_beat:Disconnect()
 				rivet_zone_beat = nil
-				rivet_zone_last = {}
+				table.clear(rivet_zone_last)
 			end
 		end
 	end

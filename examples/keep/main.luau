@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1791 108 1801 0 1887 226 1891 338 1895 0 1898 132 1908 240 1920 1 1921 2 1922 3 1923 4 1924 5 1925 6 1926 7 1927 8 1928 9 1930 12 1931 13 1932 12 1934 23 1935 24 1936 25 1937 26 1938 27 1939 28 1940 29 1941 30 1942 31 1943 32 1944 33 1945 34 1947 37 1948 38 1952 59 1953 65 1954 66 1955 65 1956 67 1957 65 1958 68 1959 65 1960 59 1963 74 1966 75 1967 74 1968 76 1969 74 1970 77 1971 74 1973 80 1974 81 1977 84 1978 81 1980 59 1981 88 1982 59 1984 92 1985 93 1986 92 1988 96 1989 97 1990 96 1992 100 1993 101 1994 100 1996 104 1997 105 1998 104 2000 108 2010 112 2022 115 2035 121 2036 122 2037 121 2039 125 2061 127 2067 128 2068 129 2069 131 2072 132 2073 133 2076 136 2078 137 2080 138 2083 126 2086 143 2087 151 2088 152 2089 151 2090 153 2091 151 2092 154 2093 151 2094 155 2095 151 2096 143 2099 160 2100 161 2101 160 2102 162 2103 160 2104 163 2105 160 2106 164 2107 160 2108 143 2111 169 2112 170 2113 169 2114 171 2115 169 2116 172 2117 169 2118 173 2119 169 2120 143 2123 178 2124 179 2125 178 2126 180 2127 178 2128 181 2129 178 2130 182 2131 178 2132 143 2135 187 2136 188 2137 187 2138 189 2139 187 2140 190 2141 187 2142 191 2143 187 2144 143 2147 196 2148 197 2149 196 2150 198 2151 196 2152 199 2153 196 2154 200 2155 196 2156 143 2158 208 2159 231 2160 232 2162 233 2165 235 2166 236 2167 237 2168 239 2169 240 2170 241 2171 242 2172 243 2173 244 2174 245 2175 246 2177 248 2178 249 2180 250 2181 251 2182 252 2183 253 2184 254 2185 255 2186 256 2187 257 2188 249 2192 239 2193 261 2194 262 2198 265 2199 266 2202 267 2205 270 2208 272 2209 273 2212 276 2214 277 2215 278 2221 279 2227 280 2228 281 2230 282 2232 283 2233 284 2236 287 2237 288 2238 289 2241 292 2242 293 2246 297 2247 298 2249 300 2250 301 2251 302 2254 305 2256 306 2258 308 2259 309 2261 310 2263 312 2264 313 2268 315 2269 316 2276 321 2277 322 2278 323 2282 327 2300 344 2301 345 2307 346 2308 345 2310 350 2311 351 2312 353 2313 354 2314 355 2315 356 2316 357 2317 358 2318 359 2319 360 2320 361 2322 364 2323 365 2327 380 2328 382 2334 383 2340 384 2346 385 2348 387 2349 388 2352 391 2353 392 2355 394 2356 395 2358 397 2359 398 2360 399 2364 403 2370 404 2371 406 2374 407 2377 410 2378 411 2379 412 2382 381 2398 416 2399 418 2405 419 2411 420 2417 421 2419 423 2420 424 2423 427 2424 428 2425 429 2426 430 2428 432 2429 433 2430 434 2435 417 2447 438 2448 439 2449 440 2451 442 2452 443 2453 444 2454 445 2457 448 2460 452 2461 453 2462 454 2466 491 2468 492 2471 495 2472 496 2474 498 2475 499 2478 502 2479 503 2480 504 2484 508 2485 509 2486 510 2490 514 2491 515 2494 518 2495 515 2497 522 2498 523 2500 525 2501 526 2507 527 2511 530 2518 532 2519 533 2523 536 2524 533 2526 539 2527 540 2528 541 2531 543 2532 544 2538 546 2539 547 2544 550 2545 551 2548 552 2550 553 2552 555 2556 559 2560 562 2561 563 2564 564 2566 566 2567 567 2569 568 2571 569 2573 571 2574 572 2575 573 2577 575 2578 576 2582 580 2583 581 2586 584 2587 585 2590 588 2591 589 2593 590 2595 591 2599 595 2600 596 2601 597 2602 598 2606 601 2607 602 2608 603 2610 604 2612 605 2613 606 2615 607 2617 608 2618 609 2622 613 2623 614 2624 613 2626 623 2627 624 2628 625 2629 626 2632 627 2635 630 2638 627 2640 635 2641 636 2642 637 2645 636 2647 641 2648 642 2649 641 2651 893 2652 894 2653 893 2655 898 2657 899 2658 900 2659 901 2660 902 2661 903 2662 904 2663 905 2664 898 2666 908 2667 909 2668 910 2669 911 2670 912 2672 913 2677 914 2679 915 2688 916 2690 918 2691 919 2704 921 2710 922 2713 923 2718 924 2719 925 2720 926 2721 927 2722 928 2723 929 2724 922 2728 921 2731 908 2733 934 2735 935 2736 936 2737 937 2738 938 2739 939 2740 940 2741 941 2742 934 2744 944 2746 945 2747 946 2748 947 2749 948 2750 944 2752 951 2753 952 2755 954 2756 955 2758 956 2759 957 2760 958 2761 959 2762 960 2763 961 2764 962 2765 955 2769 967 2770 968 2773 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 139, "powers.rivet", 328, "rivet/round.rivet", 437, "round.rivet", 456, "rivet/time.rivet", 611, "screen.rivet", 643, "main.rivet", 888}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1985 108 1995 0 2081 226 2085 349 2089 0 2092 132 2102 240 2114 1 2115 2 2116 3 2117 4 2118 5 2119 6 2120 7 2121 8 2122 9 2124 12 2125 13 2126 12 2128 23 2129 24 2130 25 2131 26 2132 27 2133 28 2134 29 2135 30 2136 31 2137 32 2138 33 2139 34 2141 37 2142 38 2146 59 2147 65 2148 66 2149 65 2150 67 2151 65 2152 68 2153 65 2154 59 2157 74 2160 75 2161 74 2162 76 2163 74 2164 77 2165 74 2167 80 2168 81 2171 84 2172 81 2174 59 2175 88 2176 59 2178 92 2179 93 2180 92 2182 96 2183 97 2184 96 2186 100 2187 101 2188 100 2190 104 2191 105 2192 104 2194 108 2204 112 2216 115 2229 121 2230 122 2231 121 2233 125 2255 127 2261 128 2262 129 2263 131 2266 132 2267 133 2270 136 2272 137 2274 138 2277 126 2280 143 2281 151 2282 152 2283 151 2284 153 2285 151 2286 154 2287 151 2288 155 2289 151 2290 143 2293 160 2294 161 2295 160 2296 162 2297 160 2298 163 2299 160 2300 164 2301 160 2302 143 2305 169 2306 170 2307 169 2308 171 2309 169 2310 172 2311 169 2312 173 2313 169 2314 143 2317 178 2318 179 2319 178 2320 180 2321 178 2322 181 2323 178 2324 182 2325 178 2326 143 2329 187 2330 188 2331 187 2332 189 2333 187 2334 190 2335 187 2336 191 2337 187 2338 143 2341 196 2342 197 2343 196 2344 198 2345 196 2346 199 2347 196 2348 200 2349 196 2350 143 2352 208 2353 231 2354 232 2356 233 2359 235 2360 236 2361 237 2362 239 2363 240 2364 241 2365 242 2366 243 2367 244 2368 245 2369 246 2371 248 2372 249 2374 250 2375 251 2376 252 2377 253 2378 254 2379 255 2380 256 2381 257 2382 249 2386 239 2387 261 2388 262 2392 265 2393 266 2396 267 2399 270 2402 272 2403 273 2406 276 2408 277 2409 278 2415 279 2421 280 2422 281 2424 282 2426 283 2427 284 2430 287 2431 288 2432 289 2435 292 2436 293 2440 297 2441 298 2443 300 2444 301 2445 302 2448 305 2450 306 2452 308 2453 309 2455 310 2457 312 2458 313 2462 315 2463 316 2470 321 2471 322 2472 323 2476 327 2494 355 2495 356 2501 357 2502 356 2504 361 2505 362 2506 364 2507 365 2508 366 2509 367 2510 368 2511 369 2512 370 2513 371 2514 372 2516 375 2517 376 2521 391 2522 392 2523 393 2529 394 2535 395 2541 396 2543 398 2544 399 2547 402 2548 403 2550 405 2551 406 2553 408 2554 409 2555 410 2559 414 2565 415 2566 417 2569 418 2572 421 2573 422 2574 423 2577 427 2578 428 2584 429 2590 430 2596 431 2598 433 2599 434 2602 437 2603 438 2604 439 2605 440 2607 442 2608 443 2609 444 2614 448 2615 449 2616 450 2618 452 2619 453 2620 454 2621 455 2624 458 2627 462 2628 463 2629 464 2633 501 2635 502 2638 505 2639 506 2641 508 2642 509 2645 512 2646 513 2647 514 2651 518 2652 519 2653 520 2657 524 2658 525 2661 528 2662 525 2664 532 2665 533 2667 535 2668 536 2674 537 2678 540 2685 542 2686 543 2690 546 2691 543 2693 549 2694 550 2695 551 2698 553 2699 554 2705 556 2706 557 2711 560 2712 561 2715 562 2717 563 2719 565 2723 569 2727 572 2728 573 2731 574 2733 576 2734 577 2736 578 2738 579 2740 581 2741 582 2742 583 2744 585 2745 586 2749 590 2750 591 2753 594 2754 595 2757 598 2758 599 2760 600 2762 601 2766 605 2767 606 2768 607 2769 608 2773 611 2774 612 2775 613 2777 614 2779 615 2780 616 2782 617 2784 618 2785 619 2789 623 2790 624 2791 623 2793 633 2794 634 2795 635 2796 636 2799 637 2802 640 2805 637 2807 645 2808 646 2809 647 2812 646 2814 651 2815 652 2816 651 2818 889 2819 890 2820 889 2822 894 2824 895 2825 896 2826 897 2827 898 2828 899 2829 900 2830 901 2831 894 2833 904 2834 905 2835 906 2836 907 2837 908 2839 909 2844 910 2846 911 2855 912 2857 914 2858 915 2871 917 2877 918 2880 919 2885 920 2886 921 2887 922 2888 923 2889 924 2890 925 2891 918 2895 917 2898 904 2900 930 2902 931 2903 932 2904 933 2905 934 2906 935 2907 936 2908 937 2909 930 2911 940 2913 941 2914 942 2915 943 2916 944 2917 940 2919 947 2920 948 2922 950 2923 951 2925 952 2926 953 2927 954 2928 955 2929 956 2930 957 2931 958 2932 951 2936 963 2937 964 2940 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 139, "powers.rivet", 328, "rivet/round.rivet", 447, "round.rivet", 466, "rivet/time.rivet", 621, "screen.rivet", 653, "main.rivet", 884}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -732,12 +732,6 @@ remote_buy.Parent = rivet_remotes
 local remote_nova_cooled = Instance.new("RemoteEvent")
 remote_nova_cooled.Name = "nova_cooled"
 remote_nova_cooled.Parent = rivet_remotes
-local remote_bolt = Instance.new("RemoteEvent")
-remote_bolt.Name = "bolt"
-remote_bolt.Parent = rivet_remotes
-local remote_nova = Instance.new("RemoteEvent")
-remote_nova.Name = "nova"
-remote_nova.Parent = rivet_remotes
 local remote_synced_heart = Instance.new("RemoteEvent")
 remote_synced_heart.Name = "synced_heart"
 remote_synced_heart.Parent = rivet_remotes
@@ -750,6 +744,12 @@ remote_synced_round.Parent = rivet_remotes
 local remote_synced_board = Instance.new("RemoteEvent")
 remote_synced_board.Name = "synced_board"
 remote_synced_board.Parent = rivet_remotes
+local remote_input_Spells_bolt = Instance.new("RemoteEvent")
+remote_input_Spells_bolt.Name = "input Spells.bolt"
+remote_input_Spells_bolt.Parent = rivet_remotes
+local remote_input_Spells_nova = Instance.new("RemoteEvent")
+remote_input_Spells_nova.Name = "input Spells.nova"
+remote_input_Spells_nova.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -783,8 +783,8 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 end
 
 local remote_buy_limit = rivet_limit(6)
-local remote_bolt_limit = rivet_limit(10)
-local remote_nova_limit = rivet_limit(2)
+local remote_input_Spells_bolt_limit = rivet_limit(10)
+local remote_input_Spells_nova_limit = rivet_limit(2)
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -979,6 +979,200 @@ do
 		return taken(at)
 	end
 end
+
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
+
+	local function event()
+		local list = {}
+
+		local e = {}
+
+		function e.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
+			end
+		end
+
+		return e
+	end
+
+	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
+		end
+
+		return { at = at, part = part }
+	end
+
+	local function fresh()
+		local t = {}
+
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
+		end
+
+		return t
+	end
+
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
+	end
+
+	local calls = {}
+
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
+		local now = os.clock()
+
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+	end
+
+	for _, a in actions do
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
+
+		if remote == nil then
+			continue
+		end
+
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+
+		heard[n] = s
+
+		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player, limit) and aim ~= nil then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, pressed)
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+				return
+			end
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
+				return
+			end
+
+			state[n] = v
+
+			if kind == "Bool" or kind == "Aim" then
+				if v then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				else
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end
+
+			s.StateChanged.fire(player, v)
+		end)
+	end
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
+end
+
+local input_Spells = rivet_heard({
+	{ "bolt", "Aim", "presses", remote_input_Spells_bolt, remote_input_Spells_bolt_limit, 2 },
+	{ "nova", "Bool", "presses", remote_input_Spells_nova, remote_input_Spells_nova_limit, 3 },
+})
+
+rivet_said[2] = {"Spells.bolt.Pressed", false, "a"}
+rivet_said[3] = {"Spells.nova.Pressed", false}
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1989,7 +2183,7 @@ function nova_radius(level_: number)
 	return 10 + level_ * 2
 end
 
-@native local function nova_damage(level_: number)
+local function nova_damage(level_: number)
 	return 15 + level_ * 5
 end
 
@@ -2032,7 +2226,7 @@ Hero.loaded:Connect(rivet_thread("`on` at hero.rivet:54", function(rivet_player,
 	end
 end, true))
 
-@native local function level(hero: {any}, power: number)
+local function level(hero: {any}, power: number)
 	return hero.levels[power] or 1
 end
 
@@ -2195,7 +2389,7 @@ rivet_syncs[2] = rivet_sync(function() return left end, function(v) remote_synce
 	rivet_synced(2)
 end
 
-@native local function hurt(monster: {any}, damage: number, by)
+local function hurt(monster: {any}, damage: number, by)
 	local monster_health: number = monster.health
 
 	if monster_health <= 0 then
@@ -2319,12 +2513,13 @@ local function beam(from: vector, to: vector)
 	part.CanQuery = false
 	part.Parent = workspace
 
-	task.delay(0.12, rivet_thread("`after` at powers.rivet:36", function()
+	task.delay(0.12, rivet_thread("`after` at powers.rivet:47", function()
 		part:Destroy()
 	end, true))
 end
 
-@native local function bolt(player, at: vector)
+input_Spells.bolt.Pressed:Connect(rivet_thread("`on` at powers.rivet:63", @native function(player, aim: {any})
+	local at: vector = aim.at
 	local hero: {any} = Hero.saves[player]
 
 	if hero == nil then
@@ -2377,25 +2572,9 @@ end
 	r.bolt = now + bolt_wait(level(hero, 2))
 	beam(hand, monster_position__)
 	hurt(monster, bolt_damage(level(hero, 0)), player)
-end
-
-remote_bolt.OnServerEvent:Connect(rivet_thread("remote `bolt`", function(player, at)
-	if not remote_bolt_limit(player) then
-		return
-	end
-
-	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, at
-	bolt(player, at)
 end, true, nil, 2))
 
-rivet_said[2] = {"bolt", false, "v"}
-
-@native local function nova(player)
+input_Spells.nova.Pressed:Connect(rivet_thread("`on` at powers.rivet:99", @native function(player)
 	local hero: {any} = Hero.saves[player]
 
 	if hero == nil then
@@ -2430,19 +2609,7 @@ rivet_said[2] = {"bolt", false, "v"}
 			hurt(monster, nova_damage(level(hero, 1)), player)
 		end
 	end
-end
-
-remote_nova.OnServerEvent:Connect(rivet_thread("remote `nova`", function(player)
-	if not remote_nova_limit(player) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 3
-	nova(player)
 end, true, nil, 3))
-
-rivet_said[3] = {"nova", false}
 
 @native local function count_down(seconds: number, shown)
 	local ends: number = os.clock() + seconds

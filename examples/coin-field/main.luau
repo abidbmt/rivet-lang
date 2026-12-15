@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 945 30 949 0 951 5 953 6 954 7 955 8 956 9 957 5 959 18 960 19 962 22 963 23 964 22 966 26 967 27 968 26 970 30 980 31 993 35 994 36 995 38 997 39 998 40 999 41 1000 42 1001 43 1002 44 1003 45 1004 46 1005 47 1007 50 1008 51 1014 52 1016 53 1018 55 1019 56 1024 61 1025 62 1028 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 948 30 952 0 954 5 956 6 957 7 958 8 959 9 960 5 962 18 963 19 965 22 966 23 967 22 969 26 970 27 971 26 973 30 983 31 996 35 997 36 998 38 1000 39 1001 40 1002 41 1003 42 1004 43 1005 44 1006 45 1007 46 1008 47 1010 50 1011 51 1017 52 1019 53 1021 55 1022 56 1027 61 1028 62 1031 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -385,6 +385,7 @@ local rivet_zones = {}
 local rivet_zone_beat = nil
 local rivet_zone_time = 0
 local rivet_zone_last = {}
+local rivet_zone_spare = {}
 
 local function rivet_body(player: any): (CFrame?, vector, number, BasePart?)
 	local body = player.Character
@@ -515,7 +516,7 @@ local function rivet_zone_step(dt: number)
 	rivet_zone_time += dt
 	local time = rivet_zone_time
 	local last = rivet_zone_last
-	local seen = {}
+	local seen = rivet_zone_spare
 	local bodies = {}
 
 	for _, player in rivet_zone_players:GetPlayers() do
@@ -552,6 +553,8 @@ local function rivet_zone_step(dt: number)
 	end
 
 	rivet_zone_last = seen
+	rivet_zone_spare = last
+	table.clear(last)
 
 	for part, zone in rivet_zones do
 		local now = {}
@@ -637,7 +640,7 @@ local function rivet_zone_drop(part: BasePart, h: any)
 			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
 				rivet_zone_beat:Disconnect()
 				rivet_zone_beat = nil
-				rivet_zone_last = {}
+				table.clear(rivet_zone_last)
 			end
 		end
 	end

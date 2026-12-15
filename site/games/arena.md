@@ -2,17 +2,17 @@
 
 Fight with a sword, a fireball and a heal. Training dummies walk to the nearest player and hit them; every defeat counts on the leaderboard.
 
-## beside: A cast the server limits and checks
-rivet: main.rivet "@limit(per_second: 6)"
+## beside: A click the server hears, limits and checks
+rivet: main.rivet "input struct Casting" to "cast(player, ability, aim.at)"
 
-`@limit` drops a player's seventh call in a second. The `Ability` a client sends must be one of the three, and the `match` handles each.
+The server hears the click itself. `@limit` drops a player's seventh in a second, the point must be a Vector3 and the part a part, and the ability is the tool the server sees in the player's hand.
 
 ```luau
-local ABILITIES = { Sword = true, Fireball = true, Heal = true }
 local calls: { [Player]: { at: number, count: number } } = {}
 
-castRemote.OnServerEvent:Connect(function(player, ability, at)
-	-- At most 6 calls a second for each player.
+-- A LocalScript fires castRemote with the mouse's Hit and Target on each click or R2.
+castRemote.OnServerEvent:Connect(function(player, at, part)
+	-- At most 6 clicks a second for each player.
 	local now = os.clock()
 	local window = calls[player]
 
@@ -27,40 +27,33 @@ castRemote.OnServerEvent:Connect(function(player, ability, at)
 		return
 	end
 
-	if type(ability) ~= "string" or not ABILITIES[ability] then
-		return
-	end
-
 	if typeof(at) ~= "Vector3" or at ~= at then
 		return
 	end
 
-	local fighter = fighters[player]
-
-	if fighter == nil then
+	if part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
 		return
 	end
 
-	local body = bodyOf(player)
+	local character = player.Character
 
-	if body == nil then
+	if character == nil then
 		return
 	end
 
-	if now < (fighter.ready[ability] or 0) then
+	local tool = character:FindFirstChildOfClass("Tool")
+
+	if tool == nil then
 		return
 	end
 
-	fighter.ready[ability] = now + cooldown(ability)
-	cooledRemote:FireClient(player, ability, cooldown(ability))
+	local ability = abilityNamed(tool.Name)
 
-	if ability == "Sword" then
-		swing(player, body)
-	elseif ability == "Fireball" then
-		throw(player, body, at)
-	elseif ability == "Heal" then
-		heal(body)
+	if ability == nil then
+		return
 	end
+
+	cast(player, ability, at)
 end)
 
 Players.PlayerRemoving:Connect(function(player)

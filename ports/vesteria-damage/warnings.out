@@ -22,6 +22,10 @@ damage.rivet:208:4: warning: `getDamageMitigationByVIT` is never called
   208 | fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBeingDone: number, vit: number) -> number {
       |    ^^^^^^^^^^^^^^^^^^^^^^^^
      help: remove it
+damage.rivet:454:13: warning: `killingBlowTag` is built by hand: made, its children put in it, then put in its parent
+  454 |             killingBlowTag.Parent = serverHitbox
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: give `Parent` in `StringValue(...)` and make its children in a block after it, so the whole tree goes in at once: a `let` there is seen after the block
 damage.rivet:475:64: warning: `player` is never read
   475 | fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
       |                                                                ^^^^^^

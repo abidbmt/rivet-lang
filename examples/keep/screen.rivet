@@ -1,6 +1,6 @@
 use look.{GOLD, EMBER, FROST, PANEL, GREEN, GREY, RED, LIGHT, short}
 use hero.{Hero, Power, level, buy}
-use powers.{bolt, nova, nova_ready}
+use powers.{nova_ready}
 use round.{Stage, Line, WAVES, round, board}
 use monsters.{HEART_MAX, heart, left}
 use rivet.note.{note}
@@ -83,13 +83,7 @@ client fn board_row(line: Line) -> TextLabel {
     )
 }
 
-client input struct Spells {
-    @keys(.MouseLeftButton, .ButtonR2)
-    bolt: Aim
-
-    @keys(.Q, .ButtonL1, touch: "Nova")
-    nova: bool
-
+client input struct Menu {
     @keys(.B, .ButtonY, touch: "Shop")
     shop: bool
 }
@@ -231,15 +225,7 @@ client {
         }
     }
 
-    on Spells.bolt.Pressed |aim| {
-        bolt(aim.at)
-    }
-
-    on Spells.nova.Pressed {
-        nova()
-    }
-
-    on Spells.shop.Pressed {
+    on Menu.shop.Pressed {
         shop_open = not shop_open
     }
 }

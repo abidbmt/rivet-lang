@@ -2,8 +2,11 @@
 //! Every ```rivet block is one program, which compiles, tests included, and
 //! gives no warning that points to a better form; every ```rivet,avoid block
 //! is Rivet that reads, never built. All of them are in `rivet fmt`'s layout.
+//! A ```luau block, the library a game would reach for instead, compiles
+//! with Luau's own compiler.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use rivet::lints::Lint;
 use rivet::optimize::Level;
@@ -23,7 +26,7 @@ fn blocks(text: &str) -> Vec<(String, String, usize)> {
         match open.take() {
             None => {
                 if let Some(info) = line.strip_prefix("```")
-                    && info.starts_with("rivet")
+                    && (info.starts_with("rivet") || info == "luau")
                 {
                     open = Some((info.to_string(), String::new(), n + 2));
                 }
@@ -38,6 +41,26 @@ fn blocks(text: &str) -> Vec<(String, String, usize)> {
     }
     assert!(open.is_none(), "docs/style.md leaves a block open");
     out
+}
+
+fn luau_compile() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return PathBuf::from(p).with_file_name("luau-compile");
+    }
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let version = std::fs::read_to_string(repo.join("tools/luau-version")).unwrap();
+    let home = std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        });
+    let p = home.join(version.trim()).join("build/luau-compile");
+    assert!(
+        p.exists(),
+        "no Luau at {}: run `eval \"$(sh tools/build-luau.sh)\"` first",
+        p.display()
+    );
+    p
 }
 
 /// The ideal blocks, built together with Rivet's framework, compile, with
@@ -81,14 +104,46 @@ fn the_guide_compiles_and_warns_of_nothing() {
     );
 }
 
-/// Every block, ideal or to avoid, reads as Rivet and is in the layout.
+/// Every ```luau block compiles.
+#[test]
+fn the_guides_luau_compiles() {
+    let text = guide();
+    let scratch = std::env::temp_dir().join(format!("rivet-style-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).unwrap();
+    let mut seen = 0;
+    for (info, code, line) in blocks(&text) {
+        if info != "luau" {
+            continue;
+        }
+        seen += 1;
+        let file = scratch.join(format!("{line}.luau"));
+        std::fs::write(&file, &code).unwrap();
+        let run = Command::new(luau_compile())
+            .arg("--null")
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "docs/style.md:{line}: this Luau doesn't compile:\n{}{}",
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+    assert!(seen > 0, "docs/style.md has its Luau");
+}
+
+/// Every Rivet block, ideal or to avoid, reads as Rivet and is in the layout.
 #[test]
 fn the_guide_is_in_the_layout() {
     let text = guide();
     for (info, code, line) in blocks(&text) {
+        if info == "luau" {
+            continue;
+        }
         assert!(
             info == "rivet" || info == "rivet,avoid",
-            "docs/style.md:{line}: a block is ```rivet or ```rivet,avoid, not ```{info}"
+            "docs/style.md:{line}: a block is ```rivet, ```rivet,avoid or ```luau, not ```{info}"
         );
         if let Err(d) = rivet::syntax::parse(&code) {
             panic!("docs/style.md:{line}: this block doesn't read: {d:?}");

@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1304 703 1312 15 1323 81 1324 82 1325 83 1328 86 1331 87 1332 86 1333 88 1334 86 1335 89 1336 86 1337 90 1338 86 1339 83 1341 95 1342 96 1343 97 1344 96 1346 102 1347 103 1348 104 1349 103 1351 109 1352 110 1353 111 1356 114 1357 116 1358 114 1360 124 1361 125 1362 124 1364 129 1365 130 1366 129 1368 202 1379 339 1381 341 1382 342 1385 341 1386 432 1387 433 1388 434 1389 436 1390 437 1391 438 1392 439 1393 440 1394 448 1403 563 1404 564 1405 563 1407 573 1408 574 1409 575 1410 576 1413 577 1416 580 1419 577 1421 585 1422 586 1423 587 1426 586 1428 591 1429 592 1430 591 1432 601 1433 602 1434 601 1436 606 1437 607 1441 608 1442 607 1444 609 1445 607 1447 610 1448 607 1449 606 1451 614 1452 615 1457 616 1458 615 1459 617 1460 615 1461 614 1463 638 1478 639 1493 647 1509 661 1524 671 1538 624 1539 625 1543 626 1545 627 1553 631 1555 632 1556 633 1557 634 1558 635 1559 636 1560 637 1561 638 1575 639 1589 631 1594 644 1596 645 1597 646 1598 647 1612 648 1613 649 1614 650 1615 644 1623 625 1625 657 1626 658 1628 659 1630 660 1635 661 1649 662 1650 663 1651 664 1652 665 1653 666 1654 658 1656 669 1661 670 1663 671 1677 672 1678 673 1679 674 1680 675 1681 676 1682 677 1683 670 1687 669 1691 682 1692 683 1694 685 1695 686 1697 687 1698 688 1700 690 1701 691 1702 692 1708 685 1710 788 1711 789 1724 790 1735 789 1737 793 1738 794 1742 795 1743 794 1745 796 1746 794 1748 798 1749 799 1750 798 1751 793 1753 805 1754 806 1763 807 1772 808 1773 807 1775 811 1776 812 1777 811 1779 819 1780 820 1786 822 1787 820 1789 830 1790 831 1791 830 1793 834 1794 835 1795 836 1796 837 1797 838 1798 839 1799 840 1800 841 1801 835 1802 834 1804 845 1805 846 1816 847 1824 849 1826 850 1827 851 1828 852 1829 853 1830 854 1831 855 1832 856 1833 849 1837 846 1838 849 1840 867 1854 897 1868 861 1870 862 1871 863 1877 865 1882 866 1883 867 1897 868 1898 869 1899 870 1900 871 1901 872 1902 873 1903 874 1904 875 1906 876 1907 877 1913 878 1921 866 1922 881 1923 882 1924 883 1925 884 1926 885 1927 886 1929 887 1930 888 1936 889 1944 890 1950 891 1960 892 1961 893 1962 894 1963 896 1964 897 1978 898 1979 899 1980 900 1981 901 1982 902 1984 903 1985 904 1992 896 1994 907 1995 908 1999 881 2000 912 2001 913 2002 914 2003 915 2004 916 2005 917 2007 918 2008 919 2014 920 2022 921 2028 922 2030 924 2032 925 2039 912 2040 929 2042 930 2048 931 2053 932 2054 933 2055 934 2056 935 2057 936 2058 937 2059 938 2061 939 2062 940 2069 929 2072 865 2078 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 428, "tower.rivet", 440, "rivet/time.rivet", 561, "clockwork.rivet", 593, "rivet/note.rivet", 681, "keeper.rivet", 695, "screen.rivet", 778, "main.rivet", 943}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1304 703 1312 15 1323 81 1324 82 1325 83 1328 86 1331 87 1332 86 1333 88 1334 86 1335 89 1336 86 1337 90 1338 86 1339 83 1341 95 1342 96 1343 97 1344 96 1346 102 1347 103 1348 104 1349 103 1351 109 1352 110 1353 111 1356 114 1357 116 1358 114 1360 124 1361 125 1362 124 1364 129 1365 130 1366 129 1368 202 1379 339 1381 341 1382 342 1385 341 1386 432 1387 433 1388 434 1389 436 1390 437 1391 438 1392 439 1393 440 1394 448 1403 563 1404 564 1405 563 1407 573 1408 574 1409 575 1410 576 1413 577 1416 580 1419 577 1421 585 1422 586 1423 587 1426 586 1428 591 1429 592 1430 591 1432 601 1433 602 1434 601 1436 606 1437 607 1441 608 1442 607 1444 609 1445 607 1447 610 1448 607 1449 606 1451 614 1452 615 1457 616 1458 615 1459 617 1460 615 1461 614 1463 638 1478 639 1493 647 1509 661 1524 671 1538 624 1539 625 1543 626 1545 627 1553 631 1555 632 1556 633 1557 634 1558 635 1559 636 1560 637 1561 638 1575 639 1589 631 1594 644 1596 645 1597 646 1598 647 1612 648 1613 649 1614 650 1615 644 1623 625 1625 657 1626 658 1628 659 1630 660 1635 661 1649 662 1650 663 1651 664 1652 665 1653 666 1654 658 1656 669 1661 670 1663 671 1677 672 1678 673 1679 674 1680 675 1681 676 1682 677 1683 670 1687 669 1691 682 1692 683 1694 685 1695 686 1697 687 1698 688 1700 690 1701 691 1702 692 1708 685 1710 788 1711 789 1724 790 1735 789 1737 793 1738 794 1742 795 1743 794 1745 796 1746 794 1748 798 1749 799 1750 798 1751 793 1753 805 1754 806 1763 807 1772 808 1773 807 1775 811 1776 812 1777 811 1779 819 1780 820 1786 822 1787 820 1789 830 1790 831 1791 830 1793 834 1794 835 1795 836 1796 837 1797 838 1798 839 1799 840 1800 841 1801 835 1802 834 1804 845 1805 846 1816 847 1824 849 1826 850 1827 851 1828 852 1829 853 1830 854 1831 855 1832 856 1833 849 1837 846 1838 849 1840 867 1854 897 1868 861 1870 862 1871 863 1877 865 1880 866 1881 867 1895 868 1896 869 1897 870 1898 871 1899 872 1900 873 1901 874 1902 875 1904 876 1905 877 1911 878 1919 866 1920 881 1921 882 1922 883 1923 884 1924 885 1925 886 1927 888 1933 889 1941 890 1947 891 1957 892 1958 893 1959 894 1960 896 1961 897 1975 898 1976 899 1977 900 1978 901 1979 902 1981 903 1982 904 1989 896 1991 907 1992 908 1995 881 1996 912 1997 913 1998 914 1999 915 2000 916 2001 917 2003 918 2004 919 2010 920 2018 921 2024 922 2026 924 2028 925 2035 912 2036 929 2038 930 2044 931 2049 932 2050 933 2051 934 2052 935 2053 936 2054 937 2055 938 2057 939 2058 940 2065 929 2066 865 2072 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 428, "tower.rivet", 440, "rivet/time.rivet", 561, "clockwork.rivet", 593, "rivet/note.rivet", 681, "keeper.rivet", 695, "screen.rivet", 778, "main.rivet", 943}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1877,198 +1877,192 @@ do
 		local screengui = Instance.new("ScreenGui")
 		screengui.Name = "Clocktower"
 		screengui.ResetOnSpawn = false
+		local textlabel = Instance.new("TextLabel")
+		local _90 = rivet_tick(rivet_ticks[6], textlabel, nil)
 
-		do
-			local textlabel = Instance.new("TextLabel")
-			local _90 = rivet_tick(rivet_ticks[6], textlabel, nil)
+		local function _91()
+			local _92
+			_92 = round_text()
+			local _93 = _90[1]
 
-			local function _91()
-				local _92
-				_92 = round_text()
-				local _93 = _90[1]
-
-				if _93 ~= nil and _92 ~= rivet_ticks[6][2][_93] then
-					rivet_ticks[6][2][_93] = _92
-					textlabel.Text = _92
-				end
+			if _93 ~= nil and _92 ~= rivet_ticks[6][2][_93] then
+				rivet_ticks[6][2][_93] = _92
+				textlabel.Text = _92
 			end
-
-			rivet_follow(textlabel, _91, rivet_shows[2])
-			textlabel.AnchorPoint = Vector2.new(0.5, 0)
-			textlabel.Position = UDim2.new(0.5, 0, 0, 10)
-			textlabel.Size = UDim2.new(0, 520, 0, 40)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.25
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-			textlabel.Font = Enum.Font.BuilderSansBold
-
-			do
-				do
-					local _94 = Instance.new("UICorner")
-					_94.CornerRadius = UDim.new(0, 10)
-					_94.Parent = textlabel
-				end
-
-				do
-					local _95 = Instance.new("UIPadding")
-					_95.PaddingLeft = UDim.new(0, 12)
-					_95.PaddingRight = UDim.new(0, 12)
-					_95.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
-			local frame_ = Instance.new("Frame")
-			frame_.AnchorPoint = Vector2.new(0, 1)
-			frame_.Position = UDim2.new(0, 16, 1, -16)
-			frame_.Size = UDim2.new(0, 320, 0, 168)
-			frame_.BackgroundColor3 = PANEL
-			frame_.BackgroundTransparency = 0.35
-
-			do
-				do
-					local _96 = Instance.new("UICorner")
-					_96.CornerRadius = UDim.new(0, 10)
-					_96.Parent = frame_
-				end
-
-				do
-					local _97 = Instance.new("UIPadding")
-					_97.PaddingTop = UDim.new(0, 8)
-					_97.PaddingLeft = UDim.new(0, 12)
-					_97.PaddingRight = UDim.new(0, 12)
-					_97.Parent = frame_
-				end
-
-				do
-					local _98 = Instance.new("UIListLayout")
-					_98.Padding = UDim.new(0, 4)
-					_98.Parent = frame_
-				end
-
-				local _99
-				local row: {any}? = mine()
-
-				if row ~= nil then
-					_99 = climb_text(row)
-				else
-					_99 = ""
-				end
-
-				label(_99, GOLD, 30).Parent = frame_
-				label(wind_text(), LIGHT, 22).Parent = frame_
-				hint(input_Tower_actions.wind, "Wind up").Parent = frame_
-				hint(input_Tower_actions.ring, "Ring the bell, at the top").Parent = frame_
-				local gift = Instance.new("TextButton")
-				local _100 = rivet_tick(rivet_ticks[7], gift, nil)
-
-				local function _101()
-					local _102
-					_102 = gift_text()
-					local _103 = _100[1]
-
-					if _103 ~= nil and _102 ~= rivet_ticks[7][2][_103] then
-						rivet_ticks[7][2][_103] = _102
-						gift.Text = _102
-					end
-				end
-
-				rivet_follow(gift, _101, rivet_shows[7])
-				gift.Size = UDim2.new(1, 0, 0, 28)
-				gift.BackgroundColor3 = GOLD
-				gift.TextColor3 = PANEL
-				gift.TextScaled = true
-				gift.AutoButtonColor = true
-
-				do
-					do
-						local _104 = Instance.new("UICorner")
-						_104.CornerRadius = UDim.new(0, 8)
-						_104.Parent = gift
-					end
-				end
-
-				gift.Parent = frame_
-
-				gift.Activated:Connect(rivet_thread("`on` at screen.rivet:129", function()
-					remote_open_gift:FireServer()
-				end, true))
-			end
-
-			frame_.Parent = screengui
-			local frame__ = Instance.new("Frame")
-			frame__.AnchorPoint = Vector2.new(1, 0)
-			frame__.Position = UDim2.new(1, -16, 0, 10)
-			frame__.Size = UDim2.new(0, 260, 0, 240)
-			frame__.BackgroundColor3 = PANEL
-			frame__.BackgroundTransparency = 0.35
-
-			do
-				do
-					local _105 = Instance.new("UICorner")
-					_105.CornerRadius = UDim.new(0, 10)
-					_105.Parent = frame__
-				end
-
-				do
-					local _106 = Instance.new("UIPadding")
-					_106.PaddingTop = UDim.new(0, 8)
-					_106.PaddingLeft = UDim.new(0, 12)
-					_106.PaddingRight = UDim.new(0, 12)
-					_106.Parent = frame__
-				end
-
-				do
-					local _107 = Instance.new("UIListLayout")
-					_107.Padding = UDim.new(0, 4)
-					_107.Parent = frame__
-				end
-
-				label("Climbers", DIM, 24).Parent = frame__
-
-				@native local function _108()
-					for _, row: {any} in board do
-						label(climb_text(row), LIGHT, 22).Parent = frame__
-					end
-				end
-
-				rivet_remake(frame__, _108, rivet_shows[1])
-			end
-
-			frame__.Parent = screengui
-			local textlabel_ = Instance.new("TextLabel")
-
-			local function _109()
-				textlabel_.Text = note
-			end
-
-			rivet_follow(textlabel_, _109, rivet_shows[4])
-
-			local function _110()
-				textlabel_.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel_, _110, rivet_shows[4])
-			textlabel_.AnchorPoint = Vector2.new(0.5, 0)
-			textlabel_.Position = UDim2.new(0.5, 0, 0, 58)
-			textlabel_.Size = UDim2.new(0, 340, 0, 30)
-			textlabel_.BackgroundColor3 = PANEL
-			textlabel_.BackgroundTransparency = 0.3
-			textlabel_.TextColor3 = GOLD
-			textlabel_.TextScaled = true
-
-			do
-				do
-					local _111 = Instance.new("UICorner")
-					_111.CornerRadius = UDim.new(0, 8)
-					_111.Parent = textlabel_
-				end
-			end
-
-			textlabel_.Parent = screengui
 		end
 
+		rivet_follow(textlabel, _91, rivet_shows[2])
+		textlabel.AnchorPoint = Vector2.new(0.5, 0)
+		textlabel.Position = UDim2.new(0.5, 0, 0, 10)
+		textlabel.Size = UDim2.new(0, 520, 0, 40)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.25
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+		textlabel.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _94 = Instance.new("UICorner")
+				_94.CornerRadius = UDim.new(0, 10)
+				_94.Parent = textlabel
+			end
+
+			do
+				local _95 = Instance.new("UIPadding")
+				_95.PaddingLeft = UDim.new(0, 12)
+				_95.PaddingRight = UDim.new(0, 12)
+				_95.Parent = textlabel
+			end
+		end
+
+		textlabel.Parent = screengui
+		local frame_ = Instance.new("Frame")
+		frame_.AnchorPoint = Vector2.new(0, 1)
+		frame_.Position = UDim2.new(0, 16, 1, -16)
+		frame_.Size = UDim2.new(0, 320, 0, 168)
+		frame_.BackgroundColor3 = PANEL
+		frame_.BackgroundTransparency = 0.35
+
+		do
+			local _96 = Instance.new("UICorner")
+			_96.CornerRadius = UDim.new(0, 10)
+			_96.Parent = frame_
+		end
+
+		do
+			local _97 = Instance.new("UIPadding")
+			_97.PaddingTop = UDim.new(0, 8)
+			_97.PaddingLeft = UDim.new(0, 12)
+			_97.PaddingRight = UDim.new(0, 12)
+			_97.Parent = frame_
+		end
+
+		do
+			local _98 = Instance.new("UIListLayout")
+			_98.Padding = UDim.new(0, 4)
+			_98.Parent = frame_
+		end
+
+		local _99
+		local row: {any}? = mine()
+
+		if row ~= nil then
+			_99 = climb_text(row)
+		else
+			_99 = ""
+		end
+
+		label(_99, GOLD, 30).Parent = frame_
+		label(wind_text(), LIGHT, 22).Parent = frame_
+		hint(input_Tower_actions.wind, "Wind up").Parent = frame_
+		hint(input_Tower_actions.ring, "Ring the bell, at the top").Parent = frame_
+		local gift = Instance.new("TextButton")
+		local _100 = rivet_tick(rivet_ticks[7], gift, nil)
+
+		local function _101()
+			local _102
+			_102 = gift_text()
+			local _103 = _100[1]
+
+			if _103 ~= nil and _102 ~= rivet_ticks[7][2][_103] then
+				rivet_ticks[7][2][_103] = _102
+				gift.Text = _102
+			end
+		end
+
+		rivet_follow(gift, _101, rivet_shows[7])
+		gift.Size = UDim2.new(1, 0, 0, 28)
+		gift.BackgroundColor3 = GOLD
+		gift.TextColor3 = PANEL
+		gift.TextScaled = true
+		gift.AutoButtonColor = true
+
+		do
+			do
+				local _104 = Instance.new("UICorner")
+				_104.CornerRadius = UDim.new(0, 8)
+				_104.Parent = gift
+			end
+		end
+
+		gift.Parent = frame_
+
+		gift.Activated:Connect(rivet_thread("`on` at screen.rivet:129", function()
+			remote_open_gift:FireServer()
+		end, true))
+
+		frame_.Parent = screengui
+		local frame__ = Instance.new("Frame")
+		frame__.AnchorPoint = Vector2.new(1, 0)
+		frame__.Position = UDim2.new(1, -16, 0, 10)
+		frame__.Size = UDim2.new(0, 260, 0, 240)
+		frame__.BackgroundColor3 = PANEL
+		frame__.BackgroundTransparency = 0.35
+
+		do
+			do
+				local _105 = Instance.new("UICorner")
+				_105.CornerRadius = UDim.new(0, 10)
+				_105.Parent = frame__
+			end
+
+			do
+				local _106 = Instance.new("UIPadding")
+				_106.PaddingTop = UDim.new(0, 8)
+				_106.PaddingLeft = UDim.new(0, 12)
+				_106.PaddingRight = UDim.new(0, 12)
+				_106.Parent = frame__
+			end
+
+			do
+				local _107 = Instance.new("UIListLayout")
+				_107.Padding = UDim.new(0, 4)
+				_107.Parent = frame__
+			end
+
+			label("Climbers", DIM, 24).Parent = frame__
+
+			@native local function _108()
+				for _, row: {any} in board do
+					label(climb_text(row), LIGHT, 22).Parent = frame__
+				end
+			end
+
+			rivet_remake(frame__, _108, rivet_shows[1])
+		end
+
+		frame__.Parent = screengui
+		local textlabel_ = Instance.new("TextLabel")
+
+		local function _109()
+			textlabel_.Text = note
+		end
+
+		rivet_follow(textlabel_, _109, rivet_shows[4])
+
+		local function _110()
+			textlabel_.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel_, _110, rivet_shows[4])
+		textlabel_.AnchorPoint = Vector2.new(0.5, 0)
+		textlabel_.Position = UDim2.new(0.5, 0, 0, 58)
+		textlabel_.Size = UDim2.new(0, 340, 0, 30)
+		textlabel_.BackgroundColor3 = PANEL
+		textlabel_.BackgroundTransparency = 0.3
+		textlabel_.TextColor3 = GOLD
+		textlabel_.TextScaled = true
+
+		do
+			do
+				local _111 = Instance.new("UICorner")
+				_111.CornerRadius = UDim.new(0, 8)
+				_111.Parent = textlabel_
+			end
+		end
+
+		textlabel_.Parent = screengui
 		screengui.Parent = gui
 	end
 
