@@ -35,11 +35,7 @@ pub struct Item {
     pub children: Vec<Item>,
 }
 
-/// The words before a declaration, which are names to the lexer.
-const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "player",
-];
+use super::grammar::MODIFIERS;
 
 /// What a body holds.
 #[derive(Clone, Copy, PartialEq)]
