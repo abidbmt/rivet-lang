@@ -1,0 +1,131 @@
+project	file	lines	nearest	share	copy of	BindableEvent
+1ForeverHD_TopbarPlus	src/Packages/GoodSignal.lua	103	GoodSignal	0.98	GoodSignal	
+6ixfalls_rbxts-mad-replica	src/shared/Signal.lua	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+AhdLibya_suphi-datastore	src/Signal.lua	182	sleitnick/signal	0.15	AhdLibya_suphi-datastore/src/Signal.lua	
+AlexeyLegasov63_leafframeworkrbx	Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+AngleOpera_gravity-controller	GravityController/GravityController/Utility/Signal.luau	44	Nevermore OldSignal	0.68	Nevermore OldSignal	yes
+Brawldude2_RemoteTable-Light	src/Shared/Packet/Signal.luau	74	sleitnick/signal	0.22	Brawldude2_RemoteTable-Light/src/Shared/Packet/Signal.luau	
+Distracted-Games_ModuleLoader	src/ModuleLoader/Signal.luau	312	sleitnick/signal	0.95	sleitnick/signal	
+DoesA50Hit_DTCS	Packages/_Index/thehoosky_replica@1.0.2/replica/src/ReplicaShared/Signal.luau	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+Elentium_ReactiveTable	src/dependencies/signal.luau	111	GoodSignal	0.82	GoodSignal	
+Fizzyhex_price-point	TopbarPlus/Icon/Signal.lua	275	sleitnick/signal	0.31	Fizzyhex_price-point/TopbarPlus/Icon/Signal.lua	
+JaxxonJargonGames_TreasureIsland	src/ReplicatedStorage/Icon/Signal.lua	89	Nevermore OldSignal	0.31	JaxxonJargonGames_TreasureIsland/src/ReplicatedStorage/Icon/Signal.lua	
+KashTheKing_library	packages/src/Packet/Signal.luau	74	sleitnick/signal	0.22	Brawldude2_RemoteTable-Light/src/Shared/Packet/Signal.luau	
+KyleHercegg_replica	src/ReplicaShared/Signal.lua	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+MadStudioRoblox_Replica	src/ReplicatedStorage/ReplicaShared/Signal.luau	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+Michael-48_Iris	src/libraries/UserInputService/Signal.lua	105	GoodSignal	0.92	GoodSignal	
+Mixu78_FastCastTypings	src/Signal.lua	125	sleitnick/signal	0.20	Mixu78_FastCastTypings/src/Signal.lua	yes
+Mixu78_RaycastHitboxTypings	src/GoodSignal.lua	97	GoodSignal	0.93	GoodSignal	
+Mixu78_replicaservice-typings	src/shared/MadworkScriptSignal.lua	166	sleitnick/signal	0.23	Mixu78_replicaservice-typings/src/shared/MadworkScriptSignal.lua	
+NightLapse-Studios_Pumpkin	src/Pumpkin/lib/ClassicSignal.lua	67	GoodSignal	0.45	NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	
+NightLapse-Studios_Pumpkin	src/Pumpkin/lib/Flipper/Signal.lua	47	GoodSignal	0.49	NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	
+NotBlackrus_PlayerAnimator	src/signalplus/init.luau	232	LemonSignal	0.19	NotBlackrus_PlayerAnimator/src/signalplus/init.luau	
+NotBlackrus_PlayerAnimator	Packages/_Index/alexanderlindholt_signalplus@3.7.2/signalplus/source/init.luau	232	LemonSignal	0.19	NotBlackrus_PlayerAnimator/src/signalplus/init.luau	
+NotBlackrus_PlayerAnimator	Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+OphidieDev_Replica	src/ReplicaShared/Signal.luau	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+OverHash_Roblox-TS-Libraries	flipper/src/Signal.lua	47	GoodSignal	0.49	NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	
+Parihsz_Chrono	src/Shared/Signal.luau	143	GoodSignal	0.58	Parihsz_Chrono/src/Shared/Signal.luau	
+Qquaded_Kinemium-Engine	src/libs/rbimport/src/core/signal.luau	119	sleitnick/signal	0.19	Qquaded_Kinemium-Engine/src/libs/rbimport/src/core/signal.luau	
+Qquaded_Kinemium-Engine	src/external/signal.luau	341	sleitnick/signal	0.19	Qquaded_Kinemium-Engine/src/external/signal.luau	
+Quenty_NevermoreEngine	src/tie/src/Shared/Members/Signals/TieSignalInterface.lua	103	sleitnick/signal	0.24	Quenty_NevermoreEngine/src/tie/src/Shared/Members/Signals/TieSignalInterface.lua	yes
+Quenty_NevermoreEngine	src/loader/src/Helpers/LoaderSignal.lua	116	GoodSignal	0.72	GoodSignal	
+R-unic_action-journal	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_better-queue	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_diff	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_hash	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_hierarchal-state-machine	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_rbx-formatting	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_rbx-lazy-iterator	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_rbx-range	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_serio	.lune/mock-signal.luau	316	sleitnick/signal	0.98	sleitnick/signal	
+R-unic_tether	.lune/mock-signal.luau	314	sleitnick/signal	0.98	sleitnick/signal	
+Reselim_Flipper	src/Signal.lua	47	GoodSignal	0.49	NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	
+Reselim_roact-router	src/Signal.lua	47	GoodSignal	0.49	NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	
+Scyfren_rbxts-zone-plus	src/Zone/OldSignal.lua	89	Nevermore OldSignal	0.31	JaxxonJargonGames_TreasureIsland/src/ReplicatedStorage/Icon/Signal.lua	
+Scyfren_rbxts-zone-plus	src/Zone/Signal.lua	110	GoodSignal	0.75	GoodSignal	
+Scythe-Technology_luau-roblox	src/core/signal.luau	119	sleitnick/signal	0.19	Qquaded_Kinemium-Engine/src/libs/rbimport/src/core/signal.luau	
+SirMallard_Iris	src/libraries/UserInputService/Signal.lua	105	GoodSignal	0.92	GoodSignal	
+Tadas-M_rbxts-chrono	src/Chrono/Shared/Signal.luau	143	GoodSignal	0.58	Parihsz_Chrono/src/Shared/Signal.luau	
+XopoIII_KeepBlox	src/Signal.luau	48	LimeSignal	0.38	XopoIII_KeepBlox/src/Signal.luau	
+ZachCurtis_EasyBullet	src/Signal.lua	49	sleitnick/signal	0.39	ZachCurtis_EasyBullet/src/Signal.lua	
+alicesaidhi_conch	packages/conch/src/signal.luau	29	sleitnick/signal	0.21	alicesaidhi_conch/packages/conch/src/signal.luau	
+alloy-luau_alloy	crates/alloy/std/alloy/std/signal.luau	269	sleitnick/signal	0.30	alloy-luau_alloy/crates/alloy/std/alloy/std/signal.luau	
+anexpia_syncee	src/Signal.luau	194	sleitnick/signal	0.21	anexpia_syncee/src/Signal.luau	
+anthony0br_DocumentService	src/Signal.luau	309	sleitnick/signal	1.00	sleitnick/signal	
+anthony0br_DocumentService	target/roblox/Signal.luau	309	sleitnick/signal	0.99	sleitnick/signal	
+anthony0br_DocumentService@1d3d70d	src/Signal.luau	309	sleitnick/signal	1.00	sleitnick/signal	
+anthony0br_DocumentService@1d3d70d	target/roblox/Signal.luau	309	sleitnick/signal	0.99	sleitnick/signal	
+asmeili_rbxts-fastcast-redux	src/Signal.luau	125	sleitnick/signal	0.20	Mixu78_FastCastTypings/src/Signal.lua	yes
+bajsucks_paralib	Packages/_Index/alexanderlindholt_signalplus@3.7.2/signalplus/source/init.luau	232	LemonSignal	0.19	NotBlackrus_PlayerAnimator/src/signalplus/init.luau	
+bohraz_Arch	Packages/_Index/roblox_testez@0.4.1/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+bohraz_Arch	Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+bohraz_Arch	Packages/_Index/sleitnick_signal@2.0.1/signal/init.lua	307	sleitnick/signal	1.00	sleitnick/signal	
+charliekendle_networking	src/Shared/Signals/Signal.luau	148	sleitnick/signal	0.36	charliekendle_networking/src/Shared/Signals/Signal.luau	
+chriscerie_roact-spring	src/Signal.lua	91	sleitnick/signal	0.86	sleitnick/signal	
+christopher-buss_RoQuest	RoQuest/Vendor/Signal.lua	311	sleitnick/signal	1.00	sleitnick/signal	
+christopher-buss_document-service	src/Signal.luau	309	sleitnick/signal	1.00	sleitnick/signal	
+christopher-buss_document-service	target/roblox/Signal.luau	309	sleitnick/signal	0.99	sleitnick/signal	
+dvitash_verde	plugin/src/ServerStorage/Plugin/Packages/Signal.luau	312	sleitnick/signal	1.00	sleitnick/signal	
+easy-games_chickynoid	src/ReplicatedFirst/Packages/Chickynoid/Shared/Vendor/FastSignal.lua	254	sleitnick/signal	0.33	Fizzyhex_price-point/TopbarPlus/Icon/Signal.lua	
+ericplane_Scribe	src/Internal/Signal.luau	261	sleitnick/signal	0.39	ericplane_Scribe/src/Internal/Signal.luau	
+fabideveloper_Loren-Framework	cli/project/loren/shared/Signal.luau	1002	sleitnick/signal	0.06	fabideveloper_Loren-Framework/cli/project/loren/shared/Signal.luau	
+frrazer_roblox-game-boilerplate	vendor/Replica/src/ReplicatedStorage/ReplicaShared/Signal.luau	131	sleitnick/signal	0.42	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+geartt01_bonk-blocks	src/shared/Signal.luau	62	sleitnick/signal	0.66	sleitnick/signal	yes
+hpenney2_strokescale	src/StrokeScale/signal.lua	96	GoodSignal	0.45	hpenney2_strokescale/src/StrokeScale/signal.lua	
+mastedore_spray	plugin/playground/Signal.luau	23	GoodSignal	0.39	mastedore_spray/plugin/playground/Signal.luau	yes
+matter-ecs_matter	lib/mock/BindableEvent.luau	35	sleitnick/signal	0.31	matter-ecs_matter/lib/mock/BindableEvent.luau	yes
+nezuo_spark	src/Signal.luau	25	LastTalon's signal	0.48	nezuo_spark/src/Signal.luau	
+nxtlvlrbx_cyclone	src/core/shared/external/Signal.lua	293	sleitnick/signal	0.89	sleitnick/signal	
+nxtlvlrbx_cyclone	src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	137	sleitnick/signal	0.38	nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	
+osyrisrblx_rbxts-knit	Knit/Util/Signal.lua	140	sleitnick/signal	0.82	sleitnick/signal	
+pankiikust_input_src	library/Signal.luau	105	GoodSignal	1.00	GoodSignal	
+piquu_Rotai	rotai/src/signal/init.lua	182	sleitnick/signal	0.15	AhdLibya_suphi-datastore/src/Signal.lua	
+plasma-node_CullThrottle-TS	src/Utilities/GoodSignal.luau	109	GoodSignal	0.89	GoodSignal	
+prooheckcp_RoQuest	RoQuest/Vendor/Signal.luau	311	sleitnick/signal	1.00	sleitnick/signal	
+prooheckcp_RobloxStateMachine	src/StateMachine/Vendor/Signal.lua	294	sleitnick/signal	0.89	sleitnick/signal	
+qvyra_geode	src/Quartz/Signal.luau	52	LastTalon's signal	0.35	qvyra_geode/src/Quartz/Signal.luau	
+revvy02_Tenet	Packages/_Index/roblox_testez@0.4.1/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+revvy02_Tenet	Packages/_Index/revvy02_truesignal@1.0.2/truesignal/src/init.lua	124	sleitnick/signal	0.34	revvy02_Tenet/Packages/_Index/revvy02_truesignal@1.0.2/truesignal/src/init.lua	
+revvy02_Tenet	Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	65	GoodSignal	0.32	AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	
+spectralwiz_prisma	src/Utility/Signal.luau	212	sleitnick/signal	1.00	sleitnick/signal	
+stardustdtm_combo	Combo/Signal.luau	114	GoodSignal	0.83	GoodSignal	
+stravant_DevComment	Packages/_Index/stravant_goodsignal@0.2.1/goodsignal/src/init.lua	105	GoodSignal	1.00	GoodSignal	
+synpixel_rbx-persist	lib/Signal.lua	294	sleitnick/signal	0.94	sleitnick/signal	
+ukendio_matter	lib/mock/BindableEvent.luau	35	sleitnick/signal	0.31	matter-ecs_matter/lib/mock/BindableEvent.luau	yes
+untroublee_uQueueService	src/Signal.luau	310	sleitnick/signal	1.00	sleitnick/signal	
+v-champion_nexus-sync	roblox_plugin/src/Nexus Sync/src/Plugin/Modules/Server/Signal.luau	114	GoodSignal	0.83	GoodSignal	
+wrello_Plums	Plums/Util/Signal.luau	108	sleitnick/signal	0.43	wrello_Plums/Plums/Util/Signal.luau	
+
+# 96 signal files in 82 projects; 16 more projects hold one only inside a larger module
+# sleitnick/signal	26 projects	Distracted-Games_ModuleLoader, R-unic_action-journal, R-unic_better-queue, R-unic_diff, R-unic_hash, R-unic_hierarchal-state-machine, R-unic_rbx-formatting, R-unic_rbx-lazy-iterator, R-unic_rbx-range, R-unic_serio, R-unic_tether, anthony0br_DocumentService, anthony0br_DocumentService@1d3d70d, bohraz_Arch, chriscerie_roact-spring, christopher-buss_RoQuest, christopher-buss_document-service, dvitash_verde, geartt01_bonk-blocks, nxtlvlrbx_cyclone, osyrisrblx_rbxts-knit, prooheckcp_RoQuest, prooheckcp_RobloxStateMachine, spectralwiz_prisma, synpixel_rbx-persist, untroublee_uQueueService
+# GoodSignal	12 projects	1ForeverHD_TopbarPlus, Elentium_ReactiveTable, Michael-48_Iris, Mixu78_RaycastHitboxTypings, Quenty_NevermoreEngine, Scyfren_rbxts-zone-plus, SirMallard_Iris, pankiikust_input_src, plasma-node_CullThrottle-TS, stardustdtm_combo, stravant_DevComment, v-champion_nexus-sync
+# nxtlvlrbx_cyclone/src/core/shared/external/Replica/ReplicaShared/MadSignal.luau	7 projects	6ixfalls_rbxts-mad-replica, DoesA50Hit_DTCS, KyleHercegg_replica, MadStudioRoblox_Replica, OphidieDev_Replica, frrazer_roblox-game-boilerplate, nxtlvlrbx_cyclone
+# AlexeyLegasov63_leafframeworkrbx/Packages/_Index/evaera_promise@4.0.0/promise/modules/testez/modules/lemur/lib/Signal.lua	4 projects	AlexeyLegasov63_leafframeworkrbx, NotBlackrus_PlayerAnimator, bohraz_Arch, revvy02_Tenet
+# NightLapse-Studios_Pumpkin/src/Pumpkin/lib/ClassicSignal.lua	4 projects	NightLapse-Studios_Pumpkin, OverHash_Roblox-TS-Libraries, Reselim_Flipper, Reselim_roact-router
+# AhdLibya_suphi-datastore/src/Signal.lua	2 projects	AhdLibya_suphi-datastore, piquu_Rotai
+# Brawldude2_RemoteTable-Light/src/Shared/Packet/Signal.luau	2 projects	Brawldude2_RemoteTable-Light, KashTheKing_library
+# Fizzyhex_price-point/TopbarPlus/Icon/Signal.lua	2 projects	Fizzyhex_price-point, easy-games_chickynoid
+# JaxxonJargonGames_TreasureIsland/src/ReplicatedStorage/Icon/Signal.lua	2 projects	JaxxonJargonGames_TreasureIsland, Scyfren_rbxts-zone-plus
+# Mixu78_FastCastTypings/src/Signal.lua	2 projects	Mixu78_FastCastTypings, asmeili_rbxts-fastcast-redux
+# NotBlackrus_PlayerAnimator/src/signalplus/init.luau	2 projects	NotBlackrus_PlayerAnimator, bajsucks_paralib
+# Parihsz_Chrono/src/Shared/Signal.luau	2 projects	Parihsz_Chrono, Tadas-M_rbxts-chrono
+# Qquaded_Kinemium-Engine/src/libs/rbimport/src/core/signal.luau	2 projects	Qquaded_Kinemium-Engine, Scythe-Technology_luau-roblox
+# matter-ecs_matter/lib/mock/BindableEvent.luau	2 projects	matter-ecs_matter, ukendio_matter
+# Mixu78_replicaservice-typings/src/shared/MadworkScriptSignal.lua	1 projects	Mixu78_replicaservice-typings
+# Nevermore OldSignal	1 projects	AngleOpera_gravity-controller
+# Qquaded_Kinemium-Engine/src/external/signal.luau	1 projects	Qquaded_Kinemium-Engine
+# Quenty_NevermoreEngine/src/tie/src/Shared/Members/Signals/TieSignalInterface.lua	1 projects	Quenty_NevermoreEngine
+# XopoIII_KeepBlox/src/Signal.luau	1 projects	XopoIII_KeepBlox
+# ZachCurtis_EasyBullet/src/Signal.lua	1 projects	ZachCurtis_EasyBullet
+# alicesaidhi_conch/packages/conch/src/signal.luau	1 projects	alicesaidhi_conch
+# alloy-luau_alloy/crates/alloy/std/alloy/std/signal.luau	1 projects	alloy-luau_alloy
+# anexpia_syncee/src/Signal.luau	1 projects	anexpia_syncee
+# charliekendle_networking/src/Shared/Signals/Signal.luau	1 projects	charliekendle_networking
+# ericplane_Scribe/src/Internal/Signal.luau	1 projects	ericplane_Scribe
+# fabideveloper_Loren-Framework/cli/project/loren/shared/Signal.luau	1 projects	fabideveloper_Loren-Framework
+# hpenney2_strokescale/src/StrokeScale/signal.lua	1 projects	hpenney2_strokescale
+# mastedore_spray/plugin/playground/Signal.luau	1 projects	mastedore_spray
+# nezuo_spark/src/Signal.luau	1 projects	nezuo_spark
+# qvyra_geode/src/Quartz/Signal.luau	1 projects	qvyra_geode
+# revvy02_Tenet/Packages/_Index/revvy02_truesignal@1.0.2/truesignal/src/init.lua	1 projects	revvy02_Tenet
+# wrello_Plums/Plums/Util/Signal.luau	1 projects	wrello_Plums
