@@ -106,10 +106,13 @@ fn luau_analyze() -> PathBuf {
 /// on), says about every Luau file in `dir`: what Studio's Script Analysis
 /// would show.
 fn analyzed(dir: &Path) -> String {
+    // By their names, from the folder: every case's full path at once is
+    // past what one command line holds on Windows (os error 206).
     let mut files: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|x| x == "luau"))
+        .map(|p| PathBuf::from(p.file_name().unwrap()))
         .collect();
     files.sort();
     // RIVET_CASES may pick only cases that write no Luau.
@@ -117,8 +120,9 @@ fn analyzed(dir: &Path) -> String {
         return String::new();
     }
     assert!(!files.is_empty());
-    let run = Command::new(luau_analyze())
+    let run = Command::new(rivet::tests::absolute(&luau_analyze()))
         .args(&files)
+        .current_dir(dir)
         .output()
         .unwrap_or_else(|e| {
             panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
