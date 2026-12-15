@@ -327,6 +327,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "a `*` is each player's own*",
             "a player struct *",
+            "`*.mine` can't hold *",
             "* is each player's own, made as they join*",
             "* needs a default: each player's starts*",
         ],

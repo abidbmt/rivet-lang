@@ -1,12 +1,16 @@
 use look.{GOLD, EMBER, FROST, PANEL, GREEN, GREY, RED, LIGHT, short}
 use hero.{Hero, Power, level, buy}
-use powers.{nova_ready}
+use powers.{Ready}
 use round.{Stage, Line, WAVES, round, board}
 use monsters.{HEART_MAX, heart, left}
 use rivet.note.{note}
 use rivet.time.{clock_to}
 
 client var shop_open = false
+
+client fn nova_charged() -> bool {
+    Moment.now() >= Ready.mine.nova_ready
+}
 
 client fn round_text() -> string {
     match round.stage {
@@ -155,10 +159,10 @@ client {
         }
 
         TextLabel(
-            Text: if nova_ready { "Q: nova" } else { "Q: nova, charging" },
+            Text: if nova_charged() { "Q: nova" } else { "Q: nova, charging" },
             Position: UDim2(0.5, 10, 1, -84),
             Size: UDim2(0, 220, 0, 56),
-            BackgroundColor3: if nova_ready { EMBER } else { GREY },
+            BackgroundColor3: if nova_charged() { EMBER } else { GREY },
             TextColor3: PANEL,
             TextScaled: true,
             Font: .BuilderSansBold,

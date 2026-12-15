@@ -1013,8 +1013,8 @@ pub enum TExprKind {
         /// The fields of a kept row's item that it reads only in `RowField`s.
         fields: Vec<String>,
     },
-    /// `Progress.mine`: on a client, its player's saved struct, as the server
-    /// last sent it; the struct's defaults until then.
+    /// `Progress.mine`: on a client, its player's saved struct or player
+    /// struct, as the server last sent it; the struct's defaults until then.
     SavedMine(StructId),
     /// `Net`: on a client, an input struct's `InputContext`.
     InputContext(StructId),
@@ -1163,6 +1163,9 @@ pub struct Program {
     /// For each saved struct a client reads with `.mine`, the shows its
     /// update from the server runs.
     pub mine_shows: Vec<(StructId, Vec<u32>)>,
+    /// For each player struct a client reads with `.mine`, the fields its
+    /// code there reads, in the struct's order: only these are sent.
+    pub mine_fields: Vec<(StructId, Vec<String>)>,
     pub locals: Vec<Local>,
     /// Each `fn` written inside a block, by the local that holds it: it may
     /// wait, as a top-level `fn` may, when it is only ever called.
@@ -1248,10 +1251,37 @@ impl Program {
     }
 
     /// Which structs a data store keeps: the saved ones, and every struct
-    /// a saved field holds, at any depth.
+    /// a saved field holds, at any depth; and those a player struct's
+    /// `.mine` sends, which go as a save's do.
     pub fn kept(&self) -> Vec<bool> {
-        let kept: Vec<bool> = self.structs.iter().map(|s| s.saved).collect();
+        let mut kept: Vec<bool> = self.structs.iter().map(|s| s.saved).collect();
+        for (s, names) in &self.mine_fields {
+            for (name, ty, _) in &self.structs[*s as usize].fields {
+                if names.contains(name) {
+                    let mut found = Vec::new();
+                    self.structs_in(*ty, &mut found, &mut Vec::new());
+                    for f in found {
+                        kept[f as usize] = true;
+                    }
+                }
+            }
+        }
         self.closed(kept)
+    }
+
+    /// The fields a client's `.mine` of this struct holds: every field of a
+    /// saved struct, and those client code reads of a player struct.
+    pub fn mirror_fields(&self, s: StructId) -> Vec<String> {
+        let def = &self.structs[s as usize];
+        if def.per_player {
+            return self
+                .mine_fields
+                .iter()
+                .find(|(t, _)| *t == s)
+                .map(|(_, f)| f.clone())
+                .unwrap_or_default();
+        }
+        def.fields.iter().map(|f| f.0.clone()).collect()
     }
 
     /// The structs a remote carries, read and written field by field, those

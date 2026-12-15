@@ -57,4 +57,5 @@ and kills go to the client, the shop refuses Bolt 2 at 18 coins and sells it at 
 heart and its sign follows, the heart falls, the best wave is saved and the board goes out. Then its
 client's screen follows the round and the hero, keeps the board's unchanged row and replaces the
 changed one, and shows the nova charging: 40 checks, all passed. The place itself ran 30 s on real
-Roblox with no errors.
+Roblox with no errors. Again on 2026-12-15, once the nova's charge reached the client as
+`Ready.mine.nova_ready` instead of a remote: 41 checks, all passed.

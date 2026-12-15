@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1721 11 1728 16 1730 19 1731 20 1733 22 1734 23 1737 26 1738 23 1740 30 1741 31 1742 32 1743 34 1747 35 1760 36 1772 38 1774 39 1786 41 1788 42 1809 34 1810 47 1812 57 1813 59 1817 60 1819 61 1840 63 1842 64 1866 59 1868 69 1894 70 1898 69 1901 73 1927 74 1931 73 1934 77 1935 78 1939 77 1947 81 1948 82 1952 81 1964 85 1965 86 1969 85 1977 89 1978 90 1984 91 1986 92 1991 89 1999 143 2000 144 2003 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1717 11 1725 16 1727 19 1728 20 1730 22 1731 23 1734 26 1735 23 1737 30 1738 31 1739 32 1740 34 1744 35 1757 36 1769 38 1771 39 1783 41 1785 42 1806 34 1807 47 1809 57 1810 59 1814 60 1816 61 1837 63 1839 64 1863 59 1865 69 1891 70 1895 69 1898 73 1924 74 1928 73 1931 77 1932 78 1936 77 1944 81 1945 82 1949 81 1961 85 1962 86 1966 85 1974 89 1975 90 1981 91 1983 92 1988 89 1996 143 1997 144 2000 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1169,6 +1169,23 @@ local function rivet_dirty(saved: any, record: any?)
 	end
 end
 
+-- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
+-- one Folder.
+local rivet_mirrors = nil
+
+local function rivet_mirror_remote(name: string): RemoteEvent
+	if rivet_mirrors == nil then
+		rivet_mirrors = Instance.new("Folder")
+		rivet_mirrors.Name = "RivetSaved"
+		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+	end
+
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = rivet_mirrors
+	return remote
+end
+
 local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local handlers = {}
 
@@ -1266,27 +1283,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 
 		return false, err
-	end
-
-	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
-	local folder = nil
-
-	for _, saved in kinds do
-		if saved.mirror then
-			if folder == nil then
-				folder = Instance.new("Folder")
-				folder.Name = "RivetSaved"
-			end
-
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = saved.name
-			remote.Parent = folder
-			saved.remote = remote
-		end
-	end
-
-	if folder ~= nil then
-		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 
 	local stores = {}
@@ -1725,6 +1721,7 @@ end, {
 	{"owned", {key = "string", map = "int"}, nil},
 }, rivet_dirty)
 
+Progress.remote = rivet_mirror_remote("Progress")
 local GOLD: Color3 = Color3.fromRGB(240, 200, 60)
 
 @native local function stars(n: number)

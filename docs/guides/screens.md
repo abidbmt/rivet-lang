@@ -58,7 +58,7 @@ What a property can follow:
 
 - a `var` or `client var`
 - a [`synced var`](synced.md), as the server last sent it
-- `Purse.mine`, the client's own [saved struct](saving.md)
+- `Purse.mine`, the client's own [saved struct](saving.md), and `Runner.mine`, its own [player struct](players.md#what-their-screen-shows-of-it-mine)
 - a [tag struct's](tags.md) field
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`

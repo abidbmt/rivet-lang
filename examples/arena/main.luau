@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1086 179 1090 0 1093 162 1103 24 1105 28 1106 29 1107 30 1113 32 1117 41 1118 42 1120 44 1124 45 1131 46 1134 47 1138 51 1140 44 1144 54 1145 44 1147 59 1148 60 1149 61 1151 63 1152 64 1158 65 1160 67 1161 68 1162 69 1166 73 1171 74 1172 73 1174 82 1176 103 1177 109 1178 110 1179 109 1180 111 1181 109 1182 112 1183 109 1184 103 1186 117 1187 118 1188 119 1189 118 1190 120 1191 118 1192 121 1193 118 1194 122 1195 118 1196 117 1198 127 1200 128 1201 129 1202 130 1203 131 1204 132 1205 133 1206 134 1207 135 1208 127 1210 138 1211 139 1213 141 1215 142 1216 143 1217 144 1218 146 1219 147 1220 148 1221 149 1222 141 1225 153 1227 154 1228 155 1229 156 1230 157 1231 153 1233 161 1234 162 1239 163 1241 164 1242 165 1243 166 1244 167 1245 168 1246 169 1247 163 1251 162 1254 174 1255 175 1256 176 1258 179 1268 180 1281 202 1283 204 1284 205 1290 206 1291 207 1293 209 1294 210 1297 213 1298 210 1300 216 1301 217 1303 219 1304 220 1307 221 1311 225 1312 226 1315 227 1319 236 1320 227 1322 239 1323 240 1326 241 1329 244 1331 246 1332 247 1335 250 1341 251 1347 252 1349 253 1352 256 1353 257 1354 258 1355 259 1356 260 1357 261 1358 262 1359 263 1360 264 1361 265 1362 266 1363 267 1365 270 1366 271 1370 276 1371 277 1373 278 1374 279 1375 280 1376 281 1377 282 1378 278 1379 285 1380 286 1381 287 1382 288 1383 289 1384 290 1386 291 1387 292 1395 285 1396 295 1401 296 1402 277 1403 299 1406 302 1407 303 1410 306 1411 307 1412 308 1413 309 1416 312 1418 313 1420 315 1421 316 1424 319 1430 320 1431 321 1432 323 1435 324 1436 325 1438 327 1439 328 1444 334 1445 335 1446 336 1447 337 1450 340 1451 341 1452 342 1454 344 1455 345 1459 349 1477 361 1479 363 1480 364 1482 366 1483 367 1484 368 1487 371 1489 373 1490 374 1494 378 1497 381 1498 382 1499 383 1501 385 1502 386 1505 389 1507 391 1508 392 1509 393 1510 394 1511 395 1512 396 1513 397 1514 398 1515 399 1516 400 1517 401 1518 404 1521 413 1522 414 1524 415 1527 418 1528 419 1534 420 1540 421 1541 423 1544 424 1547 427 1548 428 1553 430 1554 431 1556 432 1558 433 1562 437 1563 438 1565 440 1566 441 1568 442 1570 444 1571 445 1574 446 1577 449 1578 450 1579 451 1580 452 1581 453 1585 457 1586 458 1590 462 1608 465 1609 466 1610 467 1611 468 1612 469 1615 521 1616 522 1622 523 1632 524 1638 525 1641 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1240 179 1248 0 1251 162 1261 24 1263 28 1264 29 1265 30 1271 32 1275 41 1276 42 1278 44 1282 45 1289 46 1292 47 1296 51 1298 44 1302 54 1303 44 1305 59 1306 60 1307 61 1309 63 1310 64 1316 65 1318 67 1319 68 1320 69 1324 73 1329 74 1330 73 1332 82 1334 103 1335 109 1336 110 1337 109 1338 111 1339 109 1340 112 1341 109 1342 103 1344 117 1345 118 1346 119 1347 118 1348 120 1349 118 1350 121 1351 118 1352 122 1353 118 1354 117 1356 127 1358 128 1359 129 1360 130 1361 131 1362 132 1363 133 1364 134 1365 135 1366 127 1368 138 1369 139 1371 141 1373 142 1374 143 1375 144 1376 146 1377 147 1378 148 1379 149 1380 141 1383 153 1385 154 1386 155 1387 156 1388 157 1389 153 1391 161 1392 162 1397 163 1399 164 1400 165 1401 166 1402 167 1403 168 1404 169 1405 163 1409 162 1412 174 1413 175 1414 176 1416 179 1426 180 1439 202 1441 204 1442 205 1448 206 1449 207 1451 209 1452 210 1455 213 1456 210 1458 216 1459 217 1461 219 1462 220 1465 221 1469 225 1470 226 1473 227 1477 236 1478 227 1480 239 1481 240 1484 241 1487 244 1489 246 1490 247 1493 250 1499 251 1505 252 1507 253 1510 256 1511 257 1512 258 1513 259 1514 260 1515 261 1516 262 1517 263 1518 264 1519 265 1520 266 1521 267 1523 270 1524 271 1528 276 1529 277 1531 278 1532 279 1533 280 1534 281 1535 282 1536 278 1537 285 1538 286 1539 287 1540 288 1541 289 1542 290 1544 291 1545 292 1553 285 1554 295 1559 296 1560 277 1561 299 1564 302 1565 303 1568 306 1569 307 1570 308 1571 309 1574 312 1576 313 1578 315 1579 316 1582 319 1588 320 1589 321 1590 323 1593 324 1594 325 1596 327 1597 328 1602 334 1603 335 1604 336 1605 337 1608 340 1609 341 1610 342 1612 344 1613 345 1617 349 1635 361 1637 363 1638 364 1640 366 1641 367 1642 368 1645 371 1647 373 1648 374 1652 378 1655 381 1656 382 1657 383 1659 385 1660 386 1663 389 1665 391 1666 392 1667 393 1668 394 1669 395 1670 396 1671 397 1672 398 1673 399 1674 400 1675 401 1676 404 1679 413 1680 414 1682 415 1685 418 1686 419 1692 420 1698 421 1699 423 1702 424 1705 427 1708 429 1709 430 1711 431 1713 432 1717 436 1718 437 1720 439 1721 440 1723 441 1725 443 1726 444 1729 445 1732 448 1733 449 1734 450 1735 451 1736 452 1740 456 1741 457 1745 461 1763 464 1764 465 1765 466 1766 467 1767 468 1770 510 1771 511 1777 512 1787 513 1793 514 1796 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -572,7 +572,6 @@ end
 
 local rivet_shows = {
 	false,
-	false,
 	rivet_set(), -- Fighter.kills
 }
 
@@ -634,9 +633,6 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_cooled = Instance.new("RemoteEvent")
-remote_cooled.Name = "cooled"
-remote_cooled.Parent = rivet_remotes
 local remote_input_Casting_cast = Instance.new("RemoteEvent")
 remote_input_Casting_cast.Name = "input Casting.cast"
 remote_input_Casting_cast.Parent = rivet_remotes
@@ -673,138 +669,6 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 end
 
 local remote_input_Casting_cast_limit = rivet_limit(6)
-local rivet_pack, rivet_unpack = {}, {}
-
-do
-	local out, room = buffer.create(256), 256
-
-	@native local function grow(need: number)
-		while room < need do
-			room *= 2
-		end
-
-		local bigger = buffer.create(room)
-		buffer.copy(bigger, 0, out)
-		out = bigger
-	end
-
-	local function taken(at: number): buffer
-		local b = buffer.create(at)
-		buffer.copy(b, 0, out, 0, at)
-		return b
-	end
-
-	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	@native local function uint(b: buffer, at: number, n: number): number
-		while n >= 128 do
-			buffer.writeu8(b, at, n % 128 + 128)
-			n //= 128
-			at += 1
-		end
-
-		buffer.writeu8(b, at, n)
-		return at + 1
-	end
-
-	-- The bytes a count takes.
-	@native local function uintsize(n: number): number
-		local size = 1
-
-		while n >= 128 do
-			n //= 128
-			size += 1
-		end
-
-		return size
-	end
-
-	-- An int: zigzag, so a small negative int is small too, then as a count.
-	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	@native local function int(at: number, n: number): number
-		if n >= 0 then
-			if n < 64 then
-				buffer.writeu8(out, at, n + n)
-				return at + 1
-			elseif n < 4503599627370496 then
-				return uint(out, at, n + n)
-			end
-		elseif n >= -64 then
-			buffer.writeu8(out, at, -n - n - 1)
-			return at + 1
-		elseif n > -4503599627370496 then
-			return uint(out, at, -n - n - 1)
-		end
-
-		buffer.writeu32(out, at, 0x80808080)
-		buffer.writeu32(out, at + 4, 0x80808080)
-		buffer.writef64(out, at + 8, n)
-		return at + 16
-	end
-
-	@native local function str(at: number, s: string): number
-		local n = #s
-
-		if at + n + 8 > room then
-			grow(at + n + 8)
-		end
-
-		at = uint(out, at, n)
-		buffer.writestring(out, at, s, n)
-		return at + n
-	end
-
-	-- A count at `at`, and where the next value starts; nil past the end, or
-	-- when all eight bytes go on.
-	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
-		local n, scale = 0, 1
-
-		for i = at, math.min(at + 7, len - 1) do
-			local c = buffer.readu8(b, i)
-
-			if c < 128 then
-				return n + c * scale, i + 1
-			end
-
-			n += (c - 128) * scale
-			scale *= 128
-		end
-
-		return nil, at
-	end
-
-	@native local function readint(b: buffer, at: number, len: number): (number?, number)
-		if at < len then
-			local c = buffer.readu8(b, at)
-
-			if c < 128 then
-				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
-			end
-		end
-
-		local z, after = readuint(b, at, len)
-
-		if z ~= nil then
-			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
-		end
-
-		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
-			local n = buffer.readf64(b, at + 8)
-
-			if n // 1 == n and n * 0 == 0 then
-				return n, at + 16
-			end
-		end
-
-		return nil, at
-	end
-
-	function rivet_pack.cooled(a1, a2)
-		local out, at = buffer.create(9), 0
-		buffer.writeu8(out, at, a1)
-		buffer.writef64(out, at + 1, a2)
-		return out
-	end
-end
 
 local function rivet_heard(actions: { any })
 	local heard = { states = {}, actions = actions }
@@ -997,6 +861,296 @@ local input_Casting = rivet_heard({
 })
 
 rivet_said[1] = {"Casting.cast.Pressed", false, "a"}
+
+-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+-- numbers and an enum's case is its name. A value that does not fit its
+-- shape gives false.
+local function rivet_decode(shape: any, raw: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" then
+			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
+		elseif shape == "number" then
+			return type(raw) == "number" and raw * 0 == 0, raw
+		elseif shape == "string" then
+			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
+		elseif shape == "bool" then
+			return type(raw) == "boolean", raw
+		end
+
+		local count = if shape == "CFrame" then 12 else 3
+
+		if type(raw) ~= "table" or #raw ~= count then
+			return false, nil
+		end
+
+		for i = 1, count do
+			local n = raw[i]
+
+			if type(n) ~= "number" or n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		if shape == "Vector3" then
+			return true, Vector3.new(raw[1], raw[2], raw[3])
+		elseif shape == "Color3" then
+			return true, Color3.new(raw[1], raw[2], raw[3])
+		end
+
+		return true, CFrame.new(table.unpack(raw))
+	end
+
+	if shape.cases then
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
+	elseif shape.maybe then
+		if raw == nil then
+			return true, nil
+		end
+
+		return rivet_decode(shape.maybe, raw)
+	elseif type(raw) ~= "table" then
+		return false, nil
+	elseif shape.list then
+		-- An item that does not fit is left out.
+		local out = {}
+
+		for _, item in ipairs(raw) do
+			local fits, value = rivet_decode(shape.list, item)
+
+			if fits and value ~= nil then
+				table.insert(out, value)
+			end
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in raw do
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value = rivet_decode(shape.map, item)
+
+			if key_fits and fits and value ~= nil then
+				out[key] = value
+			end
+		end
+
+		return true, out
+	end
+
+	-- A struct: a field that does not fit takes its default, and a struct
+	-- missing a field with none does not fit.
+	local out = {}
+
+	for _, field in shape.fields do
+		local v = raw[field[1]]
+
+		if v == nil and field[4] ~= nil then
+			v = raw[field[4]]
+		end
+
+		local fits, value = rivet_decode(field[2], v)
+
+		if fits then
+			out[field[1]] = value
+		elseif field[3] ~= nil then
+			out[field[1]] = field[3]()
+		else
+			return false, nil
+		end
+	end
+
+	return true, out
+end
+
+-- The JSON a data store keeps for a value. A number that is NaN or infinite,
+-- or a string that is not UTF-8, gives false: the save leaves it out.
+local function rivet_encode(shape: any, v: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" or shape == "number" then
+			return v * 0 == 0, v
+		elseif shape == "string" then
+			return utf8.len(v) ~= nil, v
+		elseif shape == "bool" then
+			return true, v
+		end
+
+		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
+			elseif shape == "Color3" then { v.R, v.G, v.B }
+			else { v:GetComponents() }
+
+		for _, n in out do
+			if n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		return true, out
+	end
+
+	if shape.cases then
+		return true, shape.cases[v + 1]
+	elseif shape.maybe then
+		if v == nil then
+			return true, nil
+		end
+
+		return rivet_encode(shape.maybe, v)
+	elseif shape.list then
+		local out = {}
+
+		for _, item in v do
+			local fits, value = rivet_encode(shape.list, item)
+
+			if not fits then
+				return false, nil
+			end
+
+			table.insert(out, value)
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in v do
+			local fits, value = rivet_encode(shape.map, item)
+
+			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+		end
+
+		return true, out
+	end
+
+	local out = {}
+
+	for _, field in shape.fields do
+		local fits, value = rivet_encode(field[2], v[field[1]])
+
+		if not fits then
+			return false, nil
+		end
+
+		out[field[1]] = value
+	end
+
+	return true, out
+end
+
+local rivet_sending = false
+local rivet_changed = {}
+
+-- Each marked record goes to its player: only the fields that differ from
+-- what that player was sent last, and the names of optional fields now nil
+-- under "-nil", a key no field can have. Nothing goes when nothing differs.
+local function rivet_send()
+	rivet_sending = false
+
+	for saved in rivet_changed do
+		local all = saved.changed_all
+		saved.changed_all = false
+
+		for player, record in saved.saves do
+			if all or saved.changed[record] then
+				local last = saved.sent[record]
+				local first = last == nil
+
+				if first then
+					last = {}
+					saved.sent[record] = last
+				end
+
+				local out, any = {}, first
+
+				for _, field in saved.fields do
+					local name = field[1]
+					local v = record[name]
+
+					if v == nil then
+						if last[name] ~= nil then
+							last[name] = nil
+							out["-nil"] = out["-nil"] or {}
+							table.insert(out["-nil"], name)
+							any = true
+						end
+					else
+						local fits, value = rivet_encode(field[2], v)
+
+						if fits and (first or not rivet_same(last[name], value)) then
+							out[name] = value
+							last[name] = value
+							any = true
+						end
+					end
+				end
+
+				if any then
+					saved.remote:FireClient(player, out)
+				end
+			end
+		end
+
+		table.clear(saved.changed)
+	end
+
+	table.clear(rivet_changed)
+end
+
+local function rivet_dirty(saved: any, record: any?)
+	if saved.remote == nil then
+		return
+	end
+
+	if record == nil then
+		saved.changed_all = true
+	else
+		saved.changed[record] = true
+	end
+
+	rivet_changed[saved] = true
+
+	if not rivet_sending then
+		rivet_sending = true
+		task.defer(rivet_send)
+	end
+end
+
+-- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
+-- one Folder.
+local rivet_mirrors = nil
+
+local function rivet_mirror_remote(name: string): RemoteEvent
+	if rivet_mirrors == nil then
+		rivet_mirrors = Instance.new("Folder")
+		rivet_mirrors.Name = "RivetSaved"
+		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+	end
+
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = rivet_mirrors
+	return remote
+end
+
+local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+	kind.fields = fields
+	kind.saves = kind.of
+	kind.changed = {}
+	kind.sent = setmetatable({}, { __mode = "k" })
+	kind.changed_all = false
+	kind.remote = rivet_mirror_remote(name)
+
+	kind.added:Connect(function(_, record)
+		rivet_dirty(kind, record)
+	end)
+end
+
 local rivet_joined = {}
 local rivet_per_players = {}
 
@@ -1087,10 +1241,14 @@ local Fighter = rivet_per_player(function()
 	return {kills = 0, ready = {}}
 end, { "kills", "ready" })
 
+rivet_mirror_kind(Fighter, "Fighter", {
+	{"ready", {key = {cases = {"Sword", "Fireball", "Heal"}}, map = "number"}, nil},
+})
+
 rivet_per_player_start()
 local player_of
 
-local function rivet_show_Ability(value: number)
+@native local function rivet_show_Ability(value: number)
 	if value == 0 then
 		return "Sword"
 	elseif value == 1 then
@@ -1273,7 +1431,7 @@ Fighter.added:Connect(rivet_thread("`on` at main.rivet:104", function(rivet_play
 			_9.Value = rivet_it.kills
 		end
 
-		rivet_follow(_9, _10, rivet_shows[3])
+		rivet_follow(_9, _10, rivet_shows[2])
 		_9.Parent = rivet_board
 	end
 end, true))
@@ -1345,7 +1503,7 @@ end
 	end
 
 	fighter.kills += 1
-	rivet_show(rivet_shows[3])
+	rivet_show(rivet_shows[2])
 	remote_tell:FireAllClients(`{rivet_rich(killer.Name)} defeated {rivet_rich(body.name)}`)
 end
 
@@ -1537,18 +1695,15 @@ local function cast(player, ability: number, at: vector)
 		return
 	end
 
-	local now: number = os.clock()
+	local now: number = workspace:GetServerTimeNow()
 	local fighter_ready: {any} = fighter.ready
 
-	if now < (fighter_ready[ability] or 0) then
+	if now < (fighter_ready[ability] or now) then
 		return
 	end
 
 	fighter_ready[ability] = now + Ability_cooldown(ability)
-	local _16 = buffer.create(9)
-	buffer.writeu8(_16, 0, ability)
-	buffer.writef64(_16, 1, Ability_cooldown(ability))
-	remote_cooled:FireClient(player, _16)
+	rivet_dirty(Fighter, fighter)
 
 	if ability == 0 then
 		swing(player, body)
@@ -1588,31 +1743,31 @@ end
 	end
 
 	do
-		local _17 = 0
+		local _16 = 0
 
-		for _18 = 1, #fireballs do
-			local ball = fireballs[_18]
+		for _17 = 1, #fireballs do
+			local ball = fireballs[_17]
 
 			if now < ball.ends then
-				_17 += 1
-				fireballs[_17] = ball
+				_16 += 1
+				fireballs[_16] = ball
 			end
 		end
 
-		for _18 = #fireballs, _17 + 1, -1 do
-			fireballs[_18] = nil
+		for _17 = #fireballs, _16 + 1, -1 do
+			fireballs[_17] = nil
 		end
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:390", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:389", @native function(dt: number)
 	local now: number = os.clock()
 	step_dummies(now, dt)
 	step_fireballs(now, dt)
 	clear_dummies()
 end, true))
 
-input_Casting.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:446", function(player, aim: {any})
+input_Casting.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:435", function(player, aim: {any})
 	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
 	if character == nil then

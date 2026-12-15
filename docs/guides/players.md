@@ -9,18 +9,19 @@ A `player struct` is each player's own while they are in the game: made with its
 ```rivet
 player struct Runner {
     laps: int = 0
-    boost_at: number = 0
+    boost_ready: Moment = Moment.now()
 }
 
 @limit(per_second: 4)
 server remote fn boost(player: Player) {
     let runner = Runner.of(player) ?? return
+    let now = Moment.now()
 
-    if os.clock() < runner.boost_at {
+    if now < runner.boost_ready {
         return
     }
 
-    runner.boost_at = os.clock() + 5
+    runner.boost_ready = now + 5
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.WalkSpeed += 8
 }
@@ -38,7 +39,25 @@ fn new_round() {
 }
 ```
 
-It is the server's: a client can't read it, and it can't be made with `Runner()`, copied or sent. No map keyed by player to clear when they leave, so none that leaks.
+It is the server's, and it can't be made with `Runner()`, copied or sent. No map keyed by player to clear when they leave, so none that leaks.
+
+## What their screen shows of it: `.mine`
+
+On a client, `Runner.mine` is its own player's `Runner`, as the server last sent it. The server sends the fields client code reads, once the code that changed them is done, and all of them as the player joins, so no remote is written to keep the client's copy, and a screen that reads it follows it ([screens](screens.md)):
+
+```rivet
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Boost", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{Runner.mine.laps} laps")
+        TextLabel(Text: if Moment.now() < Runner.mine.boost_ready { "Boost charging" } else { "Boost ready" })
+    }
+}
+```
+
+A time both sides read is a `Moment`, not `os.clock()`, which each side counts on its own. Only that player's client gets it; what every client sees is a [`synced var`](synced.md). A client can't change its copy, since the next send would undo it, and a field it reads holds what a save can: an Instance stays on the server.
 
 ## What a player keeps: saved struct
 
