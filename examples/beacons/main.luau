@@ -2320,111 +2320,6 @@ end, {
 Fighter.remote = rivet_mirror_remote("Fighter")
 local rivet_joined = {}
 local rivet_per_players = {}
-local rivet_player_life_kinds = {}
-
-local function rivet_player_life_end(p: Player)
-	task.defer(function()
-		for _, kind in rivet_player_life_kinds do
-			local x = kind.of[p]
-
-			if x ~= nil then
-				for _, f in kind.life_heard do
-					f(p, x)
-				end
-			end
-		end
-	end)
-end
-
-local function rivet_player_life_watch(p: Player)
-	local ends = {}
-
-	local function each(body: Model)
-		if ends[body] ~= nil then
-			return
-		end
-
-		local links = {}
-		local ended = false
-
-		local function done()
-			if ended then
-				return
-			end
-
-			ended = true
-			ends[body] = nil
-
-			for _, c in links do
-				c:Disconnect()
-			end
-
-			rivet_player_life_end(p)
-		end
-
-		ends[body] = done
-
-		local function heard(h: Instance)
-			if not h:IsA("Humanoid") then
-				return false
-			end
-
-			local humanoid = h :: Humanoid
-
-			table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
-				if humanoid.Health <= 0 then
-					done()
-				end
-			end))
-
-			table.insert(links, humanoid.Died:Connect(done))
-
-			if humanoid.Health <= 0 then
-				done()
-			end
-
-			return true
-		end
-
-		local h = body:FindFirstChildOfClass("Humanoid")
-
-		if h == nil or not heard(h) then
-			local waiting
-
-			waiting = body.ChildAdded:Connect(function(x)
-				if heard(x) then
-					waiting:Disconnect()
-				end
-			end)
-
-			table.insert(links, waiting)
-		end
-
-		table.insert(links, body.Destroying:Connect(done))
-	end
-
-	p.CharacterAdded:Connect(each)
-
-	p.CharacterRemoving:Connect(function(body)
-		local f = ends[body]
-
-		if f ~= nil then
-			f()
-		end
-	end)
-
-	if p.Character ~= nil then
-		each(p.Character)
-	end
-end
-
-local function rivet_player_life_reset(kind: any, x: any)
-	local fresh = kind.fresh()
-
-	for _, k in kind.life_keys do
-		x[k] = fresh[k]
-	end
-end
 
 local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
@@ -2441,7 +2336,13 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 			end,
 		}
 
-		table.insert(rivet_player_life_kinds, kind)
+		function kind.life_reset(x: any)
+			local new = fresh()
+
+			for _, k in life do
+				x[k] = new[k]
+			end
+		end
 	end
 
 	kind.added = {
@@ -2480,10 +2381,6 @@ local function rivet_join(p: Player)
 
 	table.insert(rivet_joined, p)
 
-	if #rivet_player_life_kinds > 0 then
-		rivet_player_life_watch(p)
-	end
-
 	for _, kind in rivet_per_players do
 		local x = kind.fresh()
 		kind.of[p] = x
@@ -2496,6 +2393,109 @@ end
 
 local function rivet_per_player_start()
 	local Players = game:GetService("Players")
+
+	local function life_ended(p: Player)
+		task.defer(function()
+			for _, kind in rivet_per_players do
+				local x = kind.of[p]
+
+				if x ~= nil and kind.life ~= nil then
+					for _, f in kind.life_heard do
+						f(p, x)
+					end
+				end
+			end
+		end)
+	end
+
+	local function watch(p: Player)
+		local ends = {}
+
+		local function each(body: Model)
+			if ends[body] ~= nil then
+				return
+			end
+
+			local links = {}
+			local ended = false
+
+			local function done()
+				if ended then
+					return
+				end
+
+				ended = true
+				ends[body] = nil
+
+				for _, c in links do
+					c:Disconnect()
+				end
+
+				life_ended(p)
+			end
+
+			ends[body] = done
+
+			local function heard(h: Instance)
+				if not h:IsA("Humanoid") then
+					return false
+				end
+
+				local humanoid = h :: Humanoid
+
+				table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+					if humanoid.Health <= 0 then
+						done()
+					end
+				end))
+
+				table.insert(links, humanoid.Died:Connect(done))
+
+				if humanoid.Health <= 0 then
+					done()
+				end
+
+				return true
+			end
+
+			local h = body:FindFirstChildOfClass("Humanoid")
+
+			if h == nil or not heard(h) then
+				local waiting
+
+				waiting = body.ChildAdded:Connect(function(x)
+					if heard(x) then
+						waiting:Disconnect()
+					end
+				end)
+
+				table.insert(links, waiting)
+			end
+
+			table.insert(links, body.Destroying:Connect(done))
+		end
+
+		p.CharacterAdded:Connect(each)
+
+		p.CharacterRemoving:Connect(function(body)
+			local f = ends[body]
+
+			if f ~= nil then
+				f()
+			end
+		end)
+
+		if p.Character ~= nil then
+			each(p.Character)
+		end
+	end
+
+	Players.PlayerAdded:Connect(watch)
+
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+
 	Players.PlayerAdded:Connect(rivet_join)
 
 	Players.PlayerRemoving:Connect(function(p)
@@ -2654,7 +2654,7 @@ local function Ability_price(self: number)
 end
 
 Soldier.life:Connect(rivet_thread("`on` at arena.rivet:29", function(player, soldier_: {any})
-	rivet_player_life_reset(Soldier, soldier_)
+	Soldier.life_reset(soldier_)
 	rivet_dirty(Soldier, soldier_)
 end, true))
 
@@ -3158,11 +3158,11 @@ end
 	end
 end
 
-rivet_top.params = RaycastParams.new()
+local params: RaycastParams = RaycastParams.new()
 
 function rivet_top.ray(from: vector, to: vector, except: {any})
-	rivet_top.params.ExcludeInstances = except
-	local found: RaycastResult = workspace:Raycast(from, to - from, rivet_top.params)
+	params.ExcludeInstances = except
+	local found: RaycastResult = workspace:Raycast(from, to - from, params)
 
 	if found == nil then
 		return nil
@@ -3485,7 +3485,7 @@ end
 	return false
 end
 
-@native function rivet_top.hurt(player, damage_: number, by, with_: string, side: number)
+@native local function hurt(player, damage_: number, by, with_: string, side: number)
 	local humanoid
 	local it__ = body_of(player)
 
@@ -3560,7 +3560,7 @@ end
 	remote_tell:FireClient(taker, `You took down {rivet_rich(player.DisplayName)}: +{5} coins`)
 end
 
-@native function rivet_top.hit_beacon(beacon_, damage_: number, by)
+@native local function hit_beacon(beacon_, damage_: number, by)
 	local beacon_hp__: number = rivet_Beacon_hp(beacon_)
 
 	if beacon_hp__ <= 0 then
@@ -3576,7 +3576,7 @@ end
 	end
 end
 
-@native function rivet_top.hit_relay(relay_, damage_: number, by)
+@native local function hit_relay(relay_, damage_: number, by)
 	local relay_hp_: number = rivet_Relay_hp(relay_)
 
 	if relay_hp_ <= 0 then
@@ -3664,7 +3664,7 @@ end
 			local hit: number = blast(walls, d, radius)
 
 			if hit > 0 then
-				rivet_top.hit_beacon(beacon_, hit, shot.by)
+				hit_beacon(beacon_, hit, shot.by)
 			end
 		end
 	end
@@ -3674,7 +3674,7 @@ end
 			local hit: number = blast(walls, vector.magnitude(relay_.Position - shot.at), radius)
 
 			if hit > 0 then
-				rivet_top.hit_relay(relay_, hit, shot.by)
+				hit_relay(relay_, hit, shot.by)
 			end
 		end
 	end
@@ -3726,7 +3726,7 @@ end
 		local hit: number = blast(full, vector.magnitude(at - shot.at), radius)
 
 		if hit > 0 then
-			rivet_top.hurt(player, hit, shot.by, rivet_top.with(shot), shot.side)
+			hurt(player, hit, shot.by, rivet_top.with(shot), shot.side)
 		end
 	end
 end
@@ -3752,7 +3752,7 @@ end
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == enemy and vector.magnitude(beacon_.Position - shot.at) < beacon_.Size.X / 2 + 1 then
 			if g.splash == 0 then
-				rivet_top.hit_beacon(beacon_, walls, shot.by)
+				hit_beacon(beacon_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3763,7 +3763,7 @@ end
 	for _, relay_ in rivet_tagged("Relay", "BasePart") do
 		if rivet_Relay_side(relay_) == enemy and rivet_Relay_hp(relay_) > 0 and vector.magnitude(relay_.Position - shot.at) < 4 then
 			if g.splash == 0 then
-				rivet_top.hit_relay(relay_, walls, shot.by)
+				hit_relay(relay_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3801,7 +3801,7 @@ end
 			return
 		end
 
-		rivet_top.hurt(player, power(shot), shot.by, rivet_top.with(shot), shot.side)
+		hurt(player, power(shot), shot.by, rivet_top.with(shot), shot.side)
 
 		if not g.pierces then
 			land(shot)
@@ -4625,9 +4625,9 @@ return {
 	["combat"] = {
 		body_of = body_of,
 		shielded = rivet_top.shielded,
-		hurt = rivet_top.hurt,
-		hit_beacon = rivet_top.hit_beacon,
-		hit_relay = rivet_top.hit_relay,
+		hurt = hurt,
+		hit_beacon = hit_beacon,
+		hit_relay = hit_relay,
 		fresh_tallies = rivet_top.fresh_tallies,
 	},
 	["shots"] = {
