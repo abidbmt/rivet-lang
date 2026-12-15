@@ -1,0 +1,5 @@
+15
+assert.rivet:3: `hp + by <= 100` is false
+stacktrace:
+[C] function error
+assert.rivet:3

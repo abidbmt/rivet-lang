@@ -1,0 +1,30 @@
+alias-errors.rivet:1:6: error: `Loop` names itself: a type alias is another name for a type that is already there
+  1 | type Loop = [Loop]
+    |      ^^^^
+   help: a struct or an enum can hold itself in a list or an optional field
+alias-errors.rivet:2:6: error: `A` names itself: a type alias is another name for a type that is already there
+  2 | type A = B
+    |      ^
+   help: a struct or an enum can hold itself in a list or an optional field
+alias-errors.rivet:5:8: error: `Box` is given its types where it is named: `Box[int]`
+  5 | let a: Box = [1]
+    |        ^^^
+alias-errors.rivet:6:8: error: `Box` takes one type in `[]`
+  6 | let b: Box[int, int] = [1]
+    |        ^^^^^^^^^^^^^
+alias-errors.rivet:7:12: error: `T` would be int?, and a type parameter stands for a value that is never nil
+  7 | let c: Box[int?] = []
+    |            ^^^^
+alias-errors.rivet:7:20: error: an empty list needs its type: `let names: [string] = []`
+  7 | let c: Box[int?] = []
+    |                    ^^
+alias-errors.rivet:9:9: error: `Size` is another name for the type int, not a value
+  9 | let d = Size
+    |         ^^^^
+alias-errors.rivet:10:6: error: `int` is already a type
+  10 | type int = number
+     |      ^^^
+alias-errors.rivet:13:10: error: a type inside a block is planned, not built yet
+  13 |     type Inner = int
+     |          ^^^^^
+    help: language.md lists what is built and what is planned

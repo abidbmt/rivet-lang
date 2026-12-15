@@ -46,6 +46,7 @@ The methods:
 | | |
 |---|---|
 | `push(x)` | adds `x` at the end |
+| `pop()` | takes the last item out and gives it, or `nil` when there is none |
 | `remove(i)` | takes the item at `i` out and gives it; the rest move down |
 | `retain(f)` | keeps the items `f` says yes to |
 | `len()` | counts the items |
@@ -53,6 +54,10 @@ The methods:
 | `copy()` | a new list of the same items |
 | `sort(f)` | puts it in order: `a` before `b` where `f(a, b)` says yes |
 | `clear()` | empties it |
+| `find(f)` | the first item `f` says yes to, or `nil` |
+| `contains(x)` | whether an item is `==` to `x` |
+| `filter(f)` | a new list of the items `f` says yes to |
+| `map(f)` | a new list of what `f` gives for each item |
 
 ```rivet
 let first = names.remove(1)
@@ -70,6 +75,15 @@ for p in primes {
 }
 
 print(sum)
+```
+
+`find`, `filter` and `map` take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
+
+```rivet
+let big = primes.find(|p| p > 4) ?? 0
+let odd = primes.filter(|p| p % 2 == 1)
+let labels = primes.map(|p| "#{p}")
+print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
 ```
 
 ## Maps
@@ -138,6 +152,7 @@ Ana, Bo, Cy
 Ana, then Bo
 best 75
 17
+5, [3, 5, 7], ["#2", "#3", "#5", "#7"], has 5: true
 20
 turret costs 20
 mine costs 12

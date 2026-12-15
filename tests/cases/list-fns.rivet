@@ -1,0 +1,45 @@
+struct Row {
+    name: string
+    caught: int
+}
+
+let board = [Row(name: "Ana", caught: 3), Row(name: "Bo", caught: 0), Row(name: "Cy", caught: 7)]
+
+fn caught_by(name: string) -> int {
+    board.find(|row| row.name == name)?.caught ?? -1
+}
+
+print(caught_by("Cy"))
+print(caught_by("Dee"))
+let names = board.map(|row| row.name)
+print(names.join(", "))
+let busy = board.filter(|row| row.caught > 0)
+print(busy.len())
+print(names.contains("Bo"))
+print(names.contains("Zed"))
+let last = names.pop() ?? "none"
+print(last)
+print(names)
+names.pop()
+print(names)
+let empty: [int] = []
+print(empty.pop() ?? -1)
+
+fn doubled(n: int) -> int {
+    n * 2
+}
+
+let nums = [1, 2, 3]
+print(nums.map(doubled))
+let check = |n: int| n > 1
+print(nums.filter(check))
+print(nums.find(check) ?? 0)
+
+let labels = nums.map(|n| {
+    let half = n / 2
+    "{n}: {half}"
+})
+
+print(labels)
+let twice = nums.map(|n| n * 2).filter(|n| n > 2)
+print(twice)

@@ -107,6 +107,20 @@ print("{ratio}, {empty.len()} names, nothing found: {found == nil}")
 
 `Part?` is a `Part` or `nil`. [Chapter 7](07-nil.md) is all about `?`.
 
+`type` gives a type a second name, which reads better where the same type has a job of its own:
+
+```rivet
+type PlayerId = int
+
+type Tally = [PlayerId: int]
+
+let tally: Tally = [:]
+tally[7] = 30
+print(tally)
+```
+
+`print` and `{}` in a string show any value as Rivet writes it: a list as `[2, 3]`, a map as `[7: 30]`, a struct with its fields named.
+
 ## Strings to numbers
 
 `int.parse` and `number.parse` read a number from text. Text might not hold one, so they give `int?` and `number?`: you must say what happens when it doesn't. `??` gives a value for that case.
@@ -131,6 +145,7 @@ $ rivet run tour/main.rivet
 85
 7
 1, 0 names, nothing found: true
+[7: 30]
 125.5
 100
 ```

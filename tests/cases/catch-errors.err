@@ -1,17 +1,14 @@
-catch-errors.rivet:9:9: error[result]: `catch` goes before a Roblox call that can fail, and this is Result[int, string]
+catch-errors.rivet:9:9: error: `catch` goes before a Roblox call that can fail, and this is Result[int, string]
   9 | let a = catch half(4)
     |         ^^^^^^^^^^^^^
    help: a Result already holds its error: `match` it, or give a value with `??`
-catch-errors.rivet:10:9: error[result]: `catch` goes before a Roblox call that can fail, and this is int
+catch-errors.rivet:10:9: error: `catch` goes before a Roblox call that can fail, and this is int
   10 | let b = catch 5
      |         ^^^^^^^
-catch-errors.rivet:11:9: error[result]: `catch` goes before a Roblox call that can fail, and this is ()
+catch-errors.rivet:11:9: error: `catch` goes before a Roblox call that can fail, and this is ()
   11 | let c = catch print("x")
      |         ^^^^^^^^^^^^^^^^
-catch-errors.rivet:12:6: error[wrong-type]: `warn` takes a number, a string or a bool, and this is Vector3
-  12 | warn(Vector3(1, 2, 3))
-     |      ^^^^^^^^^^^^^^^^
-catch-errors.rivet:13:1: error[result]: this gives back a Result, and nothing looks at it: what went wrong would be lost
-  13 | catch workspace.FindFirstChild("Box")
+catch-errors.rivet:12:1: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+  12 | catch workspace.FindFirstChild("Box")
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose

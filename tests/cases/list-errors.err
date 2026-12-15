@@ -50,3 +50,32 @@ list-errors.rivet:16:20: error[wrong-type]: expected bool, and this is int
 list-errors.rivet:17:1: error[no-member]: `sort` is written `list.sort(|a, b| a.score > b.score)`
   17 | counts.sort()
      | ^^^^^^^^^^^^^
+list-errors.rivet:18:1: error: this value is not used
+  18 | counts.find(|n| n)
+     | ^^^^^^^^^^^^^^^^^^
+list-errors.rivet:18:17: error: expected bool, and this is int
+  18 | counts.find(|n| n)
+     |                 ^
+list-errors.rivet:19:22: error: a list cannot hold nil, and this holds int?
+  19 | let bad = counts.map(|n| if n > 1 { n } else { nil })
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: a map, `[int: Part]`, can leave places empty
+list-errors.rivet:20:23: error: a list holds values, and this gives none
+  20 | let none = counts.map(|n| print(n))
+     |                       ^^^^^^^^^^^^
+list-errors.rivet:21:1: error: this value is not used
+  21 | counts.filter(|n| n > 1)
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `list.retain(|item| keep)` keeps them in the list itself
+list-errors.rivet:22:1: error: this value is not used
+  22 | counts.contains("one")
+     | ^^^^^^^^^^^^^^^^^^^^^^
+list-errors.rivet:22:17: error: expected int, and this is string
+  22 | counts.contains("one")
+     |                 ^^^^^
+list-errors.rivet:23:11: error: `pop` is written `list.pop()`
+  23 | let top = counts.pop(1)
+     |           ^^^^^^^^^^^^^
+list-errors.rivet:24:24: error: `map` takes a function of one int, and this is int
+  24 | let wrong = counts.map(5)
+     |                        ^

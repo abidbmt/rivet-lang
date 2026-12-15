@@ -151,8 +151,8 @@ const MODIFIERS: &[&str] = &[
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
-    "spawn", "after", "defer", "test", "bench", "measure", "client", "Ok", "Err", "time",
+    "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
+    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "client", "Ok", "Err", "time",
     "require", "Lifetime",
 ];
 
@@ -581,6 +581,7 @@ impl Analysis {
             Sym::Field(..) => (Kind::Property, 0),
             Sym::Case(..) => (Kind::EnumMember, 0),
             Sym::TypeParam(_) => (Kind::TypeParameter, 0),
+            Sym::Alias(_) => (Kind::Type, 0),
         }
     }
 
@@ -954,6 +955,10 @@ impl Analysis {
                     format!("{}.{}", d.name, self.case_text(&d.cases[i as usize]))
                 }
                 Sym::TypeParam(t) => format!("type parameter {}", ty(t)),
+                Sym::Alias(a) => {
+                    let (name, t) = &p.aliases[a as usize];
+                    format!("type {name} = {}", ty(*t))
+                }
             },
         }
     }
@@ -1025,7 +1030,8 @@ impl Analysis {
                 }
                 Ty::List(_) => {
                     names = [
-                        "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
+                        "find", "contains", "filter", "map",
                     ]
                     .map(String::from)
                     .to_vec()
@@ -1246,6 +1252,11 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
         "copy" => "list.copy() -> list, a new list of the same items",
+        "pop" => "list.pop() -> value?, the last one taken out, or nil",
+        "find" => "list.find(|value| wanted) -> value?, the first one, or nil",
+        "contains" => "list.contains(value) -> bool",
+        "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
+        "map" => "list.map(|value| made) -> list, a new list of what each made",
         _ => return None,
     })
 }
