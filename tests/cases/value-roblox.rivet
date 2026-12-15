@@ -19,6 +19,9 @@ test("a mark is its part, its place and its look") {
     expect(first != Mark(part: two, at: Vector3(1, 2, 3)))
     expect(first != Mark(part: one, at: Vector3(1, 2, 4)))
     expect(first != Mark(part: one, at: Vector3(1, 2, 3), look: .Neon))
+    let lost = Vector3(0 / 0, 0, 0)
+    expect(Mark(part: one, at: lost) == Mark(part: one, at: lost))
+    expect(Mark(part: one, at: lost) != Mark(part: one, at: Vector3(0, 0, 0)))
 }
 
 test("marks count by value") {

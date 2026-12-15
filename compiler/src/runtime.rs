@@ -30,20 +30,59 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
 
-/// Each Instance, enum item or value struct a value struct's field holds, by
-/// a number of its own, for the key of the value struct's pool. A thing gone
-/// takes its number with it, and no number is given twice.
-pub const VALUE_ID: &str = r#"local rivet_ids = setmetatable({}, {__mode = "k"})
-local rivet_last_id = 0
-local function rivet_id(x: any): number
-	local id = rivet_ids[x]
-	if id == nil then
-		rivet_last_id += 1
-		id = rivet_last_id
-		rivet_ids[x] = id
+/// What every value struct's pool shares (`luau.rs`, `value_pool`). A pool
+/// is a table of rows, one level a field: the first field's value finds a
+/// row, the next field's value a row in it, and the last the value struct
+/// itself. Each row holds what it finds weakly, so a value struct nothing
+/// else holds goes; `rivet_value_up` keeps a row while anything found
+/// through it is held. `rivet_value_find` is the way when a row or the
+/// value struct isn't there yet: it makes the rows, and keeps `made` for
+/// these values, or gives the one kept already. A key is the value itself,
+/// so a number, a string, a Vector3, an Instance or another value struct
+/// finds by what it is, `-0` as `0`; `nil` and NaN, which can't be keys,
+/// have keys of their own.
+pub const VALUE_POOL: &str = r##"local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
+local rivet_value_up = setmetatable({}, {__mode = "k"})
+
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
 	end
-	return id
-end"#;
+
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
+end
+
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end"##;
 
 /// `list.sort(before)`: runs of 16 put in order one by one, then merged
 /// two by two. A value moves ahead of another only when `before` says so,

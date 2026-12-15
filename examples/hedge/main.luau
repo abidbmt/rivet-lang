@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1624 282 1631 0 1633 8 1634 13 1635 8 1638 17 1642 22 1643 23 1644 22 1646 27 1647 28 1648 29 1649 30 1650 31 1652 33 1653 34 1654 36 1666 39 1669 40 1670 41 1673 44 1674 45 1676 46 1677 47 1678 48 1679 49 1681 51 1682 52 1684 54 1690 58 1691 59 1692 60 1696 64 1697 60 1699 68 1700 69 1702 71 1703 72 1704 73 1706 75 1707 76 1720 79 1721 80 1727 86 1728 80 1730 90 1731 91 1732 90 1734 94 1735 95 1741 94 1743 99 1744 100 1746 102 1747 103 1748 104 1754 105 1758 109 1759 105 1761 114 1762 115 1763 116 1769 118 1770 119 1776 121 1779 122 1780 124 1784 125 1787 126 1789 128 1794 133 1797 136 1798 133 1800 140 1801 141 1802 140 1804 144 1805 145 1806 144 1808 156 1809 157 1810 158 1811 159 1813 161 1814 162 1815 163 1817 165 1818 166 1820 168 1821 169 1822 170 1827 175 1828 170 1830 255 1831 256 1832 257 1833 258 1834 259 1835 260 1836 261 1837 262 1838 263 1840 282 1850 283 1863 289 1864 290 1870 292 1871 293 1872 294 1875 297 1878 299 1879 300 1882 303 1883 300 1885 306 1886 307 1892 309 1895 310 1898 313 1900 314 1903 315 1904 316 1906 318 1909 319 1913 323 1914 324 1918 331 1920 334 1921 335 1922 336 1923 338 1927 339 1929 340 1930 341 1931 342 1932 343 1933 344 1934 345 1935 339 1938 348 1940 349 1941 350 1942 351 1943 352 1944 348 1948 338 1950 356 1951 357 1952 358 1953 359 1954 360 1956 362 1957 363 1962 368 1964 370 1965 371 1968 374 1969 371 1971 377 1972 378 1974 379 1975 380 1976 381 1977 382 1978 383 1979 384 1980 385 1981 378 1984 390 1985 391 1987 393 1989 394 1990 395 1991 396 1992 397 1993 398 1994 399 1995 400 1996 401 1997 393 1999 404 2000 405 2001 406 2002 407 2003 408 2004 409 2005 410 2006 411 2007 412 2008 413 2010 415 2011 416 2020 404 2022 419 2023 420 2027 425 2028 426 2029 427 2030 428 2031 429 2032 430 2033 431 2034 432 2035 433 2036 434 2038 436 2039 437 2048 426 2049 440 2051 442 2052 443 2053 444 2056 447 2057 448 2059 450 2060 451 2061 452 2066 495 2067 496 2068 497 2069 498 2075 500 2079 509 2080 510 2082 512 2086 513 2093 514 2096 515 2100 519 2102 512 2106 522 2107 512 2109 527 2110 528 2112 530 2113 531 2119 533 2120 534 2124 538 2129 539 2130 538 2132 542 2133 543 2139 544 2140 543 2142 558 2143 559 2144 560 2146 562 2147 563 2148 564 2150 565 2155 566 2156 567 2157 568 2158 569 2160 571 2161 572 2169 574 2175 575 2177 576 2178 577 2179 578 2180 579 2181 580 2182 581 2183 582 2184 575 2188 574 2191 562 2193 587 2194 588 2195 589 2197 596 2198 597 2199 598 2202 601 2203 602 2205 604 2206 605 2207 606 2208 607 2211 610 2217 616 2218 617 2231 618 2232 619 2233 618 2235 623 2236 624 2237 625 2239 627 2240 628 2246 629 2252 630 2254 632 2255 633 2256 634 2260 638 2261 634 2263 641 2264 642 2265 643 2271 644 2277 646 2280 647 2281 648 2283 649 2288 715 2289 716 2290 0", {"rules.rivet", 0, "look.rivet", 254, "rivet/note.rivet", 263, "keeper.rivet", 277, "garden.rivet", 325, "rivet/hits.rivet", 484, "gardener.rivet", 545, "screen.rivet", 652, "main.rivet", 710}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1682 282 1689 0 1691 8 1692 13 1693 8 1696 17 1700 22 1701 23 1702 22 1704 27 1705 28 1706 29 1707 30 1708 31 1710 33 1711 34 1712 36 1724 39 1727 40 1728 41 1731 44 1732 45 1734 46 1735 47 1736 48 1737 49 1739 51 1740 52 1742 54 1748 58 1749 59 1750 60 1754 64 1755 60 1757 68 1758 69 1760 71 1761 72 1762 73 1764 75 1765 76 1778 79 1779 80 1785 86 1786 80 1788 90 1789 91 1790 90 1792 94 1793 95 1799 94 1801 99 1802 100 1804 102 1805 103 1806 104 1812 105 1816 109 1817 105 1819 114 1820 115 1821 116 1827 118 1828 119 1834 121 1837 122 1838 124 1842 125 1845 126 1847 128 1852 133 1855 136 1856 133 1858 140 1859 141 1860 140 1862 144 1863 145 1864 144 1866 156 1867 157 1868 158 1869 159 1871 161 1872 162 1873 163 1875 165 1876 166 1878 168 1879 169 1880 170 1885 175 1886 170 1888 255 1889 256 1890 257 1891 258 1892 259 1893 260 1894 261 1895 262 1896 263 1898 282 1908 283 1921 289 1922 290 1928 292 1929 293 1930 294 1933 297 1936 299 1937 300 1940 303 1941 300 1943 306 1944 307 1950 309 1953 310 1956 313 1958 314 1961 315 1962 316 1964 318 1967 319 1971 323 1972 324 1976 331 1978 334 1979 335 1980 336 1981 338 1985 339 1987 340 1988 341 1989 342 1990 343 1991 344 1992 345 1993 339 1996 348 1998 349 1999 350 2000 351 2001 352 2002 348 2006 338 2008 356 2009 357 2010 358 2011 359 2012 360 2014 362 2015 363 2020 368 2022 370 2023 371 2026 374 2027 371 2029 377 2030 378 2032 379 2033 380 2034 381 2035 382 2036 383 2037 384 2038 385 2039 378 2042 390 2043 391 2045 393 2047 394 2048 395 2049 396 2050 397 2051 398 2052 399 2053 400 2054 401 2055 393 2057 404 2058 405 2059 406 2060 407 2061 408 2062 409 2063 410 2064 411 2065 412 2066 413 2068 415 2069 416 2078 404 2080 419 2081 420 2085 425 2086 426 2087 427 2088 428 2089 429 2090 430 2091 431 2092 432 2093 433 2094 434 2096 436 2097 437 2106 426 2107 440 2109 442 2110 443 2111 444 2114 447 2115 448 2117 450 2118 451 2119 452 2124 495 2125 496 2126 497 2127 498 2133 500 2137 509 2138 510 2140 512 2144 513 2151 514 2154 515 2158 519 2160 512 2164 522 2165 512 2167 527 2168 528 2170 530 2171 531 2177 533 2178 534 2182 538 2187 539 2188 538 2190 542 2191 543 2197 544 2198 543 2200 558 2201 559 2202 560 2204 562 2205 563 2206 564 2208 565 2213 566 2214 567 2215 568 2216 569 2218 571 2219 572 2227 574 2233 575 2235 576 2236 577 2237 578 2238 579 2239 580 2240 581 2241 582 2242 575 2246 574 2249 562 2251 587 2252 588 2253 589 2255 596 2256 597 2257 598 2260 601 2261 602 2263 604 2264 605 2265 606 2266 607 2269 610 2275 616 2276 617 2289 618 2290 619 2291 618 2293 623 2294 624 2295 625 2297 627 2298 628 2304 629 2310 630 2312 632 2313 633 2314 634 2318 638 2319 634 2321 641 2322 642 2323 643 2329 644 2335 646 2338 647 2339 648 2341 649 2346 715 2347 716 2348 0", {"rules.rivet", 0, "look.rivet", 254, "rivet/note.rivet", 263, "keeper.rivet", 277, "garden.rivet", 325, "rivet/hits.rivet", 484, "gardener.rivet", 545, "screen.rivet", 652, "main.rivet", 710}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -211,19 +211,77 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local rivet_pool_Cell = setmetatable({}, {__mode = "v"})
+local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
 
-local function rivet_make_Cell(v1: any, v2: any): any
-	local key = string.pack("<dd", v1 + 0, v2 + 0)
-	local made = rivet_pool_Cell[key]
+local rivet_value_up = setmetatable({}, {__mode = "k"})
+
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
+	end
+
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
+end
+
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end
+
+local rivet_pool_Cell = setmetatable({}, rivet_value_weak)
+
+@native local function rivet_make_Cell(v1: any, v2: any): any
+	local row = rivet_pool_Cell[v1]
+	local made = row and row[v2]
 
 	if made == nil then
-		made = {x = v1, y = v2}
-		rivet_pool_Cell[key] = made
+		made = rivet_value_find(rivet_pool_Cell, {x = v1, y = v2}, v1, v2)
 	end
 
 	return made
 end
+
+local Cell_7_7 = rivet_make_Cell(7, 7)
+local Cell_2_0 = rivet_make_Cell(2, 0)
+local Cell_m2_0 = rivet_make_Cell(-2, 0)
+local Cell_0_2 = rivet_make_Cell(0, 2)
+local Cell_0_m2 = rivet_make_Cell(0, -2)
+local Cell_1_0 = rivet_make_Cell(1, 0)
+local Cell_m1_0 = rivet_make_Cell(-1, 0)
+local Cell_0_1 = rivet_make_Cell(0, 1)
+local Cell_0_m1 = rivet_make_Cell(0, -1)
+local Cell_7_14 = rivet_make_Cell(7, 14)
+local Cell_7_8 = rivet_make_Cell(7, 8)
 
 local function rivet_set_of(list: { any }): { [any]: true }
 	local set = {}
@@ -1645,13 +1703,13 @@ end
 
 @native local function carve(seed: number)
 	local roll: number = seed % 2147483646 + 1
-	local stack: {any} = {rivet_make_Cell(7, 7)}
+	local stack: {any} = {Cell_7_7}
 	local depth: number = 1
-	local open: {any} = {[rivet_make_Cell(7, 7)] = true}
+	local open: {any} = {[Cell_7_7] = true}
 
 	while depth > 0 do
 		local at: {any} = stack[depth] or rivet_past_end(stack, depth)
-		local _1 = {rivet_make_Cell(2, 0), rivet_make_Cell(-2, 0), rivet_make_Cell(0, 2), rivet_make_Cell(0, -2)}
+		local _1 = {Cell_2_0, Cell_m2_0, Cell_0_2, Cell_0_m2}
 		local _2 = {}
 		local _3 = 0
 
@@ -1704,7 +1762,7 @@ end
 			local cell: {any} = rivet_make_Cell(x, y)
 
 			if x % 2 == 1 and y % 2 == 1 and open[cell] ~= nil and math.abs(x - 7) + math.abs(y - 7) > 4 then
-				local _6 = {rivet_make_Cell(1, 0), rivet_make_Cell(-1, 0), rivet_make_Cell(0, 1), rivet_make_Cell(0, -1)}
+				local _6 = {Cell_1_0, Cell_m1_0, Cell_0_1, Cell_0_m1}
 				local _7 = {}
 				local _8 = 0
 
@@ -1806,7 +1864,7 @@ local function title(banked: number)
 end
 
 @native local function reached(open: {any})
-	local todo: {any} = {rivet_make_Cell(7, 7)}
+	local todo: {any} = {Cell_7_7}
 	local seen: {any} = rivet_set_of(todo)
 	local at: number = 1
 
@@ -1814,7 +1872,7 @@ end
 		local cell: {any} = todo[at] or rivet_past_end(todo, at)
 		at += 1
 
-		for _, way: {any} in {rivet_make_Cell(1, 0), rivet_make_Cell(-1, 0), rivet_make_Cell(0, 1), rivet_make_Cell(0, -1)} do
+		for _, way: {any} in {Cell_1_0, Cell_m1_0, Cell_0_1, Cell_0_m1} do
 			local beside: {any} = Cell_step(cell, way)
 
 			if open[beside] ~= nil and not (seen[beside] ~= nil) then
@@ -1951,7 +2009,7 @@ local GATE: {any} = rivet_make_Cell(7, 16)
 		for x = 0, 14 do
 			local cell: {any} = rivet_make_Cell(x, y)
 			local ring: boolean = not Cell_inside(cell)
-			local gate: boolean = cell == rivet_make_Cell(7, 14)
+			local gate: boolean = cell == Cell_7_14
 
 			if ring and not gate or not ring and not (open[cell] ~= nil) then
 				hedge(cell, garden)
@@ -1982,7 +2040,7 @@ end
 end
 
 function fountain(garden)
-	local at: vector = spot_of(rivet_make_Cell(7, 7), 0)
+	local at: vector = spot_of(Cell_7_7, 0)
 
 	do
 		local _21 = Instance.new("Part")
@@ -2141,7 +2199,7 @@ end
 
 local function start_gardener(open: {any}, garden)
 	local grid: {any} = grid_of(open)
-	local at: {any} = rivet_make_Cell(7, 8)
+	local at: {any} = Cell_7_8
 	local at_shows = rivet_set()
 	local body = Instance.new("Part")
 	body.Name = "Gardener"
@@ -2192,7 +2250,7 @@ local function start_gardener(open: {any}, garden)
 
 	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:42", @native function()
 		while true do
-			local way: {any} = route(grid, open, at, hunted(open, body.Position) or rivet_make_Cell(7, 8))
+			local way: {any} = route(grid, open, at, hunted(open, body.Position) or Cell_7_8)
 
 			if #way < 2 then
 				task.wait(0.55)
