@@ -24,6 +24,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `nil` | `nil`, but only where a type has `?` |
 | `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
+| `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
+| `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 
 A block's last line is its value, so most functions have no `return`.
@@ -528,6 +530,6 @@ test("a newcomer joins the smaller side") {
 
 ## Luau from Rivet
 
-Rivet uses Luau packages from Wally and pesde with their own types, and Luau modules already in your place, so a game can move to Rivet a part at a time. [Packages and Luau](guides/packages.md).
+Rivet uses Luau packages from Wally and pesde with their own types, and Luau modules already in your place, and the Luau that stays uses the game's Rivet files with their types, so a game can move to Rivet a part at a time. [Packages and Luau](guides/packages.md).
 
 `rivet convert` moves a whole Rojo game at once: it writes each script and module as Rivet, keeps as Luau, in the game's `place/` folder, what Rivet can't write yet, and lists the forms of Rivet's worth rewriting parts in by hand. [Every command](reference/commands.md).

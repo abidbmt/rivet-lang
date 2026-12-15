@@ -1,40 +1,40 @@
-fit-help.rivet:17:17: error: expected int, and this is number
+fit-help.rivet:17:17: error[numbers]: expected int, and this is number
   17 |     Share(each: chest / people, left: chest % people)
      |                 ^^^^^^^^^^^^^^
     help: `/` always gives a number; `//` divides ints into an int: `chest // people`
-fit-help.rivet:30:33: error: expected int, and this is number
+fit-help.rivet:30:33: error[numbers]: expected int, and this is number
   30 | let weights = sum([1.5, 2], |w| w * 2)
      |                                 ^^^^^
     help: a number may have a fraction: make it whole with `math.round(w * 2)`, `math.floor` or `math.ceil`
-fit-help.rivet:31:22: error: expected Ore, and this is string
+fit-help.rivet:31:22: error[wrong-type]: expected Ore, and this is string
   31 | let rock = Rock(ore: "Iorn", hits: 3)
      |                      ^^^^^^
     help: a case of Ore is written with a dot: `.Iron`
-fit-help.rivet:32:12: error: Ore and string are never equal
+fit-help.rivet:32:12: error[wrong-type]: Ore and string are never equal
   32 | let same = rock.ore == "Coal"
      |            ^^^^^^^^^^^^^^^^^^
     help: a case of Ore is written with a dot: `.Coal`
-fit-help.rivet:33:13: error: int and string are never equal
+fit-help.rivet:33:13: error[wrong-type]: int and string are never equal
   33 | let three = rock.hits == "3"
      |             ^^^^^^^^^^^^^^^^
     help: an int is written without quotes: `3`
-fit-help.rivet:40:7: error: expected Vector3, and this is CFrame
+fit-help.rivet:40:7: error[wrong-type]: expected Vector3, and this is CFrame
   40 | place(hit)
      |       ^^^
     help: a CFrame's place is its `Position`: `hit.Position`
-fit-help.rivet:41:27: error: expected Enum.Material, and this is string
+fit-help.rivet:41:27: error[wrong-type]: expected Enum.Material, and this is string
   41 | let wall = Part(Material: "Neon")
      |                           ^^^^^^
     help: a case of Enum.Material is written with a dot: `.Neon`
-fit-help.rivet:48:1: error: `garden.coins` is an int, and this change makes it a number
+fit-help.rivet:48:1: error[numbers]: `garden.coins` is an int, and this change makes it a number
   48 | garden.coins += 3 * 1.5
      | ^^^^^^^^^^^^^^^^^^^^^^^
     help: make the change whole: `garden.coins += math.round(3 * 1.5)`
-fit-help.rivet:49:1: error: `garden.coins` is an int, and this change makes it a number
+fit-help.rivet:49:1: error[numbers]: `garden.coins` is an int, and this change makes it a number
   49 | garden.coins /= 2
      | ^^^^^^^^^^^^^^^^^
     help: `/` always gives a number; `//=` divides it into an int: `garden.coins //= 2`
-fit-help.rivet:51:1: error: `score` is an int, and this change makes it a number
+fit-help.rivet:51:1: error[numbers]: `score` is an int, and this change makes it a number
   51 | score += 2.5
      | ^^^^^^^^^^^^
     help: `score` holds ints, since it starts as `0`, written whole: `var score: number = 0` holds any number

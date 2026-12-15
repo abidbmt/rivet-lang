@@ -2,6 +2,7 @@ use rules.{Side, Weapon, HIT, TURRET_DAMAGE, damage, blast, fly, fall, blocked, 
 use look.{side_color, shot_size, GOLD}
 use arena.{Beacon, Relay, Turret, Soldier}
 use combat.{hurt, hit_beacon, hit_relay, body_of, shielded}
+use rivet.hits.{players_near}
 
 -- Every shot in flight is the server's: it moves them, and decides what they hit. Each client draws
 -- them from what the server sends, once a frame, for all the shots that left or landed.
@@ -72,7 +73,7 @@ fn power(shot: Shot) -> int {
 }
 
 fn with(shot: Shot) -> string {
-    if shot.turret { "Turret" } else { shot.weapon.name() }
+    if shot.turret { "Turret" } else { "{shot.weapon}" }
 }
 
 -- A shell's blast: everyone and everything of the other side near where it landed.
@@ -112,7 +113,7 @@ fn burst(shot: Shot, radius: number) {
         }
     }
 
-    for player in Players.GetPlayers() {
+    for player in players_near(shot.at, radius) {
         if Soldier.of(player)?.side != enemy {
             continue
         }
@@ -181,28 +182,24 @@ fn strike(shot: Shot) {
         }
     }
 
-    for player in Players.GetPlayers() {
+    for player in players_near(shot.at, HIT) {
         if Soldier.of(player)?.side != enemy or shot.last == player {
             continue
         }
 
-        let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
-
-        if (at - shot.at).Magnitude < HIT {
-            if g.splash > 0 {
-                land(shot)
-                return
-            }
-
-            hurt(player, power(shot), shot.by, with(shot), shot.side)
-
-            if not g.pierces {
-                land(shot)
-                return
-            }
-
-            shot.last = player
+        if g.splash > 0 {
+            land(shot)
+            return
         }
+
+        hurt(player, power(shot), shot.by, with(shot), shot.side)
+
+        if not g.pierces {
+            land(shot)
+            return
+        }
+
+        shot.last = player
     }
 }
 

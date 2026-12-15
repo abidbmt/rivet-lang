@@ -144,7 +144,7 @@ on Relay.added |relay| {
 
 fn beacon(side: Side) {
     let part = Part(
-        Name: "{side.name()}Beacon",
+        Name: "{side}Beacon",
         Shape: .Ball,
         Size: Vector3(11, 11, 11),
         CFrame: CFrame(Vector3(base_x(side) * 1.07, 8, 0)),
@@ -160,7 +160,7 @@ fn beacon(side: Side) {
 
 fn relay(side: Side, z: number) {
     let part = Part(
-        Name: "{side.name()}Relay",
+        Name: "{side}Relay",
         Size: Vector3(3, 9, 3),
         CFrame: CFrame(Vector3(base_x(side) * 0.8, 4.5, z)),
         Color: side_color(side),
@@ -185,7 +185,7 @@ fn base(side: Side) {
     )
 
     SpawnLocation(
-        Name: "{side.name()}Spawn",
+        Name: "{side}Spawn",
         Size: Vector3(10, 1, 10),
         CFrame: CFrame(spawn_at(side) - Vector3(0, 3, 0)),
         TeamColor: team_of(side).TeamColor,

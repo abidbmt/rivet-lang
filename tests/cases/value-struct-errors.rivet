@@ -1,0 +1,29 @@
+value struct Cell {
+    x: int
+    y: int
+
+    fn shift(self) {
+        self.x += 1
+    }
+}
+
+value struct Bag {
+    items: [int]
+    color: Color3
+}
+
+value struct Box[T] {
+    item: T
+}
+
+saved struct Save {
+    home: Cell = Cell(x: 0, y: 0)
+}
+
+let c = Cell(x: 1, y: 2)
+c.y = 3
+let d = c.copy()
+
+client remote fn show(cell: Cell) {
+    print(cell)
+}

@@ -1883,4 +1883,18 @@ do
 	_39()
 end
 
-return nil
+return {
+	["assets"] = {},
+	["board"] = {},
+	["rules"] = {
+		step_kind = step_kind,
+		step_at = step_at,
+		standing = standing,
+		step_look = step_look,
+		lift = lift,
+		sweep = sweep,
+	},
+	["round"] = {},
+	["climbers"] = {},
+	["tower"] = {},
+}

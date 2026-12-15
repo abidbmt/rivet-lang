@@ -1,39 +1,47 @@
-product-errors.rivet:6:18: error: a product's values are the player who paid, and their saved struct, which records the purchase
+product-errors.rivet:6:18: error[product]: a product's values are the player who paid, and their saved struct, which records the purchase
   6 | server remote fn no_save(player: Player) {
     |                  ^^^^^^^
    help: `server remote fn no_save(player: Player, wallet: Wallet)`
-product-errors.rivet:12:5: error: `waits` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
+product-errors.rivet:12:5: error[await]: `waits` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
   12 |     await task.wait(1)
      |     ^^^^^^^^^^^^^^^^^^
     help: wait in a `spawn { }`, which runs on after the save
-product-errors.rivet:17:1: error: a product takes no `@limit`
+product-errors.rivet:17:1: error[product]: a product takes no `@limit`
   17 | @limit(per_second: 2)
      | ^^^^^^^^^^^^^^^^^^^^^
     help: Roblox's purchase prompt is what the player clicks; nobody calls it more than they pay
-product-errors.rivet:22:25: error: a product's price is a whole number of Robux, 1 or more, written out
+product-errors.rivet:22:25: error[product]: a product's price is a whole number of Robux, 1 or more, written out
   22 | @product("Half", robux: 1.5)
      |                         ^^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:27:1: error: `@product` goes before a `server remote fn`
+product-errors.rivet:27:1: error[product]: `@product` goes before a `server remote fn`
   27 | @product("Plain", robux: 5)
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: a client's call opens Roblox's purchase prompt, and the server runs it once the player pays
-product-errors.rivet:32:10: error: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
+    help: a client's `.buy()` opens Roblox's purchase prompt, and the server runs it once the player pays
+product-errors.rivet:32:10: error[product]: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
   32 | @product(12)
      |          ^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:37:1: error: two products are named "Seeds"
+product-errors.rivet:37:1: error[product]: two products are named "Seeds"
   37 | @product("Seeds", robux: 5)
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: players tell products apart by their names, and products.lock keeps each one's id by its name
-product-errors.rivet:42:1: error: a product takes its price: `robux:`
+product-errors.rivet:42:1: error[product]: a product takes its price: `robux:`
   42 | @product("Rain")
      | ^^^^^^^^^^^^^^^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:47:28: error: `@product` takes the name players see, `robux:` and `description:`
+product-errors.rivet:47:28: error[product]: `@product` takes the name players see, `robux:` and `description:`
   47 | @product("Wind", robux: 5, colour: "blue")
      |                            ^^^^^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:54:5: error: this takes 0 values, and is given 1
+product-errors.rivet:54:5: error[product]: `waits` is a developer product: it runs once its player pays, so a call doesn't run it
   54 |     waits(1)
      |     ^^^^^^^^
+    help: `waits.buy()` opens Roblox's purchase prompt on a client
+product-errors.rivet:55:5: error[values]: `limited.buy()` takes no values
+  55 |     limited.buy(2)
+     |     ^^^^^^^^^^^^^^
+    help: the player who buys is the client's own, and the server is given their saved struct once they pay
+product-errors.rivet:56:11: error[product]: a developer product is bought, `waits.buy()`, which opens Roblox's purchase prompt
+  56 |     waits.pay()
+     |           ^^^

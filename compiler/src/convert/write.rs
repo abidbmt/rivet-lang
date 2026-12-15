@@ -1214,6 +1214,9 @@ pub struct Writer<'g, 'a> {
     uses: BTreeSet<(String, String)>,
     /// Narrowed names written as their own `let`, so a read needs no `!`.
     shadowed: HashSet<usize>,
+    /// While a `pcall`'s `else` is written as `Err(e) =>`: its value's
+    /// variable, which there holds the error, and the error's name.
+    error_of: Option<(usize, String)>,
     /// Field paths narrowed by an `if let`: the path and its name.
     paths: Vec<(String, String)>,
     /// Inside a function value, which can't wait.
@@ -1251,6 +1254,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             notes: Vec::new(),
             uses: BTreeSet::new(),
             shadowed: HashSet::new(),
+            error_of: None,
             paths: Vec::new(),
             in_closure: 0,
             ret_stack: Vec::new(),
@@ -1345,6 +1349,11 @@ impl<'g, 'a> Writer<'g, 'a> {
         // A name narrowed where the narrowing isn't written reads as the
         // name it narrows.
         if let Some(&v) = self.g.t.expr_var.get(&e.id) {
+            if let Some((of, _)) = &self.error_of
+                && root_var(self.g.t, v) == *of
+            {
+                return Ty::Str;
+            }
             let mut v = v;
             loop {
                 let var = &self.g.t.vars[v];
@@ -3108,6 +3117,56 @@ impl<'g, 'a> Writer<'g, 'a> {
             });
             if names_ok && tests_ok {
                 let ok_used = self.read_in(body, ok_var);
+                // `else` reads the value, which there is the error, when
+                // the call failed: `match`, with the error by its name.
+                let error_read = otherwise
+                    .as_ref()
+                    .is_some_and(|o| self.read_in(o, val_var) && !self.read_in(o, ok_var));
+                if !ok_used && error_read && self.tuple_len(call) == 1 {
+                    let o = otherwise.as_ref().unwrap();
+                    let cond_val = conds.iter().any(|c| {
+                        self.g
+                            .t
+                            .expr_var
+                            .get(&c.id)
+                            .is_some_and(|&v| root_var(self.g.t, v) == val_var)
+                    });
+                    let opt = cond_val && self.g.t.final_ty(self.g.t.vars[val_var].node).is_opt();
+                    self.line(&format!("match catch {c} {{"));
+                    self.indent += 1;
+                    self.line(&format!("Ok({val_name}) => {{"));
+                    if opt {
+                        // `if ok and v`: a call that gave nil goes to
+                        // `else` too, where Luau's `tostring` says nil.
+                        self.indent += 1;
+                        self.line(&format!("if let {val_name} = {val_name} {{"));
+                        self.mark_shadowed_in(body, val_var);
+                        self.block(body);
+                        self.line("} else {");
+                        let saved = self.error_of.replace((val_var, "\"nil\"".into()));
+                        self.block(o);
+                        self.error_of = saved;
+                        self.line("}");
+                        self.indent -= 1;
+                    } else {
+                        self.mark_shadowed_in(body, val_var);
+                        self.block(body);
+                    }
+                    self.line("}");
+                    let error = if val_name == "message" {
+                        "error".to_string()
+                    } else {
+                        "message".to_string()
+                    };
+                    self.line(&format!("Err({error}) => {{"));
+                    let saved = self.error_of.replace((val_var, error));
+                    self.block(o);
+                    self.error_of = saved;
+                    self.line("}");
+                    self.indent -= 1;
+                    self.line("}");
+                    return Some(2);
+                }
                 if !ok_used {
                     // A Roblox call that gives several values gives a
                     // tuple: its first is the value.
@@ -4291,6 +4350,11 @@ impl<'g, 'a> Writer<'g, 'a> {
     fn name(&mut self, e: &Expr, n: &str) -> R {
         match self.g.t.expr_var.get(&e.id) {
             Some(&v) => {
+                if let Some((of, name)) = &self.error_of
+                    && root_var(self.g.t, v) == *of
+                {
+                    return R::new(name.clone(), L_POSTFIX);
+                }
                 // A paths narrowed by `if let`.
                 let name = self.g.var_name(v);
                 R::new(name, L_POSTFIX)

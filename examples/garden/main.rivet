@@ -10,14 +10,6 @@ enum Seed {
     Pumpkin
     Sunflower
 
-    fn name(self) -> string {
-        match self {
-            Carrot => "Carrot"
-            Pumpkin => "Pumpkin"
-            Sunflower => "Sunflower"
-        }
-    }
-
     -- Seconds to ripen, what a seed costs, what a ripe one sells for.
     fn grow_time(self) -> int {
         match self {
@@ -125,7 +117,7 @@ fn draw(plot: Plot, plant: Plant) {
 
 fn show_plant(plot: Plot, plant: Plant) {
     let part = Part(
-        Name: plant.seed.name(),
+        Name: "{plant.seed}",
         Shape: .Ball,
         Anchored: true,
         CanCollide: false,
@@ -169,7 +161,7 @@ server remote fn tap(player: Player, at: Vector3) {
     let have = garden.seeds[seed] ?? 0
 
     if have == 0 {
-        tell(player, "No {seed.name()} seeds: press B to buy one for {seed.price()} coins")
+        tell(player, "No {seed} seeds: press B to buy one for {seed.price()} coins")
         return
     }
 
@@ -183,7 +175,7 @@ fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
     let left = plant.seed.grow_time() - (os.time() - plant.planted)
 
     if left > 0 {
-        tell(player, "This {plant.seed.name()} is ripe in {left} s")
+        tell(player, "This {plant.seed} is ripe in {left} s")
         return
     }
 
@@ -211,7 +203,7 @@ server remote fn buy(player: Player) {
     let cost = garden.chosen.price()
 
     if garden.coins < cost {
-        tell(player, "A {garden.chosen.name()} seed costs {cost} coins, and you have {garden.coins}")
+        tell(player, "A {garden.chosen} seed costs {cost} coins, and you have {garden.coins}")
         return
     }
 
@@ -244,7 +236,7 @@ spawn {
 }
 
 -- A player's plot is made once their garden loads, and goes when they leave.
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     let gardener = Gardener.of(player) ?? return
 
     if free.len() == 0 {
@@ -289,7 +281,7 @@ client fn line_of(garden: Garden) -> string {
     let carrots = garden.seeds[.Carrot] ?? 0
     let pumpkins = garden.seeds[.Pumpkin] ?? 0
     let sunflowers = garden.seeds[.Sunflower] ?? 0
-    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {garden.chosen.name()}"
+    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {garden.chosen}"
 }
 
 client input struct Gardening {

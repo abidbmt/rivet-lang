@@ -66,6 +66,65 @@ $ rivet check examples/arena
 examples/arena: no errors, no warnings
 ```
 
+### `rivet doc [<project>] [<name>]`
+
+Lists the game's structs, enums and functions, file by file, each with the first sentence of its doc comment: the `--` lines right above it, or a comment at the end of its own line. With a name, it shows that one whole, with where it is. The name can be the game's own (`Purse`, `Purse.coins`, `pay`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `math.floor`, `Vector3`, `Enum.Material`) or Rivet's (`list`, `list.sort`). With no game in the folder, it looks up Roblox's and Rivet's alone. The editor shows the same doc when you hover a name.
+
+```rivet,new
+-- What a player keeps between visits.
+saved struct Purse {
+    coins: int = 0    -- spent in the shop
+}
+
+-- Gives a player coins. Their purse may not have loaded yet,
+-- and then nothing happens.
+fn pay(player: Player, coins: int) {
+    let purse = Purse.of(player) ?? return
+    purse.coins += coins
+}
+```
+
+```text
+$ rivet doc my-game
+main.rivet
+    saved struct Purse
+        What a player keeps between visits.
+    fn pay(player: Player, coins: int)
+        Gives a player coins.
+```
+
+```text
+$ rivet doc my-game pay
+main.rivet:8
+fn pay(player: Player, coins: int)
+
+    Gives a player coins. Their purse may not have loaded yet, and then nothing happens.
+```
+
+```text
+$ rivet doc my-game Part.Touched
+BasePart.Touched: an event giving (otherPart: BasePart)
+```
+
+### `rivet explain [<code>]`
+
+Prints the page for an error's code: what it means, code that gives it, and the fix, from [Errors explained](../errors.md). Every error starts with its code, as in `error[flow]`. With no code, it lists every code.
+
+```text
+$ rivet explain flow
+## `flow`: `if`, loops, `break` and `return`
+
+    fn pay(coins: int) {
+        break
+    }
+
+    main.rivet:2:5: error[flow]: `break` needs a loop around it
+      2 |     break
+        |     ^^^^^
+
+`break` and `continue` leave a loop, and `return` leaves a function or handler. `break rows` leaves the loop named `rows: for ...` around it, so the name must be on a loop the `break` is inside, in the same function. The same code covers an `if` that gives a value with no `else`, and a function whose last line gives no value though it says it gives one back.
+```
+
 ### `rivet fmt [--check] <path>...`
 
 Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four spaces, the spacing set, and a blank line around each statement that takes more than one line. Comments and the line breaks you chose stay. With `--check`, it lists the files it would change, and fails if there are any. The editor runs it on every save.
@@ -106,7 +165,7 @@ Rivet's debugger, on stdin and stdout, for an editor to start (the Debug Adapter
 
 ### `rivet add [<project>] <package> [as <name>]`
 
-Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `@1.2` after either a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `products.lock` pins it. See [Packages and Luau](../guides/packages.md).
+Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `rivet:scope/name` a Rivet one from the registry the game's `rivet.toml` names, `@1.2` after any of them a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `rivet.lock` pins it. See [Packages and Luau](../guides/packages.md).
 
 ### `rivet remove [<project>] <name>`
 
@@ -123,6 +182,8 @@ Turns a Luau game laid out for Rojo (`default.project.json` and its files) into 
 ### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
 
 Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`. It makes the game's products first, as `rivet products` does.
+
+`rivet publish <package>`, given a Rivet package (a folder with `lib.rivet`) and no place, puts it in the Rivet registry its `rivet.toml` names, `[registry] rivet = "..."`, under its `[package]` `name` and `version`. See [Publishing a Rivet package](../guides/packages.md#publishing-a-rivet-package).
 
 ### `rivet products <project> <place id>`
 

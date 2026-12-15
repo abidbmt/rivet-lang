@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 908 334 919 3 920 13 921 14 922 13 923 15 924 13 925 16 926 13 927 17 928 13 929 18 930 13 931 19 932 13 933 20 934 13 935 3 937 100 938 101 939 100 941 150 942 151 943 150 945 155 946 156 948 158 949 159 952 162 953 159 955 165 956 166 957 165 959 203 960 204 961 205 963 207 964 208 966 210 967 211 968 212 972 216 973 212 975 229 976 230 978 232 979 233 980 234 984 238 985 234 987 316 988 317 990 319 991 320 993 321 994 322 996 324 997 325 998 326 1004 319 1005 370 1006 371 1007 372 1008 373 1010 381 1011 382 1012 383 1013 382 1014 384 1015 382 1016 385 1017 382 1018 386 1019 382 1020 387 1021 382 1022 388 1023 382 1024 389 1025 382 1026 381 1028 394 1029 395 1030 394 1032 816 1033 817 1043 818 1044 817 1046 821 1047 822 1053 823 1054 822 1056 826 1057 827 1058 828 1059 827 1061 831 1062 832 1064 833 1069 834 1070 835 1071 836 1073 837 1082 838 1083 839 1084 832 1085 831 1087 843 1088 844 1089 845 1090 844 1092 848 1093 849 1094 850 1095 849 1097 858 1099 859 1100 860 1106 862 1111 863 1114 864 1119 865 1120 866 1121 867 1122 868 1123 869 1124 870 1125 871 1126 872 1127 863 1130 875 1133 876 1138 877 1139 878 1140 879 1141 880 1142 881 1143 882 1144 883 1145 875 1148 886 1150 887 1151 888 1152 889 1153 890 1154 891 1155 892 1156 893 1157 894 1158 886 1161 898 1162 899 1163 900 1164 901 1165 902 1167 903 1168 904 1174 906 1177 907 1186 908 1187 909 1188 910 1189 911 1190 912 1191 913 1192 906 1195 916 1197 917 1203 898 1204 922 1205 923 1206 924 1207 925 1209 926 1210 927 1211 928 1212 929 1213 930 1214 931 1215 932 1216 933 1218 934 1219 935 1226 927 1228 938 1229 939 1232 942 1234 943 1239 944 1240 945 1242 946 1251 947 1252 948 1253 949 1255 950 1256 951 1263 942 1265 954 1266 955 1270 922 1271 959 1273 960 1279 961 1284 962 1285 963 1286 964 1287 965 1288 966 1289 967 1291 968 1292 969 1299 959 1302 862 1303 973 1309 975 1310 976 1317 0", {"rules.rivet", 0, "rivet/note.rivet", 315, "angler.rivet", 329, "look.rivet", 367, "market.rivet", 402, "fishing.rivet", 490, "harbor.rivet", 618, "screen.rivet", 808, "main.rivet", 978}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 908 321 919 579 937 3 938 67 939 3 941 137 942 138 943 137 945 142 946 143 948 145 949 146 952 149 953 146 955 152 956 153 957 152 959 190 960 191 961 192 963 194 964 195 966 197 967 198 968 199 972 203 973 199 975 216 976 217 978 219 979 220 980 221 984 225 985 221 987 303 988 304 990 306 991 307 993 308 994 309 996 311 997 312 998 313 1004 306 1005 357 1006 358 1007 359 1008 360 1010 368 1011 369 1012 370 1013 369 1014 371 1015 369 1016 372 1017 369 1018 373 1019 369 1020 374 1021 369 1022 375 1023 369 1024 376 1025 369 1026 368 1028 381 1029 382 1030 381 1032 803 1033 804 1043 805 1044 804 1046 808 1047 809 1053 810 1054 809 1056 813 1057 814 1058 815 1059 814 1061 818 1062 819 1064 820 1069 821 1070 822 1071 823 1073 824 1082 825 1083 826 1084 819 1085 818 1087 830 1088 831 1089 832 1090 831 1092 835 1093 836 1094 837 1095 836 1097 845 1099 846 1100 847 1106 849 1111 850 1114 851 1119 852 1120 853 1121 854 1122 855 1123 856 1124 857 1125 858 1126 859 1127 850 1130 862 1133 863 1138 864 1139 865 1140 866 1141 867 1142 868 1143 869 1144 870 1145 862 1148 873 1150 874 1151 875 1152 876 1153 877 1154 878 1155 879 1156 880 1157 881 1158 873 1161 885 1162 886 1163 887 1164 888 1165 889 1167 890 1168 891 1174 893 1177 894 1186 895 1187 896 1188 897 1189 898 1190 899 1191 900 1192 893 1195 903 1197 904 1203 885 1204 909 1205 910 1206 911 1207 912 1209 913 1210 914 1211 915 1212 916 1213 917 1214 918 1215 919 1216 920 1218 921 1219 922 1226 914 1228 925 1229 926 1232 929 1234 930 1239 931 1240 932 1242 933 1251 934 1252 935 1253 936 1255 937 1256 938 1263 929 1265 941 1266 942 1270 909 1271 946 1273 947 1279 948 1284 949 1285 950 1286 951 1287 952 1288 953 1289 954 1291 955 1292 956 1299 946 1302 849 1303 960 1309 962 1310 963 1317 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -916,25 +916,25 @@ end, {
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13], rivet_shows[14])
 
-local function Fish_name(self: number)
-	if self == 0 then
+local function rivet_show_Fish(value: number)
+	if value == 0 then
 		return "Sardine"
-	elseif self == 1 then
+	elseif value == 1 then
 		return "Mackerel"
-	elseif self == 2 then
+	elseif value == 2 then
 		return "Cod"
-	elseif self == 3 then
+	elseif value == 3 then
 		return "Salmon"
-	elseif self == 4 then
+	elseif value == 4 then
 		return "Tuna"
-	elseif self == 5 then
+	elseif value == 5 then
 		return "Swordfish"
 	else
 		return "Moonfish"
 	end
 end
 
-local function fishes()
+local function Fish_all()
 	return {0, 1, 2, 3, 4, 5, 6}
 end
 
@@ -1040,7 +1040,7 @@ local function heaviest()
 		return "nothing yet"
 	end
 
-	return `{top.weight} kg {Fish_name(top.fish)}`
+	return `{top.weight} kg {rivet_show_Fish(top.fish)}`
 end
 
 local function record()
@@ -1050,12 +1050,12 @@ local function record()
 		return "none yet"
 	end
 
-	return `{r.weight} kg {Fish_name(r.fish)}`
+	return `{r.weight} kg {rivet_show_Fish(r.fish)}`
 end
 
 local function journal_text(fish: number)
 	local seen: number = Angler.record.caught[fish] or 0
-	return if seen > 0 then `{Fish_name(fish)}   {seen}` else "???"
+	return if seen > 0 then `{rivet_show_Fish(fish)}   {seen}` else "???"
 end
 
 local function journal_row(fish: number, i: number)
@@ -1179,7 +1179,7 @@ do
 							return (Angler.record.caught[f] or 0) > 0
 						end
 
-						_12.Text = `Journal: {count(fishes(), _14)} of {#fishes()}`
+						_12.Text = `Journal: {count(Fish_all(), _14)} of {#Fish_all()}`
 					end
 
 					rivet_follow(_12, _13, rivet_shows[8], rivet_shows[14])
@@ -1193,8 +1193,8 @@ do
 				end
 
 				do
-					for i = 1, #fishes() do
-						local _15 = fishes()
+					for i = 1, #Fish_all() do
+						local _15 = Fish_all()
 						journal_row(_15[i] or rivet_past_end(_15, i), i).Parent = frame
 					end
 				end
@@ -1314,4 +1314,26 @@ do
 	_5()
 end
 
-return nil
+return {
+	["rules"] = {
+		bucket_size = bucket_size,
+		rod_price = rod_price,
+		title = title,
+		Fish = {
+			Sardine = 0,
+			Mackerel = 1,
+			Cod = 2,
+			Salmon = 3,
+			Tuna = 4,
+			Swordfish = 5,
+			Moonfish = 6,
+			all = Fish_all,
+		},
+	},
+	["look"] = {
+		fish_color = fish_color,
+		short = short,
+	},
+	["market"] = {},
+	["harbor"] = {},
+}

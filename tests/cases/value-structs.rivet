@@ -1,0 +1,96 @@
+value struct Cell {
+    x: int
+    y: int
+
+    fn right(self) -> Cell {
+        Cell(x: self.x + 1, y: self.y)
+    }
+}
+
+enum Side {
+    Red
+    Blue
+}
+
+value struct Spot {
+    cell: Cell
+    side: Side
+    name: string = "spot"
+    note: string? = nil
+    open: bool = true
+    height: number = 0
+}
+
+let a = Cell(x: 1, y: 2)
+let b = Cell(y: 2, x: 1)
+print(a == b)
+print(a != Cell(x: 2, y: 1))
+print(a.right() == Cell(x: 2, y: 2))
+print(Cell(x: 0, y: -0) == Cell(x: 0, y: 0))
+
+let owners: [Cell: string] = [:]
+owners[a] = "Ana"
+owners[Cell(x: 3, y: 3)] = "Bo"
+owners[Cell(x: 1, y: 2)] = "Cy"
+print(owners[b] ?? "nobody")
+print(owners[Cell(x: 9, y: 9)] ?? "nobody")
+print(owners.len())
+
+let seen = Set([a, b, Cell(x: 0, y: 0)])
+print(seen.len())
+print(seen.has(Cell(x: 0, y: 0)))
+let path = [a, Cell(x: 5, y: 5)]
+print(path.contains(Cell(x: 5, y: 5)))
+print(path.find(|c| c == Cell(x: 5, y: 5))?.x ?? 0)
+
+let s1 = Spot(cell: a, side: .Red)
+let s2 = Spot(side: .Red, cell: Cell(x: 1, y: 2))
+print(s1 == s2)
+print(s1 == Spot(cell: a, side: .Blue))
+print(s1 == Spot(cell: a, side: .Red, note: "x"))
+print(s1 == Spot(cell: a, side: .Red, open: false))
+print(s1 == Spot(cell: a, side: .Red, height: 0.5))
+print(Spot(cell: a, side: .Red, note: "") == Spot(cell: a, side: .Red))
+print(s1)
+
+fn same[T](one: T, other: T) -> bool {
+    one == other
+}
+
+print(same(Cell(x: 4, y: 4), Cell(x: 4, y: 4)))
+
+trait Named {
+    fn name(self) -> string
+}
+
+value struct Label: Named {
+    text: string
+
+    fn name(self) -> string {
+        "<{self.text}>"
+    }
+}
+
+fn names[T: Named](items: [T]) -> [string] {
+    items.map(|item| item.name())
+}
+
+print(names([Label(text: "a"), Label(text: "b")]))
+
+value struct Pair {
+    left: string
+    right: string
+}
+
+print(Pair(left: "ab", right: "c") == Pair(left: "a", right: "bc"))
+print(Pair(left: "ab", right: "c") == Pair(left: "ab", right: "c"))
+
+var at = Cell(x: 0, y: 0)
+var steps = 0
+
+while at != Cell(x: 3, y: 0) {
+    at = at.right()
+    steps += 1
+}
+
+print(steps)

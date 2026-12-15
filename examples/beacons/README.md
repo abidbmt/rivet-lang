@@ -61,7 +61,7 @@ pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     tell(player, "Thank you! +{PACK_COINS} coins")
 }
 -- on a client, the shop's button:
-coin_pack()
+coin_pack.buy()
 ```
 
 By hand, the same takes a `ProcessReceipt` callback that finds the player, waits for their save to

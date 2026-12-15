@@ -309,7 +309,7 @@ impl Walk<'_> {
                 }
                 None
             }
-            TExprKind::Break | TExprKind::Continue => None,
+            TExprKind::Break(_) | TExprKind::Continue => None,
             // Other code runs while it waits, and may remove one and add
             // another in its slot.
             TExprKind::Await(x) => gone(self.expr(*x, st)),
@@ -508,7 +508,7 @@ fn turn_ends<'a>(p: &'a Program, b: &'a Block, ends: bool, out: &mut Vec<&'a Blo
             let jumps = last_expr(c).is_some_and(|x| {
                 matches!(
                     p.expr(x).kind,
-                    TExprKind::Continue | TExprKind::Break | TExprKind::Return(_)
+                    TExprKind::Continue | TExprKind::Break(_) | TExprKind::Return(_)
                 )
             });
             let c_ends = (ends && last == Some(e)) || jumps;
@@ -608,7 +608,7 @@ fn turn_after(
     let jump = |e: TExprId| {
         matches!(
             p.expr(e).kind,
-            TExprKind::Continue | TExprKind::Break | TExprKind::Return(_)
+            TExprKind::Continue | TExprKind::Break(_) | TExprKind::Return(_)
         )
     };
     // One expression standing as a statement or the tail, with whether what

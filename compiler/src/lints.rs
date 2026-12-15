@@ -339,7 +339,7 @@ impl<'a> Linter<'a> {
 
     fn expr_leaves(&self, e: ExprId) -> bool {
         match &self.tree.expr(e).kind {
-            ExprKind::Return(_) | ExprKind::Break | ExprKind::Continue => true,
+            ExprKind::Return(_) | ExprKind::Break(_) | ExprKind::Continue(_) => true,
             ExprKind::Call(callee, _) => self.is_error_call(*callee),
             ExprKind::If {
                 then,
@@ -384,8 +384,10 @@ impl<'a> Linter<'a> {
         };
         match &self.tree.expr(*e).kind {
             ExprKind::Return(_) => "returns",
-            ExprKind::Break => "breaks out of the loop",
-            ExprKind::Continue => "goes on to the loop's next turn",
+            ExprKind::Break(None) => "breaks out of the loop",
+            ExprKind::Continue(None) => "goes on to the loop's next turn",
+            ExprKind::Break(Some(_)) => "breaks out of a loop",
+            ExprKind::Continue(Some(_)) => "goes on to a loop's next turn",
             ExprKind::Call(..) => "stops with an error",
             _ => "always leaves",
         }
@@ -488,6 +490,7 @@ impl<'a> Linter<'a> {
                 self.empty_loop(body, span);
                 self.block(body);
             }
+            StmtKind::Label(_, s) => self.stmt(*s),
             StmtKind::Decl { decl, .. } => self.decl(decl),
         }
     }
@@ -564,8 +567,8 @@ impl<'a> Linter<'a> {
             | ExprKind::SelfValue
             | ExprKind::Unit
             | ExprKind::Case(_)
-            | ExprKind::Break
-            | ExprKind::Continue => {}
+            | ExprKind::Break(_)
+            | ExprKind::Continue(_) => {}
             ExprKind::Interp(pieces) => {
                 for p in pieces {
                     if let tree::Piece::Expr(x) = p {
@@ -683,8 +686,8 @@ impl<'a> Linter<'a> {
             | ExprKind::SelfValue
             | ExprKind::Unit
             | ExprKind::Case(_)
-            | ExprKind::Break
-            | ExprKind::Continue
+            | ExprKind::Break(_)
+            | ExprKind::Continue(_)
             | ExprKind::Return(None) => true,
             ExprKind::Return(Some(x)) => self.calls_nothing(*x),
             ExprKind::Interp(pieces) => pieces.iter().all(|p| match p {
@@ -1679,9 +1682,22 @@ impl<'a> Linter<'a> {
             }
         }
         let synced: HashSet<FnId> = p.synced.iter().map(|(_, f)| *f).collect();
+        // A file's `pub` functions and its types' methods are Luau's to call
+        // too, through the file's typed module.
+        let luau: HashSet<FnId> = p
+            .exports
+            .iter()
+            .flat_map(|e| {
+                e.fns
+                    .iter()
+                    .chain(e.methods.iter().flat_map(|(_, ms)| ms.iter()))
+                    .map(|(_, f)| *f)
+            })
+            .collect();
         for (i, f) in p.fns.iter().enumerate() {
             let id = i as FnId;
             if called.contains(&id)
+                || luau.contains(&id)
                 || f.test.is_some()
                 || f.product.is_some()
                 || synced.contains(&id)

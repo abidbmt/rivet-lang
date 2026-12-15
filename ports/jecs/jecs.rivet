@@ -249,7 +249,7 @@ fn query_archetypes(world: World, with: [int], without: [int]) -> [Archetype] {
 
 -- A walk over every entity with one component: archetype by archetype, each
 -- from its last row to its first.
-pub struct Query1[A] {
+pub struct Query1[A]: Iterator {
     world: World
     a: Component[A]
     without_ids: [int] = []
@@ -296,7 +296,7 @@ pub fn query1[A](world: World, a: Component[A]) -> Query1[A] {
 }
 
 -- The same walk over every entity with two components.
-pub struct Query2[A, B] {
+pub struct Query2[A, B]: Iterator {
     world: World
     a: Component[A]
     b: Component[B]

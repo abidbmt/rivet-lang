@@ -11,7 +11,7 @@
 //! line works out before it, and that the statements could change, is put in
 //! a local first, so everything still runs in the order written.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::linemap::LineMap;
@@ -22,6 +22,7 @@ use crate::typed::*;
 use crate::types::{NEVER, Ty, TypeId};
 
 mod entities;
+pub mod exports;
 pub mod limits;
 mod wire;
 
@@ -41,6 +42,9 @@ pub struct Luau {
     /// Files that go beside the module when it runs off Roblox, by their
     /// path from its folder: the tests' copy of the game's Luau packages.
     pub beside: Vec<(String, String)>,
+    /// The typed module of each of the game's files Luau code can require,
+    /// by its path in the side's `Rivet` folder (`exports::modules`).
+    pub modules: Vec<(String, String)>,
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
@@ -607,6 +611,12 @@ fn write_with(
             reserved.insert(format!("rivet_add_{}", def.name));
         }
     }
+    for def in &program.structs {
+        if def.value {
+            reserved.insert(format!("rivet_make_{}", def.name));
+            reserved.insert(format!("rivet_pool_{}", def.name));
+        }
+    }
     let kept = program.kept();
     for (s, def) in program.structs.iter().enumerate() {
         if kept[s] && !def.saved {
@@ -668,6 +678,10 @@ fn write_with(
         "rivet_scope",
         "rivet_set",
         "rivet_set_of",
+        "rivet_sub_list",
+        "rivet_id",
+        "rivet_ids",
+        "rivet_last_id",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -1010,12 +1024,29 @@ fn write_with(
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
         (Builtin::Quote, crate::runtime::QUOTE),
+        (Builtin::SubList, crate::runtime::SUB_LIST),
     ] {
         if used
             .iter()
             .any(|&e| matches!(program.expr(e).kind, TExprKind::Builtin(x, _) if x == b))
         {
             w.lines(text);
+        }
+    }
+    let made: BTreeSet<StructId> = used
+        .iter()
+        .filter_map(|&e| match program.expr(e).kind {
+            TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        })
+        .collect();
+    if !made.is_empty() {
+        let pools: Vec<String> = made.iter().map(|&s| value_pool(program, s)).collect();
+        if pools.iter().any(|p| p.contains("rivet_id(")) {
+            w.lines(crate::runtime::VALUE_ID);
+        }
+        for p in pools {
+            w.lines(&p);
         }
     }
     if used.iter().any(|&e| {
@@ -1556,6 +1587,7 @@ fn write_with(
             tests: Vec::new(),
             functions: w.functions,
             beside: Vec::new(),
+            modules: Vec::new(),
             packages: None,
             past: Vec::new(),
             stops: Vec::new(),
@@ -1608,6 +1640,7 @@ fn write_with(
             tests,
             functions: w.functions,
             beside: Vec::new(),
+            modules: Vec::new(),
             packages: None,
             past: Vec::new(),
             stops: w.stops,
@@ -1617,7 +1650,7 @@ fn write_with(
     }
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
-        // Progress.loaded` hears each of them.
+        // Progress.added` hears each of them.
         let kinds: Vec<String> = saved
             .iter()
             .map(|&s| w.saved_names[s as usize].clone())
@@ -1683,10 +1716,56 @@ fn write_with(
         }
         w.indent -= 1;
         w.line("}");
+    } else if tests.is_none() && !exports::exported(program, side).is_empty() {
+        // A ModuleScript must give exactly one value: here what each file
+        // gives Luau code, for its typed module.
+        w.line("return {");
+        w.indent += 1;
+        for x in exports::exported(program, side) {
+            let mut path = String::new();
+            string(&mut path, &x.export.path);
+            if x.fns.is_empty() && x.owners.is_empty() {
+                w.line(&format!("[{path}] = {{}},"));
+                continue;
+            }
+            w.line(&format!("[{path}] = {{"));
+            w.indent += 1;
+            for (name, f) in x.fns {
+                let line = format!("{} = {},", field_key(name), w.fn_names[f as usize]);
+                w.line(&line);
+            }
+            for o in x.owners {
+                w.line(&format!("{} = {{", field_key(o.name)));
+                w.indent += 1;
+                for (i, case) in o.cases.iter().enumerate() {
+                    w.line(&format!("{} = {i},", field_key(case)));
+                }
+                for (name, f) in o.methods {
+                    let line = format!("{} = {},", field_key(name), w.fn_names[f as usize]);
+                    w.line(&line);
+                }
+                w.indent -= 1;
+                w.line("},");
+            }
+            w.indent -= 1;
+            w.line("},");
+        }
+        w.indent -= 1;
+        w.line("}");
     } else {
         // A ModuleScript must give exactly one value.
         w.line("return nil");
     }
+    let modules = if tests.is_none() {
+        let module = if side == Side::Client {
+            "client"
+        } else {
+            "main"
+        };
+        exports::modules(program, side, module)
+    } else {
+        Vec::new()
+    };
     let moved = w.space_apart();
     let mut text = w.text;
     if let Some(line) = own_line {
@@ -1703,6 +1782,7 @@ fn write_with(
         tests: Vec::new(),
         functions: w.functions,
         beside: Vec::new(),
+        modules,
         packages: None,
         past: Vec::new(),
         stops: Vec::new(),
@@ -4950,7 +5030,7 @@ impl Writer<'_> {
         match &x.kind {
             TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Match { .. }
             | TExprKind::Push(..)
@@ -5192,7 +5272,7 @@ impl Writer<'_> {
         let jumps = final_expr.is_some_and(|e| {
             matches!(
                 self.p.expr(e).kind,
-                TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
             )
         });
         self.frames.push(Frame::Block(Vec::new()));
@@ -5262,7 +5342,7 @@ impl Writer<'_> {
                 let jumps = b.stmts.last().is_some_and(|s| {
                     matches!(s, TStmt::Expr { expr, .. } if matches!(
                         self.p.expr(*expr).kind,
-                        TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                        TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
                     ))
                 });
                 if !jumps {
@@ -6066,7 +6146,7 @@ impl Writer<'_> {
                 | TExprKind::Not(_)
                 | TExprKind::Neg(_)
                 | TExprKind::If { .. }
-                | TExprKind::Break
+                | TExprKind::Break(_)
                 | TExprKind::Continue => true,
                 TExprKind::Local(l) => {
                     if !seen.contains(l) {
@@ -6821,7 +6901,7 @@ impl Writer<'_> {
     fn expr_stmt(&mut self, e: TExprId, last: bool) {
         let x = self.p.expr(e);
         match &x.kind {
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, last);
             }
             TExprKind::If {
@@ -7422,7 +7502,7 @@ impl Writer<'_> {
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
         let kind = self.p.expr(e).kind.clone();
-        let to_loop = matches!(kind, TExprKind::Break | TExprKind::Continue);
+        let to_loop = matches!(kind, TExprKind::Break(_) | TExprKind::Continue);
         let done = self.leaving(to_loop);
         // The turns of the things in groups it leaves end first.
         let ends = self.ent_jump_lines(&kind);
@@ -7444,7 +7524,11 @@ impl Writer<'_> {
                 let v = self.returned(*v);
                 format!("return {v}")
             }
-            TExprKind::Break => "break".to_string(),
+            TExprKind::Break(None) => "break".to_string(),
+            TExprKind::Break(Some(flag)) => {
+                before.push(format!("{} = true", self.names[*flag as usize]));
+                "break".to_string()
+            }
             TExprKind::Continue => "continue".to_string(),
             _ => {
                 // Something that never gives a value, such as `x ?? return`.
@@ -9317,6 +9401,33 @@ impl Writer<'_> {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
+            TExprKind::NewStruct(s, fields) if self.p.structs[*s as usize].value => {
+                // A value struct is made by its pool, which gives the one
+                // table for its values: its fields go in the order declared,
+                // worked out in the order written.
+                let (s, fields) = (*s, fields.clone());
+                let parts = self.struct_parts(s, &fields);
+                let order: Vec<String> = self.p.structs[s as usize]
+                    .fields
+                    .iter()
+                    .map(|(n, _, _)| n.clone())
+                    .collect();
+                let written: Vec<&String> = parts.iter().map(|(n, _)| n).collect();
+                let in_order = written.iter().zip(&order).all(|(a, b)| *a == b);
+                let mut held = HashMap::new();
+                for (n, text) in parts {
+                    if in_order || is_plain_text(&text) {
+                        held.insert(n, text);
+                    } else {
+                        let t = self.temp();
+                        self.line(&format!("local {t} = {text}"));
+                        held.insert(n, t);
+                    }
+                }
+                let args: Vec<String> = order.iter().map(|n| held.remove(n).unwrap()).collect();
+                let name = &self.p.structs[s as usize].name;
+                Val::atom(format!("rivet_make_{name}({})", args.join(", ")))
+            }
             TExprKind::NewStruct(s, fields) => {
                 let (s, fields) = (*s, fields.clone());
                 let parts: Vec<String> = self
@@ -9554,7 +9665,7 @@ impl Writer<'_> {
                     }
                 }
             }
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, false);
                 Val::atom("nil".into())
             }
@@ -9696,6 +9807,86 @@ fn string(out: &mut String, s: &str) {
         }
     }
     out.push('"');
+}
+
+/// A value struct's pool and the function that makes one: each value is
+/// made once, kept while anything holds it, so two made with the same
+/// values are the same table, and `==`, a map's keys and a set's values go
+/// by value with no work of their own. The pool's key is the values packed
+/// into a string (`value_key`).
+fn value_pool(p: &Program, s: StructId) -> String {
+    let def = &p.structs[s as usize];
+    let name = &def.name;
+    let params: Vec<String> = (1..=def.fields.len()).map(|i| format!("v{i}")).collect();
+    let mut fmt = String::from("<");
+    let mut args = Vec::new();
+    for ((_, ty, _), v) in def.fields.iter().zip(&params) {
+        for (f, a) in value_key(p, *ty, v) {
+            fmt.push_str(&f);
+            args.push(a);
+        }
+    }
+    let fields: Vec<String> = def
+        .fields
+        .iter()
+        .zip(&params)
+        .map(|((n, _, _), v)| {
+            if is_luau_name(n) {
+                format!("{n} = {v}")
+            } else {
+                format!("[\"{n}\"] = {v}")
+            }
+        })
+        .collect();
+    let typed: Vec<String> = params.iter().map(|v| format!("{v}: any")).collect();
+    let key = if args.is_empty() {
+        "\"\"".to_string()
+    } else {
+        format!("string.pack(\"{fmt}\", {})", args.join(", "))
+    };
+    format!(
+        "local rivet_pool_{name} = setmetatable({{}}, {{__mode = \"v\"}})\n\
+         local function rivet_make_{name}({}): any\n\
+         \tlocal key = {key}\n\
+         \tlocal made = rivet_pool_{name}[key]\n\
+         \tif made == nil then\n\
+         \t\tmade = {{{}}}\n\
+         \t\trivet_pool_{name}[key] = made\n\
+         \tend\n\
+         \treturn made\n\
+         end",
+        typed.join(", "),
+        fields.join(", ")
+    )
+}
+
+/// The pieces of a value struct's key for a field holding `v` of type `ty`:
+/// each a `string.pack` format and the value it packs. A number is packed
+/// whole, `-0` as `0`; a string with its length; an Instance, an enum item
+/// or a value struct by its own number (`runtime::VALUE_ID`), as each is one
+/// thing; a `nil` by a byte before the value.
+fn value_key(p: &Program, ty: crate::types::TypeId, v: &str) -> Vec<(String, String)> {
+    let num = |a: String| ("d".to_string(), a);
+    match p.types.get(ty) {
+        Ty::Int | Ty::Number | Ty::Moment => vec![num(format!("{v} + 0"))],
+        Ty::String => vec![("s4".to_string(), v.to_string())],
+        Ty::Bool => vec![("B".to_string(), format!("if {v} then 1 else 0"))],
+        Ty::OwnEnum(..) => vec![num(v.to_string())],
+        Ty::Data(..) => vec![
+            num(format!("{v}.X + 0")),
+            num(format!("{v}.Y + 0")),
+            num(format!("{v}.Z + 0")),
+        ],
+        Ty::Optional(t) => {
+            let mut out = vec![("B".to_string(), format!("if {v} == nil then 0 else 1"))];
+            for (f, a) in value_key(p, *t, v) {
+                let none = if f == "s4" { "\"\"" } else { "0" };
+                out.push((f, format!("if {v} == nil then {none} else {a}")));
+            }
+            out
+        }
+        _ => vec![num(format!("rivet_id({v})"))],
+    }
 }
 
 /// Luau text that reads nothing that can change: a number, a string, a

@@ -26,7 +26,7 @@ print(coin.valeu)
 ```
 
 ```text
-main.rivet:7:12: error: `Coin` has no field `valeu`
+main.rivet:7:12: error[no-member]: `Coin` has no field `valeu`
   7 | print(coin.valeu)
     |            ^^^^^
    help: did you mean `value`?
@@ -105,29 +105,6 @@ names.push("Bo")
 print(names.size())
 ```
 
-## Walking a struct with for
-
-A struct with a method `fn next(self) -> T?` can be walked by `for`: it calls `next` until it gives `nil`.
-
-```rivet
-struct Countdown {
-    left: int
-
-    fn next(self) -> int? {
-        if self.left == 0 {
-            return nil
-        }
-
-        self.left -= 1
-        self.left + 1
-    }
-}
-
-for n in Countdown(left: 3) {
-    print(n)
-}
-```
-
 ## Traits
 
 A trait names methods several structs have. A struct says it is one after `:`, and writes each method the trait names; a method the trait writes with a body is a default it may leave out. A generic function whose type parameter is bound by the trait, `[T: Priced]`, takes any struct that is one and calls its methods.
@@ -180,6 +157,47 @@ print(Crate(wares: wares).label())
 
 A trait is not a type: a list holds one type. Things of several kinds in one list are an enum's cases ([chapter 6](06-enums.md)).
 
+## Walking a struct with for
+
+A struct that says it is an `Iterator`, a trait of Rivet's own, has `fn next(self) -> T?`, and `for` walks it: it calls `next` until it gives `nil`. A struct whose `next` is for something else is never walked by chance.
+
+```rivet
+struct Countdown: Iterator {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+
+        self.left -= 1
+        self.left + 1
+    }
+}
+
+for n in Countdown(left: 3) {
+    print(n)
+}
+```
+
+## Value structs
+
+Two structs are `==` when they are the same struct, not when their fields match. A `value struct` is its values instead: its fields are fixed once it is made, and two made with the same values are the same one. So `==` compares values, and a map or a set finds one by its values:
+
+```rivet
+value struct Seat {
+    row: int
+    number: int
+}
+
+let taken: [Seat: string] = [:]
+taken[Seat(row: 2, number: 7)] = "Ana"
+print(taken[Seat(row: 2, number: 7)] ?? "free")
+print(Seat(row: 1, number: 1) == Seat(row: 1, number: 1))
+```
+
+A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its fields hold values that never change themselves: numbers, strings, bools, enum cases, Vector3s, Instances and other value structs.
+
 ```text
 $ rivet run tour/main.rivet
 5
@@ -188,11 +206,13 @@ $ rivet run tour/main.rivet
 12
 0
 2
+13
+13 coins
 3
 2
 1
-13
-13 coins
+Ana
+true
 ```
 
 Next: [enums and match](06-enums.md).

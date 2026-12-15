@@ -86,6 +86,9 @@ pub enum Builtin {
     /// The test of a `bench`'s `measure` loop: true while the runner wants
     /// another run (`runtime::BENCH`).
     Measuring,
+    /// `list[a..b]`: a new list of the items at `a` to `b`, as `for i in
+    /// a..b` counts them (`runtime::SUB_LIST`).
+    SubList,
 }
 
 impl Builtin {
@@ -106,6 +109,7 @@ impl Builtin {
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
+            Builtin::SubList => "rivet_sub_list",
         }
     }
 }
@@ -231,6 +235,9 @@ pub struct StructDef {
     /// `Animation`s and `Sound`s, whose ids and settings are in
     /// `Program::assets`.
     pub asset: bool,
+    /// `value struct`: its fields are fixed once it is made, and each value
+    /// is made once, so `==`, a map's keys and a set's values go by value.
+    pub value: bool,
 }
 
 /// An `asset struct`'s fields, each an animation or a sound with its id and
@@ -762,7 +769,7 @@ pub enum TExprKind {
     FireAll(FnId, Vec<TExprId>),
     /// `Progress.of(player)`: the player's saved struct, once loaded.
     SavedOf(StructId, TExprId),
-    /// `Progress.loaded`: fires when a player's saved struct has loaded.
+    /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
     /// the game.
@@ -801,7 +808,10 @@ pub enum TExprKind {
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
-    Break,
+    /// `break`; with a local, it is set true first: a `break outer` or
+    /// `continue outer` leaving a loop inside `outer`, which the lines
+    /// after each loop it leaves read (check.rs, `a_loop`).
+    Break(Option<LocalId>),
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil. From
     /// `any`, the class is `type:int`, `type:number`, `type:string`,
@@ -1071,6 +1081,25 @@ pub struct Program {
     /// The `story`s: client functions with a `test` name, which `rivet
     /// story` shows and `rivet test` makes once.
     pub stories: Vec<FnId>,
+    /// What each of the game's files gives Luau code that requires it: its
+    /// `pub` functions, structs and enums (`luau::exports`).
+    pub exports: Vec<Export>,
+}
+
+/// A file of the game as Luau code sees it: the module Rivet writes beside
+/// `main` (`ServerScriptService.Rivet.shop`), typed, which gives its `pub`
+/// functions, and the types of its `pub` structs and enums.
+#[derive(Debug, Clone)]
+pub struct Export {
+    /// Its path in the game, without `.rivet`: `shop`, `shared/money`.
+    pub path: String,
+    /// Each `pub fn` Luau can call, by its Rivet name.
+    pub fns: Vec<(String, FnId)>,
+    pub structs: Vec<StructId>,
+    pub enums: Vec<EnumId>,
+    /// The methods of those structs and enums, by the type's name:
+    /// `shop.Bag.spend(bag, 5)` in Luau.
+    pub methods: Vec<(String, Vec<(String, FnId)>)>,
 }
 
 impl Program {
@@ -1101,18 +1130,35 @@ impl Program {
         self.closed(kept)
     }
 
-    /// The structs a remote carries, read and written field by field, and
-    /// those they hold.
+    /// The structs a remote carries, read and written field by field, those
+    /// Luau code gives a file's function or takes from it, and those they
+    /// hold.
     pub fn sent(&self) -> Vec<bool> {
         let mut sent = vec![false; self.structs.len()];
-        for f in &self.fns {
-            if f.remote != Remote::No {
+        // What Luau code gives a file's function, and takes from it, is a
+        // table of each struct's fields by name too (`luau::exports`).
+        let luau: std::collections::HashSet<FnId> = self
+            .exports
+            .iter()
+            .flat_map(|e| {
+                e.fns
+                    .iter()
+                    .chain(e.methods.iter().flat_map(|(_, ms)| ms.iter()))
+                    .map(|(_, f)| *f)
+            })
+            .collect();
+        for (i, f) in self.fns.iter().enumerate() {
+            let crosses = luau.contains(&(i as FnId));
+            if f.remote != Remote::No || crosses {
+                let mut found = Vec::new();
                 for &l in &f.params {
-                    let mut found = Vec::new();
                     self.structs_in(self.locals[l as usize].ty, &mut found, &mut Vec::new());
-                    for s in found {
-                        sent[s as usize] = true;
-                    }
+                }
+                if crosses {
+                    self.structs_in(f.ret, &mut found, &mut Vec::new());
+                }
+                for s in found {
+                    sent[s as usize] = true;
                 }
             }
         }
@@ -1198,7 +1244,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Error => Vec::new(),
             TExprKind::Binary(_, a, b)
@@ -1294,7 +1340,7 @@ impl Program {
             | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)

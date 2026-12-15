@@ -21,7 +21,7 @@ pub enum Stage {
 -- What every screen shows about the match.
 pub struct Round {
     stage: Stage = .Waiting
-    seconds: int = 0
+    ends: Moment = Moment.now()
     red_players: int = 0     -- in the lobby: how many picked each side, and are ready
     blue_players: int = 0
     ready: int = 0
@@ -195,7 +195,7 @@ fn finish() {
         } else if won == side {
             "Your beacon held. You win!"
         } else {
-            "{side.name()} lost this one"
+            "{side} lost this one"
         }
 
         tell(player, "{result} +{coins} coins")
@@ -209,18 +209,15 @@ fn play_match() {
     split_sides()
     round.stage = .Fighting
     fighting = true
-    round.seconds = MATCH_SECONDS
-    var left = MATCH_SECONDS * 1.0
+    round.ends = Moment.now() + MATCH_SECONDS
     let fight = Folder(Name: "Fight", Parent: workspace)
 
     on RunService.Heartbeat until fight |dt| {
         step_shots(dt)
     }
 
-    while not over(beacon_hp(.Red), beacon_hp(.Blue), round.seconds) {
-        let dt = await task.wait(0.1)
-        left -= dt
-        round.seconds = math.round(math.ceil(math.max(0, left)))
+    while not over(beacon_hp(.Red), beacon_hp(.Blue), round.ends - Moment.now()) {
+        await task.wait(0.1)
     }
 
     finish()
@@ -235,12 +232,11 @@ fn play_match() {
 pub fn run_matches() {
     loop {
         round.stage = .Waiting
-        round.seconds = 0
         await wait_for_players(1)
         round.stage = .Starting
-        round.seconds = COUNTDOWN
+        round.ends = Moment.now() + COUNTDOWN
 
-        while round.seconds > 0 {
+        while Moment.now() < round.ends {
             await task.wait(1)
             let all = Players.GetPlayers().len()
 
@@ -248,10 +244,10 @@ pub fn run_matches() {
                 break
             }
 
-            round.seconds -= 1
+            let soon = Moment.now() + ALL_READY
 
-            if ready_count() == all {
-                round.seconds = math.min(round.seconds, ALL_READY)
+            if ready_count() == all and soon < round.ends {
+                round.ends = soon
             }
         }
 

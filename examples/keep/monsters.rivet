@@ -7,15 +7,6 @@ pub enum Kind {
     Brute
     Boss
 
-    fn name(self) -> string {
-        match self {
-            Grunt => "Grunt"
-            Runner => "Runner"
-            Brute => "Brute"
-            Boss => "Boss"
-        }
-    }
-
     -- Studs a second, health, coins for the one who finishes it, and what each bite takes from the heart.
     fn speed(self) -> number {
         match self {
@@ -107,7 +98,7 @@ pub fn spawn_monster(kind: Kind, gate: int) {
     let at = GATES[gate] + Vector3(math.random(-8, 8), tall / 2, math.random(-8, 8))
 
     let part = Part(
-        Name: kind.name(),
+        Name: "{kind}",
         Size: kind.size(),
         CFrame: CFrame(at),
         Color: kind.color(),

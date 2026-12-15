@@ -76,7 +76,7 @@ fn round() {
 ```
 
 ```text
-main.rivet:6:5: error: `rest` can wait, and other code runs meanwhile: write `await` before the call
+main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
   6 |     rest()
     |     ^^^^^^
 ```
@@ -141,7 +141,7 @@ fn start_match() {
 ```
 
 ```text
-main.rivet:2:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+main.rivet:2:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   2 |     on RunService.Heartbeat |dt| {
     |        ^^^^^^^^^^^^^^^^^^^^
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level

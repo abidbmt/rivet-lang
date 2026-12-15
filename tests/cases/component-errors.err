@@ -1,10 +1,10 @@
-component-errors.rivet:9:9: error: a block after a call holds the children of the Instance it gives, and `count` gives int
+component-errors.rivet:9:9: error[instance]: a block after a call holds the children of the Instance it gives, and `count` gives int
   9 | let a = count() {
     |         ^^^^^^^
-component-errors.rivet:13:9: error: `maybe_frame` may give nil (Frame?), so a block after it has nothing to hold its children
+component-errors.rivet:13:9: error[maybe-nil]: `maybe_frame` may give nil (Frame?), so a block after it has nothing to hold its children
   13 | let b = maybe_frame() {
      |         ^^^^^^^^^^^^^
     help: give back the Instance itself: `-> Frame`
-component-errors.rivet:17:1: error: a block after a call holds the children of the Instance it gives, and `count` gives int
+component-errors.rivet:17:1: error[instance]: a block after a call holds the children of the Instance it gives, and `count` gives int
   17 | count() {
      | ^^^^^^^

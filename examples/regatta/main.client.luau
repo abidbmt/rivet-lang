@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 975 2 983 11 984 12 985 13 986 14 987 20 989 23 990 24 991 23 993 34 994 40 995 41 996 40 997 42 998 40 999 43 1000 40 1001 34 1004 48 1005 49 1006 48 1007 50 1008 48 1009 51 1010 48 1011 34 1014 56 1015 57 1016 56 1017 58 1018 56 1019 59 1020 56 1021 34 1024 65 1025 66 1026 65 1027 67 1028 65 1029 68 1030 65 1031 34 1033 74 1034 81 1038 82 1039 81 1041 83 1042 81 1043 84 1044 81 1045 85 1046 81 1047 74 1050 90 1054 91 1055 90 1057 92 1058 90 1059 93 1060 90 1061 94 1062 90 1063 74 1065 113 1066 114 1068 116 1069 117 1072 120 1073 117 1075 154 1076 155 1077 157 1080 158 1084 159 1087 160 1092 165 1093 160 1095 178 1096 179 1097 180 1098 179 1099 181 1100 179 1101 182 1102 179 1103 183 1104 179 1105 178 1107 188 1108 189 1110 191 1111 192 1114 195 1115 192 1117 237 1118 238 1120 240 1121 241 1123 242 1124 243 1126 245 1127 246 1128 247 1134 240 1135 461 1137 463 1138 464 1142 463 1146 689 1147 690 1148 691 1150 693 1151 694 1156 695 1157 694 1159 696 1160 694 1162 697 1163 694 1164 693 1166 701 1167 702 1172 703 1173 702 1175 704 1176 702 1178 705 1179 702 1180 701 1182 709 1183 710 1185 712 1186 713 1189 716 1190 717 1193 720 1194 717 1196 723 1197 724 1198 725 1201 726 1202 725 1204 729 1205 730 1206 731 1208 732 1211 735 1215 738 1216 739 1217 740 1218 741 1219 742 1220 743 1221 744 1222 745 1223 746 1225 747 1226 748 1233 739 1234 748 1236 752 1237 753 1239 755 1240 756 1243 758 1244 759 1249 763 1250 759 1252 766 1253 767 1255 769 1256 770 1259 773 1260 770 1262 776 1263 777 1264 778 1267 781 1268 778 1270 784 1272 785 1273 786 1279 788 1284 789 1287 790 1292 791 1293 792 1294 793 1295 794 1296 795 1297 796 1298 797 1299 798 1300 789 1303 801 1306 802 1311 803 1312 804 1313 805 1314 806 1315 807 1316 808 1317 809 1318 801 1321 812 1322 813 1323 814 1324 815 1325 816 1327 817 1328 818 1334 820 1336 821 1337 822 1338 823 1339 824 1340 825 1341 826 1342 827 1343 828 1344 820 1347 831 1350 832 1355 833 1356 834 1357 835 1358 836 1359 837 1360 838 1361 831 1364 841 1367 842 1372 843 1373 844 1374 845 1375 846 1376 847 1377 848 1378 841 1381 851 1382 852 1383 853 1384 854 1385 855 1386 856 1387 857 1388 858 1389 859 1390 860 1391 861 1396 863 1397 864 1400 865 1403 868 1406 870 1407 871 1411 874 1414 876 1415 877 1419 880 1420 881 1421 882 1422 883 1423 884 1424 885 1425 886 1426 887 1427 888 1429 889 1430 890 1437 880 1438 893 1439 894 1440 895 1441 896 1442 897 1443 898 1444 899 1445 900 1447 901 1448 902 1455 893 1457 905 1458 906 1462 812 1463 910 1465 911 1471 912 1476 913 1477 914 1478 915 1479 916 1480 917 1481 918 1483 919 1484 920 1491 910 1494 788 1500 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 682, "main.rivet", 923}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 979 2 987 118 997 11 998 12 999 13 1000 14 1001 20 1003 23 1004 24 1005 23 1007 34 1008 40 1009 41 1010 40 1011 42 1012 40 1013 43 1014 40 1015 34 1018 48 1019 49 1020 48 1021 50 1022 48 1023 51 1024 48 1025 34 1028 57 1029 58 1030 57 1031 59 1032 57 1033 60 1034 57 1035 34 1037 66 1038 73 1042 74 1043 73 1045 75 1046 73 1047 76 1048 73 1049 77 1050 73 1051 66 1054 82 1058 83 1059 82 1061 84 1062 82 1063 85 1064 82 1065 86 1066 82 1067 66 1069 105 1070 106 1072 108 1073 109 1076 112 1077 109 1079 146 1080 147 1081 149 1084 150 1088 151 1091 152 1096 157 1097 152 1099 170 1100 171 1101 172 1102 171 1103 173 1104 171 1105 174 1106 171 1107 175 1108 171 1109 170 1111 180 1112 181 1114 183 1115 184 1118 187 1119 184 1121 229 1122 230 1124 232 1125 233 1127 234 1128 235 1130 237 1131 238 1132 239 1138 232 1139 453 1150 669 1151 670 1152 671 1153 672 1156 673 1159 676 1162 678 1163 676 1165 687 1166 688 1167 689 1170 688 1172 693 1173 694 1174 693 1176 703 1177 704 1178 705 1180 707 1181 708 1186 709 1187 708 1189 710 1190 708 1192 711 1193 708 1194 707 1196 715 1197 716 1202 717 1203 716 1205 718 1206 716 1208 719 1209 716 1210 715 1212 723 1213 724 1215 726 1216 727 1219 730 1220 731 1223 734 1224 731 1226 737 1227 738 1228 739 1231 740 1232 739 1234 743 1235 744 1236 745 1238 746 1241 749 1245 752 1246 753 1247 754 1248 755 1249 756 1250 757 1251 758 1252 759 1253 760 1255 761 1256 762 1263 753 1264 762 1266 766 1267 767 1269 769 1270 770 1273 772 1274 773 1279 777 1280 773 1282 780 1283 781 1285 783 1286 784 1289 787 1290 784 1292 790 1293 791 1294 792 1297 795 1298 792 1300 798 1302 799 1303 800 1309 802 1314 803 1317 804 1322 805 1323 806 1324 807 1325 808 1326 809 1327 810 1328 811 1329 812 1330 803 1333 815 1335 816 1348 817 1349 818 1350 819 1351 820 1352 821 1353 822 1354 823 1355 815 1358 826 1359 827 1360 828 1361 829 1362 830 1364 831 1365 832 1371 834 1373 835 1374 836 1375 837 1376 838 1377 839 1378 840 1379 841 1380 842 1381 834 1384 845 1387 846 1392 847 1393 848 1394 849 1395 850 1396 851 1397 852 1398 845 1401 855 1404 856 1409 857 1410 858 1411 859 1412 860 1413 861 1414 862 1415 855 1418 865 1419 866 1420 867 1421 868 1422 869 1423 870 1424 871 1425 872 1426 873 1427 874 1428 875 1433 877 1434 878 1437 879 1440 882 1443 884 1444 885 1448 888 1451 890 1452 891 1456 894 1457 895 1458 896 1459 897 1460 898 1461 899 1462 900 1463 901 1464 902 1466 903 1467 904 1474 894 1475 907 1476 908 1477 909 1478 910 1479 911 1480 912 1481 913 1482 914 1484 915 1485 916 1492 907 1494 919 1495 920 1499 826 1500 924 1502 925 1508 926 1513 927 1514 928 1515 929 1516 930 1517 931 1518 932 1520 933 1521 934 1528 924 1531 802 1537 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 228, "water.rivet", 242, "race.rivet", 440, "rivet/time.rivet", 666, "screen.rivet", 695, "main.rivet", 937}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -198,6 +198,7 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
+local rivet_clock: number? = nil
 local rivet_scope: { any }? = nil
 
 type RivetSet = {
@@ -382,7 +383,10 @@ local rivet_shows = {
 	rivet_set(), -- Captain.coins
 	rivet_set(), -- Captain.races
 	rivet_set(), -- Captain.wins
+	rivet_set(), -- the clock
 }
+
+game:GetService("RunService").PreRender:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[8]) rivet_clock = nil if not ok then error(message, 0) end end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -495,8 +499,8 @@ end
 local Fitting_Lantern = table.freeze({"Lantern"})
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_show_stage = rivet_remotes:WaitForChild("show_stage")
 local remote_launch = rivet_remotes:WaitForChild("launch")
+local remote_synced_stage = rivet_remotes:WaitForChild("synced_stage")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -622,51 +626,6 @@ do
 		return nil, at
 	end
 
-	function rivet_unpack.show_stage(b, x)
-		local len, at = buffer.len(b), 0
-		local c1 = buffer.readu8(b, at)
-		at += 1
-		local a1
-
-		if c1 == 0 then
-			local v2
-			v2, at = readint(b, at, len)
-			local v3
-			v3, at = readint(b, at, len)
-			local v4
-			v4, at = readint(b, at, len)
-			a1 = {"Entries", v2, v3, v4}
-		elseif c1 == 1 then
-			local v5
-			v5, at = readint(b, at, len)
-			local v6
-			v6, at = readint(b, at, len)
-			local v7
-			v7, at = readint(b, at, len)
-			local v8
-			v8, at = readint(b, at, len)
-			a1 = {"Racing", v5, v6, v7, v8}
-		else
-			local v9
-			local t10 = buffer.readu8(b, at)
-			at += 1
-
-			if t10 == 1 then
-				local n12
-				n12, at = readuint(b, at, len)
-				local v11 = buffer.readstring(b, at, n12)
-				at += n12
-				v9 = v11
-			end
-
-			local v13
-			v13, at = readint(b, at, len)
-			a1 = {"Finished", v9, v13}
-		end
-
-		return a1
-	end
-
 	@native function rivet_pack.launch(a1)
 		local at = 0
 
@@ -714,6 +673,51 @@ do
 		end
 
 		return taken(at)
+	end
+
+	function rivet_unpack.synced_stage(b, x)
+		local len, at = buffer.len(b), 0
+		local c1 = buffer.readu8(b, at)
+		at += 1
+		local a1
+
+		if c1 == 0 then
+			local v2
+			v2, at = readint(b, at, len)
+			local v3 = buffer.readf64(b, at)
+			at += 8
+			local v4
+			v4, at = readint(b, at, len)
+			a1 = {"Entries", v2, v3, v4}
+		elseif c1 == 1 then
+			local v5
+			v5, at = readint(b, at, len)
+			local v6 = buffer.readf64(b, at)
+			at += 8
+			local v7
+			v7, at = readint(b, at, len)
+			local v8
+			v8, at = readint(b, at, len)
+			a1 = {"Racing", v5, v6, v7, v8}
+		else
+			local v9
+			local t10 = buffer.readu8(b, at)
+			at += 1
+
+			if t10 == 1 then
+				local n12
+				n12, at = readuint(b, at, len)
+				local v11 = buffer.readstring(b, at, n12)
+				at += n12
+				v9 = v11
+			end
+
+			local v13
+			v13, at = readint(b, at, len)
+			a1 = {"Finished", v9, v13}
+		end
+
+		return a1
 	end
 end
 
@@ -980,6 +984,16 @@ end, {
 	{"wins", "int", nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
+local function rivet_show_Hull(value: number)
+	if value == 0 then
+		return "Raft"
+	elseif value == 1 then
+		return "Sloop"
+	else
+		return "Clipper"
+	end
+end
+
 local PANEL: Color3 = Color3.fromRGB(24, 34, 48)
 local LIGHT: Color3 = Color3.fromRGB(236, 240, 244)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
@@ -988,16 +1002,6 @@ local PICKED: Color3 = Color3.fromRGB(90, 170, 120)
 
 local function flag_colors()
 	return {Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 180, 90), Color3.fromRGB(150, 70, 200)}
-end
-
-local function Hull_name(self: number)
-	if self == 0 then
-		return "Raft"
-	elseif self == 1 then
-		return "Sloop"
-	else
-		return "Clipper"
-	end
 end
 
 local function Hull_slots(self: number)
@@ -1132,49 +1136,75 @@ local function tell(text: string)
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local stage: {any} = {"Entries", 1, 25, 0}
+local stage: {any} = {"Entries", 1, (rivet_clock or workspace:GetServerTimeNow()), 0}
 
-local function show_stage(now: {any})
-	stage = now
+local function synced_stage(value: {any})
+	stage = value
 	rivet_show(rivet_shows[2])
 end
 
-remote_show_stage.OnClientEvent:Connect(rivet_thread("remote `show_stage`", function(...)
-	show_stage(rivet_unpack.show_stage(...))
+remote_synced_stage.OnClientEvent:Connect(rivet_thread("remote `synced_stage`", function(...)
+	synced_stage(rivet_unpack.synced_stage(...))
 end, true))
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _4 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _4 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _4
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _5 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _5 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _5
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _6 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
+	if _6 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_6 / scale, places)
+end
+
+local function clock_since(start: number, places: number)
+	return clock((rivet_clock or workspace:GetServerTimeNow()) - start, places)
+end
 
 local hull: number = 1
 local fittings: {any} = {}
 local flag_at: number = 1
 
 local function wind_now()
-	local _4 = stage
-	local _5 = _4[1]
+	local _7 = stage
+	local _8 = _7[1]
 
-	if _5 == "Entries" then
-		local wind = _4[2]
+	if _8 == "Entries" then
+		local wind = _7[2]
 		return wind
-	elseif _5 == "Racing" then
-		local wind = _4[2]
+	elseif _8 == "Racing" then
+		local wind = _7[2]
 		return wind
 	else
-		local wind = _4[3]
+		local wind = _7[3]
 		return wind
 	end
 end
 
 local function stage_text()
-	local _6 = stage
-	local _7 = _6[1]
+	local _9 = stage
+	local _10 = _9[1]
 
-	if _7 == "Entries" then
-		local wind, closes_in, boats = _6[2], _6[3], _6[4]
-		return `{wind_name(wind)}. The dock takes boats for {closes_in} s more: {boats} in`
-	elseif _7 == "Racing" then
-		local wind, seconds, finished, boats = _6[2], _6[3], _6[4], _6[5]
-		return `{wind_name(wind)}. Racing, {seconds} s: {finished} of {boats} home`
+	if _10 == "Entries" then
+		local wind, closes, boats = _9[2], _9[3], _9[4]
+		return `{wind_name(wind)}. The dock takes boats for {clock_to(closes, 0)} more: {boats} in`
+	elseif _10 == "Racing" then
+		local wind, started, finished, boats = _9[2], _9[3], _9[4], _9[5]
+		return `{wind_name(wind)}. Racing, {clock_since(started, 0)}: {finished} of {boats} home`
 	else
-		local winner_ = _6[2]
+		local winner_ = _9[2]
 		return if winner_ ~= nil then `{winner_} wins!` else "Nobody finished"
 	end
 end
@@ -1190,20 +1220,20 @@ end
 		parts = "bare"
 	end
 
-	return `{Hull_name(hull)}: {parts}`
+	return `{rivet_show_Hull(hull)}: {parts}`
 end
 
 local function sums_text()
 	local design: {any} = {name = nil, hull = hull, fittings = fittings}
-	local _8 = math.round(speed(design, wind_now()) * 10)
-	if _8 * 0 ~= 0 then rivet_whole("math.round") end
-	local knots: number = _8 / 10
+	local _11 = math.round(speed(design, wind_now()) * 10)
+	if _11 * 0 ~= 0 then rivet_whole("math.round") end
+	local knots: number = _11 / 10
 	return `{#fittings} of {Hull_slots(hull)} slots    {cost(design)} coins    {knots} studs a second in this wind`
 end
 
 local function add(fitting: {any})
 	if #fittings >= Hull_slots(hull) then
-		note = `A {Hull_name(hull)} holds {Hull_slots(hull)} fittings`
+		note = `A {rivet_show_Hull(hull)} holds {Hull_slots(hull)} fittings`
 		rivet_show(rivet_shows[1])
 		return
 	end
@@ -1224,9 +1254,9 @@ local function chip(text: string, column: number, row: number, color: Color3)
 
 	do
 		do
-			local _9 = Instance.new("UICorner")
-			_9.CornerRadius = UDim.new(0, 6)
-			_9.Parent = textbutton
+			local _12 = Instance.new("UICorner")
+			_12.CornerRadius = UDim.new(0, 6)
+			_12.Parent = textbutton
 		end
 	end
 
@@ -1234,9 +1264,9 @@ local function chip(text: string, column: number, row: number, color: Color3)
 end
 
 local function hull_chip(kind: number, column: number)
-	local button = chip(`{Hull_name(kind)} {Hull_cost(kind)}`, column, 92, if hull == kind then PICKED else GREY)
+	local button = chip(`{rivet_show_Hull(kind)} {Hull_cost(kind)}`, column, 92, if hull == kind then PICKED else GREY)
 
-	button.Activated:Connect(rivet_thread("`on` at screen.rivet:73", @native function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:74", @native function()
 		hull = kind
 		rivet_show(rivet_shows[3])
 
@@ -1252,7 +1282,7 @@ end
 local function fitting_chip(fitting: {any}, column: number, row: number)
 	local button = chip(Fitting_name(fitting), column, row, GREY)
 
-	button.Activated:Connect(rivet_thread("`on` at screen.rivet:87", function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:88", function()
 		add(fitting)
 	end, true))
 
@@ -1268,9 +1298,9 @@ local function named(text: string)
 end
 
 do
-	local function _10()
+	local function _13()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:104")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:105")
 
 		if gui == nil then
 			return
@@ -1282,40 +1312,47 @@ do
 
 		do
 			do
-				local _11 = Instance.new("TextLabel")
+				local _14 = Instance.new("TextLabel")
 
-				local function _12()
-					_11.Text = `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
+				local function _15()
+					_14.Text = `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
 				end
 
-				rivet_follow(_11, _12, rivet_shows[5], rivet_shows[6], rivet_shows[7])
-				_11.Position = UDim2.new(0, 16, 0, 16)
-				_11.Size = UDim2.new(0, 420, 0, 30)
-				_11.BackgroundTransparency = 1
-				_11.TextColor3 = GOLD
-				_11.TextStrokeTransparency = 0.4
-				_11.TextScaled = true
-				_11.TextXAlignment = Enum.TextXAlignment.Left
-				_11.Font = Enum.Font.BuilderSansBold
-				_11.Parent = screengui
+				rivet_follow(_14, _15, rivet_shows[5], rivet_shows[6], rivet_shows[7])
+				_14.Position = UDim2.new(0, 16, 0, 16)
+				_14.Size = UDim2.new(0, 420, 0, 30)
+				_14.BackgroundTransparency = 1
+				_14.TextColor3 = GOLD
+				_14.TextStrokeTransparency = 0.4
+				_14.TextScaled = true
+				_14.TextXAlignment = Enum.TextXAlignment.Left
+				_14.Font = Enum.Font.BuilderSansBold
+				_14.Parent = screengui
 			end
 
 			do
-				local _13 = Instance.new("TextLabel")
+				local _16 = Instance.new("TextLabel")
+				local _17
 
-				local function _14()
-					_13.Text = stage_text()
+				local function _18()
+					local _19
+					_19 = stage_text()
+
+					if _19 ~= _17 then
+						_17 = _19
+						_16.Text = _19
+					end
 				end
 
-				rivet_follow(_13, _14, rivet_shows[2])
-				_13.Position = UDim2.new(0, 16, 0, 48)
-				_13.Size = UDim2.new(0, 520, 0, 24)
-				_13.BackgroundTransparency = 1
-				_13.TextColor3 = LIGHT
-				_13.TextStrokeTransparency = 0.5
-				_13.TextScaled = true
-				_13.TextXAlignment = Enum.TextXAlignment.Left
-				_13.Parent = screengui
+				rivet_follow(_16, _18, rivet_shows[2], rivet_shows[8])
+				_16.Position = UDim2.new(0, 16, 0, 48)
+				_16.Size = UDim2.new(0, 520, 0, 24)
+				_16.BackgroundTransparency = 1
+				_16.TextColor3 = LIGHT
+				_16.TextStrokeTransparency = 0.5
+				_16.TextScaled = true
+				_16.TextXAlignment = Enum.TextXAlignment.Left
+				_16.Parent = screengui
 			end
 
 			local frame = Instance.new("Frame")
@@ -1326,56 +1363,56 @@ do
 
 			do
 				do
-					local _15 = Instance.new("UICorner")
-					_15.CornerRadius = UDim.new(0, 10)
-					_15.Parent = frame
+					local _20 = Instance.new("UICorner")
+					_20.CornerRadius = UDim.new(0, 10)
+					_20.Parent = frame
 				end
 
 				do
-					local _16 = Instance.new("TextLabel")
-					_16.Text = "Draw your boat"
-					_16.Position = UDim2.new(0, 12, 0, 8)
-					_16.Size = UDim2.new(1, -24, 0, 26)
-					_16.BackgroundTransparency = 1
-					_16.TextColor3 = GOLD
-					_16.TextScaled = true
-					_16.TextXAlignment = Enum.TextXAlignment.Left
-					_16.Font = Enum.Font.BuilderSansBold
-					_16.Parent = frame
+					local _21 = Instance.new("TextLabel")
+					_21.Text = "Draw your boat"
+					_21.Position = UDim2.new(0, 12, 0, 8)
+					_21.Size = UDim2.new(1, -24, 0, 26)
+					_21.BackgroundTransparency = 1
+					_21.TextColor3 = GOLD
+					_21.TextScaled = true
+					_21.TextXAlignment = Enum.TextXAlignment.Left
+					_21.Font = Enum.Font.BuilderSansBold
+					_21.Parent = frame
 				end
 
 				do
-					local _17 = Instance.new("TextLabel")
+					local _22 = Instance.new("TextLabel")
 
-					local function _18()
-						_17.Text = design_text()
+					local function _23()
+						_22.Text = design_text()
 					end
 
-					rivet_follow(_17, _18, rivet_shows[3], rivet_shows[4])
-					_17.Position = UDim2.new(0, 12, 0, 38)
-					_17.Size = UDim2.new(1, -24, 0, 22)
-					_17.BackgroundTransparency = 1
-					_17.TextColor3 = LIGHT
-					_17.TextScaled = true
-					_17.TextXAlignment = Enum.TextXAlignment.Left
-					_17.Parent = frame
+					rivet_follow(_22, _23, rivet_shows[3], rivet_shows[4])
+					_22.Position = UDim2.new(0, 12, 0, 38)
+					_22.Size = UDim2.new(1, -24, 0, 22)
+					_22.BackgroundTransparency = 1
+					_22.TextColor3 = LIGHT
+					_22.TextScaled = true
+					_22.TextXAlignment = Enum.TextXAlignment.Left
+					_22.Parent = frame
 				end
 
 				do
-					local _19 = Instance.new("TextLabel")
+					local _24 = Instance.new("TextLabel")
 
-					local function _20()
-						_19.Text = sums_text()
+					local function _25()
+						_24.Text = sums_text()
 					end
 
-					rivet_follow(_19, _20, rivet_shows[2], rivet_shows[3], rivet_shows[4])
-					_19.Position = UDim2.new(0, 12, 0, 62)
-					_19.Size = UDim2.new(1, -24, 0, 18)
-					_19.BackgroundTransparency = 1
-					_19.TextColor3 = LIGHT
-					_19.TextScaled = true
-					_19.TextXAlignment = Enum.TextXAlignment.Left
-					_19.Parent = frame
+					rivet_follow(_24, _25, rivet_shows[2], rivet_shows[3], rivet_shows[4])
+					_24.Position = UDim2.new(0, 12, 0, 62)
+					_24.Size = UDim2.new(1, -24, 0, 18)
+					_24.BackgroundTransparency = 1
+					_24.TextColor3 = LIGHT
+					_24.TextScaled = true
+					_24.TextXAlignment = Enum.TextXAlignment.Left
+					_24.Parent = frame
 				end
 
 				hull_chip(0, 0).Parent = frame
@@ -1388,22 +1425,22 @@ do
 				fitting_chip({"Oars", 1}, 0, 170).Parent = frame
 				fitting_chip({"Oars", 2}, 1, 170).Parent = frame
 				fitting_chip({"Oars", 3}, 2, 170).Parent = frame
-				local _21 = flag_colors()
-				local _22 = flag_at
-				local flag = chip("Flag", 3, 170, _21[_22] or rivet_past_end(_21, _22))
+				local _26 = flag_colors()
+				local _27 = flag_at
+				local flag = chip("Flag", 3, 170, _26[_27] or rivet_past_end(_26, _27))
 				flag.Parent = frame
 
-				flag.Activated:Connect(rivet_thread("`on` at screen.rivet:181", function()
-					local _23 = flag_colors()
-					local _24 = flag_at
-					add({"Flag", _23[_24] or rivet_past_end(_23, _24)})
+				flag.Activated:Connect(rivet_thread("`on` at screen.rivet:182", function()
+					local _28 = flag_colors()
+					local _29 = flag_at
+					add({"Flag", _28[_29] or rivet_past_end(_28, _29)})
 					flag_at = flag_at % rivet_nonzero(#flag_colors(), "%") + 1
 				end, true))
 
 				local undo = chip("Undo", 0, 208, GREY)
 				undo.Parent = frame
 
-				undo.Activated:Connect(rivet_thread("`on` at screen.rivet:188", function()
+				undo.Activated:Connect(rivet_thread("`on` at screen.rivet:189", function()
 					fittings = without_last(fittings)
 					rivet_show(rivet_shows[4])
 				end, true))
@@ -1411,7 +1448,7 @@ do
 				local clear = chip("Clear", 1, 208, GREY)
 				clear.Parent = frame
 
-				clear.Activated:Connect(rivet_thread("`on` at screen.rivet:194", function()
+				clear.Activated:Connect(rivet_thread("`on` at screen.rivet:195", function()
 					fittings = {}
 					rivet_show(rivet_shows[4])
 				end, true))
@@ -1428,9 +1465,9 @@ do
 
 				do
 					do
-						local _25 = Instance.new("UICorner")
-						_25.CornerRadius = UDim.new(0, 6)
-						_25.Parent = name
+						local _30 = Instance.new("UICorner")
+						_30.CornerRadius = UDim.new(0, 6)
+						_30.Parent = name
 					end
 				end
 
@@ -1446,15 +1483,15 @@ do
 
 				do
 					do
-						local _26 = Instance.new("UICorner")
-						_26.CornerRadius = UDim.new(0, 8)
-						_26.Parent = go
+						local _31 = Instance.new("UICorner")
+						_31.CornerRadius = UDim.new(0, 8)
+						_31.Parent = go
 					end
 				end
 
 				go.Parent = frame
 
-				go.Activated:Connect(rivet_thread("`on` at screen.rivet:223", function()
+				go.Activated:Connect(rivet_thread("`on` at screen.rivet:224", function()
 					remote_launch:FireServer(rivet_pack.launch({name = named(name.Text), hull = hull, fittings = fittings}))
 				end, true))
 			end
@@ -1462,17 +1499,17 @@ do
 			frame.Parent = screengui
 			local textlabel = Instance.new("TextLabel")
 
-			local function _27()
+			local function _32()
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _27, rivet_shows[1])
+			rivet_follow(textlabel, _32, rivet_shows[1])
 
-			local function _28()
+			local function _33()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _28, rivet_shows[1])
+			rivet_follow(textlabel, _33, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -260, 1, -120)
 			textlabel.Size = UDim2.new(0, 520, 0, 36)
 			textlabel.BackgroundColor3 = PANEL
@@ -1482,9 +1519,9 @@ do
 
 			do
 				do
-					local _29 = Instance.new("UICorner")
-					_29.CornerRadius = UDim.new(0, 8)
-					_29.Parent = textlabel
+					local _34 = Instance.new("UICorner")
+					_34.CornerRadius = UDim.new(0, 8)
+					_34.Parent = textlabel
 				end
 			end
 
@@ -1494,7 +1531,30 @@ do
 		screengui.Parent = gui
 	end
 
-	_10()
+	_13()
 end
 
-return nil
+return {
+	["look"] = {
+		flag_colors = flag_colors,
+	},
+	["rules"] = {
+		cost = cost,
+		speed = speed,
+		wind_name = wind_name,
+		Hull = {
+			Raft = 0,
+			Sloop = 1,
+			Clipper = 2,
+			slots = Hull_slots,
+			cost = Hull_cost,
+			speed = Hull_speed,
+		},
+		Fitting = {
+			name = Fitting_name,
+			cost = Fitting_cost,
+		},
+	},
+	["water"] = {},
+	["race"] = {},
+}

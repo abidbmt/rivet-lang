@@ -37,6 +37,10 @@ pub enum Find {
             Crown => 3
         }
     }
+
+    fn all() -> [Find] {
+        [.BottleCap, .OldCoin, .SilverRing, .Doubloon, .Crown]
+    }
 }
 
 pub let BURIED = 14        -- treasures under the sand at once
@@ -44,16 +48,11 @@ pub let REACH = 6          -- studs from a find that a dig still reaches it
 pub let BACK = 10          -- seconds before a dug treasure is buried again elsewhere
 pub let BEST = 4           -- the best detector
 
--- Every find, from the commonest to the rarest.
-pub fn finds() -> [Find] {
-    [.BottleCap, .OldCoin, .SilverRing, .Doubloon, .Crown]
-}
-
 -- The find a roll of 1 to 100 buries.
 pub fn pick(roll: int) -> Find {
     var left = roll
 
-    for find in finds() {
+    for find in Find.all() {
         left -= find.weight()
 
         if left <= 0 {
@@ -109,7 +108,7 @@ pub fn title(found: int) -> string {
 test("every roll from 1 to 100 picks a find, and the weights add up to 100") {
     var total = 0
 
-    for find in finds() {
+    for find in Find.all() {
         total += find.weight()
     }
 

@@ -1,4 +1,5 @@
 use rivet.note.{tell, note}
+use rivet.hits.{players_near}
 
 let ARENA = 60              -- the arena's radius, in studs
 let WALL = 6
@@ -28,14 +29,6 @@ enum Ability {
     Sword
     Fireball
     Heal
-
-    fn label(self) -> string {
-        match self {
-            Sword => "Sword"
-            Fireball => "Fireball"
-            Heal => "Heal"
-        }
-    }
 
     fn cooldown(self) -> number {
         match self {
@@ -91,7 +84,7 @@ SpawnLocation(
 
 -- The backpack: one tool for each ability, given to every player at each spawn.
 fn give(ability: Ability, handle: Color3) {
-    Tool(Name: ability.label(), CanBeDropped: false, Parent: StarterPack) {
+    Tool(Name: "{ability}", CanBeDropped: false, Parent: StarterPack) {
         Part(
             Name: "Handle",
             Size: Vector3(0.6, 0.6, 2),
@@ -237,33 +230,19 @@ for spot in DUMMY_SPOTS {
 }
 
 fn step_dummies(now: number, dt: number) {
-    let players: [Body] = []
-
-    for player in Players.GetPlayers() {
-        if let body = body_of(player) {
-            players.push(body)
-        }
-    }
-
     for dummy in dummies {
         if dummy.humanoid.Health <= 0 {
             continue
         }
 
         let at = dummy.root.Position
-        var nearest: Body? = nil
-        var distance: number = DUMMY_SIGHT
+        let near = players_near(at, DUMMY_SIGHT)
 
-        for body in players {
-            let d = (body.root.Position - at).Magnitude
-
-            if d < distance {
-                nearest = body
-                distance = d
-            }
+        if near.len() == 0 {
+            continue
         }
 
-        let target = nearest ?? continue
+        let target = body_of(near[1]) ?? continue
         let offset = target.root.Position - at
         let flat = Vector3(offset.X, 0, offset.Z)
 
@@ -432,7 +411,7 @@ client remote fn cooled(ability: Ability, seconds: number) {
 
 client fn waiting(ability: Ability) -> string {
     let left = (ready_at[ability] ?? 0) - now
-    if left <= 0 { "{ability.label()} ready" } else { "{ability.label()} {math.ceil(left)}" }
+    if left <= 0 { "{ability} ready" } else { "{ability} {math.ceil(left)}" }
 }
 
 client {
@@ -471,4 +450,12 @@ client {
         let ability = ability_named(tool.Name) ?? return
         cast(ability, mouse.Hit.Position)
     }
+}
+
+test("a dummy walks to the nearest player it sees, and hits them") {
+    let ana = await join("Ana", at: Vector3(24, 3, 20))
+    let bo = await join("Bo", at: Vector3(24, 3, 35))
+    await task.wait(3)
+    expect(ana.Character!.Humanoid.Health < 100)
+    expect(bo.Character!.Humanoid.Health == 100)
 }

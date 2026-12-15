@@ -1,4 +1,4 @@
-use rules.{fishes, Fish, SPLIT_EVERY, STALL, CHEST}
+use rules.{Fish, SPLIT_EVERY, STALL, CHEST}
 use look.{SEA, SAND, WOOD, AWNING, GOLD, LIGHT, PANEL, fish_color}
 use market.{wants, wanted, chest}
 
@@ -136,8 +136,8 @@ fn stall(harbor: Folder) {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..fishes().len() {
-                price_row(fishes()[i], i)
+            for i in 1..Fish.all().len() {
+                price_row(Fish.all()[i], i)
             }
         }
     }
@@ -145,7 +145,7 @@ fn stall(harbor: Folder) {
 
 fn price_row(fish: Fish, i: int) -> TextLabel {
     TextLabel(
-        Text: "{fish.name()}   {fish.per_kg() * (wants[fish] ?? 100) // 100}{if fish == wanted { "   wanted!" } else { "" }}",
+        Text: "{fish}   {fish.per_kg() * (wants[fish] ?? 100) // 100}{if fish == wanted { "   wanted!" } else { "" }}",
         Position: UDim2(0, 16, 0, 4 + i * 38),
         Size: UDim2(1, -32, 0, 34),
         BackgroundTransparency: 1,

@@ -41,6 +41,8 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 
 **[Coming from Luau](from-luau.md)** and **[Errors explained](errors.md)**.
 
+**[Rivet for coding agents](agents.md)**: one page an AI agent reads before writing Rivet, with the loop and the commands it uses as tools.
+
 ## How these pages are kept true
 
 `compiler/tests/docs.rs` reads every page. A `rivet` code block is compiled; a block of what Rivet prints is checked against what it prints today. So when Rivet changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:

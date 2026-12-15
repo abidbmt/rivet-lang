@@ -9,9 +9,9 @@ client fn rock_text(rock: Rock) -> string {
     if rock.hits <= 0 {
         "growing back"
     } else if let gate = shut_by(rock) {
-        "{rock.ore.name()}, past the {gate.label}"
+        "{rock.ore}, past the {gate.label}"
     } else {
-        "{rock.ore.name()}  {rock.hits}/{rock.ore.toughness()}"
+        "{rock.ore}  {rock.hits}/{rock.ore.toughness()}"
     }
 }
 
