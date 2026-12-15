@@ -370,7 +370,7 @@
         {
           "title": "A test beside the rule it checks",
           "file": "rules.rivet",
-          "line": 262,
+          "line": 252,
           "note": "A test sits in the same file as the rule, with a sentence for a name, and `rivet test` runs it off Roblox in a second. The game's Luau leaves tests out, so Rivet writes none here. By hand, TestEZ needs a spec file, a runner, and Studio to run it.",
           "rivet": "test(\"a player joins the side they pick, unless it has more\") {\n    expect(pick_side(.Blue, 0, 0) == .Blue)\n    expect(pick_side(.Blue, 1, 1) == .Blue)\n    expect(pick_side(.Blue, 1, 2) == .Red)\n    expect(pick_side(.Red, 2, 2) == .Red)\n    expect(pick_side(.Red, 3, 2) == .Blue)\n}\n",
           "server": null,
@@ -382,11 +382,11 @@
         {
           "title": "A side compared with a string",
           "file": "rules.rivet",
-          "line": 263,
+          "line": 253,
           "before": "expect(pick_side(.Blue, 0, 0) == .Blue)",
           "after": "expect(pick_side(.Blue, 0, 0) == \"Blue\")",
           "note": "In Luau, if sides are tables or numbers, the test fails with nothing pointing at the comparison; if they are strings, a typo such as `\"blue\"` fails the same way.",
-          "error": "rules.rivet:263:12: error[wrong-type]: Side and string are never equal\n  263 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a case of Side is written with a dot: `.Blue`\n"
+          "error": "rules.rivet:253:12: error[wrong-type]: Side and string are never equal\n  253 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a case of Side is written with a dot: `.Blue`\n"
         },
         {
           "title": "A purchase with nowhere to record it",

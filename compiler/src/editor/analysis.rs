@@ -656,6 +656,7 @@ impl Analysis {
                 | "Aim"
                 | "Iterator"
                 | "Moves"
+                | "Image"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
