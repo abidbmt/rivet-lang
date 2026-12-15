@@ -16,7 +16,7 @@ files:
 | [look.rivet](look.rivet) | Colors |
 | [grower.rivet](grower.rivet) | The saved `Grower` with its leaderboard columns |
 | [orchard.rivet](orchard.rivet) | The tag structs `Tree` and `Stall`, and the meadow, path, trees and stall |
-| [picking.rivet](picking.rivet) | Picking and selling, as remotes, and three tests on Roblox |
+| [picking.rivet](picking.rivet) | Picking and selling, one click the server hears, and three tests on Roblox |
 | [trading.rivet](trading.rivet) | Offers between players, and four tests on Roblox with two players |
 | [screen.rivet](screen.rivet) | Each player's screen, the offer panel, and the signs over trees and stall |
 | [main.rivet](main.rivet) | The start |
@@ -43,7 +43,7 @@ test("the stall bakes pies and sells the rest, and the coins are there next visi
     let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
     let grower = Grower.of(cy)!
     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]
-    sell(cy, stall)
+    press(cy, .MouseLeftButton, at: stall)
     expect(tell.last(cy) == "Baked 1 pies and sold the rest: +47 coins")
     expect(grower.coins == 47)
     await leave(cy)
@@ -86,5 +86,5 @@ test("a trade moves the fruit and the coins once, however often it is accepted")
 35. **No official build, test or CI command,** in part: `rivet test --roblox` is one command for
     every test, on and off Roblox, and its report names Rivet lines.
 
-It also uses what earlier games built: saved structs (21), `@limit` on remotes (16) and their checked
+It also uses what earlier games built: saved structs (21), `@limit` on presses and remotes (16), checked
 values (11), tag structs (26), and the screens that follow a `var` (40).

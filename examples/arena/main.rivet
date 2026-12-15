@@ -340,8 +340,7 @@ fn heal(body: Body) {
     flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)
 }
 
-@limit(per_second: 6)
-server remote fn cast(player: Player, ability: Ability, at: Vector3) {
+fn cast(player: Player, ability: Ability, at: Vector3) {
     let fighter = Fighter.of(player) ?? return
     let body = body_of(player) ?? return
     let now = os.clock()
@@ -399,11 +398,6 @@ on RunService.Heartbeat |dt| {
 client let ready_at: [Ability: number] = [:]
 client var now = 0.0
 
-client input struct Casting {
-    @keys(.MouseLeftButton, .ButtonR2)
-    cast: Aim
-}
-
 client remote fn cooled(ability: Ability, seconds: number) {
     ready_at[ability] = os.clock() + seconds
 }
@@ -440,13 +434,20 @@ client {
             Text: if note == "" { "Pick a tool with 1, 2 or 3, then click to use it" } else { note },
         )
     }
+}
 
-    on Casting.cast.Pressed |aim| {
-        let character = me.Character ?? return
-        let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
-        let ability = ability_named(tool.Name) ?? return
-        cast(ability, aim.at)
-    }
+-- A click uses the tool in hand.
+input struct Casting {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 6)
+    cast: Aim
+}
+
+on Casting.cast.Pressed |player, aim| {
+    let character = player.Character ?? return
+    let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
+    let ability = ability_named(tool.Name) ?? return
+    cast(player, ability, aim.at)
 }
 
 test("a dummy walks to the nearest player it sees, and hits them") {
@@ -455,4 +456,15 @@ test("a dummy walks to the nearest player it sees, and hits them") {
     await task.wait(3)
     expect(ana.Character!.Humanoid.Health < 100)
     expect(bo.Character!.Humanoid.Health == 100)
+}
+
+test("a click with the heal in hand heals, then waits for its cooldown") {
+    let ana = await join("Ana", at: Vector3(24, 3, 20))
+    let humanoid = ana.Character!.Humanoid
+    Tool(Name: "Heal", Parent: ana.Character)
+    humanoid.Health = 40
+    press(ana, .MouseLeftButton, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
+    press(ana, .ButtonR2, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
 }

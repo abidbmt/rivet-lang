@@ -147,7 +147,7 @@ fn key_of(at: Vector3) -> int {
     math.floor(at.X / CELL + 0.5) * 1000 + math.floor(at.Z / CELL + 0.5)
 }
 
-server remote fn build(player: Player, kind: Kind, at: Vector3) {
+fn build(player: Player, kind: Kind, at: Vector3) {
     let progress = Progress.of(player) ?? return
     let cost = kind.price()
 
@@ -384,8 +384,8 @@ on RunService.Heartbeat |dt| {
     draw()
 }
 
--- Each player's screen: a line of text, and clicks that ask the server to build.
-client input struct Placing {
+-- A turret or a wall goes where the player aims.
+input struct Placing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
     turret: Aim
 
@@ -393,6 +393,15 @@ client input struct Placing {
     wall: Aim
 }
 
+on Placing.turret.Pressed |player, aim| {
+    build(player, .Turret, aim.at)
+}
+
+on Placing.wall.Pressed |player, aim| {
+    build(player, .Wall, aim.at)
+}
+
+-- Each player's screen: a line of text.
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -405,13 +414,5 @@ client {
             TextScaled: true,
             Text: if note == "" { HINT } else { note },
         )
-    }
-
-    on Placing.turret.Pressed |aim| {
-        build(.Turret, aim.at)
-    }
-
-    on Placing.wall.Pressed |aim| {
-        build(.Wall, aim.at)
     }
 }

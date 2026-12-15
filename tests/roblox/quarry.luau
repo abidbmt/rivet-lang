@@ -3,8 +3,9 @@
 -- gate in front of it as an Instance, a part tagged by hand as in Studio is
 -- mined too, two players strike one rock and the strike
 -- that breaks it takes the ore, a gate is paid toward and opens exactly at
--- its toll, ore sells at a cart's rate, a stop in a remote names who sent
--- what before it, and the client's billboards follow the attributes.
+-- its toll, ore sells at a cart's rate, a stop in a press's handler names
+-- who pressed at what and the calls before it, and the client's billboards
+-- follow the attributes.
 -- tests/roblox/run.py builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Miner")
@@ -219,22 +220,28 @@ check("with no coins, the first pick and an empty bag", a.coins == 0 and a.pick 
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows coins and ore", stats ~= nil and stats:FindFirstChild("Coins") ~= nil and stats:FindFirstChild("Ore") ~= nil)
 
+-- A swing of the pick, as a client sends it: a press of `Pick.swing` aimed
+-- at a part, a rock, a gate or a cart.
+local function swing(p, part)
+	A.fire_raw("input Pick.swing", p, part.Position, part)
+end
+
 -- Striking.
 local rock = rock_in(1)
-A.fire("strike", ava, rock)
+swing(ava, rock)
 check("a strike from afar is turned away", A.last("tell", ava) == "Walk up to the rock to mine it" and rock:GetAttribute("hits") == TOUGH[rock:GetAttribute("ore")])
 ava_root.CFrame = CFrame.new(rock.Position + Vector3.new(0, 0, 4))
 bo_root.CFrame = CFrame.new(rock.Position + Vector3.new(4, 0, 0))
 task.wait(0.3)
 local before = rock:GetAttribute("hits")
-A.fire("strike", ava, rock)
+swing(ava, rock)
 check("a strike takes one off the rock's attribute", rock:GetAttribute("hits") == before - 1)
 -- Two players strike the rock's last strike at once: the first to arrive takes the ore.
 rock:SetAttribute("hits", 1)
 local ore = rock:GetAttribute("ore")
 task.wait(0.3)
-A.fire("strike", bo, rock)
-A.fire("strike", ava, rock)
+swing(bo, rock)
+swing(ava, rock)
 check("of two strikes at a rock's last, the first breaks it and takes the ore", b.bag[ORE[ore]] == 1 and a.bag[ORE[ore]] == nil and b.mined == 1 and a.mined == 0 and A.last("tell", bo) == `+1 {ore}`)
 check("a broken rock shows as broken", rock:GetAttribute("hits") == 0 and rock.Transparency > 0.5 and not rock.CanCollide)
 local broken = rock
@@ -243,38 +250,38 @@ local broken = rock
 local deep = rock_in(2)
 ava_root.CFrame = CFrame.new(deep.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
-A.fire("strike", ava, deep)
+swing(ava, deep)
 check("a rock past a closed gate can't be mined, and the server names the gate it holds", A.last("tell", ava) == "That rock is past the Iron Gate" and deep:GetAttribute("hits") == TOUGH[deep:GetAttribute("ore")])
 ava_root.CFrame = CFrame.new(iron.Position + Vector3.new(0, -2, -3))
 bo_root.CFrame = CFrame.new(iron.Position + Vector3.new(3, -2, -3))
 task.wait(0.3)
-A.fire("pay", ava, iron)
+swing(ava, iron)
 check("paying with no coins is turned away", A.last("tell", ava) == "You have no coins: sell your ore at a cart" and iron:GetAttribute("paid") == nil)
 a.coins, b.coins = 100, 100
 task.wait(0.3)
-A.fire("pay", ava, iron)
+swing(ava, iron)
 check("a click puts 25 coins toward the gate", a.coins == 75 and iron:GetAttribute("paid") == 25)
 iron:SetAttribute("paid", 290)
 task.wait(0.3)
-A.fire("pay", bo, iron)
-A.fire("pay", ava, iron)
+swing(bo, iron)
+swing(ava, iron)
 check("the last 10 coins of the toll open it, and nobody pays past it", b.coins == 90 and a.coins == 75 and iron:GetAttribute("paid") == 300)
 check("the gate swings open", not iron.CanCollide and iron.Transparency > 0.5)
 check("everyone hears who opened it", A.last("opened", false) == "Bo")
 ava_root.CFrame = CFrame.new(deep.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
 before = deep:GetAttribute("hits")
-A.fire("strike", ava, deep)
+swing(ava, deep)
 check("past the open gate, rocks can be mined", deep:GetAttribute("hits") == before - 1)
 
 -- Selling.
 a.bag = { [ORE.Stone] = 4, [ORE.Gold] = 1 }
 task.wait(0.6)
-A.fire("sell", ava, cart(100))
+swing(ava, cart(100))
 check("selling far from a cart is turned away", A.last("tell", ava) == "Walk up to the cart to sell" and a.bag[ORE.Stone] == 4)
 ava_root.CFrame = CFrame.new(cart(150).Position + Vector3.new(0, 0, 4))
 task.wait(0.6)
-A.fire("sell", ava, cart(150))
+swing(ava, cart(150))
 check("the deep cart pays half again: 4 Stone and 1 Gold sell for 54", A.last("tell", ava) == "Sold 5 ore for 54 coins" and a.coins == 75 + 54 and next(a.bag) == nil)
 check("the leaderboard shows the coins", stats.Coins.Value == a.coins)
 
@@ -282,7 +289,7 @@ check("the leaderboard shows the coins", stats.Coins.Value == a.coins)
 a.bag = { [ORE.Stone] = 20 }
 ava_root.CFrame = CFrame.new(deep.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
-A.fire("strike", ava, deep)
+swing(ava, deep)
 check("a full bag mines no more", A.last("tell", ava) == "Your bag is full: sell your ore at a cart")
 a.coins = 10
 task.wait(0.6)
@@ -293,27 +300,31 @@ task.wait(0.6)
 A.fire("buy_pick", ava)
 check("with 50 coins it is bought", a.pick == 2 and a.coins == 10)
 
--- A stop inside a remote names who sent it, with what, and the calls before it.
+-- A stop inside a press's handler names who pressed, at what, and the calls
+-- before it.
 local cy = A.player(9943, "Cy")
 cy.Character = { FindFirstChild = function() error("the body is gone") end }
 K.saves[cy] = a
 -- The error is the stop's first line; all of it is a warning just before.
-local whole = ""
+local first, whole = nil, ""
 local listening = real:GetService("LogService").MessageOut:Connect(function(m, kind)
-	if kind == Enum.MessageType.MessageWarning and string.find(m, "in the remote `strike`", 1, true) then
+	if kind == Enum.MessageType.MessageWarning and string.find(m, "sent by Cy (9943)", 1, true) then
 		whole = m
+	elseif kind == Enum.MessageType.MessageError and string.find(m, "the body is gone", 1, true) then
+		first = string.match(m, "^(.-)\n    Stack Begin") or m
 	end
 end)
-local ok, first = pcall(A.fire, "strike", cy, deep)
+swing(cy, deep)
 task.wait()
 listening:Disconnect()
 K.saves[cy] = nil
 local message = whole
 print(first)
 print(message)
-check("a stop in a remote is its first line alone", not ok and string.find(first, "\n", 1, true) == nil and string.sub(message, 1, #first + 1) == first .. "\n")
-check("a stop in a remote names its Rivet lines, the remote and who sent what", string.find(message, "at digging%.rivet:%d+") ~= nil and string.find(message, "in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)", 1, true) ~= nil)
-check("and the calls the server heard before it, oldest first", string.find(message, "the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(message, "Bo (9942): pay(Workspace.Quarry.Iron Gate), ", 1, true) ~= nil and string.find(message, "Ava (9941): sell(Workspace.Quarry.Cart), ", 1, true) ~= nil and string.find(message, "Ava %(9941%): buy_pick%(%), [%d%.]+ s before\n") ~= nil)
+local pressed = "Pick.swing.Pressed%(at: Vector3%([^)]*%), part: Workspace%.Quarry%."
+check("a stop in a press's handler is its first line alone", first ~= nil and string.find(first, "\n", 1, true) == nil and string.sub(message, 1, #first + 1) == first .. "\n")
+check("a stop in a press's handler names its Rivet lines, who pressed and at what", string.find(message, "at digging%.rivet:%d+, in strike") ~= nil and string.find(message, "in the `on` at digging%.rivet:%d+, sent by Cy %(9943%): " .. pressed .. "Rock%)\n") ~= nil)
+check("and the calls the server heard before it, oldest first", string.find(message, "the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(message, "Bo %(9942%): " .. pressed .. "Iron Gate%), ") ~= nil and string.find(message, "Ava %(9941%): " .. pressed .. "Cart%), ") ~= nil and string.find(message, "Ava %(9941%): buy_pick%(%), [%d%.]+ s before\n") ~= nil)
 
 -- The client's screen and billboards.
 client_part(function() end)
@@ -343,12 +354,12 @@ check("the client reads the gate a rock holds: a rock in the Heart names the Cry
 -- The Crystal Gate destroyed: the rocks that held it read nil, on the server and the client.
 ava_root.CFrame = CFrame.new(heart.Position + Vector3.new(0, 0, 4))
 task.wait(0.3)
-A.fire("strike", ava, heart)
+swing(ava, heart)
 check("a rock in the Heart can't be mined while its gate is shut", A.last("tell", ava) == "That rock is past the Crystal Gate")
 gate("Crystal Gate"):Destroy()
 task.wait(0.3)
 before = heart:GetAttribute("hits")
-A.fire("strike", ava, heart)
+swing(ava, heart)
 check("once the gate is destroyed, the server reads the rock's gate as nil: it can be mined", heart:GetAttribute("hits") == before - 2 and typeof(heart:GetAttribute("behind")) == "InstanceHandle")
 check("and so does the client: its label, set again by the strike, names no gate", wait_for(function() return board(heart) == `{heart_ore}  {before - 2}/{TOUGH[heart_ore]}` end, 2))
 

@@ -2,7 +2,6 @@ use rules.{Fruit, fair_price, held, room_for}
 use grower.{Grower}
 use rivet.note.{tell}
 use orchard.{Stall}
-use picking.{sell}
 
 -- A seller's offer, waiting for its buyer to take it or not.
 struct Offer {
@@ -148,7 +147,7 @@ test("a seller who sold the fruit since can't deliver it") {
     offer(ana, bo, .Plum, 2, 12)
 
     for stall in Stall {
-        sell(ana, stall)
+        press(ana, .MouseLeftButton, at: stall)
     }
 
     expect(Grower.of(ana)!.coins == 10)

@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1775 150 1785 0 1787 3 1788 9 1791 10 1792 9 1793 11 1794 9 1795 12 1796 9 1798 15 1799 9 1801 3 1802 20 1803 21 1804 20 1805 22 1806 20 1807 23 1808 20 1809 3 1812 29 1813 30 1814 29 1815 31 1816 29 1817 32 1818 29 1819 3 1822 38 1823 39 1824 38 1825 40 1826 38 1827 41 1828 38 1829 3 1832 46 1833 3 1835 56 1836 57 1837 56 1839 60 1840 61 1842 63 1843 64 1846 67 1847 64 1849 71 1850 72 1852 74 1853 75 1856 78 1857 75 1859 82 1860 83 1861 84 1863 86 1864 87 1867 90 1868 87 1870 94 1871 95 1872 94 1874 98 1875 99 1876 98 1878 103 1879 104 1880 103 1882 150 1892 151 1904 157 1917 164 1918 165 1919 166 1920 167 1921 168 1922 169 1923 170 1924 171 1925 172 1926 173 1927 174 1929 176 1930 177 1931 178 1932 177 1933 179 1934 177 1935 180 1936 177 1937 176 1939 195 1940 196 1941 197 1944 200 1945 201 1948 205 1949 206 1950 207 1952 209 1953 210 1954 211 1958 215 1959 216 1960 218 1964 219 1966 220 1967 221 1968 222 1969 223 1970 224 1971 225 1972 219 1975 228 1977 229 1978 230 1979 231 1980 232 1981 233 1982 234 1983 228 1987 218 1988 239 1990 241 1991 242 1993 244 1994 245 1995 246 1996 247 2000 251 2001 252 2002 253 2003 254 2004 255 2005 256 2006 257 2007 258 2009 261 2011 262 2012 263 2013 264 2014 265 2015 266 2016 267 2017 268 2018 261 2020 271 2023 274 2024 275 2026 276 2027 277 2028 278 2029 279 2030 280 2031 281 2032 282 2033 275 2035 285 2036 286 2037 287 2038 288 2039 289 2040 290 2041 291 2042 294 2045 316 2046 317 2059 318 2060 317 2062 322 2063 324 2069 326 2070 327 2073 330 2074 331 2075 332 2078 335 2080 337 2081 338 2082 339 2085 342 2089 343 2091 344 2092 345 2095 323 2111 349 2112 351 2118 353 2119 354 2120 355 2123 358 2124 359 2125 360 2128 363 2130 364 2131 365 2134 366 2137 367 2139 368 2142 350 2158 373 2159 374 2160 375 2161 376 2165 380 2166 376 2168 383 2169 384 2170 385 2173 388 2174 385 2176 441 2177 442 2178 443 2179 444 2185 446 2189 455 2190 456 2192 458 2196 459 2203 460 2206 461 2210 465 2212 458 2216 468 2217 458 2219 473 2220 474 2222 476 2223 477 2229 479 2230 480 2234 484 2239 485 2240 484 2242 488 2243 489 2249 490 2250 489 2252 507 2254 516 2307 518 2313 520 2314 521 2317 524 2318 525 2319 526 2322 529 2323 530 2324 531 2327 534 2345 535 2346 536 2347 537 2350 517 2353 540 2354 541 2365 540 2367 544 2368 545 2386 546 2389 550 2390 552 2396 553 2402 554 2403 555 2410 557 2414 558 2415 559 2418 562 2421 563 2422 564 2425 567 2428 568 2429 569 2432 572 2436 573 2440 574 2443 575 2446 576 2448 577 2450 578 2451 579 2454 551 2466 582 2467 584 2473 585 2474 586 2477 583 2489 590 2490 591 2491 592 2492 593 2496 597 2515 901 2516 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 430, "trading.rivet", 491, "screen.rivet", 663, "main.rivet", 898}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1963 150 1973 0 1975 3 1976 9 1979 10 1980 9 1981 11 1982 9 1983 12 1984 9 1986 15 1987 9 1989 3 1990 20 1991 21 1992 20 1993 22 1994 20 1995 23 1996 20 1997 3 2000 29 2001 30 2002 29 2003 31 2004 29 2005 32 2006 29 2007 3 2010 38 2011 39 2012 38 2013 40 2014 38 2015 41 2016 38 2017 3 2020 46 2021 3 2023 56 2024 57 2025 56 2027 60 2028 61 2030 63 2031 64 2034 67 2035 64 2037 71 2038 72 2040 74 2041 75 2044 78 2045 75 2047 82 2048 83 2049 84 2051 86 2052 87 2055 90 2056 87 2058 94 2059 95 2060 94 2062 98 2063 99 2064 98 2066 103 2067 104 2068 103 2070 150 2080 151 2092 157 2105 164 2106 165 2107 166 2108 167 2109 168 2110 169 2111 170 2112 171 2113 172 2114 173 2115 174 2117 176 2118 177 2119 178 2120 177 2121 179 2122 177 2123 180 2124 177 2125 176 2127 195 2128 196 2129 197 2132 200 2133 201 2136 205 2137 206 2138 207 2140 209 2141 210 2142 211 2146 215 2147 216 2148 218 2152 219 2154 220 2155 221 2156 222 2157 223 2158 224 2159 225 2160 219 2163 228 2165 229 2166 230 2167 231 2168 232 2169 233 2170 234 2171 228 2175 218 2176 239 2178 241 2179 242 2181 244 2182 245 2183 246 2184 247 2188 251 2189 252 2190 253 2191 254 2192 255 2193 256 2194 257 2195 258 2197 261 2199 262 2200 263 2201 264 2202 265 2203 266 2204 267 2205 268 2206 261 2208 271 2211 274 2212 275 2214 276 2215 277 2216 278 2217 279 2218 280 2219 281 2220 282 2221 275 2223 285 2224 286 2225 287 2226 288 2227 289 2228 290 2229 291 2230 294 2233 316 2234 317 2247 318 2248 317 2250 322 2251 323 2257 325 2258 326 2261 329 2262 330 2263 331 2266 334 2268 336 2269 337 2270 338 2273 341 2277 342 2279 343 2280 344 2283 348 2284 349 2290 351 2291 352 2292 353 2295 356 2296 357 2297 358 2300 361 2302 362 2303 363 2306 364 2309 365 2311 366 2314 376 2315 377 2321 379 2324 380 2326 381 2329 382 2331 380 2334 388 2335 389 2336 390 2337 391 2341 395 2342 391 2344 398 2345 399 2346 400 2349 403 2350 400 2352 456 2353 457 2354 458 2355 459 2361 461 2365 470 2366 471 2368 473 2372 474 2379 475 2382 476 2386 480 2388 473 2392 483 2393 473 2395 488 2396 489 2398 491 2399 492 2405 494 2406 495 2410 499 2415 500 2416 499 2418 503 2419 504 2425 505 2426 504 2428 521 2430 530 2483 532 2489 534 2490 535 2493 538 2494 539 2495 540 2498 543 2499 544 2500 545 2503 548 2521 549 2522 550 2523 551 2526 531 2529 554 2530 555 2541 554 2543 558 2544 559 2562 560 2565 564 2566 566 2572 567 2578 568 2579 569 2586 571 2590 572 2591 573 2594 576 2597 577 2598 578 2601 581 2604 582 2605 583 2608 586 2612 587 2616 588 2619 589 2622 590 2624 591 2626 592 2627 593 2630 565 2642 596 2643 598 2649 599 2650 600 2653 597 2665 604 2666 605 2667 606 2668 607 2672 611 2691 899 2692 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 677, "main.rivet", 896}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -730,12 +730,6 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_pick = Instance.new("RemoteEvent")
-remote_pick.Name = "pick"
-remote_pick.Parent = rivet_remotes
-local remote_sell = Instance.new("RemoteEvent")
-remote_sell.Name = "sell"
-remote_sell.Parent = rivet_remotes
 local remote_show_offer = Instance.new("RemoteEvent")
 remote_show_offer.Name = "show_offer"
 remote_show_offer.Parent = rivet_remotes
@@ -748,6 +742,9 @@ remote_accept.Parent = rivet_remotes
 local remote_decline = Instance.new("RemoteEvent")
 remote_decline.Name = "decline"
 remote_decline.Parent = rivet_remotes
+local remote_input_Hands_reach = Instance.new("RemoteEvent")
+remote_input_Hands_reach.Name = "input Hands.reach"
+remote_input_Hands_reach.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -780,11 +777,10 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 
-local remote_pick_limit = rivet_limit(4)
-local remote_sell_limit = rivet_limit(2)
 local remote_offer_limit = rivet_limit(2)
 local remote_accept_limit = rivet_limit(2)
 local remote_decline_limit = rivet_limit(2)
+local remote_input_Hands_reach_limit = rivet_limit(4)
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -963,6 +959,198 @@ do
 		return true, a1, a2, a3, a4
 	end
 end
+
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
+
+	local function event()
+		local list = {}
+
+		local e = {}
+
+		function e.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
+			end
+		end
+
+		return e
+	end
+
+	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
+		end
+
+		return { at = at, part = part }
+	end
+
+	local function fresh()
+		local t = {}
+
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
+		end
+
+		return t
+	end
+
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
+	end
+
+	local calls = {}
+
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
+		local now = os.clock()
+
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+	end
+
+	for _, a in actions do
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
+
+		if remote == nil then
+			continue
+		end
+
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+
+		heard[n] = s
+
+		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player, limit) and aim ~= nil then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, pressed)
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+				return
+			end
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
+				return
+			end
+
+			state[n] = v
+
+			if kind == "Bool" or kind == "Aim" then
+				if v then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				else
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end
+
+			s.StateChanged.fire(player, v)
+		end)
+	end
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
+end
+
+local input_Hands = rivet_heard({
+	{ "reach", "Aim", "presses", remote_input_Hands_reach, remote_input_Hands_reach_limit, 4 },
+})
+
+rivet_said[4] = {"Hands.reach.Pressed", false, "a"}
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -2092,22 +2280,6 @@ local function pick(player, tree_)
 	regrow(tree_)
 end
 
-remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", function(player, tree_)
-	if not remote_pick_limit(player) then
-		return
-	end
-
-	if not (typeof(tree_) == "Instance" and tree_:IsA("BasePart") and tree_:HasTag("Tree")) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, tree_
-	pick(player, tree_)
-end, true, nil, 1))
-
-rivet_said[1] = {"pick", false, "i"}
-
 local function sell(player, stall)
 	local grower: {any} = Grower.saves[player]
 
@@ -2139,21 +2311,25 @@ local function sell(player, stall)
 	remote_tell:FireClient(player, if pies > 0 then `Baked {pies} pies and sold the rest: +{coins} coins` else `Sold your fruit: +{coins} coins`)
 end
 
-remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player, stall)
-	if not remote_sell_limit(player) then
+input_Hands.reach.Pressed:Connect(rivet_thread("`on` at picking.rivet:67", function(player, aim: {any})
+	local target = aim.part
+
+	if target == nil then
 		return
 	end
 
-	if not (typeof(stall) == "Instance" and stall:IsA("BasePart") and stall:HasTag("Stall")) then
-		return
+	local tree_ = rivet_as_tag(target, "Tree", "BasePart")
+
+	if tree_ ~= nil then
+		pick(player, tree_)
+	else
+		local stall = rivet_as_tag(target, "Stall", "BasePart")
+
+		if stall ~= nil then
+			sell(player, stall)
+		end
 	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, stall
-	sell(player, stall)
-end, true, nil, 2))
-
-rivet_said[2] = {"sell", false, "i"}
+end, true, nil, 4))
 
 @native local function ripe_tree(fruit: number)
 	for _, tree_ in rivet_tagged("Tree", "BasePart") do
@@ -2303,7 +2479,7 @@ local offers: {any} = {}
 	end
 
 	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4], rivet_r[5] = rivet_r[1], player, rivet_stamp + 3, rivet_b, rivet_x
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4], rivet_r[5] = rivet_r[1], player, rivet_stamp + 1, rivet_b, rivet_x
 	local seller: {any} = Grower.saves[player]
 
 	if seller == nil then
@@ -2347,8 +2523,8 @@ local offers: {any} = {}
 	remote_tell:FireClient(player, `You offered {buyer.Name} {Fruit_name(fruit, count)} for {asked} coins`)
 end
 
-remote_offer.OnServerEvent:Connect(rivet_thread("remote `offer`", offer, true, nil, 3))
-rivet_said[3] = {"offer", rivet_unpack.offer, "i", {"Apple", "Pear", "Plum"}, "v", "v"}
+remote_offer.OnServerEvent:Connect(rivet_thread("remote `offer`", offer, true, nil, 1))
+rivet_said[1] = {"offer", rivet_unpack.offer, "i", {"Apple", "Pear", "Plum"}, "v", "v"}
 
 local function offer_to(buyer)
 	local _14 = offers
@@ -2457,11 +2633,11 @@ remote_accept.OnServerEvent:Connect(rivet_thread("remote `accept`", function(pla
 	end
 
 	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 4
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 2
 	accept(player)
-end, true, nil, 4))
+end, true, nil, 2))
 
-rivet_said[4] = {"accept", false}
+rivet_said[2] = {"accept", false}
 
 local function decline(player)
 	local o: {any} = offer_to(player)
@@ -2480,13 +2656,13 @@ remote_decline.OnServerEvent:Connect(rivet_thread("remote `decline`", function(p
 	end
 
 	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 5
+	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 3
 	decline(player)
-end, true, nil, 5))
+end, true, nil, 3))
 
-rivet_said[5] = {"decline", false}
+rivet_said[3] = {"decline", false}
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:99", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:98", @native function(player)
 	for _, o: {any} in offers do
 		if o.seller == player then
 			remote_show_offer:FireClient(o.buyer, "")
