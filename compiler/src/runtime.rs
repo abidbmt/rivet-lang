@@ -1084,13 +1084,17 @@ end"#;
 /// that `rivet_tie` or `rivet_until` holds as it holds a connection, whose
 /// `Disconnect` destroys it. So the two need not tell an Instance from a
 /// connection, and a program that ties none has them as they were.
-pub const MADE: &str = r#"local rivet_made_meta = {}
-rivet_made_meta.__index = rivet_made_meta
-function rivet_made_meta.Disconnect(made: any)
-	made[1]:Destroy()
-end
-local function rivet_made(item: any): any
-	return setmetatable({ item }, rivet_made_meta)
+/// One name at the top of the module, as a module has at most 200.
+pub const MADE: &str = r#"local rivet_made
+do
+	local meta = {}
+	meta.__index = meta
+	function meta.Disconnect(made: any)
+		made[1]:Destroy()
+	end
+	function rivet_made(item: any): any
+		return setmetatable({ item }, meta)
+	end
 end"#;
 
 /// A new `Lifetime` within nothing, as `rivet_life` makes one: `Lifetime()`

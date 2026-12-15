@@ -660,7 +660,6 @@ fn write_with(
         "rivet_until",
         "rivet_owned",
         "rivet_made",
-        "rivet_made_meta",
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
