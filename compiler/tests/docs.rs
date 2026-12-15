@@ -21,9 +21,12 @@
 //!   `use signal` among them.
 //! - A ```` ```text ```` block right after a ```` ```rivet ```` block that
 //!   starts `$ rivet run <file>`, `$ rivet test <folder>`, `$ rivet story
-//!   <folder>` or `$ rivet check <folder>` is checked: the program, as it is after that block, is
+//!   <folder>`, `$ rivet doc <folder>` or `$ rivet check
+//!   <folder>` is checked: the program, as it is after that block, is
 //!   written there and the command run; the rest of the block is what it
 //!   prints.
+//! - A ```` ```text ```` block that starts `$ rivet explain` is checked
+//!   anywhere: the rest of the block is what it prints.
 //! - ```` ```luau ```` blocks compile with Luau's own compiler.
 //! - A link to a file of the repository goes to one that is there.
 //!
@@ -224,6 +227,16 @@ impl Program {
     }
 }
 
+/// What `rivet check` says of a `fails` sample, its errors, or of a `warns`
+/// one, its warnings.
+fn what_rivet_says(file: &SourceFile, fails: bool) -> String {
+    match rivet::compile_sides(file, Level::O1) {
+        Ok(_) if fails => "it compiles\n".to_string(),
+        Ok(s) => rivet::diag::render_all(&s.warnings, file),
+        Err(d) => rivet::diag::render_all(&d, file),
+    }
+}
+
 /// Where a page's sample is, for a failure.
 fn at(page: &Path, line: usize) -> String {
     format!(
@@ -281,31 +294,36 @@ fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
     ))
 }
 
-/// What one of `rivet run`, `test`, `story` or `check` prints for the program,
-/// written where the command names it.
+/// What one of `rivet run`, `test`, `story`, `check` or `doc` prints for the program,
+/// written where the command names it; or what `rivet explain` prints, which
+/// needs no program.
 fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, String> {
     let words: Vec<&str> = said.split_whitespace().collect();
     let (verb, rest) = match words.as_slice() {
         ["$", "rivet", verb, rest @ ..] => (*verb, rest),
         _ => return Err(format!("not a rivet command: {said}")),
     };
-    let target = rest
-        .iter()
-        .find(|w| !w.starts_with('-'))
-        .ok_or_else(|| format!("no file or folder in `{said}`"))?;
-    let dir = match verb {
-        "run" => scratch.join(Path::new(target).parent().unwrap_or(Path::new(""))),
-        "test" | "story" | "check" => scratch.join(target),
+    let target = rest.iter().find(|w| !w.starts_with('-'));
+    let dir = match (verb, target) {
+        ("explain", _) => None,
+        ("run", Some(t)) => {
+            assert!(t.ends_with("main.rivet") && program.files.len() == 1);
+            Some(scratch.join(Path::new(t).parent().unwrap_or(Path::new(""))))
+        }
+        ("test" | "story" | "check" | "doc", Some(t)) => Some(scratch.join(t)),
+        ("run" | "test" | "story" | "check" | "doc", None) => {
+            return Err(format!("no file or folder in `{said}`"));
+        }
         _ => {
             return Err(format!(
-                "only run, test, story and check are checked: {said}"
+                "only run, test, story, check, doc and explain are checked: {said}"
             ));
         }
     };
-    if verb == "run" {
-        assert!(target.ends_with("main.rivet") && program.files.len() == 1);
+    match dir {
+        Some(dir) => program.write_to(&dir),
+        None => std::fs::create_dir_all(scratch).unwrap(),
     }
-    program.write_to(&dir);
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .args(&words[2..])
         .current_dir(scratch)
@@ -336,6 +354,20 @@ fn every_sample_in_the_docs_is_true() {
             let lang = b.info.first().map(String::as_str).unwrap_or("");
             let flags: Vec<&str> = b.info.iter().skip(1).map(String::as_str).collect();
             i += 1;
+            // `rivet explain` needs no program, so it is checked anywhere.
+            if lang == "text" && b.text.starts_with("$ rivet explain") {
+                let (said, expected) = b.text.split_once('\n').unwrap_or((&b.text, ""));
+                match command(&program, said, &scratch) {
+                    Ok(out) if out == expected => {}
+                    Ok(out) if accept => fixes.push((b.line, format!("{said}\n{out}"))),
+                    Ok(out) => wrong.push(format!(
+                        "{}: `{said}` prints\n{out}and the page says\n{expected}",
+                        at(&page, b.line)
+                    )),
+                    Err(e) => wrong.push(format!("{}: {e}", at(&page, b.line))),
+                }
+                continue;
+            }
             if lang == "luau" {
                 let file = scratch.join("sample.luau");
                 std::fs::create_dir_all(&scratch).unwrap();
@@ -370,7 +402,10 @@ fn every_sample_in_the_docs_is_true() {
             }
             let alone = flags.iter().any(|f| matches!(*f, "fails" | "warns"));
             if alone {
-                let file = SourceFile::new("main.rivet", b.text.clone());
+                // Read as `rivet check` reads a game of one main.rivet, with
+                // Rivet's framework.
+                let loaded =
+                    rivet::project::load_files(vec![("main.rivet".to_string(), b.text.clone())]);
                 let expected = match next {
                     Some(n) if n.info.first().map(String::as_str) == Some("text") => {
                         i += 1;
@@ -384,18 +419,16 @@ fn every_sample_in_the_docs_is_true() {
                         continue;
                     }
                 };
-                let said = if flags.contains(&"fails") {
-                    match rivet::compile(&file, Level::O1) {
-                        Ok(_) => "it compiles\n".to_string(),
-                        Err(d) => rivet::diag::render_all(&d, &file),
+                let said = match loaded {
+                    Err(rivet::project::LoadError::At { file, text, diag }) => {
+                        diag.render(&SourceFile::new(file, text))
                     }
-                } else {
-                    match rivet::compile_sides(&file, Level::O1) {
-                        Ok(s) => rivet::diag::render_all(&s.warnings, &file),
-                        Err(d) => rivet::diag::render_all(&d, &file),
-                    }
+                    Err(rivet::project::LoadError::Io(e)) => panic!("{e}"),
+                    Ok(file) => what_rivet_says(&file, flags.contains(&"fails")),
                 };
-                if said != expected && accept {
+                if said == "it compiles\n" {
+                    wrong.push(format!("{}: a `fails` sample compiles", at(&page, b.line)));
+                } else if said != expected && accept {
                     fixes.push((all[i - 1].line, said));
                 } else if said != expected {
                     wrong.push(format!(
@@ -436,16 +469,20 @@ fn every_sample_in_the_docs_is_true() {
                 wrong.push(e);
                 continue;
             }
-            if let Some(n) = next
+            // The commands right after it, one block each, are run in turn.
+            while let Some(n) = all.get(i)
                 && n.info.first().map(String::as_str) == Some("text")
                 && [
                     "$ rivet run ",
                     "$ rivet test ",
                     "$ rivet story ",
                     "$ rivet check ",
+                    "$ rivet doc ",
                 ]
-                .iter()
-                .any(|c| n.text.starts_with(c))
+                    .iter()
+                    .any(|c| n.text.starts_with(c))
+                // A line `...` marks an excerpt of another program's run.
+                && !n.text.lines().any(|l| l == "...")
             {
                 i += 1;
                 let (said, expected) = n.text.split_once('\n').unwrap();

@@ -33,7 +33,7 @@ heal("lots")
 ```
 
 ```text
-main.rivet:5:6: error: expected int, and this is string
+main.rivet:5:6: error[wrong-type]: expected int, and this is string
   5 | heal("lots")
     |      ^^^^^^
 ```

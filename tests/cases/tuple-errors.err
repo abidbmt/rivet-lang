@@ -1,39 +1,39 @@
-tuple-errors.rivet:1:5: error: this is int, and `(a, b)` takes a tuple apart
+tuple-errors.rivet:1:5: error[values]: this is int, and `(a, b)` takes a tuple apart
   1 | let (a, b) = 5
     |     ^^^^^^
-tuple-errors.rivet:2:5: error: this tuple holds 3 values, and the pattern names 2
+tuple-errors.rivet:2:5: error[values]: this tuple holds 3 values, and the pattern names 2
   2 | let (c, d) = (1, 2, 3)
     |     ^^^^^^
-tuple-errors.rivet:3:7: error: two tuples are compared value by value
+tuple-errors.rivet:3:7: error[match]: two tuples are compared value by value
   3 | print((1, 2) == (1, 2))
     |       ^^^^^^^^^^^^^^^^
    help: take them apart first: `let (a, b) = pair`
-tuple-errors.rivet:9:9: error: `T` would be (int, int), and a type parameter can't stand for a tuple
+tuple-errors.rivet:9:9: error[generic]: `T` would be (int, int), and a type parameter can't stand for a tuple
   9 | let e = same((1, 2))
     |         ^^^^^^^^^^^^
    help: a struct names what it holds: `struct Pair { a: int  b: string }`
-tuple-errors.rivet:10:13: error: a `nil` in a tuple needs its type: `let p: (int, Part?) = (1, nil)`
+tuple-errors.rivet:10:13: error[maybe-nil]: a `nil` in a tuple needs its type: `let p: (int, Part?) = (1, nil)`
   10 | let f = (1, nil)
      |             ^^^
-tuple-errors.rivet:11:8: error: a tuple holds values, and `()` is none
+tuple-errors.rivet:11:8: error[values]: a tuple holds values, and `()` is none
   11 | let g: (int, ()) = (1, ())
      |        ^^^^^^^^^
-tuple-errors.rivet:11:24: error: `()` is planned, not built yet
+tuple-errors.rivet:11:24: error[planned]: `()` is planned, not built yet
   11 | let g: (int, ()) = (1, ())
      |                        ^^
     help: language.md lists what is built and what is planned
-tuple-errors.rivet:18:22: error: an `if` on an arm that takes a tuple apart is planned, not built yet
+tuple-errors.rivet:18:22: error[planned]: an `if` on an arm that takes a tuple apart is planned, not built yet
   18 |     Ok((text, n)) if n > 1 => print(text)
      |                      ^^^^^
     help: language.md lists what is built and what is planned
-tuple-errors.rivet:23:5: error: a data store can't keep `pair`, which is (int, int)
+tuple-errors.rivet:23:5: error[save]: a data store can't keep `pair`, which is (int, int)
   23 |     pair: (int, int) = (0, 0)
      |     ^^^^
     help: a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
-tuple-errors.rivet:26:39: error: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `pair` is (int, string)
+tuple-errors.rivet:26:39: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `pair` is (int, string)
   26 | server remote fn send(player: Player, pair: (int, string)) {
      |                                       ^^^^
     help: a client sends values the server can check by their type
-tuple-errors.rivet:31:5: error: this tuple holds 2 values, and the pattern names 3
+tuple-errors.rivet:31:5: error[values]: this tuple holds 2 values, and the pattern names 3
   31 | for (i, j, k) in h {
      |     ^^^^^^^^^

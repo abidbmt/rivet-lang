@@ -1,27 +1,27 @@
-waits.rivet:3:5: error: `task.wait` can wait, and other code runs meanwhile: write `await` before the call
+waits.rivet:3:5: error[await]: `task.wait` can wait, and other code runs meanwhile: write `await` before the call
   3 |     task.wait(1)
     |     ^^^^^^^^^^^^
-waits.rivet:7:5: error: `rest` can wait, and other code runs meanwhile: write `await` before the call
+waits.rivet:7:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
   7 |     rest()
     |     ^^^^^^
-waits.rivet:8:16: error: `WaitForChild` can wait, and other code runs meanwhile: write `await` before the call
+waits.rivet:8:16: error[await]: `WaitForChild` can wait, and other code runs meanwhile: write `await` before the call
   8 |     let base = workspace.WaitForChild("Base", 5)
     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-waits.rivet:9:5: error: `await` goes before a call that can wait, and this one never does
+waits.rivet:9:5: error[await]: `await` goes before a call that can wait, and this one never does
   9 |     await print("hi")
     |     ^^^^^^^^^^^^^^^^^
-waits.rivet:13:22: error: a function value can't wait: it may run where nothing can
+waits.rivet:13:22: error[await]: a function value can't wait: it may run where nothing can
   13 |     items.retain(|p| await workspace.WaitForChild(p.Name, 1) != nil)
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write a named `fn`, or wait outside the `|...|`
-waits.rivet:18:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+waits.rivet:18:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   18 |     on RunService.Heartbeat |dt| {
      |        ^^^^^^^^^^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-waits.rivet:26:20: error: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is int
+waits.rivet:26:20: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is int
   26 |     after(1) until 5 {
      |                    ^
-waits.rivet:30:17: error: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is Instance?
+waits.rivet:30:17: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is Instance?
   30 |     spawn until arena.Parent {
      |                 ^^^^^^^^^^^^
     help: it may be nil: name it first, as in `let arena = x ?? return`
