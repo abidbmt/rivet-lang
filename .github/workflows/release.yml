@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  # main merges faster than Windows builds: a running release finishes, and the newest merge waits its turn.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   RIVET_VERSION: 0.2.${{ github.run_number }}
