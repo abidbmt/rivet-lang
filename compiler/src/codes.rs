@@ -32,7 +32,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("match", "a `match` that misses a case"),
     ("result", "a Result left unread, or `try` misplaced"),
     ("values", "a call given the wrong values"),
-    ("generic", "type parameters"),
+    ("generic", "type parameters and traits"),
     ("await", "a call that waits, without `await`"),
     ("flow", "`if`, loops, `break` and `return`"),
     ("event", "events and handlers"),
@@ -191,6 +191,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "product",
         &[
+            "two products are named *",
             "* is a product, which can't wait*",
             "a product*",
             "`@product*",
@@ -451,6 +452,13 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "generic",
         &[
+            "* is not a trait: *",
+            "a trait's method *",
+            "* is a field of *, and * names a method *",
+            "* is not the method * names",
+            "* is a Roblox class, and only a `tag struct` is one",
+            "* takes a `*` that is *, and * is not",
+            "* is a trait, not a *",
             "*, and * is a type parameter here",
             "* names itself: a type alias is *",
             "* is given its types where it is named*",

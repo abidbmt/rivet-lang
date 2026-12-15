@@ -16,7 +16,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`match`](#match-a-match-that-misses-a-case) | a `match` that misses a case |
 | [`result`](#result-a-result-left-unread-or-try-misplaced) | a Result left unread, or `try` misplaced |
 | [`values`](#values-a-call-given-the-wrong-values) | a call given the wrong values |
-| [`generic`](#generic-type-parameters) | type parameters |
+| [`generic`](#generic-type-parameters-and-traits) | type parameters and traits |
 | [`await`](#await-a-call-that-waits-without-await) | a call that waits, without `await` |
 | [`flow`](#flow-if-loops-break-and-return) | `if`, loops, `break` and `return` |
 | [`event`](#event-events-and-handlers) | events and handlers |
@@ -424,7 +424,7 @@ main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
 
 The same for a struct made with a field missing or named twice, an enum case with values, and a pattern that names more values than its case holds.
 
-## `generic`: type parameters
+## `generic`: type parameters and traits
 
 ```rivet,fails
 fn first[T](items: [T]) -> T? {
@@ -441,7 +441,7 @@ main.rivet:5:12: error[generic]: `first` is generic, so it is called, not held
    help: `|x| first(x)` holds a call of it
 ```
 
-A generic function is made for each type it is called with, so it can't be held as one value. Hold a call of it instead: `let pick = |items: [int]| first(items)`.
+A generic function is made for each type it is called with, so it can't be held as one value. Hold a call of it instead: `let pick = |items: [int]| first(items)`. The same code covers traits: a bound that names no trait, a type that lacks a method its trait names, and a trait used as a type.
 
 ## `await`: a call that waits, without `await`
 
