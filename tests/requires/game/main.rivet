@@ -1,0 +1,4 @@
+use shop.{Bag, buy}
+
+let bag = Bag()
+print(buy(bag, .Sword))

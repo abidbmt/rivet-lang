@@ -161,6 +161,9 @@ pub fn check_names(
             c.names.uses.push((read, Sym::Local(l as LocalId)));
         }
     }
+    if c.diags.is_empty() {
+        c.exports();
+    }
     c.diags.sort_by_key(|d| d.span.start);
     (c.p, c.diags, c.names)
 }
@@ -948,6 +951,94 @@ impl<'a> Checker<'a> {
             let public = split_pub(mods).1.is_some();
             if let Some((name, span)) = declared_name(decl, self.tree) {
                 self.declared[m].entry(name).or_insert((span, public));
+            }
+        }
+    }
+
+    /// What each of the game's own files but `main.rivet` gives Luau code
+    /// that requires it: its `pub` functions that Luau can call as they are
+    /// (no remote, event, test or generic one), and its `pub` structs and
+    /// enums that are plain values (no saved, player, tag, entity or generic
+    /// one), in the order the file declares them.
+    fn exports(&mut self) {
+        for (m, part) in self.parts.iter().enumerate() {
+            if part.name == "main.rivet"
+                || part.name.ends_with("/main.rivet")
+                || crate::framework::owns(&part.name)
+                || crate::source::package_of(&part.name).is_some()
+            {
+                continue;
+            }
+            let mut names: Vec<(&String, &(Span, bool))> =
+                self.declared[m].iter().filter(|(_, d)| d.1).collect();
+            names.sort_by_key(|(_, d)| d.0.start);
+            let mut export = Export {
+                path: part.name.trim_end_matches(".rivet").to_string(),
+                fns: Vec::new(),
+                structs: Vec::new(),
+                enums: Vec::new(),
+                methods: Vec::new(),
+            };
+            for (name, _) in names {
+                match self.top_of(m).get(name.as_str()) {
+                    Some(Binding::Fn(f)) => {
+                        let def = &self.p.fns[*f as usize];
+                        if def.test.is_none()
+                            && def.remote == Remote::No
+                            && !def.event
+                            && def.generics.is_empty()
+                        {
+                            export.fns.push((name.clone(), *f));
+                        }
+                    }
+                    Some(Binding::Struct(s)) => {
+                        let def = &self.p.structs[*s as usize];
+                        if !def.saved
+                            && !def.per_player
+                            && def.tag.is_none()
+                            && def.children.is_none()
+                            && def.entity.is_none()
+                            && def.params.is_empty()
+                        {
+                            export.structs.push(*s);
+                        }
+                    }
+                    Some(Binding::Enum(e)) if self.p.enums[*e as usize].params.is_empty() => {
+                        export.enums.push(*e);
+                    }
+                    _ => {}
+                }
+            }
+            let callable = |f: FnId| {
+                let def = &self.p.fns[f as usize];
+                def.test.is_none() && def.generics.is_empty()
+            };
+            for &s in &export.structs {
+                let def = &self.p.structs[s as usize];
+                let methods: Vec<(String, FnId)> = def
+                    .methods
+                    .iter()
+                    .filter(|(_, f)| callable(*f))
+                    .cloned()
+                    .collect();
+                if !methods.is_empty() {
+                    export.methods.push((def.name.clone(), methods));
+                }
+            }
+            for &e in &export.enums {
+                let def = &self.p.enums[e as usize];
+                let methods: Vec<(String, FnId)> = def
+                    .methods
+                    .iter()
+                    .filter(|(_, f)| callable(*f))
+                    .cloned()
+                    .collect();
+                if !methods.is_empty() {
+                    export.methods.push((def.name.clone(), methods));
+                }
+            }
+            if !export.fns.is_empty() || !export.structs.is_empty() || !export.enums.is_empty() {
+                self.p.exports.push(export);
             }
         }
     }

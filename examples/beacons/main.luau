@@ -4059,4 +4059,93 @@ task.spawn(rivet_thread("`spawn` at main.rivet:6", function()
 end))
 
 rivet_saved_start({Fighter}, { [3746135600] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
-return nil
+
+return {
+	["rules"] = {
+		damage = damage,
+		blast = blast,
+		beacon_damage = beacon_damage,
+		pellet = pellet,
+		fly = fly,
+		fall = fall,
+		lob = lob,
+		covers = covers,
+		inside = rivet_top.inside,
+		blocked = blocked,
+		pick_side = pick_side,
+		upgrade_price = upgrade_price,
+		over = over,
+		winner = winner,
+		reward = reward,
+		score = score,
+		Side = {
+			Red = 0,
+			Blue = 1,
+			other = Side_other,
+		},
+		Weapon = {
+			Blaster = 0,
+			Scatter = 1,
+			Lance = 2,
+			Mortar = 3,
+			gun = Weapon_gun,
+			says = Weapon_says,
+			price = Weapon_price,
+			all = Weapon_all,
+		},
+		Ability = {
+			Dash = 0,
+			Shield = 1,
+			Mend = 2,
+			Turret = 3,
+			says = Ability_says,
+			cooldown = Ability_cooldown,
+			price = Ability_price,
+			all = Ability_all,
+		},
+	},
+	["look"] = {
+		side_color = side_color,
+		maybe_color = maybe_color,
+		shot_size = rivet_top.shot_size,
+		ability_color = ability_color,
+	},
+	["arena"] = {
+		team_of = team_of,
+		base_x = base_x,
+		spawn_at = spawn_at,
+		count = count,
+		beacon_of = rivet_top.beacon_of,
+		beacon_hp = beacon_hp,
+		relays_up = relays_up,
+		build_arena = rivet_top.build_arena,
+		mend_field = rivet_top.mend_field,
+		send_to = send_to,
+		back_to_lobby = rivet_top.back_to_lobby,
+	},
+	["combat"] = {
+		body_of = body_of,
+		shielded = rivet_top.shielded,
+		hurt = hurt,
+		hit_beacon = hit_beacon,
+		hit_relay = hit_relay,
+		fresh_tallies = rivet_top.fresh_tallies,
+	},
+	["shots"] = {
+		launch = launch,
+		step_shots = rivet_top.step_shots,
+		clear_shots = rivet_top.clear_shots,
+	},
+	["weapons"] = {
+		clear_turrets = rivet_top.clear_turrets,
+	},
+	["round"] = {
+		run_matches = rivet_top.run_matches,
+		Stage = {
+			Waiting = 0,
+			Starting = 1,
+			Fighting = 2,
+			Over = 3,
+		},
+	},
+}

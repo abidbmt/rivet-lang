@@ -1565,4 +1565,29 @@ do
 	_2()
 end
 
-return nil
+return {
+	["rules"] = {
+		power = power,
+		pick_price = pick_price,
+		bag_size = bag_size,
+		bag_count = bag_count,
+		title = title,
+		Ore = {
+			Stone = 0,
+			Copper = 1,
+			Iron = 2,
+			Silver = 3,
+			Gold = 4,
+			Crystal = 5,
+			toughness = Ore_toughness,
+			all = Ore_all,
+		},
+	},
+	["look"] = {
+		ore_color = ore_color,
+		short = short,
+	},
+	["quarry"] = {
+		shut_by = shut_by,
+	},
+}

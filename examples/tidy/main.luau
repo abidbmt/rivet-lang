@@ -264,4 +264,9 @@ snap_button.Click:Connect(rivet_thread("`on` at main.rivet:55", @native function
 	finish(recording)
 end, true))
 
-return nil
+return {
+	["tidy"] = {
+		line_up = line_up,
+		snapped = snapped,
+	},
+}

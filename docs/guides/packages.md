@@ -127,6 +127,40 @@ print(shop.VERSION)
 
 Calls are checked against what you wrote. When the game starts, it stops at once if the module is missing or lacks one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
 
+## Rivet from Luau
+
+Luau that stays, beside a game moving to Rivet, uses the game's files with their types. Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
+
+```luau
+--!strict
+local shop = require(game.ServerScriptService.Rivet.shop)
+
+local bag: shop.Bag = shop.Bag.full()
+print(shop.buy(bag, { "Sword" }))
+print(shop.rarity({ "Shield", 20 }) == shop.Rarity.Rare)
+```
+
+Studio checks each call as Rivet does, and so do luau-analyze and luau-lsp on `build/luau/`. From [`tests/requires/wrong.luau`](../../tests/requires/wrong.luau):
+
+```luau
+--!strict
+local shop = require("./shop")
+local money = require("./shared/money")
+
+local bag: shop.Bag = {
+	coins = "forty",
+	items = {},
+}
+print(shop.buy(bag))
+```
+
+```text
+wrong.luau(6,10): TypeError: Expected this to be 'number', but got 'string'
+wrong.luau(9,7): TypeError: Argument count mismatch. Function expects 2 arguments, but only 1 is specified
+```
+
+A struct is a table of its fields by name, an enum whose cases hold no values is a number from 0, and a case with values is a table, its name first: `{ "Shield", 20 }`. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs. The game runs once, whichever requires it first.
+
 ## Where it is in the reference
 
 [language.md, Packages](../../language.md#packages), and the [commands](../reference/commands.md#rivet-add-project-package-as-name).

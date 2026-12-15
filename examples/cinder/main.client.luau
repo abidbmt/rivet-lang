@@ -1719,4 +1719,13 @@ do
 	_6()
 end
 
-return nil
+return {
+	["courtyard"] = {},
+	["rules"] = {
+		title = title,
+		names_of = names_of,
+	},
+	["round"] = {
+		headline = headline,
+	},
+}
