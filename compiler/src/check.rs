@@ -5358,7 +5358,8 @@ impl<'a> Checker<'a> {
             self.diags.push(
                 Diagnostic::new(
                     at,
-                    "a field that lasts `until life` is a player's: it goes in a `player struct`".to_string(),
+                    "a field that lasts `until life` is a player's: it goes in a `player struct`"
+                        .to_string(),
                 )
                 .help(format!("`player struct {} {{ ... }}`", def.name)),
             );
