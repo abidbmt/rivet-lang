@@ -28,7 +28,9 @@
            end
   why:     the call of the list's function was a closure, its code and its constants that the frame
            before left cold. Written by hand both ways, in the same 12 Luau execution tasks on Roblox,
-           a price was 1.036 of the target with the call and 1.023 without. Only when one kept list on
+           a price was 1.036 of the target with the call and 1.023 without; as the compiler writes it,
+           1.040 and 1.024, and 1.018 in the bench of record (bench/targets/screens/step12.out, was
+           1.066). Only when one kept list on
            the side follows the set, and every property that reads the field reads only the item and
            plain values (no other name, no call), so the lines mean the same where the change is; any
            other list, or two shown at once, or a label following the whole list, takes the call as

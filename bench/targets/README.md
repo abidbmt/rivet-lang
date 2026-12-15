@@ -13,7 +13,7 @@ the same work. The target is code by hand; in every job it is faster than every 
 |---|---|---|---|---|
 | Entities | [swarm](swarm/): 50,000 mobs move, burn, die and respawn, 60 steps | 1.63 ms a step (0.354 native) | jecs 2.08 (ecr 0.563 native) | 14.2 (11.8 native) |
 | Networking | [snapshot](snapshot/): 100 entities to a client 200 times; 2,000 casts back, checked | 20.8 µs a snapshot (4.60 native), 1,612 bytes | Satset 45.2 (24.7 native), 1,620 bytes | 7.99 (2.90 native), 7,011 bytes |
-| Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](../../research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 852, 0.377, 0.470 (797, 0.325, 0.402 native) |
+| Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](../../research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 861, 0.362, 0.440 (768, 0.319, 0.381 native) |
 | Number crunching | [towers](towers/): 200 towers find the nearest of 50,000 moving mobs | 8.45 ms a step (3.98 native) | HashGrid 20.1 (10.7 native) | 9.15 (5.80 native) |
 | Events | [events](events/): a game's own event fired to three handlers 100,000 times; a fourth connected, fired once and ended 10,000 times ([off.out](events/off.out), game 21) | 0.165 µs a fire, 0.421 a churn (0.104, 0.327 native) | LuauSignal 0.347, 0.578 (0.319, 0.562 native) | 0.189, 0.638 (0.135, 0.443 native: Rivet writes no `@native` here). A `Lifetime` is one table, its first two ties in its own fields, and a handler joins its event's list in place ([decision](../../decisions/2026-12-15-0740-a-lifetime-holds-its-first-two-ties-in-its-own-fields.md)); was 0.879 a churn. On Roblox (research/bench/events.sh, 10 tasks): a watch 0.75 µs, LuauSignal 0.69, by hand 0.43 (was 2.89) |
 | Clocks | [clocks](clocks/): a countdown and 20 climbers' stopwatches on a screen, to tenths, 3,000 frames ([off.out](clocks/off.out), game 22) | 14.0 µs a frame (13.1 native) | none: research/census.tsv files no project in the collection under pain 61 | 13.9 (13.2 native), 0.986x and 0.993x the target run by run: each line's clock properties are one loop a frame ([decision](../../decisions/2026-12-15-0540-clock-properties-are-rows-worked-out-in-one-loop.md)), a row's fields that never change are columns of their own, and `clock` floors once ([decision](../../decisions/2026-12-15-0741-a-clock-row-keeps-the-fields-it-reads-as-columns.md)) |
@@ -30,7 +30,7 @@ On Roblox, the middle of three Luau execution tasks each:
 |---|---|---|---|
 | Entities | 1.21 ms a step | jecs 1.56 | 9.95 |
 | Networking | 21.4 µs a snapshot, 1.54 a cast | Satset 43.5, 2.53 | 83.6, 2.07; packed 72.6, 2.98 |
-| Screens | 1,573 µs, 2.44, 2.63 (PR 33; 3,190, 6.24, 10.5 on 2026-12-15's slower machines) | see research/screens.md | 1,724, 2.56, 74.3 (2,264, 4.09, 7.41 on 2026-12-15, against 2,105, 4.08, 7.00) |
+| Screens | 1,573 µs, 2.44, 2.63 (PR 33; 3,190, 6.24, 10.5 on 2026-12-15's slower machines) | see research/screens.md | 1,724, 2.56, 74.3 (2,370, 4.35, 7.73 on 2026-12-15, against 2,229, 4.28, 7.54) |
 | Number crunching | 7.30 ms a step | HashGrid 17.0 | 7.56 |
 
 Rivet is behind the target in every kind on Roblox, which is step 12's work (in the state file). The
@@ -52,9 +52,9 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 | towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
 | snapshot, µs a snapshot | Rivet 13.63, target 14.65 | Rivet 2.86, target 3.19 | Rivet 14.67, target 15.59 |
 | snapshot, µs a cast | Rivet 0.251, target 0.258 | Rivet 0.121, target 0.135 | Rivet 1.365, target 1.337 (even) |
-| screens, µs a shop | Rivet 852, target 828 | Rivet 797, target 766 | Rivet 2,264, target 2,105 |
-| screens, µs a label | Rivet 0.377, target 0.378 | Rivet 0.325, target 0.286 | Rivet 4.09, target 4.08 (even) |
-| screens, µs a price | Rivet 0.470, target 0.401 | Rivet 0.402, target 0.319 | Rivet 7.41, target 7.00 |
+| screens, µs a shop | Rivet 861, target 775 | Rivet 768, target 760 | Rivet 2,370, target 2,229 |
+| screens, µs a label | Rivet 0.362, target 0.352 | Rivet 0.319, target 0.288 | Rivet 4.35, target 4.28 |
+| screens, µs a price | Rivet 0.440, target 0.388 | Rivet 0.381, target 0.312 | Rivet 7.73, target 7.54 (even) |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
@@ -90,29 +90,30 @@ Screens ([screens/](screens/), 2026-12-15, nine runs each, [step12.out](screens/
 behind, and can be no more than even: in each of the three jobs the target makes only the Roblox
 calls the job needs, and Rivet must make the same ones. A label: `coins_text.Text = ...`, against
 Rivet's call of the one function that follows `coins`, which sets the same `Text`. A price:
-`labels[i].Text = ...`, against the list's function for `price`, called from a local, which finds
-the item's row and sets its label. A shop: the same Instances and properties, against those and
+`labels[i].Text = ...`, against the list's lines for `price`, written where the price changes,
+which find the item's row and set its label. A shop: the same Instances and properties, against those and
 the rows' records (each row one array holding the item's fields and the labels a field sets).
 Rivet over the target, the middle of the runs paired run by run:
 
 | Job | interpreted | native | on Roblox | on Roblox, `--!native` |
 |---|---|---|---|---|
-| shop | 1.114 (was 1.087) | 1.052 (was 1.064) | 1.045 (was 1.129) | 1.004 (was 1.064) |
-| label | 1.049 (was 1.062) | 1.147 (was 1.112) | 1.033 (was 1.007) | 1.029 (was 1.023) |
-| price | 1.188 (was 1.366) | 1.264 (was 1.533) | 1.066 (was 1.123) | 1.053 (was 1.101) |
+| shop | 1.098 (was 1.087) | 1.010 (was 1.064) | 1.047 (was 1.129) | 1.045 (was 1.064) |
+| label | 1.034 (was 1.062) | 1.152 (was 1.112) | 1.042 (was 1.007) | 1.042 (was 1.023) |
+| price | 1.106 (was 1.366) | 1.217 (was 1.533) | 1.018 (was 1.123) | 1.056 (was 1.101) |
 
-"Was" is the run before ([decision](../../decisions/2026-12-15-1750-a-kept-row-is-one-array-and-a-changed-field-reaches-it-through-a-local.md)),
-on another day's machines. On Roblox a change costs mostly what it reaches that the frame before
+"Was" is the run before ([decision](../../decisions/2026-12-15-1750-a-kept-row-is-one-array-and-a-changed-field-reaches-it-through-a-local.md),
+[decision](../../decisions/2026-12-15-1838-a-changed-field-sets-its-row-where-it-changes.md)), on
+another day's machines; the label's Luau did not change, so its 1.007 to 1.042 is the run. On Roblox a change costs mostly what it reaches that the frame before
 left cold: every table between the change and its label counts, a table grown key by key more. So
 a row is one array made at its size, the item's fields are kept in it rather than in a copy of the
-item, and the list's function for a field sits in a local the change calls, not in the set's
-table. Twelve more tasks against the target and an identical copy of it (the noise: 0.99 on a
-price, 0.91 to 1.00 on a shop) gave the price 1.048 (main 1.105) and the shop 1.000 (main 0.987):
-a shop moves by a tenth from task to task, a price by two hundredths. Off Roblox the stand-in's
+item, and a change to a field, when one kept list shows the set it changes, finds the item's row
+and sets it where it is, with no call. Twelve more tasks against the target and an identical copy
+of it (0.98 on a price, 0.97 on a label, 0.90 on a shop: the noise) gave a price 1.024 (1.040 with
+the call, main 1.105), a label 1.008 and a shop 1.003: a shop moves by a tenth from task to task,
+a price and a label by a few hundredths. Off Roblox the stand-in's
 property set is cheap, so Rivet's own calls weigh more than they do on Roblox, where setting a
-`Text` to a new value is most of a change. What a price still pays over the target: the call of
-the list's function and the row's array. Written by hand where the price changes, with no call,
-it was 1.017 against 1.031 for the call, in the same tasks.
+`Text` to a new value is most of a change. What a price still pays over the target is the row's
+array, where the target keeps the label alone.
 
 ## Running
 
