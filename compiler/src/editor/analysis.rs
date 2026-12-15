@@ -146,7 +146,7 @@ pub enum Meaning {
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "event", "player",
+    "event", "player", "value",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
