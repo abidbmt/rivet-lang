@@ -89,6 +89,8 @@ pub enum Lint {
     /// Controls read from `InputBegan` or a mouse's buttons, which an
     /// `input struct` says.
     InputByHand,
+    /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
+    NotUploaded,
 }
 
 impl Lint {
@@ -121,6 +123,7 @@ impl Lint {
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
             Lint::InputByHand => "input_by_hand",
+            Lint::NotUploaded => "not_uploaded",
         }
     }
 
@@ -264,6 +267,24 @@ impl<'a> Linter<'a> {
             };
         }
         Fix::RemoveLine { title, span }
+    }
+
+    /// Each `@file` asset with no id in `assets.lock`, which plays or shows
+    /// nothing until it is uploaded.
+    fn not_uploaded(&mut self) {
+        let p = self.p;
+        for item in p.assets.iter().flat_map(|d| d.items.iter()) {
+            let Some(file) = &item.file else { continue };
+            if !self.file.assets.contains_key(file) {
+                let does = if item.image { "shows" } else { "plays" };
+                self.warn(
+                    Lint::NotUploaded,
+                    item.at,
+                    format!("`{file}` isn't on Roblox yet, so `{}` {does} nothing", item.name),
+                    "`rivet assets <game> <place id>` uploads it and writes its id in assets.lock; `rivet publish` does too",
+                );
+            }
+        }
     }
 
     // ---- The syntax tree: lints on how the code is written. ----
@@ -1362,6 +1383,7 @@ impl<'a> Linter<'a> {
 
     fn typed_lints(&mut self) {
         self.uncalled();
+        self.not_uploaded();
         let p = self.p;
         for b in self.blocks() {
             for s in &b.stmts {

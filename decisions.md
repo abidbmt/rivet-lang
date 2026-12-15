@@ -3709,3 +3709,96 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet dev tidy     -- builds, tests, and puts tidy.rbxm in Studio's plugins folder on every save
   why:     plan step 19, item P7: 74 of the 1,046 collected projects are plugins, and every one is Luau, unchecked. A plugin is a program of its own, so it is a folder of its own, as a game is, with the same `rivet test`, `rivet fmt`, `rivet check` and `rivet dev`; marking it in rivet.toml, where Server Authority and packages already are, uses no word or symbol in the language. Roblox's API for plugins is the game's plus 422 members marked PluginSecurity (`Selection.Get`, `ChangeHistoryService`, `plugin`), which api.txt now keeps, marked `plugin`: a game that uses one is told that only a plugin may, rather than "Selection has no `Get`". What a plugin can't do is an error at its line: it runs in Studio's editor, with no players, client, remotes or saves. It builds into one Script, `main`, holding the whole program, since Studio passes `plugin` to a plugin's Scripts and not its ModuleScripts. Checked on a real server (`python3 tests/roblox/run.py tidy`, 6 checks), with Selection, ChangeHistoryService and `plugin` stood in for, since a server lacks the Plugin capability ("The current thread cannot call 'Get' (lacking capability Plugin)", 2026-12-15); not yet in Studio itself, which threads can't open.
   undo:    easy: plugin.rs, `is_plugin`, and api.txt's `plugin` marks (tools/roblox-api.py `usable`)
+
+2026-12-15  What is built in Studio is kept as files in `place/`, and Studio's changes are written back
+  before:  -- the map lives only in the owner's place; a teammate's copy, a fresh `rivet place` and git never see it
+           -- moving the floor in Studio changes nothing in the project
+  after:   place/Workspace/Map.rbxmx       -- workspace.Map, put in the place whole by `rivet place` and `rivet dev`
+
+           -- Floor moved to x = 12 in Studio, while `rivet dev` runs:
+           Studio changed Workspace.Map: wrote place/Workspace/Map.rbxmx
+
+           -  <CoordinateFrame name="CFrame"><X>4</X><Y>0.5</Y><Z>0</Z>...
+           +  <CoordinateFrame name="CFrame"><X>12</X><Y>0.5</Y><Z>0</Z>...
+
+           -- Keep, in Studio's Rivet toolbar, starts keeping the selected instance
+  why:     plan step 19, item P32. A file per kept instance, named for where it sits, as Rojo and Argon lay out a place, so
+           git holds the map and a diff names what moved. Roblox's XML, written by Rivet with one property a line and the
+           properties sorted, so the same instance always gives the same text and a change is one line; Rojo's syncback
+           and Argon write the same format, and rbxsync's own JSON would need a reader of its own. The plugin sends what
+           Studio holds through Roblox's own `SerializationService:SerializeInstancesAsync`, so every property Studio
+           saves comes across, typed by Studio, not by a list Rivet keeps. Only what the game keeps comes back, never all
+           of a place (Rojo's syncback writes everything it can): a place holds terrain, lighting and Studio's own
+           instances that belong to the owner's place, not the project. The file stays the truth as `.rivet` files are:
+           a change to it is sent whole, and Studio's change is written only when the file has not changed since.
+           Checked off Roblox (`tests/sync.rs` `dev_keeps_what_studio_builds`) and on a real server
+           (`tests/roblox/sync.py`: Roblox serializes the moved Map, `rivet dev` writes Floor at x = 12, 40 checks).
+           Left: Rivet code naming what a kept file holds (`workspace.Map.Floor` checked against the file), and
+           terrain, which a model file can't hold.
+  undo:    easy: project.rs `kept`, `write_kept`, `put_kept`; sync.rs `/kept`; plugin.luau `watch`, `changes`, Keep; xml.rs `write`
+
+2026-12-15  `rivet data` reads and changes a player's save from the command line
+  before:  -- a Luau script pasted into Studio's command bar, in a place of the game
+           local store = game:GetService("DataStoreService"):GetDataStore("Garden")
+           local save = store:GetAsync("player_9101")
+           print(game:GetService("HttpService"):JSONEncode(save))
+
+           save.coins = 12
+           store:SetAsync("player_9101", save)   -- written under a server that saves over it
+  after:   $ rivet data examples/garden 126266032320624 Garden 9101
+           -- player 9101's Garden, saved 2026-12-15 03:49:27 UTC
+           Garden(
+               coins: 7
+               seeds: [.Pumpkin: 0, .Carrot: 5]
+               plants: [Plant(seed: .Pumpkin, spot: Vector3(-8, 0, 0), planted: 1797306545)]
+           )
+
+           $ rivet data examples/garden 126266032320624 Garden 9101 coins = 12
+  why:     plan step 19, item P30. The save is read and written by a Luau execution task on a server of the game,
+           not by Open Cloud's data store API: the task's `UpdateAsync` reads the lock a server holds on a player in
+           the game and writes nothing under it, in the same call, as every save of the game's own does, so the
+           change can't be lost to a server saving over it. It needs only the Luau execution permission
+           `rivet test --roblox` already needs; the data store API needs two more scopes the key doesn't have
+           ("The required scope <universe-datastores.objects:read> is missing", 2026-12-15). The save is shown and
+           changed in Rivet, by the struct's own types: a value that doesn't fit is refused before any request,
+           and a field the save lacks or holds wrongly is marked, as the game would give its default.
+           Checked on real Roblox (`python3 tests/roblox/data.py`, 13 checks): the save game 5 wrote read back,
+           changed, a held save left alone.
+           Left: changing a value inside a field (`plants[0].seed = .Carrot`), and listing every player's save.
+  undo:    easy: data.rs, main.rs `data`, cloud.rs `luau_task`
+
+2026-12-15  Sounds and images from the game's files: `@file`, uploaded by `rivet assets`, ids kept in assets.lock
+  before:  -- upload chime.wav on Creator Hub, wait, copy the number it gives
+           asset struct Bell {
+               @id(75946704103621, volume: 0.8)
+               chime: Sound
+           }
+
+           local sign = Instance.new("Decal")
+           sign.Texture = "rbxassetid://86471768414552"   -- the image, copied by hand
+  after:   asset struct Bell {
+               @file("sounds/chime.wav", volume: 0.8)
+               chime: Sound
+
+               @file("images/coin.png")
+               coin: Image
+           }
+
+           let sign = Decal(Texture: Bell.coin, Parent: workspace)
+           Bell.of(sign).chime.Play()
+
+           $ rivet assets tests/roblox/assets 126266032320624
+           uploaded sounds/chime.wav: 75946704103621
+           uploaded images/coin.png: 86471768414552
+  why:     plan step 19, item P28. The file is the asset's name in the code, as asphalt and tungsten have it, so
+           nobody copies a number; the id is kept in a lock file beside rivet.toml, keyed by the file's BLAKE3 hash, as
+           asphalt.lock.toml is, so a file goes up once and again only when its bytes change, and git holds every id.
+           An `Image` is the id itself, a string, since Roblox's image properties take a content id and no Instance.
+           Uploads go through Open Cloud's Assets API as the owner of the place's game, so the game plays them;
+           `rivet publish` uploads first, and `rivet check` warns about a file not up yet, which plays nothing.
+           Not meshes: Open Cloud makes an .fbx into a Model package with fixed import settings, and asphalt's own
+           docs advise against it; Studio's 3D Importer, then Keep into `place/`, keeps what was imported. Not
+           animations: they are made in Studio and keep `@id`. Checked on real Roblox (`python3 tests/roblox/run.py
+           assets`, 11 checks): Roblox loads both, and the sound, 0.6 s, plays by name, once Roblox had reviewed it
+           (a few minutes after the upload: "Asset has not been reviewed" before).
+  undo:    easy: assets.rs, check.rs `asset_file`, lints.rs `not_uploaded`, cloud.rs `Part::Typed`

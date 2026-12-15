@@ -1,0 +1,11 @@
+asset struct Bell {
+    @file("sounds/chime.wav", volume: 0.8)
+    chime: Sound
+
+    @file("images/coin.png")
+    coin: Image
+}
+
+let sign = Decal(Texture: Bell.coin, Parent: workspace)
+
+Bell.of(sign).chime.Play()

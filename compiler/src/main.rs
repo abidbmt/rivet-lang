@@ -34,6 +34,15 @@ usage:
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
+  rivet assets <project> <place id>  upload each file an asset struct names with @file that
+                                    isn't on Roblox yet, or changed, as the owner of the
+                                    place's game, and keep its id in assets.lock; `rivet
+                                    publish` does it first
+  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]
+                                    a player's save, as the game in that place keeps it, read
+                                    through Open Cloud and shown as Rivet writes it; with a
+                                    field and a value, change it, unless the player is in a
+                                    server of the game, which would save over the change
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
                                     `@1.2` for a version, for a Luau package; a folder or a
@@ -119,6 +128,24 @@ fn command() -> ExitCode {
         ["errors", dir] => rivet::publish::errors(Path::new(dir), 3).map(|r| print!("{r}")),
         ["errors", dir, n] => match n.parse() {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
+            _ => Err(USAGE.to_string()),
+        },
+        ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
+            (Ok(place), Ok(user)) => {
+                let change = change.join(" ");
+                rivet::data::data(
+                    Path::new(dir),
+                    place,
+                    name,
+                    user,
+                    (!change.is_empty()).then_some(change.as_str()),
+                )
+                .map(|r| print!("{r}"))
+            }
+            _ => Err(USAGE.to_string()),
+        },
+        ["assets", dir, place] => match place.parse() {
+            Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
@@ -249,6 +276,11 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
             "--restart" if !restart => restart = true,
             _ => return Err(USAGE.to_string()),
         }
+    }
+    // The files its asset structs name go up first, so their ids are in.
+    let uploaded = rivet::assets::upload(Path::new(dir), place)?;
+    if uploaded.starts_with("uploaded") {
+        print!("{uploaded}");
     }
     let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
     eprint!("{}", p.warnings);
