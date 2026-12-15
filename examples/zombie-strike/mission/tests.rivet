@@ -1,6 +1,6 @@
 use here.{DUNGEON, ROOMS, START_PAD}
 use dungeon.{Dungeon}
-use specials.{ShieldModel, focused}
+use specials.{ShieldModel, focused, cast_dark_magic}
 use rooms.{point}
 use run.{stage, Stage}
 use zombies.{Walker, walkers, spawn_zombie, stat_of, die, hurt_zombie}
@@ -460,4 +460,37 @@ test("a Sniper zombie locks on to a player it sees and shoots every six seconds"
     expect(ana.Character!.Humanoid.Health == health)
     await task.wait(1)
     expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("a Dark Magic zombie casts a fan of bolts at the one it hunts") {
+    DUNGEON = Dungeon(campaign: 6, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caster = spawn_zombie(.DarkMagic, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    hold_still(caster.body)
+    caster.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+
+    spawn {
+        await cast_dark_magic(caster)
+    }
+
+    await task.wait(0.5)
+    expect(caster.body.Humanoid.WalkSpeed == 0)
+    await task.wait(1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("an Enchanter shields the zombies near it, until it dies") {
+    DUNGEON = Dungeon(campaign: 6, difficulty: 3)
+    let at = START_PAD.Position + Vector3(0, 3, -30)
+    let enchanter = spawn_zombie(.Enchanter, 1, at, true)
+    let near = spawn_zombie(.Common, 1, at + Vector3(10, 0, 0), false)
+    hold_still(enchanter.body)
+    hold_still(near.body)
+    await task.wait(0.1)
+    let buff = stat_of(enchanter, .Buff)!
+    expect(near.defenses.len() == 1 and near.defenses[1] == buff)
+    die(enchanter)
+    expect(near.defenses.len() == 0)
 }

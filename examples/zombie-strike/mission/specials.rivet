@@ -1,4 +1,4 @@
-use zombies.{Walker, stat_of, spawn_zombie, hunt, remove, all_zombies, sees, restore_speed, hurt_player}
+use zombies.{Walker, living, stat_of, spawn_zombie, hunt, remove, all_zombies, sees, restore_speed, hurt_player}
 use here.{DUNGEON}
 use powerups.{Pace, stun, set_speed}
 use rivet.hits.{ray}
@@ -40,12 +40,19 @@ let LASSO_SPEEDS = [45, 50, 55, 55, 60]
 let LASSO_STUN = [0.25, 0.3, 0.33, 0.4, 0.45]
 let SNIPER_RANGE = 300
 let SNIPER_AIM = 6
+let CAST_STILL = 1.35
+let CAST_SPREAD = 15
+let CAST_REACH = 50
+let CAST_SPEED = 90
+let CAST_LIFETIME = 3
+let ENCHANT_RANGE = 60
 
 -- STAND-IN: the original's sizes and timings here are in its assets, which aren't open: the
 -- blizzard's ring, the snowball, and when in the throw it leaves the hand.
 let BLIZZARD_RADIUS = 20
 let SNOWBALL_SIZE = 4
 let SNOWBALL_LEAVES = 1
+let CAST_LEAVES = 1
 
 -- The players a Gravity zombie pulls now: each by one at most.
 let hooked: Set[Player] = Set([])
@@ -62,6 +69,7 @@ pub fn ready(walker: Walker) {
         Blizzard => blow(walker)
         MegaSnowball => throw_snowballs(walker)
         Sniper => take_aim(walker)
+        Enchanter => enchant(walker)
         SplitterBaby => {
             after(stat_of(walker, .RespawnTime) ?? 8) until walker.alive {
                 let whole = spawn_zombie(.Splitter, walker.level, walker.body.HumanoidRootPart.Position, true)
@@ -640,5 +648,118 @@ client remote fn sniper_fired(from: Vector3, to: Vector3) {
 
     after(0.1) {
         line.Destroy()
+    }
+}
+
+-- A Dark Magic zombie's attack: it stops, turns to the one it hunts, and casts three bolts in a
+-- fan that hurt whoever they meet.
+pub fn cast_dark_magic(walker: Walker) {
+    let focus = match walker.mind {
+        Hunt(focus) => focus
+        _ => return
+    }
+
+    walker.body.Humanoid.WalkSpeed = 0
+
+    after(CAST_LEAVES) until walker.alive {
+        let from = walker.body.HumanoidRootPart.Position
+        let target = focus.Character?.HumanoidRootPart.Position ?? return
+        let ahead = from + Vector3(target.X - from.X, 0, target.Z - from.Z).Unit * CAST_REACH
+
+        for spread in [-CAST_SPREAD, 0, CAST_SPREAD] {
+            bolt(walker, from, ahead + Vector3(spread, 0, spread))
+        }
+    }
+
+    await task.wait(CAST_STILL)
+
+    if walker.mind != .Dead {
+        restore_speed(walker)
+    }
+}
+
+fn bolt(walker: Walker, from: Vector3, to: Vector3) {
+    let damage = stat_of(walker, .Damage) ?? 0
+    let way = (to - from).Unit
+
+    let spark = Part(
+        Name: "DarkMagic",
+        Shape: .Ball,
+        Size: Vector3(1.5, 1.5, 1.5),
+        Position: from,
+        Color: Color3.fromRGB(120, 40, 200),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    var flown: number = 0
+
+    on RunService.Heartbeat until spark |dt| {
+        flown += dt
+        spark.Position = from + way * CAST_SPEED * flown
+
+        for player in Players.playing {
+            let root = player.Character?.HumanoidRootPart ?? continue
+
+            if (root.Position - spark.Position).Magnitude <= 2.5 {
+                hurt_player(player, damage)
+                spark.Destroy()
+                return
+            }
+        }
+
+        if flown >= CAST_LIFETIME {
+            spark.Destroy()
+        }
+    }
+}
+
+-- An Enchanter shields every other zombie within 60 studs: each takes a share less from every
+-- hit while it stays near.
+fn enchant(walker: Walker) {
+    let buff = stat_of(walker, .Buff) ?? 0.2
+    let center = Attachment(Name: "Center", Parent: walker.body.HumanoidRootPart)
+    let shielded: [Model: Beam] = [:]
+
+    fn lift(other: Walker) {
+        let beam = shielded[other.body] ?? return
+        beam.Destroy()
+        shielded.remove(other.body)
+
+        for (at, defense) in other.defenses.enumerate() {
+            if defense == buff {
+                other.defenses.remove(at)
+                break
+            }
+        }
+    }
+
+    on RunService.Heartbeat until walker.alive {
+        let at = walker.body.HumanoidRootPart.Position
+
+        for other in living() {
+            if other.body == walker.body {
+                continue
+            }
+
+            let near = (other.body.HumanoidRootPart.Position - at).Magnitude <= ENCHANT_RANGE
+
+            if near and shielded[other.body] == nil {
+                other.defenses.push(buff)
+                let theirs = other.body.HumanoidRootPart.FindFirstChild("Center") as? Attachment ?? Attachment(Name: "Center", Parent: other.body.HumanoidRootPart)
+                shielded[other.body] = Beam(Attachment0: theirs, Attachment1: center, Color: ColorSequence.new(Color3.fromRGB(120, 255, 200)), Width0: 0.3, Width1: 0.3, FaceCamera: true, Parent: center)
+            } else if not near and shielded[other.body] != nil {
+                lift(other)
+            }
+        }
+    }
+
+    on walker.alive.ended {
+        for other in living() {
+            lift(other)
+        }
     }
 }
