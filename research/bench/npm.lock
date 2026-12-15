@@ -94,6 +94,8 @@
 @rbxts/maid 1.1.0
 @rbxts/make 1.0.6
 @rbxts/make-jsx 0.3.1
+@rbxts/math 1.1.0
+@rbxts/mathcat 0.0.12-rc
 @rbxts/mechanism 1.1.2
 @rbxts/message-templates 0.3.2
 @rbxts/minheap 0.1.1
