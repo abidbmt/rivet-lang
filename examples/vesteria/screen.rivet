@@ -5,6 +5,8 @@ use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
 use craft.{craft, craftable}
 use scrolls.{Spot, read_scroll}
+use writing.{write_on, shout}
+use chests.{Chest, open_chest}
 use party.{Partying, invite, join_party, turn_down, leave_party, kick}
 use trade.{Dealing, Offer, ask_trade, accept_trade, turn_down_trade, put_up, take_down, put_up_gold, set_ready, cancel_trade}
 use rivet.note.{note}
@@ -39,6 +41,9 @@ client var bag_open = false
 client var stats_open = false
 client var picked: int? = nil
 client var reading: int? = nil
+client var prompt = ""
+client var prompt_place = 0
+client var prompt_spot: Spot? = nil
 client var shop_open = false
 client var craft_open = false
 
@@ -165,9 +170,8 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
     }
 
     on button.Activated {
-        if let scroll = reading {
-            reading = nil
-            await read_scroll(scroll, .Bag(place: place))
+        if reading != nil {
+            await chosen(.Bag(place: place))
             return
         }
 
@@ -179,7 +183,7 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
 
 client fn worn(slot: Slot) -> TextButton {
     let piece = Hero.mine.gear[slot]
-    let name = if let worn = piece { "{worn.item.info().name} {stars(worn)}" } else { "nothing" }
+    let name = if let worn = piece { "{worn.title()} {stars(worn)}" } else { "nothing" }
 
     let button = TextButton(
         Size: UDim2(1, 0, 0, 26),
@@ -192,15 +196,85 @@ client fn worn(slot: Slot) -> TextButton {
     )
 
     on button.Activated {
-        if let scroll = reading {
-            reading = nil
-            await read_scroll(scroll, .Worn(slot: slot))
+        if reading != nil {
+            await chosen(.Worn(slot: slot))
         } else if piece != nil {
             unequip(slot)
         }
     }
 
     button
+}
+
+-- The piece a scroll, a name tag or ink was picked for: a scroll is read at once, and the others
+-- ask for the words first.
+client fn chosen(spot: Spot) {
+    let place = reading ?? return
+    reading = nil
+
+    if place > Hero.mine.bag.len() {
+        return
+    }
+
+    let effect = Hero.mine.bag[place].item.info().effect ?? return
+
+    if effect.scroll() {
+        await read_scroll(place, spot)
+        return
+    }
+
+    prompt_place = place
+    prompt_spot = spot
+    prompt = if effect == .Rename { "Name your item..." } else { "Write your item's lore..." }
+}
+
+client fn prompt_window() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0),
+        Position: UDim2(0.5, 0, 0, 110),
+        Size: UDim2(0, 380, 0, 96),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.1,
+        Visible: prompt != "",
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        let box = TextBox(
+            Position: UDim2(0, 10, 0, 8),
+            Size: UDim2(1, -20, 0, 40),
+            BackgroundColor3: Color3.fromRGB(24, 20, 30),
+            PlaceholderText: prompt,
+            Text: "",
+            TextColor3: LIGHT,
+            PlaceholderColor3: DIM,
+            ClearTextOnFocus: false,
+            Font: .SourceSans,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        let send = small_button("Send", 0.1, 120)
+        let cancel = small_button("Cancel", 0.55, 120)
+
+        on send.Activated {
+            let text = box.Text
+            let spot = prompt_spot
+            prompt = ""
+            box.Text = ""
+
+            if let piece = spot {
+                await write_on(prompt_place, piece, text)
+            } else {
+                await shout(prompt_place, text)
+            }
+        }
+
+        on cancel.Activated {
+            prompt = ""
+            box.Text = ""
+        }
+    }
 }
 
 client fn picked_stack() -> Stack? {
@@ -213,6 +287,17 @@ client fn picked_stack() -> Stack? {
     Hero.mine.bag[place]
 }
 
+client fn about_text() -> string {
+    if reading != nil {
+        return "Pick a piece of gear for it"
+    }
+
+    let stack = picked_stack() ?? return ""
+    let about = stack.item.info().about
+
+    if stack.story != "" { "{stack.title()}: \"{stack.story}\"" } else { about }
+}
+
 client fn action_text(stack: Stack?) -> string {
     let info = stack?.item.info() ?? return ""
 
@@ -220,6 +305,10 @@ client fn action_text(stack: Stack?) -> string {
         "Wear"
     } else if info.effect?.scroll() ?? false {
         "Read"
+    } else if info.effect == .Rename or info.effect == .Lore {
+        "Write"
+    } else if info.effect == .Megaphone {
+        "Shout"
     } else if info.effect?.usable() ?? false {
         "Use"
     } else {
@@ -286,7 +375,7 @@ client fn bag_window() -> Frame {
             Position: UDim2(0, 0, 0, 446),
             Size: UDim2(1, 0, 0, 22),
             BackgroundTransparency: 1,
-            Text: if reading != nil { "Pick the piece to read the scroll on" } else { picked_stack()?.item.info().about ?? "" },
+            Text: about_text(),
             TextColor3: DIM,
             Font: .SourceSans,
             TextScaled: true,
@@ -321,7 +410,12 @@ client fn bag_window() -> Frame {
             if info.slot != nil {
                 equip(place)
                 picked = nil
-            } else if info.effect?.scroll() ?? false {
+            } else if info.effect == .Megaphone {
+                prompt_place = place
+                prompt_spot = nil
+                prompt = "Enter shout message..."
+                picked = nil
+            } else if (info.effect?.scroll() ?? false) or info.effect == .Rename or info.effect == .Lore {
                 reading = place
                 picked = nil
             } else {
@@ -995,6 +1089,21 @@ client {
         shop_open = false
     }
 
+    on Chest.added |chest| {
+        let prompt = ProximityPrompt(
+            ActionText: "Open",
+            ObjectText: "Chest",
+            MaxActivationDistance: 10,
+            HoldDuration: 0.5,
+            RequiresLineOfSight: false,
+            Parent: chest,
+        )
+
+        on prompt.Triggered {
+            await open_chest(chest)
+        }
+    }
+
     on Keeper.added |keeper| {
         let prompt = ProximityPrompt(
             ActionText: "Shop",
@@ -1088,6 +1197,7 @@ client {
         craft_window()
         party_window()
         trade_window()
+        prompt_window()
 
         asking(
             "{Partying.mine.invite_from} invites you to their party",

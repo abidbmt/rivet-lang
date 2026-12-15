@@ -1,0 +1,196 @@
+use items.{Item}
+use hero.{Hero, alive}
+use levels.{quest_gold}
+use loot.{drop_loot}
+use rivet.note.{tell}
+
+let DAY = 30 * 60 * 24      -- seconds: the original's chest day, turning at 1:00 and 13:00 UTC
+let DAILY = 7               -- chests out on a day, of all the place's
+let REACH = 40              -- studs
+let TOO_STRONG = 10         -- levels under a chest's that can still break it
+
+-- A chest; a few of them are out each day, the same few in every server.
+pub tag struct Chest: Part {
+    level: int = 1
+}
+
+-- One line of the original's chest lottery: `chance` tickets, for heroes of these levels.
+struct Prize {
+    item: Item
+    count: int
+    chance: int
+    least: int = 0
+    most: int = 100
+}
+
+fn prizes() -> [Prize] {
+    [
+        Prize(item: .RedPotion, count: 10, chance: 30, most: 5),
+        Prize(item: .BluePotion, count: 10, chance: 30, most: 5),
+        Prize(item: .RedPotion, count: 20, chance: 5, most: 5),
+        Prize(item: .BluePotion, count: 20, chance: 5, most: 5),
+        Prize(item: .ArmorScroll, count: 1, chance: 15),
+        Prize(item: .WeaponScroll, count: 1, chance: 15),
+        Prize(item: .Megaphone, count: 1, chance: 1, least: 10),
+    ]
+}
+
+let chest_store = Folder(Name: "Chests", Parent: ServerStorage)
+var out_day = -1
+let dice = Random.new()
+
+pub fn day_now() -> int {
+    math.floor((os.time() - DAY / 12) / DAY)
+}
+
+-- Puts out the day's chests, picked by a die seeded with the day, and puts the rest away.
+fn put_out(day: int) {
+    let all: [Chest] = []
+
+    for chest in Chest {
+        all.push(chest)
+    }
+
+    all.sort(|a, b| a.Name < b.Name)
+    let pick = Random.new(day)
+    let chance = DAILY / all.len()
+
+    for chest in all {
+        chest.Parent = if pick.NextNumber() <= chance { workspace } else { chest_store }
+    }
+}
+
+every(1) {
+    let day = day_now()
+
+    if day > out_day {
+        out_day = day
+        put_out(day)
+    }
+}
+
+-- A chest's level as its lottery sees it: a fifth of the time gold, else one ticket drawn.
+fn draw(level: int) -> Prize? {
+    if dice.NextInteger(1, 5) == 4 {
+        return Prize(item: .Mushcoin, count: math.floor(quest_gold(level) * 0.5), chance: 1)
+    }
+
+    let tickets: [Prize] = []
+
+    for prize in prizes() {
+        if level >= prize.least and level <= prize.most {
+            for _ in 1..prize.chance {
+                tickets.push(prize)
+            }
+        }
+    }
+
+    if tickets.len() == 0 {
+        return nil
+    }
+
+    tickets[dice.NextInteger(1, tickets.len())]
+}
+
+-- What a chest gives: one draw, and another more rarely.
+pub fn haul(level: int) -> [Prize] {
+    let got: [Prize] = []
+
+    if let prize = draw(level) {
+        got.push(prize)
+    }
+
+    if dice.NextNumber() >= 0.85 {
+        if let prize = draw(level) {
+            got.push(prize)
+        }
+    }
+
+    got
+}
+
+-- Breaks a chest open, once a day for each hero, and flings its haul out over its lid.
+@limit(per_second: 2)
+pub server remote fn open_chest(player: Player, chest: Chest) -> bool {
+    let hero = Hero.of(player) ?? return false
+    let root = player.Character?.HumanoidRootPart ?? return false
+
+    if not alive(player) or chest.Parent != workspace or (chest.Position - root.Position).Magnitude >= REACH {
+        return false
+    }
+
+    let today = day_now()
+
+    if (hero.chests[chest.Name] ?? -1) >= today {
+        tell(player, "Already opened")
+        return false
+    }
+
+    if hero.level < chest.level - TOO_STRONG {
+        tell(player, "This chest is too sturdy for you to break right now!")
+        return false
+    }
+
+    hero.chests[chest.Name] = today
+    let got = haul(chest.level)
+    let top = chest.Position + Vector3(0, chest.Size.Y * 2, 0)
+    let look = (chest.CFrame * CFrame.Angles(0, -math.pi / 2, 0)).LookVector
+    chest_opened(player, chest)
+
+    after(0.784) {
+        for prize in got {
+            let fling = Vector3((dice.NextNumber() - 0.5) * 10, (2 + dice.NextNumber()) * 25, (dice.NextNumber() - 0.5) * 10)
+            drop_loot(prize.item, prize.count, top, [player], fling + look * 10)
+            await task.wait(2 / 5)
+        }
+    }
+
+    true
+}
+
+-- The lid swings open for the hero who broke it.
+client remote fn chest_opened(chest: Chest) {
+    let lid = chest.FindFirstChild("Lid") as? BasePart ?? return
+    let shut = lid.CFrame
+    var clock: number = 0
+
+    on RunService.RenderStepped until lid |dt| {
+        clock = math.min(clock + dt * 3, 1)
+        lid.CFrame = shut * CFrame(0, 0, lid.Size.Z / 2) * CFrame.Angles(-math.rad(100) * clock, 0, 0) * CFrame(0, 0, -lid.Size.Z / 2)
+    }
+
+    after(DAY / 24) {
+        lid.CFrame = shut
+    }
+}
+
+test("a chest is broken once a day, and drops its haul for its breaker") {
+    let ana = await join("Ana")
+    let chest = Chest.add(Part(Name: "Test chest", Size: Vector3(4, 3, 3), Position: Vector3(0, 1.5, 6), Anchored: true, Parent: workspace), level: 1)
+    expect(await open_chest(ana, chest))
+    expect(Hero.of(ana)!.chests["Test chest"] == day_now())
+    expect(not await open_chest(ana, chest))
+}
+
+test("a chest too strong for a hero stays shut") {
+    let ana = await join("Ana")
+    let chest = Chest.add(Part(Name: "Strong chest", Size: Vector3(4, 3, 3), Position: Vector3(0, 1.5, 6), Anchored: true, Parent: workspace), level: 20)
+    expect(not await open_chest(ana, chest))
+    expect(Hero.of(ana)!.chests["Strong chest"] == nil)
+}
+
+test("a chest's lottery gives what the original's gives at each level") {
+    for _ in 1..200 {
+        for prize in haul(1) {
+            expect(prize.item != .Megaphone and prize.item != .HeadgearScroll)
+
+            if prize.item == .Mushcoin {
+                expect(prize.count == 200)
+            }
+        }
+
+        for prize in haul(12) {
+            expect(prize.item != .RedPotion and prize.item != .BluePotion)
+        }
+    }
+}

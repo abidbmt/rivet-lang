@@ -440,4 +440,22 @@ say("Shuffle of a list with a hole", try(function()
 	Random.new(1):Shuffle({ 1, nil, 3 })
 end))
 
+-- MessagingService: a server hears its own messages
+local ms = game:GetService("MessagingService")
+local heard = nil
+say("MessagingService.SubscribeAsync gives", typeof(ms:SubscribeAsync("rivet-probe", function(m)
+	heard = m
+end)))
+say("MessagingService.PublishAsync", try(function()
+	ms:PublishAsync("rivet-probe", "hi")
+end))
+for _ = 1, 50 do
+	if heard ~= nil then
+		break
+	end
+	task.wait(0.1)
+end
+say("MessagingService heard Data", heard and heard.Data)
+say("MessagingService heard Sent", heard and type(heard.Sent))
+
 print(table.concat(out, "\n"))

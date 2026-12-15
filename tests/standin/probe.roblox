@@ -291,3 +291,7 @@ Shuffle from the same seed gives the same order = true
 Shuffle of 10 draws as 9 NextIntegers = true
 Shuffle of an empty list = 0
 Shuffle of a list with a hole = Attempted to shuffle table containing nil values. This is not allowed because the table length may change.
+MessagingService.SubscribeAsync gives = RBXScriptConnection
+MessagingService.PublishAsync = ok
+MessagingService heard Data = hi
+MessagingService heard Sent = number

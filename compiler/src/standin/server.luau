@@ -2385,6 +2385,22 @@ function methods.GetRequestBudgetForRequestType()
 	return 100
 end
 
+-- MessagingService: one server, so a message goes to this server's own
+-- subscribers, as Roblox sends it to every server of the game, this one
+-- too, a frame later (probe.luau).
+local topics = {}
+function methods.SubscribeAsync(_, topic: string, callback)
+	topics[topic] = topics[topic] or signal(topic)
+	return signal_meta.Connect(topics[topic], callback)
+end
+function methods.PublishAsync(_, topic: string, message)
+	task.wait()
+	local heard = topics[topic]
+	if heard ~= nil then
+		heard.fire({ Data = copy(message), Sent = epoch + frame * FRAME })
+	end
+end
+
 ---------------------------------------------------------------------------
 -- The DataModel
 ---------------------------------------------------------------------------

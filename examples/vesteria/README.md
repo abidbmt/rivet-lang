@@ -84,6 +84,15 @@ seven scrolls and a hat three, failed ones counted too; each that took shows as 
 original's scrolls all take, so none fails; a piece keeps its scrolls when it is worn, dropped or
 traded, and never stacks with a plain one. Elder Shrooms drop weapon scrolls.
 
+## Slice 6: chests, name tags, ink and the megaphone
+
+Seven of the ten chests in the fields are out each half day, which turns at 1:00 and 13:00 UTC, the
+same seven in every server. Hold E by one to break it: once each half day, if the hero is no more than ten
+levels under the chest's. It flings out a fifth of the time gold, else a draw from the original's
+lottery (potions for heroes up to level 5, armour and weapon scrolls, a megaphone from level 10),
+and now and then a second. A Name Tag or an Ink & Quill writes a name or a line of story on a piece
+of gear, which Roblox's filter has passed. A Megaphone sends a line to every server of the game.
+
 ## Pains it removes
 
 - **11, 12, 16:** the original names 360 remotes by string, calls 25 it never made, and one of those
@@ -108,6 +117,9 @@ traded, and never stacks with a plain one. Elder Shrooms drop weapon scrolls.
 - **1, 4:** the original's Chicken uses old field names, so its `maxHealth` is `nil` and it never
   spawns; `KindInfo` has no field a kind can leave out. Items' effects are an enum, `Effect`.
 
+- **52:** the megaphone's message comes from `MessagingService` untyped; Rivet has no form for
+  servers that talk yet, so `writing.rivet` names the message's shape, `struct Heard`, and
+  passes it where Roblox's API says `any`.
 - **4, 3:** the original marks a scroll read on a piece as `{id, state}`, `state = -1` for one that
   failed, and the client names the piece by sending its own copy of the piece's data, which the
   server then hunts for. Here a piece holds `scrolls` and `failed`, and the client sends a `Spot`,
@@ -132,6 +144,10 @@ Bugs of the original, fixed here:
 - The shop checks the hero stands by the shopkeeper; the original's has a `todo` for it.
 - A tree or rock that grows back forgets who hit it before; the original's keeps them as owners of
   every later harvest.
+- Name tags, ink and megaphones work: the original's item files comment out the `network` module and
+  the list of characters they check for, which their prompts and checks still use, so each stopped
+  with an error.
+- A chest's "too sturdy" line reads as meant: the original's says "too sturdy to for you".
 
 Choices, since the original's assets and settings were never released:
 
@@ -151,10 +167,17 @@ Choices, since the original's assets and settings were never released:
   damage of each hit is the original's.
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
   asset never released.
+- Ten chests and their levels; the original's are in place files never released. A chest leaves
+  out the original's Ethyr, whose item the release doesn't hold, and its treasure-hunt relic, whose
+  quest it doesn't either. One opened from too far is refused; the original also raises the
+  player's cheat score.
+- Names, stories and shouts are filtered with `TextService`, as Roblox asks; the original used
+  `Chat:FilterStringForBroadcast`. A Luau execution task can't filter, so the tests check a name's
+  rules and what it does to a piece, not the filter.
 - One place, so a fallen hero and a Mushtown rune go to Mushtown's spawn rather than teleport.
 - Level-up and the pufferfish's line go to chat without their colour: Rivet types
   `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
 Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
-release holds only a test quest and a test talk), guilds, name tags, lore ink and the megaphone, treasure chests, pets, the other
-places and teleports, and a party's walk through a door to another place.
+release holds only a test quest and a test talk), guilds, pets, the other places and teleports, and
+a party's walk through a door to another place.

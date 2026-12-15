@@ -12,7 +12,7 @@ pub enum Spot {
     Worn(slot: Slot)
 }
 
-fn piece_at(hero: Hero, spot: Spot) -> Stack? {
+pub fn piece_at(hero: Hero, spot: Spot) -> Stack? {
     match spot {
         Bag(place) => if place >= 1 and place <= hero.bag.len() { hero.bag[place] } else { nil }
         Worn(slot) => hero.gear[slot]
