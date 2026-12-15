@@ -114,8 +114,8 @@ pub enum Lint {
     /// `type PlayerId = int`: another name for an int, which any int passes
     /// for. A type of its own, `type PlayerId: int`, keeps them apart.
     BareAlias,
-    /// A `SoundId` or `AnimationId` written where it plays, which an
-    /// `asset struct` says.
+    /// A `SoundId` or `AnimationId` written where it plays, or an image's id
+    /// where it shows, which an `asset struct` says.
     AssetId,
     /// An Instance made with no `Parent`, its parts put in it one by one,
     /// then put in its own parent: a tree built by hand, which one tree says.
