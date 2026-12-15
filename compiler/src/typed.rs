@@ -83,6 +83,9 @@ pub enum Builtin {
     /// A string as Rivet writes it, in quotes with its escapes: how a string
     /// inside a list, map or struct is shown (`check/show.rs`).
     Quote,
+    /// The test of a `bench`'s `measure` loop: true while the runner wants
+    /// another run (`runtime::BENCH`).
+    Measuring,
 }
 
 impl Builtin {
@@ -102,6 +105,7 @@ impl Builtin {
             Builtin::ParseInt => "rivet_int_parse",
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",
+            Builtin::Measuring => "rivet_measuring",
         }
     }
 }
@@ -964,6 +968,9 @@ pub struct Program {
     /// each action its key is bound to, the struct, the action and the part
     /// of its state (`Keys::parts`). `Play::Input` holds the index.
     pub input_plays: Vec<Vec<(StructId, u32, &'static str)>>,
+    /// The `bench`es: functions with a `test` name, which `rivet bench`
+    /// times and `rivet test` runs once.
+    pub benches: Vec<FnId>,
 }
 
 impl Program {

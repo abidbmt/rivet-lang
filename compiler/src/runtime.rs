@@ -2439,6 +2439,77 @@ local function rivet_thread(
 	end
 end"#;
 
+/// A `bench`'s `measure` loop, in the tests' module, before `TESTS`, so its
+/// clock is the machine's. With no budget, as `rivet test` runs it, the loop
+/// runs once. With one, its second value, as `rivet bench` runs it, the loop
+/// runs in batches, each long enough for the clock to time, the batch
+/// doubling until it is, until the budget's seconds are spent and five
+/// batches are timed; each batch's time a run is one sample. Only a batch's
+/// end reads the clock, so a run costs the loop one call and a count.
+pub const BENCH: &str = r#"local rivet_clock = os.clock
+local rivet_budget: number? = tonumber((select(2, ...)))
+local rivet_bench: any = nil
+local function rivet_measuring(): boolean
+	local b = rivet_bench
+	if b == nil then
+		local now = rivet_clock()
+		rivet_bench = { runs = 0, count = 0, batch = 1, from = now, at = now, samples = {} }
+		return true
+	end
+	b.runs += 1
+	local budget = rivet_budget
+	if budget == nil then
+		return false
+	end
+	local count = b.count + 1
+	if count < b.batch then
+		b.count = count
+		return true
+	end
+	local now = rivet_clock()
+	local took = now - b.at
+	b.count = 0
+	if took < 0.002 then
+		b.batch *= 2
+	else
+		table.insert(b.samples, took / b.batch)
+	end
+	local spent = now - b.from
+	if (spent >= budget and #b.samples >= 5) or (spent >= budget * 10 and #b.samples >= 1) then
+		return false
+	end
+	b.at = rivet_clock()
+	return true
+end
+-- How the bench went, after `--rivet--`: as a test, `ok`; timed, `bench`,
+-- then the middle sample, the first and third quarter's, and the runs.
+local function rivet_benched(): string
+	local b = rivet_bench
+	if b == nil then
+		return "--rivet--\nerror\nthe bench ended before its `measure` block"
+	end
+	if rivet_budget == nil then
+		return "--rivet--\nok"
+	end
+	local s = b.samples
+	if #s == 0 then
+		return "--rivet--\nerror\nthe bench's `measure` block ran no full batch"
+	end
+	table.sort(s)
+	local function at(q: number): number
+		return s[math.clamp(math.round(q * (#s - 1)) + 1, 1, #s)]
+	end
+	return `--rivet--\nbench\n{at(0.5)}\n{at(0.25)}\n{at(0.75)}\n{b.runs}`
+end"#;
+
+/// A `bench`'s `measure` loop in the game with its tests on Roblox: once,
+/// as a test.
+pub const BENCH_ONCE: &str = r#"local rivet_measured = false
+local function rivet_measuring(): boolean
+	rivet_measured = not rivet_measured
+	return rivet_measured
+end"#;
+
 /// The end of the tests' module: with a test's number as its first value, it
 /// runs that test and says how it went after a line `--rivet--`; with none,
 /// it prints each test's name, one a line. The test runs as a thread, and
@@ -2474,7 +2545,7 @@ else
 	end
 	local stop = rivet_stop and rivet_stop[1]
 	if stop == nil then
-		print("--rivet--\nok")
+		print(if rivet_tests[rivet_pick][3] then rivet_benched() else "--rivet--\nok")
 	elseif type(stop) == "table" and stop.rivet_expect then
 		print("--rivet--\nexpect\n" .. stop.rivet_expect)
 	else

@@ -1749,6 +1749,69 @@ coverage: 103 of 163 lines ran
   rules.rivet:64-68     match weapon {
 ```
 
+### Benches
+
+`bench("what it times") { ... }` at the top level of a file is a bench: the game never runs it, `rivet bench` times it off Roblox, and `rivet test` runs it once, as a test, so it never stops working unseen. The lines before its `measure` block run once, to set up; the `measure` block runs as often as the timing takes; the lines after it run once. A bench with no `measure` block times all of it. It sees what a test sees, and `expect` works in it; use what the timed lines give, so the timing is of work the game does.
+
+```rivet
+struct Mote {
+    at: Vector3
+    speed: Vector3
+}
+
+let motes: [Mote] = []
+
+fn drift(dt: number) {
+    for m in motes {
+        m.at += m.speed * dt
+    }
+}
+
+fn highest() -> number {
+    var top = 0.0
+
+    for m in motes {
+        top = math.max(top, m.at.Y)
+    }
+
+    top
+}
+
+bench("a step of 1,000 motes") {
+    for i in 1..1000 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    measure {
+        drift(1 / 60)
+    }
+
+    expect(highest() > 0)
+}
+
+bench("ten motes made") {
+    motes.clear()
+
+    for i in 1..10 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    expect(motes.len() == 10)
+}
+```
+
+`rivet bench` runs each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function Rivet marks `@native`. Each way takes a second, or `--seconds`: the timed lines run in batches long enough for the clock, and the time a run is the middle batch's, `±` half the spread of the middle half. A bench that reaches Roblox runs once in `rivet test`, on the stand-in server, and is not timed.
+
+```text
+$ rivet bench examples/hedge
+carving a maze
+      interpreted   49.6 µs a run   ±0.4%   20,223 runs
+      native        29.6 µs a run   ±0.4%   33,919 runs
+the gardener's way across a maze
+      interpreted   51.5 µs a run   ±0.5%   19,391 runs
+      native        38.3 µs a run   ±0.7%   26,111 runs
+```
+
 ### Warnings
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
