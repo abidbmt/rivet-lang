@@ -998,7 +998,9 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
             ShowKey::List(p.expr(*l).ty)
         }
-        TExprKind::Index(m, _) | TExprKind::MapLen(m) => ShowKey::Map(p.expr(*m).ty),
+        TExprKind::Index(m, _) | TExprKind::MapLen(m) | TExprKind::MapEmpty(m, _) => {
+            ShowKey::Map(p.expr(*m).ty)
+        }
         // Any side, or Studio, may change these: each is seen through its
         // signal.
         TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
