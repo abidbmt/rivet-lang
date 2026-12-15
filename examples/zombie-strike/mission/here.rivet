@@ -1,0 +1,31 @@
+use dungeon.{Dungeon}
+use items.{Rarity}
+use rooms.{Room, build}
+
+-- STAND-IN: the hub tells a mission's server which campaign and difficulty to play. Until the
+-- hub is written, every mission is the one the original plays in Studio.
+pub let DUNGEON = Dungeon(campaign: 1, difficulty: 1)
+
+let TREASURE_CHANCE = 0.33
+let TREASURE_LEGENDARY = 0.1
+
+-- A third of missions past the tutorial have a treasure room, its chest epic, or now and then
+-- legendary.
+fn roll_treasure() -> Rarity? {
+    if math.random() > TREASURE_CHANCE or DUNGEON.tutorial() {
+        return nil
+    }
+
+    if math.random() <= TREASURE_LEGENDARY { .Legendary } else { .Epic }
+}
+
+pub let TREASURE = roll_treasure()
+
+let maps = ServerStorage.FindFirstChild("Rooms")?.FindFirstChild("{DUNGEON.campaign}") as? Folder ?? error("no rooms for campaign {DUNGEON.campaign}")
+let (start, built) = build(DUNGEON, maps, TREASURE, DUNGEON.level().zombie_spawn_rate)
+
+-- The rooms of this mission, in the order their gates open.
+pub let ROOMS: [Room] = built
+
+-- Where players start, where no zombie goes after them.
+pub let START_PAD = start.FindFirstChild("SpawnLocation") as? SpawnLocation ?? error("the start has no SpawnLocation")
