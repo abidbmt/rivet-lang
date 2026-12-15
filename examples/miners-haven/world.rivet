@@ -1,0 +1,64 @@
+-- A base: the island a player builds on, which the server hands out.
+pub type Tycoon = Model {
+    Base: Part
+    Owner: StringValue
+    Producing: BoolValue?
+}
+
+-- A machine as the shop holds it and a base holds a placed one.
+pub type Item = Model {
+    Hitbox: BasePart
+    Model: Model
+}
+
+-- The island once the server has set it out: every base, and the folder of
+-- each base's ore.
+pub type Island = Workspace {
+    Tycoons: Model
+    DroppedParts: Instance
+}
+
+-- What the server keeps for every player and machine.
+type Storage = ServerStorage {
+    MoneyStorage: Instance
+    Currency: BindableEvent
+    AwardBadge: BindableFunction
+    AwardItem: BindableFunction
+}
+
+pub let storage = (ServerStorage as? Storage)!
+
+-- The player whose base this is.
+pub fn owner_of(tycoon: Tycoon) -> Player? {
+    Players.FindFirstChild(tycoon.Owner.Value) as? Player
+}
+
+-- The money a player holds, kept where the original keeps it.
+pub fn purse_of(player: Player) -> NumberValue? {
+    storage.MoneyStorage.FindFirstChild(player.Name) as? NumberValue
+}
+
+-- A player as the original's scripts hang values on them.
+pub type Miner = Player {
+    ActiveTycoon: ObjectValue?
+    PlayerTycoon: ObjectValue?
+    Clovers: IntValue?
+    Crystals: NumberValue?
+    Rebirths: IntValue?
+    TwitchPoints: NumberValue?
+
+    Crates: IntValue? {
+        Inferno: IntValue?
+        Pumpkin: IntValue?
+    }
+}
+
+-- The remotes the original's screens fire.
+type Remotes = ReplicatedStorage {
+    Click: RemoteEvent
+    RemoteDrop: RemoteEvent
+    Wub: RemoteEvent
+    MOTD: IntValue
+}
+
+pub let remotes = (ReplicatedStorage as? Remotes)!

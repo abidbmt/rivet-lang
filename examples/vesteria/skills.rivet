@@ -1,0 +1,290 @@
+use hero.{Vitals, alive, refresh}
+use foes.{Foe, Spawns, brain_of, hurt_foe, spawn_foe}
+use stats.{blow}
+
+let RANK = 1                -- the original gives each hero both skills at rank 1 and has no way to raise them
+let GROWTH = 0.2            -- what each rank adds to a skill's growing number
+let SEEN_FROM = 100         -- studs: players farther off don't see a skill cast
+
+let dice = Random.new()
+
+pub enum Skill {
+    Regeneration
+    GroundSlam
+
+    fn info(self) -> SkillInfo {
+        match self {
+            Regeneration => SkillInfo(
+                name: "Regeneration",
+                about: "Heals every player near you.",
+                mana: 5,
+                cooldown: 10,
+                windup: 1,
+                radius: 10,
+            )
+            GroundSlam => SkillInfo(
+                name: "Ground Slam",
+                about: "Strikes every monster around you.",
+                mana: 10,
+                cooldown: 15,
+                windup: 0.5,
+                radius: 15 * grown(),
+            )
+        }
+    }
+}
+
+struct SkillInfo {
+    name: string
+    about: string
+    mana: number
+    cooldown: number
+    windup: number
+    radius: number
+}
+
+asset struct SkillIcons {
+    @id(2528901754)
+    regeneration: Image
+
+    @id(3736598447)
+    ground_slam: Image
+}
+
+pub input struct Cast {
+    @keys(.One, .ButtonL1, touch: "Heal")
+    @limit(per_second: 4)
+    regenerate: bool
+
+    @keys(.Two, .ButtonR1, touch: "Slam")
+    @limit(per_second: 4)
+    slam: bool
+}
+
+-- What a hero's skills are doing: those cooling down, and whether one is being cast.
+pub player struct Casting {
+    cooling: Set[Skill] = Set([])
+    busy: bool = false
+}
+
+-- What the original's ranks multiply a skill's growing number by.
+fn grown() -> number {
+    1 + RANK * GROWTH
+}
+
+fn healing() -> number {
+    5 * grown()
+}
+
+-- Spends the mana and starts the cooldown, when the hero can cast it now; the hero stands still
+-- while they wind up.
+fn begin(player: Player, skill: Skill) -> bool {
+    let vitals = Vitals.of(player) ?? return false
+    let casting = Casting.of(player) ?? return false
+    let info = skill.info()
+
+    if not alive(player) or vitals.fallen or casting.busy or casting.cooling.has(skill) or vitals.mana < info.mana {
+        return false
+    }
+
+    vitals.mana -= info.mana
+    casting.busy = true
+    casting.cooling.add(skill)
+    vitals.still = true
+    refresh(player)
+
+    after(info.cooldown) {
+        casting.cooling.remove(skill)
+    }
+
+    true
+}
+
+fn finish(player: Player) {
+    let vitals = Vitals.of(player) ?? return
+    let casting = Casting.of(player) ?? return
+    casting.busy = false
+    vitals.still = false
+    refresh(player)
+}
+
+fn show_near(at: Vector3, skill: Skill, radius: number) {
+    for player in Players.playing() {
+        let root = player.Character?.HumanoidRootPart ?? continue
+
+        if (root.Position - at).Magnitude <= SEEN_FROM {
+            cast_seen(player, skill, at, radius)
+        }
+    }
+}
+
+-- Heals every living player within reach, the caster too.
+pub fn regenerate(player: Player) {
+    let root = player.Character?.HumanoidRootPart ?? return
+    let at = root.Position
+    let info = Skill.Regeneration.info()
+
+    for other in Players.playing() {
+        let them = other.Character?.HumanoidRootPart ?? continue
+        let humanoid = other.Character?.Humanoid ?? continue
+
+        if humanoid.Health > 0 and (them.Position - at).Magnitude <= info.radius {
+            humanoid.Health = math.min(humanoid.Health + healing(), humanoid.MaxHealth)
+        }
+    }
+
+    show_near(at, .Regeneration, info.radius)
+}
+
+-- Strikes every monster within the radius around the hero and half of it up and down, with the
+-- hero's own damage.
+pub fn slam(player: Player) {
+    let vitals = Vitals.of(player) ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
+    let at = root.Position - Vector3(0, 3, 0)
+    let radius = Skill.GroundSlam.info().radius
+    let stats = vitals.stats
+    vitals.fought = Moment.now()
+
+    for foe in Foe {
+        let way = foe.Position - at
+        let side = Vector3(way.X, 0, way.Z).Magnitude - foe.Size.X / 2
+        let up = math.abs(way.Y) - foe.Size.Y / 2
+
+        if foe.health > 0 and side <= radius and up <= radius / 2 {
+            let brain = brain_of(foe) ?? continue
+            let hit = blow(stats.damage, brain.defense, stats.str, stats.critical_chance, 0, dice.NextNumber(), 1)
+            hurt_foe(brain, hit.damage, player, hit.critical)
+        }
+    }
+
+    show_near(at, .GroundSlam, radius)
+}
+
+-- A ring that grows to the skill's reach and fades: green for healing, earth for a slam.
+pub client remote fn cast_seen(skill: Skill, at: Vector3, radius: number) {
+    let color = match skill {
+        Regeneration => Color3.fromRGB(120, 230, 120)
+        GroundSlam => Color3.fromRGB(150, 110, 70)
+    }
+
+    let ring = Part(
+        Shape: .Cylinder,
+        Size: Vector3(0.4, 1, 1),
+        CFrame: CFrame(at) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.3,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    var clock: number = 0
+
+    on RunService.RenderStepped until ring |dt| {
+        clock += dt
+        let wide = radius * 2 * math.min(clock / 0.25, 1)
+        ring.Size = Vector3(0.4, wide, wide)
+        ring.Transparency = math.lerp(0.3, 1, math.min(clock, 1))
+    }
+
+    after(1) {
+        ring.Destroy()
+    }
+}
+
+on Cast.regenerate.Pressed |player| {
+    if not begin(player, .Regeneration) {
+        return
+    }
+
+    after(Skill.Regeneration.info().windup) {
+        finish(player)
+
+        if alive(player) {
+            regenerate(player)
+        }
+    }
+}
+
+on Cast.slam.Pressed |player| {
+    if not begin(player, .GroundSlam) {
+        return
+    }
+
+    after(Skill.GroundSlam.info().windup) {
+        finish(player)
+
+        if alive(player) {
+            slam(player)
+        }
+    }
+}
+
+pub client fn icon_of(skill: Skill) -> string {
+    match skill {
+        Regeneration => SkillIcons.regeneration
+        GroundSlam => SkillIcons.ground_slam
+    }
+}
+
+test("Regeneration heals those near and costs mana, then cools down") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(6, 3, 0))
+    let cy = await join("Cy", at: Vector3(40, 3, 0))
+
+    for player in [ana, bo, cy] {
+        player.Character!.Humanoid.Health = 10
+    }
+
+    press(ana, .One)
+    expect(Vitals.of(ana)!.mana == 0)
+    expect(ana.Character!.Humanoid.WalkSpeed == 0)
+    await task.wait(1.1)
+    expect(ana.Character!.Humanoid.Health == 16)
+    expect(bo.Character!.Humanoid.Health == 16)
+    expect(cy.Character!.Humanoid.Health == 10)
+    expect(ana.Character!.Humanoid.WalkSpeed == 18)
+    expect(Casting.of(ana)!.cooling.has(.Regeneration))
+    Vitals.of(ana)!.mana = 5
+    press(ana, .One)
+    expect(Vitals.of(ana)!.mana == 5)
+    await task.wait(9)
+    expect(not Casting.of(ana)!.cooling.has(.Regeneration))
+}
+
+test("a hero without the mana casts nothing") {
+    let ana = await join("Ana")
+    Vitals.of(ana)!.mana = 9
+    press(ana, .Two)
+    expect(Vitals.of(ana)!.mana == 9)
+    expect(not Casting.of(ana)!.cooling.has(.GroundSlam))
+}
+
+test("Ground Slam strikes the monsters around the hero and no farther") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    Part(Size: Vector3(80, 1, 80), CFrame: CFrame(0, -0.5, 0), Anchored: true, Parent: workspace)
+
+    let near = Spawns.add(
+        Part(Size: Vector3(2, 10, 2), CFrame: CFrame(8, 4, 0), Anchored: true, CanCollide: false, Parent: workspace),
+        kind: .Dummy,
+    )
+
+    let far = Spawns.add(
+        Part(Size: Vector3(2, 10, 2), CFrame: CFrame(30, 4, 0), Anchored: true, CanCollide: false, Parent: workspace),
+        kind: .Dummy,
+    )
+
+    let close = spawn_foe(near)!
+    let away = spawn_foe(far)!
+    close.body.Anchored = true
+    away.body.Anchored = true
+    Vitals.of(ana)!.mana = 10
+    press(ana, .Two)
+    await task.wait(0.6)
+    expect(close.body.health < close.body.max_health)
+    expect(away.body.health == away.body.max_health)
+    expect(Vitals.of(ana)!.mana == 0)
+}

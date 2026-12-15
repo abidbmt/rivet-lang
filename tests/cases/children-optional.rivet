@@ -1,0 +1,29 @@
+-- A type whose children read are all optional: its check finds none.
+type Miner = Player {
+    Clovers: IntValue?
+    Crystals: NumberValue?
+}
+
+type Shop = Model {
+    Sign: Part
+    Bell: Sound?
+}
+
+fn clovers_of(player: Player) -> int {
+    let miner = player as? Miner ?? return 0
+    miner.Clovers?.Value ?? 0
+}
+
+fn ring(found: Instance) {
+    let shop = found as? Shop ?? return
+    let bell = shop.Bell ?? return
+    bell.Play()
+}
+
+on Players.PlayerAdded |player| {
+    print(clovers_of(player))
+}
+
+on workspace.ChildAdded |child| {
+    ring(child)
+}

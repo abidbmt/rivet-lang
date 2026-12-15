@@ -1,0 +1,289 @@
+-- What each player is sent, ten times a second: the units and buildings their side sees, and of
+-- those only what changed since they last heard, rounded to what the screen needs (pain 68).
+
+use rules.{Kind, Build, Tech}
+use numbers.{cell_of}
+use state.{Match, Unit, Building, Job}
+use show.{see_units, see_buildings, see_shots, see_cleared}
+
+-- A unit as a client draws it: where it stands to a quarter of a stud, which way it faces, its health and what it does.
+pub struct UnitMove {
+    id: int
+    x: int
+    z: int
+    face: int
+    health: int
+    act: int
+}
+
+-- A unit a client sees for the first time: what never changes, and the rest.
+pub struct UnitView {
+    kind: Kind
+    side: int
+    move: UnitMove
+}
+
+pub struct UnitNews {
+    fresh: [UnitView] = []
+    moved: [UnitMove] = []
+    gone: [int] = []
+}
+
+pub struct HallView {
+    number: int
+    kind: Build
+    side: int
+    cx: int
+    cz: int
+    health: int
+
+    -- Built so far, or the job under way, in twentieths.
+    progress: int
+    done: bool
+    jobs: [Job]
+}
+
+pub struct ShotView {
+    from_x: int
+    from_z: int
+    to_x: int
+    to_z: int
+    steps: int
+}
+
+-- A player's side and what it holds, for their screen alone; and what they were sent last.
+pub player struct Commander {
+    side: int = 0
+    food: int = 0
+    wood: int = 0
+    gold: int = 0
+    stone: int = 0
+    pop: int = 0
+    room: int = 0
+    learned: Set[Tech] = Set([])
+    out: bool = false
+    units_sent: [int: int] = [:]
+    buildings_sent: [int: int] = [:]
+    buildings_at: [int: int] = [:]
+
+    fn fresh(self) {
+        self.units_sent.clear()
+        self.buildings_sent.clear()
+        self.buildings_at.clear()
+    }
+}
+
+fn quarter(steps: int) -> int {
+    math.clamp(steps // 16, 0, 2047)
+}
+
+fn health_of(unit: Unit) -> int {
+    math.clamp(unit.hp * 100 // unit.kind.health(), 0, 100)
+}
+
+-- Everything a client draws of a unit, as one number, to tell whether it changed.
+fn unit_key(unit: Unit) -> int {
+    (((quarter(unit.x) * 2048 + quarter(unit.z)) * 16 + unit.face % 16) * 101 + health_of(unit)) * 8 + unit.act % 8
+}
+
+fn unit_move(unit: Unit) -> UnitMove {
+    UnitMove(
+        id: unit.id,
+        x: quarter(unit.x),
+        z: quarter(unit.z),
+        face: unit.face % 16,
+        health: health_of(unit),
+        act: unit.act % 8,
+    )
+}
+
+-- What one side is told of the units this step, given what it was told before: the units it sees
+-- for the first time, whole; those it saw that changed, without what never changes; and those it no
+-- longer sees. `sent` is kept up to date.
+pub fn unit_news(m: Match, number: int, sent: [int: int]) -> UnitNews {
+    let news = UnitNews()
+    let watching = number < 1
+
+    for unit in m.units {
+        if unit.hp <= 0 {
+            continue
+        }
+
+        if not watching and not m.allied(number, unit.side) and not m.sees(number, cell_of(unit.x, unit.z)) {
+            continue
+        }
+
+        let key = unit_key(unit)
+        let was = sent[unit.id]
+
+        if was == key {
+            continue
+        }
+
+        sent[unit.id] = key
+        let move = unit_move(unit)
+
+        if was == nil {
+            news.fresh.push(UnitView(kind: unit.kind, side: math.clamp(unit.side, 0, 8), move: move))
+        } else {
+            news.moved.push(move)
+        }
+    }
+
+    for (id, _) in sent {
+        if let unit = m.unit(id) {
+            if watching or m.allied(number, unit.side) or m.sees(number, cell_of(unit.x, unit.z)) {
+                continue
+            }
+        }
+
+        news.gone.push(id)
+        sent.remove(id)
+    }
+
+    news
+}
+
+fn progress_of(building: Building) -> int {
+    if not building.done {
+        return math.clamp(building.built * 20 // building.kind.build_steps(), 0, 20)
+    }
+
+    if building.queue.len() == 0 {
+        return 0
+    }
+
+    let steps = match building.queue[1] {
+        Train(kind) => kind.train_steps()
+        Learn(tech) => tech.steps()
+    }
+
+    math.clamp(building.work * 20 // steps, 0, 20)
+}
+
+fn hall_view(building: Building, own: bool) -> HallView {
+    HallView(
+        number: building.number,
+        kind: building.kind,
+        side: math.clamp(building.side, 0, 8),
+        cx: math.clamp(building.cx, 0, 127),
+        cz: math.clamp(building.cz, 0, 127),
+        health: math.clamp(building.hp * 100 // building.kind.health(), 0, 100),
+        progress: if own or not building.done { progress_of(building) } else { 0 },
+        done: building.done,
+        jobs: if own { building.queue.copy() } else { [] },
+    )
+}
+
+fn job_key(job: Job) -> int {
+    match job {
+        Train(kind) => kind.health()
+        Learn(tech) => 1000 + tech.steps()
+    }
+}
+
+fn hall_key(view: HallView) -> int {
+    var key = (view.health * 21 + view.progress) * 2 + (if view.done { 1 } else { 0 })
+
+    for job in view.jobs {
+        key = (key * 7 + job_key(job)) % 1000000007
+    }
+
+    key * 8 + view.jobs.len()
+}
+
+pub fn send_views(m: Match) {
+    for player in Players.playing() {
+        let commander = Commander.of(player) ?? continue
+        send_to(m, player, commander)
+    }
+}
+
+fn send_to(m: Match, player: Player, commander: Commander) {
+    let number = commander.side
+    let watching = number < 1
+
+    if not watching {
+        let side = m.sides[number]
+        commander.food = side.stock.food
+        commander.wood = side.stock.wood
+        commander.gold = side.stock.gold
+        commander.stone = side.stock.stone
+        commander.pop = side.pop
+        commander.room = side.room
+        commander.out = side.out
+
+        if commander.learned.len() != side.learned.done.len() {
+            commander.learned = side.learned.done.copy()
+        }
+    }
+
+    let news = unit_news(m, number, commander.units_sent)
+
+    if news.fresh.len() > 0 or news.moved.len() > 0 or news.gone.len() > 0 {
+        see_units(player, news.gone, news.fresh, news.moved)
+    }
+
+    -- Buildings: each it sees that changed; one it saw fall, or saw the empty ground of; the rest stay as last seen.
+    let halls: [HallView] = []
+
+    for building in m.buildings {
+        let own = not watching and m.allied(number, building.side)
+
+        if not own and not watching and not m.sees(number, building.cell()) {
+            continue
+        }
+
+        let view = hall_view(building, own)
+        let key = hall_key(view)
+
+        if commander.buildings_sent[building.number] != key {
+            commander.buildings_sent[building.number] = key
+            commander.buildings_at[building.number] = building.cell()
+            halls.push(view)
+        }
+    }
+
+    let razed: [int] = []
+
+    for (n, cell) in commander.buildings_at {
+        if m.building(n) != nil {
+            continue
+        }
+
+        if watching or m.sees(number, cell) {
+            razed.push(n)
+            commander.buildings_at.remove(n)
+            commander.buildings_sent.remove(n)
+        }
+    }
+
+    if halls.len() > 0 or razed.len() > 0 {
+        see_buildings(player, razed, halls)
+    }
+
+    let shots: [ShotView] = []
+
+    for shot in m.shots {
+        let from = cell_of(shot.from_x, shot.from_z)
+        let to = cell_of(shot.to_x, shot.to_z)
+
+        if watching or m.sees(number, from) or m.sees(number, to) {
+            shots.push(ShotView(
+                from_x: math.clamp(shot.from_x // 16, 0, 2047),
+                from_z: math.clamp(shot.from_z // 16, 0, 2047),
+                to_x: math.clamp(shot.to_x // 16, 0, 2047),
+                to_z: math.clamp(shot.to_z // 16, 0, 2047),
+                steps: math.clamp(shot.steps, 1, 255),
+            ))
+        }
+    }
+
+    if shots.len() > 0 {
+        see_shots(player, shots)
+    }
+
+    if m.cleared.len() > 0 {
+        see_cleared(player, m.cleared.map(|cell| math.clamp(cell, 0, 16383)))
+    }
+}

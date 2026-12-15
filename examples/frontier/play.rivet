@@ -1,0 +1,392 @@
+-- The lobby, and a match on a real server: players take sides, the match steps ten times a second,
+-- and at the end each record is kept.
+
+use rivet.note.{tell}
+use rules.{Kind, Build, Tech}
+use map.{SIDES_MOST}
+use state.{Match, new_match}
+use halls.{settle}
+use paths.{forget_fields}
+use orders.{Log, Command, Order, give}
+use computer.{Mind, think}
+use work.{nearest_res}
+use step.{step, check_number, play_computers}
+use record.{Record, rated}
+use wire.{send_views, Commander}
+use show.{begin_match, look_home}
+
+let START_AFTER = 30    -- seconds after the first player is ready
+let RESULTS_FOR = 20    -- seconds the results show
+
+pub struct Seat {
+    name: string
+    user: int = 0
+    team: int = 0
+    computer: bool = false
+    ready: bool = false
+}
+
+pub enum Phase {
+    Lobby
+    Starting(at: Moment)
+    Playing
+    Over
+}
+
+pub struct Lobby {
+    seats: [Seat] = []
+    phase: Phase = .Lobby
+
+    -- The map's seed, or 0 for a new one each match.
+    seed: int = 0
+}
+
+-- What every client needs to draw a match: its seed, and who plays each side.
+pub struct Battle {
+    seed: int = 0
+    seats: [Seat] = []
+    tick: int = 0
+}
+
+pub struct Standing {
+    name: string
+    team: int
+    won: bool
+    made: int
+    lost: int
+    kills: int
+    razed: int
+    gathered: int
+    built: int
+}
+
+pub struct Outcome {
+    standings: [Standing] = []
+    check: int = 0
+    steps: int = 0
+}
+
+pub synced var lobby = Lobby()
+pub synced var battle = Battle()
+pub synced var outcome = Outcome()
+
+var current: Match? = nil
+var log = Log()
+var minds: [Mind] = []
+var match_life: Lifetime? = nil
+
+fn seat_of(player: Player) -> int? {
+    for (i, seat) in lobby.seats.enumerate() {
+        if seat.user == player.UserId and not seat.computer {
+            return i
+        }
+    }
+
+    nil
+}
+
+fn in_lobby() -> bool {
+    lobby.phase == .Lobby or match lobby.phase {
+        Starting(_) => true
+        _ => false
+    }
+}
+
+pub fn joined(player: Player) {
+    if in_lobby() and seat_of(player) == nil and lobby.seats.len() < SIDES_MOST {
+        lobby.seats.push(Seat(name: player.DisplayName, user: player.UserId))
+    }
+
+    -- One who comes in during a match watches it.
+    if let m = current {
+        begin_match(player, battle.seed, m.sides.len())
+    }
+}
+
+pub fn left(player: Player) {
+    let seat = seat_of(player) ?? return
+
+    if in_lobby() {
+        lobby.seats.remove(seat)
+        return
+    }
+
+    -- Mid-match, the computer takes the side over.
+    lobby.seats[seat].computer = true
+
+    if let m = current {
+        m.sides[seat].computer = true
+        minds.push(Mind(side: seat))
+    }
+}
+
+@limit(per_second: 4)
+pub server remote fn set_ready(player: Player, ready: bool) {
+    let seat = seat_of(player) ?? return
+
+    if in_lobby() {
+        lobby.seats[seat].ready = ready
+    }
+}
+
+@limit(per_second: 4)
+pub server remote fn set_team(player: Player, seat: int, team: int) {
+    if not in_lobby() or seat < 1 or seat > lobby.seats.len() or team < 0 or team > 4 {
+        return
+    }
+
+    let own = seat_of(player)
+
+    if own == seat or lobby.seats[seat].computer {
+        lobby.seats[seat].team = team
+    }
+}
+
+@limit(per_second: 4)
+pub server remote fn add_computer(player: Player) {
+    if in_lobby() and seat_of(player) != nil and lobby.seats.len() < SIDES_MOST {
+        lobby.seats.push(Seat(name: "Computer {lobby.seats.len() + 1}", computer: true, ready: true))
+    }
+}
+
+@limit(per_second: 4)
+pub server remote fn remove_computer(player: Player, seat: int) {
+    if in_lobby() and seat_of(player) != nil and seat >= 1 and seat <= lobby.seats.len() and lobby.seats[seat].computer {
+        lobby.seats.remove(seat)
+    }
+}
+
+-- A player's command for their side, checked by the match before it is done.
+@limit(per_second: 30, units: 200)
+pub server remote fn command(player: Player, units: [int], order: Order) {
+    give_from(player, .Send(units, order))
+}
+
+@limit(per_second: 10, workers: 200)
+pub server remote fn place(player: Player, kind: Build, cx: int, cz: int, workers: [int]) {
+    give_from(player, .Place(kind, cx, cz, workers))
+}
+
+@limit(per_second: 10)
+pub server remote fn train(player: Player, building: int, kind: Kind) {
+    give_from(player, .Train(building, kind))
+}
+
+@limit(per_second: 10)
+pub server remote fn learn(player: Player, building: int, tech: Tech) {
+    give_from(player, .Learn(building, tech))
+}
+
+@limit(per_second: 10)
+pub server remote fn cancel(player: Player, building: int) {
+    give_from(player, .Cancel(building))
+}
+
+@limit(per_second: 10)
+pub server remote fn rally(player: Player, building: int, x: int, z: int) {
+    give_from(player, .Rally(building, x, z))
+}
+
+@limit(per_second: 1)
+pub server remote fn resign(player: Player) {
+    give_from(player, .Resign)
+}
+
+fn give_from(player: Player, command: Command) {
+    let m = current ?? return
+    let side = Commander.of(player)?.side ?? return
+
+    if side >= 1 and not m.sides[side].computer {
+        give(log, m, side, command)
+    }
+}
+
+-- Starts a match of the seats as they are, a computer added against a player alone.
+fn begin() {
+    if lobby.seats.len() == 1 {
+        lobby.seats.push(Seat(name: "Computer 2", computer: true, ready: true))
+    }
+
+    let seed = if lobby.seed > 0 { lobby.seed } else { math.random(1, 1000000) }
+    let names = lobby.seats.map(|s| s.name)
+    let teams = lobby.seats.map(|s| s.team)
+    let computers = lobby.seats.map(|s| s.computer)
+    let m = new_match(seed, names, teams, computers)
+    forget_fields()
+
+    for side in m.sides {
+        settle(m, side)
+    }
+
+    log = Log()
+    minds = m.sides.filter(|s| s.computer).map(|s| Mind(side: s.number))
+    current = m
+    battle = Battle(seed: seed, seats: lobby.seats.copy())
+    begin_match.all(seed, m.sides.len())
+    outcome = Outcome()
+    lobby.phase = .Playing
+
+    for player in Players.playing() {
+        let commander = Commander.of(player) ?? continue
+        commander.side = seat_of(player) ?? 0
+        commander.fresh()
+    }
+
+    look_home.all()
+
+    let life = Lifetime()
+    match_life = life
+
+    every(0.1) until life {
+        for mind in minds {
+            think(m, log, mind)
+        }
+
+        step(m, log)
+        battle.tick = m.tick
+        send_views(m)
+
+        if m.over {
+            finish(m)
+        }
+    }
+}
+
+fn finish(m: Match) {
+    match_life?.end()
+    match_life = nil
+    lobby.phase = .Over
+    let standings: [Standing] = []
+
+    for side in m.sides {
+        let won = m.winners.contains(side.number)
+
+        standings.push(Standing(
+            name: side.name,
+            team: side.team,
+            won: won,
+            made: side.score.made,
+            lost: side.score.lost,
+            kills: side.score.kills,
+            razed: side.score.razed,
+            gathered: side.score.gathered,
+            built: side.score.built,
+        ))
+    }
+
+    outcome = Outcome(standings: standings, check: check_number(m), steps: m.tick)
+    keep_records(m)
+    tell.all("The match is over")
+
+    after(RESULTS_FOR) {
+        current = nil
+        lobby = Lobby()
+
+        for player in Players.playing() {
+            lobby.seats.push(Seat(name: player.DisplayName, user: player.UserId))
+        }
+    }
+}
+
+fn keep_records(m: Match) {
+    var average = 0
+    var counted = 0
+
+    for player in Players.playing() {
+        average += Record.of(player)?.rating ?? 1000
+        counted += 1
+    }
+
+    average = if counted > 0 { average // counted } else { 1000 }
+
+    for player in Players.playing() {
+        let record = Record.of(player) ?? continue
+        let side = seat_of(player) ?? continue
+        let won = m.winners.contains(side)
+        record.matches += 1
+
+        if won {
+            record.wins += 1
+        } else {
+            record.losses += 1
+        }
+
+        record.rating = rated(record.rating, average, won)
+    }
+}
+
+-- The lobby's clock: a match starts when everyone is ready, or 30 seconds after the first is.
+pub fn tick_lobby() {
+    match lobby.phase {
+        Lobby => {
+            if lobby.seats.find(|s| s.ready and not s.computer) != nil {
+                lobby.phase = .Starting(at: Moment.now() + START_AFTER)
+            }
+        }
+        Starting(at) => {
+            if lobby.seats.find(|s| not s.computer) == nil {
+                lobby.phase = .Lobby
+            } else if Moment.now() >= at or lobby.seats.find(|s| not s.ready) == nil {
+                begin()
+            }
+        }
+        Playing | Over => {}
+    }
+}
+
+test("a player alone plays the computer, and their side gathers") {
+    let ana = await join("Ana")
+    set_ready(ana, true)
+    await task.wait(1)
+    expect(lobby.phase == .Playing)
+    expect(lobby.seats.len() == 2)
+    expect(Commander.of(ana)?.side == 1)
+    let m = current!
+    let workers: [int] = []
+
+    for unit in m.units {
+        if unit.side == 1 and unit.kind == .Worker {
+            workers.push(unit.id)
+        }
+    }
+
+    expect(workers.len() == 3)
+    let town = m.buildings[1]
+    let berries = nearest_res(m, .Food, town.mid_x(), town.mid_z(), 20)!
+    command(ana, workers, .Gather(berries))
+    await task.wait(60)
+    expect(m.sides[1].score.gathered > 20)
+    expect(Commander.of(ana)!.food > 200)
+    expect(m.sides[2].score.gathered > 10)
+}
+
+test("a match ends when a side resigns, and the record keeps it") {
+    let ana = await join("Ana")
+    set_ready(ana, true)
+    await task.wait(1)
+    resign(ana)
+    await task.wait(1)
+    expect(lobby.phase == .Over)
+    expect(outcome.standings.len() == 2)
+    expect(not outcome.standings[1].won)
+    expect(outcome.standings[2].won)
+    expect(Record.of(ana)?.losses == 1)
+    expect(Record.of(ana)?.rating == 984)
+    await task.wait(21)
+    expect(lobby.phase == .Lobby)
+    expect(lobby.seats.len() == 1)
+}
+
+test("a match on a server comes out as the same match off Roblox") {
+    lobby.seats = [1, 2, 3].map(|i| Seat(name: "Computer {i}", computer: true, ready: true))
+    lobby.seed = 23
+    begin()
+    await task.wait(20)
+    let m = current!
+    match_life?.end()
+    let steps = m.tick
+    let on_server = check_number(m)
+    let (again, _) = play_computers(23, 3, steps)
+    expect(steps > 100)
+    expect(on_server == check_number(again))
+}
