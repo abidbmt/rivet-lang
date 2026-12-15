@@ -373,8 +373,8 @@ fn pages_show_what_the_compiler_does() {
             specs.push(parse(&game, &std::fs::read_to_string(&p).unwrap()));
         }
     }
-    // In the order the games were made; those with no number, the large
-    // games, by name, so no file system's order of a folder shows.
+    // In the order the games were made; large games, which have no number, by name, so every
+    // machine writes the same file whatever order its disk lists them in.
     let number = |s: &Spec| -> u32 {
         s.title
             .strip_prefix("Game ")
