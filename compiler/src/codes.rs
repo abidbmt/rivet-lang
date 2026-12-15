@@ -381,7 +381,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* gives its block no values",
             "a `client` block *",
             "* goes at the top level of the file",
-            "a range, `a..b`, goes after `for x in`",
+            "a range, `a..b`, goes after `for x in`, or in `list[a..b]`",
             "this function gives no value back",
             "this gives no value*",
             "a list holds values, and this gives none",
@@ -499,6 +499,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "read-only",
         &[
+            "`list[a..b]` is a new list, so it can't be set",
             "* cannot be changed",
             "this cannot be changed",
             "* is a `let`, which never changes",

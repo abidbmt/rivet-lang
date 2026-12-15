@@ -1,0 +1,5 @@
+let primes = [2, 3, 5]
+primes[1..2] = [1, 2]
+let ages = ["Ana": 9]
+print(ages[1..2])
+let low = primes[1.5..2]

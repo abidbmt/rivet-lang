@@ -6714,6 +6714,18 @@ impl<'a> Checker<'a> {
                         let key = self.expr_to(keys[0], k);
                         (Place::Index(o, key), v)
                     }
+                    Ty::List(_)
+                        if matches!(
+                            self.tree.expr(keys[0]).kind,
+                            ExprKind::Binary(tree::BinOp::Range, ..)
+                        ) =>
+                    {
+                        self.diags.push(
+                            Diagnostic::new(tspan, "`list[a..b]` is a new list, so it can't be set")
+                                .help("set each place: `for i in a..b { list[i] = ... }`"),
+                        );
+                        return;
+                    }
                     Ty::List(v) => {
                         let key = self.expr_to(keys[0], INT);
                         (Place::ListIndex(o, key), v)
@@ -8384,6 +8396,17 @@ impl<'a> Checker<'a> {
                         let ty = self.p.types.optional(v);
                         self.p.add(TExprKind::Index(o, key), ty, span)
                     }
+                    Ty::List(_)
+                        if keys.len() == 1
+                            && let ExprKind::Binary(tree::BinOp::Range, a, b) =
+                                self.tree.expr(keys[0]).kind =>
+                    {
+                        // `list[a..b]`: a new list of the items at `a` to `b`.
+                        let a = self.expr_to(a, INT);
+                        let b = self.expr_to(b, INT);
+                        self.p
+                            .add(TExprKind::Builtin(Builtin::SubList, vec![o, a, b]), oty, span)
+                    }
                     Ty::List(v) if keys.len() == 1 => {
                         let key = self.expr_to(keys[0], INT);
                         self.p.add(TExprKind::ListIndex(o, key), v, span)
@@ -9863,7 +9886,7 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
             B::Range => {
-                self.error(span, "a range, `a..b`, goes after `for x in`");
+                self.error(span, "a range, `a..b`, goes after `for x in`, or in `list[a..b]`");
                 self.err_expr(span)
             }
             B::Add | B::Sub | B::Mul | B::Div | B::FloorDiv | B::Mod | B::Pow => {
@@ -11513,7 +11536,8 @@ impl<'a> Checker<'a> {
             | Builtin::ParseInt
             | Builtin::ParseNumber
             | Builtin::Quote
-            | Builtin::Measuring => unreachable!(),
+            | Builtin::Measuring
+            | Builtin::SubList => unreachable!(),
         };
         if !ok {
             let wants = match b {
@@ -11524,7 +11548,8 @@ impl<'a> Checker<'a> {
                 | Builtin::ParseInt
                 | Builtin::ParseNumber
                 | Builtin::Quote
-                | Builtin::Measuring => {
+                | Builtin::Measuring
+                | Builtin::SubList => {
                     unreachable!()
                 }
             };
