@@ -949,6 +949,8 @@ pub struct Program {
     /// Each `type X = ...` without children: its name and the type it names,
     /// for the editor. Every use is that type itself.
     pub aliases: Vec<(String, TypeId)>,
+    /// Every `trait`, with each of its methods as written: `fn price(self) -> int`.
+    pub traits: Vec<(String, Vec<String>)>,
     pub structs: Vec<StructDef>,
     pub enums: Vec<EnumDef>,
     /// The file's top level, in order.

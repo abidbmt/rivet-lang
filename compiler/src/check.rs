@@ -24,6 +24,7 @@ use crate::types::{
 };
 
 mod show;
+mod traits;
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -84,6 +85,11 @@ pub fn check_names(
         as_is: None,
         type_params: HashMap::new(),
         aliases: Vec::new(),
+        traits: Vec::new(),
+        bounds: HashMap::new(),
+        witnesses: HashMap::new(),
+        conforms: HashMap::new(),
+        defaulted: Vec::new(),
         show_fns: HashMap::new(),
         show_order: Vec::new(),
         prelude: Vec::new(),
@@ -114,6 +120,7 @@ pub fn check_names(
         .collect();
     body.stmts.splice(0..0, shows);
     c.p.body = body;
+    c.hidden_params();
     c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
@@ -165,6 +172,8 @@ enum Binding {
     /// `type PlayerId = int`: another name for a type, by its index in
     /// `Checker::aliases`.
     Alias(u32),
+    /// `trait Priced`, by its index in `Checker::traits`.
+    Trait(u32),
 }
 
 /// `type PlayerId = int`, or `type Pair[T] = (T, T)`: another name for a
@@ -376,6 +385,21 @@ struct Checker<'a> {
     type_params: HashMap<String, TypeId>,
     /// Every `type X = ...` without children, by `Binding::Alias`.
     aliases: Vec<AliasDef>,
+    /// Every `trait`, by `Binding::Trait` (`traits.rs`).
+    traits: Vec<traits::TraitDef>,
+    /// The traits each type parameter is bound by: `T` in
+    /// `fn cheapest[T: Priced]`, and each trait's own `Self`.
+    bounds: HashMap<TypeId, Vec<u32>>,
+    /// The value a function with a bound is given for each method of each
+    /// trait a type parameter is bound by, `T_price`, by the type
+    /// parameter, the trait and the method's place in it.
+    witnesses: HashMap<(TypeId, u32, u32), LocalId>,
+    /// The function of each method of a trait a struct says it is, in the
+    /// trait's order: its own, or one that calls the trait's default.
+    conforms: HashMap<(StructId, u32), Vec<FnId>>,
+    /// A struct's method made for a trait's default, `Item.label`, with its
+    /// struct, trait and the method's place, whose body is made last.
+    defaulted: Vec<(StructId, u32, u32, FnId)>,
     /// The function that shows each type as text, for `print` and `{}`
     /// (`show.rs`), and the order they were made in.
     show_fns: HashMap<TypeId, FnId>,
@@ -588,6 +612,7 @@ fn sym_of(b: Binding) -> Sym {
         Binding::Struct(s) => Sym::Struct(s),
         Binding::Enum(e) => Sym::Enum(e),
         Binding::Alias(a) => Sym::Alias(a),
+        Binding::Trait(t) => Sym::Trait(t),
     }
 }
 
@@ -1115,9 +1140,12 @@ impl<'a> Checker<'a> {
         for n in names {
             let found = match stage {
                 Stage::Types => match self.top_of(from).get(&n.text) {
-                    Some(b @ (Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_))) => {
-                        Some(*b)
-                    }
+                    Some(
+                        b @ (Binding::Struct(_)
+                        | Binding::Enum(_)
+                        | Binding::Alias(_)
+                        | Binding::Trait(_)),
+                    ) => Some(*b),
                     _ => None,
                 },
                 Stage::Fns => match self.top_of(from).get(&n.text) {
@@ -1163,6 +1191,7 @@ impl<'a> Checker<'a> {
                     (Some(Binding::Struct(a)), Some(Binding::Struct(b))) => a == b,
                     (Some(Binding::Enum(a)), Some(Binding::Enum(b))) => a == b,
                     (Some(Binding::Alias(a)), Some(Binding::Alias(b))) => a == b,
+                    (Some(Binding::Trait(a)), Some(Binding::Trait(b))) => a == b,
                     _ => false,
                 };
                 if already {
@@ -2101,7 +2130,7 @@ impl<'a> Checker<'a> {
         matches!(name, "int" | "number" | "string" | "bool" | "Result")
             || matches!(
                 self.top.get(name),
-                Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_))
+                Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
             )
             || api().class(name).is_some()
             || api().datatype_index.contains_key(name)
@@ -2112,8 +2141,10 @@ impl<'a> Checker<'a> {
         if let [name] = names {
             if let Some(&t) = self.type_params.get(*name) {
                 self.names.uses.push((span, Sym::TypeParam(t)));
-            } else if let Some(&b @ (Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_))) =
-                self.top.get(*name)
+            } else if let Some(
+                &b
+                @ (Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_)),
+            ) = self.top.get(*name)
             {
                 self.names.uses.push((span, sym_of(b)));
             }
@@ -2127,7 +2158,13 @@ impl<'a> Checker<'a> {
                     self.top
                         .iter()
                         .filter(|(_, b)| {
-                            matches!(b, Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_))
+                            matches!(
+                                b,
+                                Binding::Struct(_)
+                                    | Binding::Enum(_)
+                                    | Binding::Alias(_)
+                                    | Binding::Trait(_)
+                            )
                         })
                         .map(|(n, &b)| (n.clone(), sym_of(b))),
                 );
@@ -2167,6 +2204,15 @@ impl<'a> Checker<'a> {
                     }
                     Some(Binding::Enum(e)) => return self.p.types.add(Ty::OwnEnum(*e, Vec::new())),
                     Some(&Binding::Alias(a)) => return self.alias_use(a, name, &[], &[], span),
+                    Some(&Binding::Trait(_)) => {
+                        self.diags.push(
+                            Diagnostic::new(span, format!("`{name}` is a trait, not a type"))
+                                .help(format!(
+                                    "a type parameter takes any type that is `{name}`: `fn f[T: {name}](value: T)`"
+                                )),
+                        );
+                        return ERROR;
+                    }
                     _ => {}
                 }
                 if *name == "Character" {
@@ -2249,6 +2295,8 @@ impl<'a> Checker<'a> {
         let mut structs = Vec::new();
         let mut enums = Vec::new();
         let mut kid_types = Vec::new();
+        let mut traits = Vec::new();
+        let mut supered = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -2286,7 +2334,7 @@ impl<'a> Checker<'a> {
                             || entity.is_some()
                             || input.is_some()
                             || asset))
-                        || (!supers.is_empty() && !tagged)
+                        || (!supers.is_empty() && !tagged && !words.is_empty())
                     {
                         continue;
                     }
@@ -2322,6 +2370,18 @@ impl<'a> Checker<'a> {
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
                     structs.push((sid, members, name.span, m));
+                    if !tagged && !supers.is_empty() {
+                        supered.push((sid, supers, name.span, m));
+                    }
+                }
+                DeclKind::Trait {
+                    name,
+                    generics,
+                    methods,
+                } if mods.is_empty() => {
+                    if let Some(tid) = self.declare_trait(name, generics) {
+                        traits.push((tid, methods, m));
+                    }
                 }
                 DeclKind::Enum {
                     name,
@@ -2555,10 +2615,19 @@ impl<'a> Checker<'a> {
             self.enter(m);
             self.kid_fields(sid, kids);
         }
+        for (tid, ms, m) in traits {
+            self.enter(m);
+            self.trait_methods(tid, ms);
+        }
         for (sid, f, m) in methods {
             self.enter(m);
             self.method_signature(sid, f);
         }
+        for (sid, supers, at, m) in supered {
+            self.enter(m);
+            self.conform(sid, supers, at);
+        }
+        self.default_bodies();
         for (sid, spans, span) in saved {
             let fields = self.p.structs[sid as usize].fields.clone();
             self.saved_fields(sid, &fields, &spans, span);
@@ -4189,7 +4258,7 @@ impl<'a> Checker<'a> {
         remote: Remote,
         product: bool,
     ) -> Option<FnId> {
-        let generics = self.type_params_of(&f.generics);
+        let generics = self.fn_type_params(&f.generics);
         self.type_params = self.named_params(&generics);
         if !generics.is_empty() && remote != Remote::No {
             self.error(
@@ -4895,6 +4964,7 @@ impl<'a> Checker<'a> {
                         | DeclKind::Let { .. }
                         | DeclKind::Var { .. }
                         | DeclKind::TypeAlias { .. }
+                        | DeclKind::Trait { .. }
                 ) {
                     self.planned(at, &format!("`pub` before {}", decl_name(decl)));
                     return;
@@ -5311,8 +5381,12 @@ impl<'a> Checker<'a> {
                 } else if !generics.is_empty() && special {
                     let word = &mods.last().unwrap().text;
                     self.planned(name.span, &format!("a generic {word} struct"));
-                } else if !supers.is_empty() && !mods.iter().any(|m| m.text == "tag") {
-                    self.planned(name.span, "a struct with a base, `struct X: BasePart`");
+                } else if !supers.is_empty()
+                    && !mods.iter().any(|m| m.text == "tag")
+                    && !mods.is_empty()
+                {
+                    let word = &mods.last().unwrap().text;
+                    self.planned(name.span, &format!("a trait on a {word} struct"));
                 } else if self.scopes.len() > 1
                     && !matches!(self.top.get(&name.text), Some(Binding::Struct(_)))
                 {
@@ -5337,6 +5411,29 @@ impl<'a> Checker<'a> {
                         };
                         self.fn_body(fid, body);
                         out.stmts.push(TStmt::Fn { f: fid, span });
+                    }
+                    for &(s, _, _, f) in &self.defaulted {
+                        if s == sid {
+                            out.stmts.push(TStmt::Fn { f, span });
+                        }
+                    }
+                }
+            }
+            DeclKind::Trait { name, methods, .. } => {
+                if self.scopes.len() > 1 {
+                    self.planned(name.span, "a trait inside a block");
+                } else if let Some(&Binding::Trait(tid)) = self.top.get(&name.text) {
+                    for m in methods {
+                        let Some(body) = &m.f.body else { continue };
+                        let found = self.traits[tid as usize]
+                            .methods
+                            .iter()
+                            .find(|t| t.span == m.f.name.span)
+                            .and_then(|t| t.default);
+                        if let Some(fid) = found {
+                            self.fn_body(fid, body);
+                            out.stmts.push(TStmt::Fn { f: fid, span });
+                        }
                     }
                 }
             }
@@ -7809,6 +7906,14 @@ impl<'a> Checker<'a> {
                 );
                 return self.err_expr(span);
             }
+            Some(Binding::Trait(_)) => {
+                self.diags.push(
+                    Diagnostic::new(span, format!("`{name}` is a trait, not a value")).help(
+                        format!("its methods are called on a value of a type that is `{name}`"),
+                    ),
+                );
+                return self.err_expr(span);
+            }
             None => {}
         }
         let api = api();
@@ -10226,10 +10331,28 @@ impl<'a> Checker<'a> {
             }
             out.push(v);
         }
-        let param_tys: Vec<TypeId> = params
+        let mut param_tys: Vec<TypeId> = params
             .iter()
             .map(|&t| self.p.types.subst(t, &found))
             .collect();
+        // Each bound's methods, for the type the call gives it.
+        if ok {
+            for &t in &generics {
+                let traits = self.bounds.get(&t).cloned().unwrap_or_default();
+                for tid in traits {
+                    match self.witness_values(found[&t], tid, span) {
+                        Some(vs) => {
+                            param_tys.extend(vs.iter().map(|&v| self.p.expr(v).ty));
+                            out.extend(vs);
+                        }
+                        None => {
+                            self.unbound(&fname, t, found[&t], tid, span);
+                            ok = false;
+                        }
+                    }
+                }
+            }
+        }
         let ret = if ok {
             self.p.types.subst(ret, &found)
         } else {
@@ -11371,6 +11494,7 @@ impl<'a> Checker<'a> {
             }
             Ty::Set(t) => self.set_method(o, t, name, args, span),
             Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
+            Ty::Param(_) => self.bound_method(o, name, args, span),
             Ty::Optional(_) => {
                 let call = format!("{}(...)", name.text);
                 let through = self.may_be_nil == Some(span);

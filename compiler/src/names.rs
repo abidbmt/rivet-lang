@@ -24,6 +24,10 @@ pub enum Sym {
     /// `type PlayerId = int`, by its index among the program's aliases, with
     /// the type it names.
     Alias(u32),
+    /// `trait Priced`, by its index among the program's traits.
+    Trait(u32),
+    /// A method a trait names with no body, by its trait and its place in it.
+    TraitFn(u32, u32),
 }
 
 /// What a name after a `.` is looked up in: `enemy.health`, `math.floor`,
