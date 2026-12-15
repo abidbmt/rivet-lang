@@ -215,12 +215,12 @@ task.wait(0.3)
 A.fire("cast", ava, Vector3.new(12, 0.5, -90))
 check("a full bucket casts no more", A.last("tell", ava) == "Your bucket is full: sell at the market stall" and workspace:FindFirstChild("Float") == nil)
 
--- A stop inside a remote names its Rivet lines and the remote.
-local broken = A.player(9913, "Cy")
-broken.Character = { FindFirstChild = function() error("the body is gone") end }
-K.saves[broken] = a
-local ok, message = pcall(A.fire, "cast", broken, Vector3.new(12, 0.5, -90))
-K.saves[broken] = nil
+-- A stop inside a remote names its Rivet lines and the remote: Ava's body
+-- breaks for one cast.
+local body = ava.Character
+ava.Character = { FindFirstChild = function() error("the body is gone") end }
+local ok, message = pcall(A.fire, "cast", ava, Vector3.new(12, 0.5, -90))
+ava.Character = body
 task.wait()
 -- The error is the stop's first line, which the Error Report counts by; all
 -- of it is the warning just before.
@@ -232,7 +232,7 @@ for _, w in warnings do
 end
 print(whole)
 check("a stop in a remote is its first line alone", not ok and string.find(message, "the body is gone", 1, true) ~= nil and string.find(message, "\n", 1, true) == nil)
-check("and all of it, before, names its Rivet lines and the remote", string.find(whole, "at fishing%.rivet:%d+") ~= nil and string.find(whole, "in the remote `cast`, sent by Cy (9913): cast(Vector3(", 1, true) ~= nil)
+check("and all of it, before, names its Rivet lines and the remote", string.find(whole, "at fishing%.rivet:%d+") ~= nil and string.find(whole, "in the remote `cast`, sent by Ava (9911): cast(Vector3(", 1, true) ~= nil)
 
 -- The client's screen.
 client_part(function() end)
