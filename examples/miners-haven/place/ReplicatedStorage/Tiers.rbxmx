@@ -1,0 +1,920 @@
+<roblox version="4">
+  <Item class="Hat" referent="RBX0">
+    <Properties>
+      <string name="Name">Tiers</string>
+      <CoordinateFrame name="AttachmentPoint"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="Model" referent="RBX1">
+      <Properties>
+        <string name="Name">0</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX2">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Common</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX3">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.46274513</R><G>0.46274513</G><B>0.46274513</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX4">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.8862746</R><G>0.8862746</G><B>0.8862746</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX5">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">0</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX6">
+      <Properties>
+        <string name="Name">1</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX7">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Uncommon</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX8">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.17254902</R><G>0.49411768</G><B>0.18039216</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX9">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.8862746</R><G>0.8862746</G><B>0.8862746</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX10">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1500</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX11">
+      <Properties>
+        <string name="Name">2</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX12">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Rare</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX13">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.21568629</R><G>0.6313726</G><B>0.6784314</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX14">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.8862746</R><G>0.8862746</G><B>0.8862746</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX15">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3500</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX16">
+      <Properties>
+        <string name="Name">3</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX17">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Super Rare</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX18">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.2627451</R><G>0.20000002</G><B>0.7607844</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX19">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.8862746</R><G>0.8862746</G><B>0.8862746</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX20">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">7000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX21">
+      <Properties>
+        <string name="Name">4</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX22">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Unique</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX23">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.7294118</R><G>0.63529414</G><B>0.31764707</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX24">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.9725491</G><B>0.86274517</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX25">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">15000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX26">
+      <Properties>
+        <string name="Name">5</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX27">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Epic</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX28">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.9450981</R><G>0.5411765</G><B>0.14117648</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX29">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.8431373</G><B>0.73333335</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX30">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">50000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX31">
+      <Properties>
+        <string name="Name">6</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX32">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Legendary</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX33">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.90196085</R><G>0</G><B>0</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX34">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.9333334</R><G>0.6392157</G><B>0.6392157</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX35">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">95000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX36">
+      <Properties>
+        <string name="Name">7</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX37">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Mythic</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX38">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.9215687</R><G>0.027450982</G><B>0.5647059</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX39">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.9333334</R><G>0.5803922</G><B>0.9176471</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX40">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">125000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX41">
+      <Properties>
+        <string name="Name">8</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX42">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Divine</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX43">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.5254902</R><G>0.07058824</G><B>0.9215687</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX44">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.7019608</R><G>0.53333336</G><B>0.9333334</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX45">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">200000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX46">
+      <Properties>
+        <string name="Name">20</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX47">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Premium</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX48">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1.0588236</R><G>0.74509805</G><B>0.1137255</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX49">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.7019608</G><B>0.36078432</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX50">
+      <Properties>
+        <string name="Name">30</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX51">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Reborn</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX52">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.24313727</R><G>0.69803923</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX53">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1.392157</R><G>0.3921569</G><B>1.392157</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX54">
+      <Properties>
+        <string name="Name">40</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX55">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Vintage</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX56">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>-0.15686275</R><G>-0.15686275</G><B>-0.15686275</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX57">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.19607845</R><G>1</G><B>0.5882353</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX58">
+      <Properties>
+        <string name="Name">9</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX59">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Almighty</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX60">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0</R><G>0.058823533</G><B>0.9215687</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX61">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.53333336</R><G>0.59607846</G><B>0.9333334</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX62">
+        <Properties>
+          <string name="Name">ReqPoints</string>
+          <string name="Tags"></string>
+          <int64 name="Value">400000</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX63">
+      <Properties>
+        <string name="Name">90</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX64">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Enlisted</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX65">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.49411768</R><G>0.5647059</G><B>0.47058827</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX66">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.7843138</R><G>0.8862746</G><B>0.7725491</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX67">
+      <Properties>
+        <string name="Name">91</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX68">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Intermediate</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX69">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.43529415</R><G>0.654902</G><B>0.37254903</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX70">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.6901961</R><G>0.8862746</G><B>0.7019608</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX71">
+      <Properties>
+        <string name="Name">92</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX72">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Proficient</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX73">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.7411765</R><G>0.8862746</G><B>0.62352943</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX74">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.61960787</R><G>0.654902</G><B>0.29803923</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX75">
+      <Properties>
+        <string name="Name">93</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX76">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Advanced</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX77">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.7411765</R><G>0.6117647</G><B>0.21960786</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX78">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.8862746</R><G>0.8313726</G><B>0.5568628</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX79">
+      <Properties>
+        <string name="Name">21</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX80">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Refined</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX81">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.30588236</G><B>0.5254902</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX82">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.81568635</R><G>0.74509805</G><B>0.4784314</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX83">
+      <Properties>
+        <string name="Name">41</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX84">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Exotic</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX85">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>-0.15686275</R><G>-0.15686275</G><B>-0.15686275</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX86">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0</R><G>1</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX87">
+      <Properties>
+        <string name="Name">22</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX88">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Collectible</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX89">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.6627451</R><G>0.27450982</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX90">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.81568635</R><G>0.6431373</G><B>0.4431373</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX91">
+      <Properties>
+        <string name="Name">77</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX92">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Contraband</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX93">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.29803923</R><G>0.33333334</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX94">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.29803923</G><B>0.427451</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX95">
+      <Properties>
+        <string name="Name">99</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX96">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Ultimate</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX97">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0</G><B>0.015686275</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX98">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>1</G><B>0</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX99">
+      <Properties>
+        <string name="Name">32</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="Color3Value" referent="RBX100">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1.392157</R><G>0.3921569</G><B>1.392157</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX101">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.20392159</R><G>0.854902</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="StringValue" referent="RBX102">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Evolved Reborn</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX103">
+      <Properties>
+        <string name="Name">78</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX104">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Slipstream</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX105">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>1</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX106">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.16078432</R><G>0.10196079</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX107">
+      <Properties>
+        <string name="Name">31</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX108">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Reborn Fusion</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX109">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.16862746</R><G>1</G><B>0.58431375</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX110">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1.392157</R><G>0.3921569</G><B>1.392157</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX111">
+      <Properties>
+        <string name="Name">66</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX112">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Luxury</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX113">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>1</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX114">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.72156864</R><G>0.93725497</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX115">
+      <Properties>
+        <string name="Name">23</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX116">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Quest</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX117">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.2784314</R><G>0.5568628</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX118">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.81568635</R><G>0.6431373</G><B>0.4431373</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX119">
+      <Properties>
+        <string name="Name">33</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX120">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Adv. Reborn</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX121">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>0.24313727</R><G>0.69803923</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX122">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.3921569</G><B>0.3921569</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX123">
+      <Properties>
+        <string name="Name">100</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="StringValue" referent="RBX124">
+        <Properties>
+          <string name="Name">TierName</string>
+          <string name="Tags"></string>
+          <string name="Value">Enchanted</string>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX125">
+        <Properties>
+          <string name="Name">TierColor</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>0.44705886</G><B>0.454902</B></Color3>
+        </Properties>
+      </Item>
+      <Item class="Color3Value" referent="RBX126">
+        <Properties>
+          <string name="Name">TierBackground</string>
+          <string name="Tags"></string>
+          <Color3 name="Value"><R>1</R><G>1</G><B>1</B></Color3>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

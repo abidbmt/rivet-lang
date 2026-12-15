@@ -38,10 +38,24 @@ struct Drawn {
     now_when: Moment = Moment.now()
     stride: number = 0
     fell_at: Moment? = nil
+    arm: number = 0
+    last_drawn: Moment = Moment.now()
 }
 
 client let drawn: [int: Drawn] = [:]
 client let folder = Folder(Name: "Fighters", Parent: workspace)
+
+-- Bodies of bots that left, kept to dress the next ones: making one costs more than a frame can
+-- spare when many come at once.
+client let spare: [[BasePart]] = []
+
+-- Bodies made in one frame at most; the rest wait for the next.
+let MADE_EACH_FRAME = 6
+
+-- Past these distances from the camera, a bot is drawn every second and every fourth frame.
+let NEAR = 70
+let FAR = 150
+client var frame_count = 0
 
 -- My own swing, drawn from my press until the server's word on it comes back.
 client var guessed: Moment? = nil
@@ -59,7 +73,7 @@ pub client fn unguess() {
     guessed = nil
 }
 
-client fn blade_of(set: Moveset, color: Color3) -> Part {
+client fn blade_of(set: Moveset, color: Color3, parent: Instance?) -> Part {
     Part(
         Name: "Blade",
         Size: Vector3(0.25, 0.4, set.blade),
@@ -70,7 +84,7 @@ client fn blade_of(set: Moveset, color: Color3) -> Part {
         CanCollide: false,
         CanQuery: false,
         CastShadow: false,
-        Parent: folder,
+        Parent: parent,
     )
 }
 
@@ -89,8 +103,21 @@ client fn limb(name: string, size: Vector3, color: Color3, parent: Model) -> Par
 
 -- A bot's body: torso, head, legs and arms, each moved by the client every frame.
 client fn body_of(side: Side) -> [BasePart] {
-    let model = Model(Name: "Soldier", Parent: folder)
     let cloth = side_color(side)
+
+    if let parts = spare.pop() {
+        parts[1].Color = cloth
+        parts[5].Color = cloth
+        parts[6].Color = cloth
+
+        if let model = parts[1].Parent {
+            model.Parent = folder
+        }
+
+        return parts
+    }
+
+    let model = Model(Name: "Soldier", Parent: folder)
 
     [
         limb("Torso", Vector3(2, 2, 1), cloth, model),
@@ -115,8 +142,7 @@ client fn arrive(wire: int, side: Side, weapon: Weapon, player: Player?, at: Vec
         side: side,
         weapon: weapon,
         player: player,
-        parts: if player == nil { body_of(side) } else { [] },
-        blade: blade_of(set, color),
+        blade: blade_of(set, color, if player == nil { nil } else { folder }),
         was_at: at,
         now_at: at,
     )
@@ -126,7 +152,11 @@ client fn leave(d: Drawn) {
     d.blade.Destroy()
 
     if d.parts.len() > 0 {
-        d.parts[1].Parent?.Destroy()
+        if let model = d.parts[1].Parent {
+            model.Parent = nil
+        }
+
+        spare.push(d.parts)
     }
 
     drawn.remove(d.wire)
@@ -272,7 +302,7 @@ pub client remote fn heard(list: [News]) {
                 d.stance = .Down
                 d.fell_at = now
 
-                if d.parts.len() == 0 {
+                if d.player != nil {
                     leave(d)
                 }
             }
@@ -357,22 +387,41 @@ client fn draw_body(d: Drawn, feet: Vector3, face: number, pose: Pose, dt: numbe
 
     let shoulder = (tipped * CFrame(1.4, 3.9, 0)).Position
     let hand = feet + Vector3(0, MIDDLE + 1, 0) + toward(face, pose.turn) * pose.out
-    let reach = (hand - shoulder).Magnitude
+    let reach = math.max(0.8, (hand - shoulder).Magnitude)
     moving.push(d.parts[6])
-    frames.push(CFrame.lookAt((shoulder + hand) / 2, hand) * CFrame(0, 0, 0))
-    d.parts[6].Size = Vector3(0.8, 0.8, math.max(0.8, reach))
+    frames.push(CFrame.lookAt((shoulder + hand) / 2, hand))
+
+    -- A part's size costs more than its place: change it only when the arm grows or shrinks.
+    if math.abs(reach - d.arm) > 0.15 {
+        d.arm = reach
+        d.parts[6].Size = Vector3(0.8, 0.8, reach)
+    }
 }
 
 client {
     let me = Players.LocalPlayer!
 
-    on RunService.RenderStepped |dt| {
+    on RunService.RenderStepped {
         let now = Moment.now()
         let behind = now - DRAW_DELAY
+        let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3(0, 0, 0)
         moving.clear()
         frames.clear()
+        frame_count += 1
+        var made = 0
 
         for (wire, d) in drawn {
+            -- A bot that came this frame gets its body when one is free to make.
+            if d.player == nil and d.parts.len() == 0 {
+                if made >= MADE_EACH_FRAME {
+                    continue
+                }
+
+                made += 1
+                d.parts = body_of(d.side)
+                d.blade.Parent = folder
+            }
+
             let set = d.weapon.set()
             var feet = d.now_at
             var face = d.now_face
@@ -386,6 +435,14 @@ client {
                 let x = if span > 0.001 { math.clamp((behind - d.was_when) / span, 0, 1.5) } else { 1 }
                 feet = d.was_at + (d.now_at - d.was_at) * x
                 face = turn_between(d.was_face, d.now_face, math.min(x, 1))
+
+                -- Far bots are drawn less often, in turns, so no frame draws them all.
+                let far = (feet - eye).Magnitude
+                let every = if far > FAR { 4 } else if far > NEAR { 2 } else { 1 }
+
+                if (frame_count + wire) % every != 0 and d.fell_at == nil {
+                    continue
+                }
             }
 
             -- My own fighter, guessed from my press until the server answers.
@@ -403,7 +460,8 @@ client {
             frames.push(blade_frame(set, feet, face, pose))
 
             if d.parts.len() > 0 {
-                draw_body(d, feet, face, pose, dt)
+                draw_body(d, feet, face, pose, math.min(now - d.last_drawn, 0.1))
+                d.last_drawn = now
 
                 if let fell = d.fell_at {
                     if now - fell > 3 {

@@ -1,0 +1,85 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">PossibleColors</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="BrickColorValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Yellow</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1009</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX2">
+      <Properties>
+        <string name="Name">Orange</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1017</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX3">
+      <Properties>
+        <string name="Name">Red</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1004</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX4">
+      <Properties>
+        <string name="Name">Pink</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1032</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX5">
+      <Properties>
+        <string name="Name">Green</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1020</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX6">
+      <Properties>
+        <string name="Name">Salmon</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">337</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX7">
+      <Properties>
+        <string name="Name">Blue</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1010</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX8">
+      <Properties>
+        <string name="Name">Cyan</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1019</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX9">
+      <Properties>
+        <string name="Name">Purple</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1015</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX10">
+      <Properties>
+        <string name="Name">Light Cyan</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">1013</BrickColor>
+      </Properties>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX11">
+      <Properties>
+        <string name="Name">Grey</string>
+        <string name="Tags"></string>
+        <BrickColor name="Value">194</BrickColor>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

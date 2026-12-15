@@ -59,6 +59,8 @@ pub struct Layout {
 
 /// The folder of a game that holds what it keeps of its place: each
 /// `place/<Service>/.../<Name>.rbxmx` is the instance `<Service>. ... .<Name>`.
+/// A world too big to read as XML is kept as Roblox's binary model instead,
+/// `<Name>.rbxm`.
 pub const KEPT: &str = "place";
 
 /// One instance a game keeps as a file, and everything in it.
@@ -78,11 +80,13 @@ impl Kept {
 }
 
 /// Whether a name can be part of a kept instance's path, and so of a file's:
-/// no separators, nothing a file system or a reader of paths gives a meaning.
+/// no separators, nothing a file system or a reader of paths gives a meaning,
+/// and no space or dot at its end, which Windows takes off a file's name.
 pub fn keepable_name(name: &str) -> bool {
     !name.is_empty()
-        && name != "."
-        && name != ".."
+        && !name.ends_with(' ')
+        && !name.ends_with('.')
+        && !name.starts_with(' ')
         && name.len() <= 100
         && !name.chars().any(|c| {
             c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
@@ -95,11 +99,17 @@ pub fn kept_path(key: &str) -> Option<Vec<String>> {
     (path.len() >= 2 && path.iter().all(|n| keepable_name(n))).then_some(path)
 }
 
-/// Reads one kept file: an `.rbxmx` with one root, which takes its file's name.
+/// Reads one kept file: an `.rbxmx`, or a binary `.rbxm`, with one root,
+/// which takes its file's name.
 pub fn read_kept(file: &Path) -> Result<Dom, String> {
     let at = |e: String| format!("{}: {e}", file.display());
-    let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
-    let (mut dom, _) = crate::place::xml::read(&text).map_err(at)?;
+    let mut dom = if file.extension().is_some_and(|x| x == "rbxm") {
+        let bytes = std::fs::read(file).map_err(|e| at(e.to_string()))?;
+        Dom::read(&bytes).map_err(at)?
+    } else {
+        let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
+        crate::place::xml::read(&text).map_err(at)?.0
+    };
     if dom.roots.len() != 1 {
         return Err(at(format!(
             "holds {} instances at its top; a kept file holds one",
@@ -127,7 +137,10 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
         for path in entries {
             if path.is_dir() {
                 walk(root, &path, out)?;
-            } else if path.extension().is_some_and(|x| x == "rbxmx") {
+            } else if path
+                .extension()
+                .is_some_and(|x| x == "rbxmx" || x == "rbxm")
+            {
                 let rel = path.strip_prefix(root).unwrap_or(&path).with_extension("");
                 let names: Vec<String> = rel
                     .components()
@@ -156,12 +169,18 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
     Ok(out)
 }
 
-/// The file that keeps the instance at `path`: `place/Workspace/Map.rbxmx`.
+/// The file that keeps the instance at `path`: `place/Workspace/Map.rbxmx`,
+/// or the binary `Map.rbxm` where the game keeps it so.
 pub fn kept_file(dir: &Path, path: &[String]) -> PathBuf {
     let mut file = dir.join(KEPT);
     for (i, n) in path.iter().enumerate() {
         file = if i + 1 == path.len() {
-            file.join(format!("{n}.rbxmx"))
+            let binary = file.join(format!("{n}.rbxm"));
+            if binary.is_file() {
+                binary
+            } else {
+                file.join(format!("{n}.rbxmx"))
+            }
         } else {
             file.join(n)
         };
@@ -185,11 +204,15 @@ pub fn write_kept(dir: &Path, path: &[String], model: &[u8]) -> Result<Kept, Str
         inst.service = false;
     }
     let file = kept_file(dir, path);
-    let text = crate::place::xml::write(&alone);
-    if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+    let bytes = if file.extension().is_some_and(|x| x == "rbxm") {
+        alone.write()?
+    } else {
+        crate::place::xml::write(&alone).into_bytes()
+    };
+    if std::fs::read(&file).ok().as_deref() != Some(bytes.as_slice()) {
         std::fs::create_dir_all(file.parent().unwrap())
             .map_err(|e| format!("{}: {e}", file.display()))?;
-        std::fs::write(&file, &text).map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::write(&file, &bytes).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     Ok(Kept {
         path: path.to_vec(),
@@ -1296,13 +1319,13 @@ pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>,
 }
 
 /// A package's instance and everything in it.
-pub fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
+pub fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) -> usize {
     use crate::packages::tree::Kind;
     if let (Kind::Model, Some(model)) = (it.kind, &it.model) {
         // The model's one instance, named for its file, as Rojo names it.
         let at = dom.graft(&model.0, model.0.roots[0], Some(parent));
         dom.instances[at].set("Name", Value::String(it.name.as_bytes().to_vec()));
-        return;
+        return at;
     }
     let mut inst = Instance::new(it.kind.class(), &it.name);
     match it.kind {
@@ -1322,6 +1345,7 @@ pub fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
     for c in &it.children {
         item(dom, c, at);
     }
+    at
 }
 
 /// A place with nothing but a baseplate, for a game with no template.
@@ -1454,14 +1478,16 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
             Some(scripts),
         );
     }
+    // What is kept goes in first, so a script of the game's own Luau that
+    // sits inside a kept model goes into it.
+    for k in &layout.kept {
+        put_kept(dom, k);
+    }
     if let Some(luau) = &layout.luau {
         for top in &luau.children {
             let service = dom.service(&top.name);
             place_item(dom, top, service);
         }
-    }
-    for k in &layout.kept {
-        put_kept(dom, k);
     }
 }
 
@@ -1486,10 +1512,19 @@ fn place_item(dom: &mut Dom, it: &crate::packages::tree::Item, at: usize) {
             };
             place_item(dom, c, inside);
         } else if matches!(c.kind, Kind::Module | Kind::Script | Kind::Local) {
+            let new = item(dom, c, at);
+            // What the place held under that name, such as the folder a kept
+            // file put there, gives the script what it held that the
+            // script's own folder doesn't: a screen of its own, say.
             if let Some(old) = there {
+                let own: Vec<String> = c.children.iter().map(|x| x.name.clone()).collect();
+                for child in dom.instances[old].children.clone() {
+                    if !own.contains(&dom.instances[child].name()) {
+                        dom.move_to(child, new);
+                    }
+                }
                 dom.remove(old);
             }
-            item(dom, c, at);
         }
         // A model file is an instance the game keeps (`put_kept`).
     }
