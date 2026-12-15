@@ -4,6 +4,18 @@ Rivet in your editor, from Rivet's own compiler: colours, errors as you type, co
 
 ## Install
 
+Install in one line, signed in to the GitHub CLI (`gh auth login`) while Rivet is private. Windows, in PowerShell:
+
+```
+gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.ps1 | Out-String | Invoke-Expression
+```
+
+macOS and Linux:
+
+```
+gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
+```
+
 Every merge to main is a numbered release, [Rivet 0.2.N](https://github.com/abidbmt/rivet-lang/releases/latest), with `rivet-windows.zip`, `rivet-macos.zip` and `rivet-linux.zip` (`.github/workflows/release.yml`). Unzip yours and run `rivet setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. After that, `rivet update` moves to each newer release. The `.vsix` for each system is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet`. Then open a game's folder, such as `examples/beacons`.
 
 To use another `rivet`, set `rivet.path`. Without the setting, the extension uses the one inside it, then `rivet` on the PATH.

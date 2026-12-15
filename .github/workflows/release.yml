@@ -163,6 +163,22 @@ jobs:
             echo "no numbered release yet, so rivet update waits for the first"
           fi
 
+      - name: The one line that installs Rivet, from the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.head_ref || github.ref_name }}
+          RIVET_PLUGINS_DIR: ${{ runner.temp }}/plugins
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name; then
+            echo "no numbered release yet, so the one line waits for the first"
+            exit 0
+          fi
+          if [ "${{ matrix.name }}" = windows ]; then
+            pwsh -NoProfile -Command "gh api -H 'Accept: application/vnd.github.raw' 'repos/$GITHUB_REPOSITORY/contents/install.ps1?ref=$REF' | Out-String | Invoke-Expression"
+          else
+            gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/install.sh?ref=$REF" | sh
+          fi
+
       - name: Keep the zip with the run
         uses: actions/upload-artifact@v4
         with:
