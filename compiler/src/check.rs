@@ -267,16 +267,25 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
 }
 
 /// Whether the `@` options before a declaration are built: none, `@limit`
-/// or `@product` before a `server remote fn`, or `@latest` before a
-/// `client remote fn`.
+/// or `@product` before a `server remote fn`, `@latest` before a `client
+/// remote fn`, or `@was` before a `saved struct` or a `tag struct`.
 fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
     attrs.is_empty()
+        || struct_was(attrs, mods, decl)
         || (matches!(decl, DeclKind::Fn(_))
             && match fn_mods(mods) {
                 Some((Side::Server, Remote::Server)) => attrs.iter().all(remote_attr),
                 Some((Side::Client, Remote::Client)) => attrs.iter().all(client_attr),
                 _ => false,
             })
+}
+
+/// Whether the `@` options are `@was(Garden)` before a `saved struct` or a
+/// `tag struct`: its old name, which its saves or its tag keep.
+fn struct_was(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
+    matches!(decl, DeclKind::Struct { .. })
+        && matches!(mods, [m] if m.text == "saved" || m.text == "tag")
+        && attrs.iter().all(|a| a.name.text == "was")
 }
 
 /// An `@` option a server remote takes.
@@ -2679,8 +2688,9 @@ impl<'a> Checker<'a> {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
             };
-            if !attrs.is_empty() {
-                continue; // named as planned when the statement is reached
+            // Named as planned or misplaced when the statement is reached.
+            if !attrs.is_empty() && !struct_was(attrs, split_pub(mods).0, decl) {
+                continue;
             }
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
@@ -2737,6 +2747,7 @@ impl<'a> Checker<'a> {
                         tag,
                         children: None,
                         was: Vec::new(),
+                        kept_as: None,
                         entity,
                         params,
                         methods: Vec::new(),
@@ -2753,6 +2764,7 @@ impl<'a> Checker<'a> {
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    self.old_struct_name(sid, attrs);
                     structs.push((sid, members, name.span, m));
                     if !tagged && !asset && !supers.is_empty() {
                         supered.push((sid, supers, name.span, m));
@@ -2943,6 +2955,7 @@ impl<'a> Checker<'a> {
             self.p.enums[eid as usize].cases = cases;
             self.type_params.clear();
         }
+        self.kept_names();
         let mut saved = Vec::new();
         let mut renamed = Vec::new();
         let mut methods = Vec::new();
@@ -3182,6 +3195,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: Some(class),
             was: Vec::new(),
+            kept_as: None,
             entity: None,
             params: Vec::new(),
             methods: Vec::new(),
@@ -3225,6 +3239,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: None,
             was: vec![None, None],
+            kept_as: None,
             entity: None,
             params: Vec::new(),
             methods: Vec::new(),
@@ -4747,6 +4762,98 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `@was(Garden)` before a `saved struct` or a `tag struct`: the old
+    /// name, which stays its data store's or its tag's.
+    fn old_struct_name(&mut self, sid: StructId, attrs: &[tree::Attr]) {
+        let def = &self.p.structs[sid as usize];
+        let (what, kept) = if def.saved {
+            ("saved struct", "its players' saves")
+        } else {
+            ("tag struct", "the Instances tagged with it")
+        };
+        let own = def.name.clone();
+        for a in attrs {
+            if self.p.structs[sid as usize].kept_as.is_some() {
+                self.error(a.span, format!("a {what} takes one `@was`"));
+                continue;
+            }
+            let name = match a.args.as_deref() {
+                Some(
+                    [
+                        tree::Arg {
+                            name: None,
+                            value,
+                            spread: false,
+                        },
+                    ],
+                ) => match &self.tree.expr(*value).kind {
+                    tree::ExprKind::Name(n) => Some(n.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            match name {
+                Some(n) if n == own => self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        format!("`@was` names `{own}`'s old name, and `{own}` is its name now"),
+                    )
+                    .help(format!(
+                        "without `@was`, `{own}` keeps {kept} by its own name"
+                    )),
+                ),
+                Some(n) => self.p.structs[sid as usize].kept_as = Some((n, a.span)),
+                None => self.diags.push(
+                    Diagnostic::new(a.span, format!("`@was` takes the {what}'s old name")).help(
+                        format!("`@was(Garden)` before `{what} {own}` keeps {kept} under `Garden`"),
+                    ),
+                ),
+            }
+        }
+    }
+
+    /// No two saved structs keep their saves in one data store, and no two
+    /// tag structs one tag: a renamed one's old name is no other's.
+    fn kept_names(&mut self) {
+        let mut seen: HashMap<(bool, String), StructId> = HashMap::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            if (def.saved || def.tag.is_some()) && def.kept_as.is_none() {
+                seen.insert((def.saved, def.name.clone()), sid);
+            }
+        }
+        let mut by_old: HashMap<(bool, String), StructId> = HashMap::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            let Some((old, at)) = def.kept_as.clone() else {
+                continue;
+            };
+            let key = (def.saved, old.clone());
+            let other = seen.get(&key).or(by_old.get(&key)).copied();
+            if let Some(o) = other {
+                let (this, other) = (&def.name, &self.p.structs[o as usize].name);
+                let (msg, help) = if def.saved {
+                    (
+                        format!(
+                            "`{old}` is the data store of `{other}`, so `{this}` and `{other}` would share each player's save"
+                        ),
+                        "a saved struct's old name is one no other saved struct keeps its saves under",
+                    )
+                } else {
+                    (
+                        format!(
+                            "`{old}` is the tag of `{other}`, so `{this}` and `{other}` would be the same Instances"
+                        ),
+                        "a tag struct's old name is one no other tag struct is tagged with",
+                    )
+                };
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+                continue;
+            }
+            by_old.insert(key, sid);
+        }
+    }
+
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
@@ -6039,6 +6146,21 @@ impl<'a> Checker<'a> {
                         format!("`@{}` goes before a `{before} remote fn`", a.name.text),
                     )
                     .help(help),
+                );
+            }
+            // `@was` before anything but a saved or tag struct.
+            StmtKind::Decl { attrs, mods, decl }
+                if mods_built(split_pub(mods).0, decl)
+                    && !struct_was(&[], split_pub(mods).0, decl)
+                    && let Some(a) = attrs.iter().find(|a| a.name.text == "was") =>
+            {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "`@was` goes before a `saved struct` or a `tag struct`, or a field of one"
+                            .to_string(),
+                    )
+                    .help("it names an old name, which saves or tags still use"),
                 );
             }
             StmtKind::Decl { attrs, mods, .. } => {

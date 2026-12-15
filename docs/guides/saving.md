@@ -97,16 +97,21 @@ Games change, and old saves must still load.
 - **A value that no longer fits** its field, after the type changed, loads as the default.
 - **A map to `bool` that became a set** loads as a set of the keys that were `true`, and **a list that became a set** as a set of its items. A set is saved as the map it is in Luau, each value a key to `true`.
 - **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
-- **A renamed field** loads from its old name with `@was(old)`:
+- **A renamed field** loads from its old name with `@was(old)`, and **a renamed struct** keeps its saves with `@was(old)` above it:
 
 ```rivet,new
+@was(Plot)
 saved struct Garden {
     @was(gold)
     coins: int = 40
 }
 ```
 
-The editor's rename adds `@was` for you when you rename a saved field.
+A saved struct's saves are in the data store of its name, and a renamed one's stay in the store of its old name, `Plot`. Nothing is moved, so servers still on the game before the rename and those after it share one store, and a player who comes back a year later still has their save.
+
+Each build writes the game's saves.lock, which names every saved struct's data store. A store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, not after every player starts fresh. To let a store's saves go, take its line out of saves.lock ([the file](../reference/project.md#saveslock)).
+
+The editor's rename adds `@was` for you when you rename a saved field or a saved struct.
 
 ## Robux purchases
 
