@@ -72,6 +72,8 @@ A test that needs physics is listed as `skip` both ways, as [below](#tests-that-
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
 ```
 
+The first test's server also asks Roblox about every asset id the game names, and one more line says whether each is there and of its field's kind ([animations and sounds](assets.md#each-id-checked-on-roblox)).
+
 With `--verbose`, the place's switches follow, one a line: how the place sets each change Roblox is rolling out, as the server read it.
 
 ### The Roblox that is coming
@@ -152,10 +154,10 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 
 ```text
 $ rivet test examples/salient --verbose
-ok    a full server of 200 fights over every point
-      it printed:
-      sent: 2639 bytes a second to each of 200 players, most 3404, in 34.4 calls a second, over 13.3 s
-      sent most: tracers 1675, show_team 360, show_trucks 164, synced_points 120, show_squads 117
+ok    a newcomer joins the smaller side
+ok    a shield lasts its time
+ok    a claim pays, is limited, and is kept after leaving
+3 tests: 3 passed, 0 failed
 ```
 
 A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.

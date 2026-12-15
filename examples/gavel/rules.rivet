@@ -50,10 +50,6 @@ pub enum Curio {
             DragonEgg => 1000
         }
     }
-
-    fn all() -> [Curio] {
-        [.Teacup, .Pocketwatch, .Snowglobe, .Compass, .MusicBox, .Telescope, .Hourglass, .Globe, .Lantern, .Astrolabe, .Crown, .DragonEgg]
-    }
 }
 
 pub enum Rarity {
@@ -123,17 +119,17 @@ pub fn title(total: int) -> string {
 test("every roll from 0 to 1 picks a curio, and the weights add up to 100") {
     var total = 0
 
-    for curio in Curio.all() {
+    for curio in Curio.cases {
         total += weight(curio)
     }
 
     expect(total == 100)
-    expect(pick(Curio.all(), weight, 0) == .Teacup)
-    expect(pick(Curio.all(), weight, 0.55) == .Compass)
-    expect(pick(Curio.all(), weight, 0.56) == .MusicBox)
-    expect(pick(Curio.all(), weight, 0.9) == .Lantern)
-    expect(pick(Curio.all(), weight, 0.91) == .Astrolabe)
-    expect(pick(Curio.all(), weight, 0.99) == .DragonEgg)
+    expect(pick(Curio.cases, weight, 0) == .Teacup)
+    expect(pick(Curio.cases, weight, 0.55) == .Compass)
+    expect(pick(Curio.cases, weight, 0.56) == .MusicBox)
+    expect(pick(Curio.cases, weight, 0.9) == .Lantern)
+    expect(pick(Curio.cases, weight, 0.91) == .Astrolabe)
+    expect(pick(Curio.cases, weight, 0.99) == .DragonEgg)
 }
 
 test("the first bid is the opening price, and each raise adds to the last bid") {

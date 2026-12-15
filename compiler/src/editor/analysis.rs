@@ -150,6 +150,21 @@ const MODIFIERS: &[&str] = &[
     "event", "player", "value",
 ];
 
+/// Whether the name at `i` is `text` in `text Say in Spanish`, or `pub`
+/// before it.
+fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
+    let name = |j: usize| match tokens.get(j).map(|t| &t.tok) {
+        Some(Tok::Name(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    let at = match name(i) {
+        Some("pub") if name(i + 1) == Some("text") => i + 1,
+        Some("text") => i,
+        _ => return false,
+    };
+    name(at + 1).is_some() && matches!(tokens.get(at + 2).map(|t| &t.tok), Some(Tok::In))
+}
+
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
@@ -531,6 +546,13 @@ impl Analysis {
                     _ => None,
                 }
             }
+            Recv::OwnEnum(e) if name == "cases" && !p.enums[e as usize].has_data() => {
+                let n = &p.enums[e as usize].name;
+                Some((
+                    Kind::Property,
+                    format!("{n}.cases: [{n}], every case in the order written"),
+                ))
+            }
             Recv::OwnEnum(_) | Recv::Number(_) => None,
         }
     }
@@ -634,6 +656,7 @@ impl Analysis {
                 | "Aim"
                 | "Iterator"
                 | "Moves"
+                | "Image"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
@@ -735,6 +758,9 @@ impl Analysis {
                     {
                         // A loop's name, `outer: for ...` and `break outer`.
                         Some((Kind::Variable, 0))
+                    } else if lines_head(&tokens, i) {
+                        // `text Say in Spanish`, and `pub` before it.
+                        Some((Kind::Keyword, 0))
                     } else if MODIFIERS.contains(&name.as_str())
                         && matches!(
                             next,
@@ -1088,10 +1114,13 @@ impl Analysis {
                         .into_iter()
                         .map(String::from)
                         .collect();
-                    // Rivet's own: a part's `entered` and `players`, and
-                    // `Players.entered` and `Players.playing`.
-                    for own in ["entered", "players", "playing"] {
-                        if crate::check::zone_member(*c, own) || crate::check::game_member(*c, own)
+                    // Rivet's own: a part's `entered` and `players`,
+                    // `Players.entered`, `Players.spawned` and
+                    // `Players.playing`, and `player.life`.
+                    for own in ["entered", "players", "spawned", "playing", "life"] {
+                        if crate::check::zone_member(*c, own)
+                            || crate::check::game_member(*c, own)
+                            || crate::check::life_member(*c, own)
                         {
                             names.push(own.to_string());
                         }
@@ -1151,6 +1180,9 @@ impl Analysis {
                     out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                 }
                 self.type_fns(&p.enums[e as usize].methods, false, &mut out);
+                if !p.enums[e as usize].has_data() {
+                    names = vec!["cases".to_string()];
+                }
             }
             Recv::Library(l) => {
                 let lib = &api.libraries[l];
@@ -1454,11 +1486,22 @@ pub fn sig_text(s: &Sig) -> String {
 /// A member of a Roblox class, or of the classes it inherits, as Rivet
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
+    if crate::check::life_member(c as u32, name) {
+        return Some((
+            Kind::Property,
+            "Player.life: Lifetime?, the life of the player's character now, from its spawn until it dies, is removed or the player leaves; nil while none lives (read only)".to_string(),
+        ));
+    }
     if crate::check::game_member(c as u32, name) {
         return Some(if name == "entered" {
             (
                 Kind::Event,
                 "Players.entered: an event giving (player: Player, stay: Lifetime), once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave".to_string(),
+            )
+        } else if name == "spawned" {
+            (
+                Kind::Event,
+                "Players.spawned: an event giving (player: Player, character: Character, life: Lifetime), once each life of a character of a player who can play; `life` ends when the character dies, is removed or the player leaves, whichever comes first".to_string(),
             )
         } else {
             (

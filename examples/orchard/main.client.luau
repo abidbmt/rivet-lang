@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1504 150 1514 3 1515 9 1518 10 1519 9 1520 11 1521 9 1522 12 1523 9 1525 15 1526 9 1528 3 1529 20 1530 21 1531 20 1532 22 1533 20 1534 23 1535 20 1536 3 1539 38 1540 39 1541 38 1542 40 1543 38 1544 41 1545 38 1546 3 1549 46 1550 3 1552 56 1553 57 1554 56 1556 60 1557 61 1559 63 1560 64 1563 67 1564 64 1566 71 1567 72 1569 74 1570 75 1573 78 1574 75 1576 103 1577 104 1578 103 1580 164 1581 165 1582 166 1583 167 1584 174 1586 176 1587 177 1588 178 1589 177 1590 179 1591 177 1592 180 1593 177 1594 176 1596 296 1597 297 1599 299 1600 300 1602 301 1603 302 1605 304 1606 305 1607 306 1613 299 1615 490 1616 491 1617 492 1619 494 1620 495 1626 496 1628 498 1629 499 1630 500 1634 504 1639 505 1640 504 1642 523 1644 525 1645 526 1649 525 1651 686 1652 687 1653 688 1655 690 1656 691 1659 694 1661 696 1662 697 1663 698 1667 702 1668 703 1669 702 1671 707 1672 708 1673 707 1675 712 1676 713 1689 714 1690 715 1691 714 1693 718 1694 719 1696 720 1702 721 1707 722 1708 723 1709 724 1710 725 1711 726 1712 727 1713 728 1715 729 1716 730 1723 733 1724 734 1726 736 1727 737 1730 740 1733 741 1735 743 1740 747 1741 743 1743 750 1745 751 1746 752 1752 754 1756 755 1759 756 1764 757 1765 758 1766 759 1767 760 1768 761 1769 762 1770 763 1771 764 1772 755 1775 767 1778 768 1783 769 1784 770 1785 771 1786 772 1787 773 1788 774 1789 775 1790 767 1793 778 1795 779 1796 780 1797 781 1798 782 1799 783 1800 784 1801 785 1802 786 1803 778 1806 789 1807 790 1808 791 1809 793 1811 794 1816 795 1817 796 1818 797 1819 798 1821 800 1827 802 1830 803 1835 804 1836 805 1837 806 1838 807 1839 808 1840 802 1843 811 1844 812 1845 813 1846 814 1847 815 1848 816 1849 817 1850 818 1852 819 1853 820 1860 811 1862 823 1863 824 1866 827 1867 828 1868 829 1869 830 1870 831 1871 832 1872 833 1873 834 1875 835 1876 836 1883 827 1885 839 1886 840 1889 793 1890 844 1893 845 1899 846 1904 847 1905 848 1906 849 1907 850 1908 851 1909 852 1911 853 1912 854 1919 844 1920 754 1922 859 1923 860 1924 861 1925 862 1926 863 1928 865 1929 866 1932 867 1942 868 1951 869 1952 870 1953 871 1954 872 1955 873 1956 866 1960 860 1963 878 1964 879 1965 880 1966 881 1967 882 1969 884 1970 885 1972 886 1973 887 1974 888 1975 889 1976 890 1977 891 1978 892 1979 885 1983 879 1990 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 677, "main.rivet", 896}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1503 146 1513 513 1519 3 1520 9 1523 10 1524 9 1525 11 1526 9 1527 12 1528 9 1530 15 1531 9 1533 3 1534 20 1535 21 1536 20 1537 22 1538 20 1539 23 1540 20 1541 3 1544 38 1545 39 1546 38 1547 40 1548 38 1549 41 1550 38 1551 3 1553 52 1554 53 1555 52 1557 56 1558 57 1560 59 1561 60 1564 63 1565 60 1567 67 1568 68 1570 70 1571 71 1574 74 1575 71 1577 99 1578 100 1579 99 1581 160 1582 161 1583 162 1584 163 1585 170 1587 172 1588 173 1589 174 1590 173 1591 175 1592 173 1593 176 1594 173 1595 172 1597 288 1598 289 1600 291 1601 292 1603 293 1604 294 1606 296 1607 297 1608 298 1614 291 1616 482 1617 483 1618 484 1620 486 1621 487 1627 488 1629 490 1630 491 1631 492 1635 496 1640 497 1641 496 1643 673 1644 674 1645 675 1647 677 1648 678 1651 681 1653 683 1654 684 1655 685 1659 689 1660 690 1661 689 1663 694 1664 695 1665 694 1667 699 1668 700 1681 701 1682 702 1683 701 1685 705 1686 706 1688 707 1694 708 1699 709 1700 710 1701 711 1702 712 1703 713 1704 714 1705 715 1707 716 1708 717 1715 720 1716 721 1718 723 1719 724 1722 727 1725 728 1727 730 1732 734 1733 730 1735 737 1737 738 1738 739 1744 741 1748 742 1751 743 1756 744 1757 745 1758 746 1759 747 1760 748 1761 749 1762 750 1763 751 1764 742 1767 754 1770 755 1775 756 1776 757 1777 758 1778 759 1779 760 1780 761 1781 762 1782 754 1785 765 1787 766 1788 767 1789 768 1790 769 1791 770 1792 771 1793 772 1794 773 1795 765 1798 776 1799 777 1800 778 1801 780 1803 781 1808 782 1809 783 1810 784 1811 785 1813 787 1819 789 1822 790 1827 791 1828 792 1829 793 1830 794 1831 795 1832 789 1835 798 1836 799 1837 800 1838 801 1839 802 1840 803 1841 804 1842 805 1844 806 1845 807 1852 798 1854 810 1855 811 1858 814 1859 815 1860 816 1861 817 1862 818 1863 819 1864 820 1865 821 1867 822 1868 823 1875 814 1877 826 1878 827 1881 780 1882 831 1886 832 1892 833 1897 834 1898 835 1899 836 1900 837 1901 838 1902 839 1904 840 1905 841 1912 831 1913 741 1915 846 1916 847 1917 848 1918 849 1919 850 1921 852 1922 853 1925 854 1935 855 1944 856 1945 857 1946 858 1947 859 1948 860 1949 853 1953 847 1956 865 1957 866 1958 867 1959 868 1960 869 1962 871 1963 872 1965 873 1966 874 1967 875 1968 876 1969 877 1970 878 1971 879 1972 872 1976 866 1983 0", {"rules.rivet", 0, "grower.rivet", 142, "look.rivet", 157, "orchard.rivet", 178, "rivet/note.rivet", 287, "picking.rivet", 301, "rivet/hits.rivet", 437, "trading.rivet", 498, "screen.rivet", 664, "main.rivet", 883}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -483,10 +483,10 @@ end
 
 local rivet_shows = {
 	rivet_set(), -- note
-	rivet_set(), -- offered
 	rivet_set(), -- Grower.basket
 	rivet_set(), -- Grower.coins
 	rivet_set(), -- Grower.pies
+	rivet_set(), -- Trader.offered
 	rivet_set(), -- the entries of every [Fruit: int]
 	rivet_set(), -- Tree.fruit
 	rivet_set(), -- Tree.ripe
@@ -761,7 +761,6 @@ end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_show_offer = rivet_remotes:WaitForChild("show_offer")
 local remote_offer = rivet_remotes:WaitForChild("offer")
 local remote_accept = rivet_remotes:WaitForChild("accept")
 local remote_decline = rivet_remotes:WaitForChild("decline")
@@ -1509,7 +1508,13 @@ end, {
 	{"picked", "int", nil},
 	{"pies", "int", nil},
 	{"trades", "int", nil},
-}, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6])
+}, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[6])
+
+local Trader = rivet_mine("Trader", function()
+	return {offered = ""}
+end, {
+	{"offered", "string", nil},
+}, rivet_shows[5])
 
 @native local function Fruit_name(self: number, count: number)
 	local one: string
@@ -1545,10 +1550,6 @@ end
 	end
 end
 
-local function Fruit_all()
-	return {0, 1, 2}
-end
-
 @native local function held(basket: {any}, fruit: number)
 	return basket[fruit] or 0
 end
@@ -1556,7 +1557,7 @@ end
 @native local function basket_count(basket: {any})
 	local n: number = 0
 
-	for _, fruit: number in Fruit_all() do
+	for fruit: number = 0, 2 do
 		n = n + held(basket, fruit)
 	end
 
@@ -1566,7 +1567,7 @@ end
 @native local function pies_in(basket: {any})
 	local pies: number = 24
 
-	for _, fruit: number in Fruit_all() do
+	for fruit: number = 0, 2 do
 		pies = math.min(pies, held(basket, fruit) // Fruit_needs(fruit))
 	end
 
@@ -1639,15 +1640,6 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 	return near_
 end
 
-local offered: string = ""
-
-local function show_offer(text: string)
-	offered = text
-	rivet_show(rivet_shows[2])
-end
-
-remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show_offer, true))
-
 @native local function basket_text()
 	local basket: {any} = Grower.record.basket
 	local count: number = basket_count(basket)
@@ -1658,7 +1650,7 @@ remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show
 
 	local parts: string = ""
 
-	for _, fruit: number in Fruit_all() do
+	for fruit: number = 0, 2 do
 		if held(basket, fruit) > 0 then
 			parts = if parts == "" then Fruit_name(fruit, held(basket, fruit)) else parts .. ", " .. Fruit_name(fruit, held(basket, fruit))
 		end
@@ -1674,10 +1666,10 @@ end
 
 local function nearest(me)
 	local mine
-	local it_ = rivet_as_kids(me.Character, rivet_kids_Character, false)
+	local it__ = rivet_as_kids(me.Character, rivet_kids_Character, false)
 
-	if it_ ~= nil then
-		mine = rivet_child_sure(it_, "HumanoidRootPart")
+	if it__ ~= nil then
+		mine = rivet_child_sure(it__, "HumanoidRootPart")
 	else
 		mine = nil
 	end
@@ -1697,13 +1689,13 @@ local function offer_button(me, fruit: number, slot: number)
 		button.Text = `Offer {Fruit_name(fruit, held(Grower.record.basket, fruit))} for {asking(fruit)}`
 	end
 
-	rivet_follow(button, _4, rivet_shows[3], rivet_shows[6])
+	rivet_follow(button, _4, rivet_shows[2], rivet_shows[6])
 
 	local function _5()
 		button.Visible = held(Grower.record.basket, fruit) > 0
 	end
 
-	rivet_follow(button, _5, rivet_shows[3], rivet_shows[6])
+	rivet_follow(button, _5, rivet_shows[2], rivet_shows[6])
 	button.Position = UDim2.new(0, 16, 1, -60 - slot * 44)
 	button.Size = UDim2.new(0, 260, 0, 38)
 	button.BackgroundColor3 = fruit_color(fruit)
@@ -1760,7 +1752,7 @@ do
 				_8.Text = `{Grower.record.coins} coins    {title(Grower.record.pies)}    {Grower.record.pies} pies baked`
 			end
 
-			rivet_follow(_8, _9, rivet_shows[4], rivet_shows[5])
+			rivet_follow(_8, _9, rivet_shows[3], rivet_shows[4])
 			_8.Position = UDim2.new(0, 16, 0, 16)
 			_8.Size = UDim2.new(0, 460, 0, 32)
 			_8.BackgroundTransparency = 1
@@ -1779,7 +1771,7 @@ do
 				_10.Text = basket_text()
 			end
 
-			rivet_follow(_10, _11, rivet_shows[3], rivet_shows[6])
+			rivet_follow(_10, _11, rivet_shows[2], rivet_shows[6])
 			_10.Position = UDim2.new(0, 16, 0, 50)
 			_10.Size = UDim2.new(0, 520, 0, 24)
 			_10.BackgroundTransparency = 1
@@ -1809,10 +1801,10 @@ do
 		local frame = Instance.new("Frame")
 
 		local function _13()
-			frame.Visible = offered ~= ""
+			frame.Visible = Trader.record.offered ~= ""
 		end
 
-		rivet_follow(frame, _13, rivet_shows[2])
+		rivet_follow(frame, _13, rivet_shows[5])
 		frame.Position = UDim2.new(0.5, -220, 1, -150)
 		frame.Size = UDim2.new(0, 440, 0, 96)
 		frame.BackgroundColor3 = PANEL
@@ -1828,10 +1820,10 @@ do
 			local _15 = Instance.new("TextLabel")
 
 			local function _16()
-				_15.Text = offered
+				_15.Text = Trader.record.offered
 			end
 
-			rivet_follow(_15, _16, rivet_shows[2])
+			rivet_follow(_15, _16, rivet_shows[5])
 			_15.Position = UDim2.new(0, 12, 0, 8)
 			_15.Size = UDim2.new(1, -24, 0, 36)
 			_15.BackgroundTransparency = 1
@@ -1888,6 +1880,7 @@ do
 
 		frame.Parent = screengui
 		local textlabel = Instance.new("TextLabel")
+		textlabel.AutoLocalize = false
 		textlabel.RichText = true
 
 		local function _19()
@@ -2000,7 +1993,6 @@ return {
 			name = Fruit_name,
 			price = Fruit_price,
 			needs = Fruit_needs,
-			all = Fruit_all,
 		},
 	},
 	["look"] = {

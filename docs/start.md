@@ -37,7 +37,7 @@ Not on Windows? Build it from the repository: `cargo build --release` in `compil
 $ rivet new my-game
 made my-game, from the starting point `pad`: the smallest game: a pad that changes colour as you step on it
 next: rivet dev my-game, which makes my-game/build/place.rbxl: open it in Studio
-.github/workflows/rivet.yml checks and tests the game on GitHub: while Rivet is private, give the repository a secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang
+.github/workflows/rivet.yml checks and tests the game on GitHub on every push and pull request
 other starting points, as `rivet new <folder> <start>`:
   obby   an obstacle course whose checkpoints are kept between visits
   round  rounds: wait for players, count down, take the most coins, wins kept
@@ -171,7 +171,7 @@ $ rivet update
 downloaded the build of main at 7a935885bcd3
 ```
 
-It installs the newest build as `setup` did: `rivet`, `luau`, the extension and the Studio plugin, even while an old `rivet dev` is running. Reload VS Code after, and restart Studio. Rivet is private, so the first time it may ask you to sign in to GitHub. `rivet --version` says which build you have.
+It installs the newest build as `setup` did: `rivet`, `luau`, the extension and the Studio plugin, even while an old `rivet dev` is running. Reload VS Code after, and restart Studio. `rivet --version` says which build you have.
 
 Rivet is not stable yet, so a new version can change how a form is written. When one does, the old form is an error that names the new one, and `rivet fix` rewrites it in every file of the game:
 

@@ -21,10 +21,6 @@ pub enum Side {
             South => -1
         }
     }
-
-    fn all() -> [Side] {
-        [.North, .South]
-    }
 }
 
 pub enum Gun {
@@ -103,10 +99,6 @@ pub enum Role {
             Engineer => "Builds, and drops ammunition crates."
             Leader => "Drops the squad's rally, builds forward bases, marks the map."
         }
-    }
-
-    fn all() -> [Role] {
-        [.Rifleman, .Medic, .Gunner, .Marksman, .Engineer, .Leader]
     }
 }
 
@@ -346,7 +338,7 @@ pub fn outcome(points: [Point], north: Tickets, south: Tickets, seconds_left: nu
         return .Won(by: .North)
     }
 
-    for side in Side.all() {
+    for side in Side.cases {
         if points.find(|p| p.held == side) == nil {
             return .Won(by: side.other())
         }

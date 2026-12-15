@@ -44,10 +44,6 @@ pub enum Weapon {
             Mortar => 200
         }
     }
-
-    fn all() -> [Weapon] {
-        [.Blaster, .Scatter, .Lance, .Mortar]
-    }
 }
 
 pub enum Ability {
@@ -82,10 +78,6 @@ pub enum Ability {
             Mend => 80
             Turret => 150
         }
-    }
-
-    fn all() -> [Ability] {
-        [.Dash, .Shield, .Mend, .Turret]
     }
 }
 
@@ -204,17 +196,7 @@ pub fn inside(at: Vector3, box: Cover) -> bool {
 }
 
 pub fn blocked(at: Vector3, boxes: [Cover]) -> bool {
-    if at.Y < 0 {
-        return true
-    }
-
-    for box in boxes {
-        if inside(at, box) {
-            return true
-        }
-    }
-
-    false
+    at.Y < 0 or boxes.find(|box| inside(at, box)) != nil
 }
 
 -- Who joins which side: the side picked, unless it already has more; else the smaller side, Red when even.

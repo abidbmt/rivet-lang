@@ -44,10 +44,6 @@ pub enum Kind {
             Ammo => Vector3(3, 2, 2)
         }
     }
-
-    fn all() -> [Kind] {
-        [.Sandbags, .Wall, .Ammo]
-    }
 }
 
 -- A piece being built, or built: see-through and no cover until its strokes are done.

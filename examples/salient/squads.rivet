@@ -96,7 +96,7 @@ pub fn send_squads(side: Side) {
 }
 
 fn flush_squads() {
-    for side in Side.all() {
+    for side in Side.cases {
         let soldiers = army(side)
         let all = squads_changed.contains(side)
         let list = views(side)

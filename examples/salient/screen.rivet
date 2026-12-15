@@ -296,7 +296,7 @@ client fn builder() -> Frame {
             }
         }
 
-        for kind in Kind.all() {
+        for kind in Kind.cases {
             let piece = button("{kind} ({kind.cost()})", UDim2(1, 0, 0, 30))
 
             on piece.Activated {
@@ -431,7 +431,7 @@ client fn deploy_screen() -> Frame {
 
         label("Roles", UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 24), DIM)
 
-        for role in Role.all() {
+        for role in Role.cases {
             if role != .Leader {
                 let take = button(
                     if role_free(my_roles(), role) or role == me.role { "{role}" } else { "{role} (full)" },

@@ -107,7 +107,7 @@ pub fn park_trucks() {
     trucks.clear()
     var id = 0
 
-    for side in [Side.North, Side.South] {
+    for side in Side.cases {
         let base = main_at(side)
         let facing = if side == .North { math.pi } else { 0.0 }
 

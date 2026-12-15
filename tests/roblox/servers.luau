@@ -168,6 +168,25 @@ local function server()
 				return { Disconnect = function() p.gone[f] = nil end }
 			end,
 		}
+		-- A character's coming and going, which `Players.spawned` and
+		-- `player.life` hear; a check sets `Character` before `join`, or
+		-- fires them itself.
+		local function signal()
+			local heard = {}
+			return {
+				Connect = function(_, f)
+					heard[f] = true
+					return { Disconnect = function() heard[f] = nil end }
+				end,
+				fire = function(...)
+					for f in table.clone(heard) do
+						task.spawn(f, ...)
+					end
+				end,
+			}
+		end
+		p.CharacterAdded = signal()
+		p.CharacterRemoving = signal()
 		return p
 	end
 	function s.join(p)

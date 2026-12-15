@@ -83,7 +83,7 @@ client fn owned_text() -> string {
     let owned: [string] = []
     var key = 1
 
-    for weapon in Weapon.all() {
+    for weapon in Weapon.cases {
         if Fighter.mine.guns[weapon] != nil {
             owned.push("{key} {weapon}")
         }
