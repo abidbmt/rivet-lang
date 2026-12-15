@@ -6569,6 +6569,40 @@ impl Writer<'_> {
                 }
                 self.leave_loop();
             }
+            // `for ore in Ore.cases`: the case numbers counted, with no list.
+            TStmt::Each {
+                key,
+                var,
+                list,
+                body,
+                ..
+            } if self.row_each.is_none()
+                && let Some(n) = every_case(self.p, *list) =>
+            {
+                let name = var.map(|v| self.names[v as usize].clone());
+                let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
+                let promoted = self.promote(body);
+                match key {
+                    Some(k) => {
+                        let place = self.names[*k as usize].clone();
+                        self.line(&format!("for {} = 1, {n} do", self.typed_name(*k)));
+                        self.indent += 1;
+                        if name.is_some() {
+                            self.line(&format!("local {typed} = {place} - 1"));
+                        }
+                    }
+                    None => {
+                        self.line(&format!("for {typed} = 0, {} do", n as i64 - 1));
+                        self.indent += 1;
+                    }
+                }
+                self.enter_loop(body);
+                self.loop_block(body, &Tail::Discard);
+                self.leave_loop();
+                self.indent -= 1;
+                self.line("end");
+                self.unpromote(promoted);
+            }
             TStmt::Each {
                 key,
                 var,
@@ -10667,6 +10701,8 @@ impl Writer<'_> {
                 text: self.column_len(c, &[]),
                 prec: P_UNARY,
             },
+            // `Ore.cases.len()`, known as the program is written.
+            TExprKind::ListLen(l) if let Some(n) = every_case(self.p, *l) => Val::atom(n.to_string()),
             TExprKind::ListLen(l) => {
                 let v = self.value(*l);
                 Val {
@@ -11532,6 +11568,28 @@ fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
         }
     }
     out
+}
+
+/// How many cases a list holds when it is every case of an enum whose cases
+/// hold nothing, in order, as `Ore.cases` gives: each its case's number,
+/// from 0.
+pub(crate) fn every_case(p: &Program, list: TExprId) -> Option<usize> {
+    let TExprKind::NewList(items) = &p.expr(list).kind else {
+        return None;
+    };
+    let mut of = None;
+    for (i, &x) in items.iter().enumerate() {
+        let TExprKind::NewCase(e, c, vs) = &p.expr(x).kind else {
+            return None;
+        };
+        if !vs.is_empty() || *c as usize != i || of.is_some_and(|o| o != *e) {
+            return None;
+        }
+        of = Some(*e);
+    }
+    let e = of?;
+    let def = &p.enums[e as usize];
+    (!def.has_data() && def.cases.len() == items.len()).then_some(items.len())
 }
 
 /// At most this many value structs of constants are made once at the top of

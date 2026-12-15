@@ -638,7 +638,7 @@ for (place, name) in names.enumerate() {
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. `Tool.cases` is every case of an enum whose cases hold nothing, in the order written: a new list each read, which `for` walks without making it. A list of every case written out warns, and `fn cases` is Rivet's own. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -650,10 +650,6 @@ enum Tool {
             Sword => 4
             Bow => 30
         }
-    }
-
-    fn all() -> [Tool] {
-        [.Sword, .Bow]
     }
 }
 
@@ -696,7 +692,7 @@ match goal {
 }
 
 let reach = Tool.Bow.reach()
-let reaches = Tool.all().map(|tool| tool.reach())
+let reaches = Tool.cases.map(|tool| tool.reach())
 let dear = cheapest([Rank.Rare, Rank.Common])
 
 let size = match score {
@@ -2472,11 +2468,11 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, and a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 
-`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, and a lerp written out `math.lerp`.
+`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, a lerp written out `math.lerp`, and every case written out `Tool.cases`.
 
 ```rivet
 struct Racer {

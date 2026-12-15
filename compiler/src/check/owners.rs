@@ -1,5 +1,5 @@
 //! What structs and enums share: methods, `ore.worth()`, and functions
-//! called on the type's name, `Ore.all()`. An enum's method is a function
+//! called on the type's name, `Coin.gold(5)`. An enum's method is a function
 //! whose first value is the enum, as a struct's is the struct, so it is
 //! written as the free function a game would write by hand.
 
@@ -130,6 +130,29 @@ impl Checker<'_> {
             for a in args {
                 self.expr(a.value, None);
             }
+            return self.err_expr(span);
+        }
+        // `Ore.all()`, a function that writes every case again.
+        if self.every_case_fns.contains(&fid) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            let whole = format!("{ename}.cases");
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!(
+                        "`{ename}.{}` writes every case of `{ename}` again: `{whole}` is that list",
+                        name.text
+                    ),
+                )
+                .old_form(Fix::Replace {
+                    title: format!("Write `{whole}`"),
+                    span,
+                    text: whole.clone(),
+                })
+                .help(format!("write `{whole}`")),
+            );
             return self.err_expr(span);
         }
         let cspan = self.tree.expr(callee).span;

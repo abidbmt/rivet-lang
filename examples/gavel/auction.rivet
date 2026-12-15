@@ -240,7 +240,7 @@ pub fn run_auction(hall: Folder, gavel: Part) {
                 await wait_for_players(1)
             }
 
-            let curio = pick(Curio.all(), weight, math.random()) ?? .Teacup
+            let curio = pick(Curio.cases, weight, math.random()) ?? .Teacup
             open_lot(curio)
             let shown = show_curio(curio, hall)
 
