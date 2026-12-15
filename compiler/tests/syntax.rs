@@ -552,6 +552,15 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // limits: their lists one token away would add a fifth to this test's
     // time, and no form the other files lack.
     programs.retain(|p| !p.label.contains("tests/cases/limits-"));
+    // tools/check.sh names the programs a change touched, when it touched
+    // neither the grammar nor the parser: the others read as they did on main.
+    if let Ok(only) = std::env::var("RIVET_GRAMMAR_ONLY") {
+        let touched: Vec<&str> = only.lines().filter(|l| !l.is_empty()).collect();
+        programs.retain(|p| {
+            touched.contains(&p.label.as_str())
+                || (p.label.starts_with("language.md:") && touched.contains(&"language.md"))
+        });
+    }
     programs.extend(nesting());
     // Every core takes the next program, longest first, and reads it with a
     // recognizer of its own: on one core this took three minutes.
