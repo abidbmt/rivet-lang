@@ -1748,6 +1748,22 @@ $ rivet add tests/cases/kits pesde:dancodesrbx/math as numbers
 added numbers = "pesde:dancodesrbx/math@0.1.1" to rivet.toml
 ```
 
+`rivet outdated` lists each package that is behind: the version the lock holds, the newest its requirement fits, and the latest. `--update` moves each to what fits; `--latest` raises its requirement in `rivet.toml` first. Names pick packages.
+
+```text
+$ rivet outdated my-game
+package  from                    locked  fits   latest
+signal   sleitnick/signal@2.0.0  2.0.0   2.0.3  3.0.0
+dice     rivet:you/dice@0.1.0    0.1.0   0.1.0  0.2.0
+$ rivet outdated my-game --update
+updated
+sleitnick/signal 2.0.0 → 2.0.3
+$ rivet outdated my-game dice --latest
+updated
+dice = "rivet:you/dice@0.2.0" in rivet.toml, which was "rivet:you/dice@0.1.0"
+dice 0.1.0 → 0.2.0
+```
+
 A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a function that gives back several values, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
 
 ```rivet
