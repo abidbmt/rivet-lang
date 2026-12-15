@@ -10,6 +10,9 @@ const USAGE: &str = "\
 usage:
   rivet setup                       put rivet, and the luau beside it, on your PATH, and
                                     install the VS Code extension beside it
+  rivet update                      install the newest build from GitHub: rivet, luau and
+                                    the VS Code extension, as `rivet setup` does
+  rivet --version                   the commit this rivet was built from
   rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Studio's Script Sync shows each change in the place
@@ -108,6 +111,11 @@ fn command() -> ExitCode {
             _ => Err(USAGE.to_string()),
         },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
+        ["update"] => rivet::update::update().map(|r| print!("{r}")),
+        ["--version"] | ["version"] => {
+            print!("{}", rivet::update::version());
+            Ok(())
+        }
         ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
         ["dev"] => dev(Path::new("."), level),
         ["dev", dir] => dev(Path::new(dir), level),
