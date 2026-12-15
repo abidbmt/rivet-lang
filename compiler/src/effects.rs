@@ -17,6 +17,14 @@
 //! (the API marks them), lets every other handler run. Events of the frame,
 //! input, touches, players joining, remotes and timers never run inside a
 //! call that does not yield.
+//!
+//! The Instances themselves, their children, names, attributes and tags, are
+//! the engine's, and any script in the place may change them: a handler of
+//! another script runs inside a change that fires a signal, as a Rivet one
+//! does. So anything that changes the engine or fires one of its signals (a
+//! property set, a Roblox method, a new Instance, an attribute set, a print)
+//! may change them, and is marked `engine`. Reading a child, an attribute or
+//! a tag fires nothing, and runs no handler.
 
 use std::collections::HashSet;
 
@@ -43,6 +51,9 @@ pub struct Effects {
     pub roblox: bool,
     /// A call that may yield, which lets any handler run.
     pub yields: bool,
+    /// A change to the engine, or a signal it fires: any script's handler may
+    /// then move a child, rename it, or set an attribute or a tag.
+    pub engine: bool,
     /// Entity structs some of whose things are removed.
     pub removed: HashSet<StructId>,
     /// Entity structs a loop goes over: `for mote in Mote`.
@@ -65,6 +76,7 @@ impl Effects {
             self.looped.len(),
             self.roblox,
             self.yields,
+            self.engine,
             self.all,
         );
         self.removed.extend(other.removed.iter().copied());
@@ -77,6 +89,7 @@ impl Effects {
         self.calls.extend(other.calls.iter().copied());
         self.roblox |= other.roblox;
         self.yields |= other.yields;
+        self.engine |= other.engine;
         self.all |= other.all;
         before
             != (
@@ -90,6 +103,7 @@ impl Effects {
                 self.looped.len(),
                 self.roblox,
                 self.yields,
+                self.engine,
                 self.all,
             )
     }
@@ -117,6 +131,11 @@ impl Effects {
 
     pub fn sets_local(&self, l: LocalId) -> bool {
         self.all || self.locals.contains(&l)
+    }
+
+    /// Whether an Instance's children, names, attributes or tags may change.
+    pub fn moves_instances(&self) -> bool {
+        self.all || self.engine || self.yields
     }
 }
 
@@ -423,7 +442,10 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
                 d.fields.insert((*s, f.clone()));
             }
             // Setting a property fires its `Changed`.
-            _ => d.roblox = true,
+            _ => {
+                d.roblox = true;
+                d.engine = true;
+            }
         },
         Place::Index(m, _) => {
             d.maps.insert(p.expr(*m).ty);
@@ -478,7 +500,10 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 d.calls.insert(g);
             }
             // A remote sends a message; the other side runs it later.
-            TExprKind::Fn(_) => d.roblox = true,
+            TExprKind::Fn(_) => {
+                d.roblox = true;
+                d.engine = true;
+            }
             _ => d.all = true,
         },
         // A Luau package's code can do anything, calling back into the game's
@@ -498,6 +523,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Method(o, name, _) => {
             if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
+                d.engine = true;
                 if let Some((_, Member::Method(sig))) = api.member(c as usize, name)
                     && sig.yields
                 {
@@ -514,21 +540,29 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 );
             if !plain {
                 d.roblox = true;
+                d.engine = true;
                 d.yields |= matches!(lib, "task" | "coroutine");
             }
         }
         // Printing fires LogService.MessageOut.
-        TExprKind::Builtin(Builtin::Print | Builtin::Warn, _) => d.roblox = true,
-        TExprKind::NewInstance(..) | TExprKind::FireAll(..) => d.roblox = true,
+        TExprKind::Builtin(Builtin::Print | Builtin::Warn, _)
+        | TExprKind::NewInstance(..)
+        | TExprKind::FireAll(..) => {
+            d.roblox = true;
+            d.engine = true;
+        }
         // Attributes and tags are the engine's: setting one fires its signals.
+        TExprKind::SetAttr(..) | TExprKind::TagAdd(..) | TExprKind::TagRemove(..) => {
+            d.roblox = true;
+            d.engine = true;
+        }
+        // Reading an attribute, a tag or a child fires nothing: `GetAttribute`,
+        // `HasTag`, `GetTagged`, `IsA` and `FindFirstChild` only look.
         TExprKind::Attr(..)
-        | TExprKind::SetAttr(..)
-        | TExprKind::TagAdd(..)
-        | TExprKind::TagRemove(..)
         | TExprKind::Tagged(_)
-        | TExprKind::AsTag(..) => d.roblox = true,
-        // Children are the engine's: a handler can move them.
-        TExprKind::AsKids(..) | TExprKind::Child(..) => d.roblox = true,
+        | TExprKind::AsTag(..)
+        | TExprKind::AsKids(..)
+        | TExprKind::Child(..) => {}
         // Waits for an Instance, so any handler may run meanwhile.
         TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {
             d.roblox = true;
@@ -536,7 +570,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::RowField(..) | TExprKind::Remake { .. } => {
-            d.roblox = true
+            d.roblox = true;
+            d.engine = true;
         }
         // Runs what follows a change: properties, and blocks that may do
         // anything.

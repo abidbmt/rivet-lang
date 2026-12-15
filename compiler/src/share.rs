@@ -3,12 +3,17 @@
 //! cannot change is read once before it.
 //!
 //! The reads shared are a struct's field, a data type's field, a list's
-//! length and a list's place: `enemy.next`, `offset.Magnitude`,
-//! `PATH.len()`, `PATH[next]`. Each is written down as a key; two
+//! length, a list's place, an Instance's child and a tag struct's field:
+//! `enemy.next`, `offset.Magnitude`, `PATH.len()`, `PATH[next]`,
+//! `chest.Prize`, `rock.ore`. Each is written down as a key; two
 //! expressions with the same key read the same value while the key lives.
 //! A key dies when code that could change it runs ([`crate::effects`] says
 //! what): `enemy.next += 1` kills every Enemy's `next`, a call kills what
-//! the function sets, `enemies.push(e)` kills every `[Enemy]`'s length.
+//! the function sets, `enemies.push(e)` kills every `[Enemy]`'s length. A
+//! child or a tag field dies at anything that changes the engine or fires
+//! one of its signals, such as a property set: under Immediate signals any
+//! script's handler runs inside it, and may move the child or set the
+//! attribute.
 //!
 //! A read is moved up to the line before the statement it first runs in,
 //! then every later read while the key lives uses the local:
@@ -41,7 +46,7 @@ use crate::typed::*;
 use crate::types::{Ty, TypeId, UNIT};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-enum Key {
+pub(crate) enum Key {
     Local(LocalId),
     Num(u64),
     /// A field, with the struct it belongs to; none for a data type's, such
@@ -51,6 +56,12 @@ enum Key {
     Len(Box<Key>, TypeId),
     /// A list's place, with the list's type.
     Item(Box<Key>, Box<Key>, TypeId),
+    /// An Instance's child, by the type with children and the child's place
+    /// in it, and whether the read stops when the child is gone (one not
+    /// marked `?`).
+    Child(Box<Key>, StructId, u32, bool),
+    /// A tag struct's field, read from the Instance's attribute.
+    Attr(Box<Key>, StructId, u32),
 }
 
 impl Key {
@@ -58,7 +69,8 @@ impl Key {
     fn fails(&self) -> bool {
         match self {
             Key::Local(_) | Key::Num(_) => false,
-            Key::Field(b, _, _) | Key::Len(b, _) => b.fails(),
+            Key::Field(b, _, _) | Key::Len(b, _) | Key::Attr(b, _, _) => b.fails(),
+            Key::Child(b, _, _, sure) => *sure || b.fails(),
             Key::Item(..) => true,
         }
     }
@@ -67,12 +79,14 @@ impl Key {
         match self {
             Key::Local(l) => ls.contains(l),
             Key::Num(_) => false,
-            Key::Field(b, _, _) | Key::Len(b, _) => b.mentions(ls),
+            Key::Field(b, _, _) | Key::Len(b, _) | Key::Child(b, ..) | Key::Attr(b, ..) => {
+                b.mentions(ls)
+            }
             Key::Item(b, i, _) => b.mentions(ls) || i.mentions(ls),
         }
     }
 
-    fn killed_by(&self, e: &Effects) -> bool {
+    pub(crate) fn killed_by(&self, e: &Effects) -> bool {
         if e.all {
             return true;
         }
@@ -86,18 +100,22 @@ impl Key {
             Key::Item(b, i, t) => {
                 e.resizes(*t) || e.sets_items(*t) || b.killed_by(e) || i.killed_by(e)
             }
+            Key::Child(b, ..) | Key::Attr(b, ..) => e.moves_instances() || b.killed_by(e),
         }
     }
 
     /// A name for the local that holds it.
     fn name(&self, p: &Program) -> String {
+        let field = |s: &StructId, i: &u32| p.structs[*s as usize].fields[*i as usize].0.clone();
         let base = |k: &Key| match k {
             Key::Local(l) => p.locals[*l as usize].name.clone(),
             Key::Field(_, _, f) => f.clone(),
+            Key::Child(_, s, i, _) | Key::Attr(_, s, i) => field(s, i),
             _ => "value".to_string(),
         };
         match self {
             Key::Field(b, _, f) => format!("{}_{f}", base(b)),
+            Key::Child(b, s, i, _) | Key::Attr(b, s, i) => format!("{}_{}", base(b), field(s, i)),
             Key::Len(b, _) => format!("{}_len", base(b)),
             Key::Item(b, _, _) => format!("{}_item", base(b)),
             _ => "value".to_string(),
@@ -106,7 +124,7 @@ impl Key {
 }
 
 /// The key of a read that can be shared, if `e` is one.
-fn key(p: &Program, e: TExprId) -> Option<Key> {
+pub(crate) fn key(p: &Program, e: TExprId) -> Option<Key> {
     match &p.expr(e).kind {
         TExprKind::Local(l) => Some(Key::Local(*l)),
         TExprKind::Number(n) => Some(Key::Num(n.to_bits())),
@@ -136,6 +154,12 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
             Box::new(key(p, *i)?),
             p.expr(*l).ty,
         )),
+        TExprKind::Child(o, s, i) => {
+            let ty = p.structs[*s as usize].fields[*i as usize].1;
+            let sure = !p.types.is_optional(ty);
+            Some(Key::Child(Box::new(key(p, *o)?), *s, *i, sure))
+        }
+        TExprKind::Attr(o, s, i) => Some(Key::Attr(Box::new(key(p, *o)?), *s, *i)),
         _ => None,
     }
 }
@@ -954,6 +978,8 @@ fn copy(p: &mut Program, e: TExprId) -> TExprId {
             let l = copy(p, l);
             TExprKind::ListIndex(l, copy(p, i))
         }
+        TExprKind::Child(o, s, i) => TExprKind::Child(copy(p, o), s, i),
+        TExprKind::Attr(o, s, i) => TExprKind::Attr(copy(p, o), s, i),
         k @ (TExprKind::Local(_) | TExprKind::Number(_)) => k,
         _ => unreachable!("only reads with a key are copied"),
     };

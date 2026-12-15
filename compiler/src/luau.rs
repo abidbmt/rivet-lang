@@ -609,10 +609,10 @@ fn write_with(
             "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
-    let past_end = used
-        .iter()
-        .any(|&e| matches!(program.expr(e).kind, TExprKind::ListIndex(..)))
-        || has_list_write(program, &body);
+    let past_end = used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::ListIndex(..))
+            && !program.proven.in_range.contains(&e)
+    }) || has_list_write(program, &body);
     if past_end {
         w.lines(crate::runtime::PAST_END);
     }
@@ -1404,9 +1404,9 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
         for s in &b.stmts {
             match s {
                 TStmt::Assign {
-                    place: Place::ListIndex(..),
+                    place: Place::ListIndex(_, k),
                     ..
-                } => *found = true,
+                } if !p.proven.in_range_set.contains(k) => *found = true,
                 TStmt::While { body, .. }
                 | TStmt::Range { body, .. }
                 | TStmt::Each { body, .. }
@@ -1653,12 +1653,14 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
 }
 
 /// An int's `//` or `%` whose right side may be 0: written through
-/// `rivet_nonzero`, since an int is always a whole number.
+/// `rivet_nonzero`, since an int is always a whole number. One the optimizer
+/// proved never 0 (`crate::proofs`) is not.
 fn checked_division(p: &Program, e: TExprId) -> bool {
     match &p.expr(e).kind {
         TExprKind::Binary(BinOp::FloorDiv | BinOp::Mod, _, b) => {
             p.expr(e).ty == crate::types::INT
                 && !matches!(p.expr(*b).kind, TExprKind::Number(n) if n != 0.0)
+                && !p.proven.nonzero.contains(&e)
         }
         _ => false,
     }
@@ -4466,7 +4468,9 @@ impl Writer<'_> {
                         } else {
                             vv
                         };
-                        if !self.tested_place(*o_e, *k_e) {
+                        if !self.tested_place(*o_e, *k_e)
+                            && !self.p.proven.in_range_set.contains(k_e)
+                        {
                             self.line(&format!(
                                 "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
                             ));
@@ -7413,11 +7417,13 @@ impl Writer<'_> {
             }
             TExprKind::ListIndex(l, i) => {
                 let elem = x.ty;
+                // Proven one of the list's places: no test.
+                let sure = self.p.proven.in_range.contains(&e);
                 // An infinity or NaN in a sum used as the index is no place
                 // in the list: the index test stops on it, so the sum needs
                 // no test of its own.
                 let mut chain = Vec::new();
-                if !self.covered.contains(i) {
+                if !sure && !self.covered.contains(i) {
                     whole_chain(self.p, &self.whole_fns, *i, &mut chain);
                 }
                 self.covered.extend(chain.iter().copied());
@@ -7428,7 +7434,7 @@ impl Writer<'_> {
                 let mut it = vs.into_iter();
                 let (lv, iv) = (it.next().unwrap(), it.next().unwrap());
                 let (l, i) = (*l, *i);
-                if self.tested_place(l, i) {
+                if sure || self.tested_place(l, i) {
                     return Val::atom(format!("{}[{}]", lv.at(P_ATOM), iv.text));
                 }
                 if self.rereadable(l) && self.rereadable(i) && !self.may_be_false(elem) {
