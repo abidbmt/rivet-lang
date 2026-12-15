@@ -539,7 +539,7 @@ data type Content
     Content.Object: Object?
     Content.SourceType: Enum.ContentSourceType
     Content.Uri: string?
-    Content.fromAssetId(assetId: number) -> Content
+    Content.fromAssetId(assetId: AssetId) -> Content
     Content.fromObject(object: Object) -> Content
     Content.fromUri(uri: string) -> Content
     Content.none: Content
@@ -890,9 +890,9 @@ data type UDim2
 data type User
     User.DomainId: int
     User.DomainType: Enum.DomainType
-    User.Id: int
+    User.Id: UserId
     User.ToString() -> string
-    User.fromId(domainUserId: int) -> User
+    User.fromId(domainUserId: UserId) -> User
     User.fromString(userString: string) -> User
 ```
 

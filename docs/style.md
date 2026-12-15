@@ -108,6 +108,24 @@ fn exchange(coins: int) -> int {
 }
 ```
 
+An id Roblox hands out keeps its kind from where it is written: `let VIP: GamePassId = 931408`, not an int that a name says is a pass. Then a pass's id given where Roblox wants a product's is an error, not a purchase prompt that never opens.
+
+```rivet
+let VIP: GamePassId = 931408
+
+fn offer(player: Player) {
+    MarketplaceService.PromptGamePassPurchase(player, VIP)
+}
+```
+
+```rivet,avoid
+let VIP_PASS_ID = 931408
+
+fn offer(player: Player) {
+    MarketplaceService.PromptGamePassPurchase(player, VIP_PASS_ID as GamePassId)
+}
+```
+
 A value made of parts that add up together, a load of ores or a wallet of two coins, is a struct that names its operators, `fn +(self, other: Load) -> Load`, so it adds as a number does, never through a function that takes two.
 
 ```rivet

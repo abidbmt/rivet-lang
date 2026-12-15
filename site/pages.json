@@ -63,7 +63,7 @@
           "before": "if walled(middle, middle + toward(f.face, blade_angle(m, into)) * (m.reach - 0.5)) {",
           "after": "if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {",
           "note": "In Luau, both are numbers: the wall check looks the wrong way, and blades glance off walls they never reach while passing through the ones they do.",
-          "error": "combat.rivet:278:65: error[wrong-type]: expected Degrees, and this is number\n  278 |         if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {\n      |                                                                 ^^^^^^\n     help: Degrees is a kind of its own: if this is one, say so, `f.face as Degrees`\n"
+          "error": "combat.rivet:278:65: error[kinds]: expected Degrees, and this is number: one would pass for the other\n  278 |         if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {\n      |                                                                 ^^^^^^\n     help: Degrees is a kind of its own: if this is one, say so, `f.face as Degrees`\n"
         }
       ]
     },
@@ -1586,7 +1586,7 @@
           "before": "math.round(flew / 3) as Tickets",
           "after": "math.round(flew / 3)",
           "note": "In Luau there is nothing to say: a number of studs, rounded, is returned as tickets. Rivet asks for the line that says it is.",
-          "error": "rules.rivet:71:5: error[wrong-type]: expected Tickets, and this is int\n  71 |     math.round(flew / 3)\n     |     ^^^^^^^^^^^^^^^^^^^^\n    help: Tickets is a kind of its own: if this is one, say so, `x as Tickets`\n"
+          "error": "rules.rivet:71:5: error[kinds]: expected Tickets, and this is int: one would pass for the other\n  71 |     math.round(flew / 3)\n     |     ^^^^^^^^^^^^^^^^^^^^\n    help: Tickets is a kind of its own: if this is one, say so, `x as Tickets`\n"
         }
       ]
     }

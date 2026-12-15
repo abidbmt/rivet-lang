@@ -1,0 +1,36 @@
+type Vip: GamePassId
+
+let HUB: PlaceId = 1818
+let VIP: Vip = 931408
+let FOUNDER: BadgeId = 2124528259
+
+fn travel(players: [Player], to: PlaceId) {
+    match catch await TeleportService.TeleportAsync(to, players) {
+        Ok(_) => print("sent to {to}")
+        Err(message) => print("not sent: {message}")
+    }
+}
+
+on Players.entered |player| {
+    if game.PlaceId == HUB {
+        print("in the hub of {game.GameId}")
+    }
+
+    let name = catch await Players.GetNameFromUserIdAsync(player.User) ?? "someone"
+    let id: UserId = player.UserId
+
+    if catch await MarketplaceService.UserOwnsGamePassAsync(player.User, VIP) ?? false {
+        let _ = catch await BadgeService.AwardBadgeAsync(User.fromId(id), FOUNDER)
+    } else {
+        MarketplaceService.PromptGamePassPurchase(player, VIP)
+    }
+
+    print("{name} is {id}")
+}
+
+on MarketplaceService.PromptGamePassPurchaseFinished |player, pass, bought| {
+    if pass == VIP and bought {
+        print("{player.Name} has the pass")
+        await travel([player as? Player ?? return], 2103419922)
+    }
+}

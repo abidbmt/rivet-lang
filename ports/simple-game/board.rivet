@@ -43,7 +43,7 @@ fn update_board() {
 
     for (rank, item) in top.enumerate() {
         let entry = item as? [string: any] ?? continue
-        let user_id = int.parse(entry["key"] as? string ?? "") ?? 0
+        let user_id = (int.parse(entry["key"] as? string ?? "") ?? 0) as UserId
         let coins = entry["value"] as? int ?? 0
 
         let username = match catch await Players.GetNameFromUserIdAsync(User.fromId(user_id)) {

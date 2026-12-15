@@ -1891,23 +1891,29 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(e).ty;
         if !self.p.types.fits(ty, want) {
             let span = self.p.expr(e).span;
-            let mut d = Diagnostic::new(
-                span,
-                format!(
-                    "expected {}, and this is {}",
-                    self.name_of(want),
-                    self.name_of(ty)
-                ),
-            );
             let inner = self.p.types.strip_optional(ty);
             let wanted = self.p.types.strip_optional(want);
-            if matches!(self.p.types.get(wanted), Ty::Distinct(_))
+            // One kind of int, number or string where another is wanted.
+            let kinds = matches!(self.p.types.get(wanted), Ty::Distinct(_))
                 && self
                     .p
                     .types
                     .fits(self.p.types.base(inner), self.p.types.base(wanted))
-                && inner != ERROR
-            {
+                && inner != ERROR;
+            let mut d = Diagnostic::new(
+                span,
+                format!(
+                    "expected {}, and this is {}{}",
+                    self.name_of(want),
+                    self.name_of(ty),
+                    if kinds {
+                        ": one would pass for the other"
+                    } else {
+                        ""
+                    }
+                ),
+            );
+            if kinds {
                 let text = from
                     .map(|f| self.text_of(f))
                     .filter(|t| t.chars().count() <= 30);
@@ -1916,11 +1922,28 @@ impl<'a> Checker<'a> {
                     Some(t) => format!("({t})"),
                     None => "x".to_string(),
                 };
-                d = d.help(format!(
-                    "{} is a kind of its own: if this is one, say so, `{what} as {}`",
-                    self.name_of(wanted),
-                    self.name_of(wanted)
-                ));
+                // Roblox's ids: kinds built into Rivet that take no plain
+                // number.
+                let id = |t: TypeId| {
+                    matches!(self.p.types.get(t), Ty::Distinct(d)
+                        if (*d as usize) < crate::types::BUILT_IN_KINDS.len()
+                            && !self.p.types.plain_fits(*d))
+                };
+                d = d.help(if id(wanted) && id(inner) {
+                    format!(
+                        "{} and {} are Roblox's ids of two kinds of thing, and one never stands for the other",
+                        self.name_of(inner),
+                        self.name_of(wanted)
+                    )
+                } else {
+                    format!(
+                        "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                        self.name_of(wanted),
+                        self.name_of(wanted)
+                    )
+                });
+            } else if let Some(help) = from.and_then(|f| self.user_help(f, inner, wanted)) {
+                d = d.help(help);
             } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
@@ -1942,6 +1965,30 @@ impl<'a> Checker<'a> {
             }
             self.diags.push(d);
         }
+    }
+
+    /// A user's id where Roblox takes a `User`: the help names the
+    /// player's own, `player.User`, or `User.fromId(id)`.
+    fn user_help(&self, from: ExprId, have: TypeId, wanted: TypeId) -> Option<String> {
+        let user = api().datatype_index.get("User")?;
+        let id = self.p.types.find(&Ty::Distinct(
+            crate::types::BUILT_IN_KINDS
+                .iter()
+                .position(|k| k.0 == "UserId")? as u32,
+        ));
+        if self.p.types.get(wanted) != &Ty::Data(*user as u32, Vec::new())
+            || !(Some(have) == id || have == INT)
+        {
+            return None;
+        }
+        let text = self.text_of(from);
+        Some(match text.strip_suffix(".UserId") {
+            Some(player) => format!("Roblox takes a `User` here: `{player}.User`"),
+            None if self.postfix(from) => {
+                format!("Roblox takes a `User` here: `User.fromId({text})`")
+            }
+            None => "Roblox takes a `User` here: `User.fromId(id)`".to_string(),
+        })
     }
 
     fn expr_to(&mut self, id: ExprId, want: TypeId) -> TExprId {
@@ -2622,9 +2669,9 @@ impl<'a> Checker<'a> {
     /// `type Coins: int`: a type of its own, made of `base`.
     fn distinct_type(&mut self, aid: u32, base: TypeId, written: tree::TypeId) -> TypeId {
         let name = self.aliases[aid as usize].name.clone();
-        if !matches!(base, INT | NUMBER | STRING) {
+        if !matches!(self.p.types.base(base), INT | NUMBER | STRING) {
             let msg = format!(
-                "a type of its own is made of an int, a number or a string, and this is {}",
+                "a type of its own is made of an int, a number, a string or another type of its own, and this is {}",
                 self.name_of(base)
             );
             self.diags.push(
@@ -2749,6 +2796,7 @@ impl<'a> Checker<'a> {
             Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
         ) || api().class(name).is_some()
             || api().datatype_index.contains_key(name)
+            || crate::types::BUILT_IN_KINDS.iter().any(|k| k.0 == name)
     }
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
@@ -2844,6 +2892,9 @@ impl<'a> Checker<'a> {
                         return ERROR;
                     }
                     _ => {}
+                }
+                if let Some(kind) = self.p.types.built_in_kind(name) {
+                    return kind;
                 }
                 if *name == "Character" {
                     let sid = self.roblox_kids("Character");
@@ -12664,6 +12715,19 @@ impl<'a> Checker<'a> {
             return None;
         }
         if aty == bty || aty == ERROR || bty == ERROR {
+            return Some(false);
+        }
+        // One kind made of the other, `type Vip: GamePassId`, or a plain
+        // value beside a kind built into Rivet that takes one.
+        let plain = |x: TypeId, kind: TypeId| {
+            matches!(t.get(kind), Ty::Distinct(d) if t.plain_fits(*d))
+                && matches!(t.get(x), Ty::Int | Ty::Number | Ty::String)
+                && t.fits(x, kind)
+        };
+        if (da && db && (t.fits(aty, bty) || t.fits(bty, aty)))
+            || (da && !db && plain(bty, aty))
+            || (db && !da && plain(aty, bty))
+        {
             return Some(false);
         }
         let written = |x: TExprId, other: TypeId| {

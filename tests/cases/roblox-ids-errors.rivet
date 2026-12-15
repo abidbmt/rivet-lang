@@ -1,0 +1,14 @@
+let SEEDS: ProductId = 1218011862
+let VIP: GamePassId = 931408
+let hub = 1818
+
+fn travel(players: [Player]) {
+    let _ = catch await TeleportService.TeleportAsync(SEEDS, players)
+    let _ = catch await TeleportService.TeleportAsync(hub, players)
+}
+
+on Players.entered |player| {
+    MarketplaceService.PromptProductPurchase(player, VIP)
+    print(game.PlaceId == hub)
+    let _ = catch await Players.GetNameFromUserIdAsync(player.UserId)
+}

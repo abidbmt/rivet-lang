@@ -690,12 +690,9 @@ impl Types {
                 }
                 Ty::Class(k) => {
                     // A whole number goes into an `int` property.
-                    if let Some((
-                        _,
-                        roblox::Member::Prop {
-                            ty: ApiType::Int, ..
-                        },
-                    )) = roblox::api().member(k, &name)
+                    if let Some((_, roblox::Member::Prop { ty, .. })) =
+                        roblox::api().member(k, &name)
+                        && matches!(api_ty(ty), Ty::Int)
                     {
                         self.want(v, Want::Int);
                     }
@@ -1223,9 +1220,13 @@ pub fn api_ty(t: &ApiType) -> Ty {
         ApiType::Unit => Ty::Nil,
         ApiType::Any => Ty::Dyn,
         ApiType::Buffer => Ty::Data("buffer".into()),
-        ApiType::Named(n) => match api.class(n) {
-            Some(k) => Ty::Class(k),
-            None => Ty::Data(n.clone()),
+        ApiType::Named(n) => match (api.class(n), crate::types::built_in_base(n)) {
+            (Some(k), _) => Ty::Class(k),
+            // A kind built into Rivet, `PlaceId`: its base.
+            (None, Some(crate::types::INT)) => Ty::Int,
+            (None, Some(crate::types::NUMBER)) => Ty::Number,
+            (None, Some(_)) => Ty::Str,
+            (None, None) => Ty::Data(n.clone()),
         },
         ApiType::Enum(e) => Ty::REnum(e.clone()),
         ApiType::Optional(t) => opt(api_ty(t)),

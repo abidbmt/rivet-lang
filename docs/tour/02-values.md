@@ -107,16 +107,16 @@ print("{ratio}, {empty.len()} names, nothing found: {found == nil}")
 
 `Part?` is a `Part` or `nil`. [Chapter 7](07-nil.md) is all about `?`.
 
-`type` gives a type a second name, which reads better where the same type is written often. `type PlayerId: int` makes a type of its own: an id is an int, but no other int passes for one, so a place's id can't go where a player's should. A number written out still fits, and `x as PlayerId` says an int is one:
+`type` gives a type a second name, which reads better where the same type is written often. `type Coins: int` makes a type of its own: coins are an int, but no other int passes for them, so tickets can't go where coins should. A number written out still fits, and `x as Coins` says an int is one. Roblox's ids are types of their own already: `player.UserId` is a `UserId` and `game.PlaceId` a `PlaceId`, so one never goes where the other should:
 
 ```rivet
-type PlayerId: int
+type Coins: int
 
-type Tally = [PlayerId: int]
+type Purses = [UserId: Coins]
 
-let tally: Tally = [:]
-tally[7] = 30
-print(tally)
+let purses: Purses = [:]
+purses[7] = 30
+print(purses)
 ```
 
 `print` and `{}` in a string show any value as Rivet writes it: a list as `[2, 3]`, a map as `[7: 30]`, a struct with its fields named.
