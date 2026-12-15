@@ -17,7 +17,7 @@ play-errors.rivet:39:5: error[product]: a test can't buy a developer product yet
 play-errors.rivet:43:17: error[wrong-type]: expected Player, and this is string
   43 |     await leave("Ana")
      |                 ^^^^^
-play-errors.rivet:44:20: error[test]: `join` takes the player's name, where their body stands if they have one, and how many seconds they are still loading, as behind a pre-roll ad: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`
+play-errors.rivet:44:20: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`
   44 |     let bo = await join("Bo", near: Vector3(0, 0, 0))
      |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 play-errors.rivet:45:5: error[values]: this takes 1 value, and is given 0

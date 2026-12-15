@@ -1,3 +1,5 @@
+use rivet.language.{Language, Plural, language_of_locale, plural_of, ordinal_plural_of, decimal_sign, group_sign, grouping, list_two, list_more, list_last, ordinal_parts}
+
 -- The suffix of a short number with `step` threes of digits cut off, each a thousand times the
 -- one before.
 fn suffix(step: int) -> string {
@@ -16,24 +18,33 @@ fn suffix(step: int) -> string {
     }
 }
 
--- A whole number's digits with a comma between each three from the right.
-fn commas(digits: string) -> string {
+-- A whole number's digits in groups, as the language writes them: `12,345` in English, `12.345`
+-- in Spanish, `1,00,000` in Hindi.
+fn commas(digits: string, language: Language) -> string {
+    let (first, rest, least) = grouping(language)
     let size = string.len(digits)
-    let head = (size - 1) % 3 + 1
-    var text = string.sub(digits, 1, head)
-    var at = head + 1
 
-    while at <= size {
-        text = "{text},{string.sub(digits, at, at + 2)}"
-        at += 3
+    if size < least {
+        return digits
+    }
+
+    let sign = group_sign(language)
+    var text = string.sub(digits, size - first + 1)
+    var at = size - first
+
+    while at > 0 {
+        let from = math.max(at - rest + 1, 1)
+        text = "{string.sub(digits, from, at)}{sign}{text}"
+        at = from - 1
     }
 
     text
 }
 
 -- A number with a comma between each three digits, `12,345`, and `places` digits after the
--- point, `1,234.50`, rounded to the nearest.
-pub fn grouped(n: number, places: int = 0) -> string {
+-- point, `1,234.50`, rounded to the nearest; in another language, as it writes them: `12.345`
+-- and `1234,50` in Spanish.
+pub fn grouped(n: number, places: int = 0, language: Language = .English) -> string {
     if n != n or math.abs(n) == math.huge {
         return "{n}"
     }
@@ -41,12 +52,14 @@ pub fn grouped(n: number, places: int = 0) -> string {
     let text = string.format("%.{places}f", math.abs(n))
     let (whole, part) = string.match(text, "^(%d+)(.*)$") ?? (text, "")
     let sign = if n < 0 and string.match(text, "[1-9]") != nil { "-" } else { "" }
-    "{sign}{commas(whole)}{part}"
+    let fraction = if part == "" { "" } else { decimal_sign(language) + string.sub(part, 2) }
+    "{sign}{commas(whole, language)}{fraction}"
 }
 
 -- A number in three digits and a suffix, as a shop or a counter shows it: `999`, `1.23K`, `45.6M`,
--- `789B`. It is rounded down, so it never shows more than there is: 999,999 is `999K`.
-pub fn short(n: number) -> string {
+-- `789B`. It is rounded down, so it never shows more than there is: 999,999 is `999K`. In another
+-- language the point is its own, `1,23K` in Spanish; the suffixes are the same.
+pub fn short(n: number, language: Language = .English) -> string {
     if n != n or math.abs(n) == math.huge {
         return "{n}"
     }
@@ -68,40 +81,41 @@ pub fn short(n: number) -> string {
         after = string.sub(after, 1, -2)
     }
 
-    let point = if after == "" { "" } else { ".{after}" }
+    let point = if after == "" { "" } else { decimal_sign(language) + after }
     "{sign}{string.sub(shown, 1, head)}{point}{suffix(step)}"
 }
 
 -- A count with its word: `1 egg`, `3 eggs`, `1,200 eggs`. A word whose plural isn't `s` added
--- says it: `count(geese, "goose", "geese")`.
-pub fn count(n: int, one: string, many: string? = nil) -> string {
-    if n == 1 {
-        return "1 {one}"
+-- says it: `count(geese, "goose", "geese")`. In another language the count picks the word by
+-- that language's rules, `count(n, "huevo", "huevos", language: .Spanish)`, and is grouped as it
+-- writes numbers.
+pub fn count(n: int, one: string, many: string? = nil, language: Language = .English) -> string {
+    if plural_of(n, language) == .One {
+        return "{grouped(n, language: language)} {one}"
     }
 
-    "{grouped(n)} {many ?? "{one}s"}"
+    "{grouped(n, language: language)} {many ?? "{one}s"}"
 }
 
--- A place in order: `1st`, `2nd`, `3rd`, `4th`, `11th`, `22nd`.
-pub fn ordinal(n: int) -> string {
-    let last_two = math.abs(n) % 100
-
-    let suffix = if last_two >= 11 and last_two <= 13 {
-        "th"
-    } else {
-        match math.abs(n) % 10 {
-            1 => "st"
-            2 => "nd"
-            3 => "rd"
-            _ => "th"
-        }
-    }
-
-    "{grouped(n)}{suffix}"
+-- Which form of a word a whole count takes in a language, by CLDR's rules: `plural(1)` is `.One`,
+-- `plural(3, .Polish)` is `.Few`. In a `text` block, `match plural(n)` names each form its
+-- language has.
+pub fn plural(n: int, language: Language = .English) -> Plural {
+    plural_of(n, language)
 }
 
--- Names as a sentence lists them: `Ana`, `Ana and Bo`, `Ana, Bo and Cy`; `""` for none.
-pub fn listed(names: [string]) -> string {
+-- A place in order: `1st`, `2nd`, `3rd`, `4th`, `11th`, `22nd`; in another language, as CLDR
+-- writes it short: `1er` in French, `第1` in Japanese. A language CLDR gives no short ordinal
+-- shows the number alone.
+pub fn ordinal(n: int, language: Language = .English) -> string {
+    let number = grouped(n, language: language)
+    let (before, after) = ordinal_parts(ordinal_plural_of(n, language), language) ?? ("", "")
+    "{before}{number}{after}"
+}
+
+-- Names as a sentence lists them: `Ana`, `Ana and Bo`, `Ana, Bo and Cy`; `""` for none. In
+-- another language, with its own words: `Ana, Bo y Cy` in Spanish.
+pub fn listed(names: [string], language: Language = .English) -> string {
     if names.len() == 0 {
         return ""
     }
@@ -110,5 +124,20 @@ pub fn listed(names: [string]) -> string {
         return names[1]
     }
 
-    "{names[1..names.len() - 1].join(", ")} and {names[names.len()]}"
+    if names.len() == 2 {
+        return "{names[1]}{list_two(language)}{names[2]}"
+    }
+
+    "{names[1..names.len() - 1].join(list_more(language))}{list_last(language)}{names[names.len()]}"
+}
+
+-- The language a player's Roblox account is set to, from their `LocaleId`: `es-mx` is Spanish.
+-- English for a locale Roblox doesn't translate into.
+pub fn language_of(player: Player) -> Language {
+    language_of_locale(player.LocaleId) ?? .English
+}
+
+-- The language of the player on this client.
+pub client fn language_here() -> Language {
+    language_of(Players.LocalPlayer!)
 }

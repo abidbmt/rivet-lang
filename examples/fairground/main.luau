@@ -6,7 +6,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2512 292 2523 3 2524 4 2525 5 2526 4 2527 6 2528 4 2529 7 2530 4 2531 8 2532 4 2533 9 2534 4 2535 10 2536 4 2537 11 2538 4 2539 12 2540 4 2541 13 2542 4 2543 14 2544 4 2545 15 2546 4 2547 3 2549 20 2550 21 2551 22 2552 23 2553 24 2555 26 2556 27 2557 28 2560 31 2561 28 2563 36 2564 37 2565 38 2568 41 2569 42 2571 43 2572 44 2573 43 2575 49 2576 50 2577 51 2580 54 2583 55 2584 56 2586 58 2587 59 2590 62 2591 63 2592 64 2593 65 2595 67 2596 68 2599 71 2600 72 2601 71 2603 77 2604 78 2605 79 2608 82 2609 79 2611 86 2612 87 2613 89 2616 90 2617 89 2618 92 2621 93 2622 92 2623 94 2624 92 2625 95 2626 92 2627 96 2628 92 2629 89 2631 100 2632 89 2634 104 2635 105 2638 106 2641 109 2642 110 2645 113 2646 110 2648 125 2649 132 2650 125 2653 136 2654 137 2655 136 2656 138 2657 136 2658 139 2659 136 2660 140 2661 136 2662 125 2665 145 2666 146 2667 145 2668 147 2669 145 2670 148 2671 145 2672 149 2673 145 2674 125 2676 171 2677 172 2678 174 2679 172 2681 178 2682 179 2683 180 2684 179 2686 184 2687 185 2688 186 2691 189 2694 186 2696 193 2697 194 2698 195 2699 194 2701 199 2702 200 2704 202 2705 203 2706 204 2710 208 2711 204 2713 212 2714 213 2725 212 2727 217 2728 218 2729 217 2731 222 2732 223 2733 222 2735 226 2736 227 2737 226 2739 230 2740 231 2741 230 2743 275 2744 276 2745 277 2746 278 2747 279 2748 280 2749 281 2750 282 2751 283 2752 284 2753 285 2754 286 2755 287 2757 292 2767 293 2780 309 2782 312 2785 314 2786 315 2787 314 2789 318 2790 319 2821 320 2828 322 2829 323 2833 326 2837 365 2838 366 2839 367 2840 368 2841 369 2842 370 2844 373 2845 374 2846 375 2847 376 2848 377 2849 378 2850 379 2851 380 2852 381 2853 382 2854 383 2855 374 2856 373 2858 388 2859 389 2861 390 2862 391 2863 392 2864 393 2865 394 2866 395 2867 396 2868 389 2870 399 2871 400 2872 401 2873 402 2874 403 2875 404 2876 405 2878 407 2879 408 2883 409 2885 410 2886 411 2887 412 2888 413 2889 414 2890 415 2891 409 2895 408 2898 399 2901 422 2902 423 2908 424 2909 426 2913 427 2915 428 2916 429 2917 430 2918 431 2919 432 2920 433 2921 427 2924 436 2926 437 2927 438 2928 439 2929 440 2930 441 2931 442 2932 436 2935 445 2937 446 2938 447 2939 448 2940 449 2941 450 2942 451 2943 452 2944 445 2947 455 2949 456 2950 457 2951 458 2952 459 2953 460 2954 461 2955 455 2958 464 2960 465 2961 466 2962 467 2963 468 2964 469 2965 470 2966 471 2967 464 2971 426 2972 475 2973 476 2974 477 2975 478 2976 479 2977 480 2978 481 2979 482 2980 483 2981 475 2982 486 2983 487 2984 488 2985 489 2986 490 2987 491 2988 492 2989 493 2990 494 2991 486 2992 497 2993 498 2994 499 2995 500 2996 501 2997 502 3000 505 3002 507 3003 508 3004 510 3005 511 3006 512 3007 513 3008 514 3009 515 3010 516 3011 517 3012 518 3013 510 3014 508 3016 522 3017 523 3018 524 3019 525 3023 529 3024 530 3025 531 3031 532 3033 533 3034 534 3038 539 3039 540 3042 541 3044 543 3045 544 3049 548 3050 549 3053 550 3055 552 3056 553 3062 560 3063 561 3066 562 3067 563 3070 566 3071 567 3072 568 3074 569 3076 570 3079 571 3081 573 3082 574 3084 576 3090 581 3091 582 3094 584 3095 585 3096 586 3099 589 3101 590 3103 591 3106 595 3107 596 3112 597 3114 598 3116 599 3118 601 3119 602 3122 604 3125 605 3127 607 3129 602 3132 611 3133 612 3134 611 3136 615 3137 616 3143 618 3144 619 3145 620 3146 621 3150 625 3151 626 3152 627 3153 628 3157 632 3158 633 3159 634 3160 635 3165 640 3166 641 3172 642 3175 720 3177 724 3178 725 3179 726 3180 725 3182 730 3183 731 3184 730 3186 891 3187 0", {"rivet/text.rivet", 0, "rules.rivet", 114, "look.rivet", 274, "purse.rivet", 287, "rivet/note.rivet", 327, "fair.rivet", 341, "screen.rivet", 712, "main.rivet", 888}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 2512 948 2523 68 2524 69 2526 71 2527 72 2530 75 2531 76 2534 79 2535 80 2538 83 2539 84 2542 87 2543 88 2546 91 2547 92 2550 95 2551 96 2554 99 2556 101 2557 102 2558 101 2559 103 2560 101 2561 104 2562 101 2563 105 2564 101 2565 106 2566 101 2567 107 2568 101 2569 108 2570 101 2571 109 2572 101 2573 110 2574 101 2575 111 2576 101 2577 112 2578 101 2579 113 2580 101 2581 114 2582 101 2583 115 2584 101 2585 116 2586 101 2587 117 2588 101 2589 118 2590 101 2591 119 2592 101 2593 120 2594 101 2595 121 2596 101 2597 122 2598 101 2599 123 2600 101 2601 124 2602 101 2603 125 2604 101 2605 126 2606 101 2607 127 2608 101 2609 128 2610 101 2611 129 2612 101 2613 130 2614 101 2615 131 2616 101 2617 132 2618 101 2619 133 2620 101 2621 134 2622 101 2623 135 2624 101 2625 136 2626 101 2627 137 2628 101 2629 138 2630 101 2631 139 2632 101 2633 140 2634 101 2635 141 2636 101 2637 142 2638 101 2639 143 2640 101 2641 144 2642 101 2643 145 2644 101 2645 146 2646 101 2647 147 2648 101 2649 99 2651 152 2652 153 2654 155 2655 157 2656 155 2657 164 2658 155 2659 179 2660 155 2661 186 2662 155 2663 195 2664 155 2665 204 2666 155 2667 211 2668 155 2669 218 2670 155 2671 227 2672 155 2673 236 2674 155 2675 245 2676 155 2677 254 2678 155 2679 265 2680 155 2681 274 2682 155 2683 283 2684 155 2685 294 2686 155 2687 301 2688 155 2689 312 2690 155 2691 320 2692 155 2693 153 2695 325 2696 326 2698 328 2699 330 2700 328 2701 339 2702 328 2703 352 2704 328 2705 363 2706 328 2707 370 2708 328 2709 379 2710 328 2711 392 2712 328 2713 399 2714 328 2715 406 2716 328 2717 413 2718 328 2719 420 2720 328 2721 426 2722 328 2723 326 2725 431 2726 432 2727 433 2728 432 2729 434 2730 432 2731 431 2733 439 2734 440 2735 441 2736 440 2737 442 2738 440 2739 443 2740 440 2741 444 2742 440 2743 439 2745 450 2746 451 2747 452 2748 451 2749 453 2750 451 2751 454 2752 451 2753 450 2755 459 2756 460 2757 461 2758 460 2759 462 2760 460 2761 463 2762 460 2763 464 2764 460 2765 465 2766 460 2767 466 2768 460 2769 467 2770 460 2771 468 2772 460 2773 469 2774 460 2775 470 2776 460 2777 471 2778 460 2779 472 2780 460 2781 473 2782 460 2783 474 2784 460 2785 475 2786 460 2787 476 2788 460 2789 477 2790 460 2791 478 2792 460 2793 479 2794 460 2795 480 2796 460 2797 481 2798 460 2799 482 2800 460 2801 483 2802 460 2803 484 2804 460 2805 485 2806 460 2807 486 2808 460 2809 487 2810 460 2811 488 2812 460 2813 489 2814 460 2815 490 2816 460 2817 491 2818 460 2819 492 2820 460 2821 493 2822 460 2823 494 2824 460 2825 495 2826 460 2827 496 2828 460 2829 459 2831 501 2832 502 2833 503 2834 502 2835 504 2836 502 2837 505 2838 502 2839 506 2840 502 2841 507 2842 502 2843 501 2845 512 2846 513 2847 514 2848 513 2849 515 2850 513 2851 516 2852 513 2853 517 2854 513 2855 518 2856 513 2857 519 2858 513 2859 520 2860 513 2861 521 2862 513 2863 522 2864 513 2865 523 2866 513 2867 524 2868 513 2869 525 2870 513 2871 526 2872 513 2873 527 2874 513 2875 528 2876 513 2877 529 2878 513 2879 530 2880 513 2881 531 2882 513 2883 532 2884 513 2885 533 2886 513 2887 534 2888 513 2889 535 2890 513 2891 536 2892 513 2893 537 2894 513 2895 538 2896 513 2897 539 2898 513 2899 540 2900 513 2901 541 2902 513 2903 542 2904 513 2905 543 2906 513 2907 544 2908 513 2909 545 2910 513 2911 546 2912 513 2913 547 2914 513 2915 548 2916 513 2917 549 2918 513 2919 550 2920 513 2921 551 2922 513 2923 512 2925 558 2926 559 2927 560 2928 559 2929 561 2930 559 2931 562 2932 559 2933 564 2936 565 2937 564 2938 566 2939 564 2940 567 2941 564 2942 568 2943 564 2945 571 2946 564 2947 573 2948 564 2949 575 2952 576 2953 575 2954 577 2955 575 2957 580 2958 575 2959 583 2962 584 2963 583 2964 585 2965 583 2966 586 2967 583 2968 587 2969 583 2970 588 2971 583 2973 591 2974 583 2975 593 2976 583 2977 595 2980 596 2981 595 2982 597 2983 595 2985 600 2986 595 2987 602 2988 595 2989 603 2990 595 2991 604 2992 595 2993 605 2994 595 2995 606 2996 595 2997 608 3000 609 3001 608 3002 610 3003 608 3005 613 3006 608 3007 615 3008 608 3009 617 3012 618 3013 617 3014 619 3015 617 3017 622 3018 617 3019 624 3020 617 3021 625 3022 617 3023 558 3025 632 3026 633 3027 634 3028 633 3029 635 3030 633 3031 636 3032 633 3033 637 3034 633 3035 638 3036 633 3037 639 3038 633 3039 640 3040 633 3041 641 3042 633 3043 642 3044 633 3045 643 3046 633 3047 644 3048 633 3049 632 3051 650 3052 651 3053 652 3055 654 3056 655 3059 658 3060 659 3061 660 3063 662 3064 663 3065 664 3066 665 3069 668 3070 665 3072 674 3073 675 3074 676 3077 679 3078 680 3080 681 3081 682 3082 683 3083 682 3085 689 3086 690 3087 691 3090 694 3093 695 3094 696 3096 698 3097 699 3100 702 3101 703 3102 704 3103 705 3105 707 3106 708 3109 711 3110 712 3111 711 3113 719 3114 720 3115 721 3118 724 3119 721 3121 730 3122 731 3123 730 3125 737 3126 738 3127 739 3129 740 3130 739 3132 745 3133 746 3136 747 3139 750 3140 751 3143 754 3144 755 3147 758 3148 755 3150 763 3151 764 3152 763 3154 781 3155 788 3156 781 3159 792 3160 793 3161 792 3162 794 3163 792 3164 795 3165 792 3166 796 3167 792 3168 781 3171 801 3172 802 3173 801 3174 803 3175 801 3176 804 3177 801 3178 805 3179 801 3180 781 3182 827 3183 828 3184 830 3185 828 3187 834 3188 835 3189 836 3190 835 3192 840 3193 841 3194 842 3197 845 3200 842 3202 849 3203 850 3204 851 3205 850 3207 855 3208 856 3210 858 3211 859 3212 860 3216 864 3217 860 3219 868 3220 869 3231 868 3233 873 3234 874 3235 873 3237 878 3238 879 3239 878 3241 882 3242 883 3243 882 3245 886 3246 887 3247 886 3249 931 3250 932 3251 933 3252 934 3253 935 3254 936 3255 937 3256 938 3257 939 3258 940 3259 941 3260 942 3261 943 3263 948 3273 949 3286 965 3288 968 3291 970 3292 971 3293 970 3295 974 3296 975 3327 976 3334 978 3335 979 3339 982 3343 1021 3344 1022 3345 1023 3346 1024 3347 1025 3348 1026 3350 1029 3351 1030 3352 1031 3353 1032 3354 1033 3355 1034 3356 1035 3357 1036 3358 1037 3359 1038 3360 1039 3361 1030 3362 1029 3364 1044 3365 1045 3367 1046 3368 1047 3369 1048 3370 1049 3371 1050 3372 1051 3373 1052 3374 1045 3376 1055 3377 1056 3378 1057 3379 1058 3380 1059 3381 1060 3382 1061 3384 1063 3385 1064 3389 1065 3391 1066 3392 1067 3393 1068 3394 1069 3395 1070 3396 1071 3397 1065 3401 1064 3404 1055 3407 1078 3408 1079 3414 1080 3415 1082 3419 1083 3421 1084 3422 1085 3423 1086 3424 1087 3425 1088 3426 1089 3427 1083 3430 1092 3432 1093 3433 1094 3434 1095 3435 1096 3436 1097 3437 1098 3438 1092 3441 1101 3443 1102 3444 1103 3445 1104 3446 1105 3447 1106 3448 1107 3449 1108 3450 1101 3453 1111 3455 1112 3456 1113 3457 1114 3458 1115 3459 1116 3460 1117 3461 1111 3464 1120 3466 1121 3467 1122 3468 1123 3469 1124 3470 1125 3471 1126 3472 1127 3473 1120 3477 1082 3478 1131 3479 1132 3480 1133 3481 1134 3482 1135 3483 1136 3484 1137 3485 1138 3486 1139 3487 1131 3488 1142 3489 1143 3490 1144 3491 1145 3492 1146 3493 1147 3494 1148 3495 1149 3496 1150 3497 1142 3498 1153 3499 1154 3500 1155 3501 1156 3502 1157 3503 1158 3506 1161 3508 1163 3509 1164 3510 1166 3511 1167 3512 1168 3513 1169 3514 1170 3515 1171 3516 1172 3517 1173 3518 1174 3519 1166 3520 1164 3522 1178 3523 1179 3524 1180 3525 1181 3529 1185 3530 1186 3531 1187 3537 1188 3539 1189 3540 1190 3544 1195 3545 1196 3548 1197 3550 1199 3551 1200 3555 1204 3556 1205 3559 1206 3561 1208 3562 1209 3568 1216 3569 1217 3572 1218 3573 1219 3576 1222 3577 1223 3578 1224 3580 1225 3582 1226 3585 1227 3587 1229 3588 1230 3590 1232 3596 1237 3597 1238 3600 1240 3601 1241 3602 1242 3605 1245 3607 1246 3609 1247 3612 1251 3613 1252 3618 1253 3620 1254 3622 1255 3624 1257 3625 1258 3628 1260 3631 1261 3633 1263 3635 1258 3638 1267 3639 1268 3640 1267 3642 1271 3643 1272 3649 1274 3650 1275 3651 1276 3652 1277 3656 1281 3657 1282 3658 1283 3659 1284 3663 1288 3664 1289 3665 1290 3666 1291 3671 1296 3672 1297 3678 1298 3681 1376 3683 1380 3684 1381 3685 1382 3686 1381 3688 1386 3689 1387 3690 1386 3692 1547 3693 0", {"rivet/language.rivet", 0, "rivet/text.rivet", 627, "rules.rivet", 770, "look.rivet", 930, "purse.rivet", 943, "rivet/note.rivet", 983, "fair.rivet", 997, "screen.rivet", 1368, "main.rivet", 1544}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -2520,6 +2520,508 @@ end, {
 
 Purse.remote = rivet_mirror_remote("Purse")
 
+local function language_of_locale(locale: string)
+	local id: string = string.lower(locale)
+
+	if id == "zh-cn" or string.sub(id, 1, 6) == "zh-cn-" then
+		return 7
+	end
+
+	if id == "zh-hans" or string.sub(id, 1, 8) == "zh-hans-" then
+		return 7
+	end
+
+	if id == "zh-sg" or string.sub(id, 1, 6) == "zh-sg-" then
+		return 7
+	end
+
+	if id == "zh-tw" or string.sub(id, 1, 6) == "zh-tw-" then
+		return 8
+	end
+
+	if id == "zh-hant" or string.sub(id, 1, 8) == "zh-hant-" then
+		return 8
+	end
+
+	if id == "zh-hk" or string.sub(id, 1, 6) == "zh-hk-" then
+		return 8
+	end
+
+	if id == "zh-mo" or string.sub(id, 1, 6) == "zh-mo-" then
+		return 8
+	end
+
+	local head: string = string.match(id, "^%a+") or ""
+
+	if head == "sq" then
+		return 0
+	elseif head == "ar" then
+		return 1
+	elseif head == "bn" then
+		return 2
+	elseif head == "nb" or head == "no" then
+		return 3
+	elseif head == "bs" then
+		return 4
+	elseif head == "bg" then
+		return 5
+	elseif head == "my" then
+		return 6
+	elseif head == "zh" then
+		return 7
+	elseif head == "hr" then
+		return 9
+	elseif head == "cs" then
+		return 10
+	elseif head == "da" then
+		return 11
+	elseif head == "nl" then
+		return 12
+	elseif head == "en" then
+		return 13
+	elseif head == "et" then
+		return 14
+	elseif head == "fil" or head == "tl" then
+		return 15
+	elseif head == "fi" then
+		return 16
+	elseif head == "fr" then
+		return 17
+	elseif head == "ka" then
+		return 18
+	elseif head == "de" then
+		return 19
+	elseif head == "el" then
+		return 20
+	elseif head == "hi" then
+		return 21
+	elseif head == "hu" then
+		return 22
+	elseif head == "id" then
+		return 23
+	elseif head == "it" then
+		return 24
+	elseif head == "ja" then
+		return 25
+	elseif head == "kk" then
+		return 26
+	elseif head == "km" then
+		return 27
+	elseif head == "ko" then
+		return 28
+	elseif head == "lv" then
+		return 29
+	elseif head == "lt" then
+		return 30
+	elseif head == "ms" then
+		return 31
+	elseif head == "pl" then
+		return 32
+	elseif head == "pt" then
+		return 33
+	elseif head == "ro" then
+		return 34
+	elseif head == "ru" then
+		return 35
+	elseif head == "sr" then
+		return 36
+	elseif head == "si" then
+		return 37
+	elseif head == "sk" then
+		return 38
+	elseif head == "sl" then
+		return 39
+	elseif head == "es" then
+		return 40
+	elseif head == "sv" then
+		return 41
+	elseif head == "th" then
+		return 42
+	elseif head == "tr" then
+		return 43
+	elseif head == "uk" then
+		return 44
+	elseif head == "vi" then
+		return 45
+	else
+		return nil
+	end
+end
+
+local function plural_of(n: number, language: number)
+	local i: number = math.abs(n)
+
+	if language == 0 or language == 3 or language == 5 or language == 11 or language == 18 or language == 20 or language == 22 or language == 26 or language == 43 then
+		return if i == 1 then 1 else 5
+	elseif language == 1 then
+		return if i == 0 then 0 else if i == 1 then 1 else if i == 2 then 2 else if i % 100 >= 3 and i % 100 <= 10 then 3 else if i % 100 >= 11 and i % 100 <= 99 then 4 else 5
+	elseif language == 2 or language == 21 then
+		return if i == 0 or i == 1 then 1 else 5
+	elseif language == 4 or language == 9 or language == 36 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else 5
+	elseif language == 10 or language == 38 then
+		return if i == 1 then 1 else if i >= 2 and i <= 4 then 3 else 5
+	elseif language == 12 or language == 13 or language == 14 or language == 16 or language == 19 or language == 41 then
+		return if i == 1 then 1 else 5
+	elseif language == 15 then
+		return if i == 1 or i == 2 or i == 3 or i % 10 ~= 4 and i % 10 ~= 6 and i % 10 ~= 9 then 1 else 5
+	elseif language == 17 then
+		return if i == 0 or i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 24 then
+		return if i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 29 then
+		return if i % 10 == 0 or i % 100 >= 11 and i % 100 <= 19 then 0 else if i % 10 == 1 and i % 100 ~= 11 then 1 else 5
+	elseif language == 30 then
+		return if i % 10 == 1 and not (i % 100 >= 11 and i % 100 <= 19) then 1 else if i % 10 >= 2 and i % 10 <= 9 and not (i % 100 >= 11 and i % 100 <= 19) then 3 else 5
+	elseif language == 32 then
+		return if i == 1 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else if i ~= 1 and i % 10 >= 0 and i % 10 <= 1 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 12 and i % 100 <= 14 then 4 else 5
+	elseif language == 33 then
+		return if i >= 0 and i <= 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 34 then
+		return if i == 1 then 1 else if i == 0 or i ~= 1 and i % 100 >= 1 and i % 100 <= 19 then 3 else 5
+	elseif language == 35 or language == 44 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else if i % 10 == 0 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 11 and i % 100 <= 14 then 4 else 5
+	elseif language == 37 then
+		return if i == 0 or i == 1 then 1 else 5
+	elseif language == 39 then
+		return if i % 100 == 1 then 1 else if i % 100 == 2 then 2 else if i % 100 >= 3 and i % 100 <= 4 then 3 else 5
+	elseif language == 40 then
+		return if i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	else
+		return 5
+	end
+end
+
+local function ordinal_plural_of(n: number, language: number)
+	local i: number = math.abs(n)
+
+	if language == 0 then
+		return if i == 1 then 1 else if i % 10 == 4 and i % 100 ~= 14 then 4 else 5
+	elseif language == 2 then
+		return if i == 1 or i == 5 or i == 7 or i == 8 or i == 9 or i == 10 then 1 else if i == 2 or i == 3 then 2 else if i == 4 then 3 else if i == 6 then 4 else 5
+	elseif language == 13 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 == 2 and i % 100 ~= 12 then 2 else if i % 10 == 3 and i % 100 ~= 13 then 3 else 5
+	elseif language == 15 or language == 17 or language == 31 or language == 34 or language == 45 then
+		return if i == 1 then 1 else 5
+	elseif language == 18 then
+		return if i == 1 then 1 else if i == 0 or (i % 100 >= 2 and i % 100 <= 20 or i % 100 == 40 or i % 100 == 60 or i % 100 == 80) then 4 else 5
+	elseif language == 21 then
+		return if i == 1 then 1 else if i == 2 or i == 3 then 2 else if i == 4 then 3 else if i == 6 then 4 else 5
+	elseif language == 22 then
+		return if i == 1 or i == 5 then 1 else 5
+	elseif language == 24 then
+		return if i == 11 or i == 8 or i == 80 or i == 800 then 4 else 5
+	elseif language == 26 then
+		return if i % 10 == 6 or i % 10 == 9 or i % 10 == 0 and i ~= 0 then 4 else 5
+	elseif language == 41 then
+		return if (i % 10 == 1 or i % 10 == 2) and i % 100 ~= 11 and i % 100 ~= 12 then 1 else 5
+	elseif language == 44 then
+		return if i % 10 == 3 and i % 100 ~= 13 then 3 else 5
+	else
+		return 5
+	end
+end
+
+local function decimal_sign(language: number)
+	if language == 1 or language == 2 or language == 6 or language == 7 or language == 8 or language == 13 or language == 15 or language == 21 or language == 25 or language == 27 or language == 28 or language == 31 or language == 37 or language == 42 then
+		return "."
+	else
+		return ","
+	end
+end
+
+local function group_sign(language: number)
+	if language == 1 or language == 2 or language == 6 or language == 7 or language == 8 or language == 13 or language == 15 or language == 21 or language == 25 or language == 27 or language == 28 or language == 31 or language == 37 or language == 42 then
+		return ","
+	elseif language == 4 or language == 9 or language == 11 or language == 12 or language == 19 or language == 20 or language == 23 or language == 24 or language == 33 or language == 34 or language == 36 or language == 39 or language == 40 or language == 43 or language == 45 then
+		return "."
+	elseif language == 17 then
+		return utf8.char(8239)
+	else
+		return utf8.char(160)
+	end
+end
+
+local function grouping(language: number)
+	if language == 0 or language == 5 or language == 14 or language == 18 or language == 22 or language == 24 or language == 29 or language == 32 or language == 39 or language == 40 then
+		return 3, 3, 5
+	elseif language == 2 or language == 21 then
+		return 3, 2, 4
+	else
+		return 3, 3, 4
+	end
+end
+
+local function list_two(language: number)
+	if language == 0 then
+		return " dhe "
+	elseif language == 1 then
+		return " و"
+	elseif language == 2 then
+		return " এবং "
+	elseif language == 3 or language == 11 then
+		return " og "
+	elseif language == 5 or language == 35 or language == 36 then
+		return " и "
+	elseif language == 6 then
+		return "နှင့် "
+	elseif language == 7 or language == 8 then
+		return "和"
+	elseif language == 10 or language == 38 then
+		return " a" .. utf8.char(160)
+	elseif language == 12 then
+		return " en "
+	elseif language == 13 then
+		return " and "
+	elseif language == 14 or language == 16 then
+		return " ja "
+	elseif language == 15 then
+		return " at "
+	elseif language == 17 then
+		return " et "
+	elseif language == 18 then
+		return " და "
+	elseif language == 19 then
+		return " und "
+	elseif language == 20 then
+		return " και "
+	elseif language == 21 then
+		return " और "
+	elseif language == 22 then
+		return " és "
+	elseif language == 23 or language == 31 then
+		return " dan "
+	elseif language == 24 or language == 33 then
+		return " e "
+	elseif language == 25 then
+		return "、"
+	elseif language == 26 then
+		return " және "
+	elseif language == 27 then
+		return " និង" .. utf8.char(8203)
+	elseif language == 28 then
+		return " 및 "
+	elseif language == 29 then
+		return " un "
+	elseif language == 30 then
+		return " ir "
+	elseif language == 34 then
+		return " și "
+	elseif language == 37 then
+		return " සහ "
+	elseif language == 39 then
+		return " in "
+	elseif language == 40 then
+		return " y "
+	elseif language == 41 then
+		return " och "
+	elseif language == 42 then
+		return "และ"
+	elseif language == 43 then
+		return " ve "
+	elseif language == 44 then
+		return " і "
+	elseif language == 45 then
+		return " và "
+	else
+		return " i "
+	end
+end
+
+local function list_more(language: number)
+	if language == 1 then
+		return " و"
+	elseif language == 6 then
+		return " - "
+	elseif language == 7 or language == 8 or language == 25 then
+		return "、"
+	elseif language == 42 then
+		return " "
+	else
+		return ", "
+	end
+end
+
+local function list_last(language: number)
+	if language == 0 then
+		return " dhe "
+	elseif language == 1 then
+		return " و"
+	elseif language == 2 then
+		return " এবং "
+	elseif language == 3 or language == 11 then
+		return " og "
+	elseif language == 5 or language == 35 or language == 36 then
+		return " и "
+	elseif language == 6 then
+		return "နှင့် "
+	elseif language == 7 or language == 8 then
+		return "和"
+	elseif language == 10 then
+		return " a" .. utf8.char(160)
+	elseif language == 12 then
+		return " en "
+	elseif language == 13 then
+		return " and "
+	elseif language == 14 or language == 16 then
+		return " ja "
+	elseif language == 15 then
+		return ", at "
+	elseif language == 17 then
+		return " et "
+	elseif language == 18 then
+		return " და "
+	elseif language == 19 then
+		return " und "
+	elseif language == 20 then
+		return " και "
+	elseif language == 21 then
+		return ", और "
+	elseif language == 22 then
+		return " és "
+	elseif language == 23 then
+		return ", dan "
+	elseif language == 24 or language == 33 then
+		return " e "
+	elseif language == 25 then
+		return "、"
+	elseif language == 26 then
+		return ", "
+	elseif language == 27 then
+		return " និង "
+	elseif language == 28 then
+		return " 및 "
+	elseif language == 29 then
+		return " un "
+	elseif language == 30 then
+		return " ir "
+	elseif language == 31 then
+		return " dan "
+	elseif language == 34 then
+		return " și "
+	elseif language == 37 then
+		return ", සහ "
+	elseif language == 38 then
+		return " a "
+	elseif language == 39 then
+		return " in "
+	elseif language == 40 then
+		return " y "
+	elseif language == 41 then
+		return " och "
+	elseif language == 42 then
+		return " และ"
+	elseif language == 43 then
+		return " ve "
+	elseif language == 44 then
+		return " і "
+	elseif language == 45 then
+		return " và "
+	else
+		return " i "
+	end
+end
+
+local function ordinal_parts(place: number, language: number)
+	if language == 1 or language == 20 or language == 35 then
+		return "", ""
+	elseif language == 7 or language == 8 or language == 25 then
+		return "第", ""
+	elseif language == 12 then
+		return "", "e"
+	elseif language == 13 then
+		local after: string
+
+		if place == 1 then
+			after = "st"
+		elseif place == 2 then
+			after = "nd"
+		elseif place == 3 then
+			after = "rd"
+		else
+			after = "th"
+		end
+
+		return "", after
+	elseif language == 15 then
+		return "ika", ""
+	elseif language == 17 then
+		local after: string
+
+		if place == 1 then
+			after = "er"
+		else
+			after = "e"
+		end
+
+		return "", after
+	elseif language == 21 then
+		local after: string
+
+		if place == 1 then
+			after = "ला"
+		elseif place == 2 then
+			after = "रा"
+		elseif place == 3 then
+			after = "था"
+		elseif place == 4 then
+			after = "ठा"
+		else
+			after = "वाँ"
+		end
+
+		return "", after
+	elseif language == 23 then
+		return "ke-", ""
+	elseif language == 26 then
+		local after: string
+
+		if place == 4 then
+			after = "-шы"
+		else
+			after = "-ші"
+		end
+
+		return "", after
+	elseif language == 27 then
+		return "ទី", ""
+	elseif language == 28 then
+		return "", "번째"
+	elseif language == 33 then
+		return "", "º"
+	elseif language == 34 then
+		return "", "a"
+	elseif language == 40 then
+		return "", ".º"
+	elseif language == 41 then
+		local after: string
+
+		if place == 1 then
+			after = ":a"
+		else
+			after = ":e"
+		end
+
+		return "", after
+	elseif language == 42 then
+		return "ที่" .. utf8.char(160), ""
+	elseif language == 44 then
+		local after: string
+
+		if place == 3 then
+			after = "-ій"
+		else
+			after = "-ий"
+		end
+
+		return "", after
+	elseif language == 45 then
+		return "thứ ", ""
+	else
+		return nil
+	end
+end
+
 local function suffix(step: number)
 	if step == 1 then
 		return "K"
@@ -2546,21 +3048,28 @@ local function suffix(step: number)
 	end
 end
 
-@native local function commas(digits: string)
+@native local function commas(digits: string, language: number)
+	local first: number, rest: number, least: number = grouping(language)
 	local size: number = string.len(digits)
-	local head: number = (size - 1) % 3 + 1
-	local text: string = string.sub(digits, 1, head)
-	local at: number = head + 1
 
-	while at <= size do
-		text = text .. "," .. string.sub(digits, at, at + 2)
-		at += 3
+	if size < least then
+		return digits
+	end
+
+	local sign: string = group_sign(language)
+	local text: string = string.sub(digits, size - first + 1)
+	local at: number = size - first
+
+	while at > 0 do
+		local from: number = math.max(at - rest + 1, 1)
+		text = string.sub(digits, from, at) .. sign .. text
+		at = from - 1
 	end
 
 	return text
 end
 
-local function grouped(n: number, places: number)
+local function grouped(n: number, places: number, language: number)
 	if n ~= n or math.abs(n) == math.huge then
 		return `{n}`
 	end
@@ -2569,10 +3078,11 @@ local function grouped(n: number, places: number)
 	local _1 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
 	local whole: string, part: string = _1[1], _1[2]
 	local sign: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
-	return sign .. commas(whole) .. part
+	local fraction: string = if part == "" then "" else decimal_sign(language) .. string.sub(part, 2)
+	return sign .. commas(whole, language) .. fraction
 end
 
-@native local function short(n: number)
+@native local function short(n: number, language: number)
 	if n ~= n or math.abs(n) == math.huge then
 		return `{n}`
 	end
@@ -2596,42 +3106,30 @@ end
 		after = string.sub(after, 1, -2)
 	end
 
-	local point: string = if after == "" then "" else "." .. after
+	local point: string = if after == "" then "" else decimal_sign(language) .. after
 	return sign .. string.sub(shown, 1, head) .. point .. suffix(step)
 end
 
-local function count(n: number, one: string, many: string?)
-	if n == 1 then
-		return "1 " .. one
+local function count(n: number, one: string, many: string?, language: number)
+	if plural_of(n, language) == 1 then
+		return grouped(n, 0, language) .. " " .. one
 	end
 
-	return grouped(n, 0) .. " " .. (many or one .. "s")
+	return grouped(n, 0, language) .. " " .. (many or one .. "s")
 end
 
-local function ordinal(n: number)
-	local last_two: number = math.abs(n) % 100
-	local suffix_: string
-
-	if last_two >= 11 and last_two <= 13 then
-		suffix_ = "th"
-	else
-		local _3 = math.abs(n) % 10
-
-		if _3 == 1 then
-			suffix_ = "st"
-		elseif _3 == 2 then
-			suffix_ = "nd"
-		elseif _3 == 3 then
-			suffix_ = "rd"
-		else
-			suffix_ = "th"
-		end
-	end
-
-	return grouped(n, 0) .. suffix_
+local function plural(n: number, language: number)
+	return plural_of(n, language)
 end
 
-local function listed(names: {any})
+local function ordinal(n: number, language: number)
+	local number: string = grouped(n, 0, language)
+	local _3 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
+	local before: string, after: string = _3[1], _3[2]
+	return before .. number .. after
+end
+
+local function listed(names: {any}, language: number)
 	local names_len: number = #names
 
 	if names_len == 0 then
@@ -2642,7 +3140,15 @@ local function listed(names: {any})
 		return names[1]
 	end
 
-	return table.concat(rivet_sub_list(names, 1, names_len - 1), ", ") .. " and " .. names[names_len]
+	if names_len == 2 then
+		return names[1] .. list_two(language) .. names[2]
+	end
+
+	return table.concat(rivet_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
+end
+
+local function language_of(player)
+	return language_of_locale(player.LocaleId) or 13
 end
 
 local function Prize_all()
@@ -2733,11 +3239,11 @@ end
 end
 
 local function coins_text(coins: number)
-	return count(coins, "coin", nil)
+	return count(coins, "coin", nil, 13)
 end
 
 local function tickets_text(tickets: number)
-	return count(tickets, "ticket", nil)
+	return count(tickets, "ticket", nil, 13)
 end
 
 local GRASS: Color3 = Color3.fromRGB(96, 156, 70)
