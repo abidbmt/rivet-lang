@@ -9,6 +9,23 @@ pub type TypeId = u32;
 pub type StructId = u32;
 pub type EnumId = u32;
 
+/// Types of their own built into Rivet, for values Roblox's API gives and
+/// takes (`compiler/roblox/api.txt` names them): its name, its base, and
+/// whether a plain value of the base fits where one is wanted. Each is
+/// `Ty::Distinct` at its place in this list, before a game's own. Another
+/// kind never fits where one is wanted.
+pub const BUILT_IN_KINDS: &[(&str, TypeId, bool)] = &[
+    // The ids Roblox hands out. A plain int is no id, so where one is
+    // wanted only that id, or a number written out, fits: a product's id
+    // never passes for a place's.
+    ("PlaceId", INT, false),
+    ("UniverseId", INT, false),
+    ("UserId", INT, false),
+    ("ProductId", INT, false),
+    ("GamePassId", INT, false),
+    ("BadgeId", INT, false),
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Ty {
     /// The type of an expression that already has an error, so one mistake
@@ -134,8 +151,8 @@ impl Default for Types {
             enum_names: Vec::new(),
             param_names: Vec::new(),
             tag_bases: HashMap::new(),
-            distinct_names: Vec::new(),
-            distinct_bases: Vec::new(),
+            distinct_names: BUILT_IN_KINDS.iter().map(|k| k.0.to_string()).collect(),
+            distinct_bases: BUILT_IN_KINDS.iter().map(|k| k.1).collect(),
         };
         for ty in [
             Ty::Error,
@@ -217,8 +234,16 @@ impl Types {
             (Ty::Any, _) | (_, Ty::Any) => true,
             (Ty::Int, Ty::Number) => true,
             // `Coins` is an int, so it fits where any int does; an int is
-            // not Coins.
-            (Ty::Distinct(d), _) => self.fits(self.distinct_bases[*d as usize], to),
+            // not Coins, and no other kind is, unless it is made of Coins.
+            (Ty::Distinct(d), _) => match self.get(self.strip_optional(to)) {
+                Ty::Distinct(w) => self.made_of(*d, *w),
+                _ => self.fits(self.distinct_bases[*d as usize], to),
+            },
+            // A plain value where a kind built into Rivet that takes one is
+            // wanted.
+            (Ty::Int | Ty::Number | Ty::String, Ty::Distinct(w)) if self.plain_fits(*w) => {
+                self.fits(from, self.distinct_bases[*w as usize])
+            }
             (Ty::Nil, Ty::Optional(_)) => true,
             (Ty::Optional(a), Ty::Optional(b)) => self.fits(*a, *b),
             (_, Ty::Optional(b)) => self.fits(from, *b),
@@ -358,12 +383,46 @@ impl Types {
         format!("{name}[{}]", args.join(", "))
     }
 
-    /// A distinct type's base, `int` for `Coins`; any other type itself.
+    /// A distinct type's base, `int` for `Coins`, and for a kind made of
+    /// another kind, that one's; any other type itself.
     pub fn base(&self, id: TypeId) -> TypeId {
-        match self.get(id) {
-            Ty::Distinct(d) => self.distinct_bases[*d as usize],
-            _ => id,
+        let mut id = id;
+        while let Ty::Distinct(d) = self.get(id) {
+            id = self.distinct_bases[*d as usize];
         }
+        id
+    }
+
+    /// Whether the distinct type `d` is `want`, or is made of it: `type
+    /// Vip: GamePassId` is a `GamePassId`.
+    fn made_of(&self, d: u32, want: u32) -> bool {
+        let mut d = d;
+        loop {
+            if d == want {
+                return true;
+            }
+            match self.get(self.distinct_bases[d as usize]) {
+                Ty::Distinct(next) => d = *next,
+                _ => return false,
+            }
+        }
+    }
+
+    /// A kind built into Rivet, by its name: `PlaceId`.
+    pub fn built_in_kind(&mut self, name: &str) -> Option<TypeId> {
+        let i = BUILT_IN_KINDS.iter().position(|k| k.0 == name)?;
+        Some(self.add(Ty::Distinct(i as u32)))
+    }
+
+    /// Whether a plain value of the distinct type `d`'s base fits where it
+    /// is wanted: true only for some kinds built into Rivet.
+    pub fn plain_fits(&self, d: u32) -> bool {
+        BUILT_IN_KINDS.get(d as usize).is_some_and(|k| k.2)
+    }
+
+    /// Whether any program type is a distinct type.
+    pub fn any_distinct(&self) -> bool {
+        (0..self.distinct_names.len() as u32).any(|d| self.ids.contains_key(&Ty::Distinct(d)))
     }
 
     /// Whether a type names a distinct type anywhere in it.
@@ -390,7 +449,7 @@ impl Types {
             return id;
         }
         match self.get(id).clone() {
-            Ty::Distinct(d) => self.distinct_bases[d as usize],
+            Ty::Distinct(_) => self.base(id),
             Ty::Optional(t) => {
                 let t = self.erase(t);
                 self.optional(t)
@@ -621,7 +680,7 @@ impl Types {
                 } else if let Some(&d) = api.datatype_index.get(n) {
                     self.add(Ty::Data(d as u32, Vec::new()))
                 } else {
-                    ANY
+                    self.built_in_kind(n).unwrap_or(ANY)
                 }
             }
             ApiType::Enum(e) => match api.enum_index.get(e) {

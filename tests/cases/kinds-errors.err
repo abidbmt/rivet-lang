@@ -1,4 +1,4 @@
-kinds-errors.rivet:4:13: error[kinds]: a type of its own is made of an int, a number or a string, and this is [int]
+kinds-errors.rivet:4:13: error[kinds]: a type of its own is made of an int, a number, a string or another type of its own, and this is [int]
   4 | type Spots: [int]
     |             ^^^^^
    help: `type Spots: int`; another name for [int] is `type Spots = [int]`
@@ -10,7 +10,7 @@ kinds-errors.rivet:10:9: error[kinds]: `+` on Coins and int: one would pass for 
   10 | let b = coins + count
      |         ^^^^^^^^^^^^^
     help: if this int is Coins, say so where it is made, `x as Coins`, or give it the type `Coins`
-kinds-errors.rivet:11:16: error[wrong-type]: expected Coins, and this is int
+kinds-errors.rivet:11:16: error[kinds]: expected Coins, and this is int: one would pass for the other
   11 | let c: Coins = count
      |                ^^^^^
     help: Coins is a kind of its own: if this is one, say so, `count as Coins`
@@ -38,7 +38,7 @@ kinds-errors.rivet:17:9: error[planned]: `as` between types that aren't a type o
   17 | let i = count as int
      |         ^^^^^^^^^^^^
     help: language.md lists what is built and what is planned
-kinds-errors.rivet:18:15: error[wrong-type]: expected Gems, and this is Coins
+kinds-errors.rivet:18:15: error[kinds]: expected Gems, and this is Coins: one would pass for the other
   18 | let j: Gems = coins
      |               ^^^^^
     help: Gems is a kind of its own: if this is one, say so, `coins as Gems`
