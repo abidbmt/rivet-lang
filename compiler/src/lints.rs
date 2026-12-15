@@ -135,6 +135,10 @@ pub enum Lint {
     /// says, or with the place, `for (i, item) in list.enumerate()`; and
     /// `enumerate()` with its place or its item unnamed.
     IndexLoop,
+    /// `until body` inside `on player.CharacterAdded |body|`: work that ends
+    /// when the body is destroyed, seconds after it dies, which a life from
+    /// `on Players.spawned` ends at the death.
+    UntilBody,
 }
 
 impl Lint {
@@ -182,6 +186,7 @@ impl Lint {
             Lint::NotUploaded => "not_uploaded",
             Lint::IndexLoop => "index_loop",
             Lint::TagsInString => "tags_in_string",
+            Lint::UntilBody => "until_body",
         }
     }
 

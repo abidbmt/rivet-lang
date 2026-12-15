@@ -1271,6 +1271,38 @@ fn to_start(spot: CFrame) {
 }
 ```
 
+What a character does while alive, a regen, a carried load, a timer from a press, ends with its life: `until life`, from `on Players.spawned |player, character, life|` or `player.life`, not `until` the body from `CharacterAdded`, which goes on in a dead body until the next spawn.
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+}
+
+fn slow(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 8
+
+    after(2) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
+```rivet,avoid
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded until player |body| {
+        let character = body as? Character ?? return
+
+        on RunService.Heartbeat until body |dt| {
+            character.Humanoid.Health += dt
+        }
+    }
+}
+```
+
 Anything that changes two players' saves, a trade, a gift or a stake, is one `trade`, with its checks inside it, and the players are told after it.
 
 ```rivet

@@ -1460,6 +1460,30 @@ on Players.entered |player, stay| {
 }
 ```
 
+A character lives from its spawn until it dies, it is removed (a respawn, `LoadCharacterAsync`) or its player leaves, whichever comes first. `on Players.spawned |player, character, life|` runs once each life of a player who can play, on a thread of its own, first for each life there already when the `on` starts; `life` is a `Lifetime` that ends then, before the body is destroyed, so what is tied to it stops at the death, not seconds later at the next spawn. `player.life` is the life now, or `nil` while their character is dead or not there. Dying is the Humanoid's health reaching 0, or its `Died`. `character` is a `Character`: a body whose `Humanoid` or `HumanoidRootPart` is still to come begins its life when they come. `until` a body heard from `CharacterAdded`, or a part named from it, warns (`until_body`), naming `life`; what lasts as long as the body itself, a corpse's glow, goes `until` it outside such a handler. In a test, `ana.Character!.Humanoid.Health = 0` ends Ana's life, and `await ana.LoadCharacterAsync()` gives her a new body where the old one stood.
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+
+    on life.ended {
+        print("{player.Name}'s life ended")
+    }
+}
+
+fn brace(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 8
+
+    after(2) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
 A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's, and it can't be made with `Ready()`, copied, sent or given types. On a client, `Ready.mine` is its own player's, as the server last sent it: read-only, never `nil`, and followed by screens, as a saved struct's `.mine` is. Only the fields client code reads are sent, once the code that changed them is done and only where they differ, and all of them as the player joins; each must hold what a saved field can, or reading it there is an error.
 
 ```rivet
