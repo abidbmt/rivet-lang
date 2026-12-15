@@ -7,7 +7,7 @@ Two rules sit under all of it:
 - **When Rivet has a form for a job, use it,** not the Luau way written in Rivet. A form is checked by the compiler, made fast by it, and read the same in every game.
 - **Say what the code means.** A name that never changes is a `let`. A value that may be missing is `T?`, and the code says what happens when it is. A choice between a few things is an enum.
 
-`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
+`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built. A `luau` block shows the library a game would reach for instead, and compiles with Luau's own compiler.
 
 ## Names and layout
 
@@ -848,7 +848,7 @@ on coin.Touched |hit| {
 
 ## Areas and hits
 
-A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
 
 ```rivet
 use rivet.hits.{ray, players_near}
@@ -867,7 +867,7 @@ on Lava.added |lava| {
     }
 }
 
-fn sling(player: Player) {
+fn zap(player: Player) {
     let body = player.Character ?? return
     let from = body.HumanoidRootPart.Position
     let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
@@ -894,7 +894,7 @@ on lava.Touched |hit| {
     body.Humanoid.TakeDamage(10)
 }
 
-fn sling(player: Player) {
+fn zap(player: Player) {
     let body = player.Character ?? return
     let params = RaycastParams.new()
     params.FilterDescendantsInstances = [body]
@@ -903,6 +903,90 @@ fn sling(player: Player) {
     let model = found.Instance.FindFirstAncestorOfClass("Model") as? Model ?? return
     let other = Players.GetPlayerFromCharacter(model) ?? return
 }
+```
+
+A shot that flies, a pebble, an arrow or a rocket, is an `entity struct` stepped each frame with `ray` from where it was to where it is, falling under `workspace.Gravity`. It meets what a ray meets, and it ends when it lands or has flown its reach.
+
+```rivet
+entity struct Pebble {
+    at: Vector3
+    speed: Vector3
+    left: number = 300
+    thrower: Player
+    body: Model
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let root = body.HumanoidRootPart
+
+    Pebble.add(
+        at: root.Position,
+        speed: root.CFrame.LookVector * 100,
+        thrower: player,
+        body: body,
+    )
+}
+
+on RunService.Heartbeat |dt| {
+    let fall = Vector3(0, -workspace.Gravity, 0)
+
+    for pebble in Pebble {
+        let step = pebble.speed * dt + fall * (dt * dt / 2)
+
+        if let hit = ray(pebble.at, pebble.at + step, except: [pebble.body]) {
+            if let other = hit.player {
+                print("{pebble.thrower.Name} hit {other.Name}")
+            }
+
+            Pebble.remove(pebble)
+            continue
+        }
+
+        pebble.at += step
+        pebble.speed += fall * dt
+        pebble.left -= step.Magnitude
+
+        if pebble.left <= 0 {
+            Pebble.remove(pebble)
+        }
+    }
+}
+```
+
+The library a game reaches for instead is FastCast. It lands in the same place, and costs 3.3 times as much: 2,129 µs a frame for 600 shots flying, against Rivet's 643, on a Roblox server on 2026-12-15 ([research/hits.md](../research/hits.md), Shots).
+
+```luau
+local FastCast = require(ReplicatedStorage.Packages.FastCast)
+local caster = FastCast.new()
+
+local function sling(player: Player)
+	local body = player.Character
+	if not body then
+		return
+	end
+	local root = body.HumanoidRootPart
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { body }
+
+	local behavior = FastCast.newBehavior()
+	behavior.RaycastParams = params
+	behavior.Acceleration = Vector3.new(0, -workspace.Gravity, 0)
+	behavior.MaxDistance = 300
+
+	local cast = caster:Fire(root.Position, root.CFrame.LookVector, 100, behavior)
+	cast.UserData.thrower = player
+end
+
+caster.RayHit:Connect(function(cast, result)
+	local model = result.Instance:FindFirstAncestorOfClass("Model")
+	local other = model and Players:GetPlayerFromCharacter(model)
+	if other then
+		print(`{cast.UserData.thrower.Name} hit {other.Name}`)
+	end
+end)
 ```
 
 ## Players
