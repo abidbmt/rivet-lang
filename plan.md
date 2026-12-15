@@ -361,7 +361,7 @@ The questions say where to look, never what to do. Nothing is condensed by force
 
 A pass may change nothing, as long as every keep is shown on game code.
 
-Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form has been looked at beside all the others on the large games' code, you get one note with every change as before and after, and every test passes. The first two passes, on 15 December, changed four small things and merged no two forms: they wrote a line of why for each keep, the second looked only at what was new, and both had only small games to look at. The third pass comes after steps 22 and 23.
+Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form has been looked at beside all the others on the large games' code, you get one note with every change as before and after, and every test passes. The first two passes, on 15 December, changed four small things and merged no two forms: they wrote a line of why for each keep, the second looked only at what was new, and both had only small games to look at. The third pass comes once the first large game (step 22) builds and plays, so it has a game of real size to judge on, without waiting for the rest of steps 22 and 23; after it, every five games again.
 
 ### So the map never runs out
 
