@@ -1,0 +1,5 @@
+use items.{GunType, Rarity}
+
+for kind in GunType.cases {
+    print(kind.base_stats(10, .Rare))
+}
