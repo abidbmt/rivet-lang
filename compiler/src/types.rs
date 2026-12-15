@@ -615,6 +615,9 @@ impl Types {
             ApiType::Unit => UNIT,
             ApiType::Any => ANY,
             ApiType::Buffer => BUFFER,
+            // A text Roblox reads as rich text: `DisplaySystemMessage`'s
+            // message, a chat message's `Text`.
+            ApiType::Named(n) if n == "Rich" => RICH,
             ApiType::Named(n) => {
                 if let Some(c) = api.class(n) {
                     self.add(Ty::Class(c as u32))

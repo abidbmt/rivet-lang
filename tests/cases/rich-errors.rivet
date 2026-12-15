@@ -51,3 +51,9 @@ server remote fn shout(player: Player, text: Rich) {
 }
 
 let off = TextLabel(RichText: false, Text: unclosed())
+
+client fn chat_text(channel: TextChannel, message: TextChatMessage) {
+    let words: string = message.Text
+    await channel.SendAsync(message.Text)
+    channel.DisplaySystemMessage("<b>{words}")
+}
