@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 610 1 611 2 613 4 614 5 616 6 617 7 619 9 620 10 621 11 627 4 628 37 639 43 641 44 642 45 648 47 651 48 668 49 680 47 686 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 610 1 611 2 613 4 614 5 616 6 617 7 619 9 620 10 621 11 627 4 628 37 639 43 641 44 642 45 648 47 651 48 669 49 681 47 687 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -650,6 +650,7 @@ do
 		do
 			do
 				local _2 = Instance.new("TextLabel")
+				_2.RichText = true
 
 				local function _3()
 					_2.Text = note

@@ -81,6 +81,17 @@ let price: int = math.round(coins * 1.5)
 let most: int = math.max(coins, 10)
 ```
 
+`==` asks whether two are the same value. A number, string, bool, enum case that holds nothing, Vector3, Instance or value struct is the same as another that holds the same; a Result is by what it holds. A list, map, set or plain struct is the same only as itself: two names for one list are `==`, and two lists that hold the same items are not. So one just made, `[:]`, `[1, 2]`, `Set([])`, `Spot(...)`, `copy()`, `filter`, `map` or `list[a..b]`, is never `==` to another, and comparing with it is an error (`same`) whose help writes what is meant: `carried.len() == 0`, or the items, entries or fields one by one. `contains` and a set's `has` ask `==` too. A map's or set's `len()` compared with 0 asks whether it is empty without counting its keys.
+
+```rivet
+let carried: [string: string] = [:]
+let held = carried
+print(held == carried)
+print(carried.len() == 0)
+let row = [1, 2]
+print(row.len() == 2 and row[1] == 1 and row[2] == 2)
+```
+
 `print` shows any value as Rivet writes it: a list `[1, 2]`, a map `["Ana": 9]`, a set `Set(["a"])`, a tuple `(1, "one")`, a struct `Row(name: "Ana", points: 3)`, an enum's case `Hitting(wall: Wall(health: 40), next_swing: 3)`, `nil`, and a string inside any of them in quotes. A map's keys and a set's values come in order, by number when they are numbers and else by their text, so the same value always prints the same. An Instance shows its name and a Roblox value shows as Roblox writes it. A generic function's `T` is shown where its type is known, where the function is called. `error` stops with a message, and gives no value, so it fits where any value goes: `x ?? error("…")` is `x`, or a stop.
 
 ```rivet
@@ -742,7 +753,7 @@ fn give_up(guard: Guard, at: Vector3) {
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, but `len() == 0` asks whether it is empty without counting, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -1746,6 +1757,33 @@ client fn pages(count: int) -> Frame {
 }
 ```
 
+### Text for players
+
+A `Rich` is text with Roblox's rich text tags: `<b>`, `<i>`, `<u>`, `<s>`, `<br/>`, `<font>`, `<stroke>`, `<mark>`, `<uppercase>` (`<uc>`) and `<smallcaps>` (`<sc>`). A string written where a `Rich` is wanted is read as one as Rivet compiles: each tag must be one Roblox has, in lower case, closed in the order it was opened, with its attributes in quotes, `size='24'`, and each `&` an escape, `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` or `&#65;`. A slip is an error, since Roblox shows every tag of a text that leaves one open as written, and leaves out a tag it doesn't know with nothing said. A `{value}` in it is shown as itself: a string's `<` and `&` are escaped as the game runs, so a player's name can't change the text; a `Rich` goes in as it is; a number as it is. An attribute takes a `{value}` too: `color={GOLD}` writes a `Color3` as `#ffd700`. A string given where a `Rich` is wanted is escaped the same way, and a string joined to a `Rich` with `+` too. A label given a `Rich`, as its `Text` or by `label.Text = line`, has `RichText` turned on; `RichText: true` written reads its `Text` as a `Rich`. A `Rich` in a plain string is an error, since its tags would show; a client can't send one, since the server can't trust a client's tags. In Luau a `Rich` is a string.
+
+`rivet.text` writes numbers and counts as players read them (see "Rivet's framework"): `grouped(12345)` is `"12,345"`, `short(45600000)` is `"45.6M"`, `count(eggs, "egg")` is `"1 egg"` or `"3 eggs"`, `ordinal(2)` is `"2nd"`, and `listed(names)` is `"Ana, Bo and Cy"`.
+
+```rivet
+use rivet.text.{grouped, short, count}
+
+let GOLD = Color3.fromRGB(255, 206, 84)
+
+fn hatched(player: Player, odds: int) -> Rich {
+    "<b>{player.DisplayName}</b> hatched <font color={GOLD}>a Phoenix</font>, 1 in {grouped(odds)}"
+}
+
+fn price_line(price: int) -> Rich {
+    "A bigger basket costs <b>{short(price)}</b> coins &amp; holds 2 more"
+}
+
+client fn basket(eggs: int) -> TextLabel {
+    TextLabel(Text: "<i>{count(eggs, "egg")}</i>", RichText: true)
+}
+
+let sign = TextLabel(Text: price_line(64_800), Parent: workspace)
+sign.Text = hatched(Players.playing[1], 444)
+```
+
 ### Input
 
 An `input struct` is what a player does, written once for every device. Each field is an action, and its type says what kind: a `bool` is a button, a `number` from -1 to 1 is two keys or a trigger, a `Vector2` is four keys or a stick, and an `Aim` is a button that says where the player aims. `@keys` names the keys and buttons that do it: a key or button (`.Space`, `.MouseLeftButton`, `.ButtonR2`), two keys for a `number` (`(.Q, .E)`: -1, then +1), four for a `Vector2` (`(.W, .A, .S, .D)`: up, left, down, right) or a stick (`.Thumbstick1`). Every action names a keyboard or mouse key and a gamepad button, and says what its touch button reads, `touch: "Swing"`, or `touch: nil` for none. A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone. Each is a compile error when missing.
@@ -2142,10 +2180,11 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 
 | `use` | What it gives |
 |---|---|
-| `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
+| `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line, a `Rich`, for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing`) |
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
+| `rivet.text.{grouped, short, count, ordinal, listed}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"` |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
 ```rivet
@@ -2470,7 +2509,7 @@ a lot Ana leads
 
 ### Warnings
 
-Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, and a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`), and a rich text tag in a string, `"<b>{name}</b>"`, which shows as written (a `Rich`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
 Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 

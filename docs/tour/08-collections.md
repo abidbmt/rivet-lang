@@ -151,6 +151,34 @@ print(visited.len())
 
 `add`, `remove`, `has`, `len`, `copy`, `clear`, and `for x in set`. In the Luau, a set is the table you would write, `{[value] = true}`.
 
+## The same one
+
+`==` asks whether two are the same list, map or set, not whether they hold the same: a second name for a list is `==` to it, and a copy is not. Compare what they hold item by item:
+
+```rivet
+let route = ["spawn", "cave"]
+let walked = route
+let planned = route.copy()
+print(walked == route)
+print(planned.len() == route.len() and planned[2] == route[2])
+```
+
+So one written out in place is never `==` to another, and Rivet says so:
+
+```rivet,fails
+let bag: [string] = []
+print(bag == [])
+```
+
+```text
+main.rivet:2:7: error[same]: this is always false: `[]` makes a new list, and `==` asks whether two are the same list
+  2 | print(bag == [])
+    |       ^^^^^^^^^
+   help: to ask whether it is empty: `bag.len() == 0`
+```
+
+A struct is the same way ([chapter 5](05-structs.md)), and a value struct is compared by its values. A map's or set's `len() == 0` asks whether it is empty without counting its keys.
+
 ## Tuples
 
 A tuple holds a few values of their own types. A function gives back several values as a tuple, and `let (a, b) = ...` takes one apart:
@@ -196,6 +224,8 @@ mine costs 12
 ["cod": 2, "eel": 1]
 true
 2
+true
+true
 2 to 9
 Ana: 3
 Bo: 5

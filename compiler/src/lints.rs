@@ -125,6 +125,9 @@ pub enum Lint {
     MouseAim,
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
+    /// A rich text tag in a plain string, `"<b>{name}</b>"`, which shows as
+    /// written: a `Rich` reads it.
+    TagsInString,
     /// `for i in 1..list.len()` reading `list[i]`, which `for item in list`
     /// says, or with the place, `for (i, item) in list.enumerate()`; and
     /// `enumerate()` with its place or its item unnamed.
@@ -174,6 +177,7 @@ impl Lint {
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
             Lint::IndexLoop => "index_loop",
+            Lint::TagsInString => "tags_in_string",
         }
     }
 
@@ -1302,6 +1306,7 @@ impl<'a> Linter<'a> {
             | Ty::Number
             | Ty::Moment
             | Ty::String
+            | Ty::Rich
             | Ty::Class(_)
             | Ty::Tag(_)
             | Ty::Kids(_)
@@ -1584,9 +1589,65 @@ impl<'a> Linter<'a> {
     fn older_walk(&mut self, e: TExprId) {
         self.older_in_expr(e);
         self.sort_tie(e);
+        self.tags_in_string(e);
         for c in self.p.children(e) {
             self.older_walk(c);
         }
+    }
+
+    /// `"<b>{name}</b> joined"` as a plain string: Roblox shows its tags as
+    /// written, since only a `Rich` turns a label's `RichText` on, and a
+    /// value in it would be put in unescaped.
+    fn tags_in_string(&mut self, e: TExprId) {
+        let p = self.p;
+        let x = p.expr(e);
+        if !matches!(p.types.get(x.ty), Ty::String) {
+            return;
+        }
+        let texts: Vec<&str> = match &x.kind {
+            TExprKind::String(s) => vec![s.as_str()],
+            TExprKind::Interp(pieces) => pieces
+                .iter()
+                .filter_map(|piece| match piece {
+                    Piece::Text(t) => Some(t.as_str()),
+                    Piece::Value(_) => None,
+                })
+                .collect(),
+            _ => return,
+        };
+        const OPENS: &[&str] = &[
+            "<b>",
+            "<i>",
+            "<u>",
+            "<s>",
+            "<br/>",
+            "<br />",
+            "<uc>",
+            "<sc>",
+            "<uppercase>",
+            "<smallcaps>",
+            "<font ",
+            "<stroke ",
+            "<mark ",
+        ];
+        let Some(tag) = texts
+            .iter()
+            .find_map(|t| OPENS.iter().find(|o| t.contains(*o)))
+        else {
+            return;
+        };
+        let tag = tag.trim_end();
+        let tag = if tag.ends_with('>') {
+            tag.to_string()
+        } else {
+            format!("{tag}>")
+        };
+        self.warn(
+            Lint::TagsInString,
+            x.span,
+            format!("`{tag}` in a string shows as written: a string's tags are plain text"),
+            "a `Rich` reads them, and shows a value put in it as itself: `let line: Rich = \"...\"`, `fn line() -> Rich`, or a label's `Text` with `RichText: true`",
+        );
     }
 
     /// `list.sort(|a, b| a.score >= b.score)`: a function that says yes

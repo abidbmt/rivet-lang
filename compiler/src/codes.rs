@@ -21,6 +21,10 @@ pub const CODES: &[(&str, &str)] = &[
     ("wrong-type", "a value of one type where another is wanted"),
     ("numbers", "an int that would get a fraction"),
     (
+        "same",
+        "`==` with a list, map, set or struct just made, which is never the same one",
+    ),
+    (
         "read-only",
         "a `let`, or a property Roblox only lets you read, set",
     ),
@@ -54,6 +58,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("input", "input structs and their keys"),
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
+    ("rich", "rich text's tags, and a `Rich` where a string goes"),
     ("test", "tests and benches"),
     (
         "plugin",
@@ -70,6 +75,10 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "rich",
+        &["*rich text*", "a `Rich` *", "`*` is given twice in `<*>`"],
+    ),
     (
         "plugin",
         &[
@@ -417,6 +426,15 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "`*` can't go from * to *: *",
             "`*` can't go to *: no case of `*` goes there",
+        ],
+    ),
+    (
+        "same",
+        &[
+            "this is always false: * makes a new *, and `*` asks *",
+            "this is always true: * makes a new *, and `*` asks *",
+            "this is always false: the * written here is a new one, and `*` asks *",
+            "this is always true: the * written here is a new one, and `*` asks *",
         ],
     ),
     (

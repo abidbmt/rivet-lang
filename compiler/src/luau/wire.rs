@@ -951,7 +951,7 @@ impl Writer<'_> {
             Ty::Int => Shape::Int,
             Ty::Number | Ty::Moment => Shape::Number,
             Ty::Bool => Shape::Bool,
-            Ty::String => Shape::Str(cap.unwrap_or(STRING_CAP)),
+            Ty::String | Ty::Rich => Shape::Str(cap.unwrap_or(STRING_CAP)),
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => Shape::Cases(*e),
             Ty::OwnEnum(e, _) => Shape::Case(*e),
             Ty::Data(d, _) => match crate::roblox::api().datatypes[*d as usize].name.as_str() {

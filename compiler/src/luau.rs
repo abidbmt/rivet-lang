@@ -1095,6 +1095,8 @@ fn write_with(
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
         (Builtin::Quote, crate::runtime::QUOTE),
         (Builtin::SubList, crate::runtime::SUB_LIST),
+        (Builtin::Escape, crate::runtime::RICH),
+        (Builtin::Hex, crate::runtime::HEX),
     ] {
         if used
             .iter()
@@ -3194,6 +3196,9 @@ fn reserved_names(p: &Program) -> HashSet<String> {
             TExprKind::Service(s) => {
                 r.insert(s.clone());
             }
+            TExprKind::MapEmpty(..) => {
+                r.insert("next".to_string());
+            }
             _ => {}
         }
     }
@@ -4534,7 +4539,7 @@ impl Writer<'_> {
         match self.p.types.get(ty) {
             Ty::Int => "\"int\"".into(),
             Ty::Number | Ty::Moment => "\"number\"".into(),
-            Ty::String => "\"string\"".into(),
+            Ty::String | Ty::Rich => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d, _) => format!("\"{}\"", api.datatypes[*d as usize].name),
             // A case is kept by its name, so a save outlives a reordering.
@@ -4556,7 +4561,7 @@ impl Writer<'_> {
         match self.p.types.get(ty) {
             Ty::Int => format!("type({v}) == \"number\" and {v} // 1 == {v} and {v} * 0 == 0"),
             Ty::Number | Ty::Moment => format!("type({v}) == \"number\" and {v} * 0 == 0"),
-            Ty::String => format!("type({v}) == \"string\""),
+            Ty::String | Ty::Rich => format!("type({v}) == \"string\""),
             Ty::Bool => format!("type({v}) == \"boolean\""),
             Ty::Data(d, _) => {
                 let name = &api.datatypes[*d as usize].name;
@@ -4630,7 +4635,7 @@ impl Writer<'_> {
             Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => "\"i\"".into(),
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => "\"c\"".into(),
             Ty::OwnEnum(e, _) => self.case_names(*e),
-            Ty::String => "\"s\"".into(),
+            Ty::String | Ty::Rich => "\"s\"".into(),
             _ => "\"v\"".into(),
         }
     }
@@ -7685,6 +7690,7 @@ impl Writer<'_> {
             | K::ListLen(_)
             | K::Push(..)
             | K::MapLen(_)
+            | K::MapEmpty(..)
             | K::NewCase(..)
             | K::Coalesce(..)
             | K::If { .. }
@@ -8346,6 +8352,7 @@ impl Writer<'_> {
             | Ty::Number
             | Ty::Moment
             | Ty::String
+            | Ty::Rich
             | Ty::Nil
             | Ty::Unit
             | Ty::Buffer
@@ -8779,7 +8786,7 @@ impl Writer<'_> {
                     .collect();
                 format!("e{}", names.join(","))
             }
-            Ty::String => "s".into(),
+            Ty::String | Ty::Rich => "s".into(),
             Ty::Data(..) => "v".into(),
             Ty::Unit => "u".into(),
             Ty::Optional(t) => self.shows_as(*t),
@@ -8803,7 +8810,7 @@ impl Writer<'_> {
         Some(match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::Moment => "number".into(),
             Ty::Bool => "boolean".into(),
-            Ty::String => "string".into(),
+            Ty::String | Ty::Rich => "string".into(),
             Ty::Buffer => "buffer".into(),
             Ty::Data(d, _) => {
                 let data = &crate::roblox::api().datatypes[*d as usize];
@@ -10611,6 +10618,14 @@ impl Writer<'_> {
             TExprKind::MapLen(m) => {
                 let v = self.value(*m);
                 Val::atom(format!("rivet_map_len({})", v.text))
+            }
+            TExprKind::MapEmpty(m, is) => {
+                let v = self.value(*m);
+                let sym = if *is { "==" } else { "~=" };
+                Val {
+                    text: format!("next({}) {sym} nil", v.text),
+                    prec: P_CMP,
+                }
             }
             TExprKind::NewList(items) => {
                 let vs = self.values(items);
