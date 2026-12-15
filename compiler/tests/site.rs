@@ -373,7 +373,8 @@ fn pages_show_what_the_compiler_does() {
             specs.push(parse(&game, &std::fs::read_to_string(&p).unwrap()));
         }
     }
-    // In the order the games were made.
+    // In the order the games were made, then large games by name: the
+    // folder's own order differs from one machine to the next.
     let number = |s: &Spec| -> u32 {
         s.title
             .strip_prefix("Game ")
@@ -381,7 +382,7 @@ fn pages_show_what_the_compiler_does() {
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     };
-    specs.sort_by_key(number);
+    specs.sort_by(|a, b| number(a).cmp(&number(b)).then_with(|| a.game.cmp(&b.game)));
     let games = Json::Arr(specs.iter().map(page).collect());
     let mut text = String::new();
     pretty(&Json::Obj(vec![("games".into(), games)]), 0, &mut text);
