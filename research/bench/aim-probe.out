@@ -1,0 +1,18 @@
+sent 7181 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 2 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/a9defad1-cbd1-410c-b7b3-ff51c2e99d12/tasks/a9defad1-cbd1-410c-b7b3-ff51c2e99d12
+--- what the task printed ---
+PreferredInput Enum.PreferredInput.KeyboardAndMouse
+Enum.PreferredInput Enum.PreferredInput.KeyboardAndMouse Enum.PreferredInput.Gamepad Enum.PreferredInput.Touch
+GetMouseLocation true -10000, -10000
+camera Camera 1, 1 -19.696094512939453, 14.09162425994873, -19.30388641357422
+rivet_aims true 
+tap binding Tap Enum.InputBindingType.Scriptable
+ray 0, 19.77639389038086, 39.55278778076172 0, -0.44721361994743347, -0.8944272398948669
+Fire true nil
+pressed 1
+aim 0, 1, 2 SpawnLocation
+now -7710.2255859375, 6915.98974609375, -3408.610107421875 nil
+sky 0, 1020.5, 40 nil 1000.5
+dot true
+---
+returned: ["PreferredInput Enum.PreferredInput.KeyboardAndMouse\nEnum.PreferredInput Enum.PreferredInput.KeyboardAndMouse Enum.PreferredInput.Gamepad Enum.PreferredInput.Touch\nGetMouseLocation true -10000, -10000\ncamera Camera 1, 1 -19.696094512939453, 14.09162425994873, -19.30388641357422\nrivet_aims true \ntap binding Tap Enum.InputBindingType.Scriptable\nray 0, 19.77639389038086, 39.55278778076172 0, -0.44721361994743347, -0.8944272398948669\nFire true nil\npressed 1\naim 0, 1, 2 SpawnLocation\nnow -7710.2255859375, 6915.98974609375, -3408.610107421875 nil\nsky 0, 1020.5, 40 nil 1000.5\ndot true"]
