@@ -1,12 +1,10 @@
 //! `rivet dev`: the one command to leave running while you work. It builds
 //! the game, runs its tests off Roblox, and does both again each time a
-//! `.rivet` file is saved. Studio's own Script Sync keeps the place up to
-//! date: it syncs `ServerScriptService.Rivet` and
-//! `StarterPlayer.StarterPlayerScripts.Rivet` with the build's two `studio/`
-//! folders, and the build rewrites only the scripts whose text changed, so a
-//! save shows in Studio with nothing else to do.
+//! `.rivet` file or `rivet.toml` is saved. Each build goes to Studio through
+//! Rivet's own plugin (`sync.rs`), which finds `rivet dev` by itself and keeps
+//! the open place in step: a save shows in Studio with nothing else to do.
 //!
-//! Files are watched by reading their times and sizes four times a second:
+//! Files are watched by reading their times and sizes ten times a second:
 //! no dependency, and a game's few dozen files cost nothing to look at.
 
 use std::io::Write;
@@ -15,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::optimize::Level;
 use crate::project;
+use crate::sync;
 
 /// Each `.rivet` file of a project, with when it last changed and its size.
 type Snapshot = Vec<(PathBuf, SystemTime, u64)>;
@@ -30,7 +29,10 @@ fn snapshot(dir: &Path) -> Snapshot {
                 if path.file_name().is_some_and(|n| n != "build") {
                     walk(&path, out);
                 }
-            } else if path.extension().is_some_and(|x| x == "rivet")
+            } else if (path.extension().is_some_and(|x| x == "rivet")
+                || path
+                    .file_name()
+                    .is_some_and(|n| n == crate::packages::MANIFEST))
                 && let Ok(meta) = entry.metadata()
             {
                 let changed = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
@@ -44,38 +46,37 @@ fn snapshot(dir: &Path) -> Snapshot {
     out
 }
 
-/// One build and test run, as the lines `rivet dev` prints for it.
-pub fn step(dir: &Path, level: Level, luau: &Path) -> String {
+/// One build: the lines `rivet dev` prints for it, and the build, or its
+/// errors. Its tests run after it has gone to Studio.
+fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
     let started = Instant::now();
     let built = match project::build(dir, level) {
         Ok(b) => b,
         Err(e) => {
-            let mut out = e;
+            let mut out = e.clone();
             if !out.ends_with('\n') {
                 out.push('\n');
             }
             out.push_str("not built: Studio keeps the last build\n");
-            return out;
+            return (out, Err(e));
         }
     };
-    let studio: Vec<&String> = built
-        .changed
-        .iter()
-        .filter(|c| c.starts_with("studio/"))
+    let changed: Vec<&str> = ["main", "client"]
+        .into_iter()
+        .filter(|s| built.changed.iter().any(|c| *c == format!("luau/{s}.luau")))
         .collect();
     let mut out = built.warnings.clone();
     out.push_str(&format!(
         "built {} in {} ms: {}\n",
         built.layout.name,
         started.elapsed().as_millis(),
-        match studio.len() {
-            0 => "no script changed".to_string(),
-            1 => format!("{} changed", studio[0]),
-            n => format!("{n} scripts changed"),
+        match changed.as_slice() {
+            [] => "no script changed".to_string(),
+            [one] => format!("{one} changed"),
+            _ => "main and client changed".to_string(),
         }
     ));
-    out.push_str(&tests(dir, level, luau));
-    out
+    (out, Ok(built))
 }
 
 /// The program's tests, run off Roblox: a line when all pass, the report
@@ -110,50 +111,101 @@ fn tests(dir: &Path, level: Level, luau: &Path) -> String {
     }
 }
 
-/// Where Studio's Script Sync should point, as the lines that say so.
-pub fn studio_note(dir: &Path) -> String {
-    let build = dir
-        .canonicalize()
-        .unwrap_or_else(|_| dir.to_path_buf())
-        .join("build");
-    let show = |rel: &str| {
-        let p = rel.split('/').fold(build.clone(), |p, part| p.join(part));
-        // Windows' canonical paths start with \\?\, which Studio's folder
-        // picker does not take.
-        p.display()
-            .to_string()
-            .trim_start_matches(r"\\?\")
-            .to_string()
+/// Gives a build to the plugin: the build, or its errors.
+fn send(server: &Option<sync::Server>, dir: &Path, outcome: &Result<project::Built, String>) {
+    let Some(server) = server else {
+        return;
     };
-    let mut out = String::from(
-        "In Studio, sync each Rivet folder once: right-click it in the Explorer, then\n\
-         Script Sync > Sync with Directory, and pick its folder (\"Keep Disk\" if asked):\n",
-    );
-    out.push_str(&format!(
-        "  ServerScriptService.Rivet                 {}\n",
-        show(project::STUDIO_SERVER)
-    ));
-    if build.join(project::STUDIO_CLIENT).exists() {
-        out.push_str(&format!(
-            "  StarterPlayer.StarterPlayerScripts.Rivet  {}\n",
-            show(project::STUDIO_CLIENT)
-        ));
+    let result = match outcome {
+        Ok(built) => project::place_settings(dir)
+            .and_then(|authority| server.built(&built.layout, authority)),
+        Err(e) => {
+            server.failed(e);
+            Ok(())
+        }
+    };
+    if let Err(e) = result {
+        println!("not sent to Studio: {e}");
     }
-    out.push_str("Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes build/place.rbxl with them: open it in Studio.\n");
-    out
 }
 
-/// Builds and tests, then again after every save, until stopped.
+/// A path as a person types it: Windows' canonical paths start with `\\?\`.
+fn shown(path: &Path) -> String {
+    path.display()
+        .to_string()
+        .trim_start_matches(r"\\?\")
+        .to_string()
+}
+
+/// Builds and tests, then again after every save, until stopped. Each build
+/// goes to Studio. The plugin is put in Studio's plugins folder if it isn't
+/// there, and the game's place is made if there is none, so the first
+/// `rivet dev` needs nothing else.
 pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     let mut stdout = std::io::stdout();
+    match sync::install_plugin() {
+        Ok(sync::Installed::Written(file)) => println!(
+            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it",
+            shown(&file)
+        ),
+        Ok(_) => {}
+        Err(e) => println!("Rivet's Studio plugin could not be put in: {e}"),
+    }
+    let game = dir
+        .canonicalize()
+        .ok()
+        .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "rivet".to_string());
+    let server = match sync::Server::start(&game, dir, |line| println!("{line}")) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            println!("{e}");
+            None
+        }
+    };
     // Looked at before the first build, so a save during it is not missed.
     let mut seen = snapshot(dir);
-    let _ = write!(stdout, "{}", step(dir, level, luau));
-    let _ = write!(stdout, "{}", studio_note(dir));
+    let (text, outcome) = step(dir, level);
+    let _ = write!(stdout, "{text}");
+    send(&server, dir, &outcome);
+    if outcome.is_ok() {
+        let _ = write!(stdout, "{}", tests(dir, level, luau));
+    }
+    let build = outcome
+        .as_ref()
+        .map(|b| b.build.clone())
+        .unwrap_or_else(|_| dir.join("build"));
+    let place = project::PLACE_FILES[..2]
+        .iter()
+        .map(|f| build.join(f))
+        .find(|p| p.exists());
+    let place = match place {
+        Some(p) => Some(p),
+        None if outcome.is_ok() => match project::place(dir, level, None, false) {
+            Ok(made) => {
+                println!("made {}", shown(&made.place));
+                Some(made.place)
+            }
+            Err(e) => {
+                println!("no place made: {e}");
+                None
+            }
+        },
+        None => None,
+    };
+    if let Some(server) = &server {
+        let open = place
+            .map(|p| format!("open {} in Studio", shown(&p)))
+            .unwrap_or_else(|| "open the game's place in Studio".to_string());
+        println!(
+            "syncing with Studio on 127.0.0.1:{}: {open}, and Rivet's plugin syncs it by itself",
+            server.port
+        );
+    }
     let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", dir.display());
     let _ = stdout.flush();
     loop {
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(100));
         let now = snapshot(dir);
         if now == seen {
             continue;
@@ -170,7 +222,13 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
             settled = again;
         }
         seen = settled;
-        let _ = write!(stdout, "\n{}", step(dir, level, luau));
+        let (text, outcome) = step(dir, level);
+        let _ = write!(stdout, "\n{text}");
+        let _ = stdout.flush();
+        send(&server, dir, &outcome);
+        if outcome.is_ok() {
+            let _ = write!(stdout, "{}", tests(dir, level, luau));
+        }
         let _ = stdout.flush();
     }
 }
