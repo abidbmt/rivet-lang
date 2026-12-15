@@ -180,6 +180,7 @@ impl Checker<'_> {
                             pats: vec![Pattern::Case(ci as u32, Vec::new())],
                             guard: None,
                             body: tail(t),
+                            within: None,
                         });
                         continue;
                     }
@@ -211,6 +212,7 @@ impl Checker<'_> {
                         pats: vec![Pattern::Case(ci as u32, binds)],
                         guard: None,
                         body: tail(t),
+                        within: None,
                     });
                 }
                 let scrutinee = self.read(v, span);
@@ -228,6 +230,7 @@ impl Checker<'_> {
                             pats: vec![Pattern::Case(ci as u32, vec![None])],
                             guard: None,
                             body: tail(text),
+                            within: None,
                         });
                         continue;
                     }
@@ -244,6 +247,7 @@ impl Checker<'_> {
                         pats: vec![Pattern::Case(ci as u32, vec![Some(b)])],
                         guard: None,
                         body: tail(text),
+                        within: None,
                     });
                 }
                 let scrutinee = self.read(v, span);
