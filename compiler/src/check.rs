@@ -12559,6 +12559,16 @@ impl<'a> Checker<'a> {
         // out does; a plain number where the kind divides it, `n / turn`.
         let loose = |k: TypeId| matches!(t.get(k), Ty::Distinct(d) if t.plain_fits(*d));
         let plain_num = |x: TypeId| matches!(t.get(x), Ty::Int | Ty::Number);
+        // A Vector3 scaled by an angle, `right * beta`: the angle is the
+        // number it is.
+        let data = |x: TypeId| matches!(t.get(x), Ty::Data(..));
+        if (da && loose(aty) && data(bty)) || (db && loose(bty) && data(aty)) {
+            let (pa, pb) = (t.base(aty), t.base(bty));
+            let ty = self.data_op(pa, op.symbol(), pb)?;
+            return Some(self.p.add(TExprKind::Binary(top, a, b), ty, span));
+        }
+        let t = &self.p.types;
+        let loose = |k: TypeId| matches!(t.get(k), Ty::Distinct(d) if t.plain_fits(*d));
         let (wa, wb) = (self.written_number(a), self.written_number(b));
         if (da && !wa && !db && loose(aty) && plain_num(bty))
             || (db && !wb && !da && loose(bty) && plain_num(aty))

@@ -68,6 +68,43 @@
       ]
     },
     {
+      "game": "tailwind",
+      "title": "Large game: Tailwind",
+      "about": "A flight simulator over three islands: fly a trainer, an airliner or a jet between airports for pay, graded by how you land. The pilot's client flies the aircraft at 240 steps a second, and the server follows every flight through its phases, from what it sees, with an enum that lists each phase's moves.",
+      "beside": [
+        {
+          "title": "A flight's phases, followed by the server",
+          "file": "watch.rivet",
+          "line": 84,
+          "note": "Each arm of the `match` knows which phase it is in, so a move its phase doesn't list is an error before the game runs. By hand, the phases are tables with a `kind` string, and a table of moves is checked as the game runs, only on the flights that make the wrong move.",
+          "rivet": "pub fn follow(watch: Watch, sample: Sample) -> Happened {\n    let speed = Vector3(sample.velocity.X, 0, sample.velocity.Z).Magnitude\n    let aloft = sample.wheels_up > AIRBORNE\n    let sinking = -sample.velocity.Y\n\n    match watch.phase {\n        Parked => {\n            if speed > ROLLING {\n                watch.phase = .Taxiing(from: sample.at)\n            }\n        }\n        Taxiing(from) => {\n            if aloft {\n                watch.phase = .Flying(since: sample.now, took_off: sample.at, sink: sinking)\n                return .TookOff(from)\n            }\n\n            if speed < ROLLING {\n                watch.phase = .Parked\n                return .Stopped(sample.at)\n            }\n        }\n        Flying(since, took_off, sink) => {\n            if aloft {\n                watch.phase = .Flying(since, took_off, sink: sinking)\n            } else {\n                watch.phase = .Landing(down: sample, sink: math.max(sink, sinking), bounces: 0)\n            }\n        }\n        Landing(down, sink, bounces) => {\n            if aloft {\n                watch.phase = .Landing(down, sink, bounces: bounces + 1)\n            } else if speed < SLOWED {\n                watch.phase = .Taxiing(from: sample.at)\n                return .Landed(at: down, sink, bounces)\n            }\n        }\n        Wrecked => {}\n    }\n\n    Happened.Nothing\n}\n",
+          "server": "@native local function follow(watch: {any}, sample_: {any})\n\tlocal sample_velocity: vector = sample_.velocity\n\tlocal speed: number = vector.magnitude(Vector3.new(sample_velocity.X, 0, sample_velocity.Z))\n\tlocal aloft_: boolean = sample_.wheels_up > 1.5\n\tlocal sinking: number = -sample_velocity.Y\n\tlocal _13 = watch.phase\n\tlocal _14 = _13[1]\n\n\tif _14 == \"Parked\" then\n\t\tif speed > 1 then\n\t\t\twatch.phase = {\"Taxiing\", sample_.at}\n\t\tend\n\telseif _14 == \"Taxiing\" then\n\t\tlocal from = _13[2]\n\n\t\tif aloft_ then\n\t\t\twatch.phase = {\"Flying\", sample_.now, sample_.at, sinking}\n\t\t\treturn {\"TookOff\", from}\n\t\tend\n\n\t\tif speed < 1 then\n\t\t\twatch.phase = Phase_Parked\n\t\t\treturn {\"Stopped\", sample_.at}\n\t\tend\n\telseif _14 == \"Flying\" then\n\t\tlocal since, took_off, sink = _13[2], _13[3], _13[4]\n\n\t\tif aloft_ then\n\t\t\twatch.phase = {\"Flying\", since, took_off, sinking}\n\t\telse\n\t\t\twatch.phase = {\"Landing\", sample_, math.max(sink, sinking), 0}\n\t\tend\n\telseif _14 == \"Landing\" then\n\t\tlocal down, sink, bounces = _13[2], _13[3], _13[4]\n\n\t\tif aloft_ then\n\t\t\twatch.phase = {\"Landing\", down, sink, bounces + 1}\n\t\telseif speed < 15 then\n\t\t\twatch.phase = {\"Taxiing\", sample_.at}\n\t\t\treturn {\"Landed\", down, sink, bounces}\n\t\tend\n\telse\n\tend\n\n\treturn Happened_Nothing\nend\n\n",
+          "client": null,
+          "by_hand": "type Phase =\n\t{ kind: \"Parked\" }\n\t| { kind: \"Taxiing\", from: Vector3 }\n\t| { kind: \"Flying\", since: number, tookOff: Vector3, sink: number }\n\t| { kind: \"Landing\", down: Sample, sink: number, bounces: number }\n\t| { kind: \"Wrecked\" }\n\n-- Where each phase may go, checked as the game runs.\nlocal MOVES = {\n\tParked = { Parked = true, Taxiing = true, Wrecked = true },\n\tTaxiing = { Taxiing = true, Parked = true, Flying = true, Wrecked = true },\n\tFlying = { Flying = true, Landing = true, Wrecked = true },\n\tLanding = { Landing = true, Taxiing = true, Flying = true, Wrecked = true },\n\tWrecked = {},\n}\n\nlocal function move(watch: Watch, to: Phase)\n\tif not MOVES[watch.phase.kind][to.kind] then\n\t\terror(`a flight can't go from {watch.phase.kind} to {to.kind}`)\n\tend\n\n\twatch.phase = to\nend\n\nlocal function follow(watch: Watch, sample: Sample): Happened\n\tlocal speed = Vector3.new(sample.velocity.X, 0, sample.velocity.Z).Magnitude\n\tlocal aloft = sample.wheelsUp > AIRBORNE\n\tlocal sinking = -sample.velocity.Y\n\tlocal phase = watch.phase\n\n\tif phase.kind == \"Parked\" then\n\t\tif speed > ROLLING then\n\t\t\tmove(watch, { kind = \"Taxiing\", from = sample.at })\n\t\tend\n\telseif phase.kind == \"Taxiing\" then\n\t\tif aloft then\n\t\t\tmove(watch, { kind = \"Flying\", since = sample.now, tookOff = sample.at, sink = sinking })\n\t\t\treturn { kind = \"TookOff\", at = phase.from }\n\t\tend\n\n\t\tif speed < ROLLING then\n\t\t\tmove(watch, { kind = \"Parked\" })\n\t\t\treturn { kind = \"Stopped\", at = sample.at }\n\t\tend\n\telseif phase.kind == \"Flying\" then\n\t\tif aloft then\n\t\t\tmove(watch, { kind = \"Flying\", since = phase.since, tookOff = phase.tookOff, sink = sinking })\n\t\telse\n\t\t\tmove(watch, { kind = \"Landing\", down = sample, sink = math.max(phase.sink, sinking), bounces = 0 })\n\t\tend\n\telseif phase.kind == \"Landing\" then\n\t\tif aloft then\n\t\t\tmove(watch, { kind = \"Landing\", down = phase.down, sink = phase.sink, bounces = phase.bounces + 1 })\n\t\telseif speed < SLOWED then\n\t\t\tmove(watch, { kind = \"Taxiing\", from = sample.at })\n\t\t\treturn { kind = \"Landed\", at = phase.down, sink = phase.sink, bounces = phase.bounces }\n\t\tend\n\tend\n\n\treturn { kind = \"Nothing\" }\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A touchdown that skips the landing",
+          "file": "watch.rivet",
+          "line": 110,
+          "before": "watch.phase = .Landing(down: sample, sink: math.max(sink, sinking), bounces: 0)",
+          "after": "watch.phase = .Parked",
+          "note": "In Luau, `move` stops the server's watch with \"a flight can't go from Flying to Parked\", on the first flight that touches down, and that aircraft's landing is never judged.",
+          "error": "watch.rivet:110:17: error[goes]: `watch.phase` can't go from Flying to Parked: Flying goes to Flying, Landing or Wrecked\n  110 |                 watch.phase = .Parked\n      |                 ^^^^^^^^^^^^^^^^^^^^^\n     help: if it may, name it after `Flying ->` in `enum Phase`\n"
+        },
+        {
+          "title": "Feet shown as knots",
+          "file": "cockpit.rivet",
+          "line": 149,
+          "before": "airspeed: knots(flight.airspeed),",
+          "after": "airspeed: feet(flight.airspeed),",
+          "note": "In Luau both are numbers, and the airspeed tape reads 3.28 times the metres a second, not 1.94: about 70% fast, so pilots fly their approach slow and stall.",
+          "error": "cockpit.rivet:149:19: error[kinds]: expected Knots, and this is Feet: one would pass for the other\n  149 |         airspeed: feet(flight.airspeed),\n      |                   ^^^^^^^^^^^^^^^^^^^^^\n     help: Knots is a kind of its own: if this is one, say so, `feet(flight.airspeed) as Knots`\n"
+        }
+      ]
+    },
+    {
       "game": "vesteria",
       "title": "Large game: Vesteria",
       "about": "Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.",
