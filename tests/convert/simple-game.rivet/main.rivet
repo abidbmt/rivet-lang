@@ -1,11 +1,8 @@
 let leaderboard_store = DataStoreService.GetOrderedDataStore("GlobalCoinLeaderboard")!
 
 -- 1. NEW: Create a glowing neon background (Glow Frame)
-
 -- Make the frame slightly wider and taller than the main board, but thinner
-
 -- Place 0.2 studs behind the main board
-
 -- Beautiful golden-orange color for coins
 -- The material that makes the object glow
 Part(
