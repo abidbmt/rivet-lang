@@ -1,0 +1,5 @@
+# Written by rivet: the exact packages and products this game builds with. Keep it beside rivet.toml.
+
+# The developer products of Roblox game 55, by the name players see.
+[products.55]
+"250 coins" = 3412341234

@@ -91,7 +91,11 @@ Takes a package out of the game.
 
 ### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
 
-Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`.
+Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`. It makes the game's products first, as `rivet products` does.
+
+### `rivet products <project> <place id>`
+
+Makes each `@product` the game declares in the place's game through Open Cloud, or changes the one there to match the code, and writes their ids into `rivet.lock`, where every build reads them. A product of the same name made by hand is taken up; one the code no longer declares is taken off sale. The key needs Developer Products read and write.
 
 ### `rivet errors <project> [<versions>]`
 

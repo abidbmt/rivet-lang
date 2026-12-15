@@ -46,15 +46,15 @@ cargo run -- place ../examples/beacons     # build/place.rbxl: open it in Studio
 python3 ../tests/roblox/run.py beacons     # a whole match and a purchase on real Roblox
 ```
 
-Saving needs a published place with Studio access to API services on. The coin pack needs a
-developer product of the place's own: make one in the Creator Dashboard (Monetization, Developer
-Products) and put its id in `@product(...)` in fighter.rivet. Until then the Robux button opens
-Roblox's prompt for an id that isn't the game's, which Roblox turns down.
+Saving needs a published place with Studio access to API services on. The coin pack is a
+developer product of the test game, product 3746135600, made by `rivet products` from its
+`@product` in fighter.rivet; rivet.lock keeps its id. For another game, run
+`cargo run -- products ../examples/beacons <place id>` (or `rivet publish`, which does it first).
 
 ## The purchase
 
 ```rivet
-@product(3485522871)
+@product("250 coins", robux: 25)
 pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     fighter.coins += PACK_COINS
     fighter.packs += 1

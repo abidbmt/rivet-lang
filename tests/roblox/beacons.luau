@@ -9,7 +9,7 @@
 local real = game
 local PART = "{{PART}}"
 local store = real:GetService("DataStoreService"):GetDataStore("Fighter")
-local PACK = 3485522871
+local PACK = 3746135600
 local GRANTED = Enum.ProductPurchaseDecision.PurchaseGranted
 local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
 

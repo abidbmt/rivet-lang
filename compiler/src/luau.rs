@@ -1515,7 +1515,9 @@ fn write_with(
             .iter()
             .enumerate()
             .filter_map(|(i, f)| {
-                let id = f.product?;
+                // One not made on Roblox yet can't be bought, so nothing
+                // waits for its purchases.
+                let id = f.product.as_ref()?.id?;
                 let l = *f.params.get(1)?;
                 let Ty::Struct(s, _) = program.types.get(program.locals[l as usize].ty) else {
                     return None;
@@ -1525,10 +1527,8 @@ fn write_with(
                 let mut started = String::new();
                 string(&mut started, &format!("product `{}`", f.name));
                 Some(format!(
-                    "[{}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
-                    number(id),
-                    w.saved_names[*s as usize],
-                    w.fn_names[i]
+                    "[{id}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
+                    w.saved_names[*s as usize], w.fn_names[i]
                 ))
             })
             .collect();
@@ -8524,12 +8524,24 @@ impl Writer<'_> {
             }
             TExprKind::Call(f, _)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind
-                    && let Some(id) = self.p.fns[fid as usize].product =>
+                    && let Some(product) = &self.p.fns[fid as usize].product =>
             {
-                Val::atom(format!(
-                    "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {})",
-                    number(id)
-                ))
+                match product.id {
+                    Some(id) => Val::atom(format!(
+                        "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {id})"
+                    )),
+                    None => {
+                        let mut text = String::new();
+                        string(
+                            &mut text,
+                            &format!(
+                                "the product \"{}\" isn't on Roblox yet: `rivet products <game> <place>` makes it",
+                                product.name
+                            ),
+                        );
+                        Val::atom(format!("warn({text})"))
+                    }
+                }
             }
             TExprKind::Call(f, args)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind

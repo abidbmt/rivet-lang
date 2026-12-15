@@ -4047,5 +4047,5 @@ task.spawn(rivet_thread("`spawn` at main.rivet:6", function()
 	rivet_top.run_matches()
 end))
 
-rivet_saved_start({Fighter}, { [3485522871] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
+rivet_saved_start({Fighter}, { [3746135600] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
 return nil

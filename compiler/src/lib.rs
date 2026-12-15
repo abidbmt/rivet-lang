@@ -28,6 +28,7 @@ pub mod names;
 pub mod optimize;
 pub mod packages;
 pub mod place;
+pub mod products;
 pub mod profile;
 pub mod project;
 pub mod proofs;
@@ -156,6 +157,16 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
     roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
 }
 
+/// The developer products a game declares, in the order written: what
+/// `rivet products` makes on Roblox.
+pub fn products(file: &SourceFile) -> Result<Vec<typed::Product>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            checked(file).map(|(p, _)| p.fns.into_iter().filter_map(|f| f.product).collect())
+        })
+    })
+}
+
 /// The typed program, and what the lints found in it. The lints read the
 /// program as the checker gave it, before any optimization level, so every
 /// level gives the same warnings.
@@ -164,6 +175,12 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     let (mut program, diags, names) = check::check_names(&tree, &file.parts, None);
     if !diags.is_empty() {
         return Err(diags);
+    }
+    // Each developer product's id, where `rivet products` made it.
+    for f in program.fns.iter_mut() {
+        if let Some(p) = &mut f.product {
+            p.id = file.products.get(&p.name).copied();
+        }
     }
     let warnings = lints::lint(&tree, &program, &names, file);
     // How entity structs are kept is chosen before any optimization level,

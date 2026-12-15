@@ -220,6 +220,13 @@ pub fn load_using(
         }
     }
     file.scopes = scopes;
+    // The ids of the game's developer products, where `rivet products` made them.
+    if let Some(made) = crate::packages::Lock::read(dir)
+        .map_err(LoadError::Io)?
+        .and_then(|l| l.products)
+    {
+        file.products = made.ids.into_iter().collect();
+    }
     Ok(file)
 }
 
