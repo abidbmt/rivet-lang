@@ -1190,6 +1190,15 @@ fn reset_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
         .collect()
 }
 
+/// The keys a life's end sets back: a player struct's `@life` fields.
+fn life_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
+    p.structs[s as usize]
+        .life
+        .iter()
+        .map(|f| ShowKey::Field(s, f.clone()))
+        .collect()
+}
+
 fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
     if let Some((ks, _)) = change_keys(p, mk, e) {
         t.keys.extend(ks);
@@ -1222,6 +1231,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
             t.keys.insert(ShowKey::Tagged(*s));
         }
         TExprKind::PlayerReset(s) => t.keys.extend(reset_keys(p, *s)),
+        TExprKind::PlayerLifeReset(s, _) => t.keys.extend(life_keys(p, *s)),
         _ => {}
     }
     for c in p.children(e) {
@@ -1508,6 +1518,12 @@ impl Mark<'_> {
                     if let TExprKind::PlayerReset(sid) = p.expr(*expr).kind =>
                 {
                     (reset_keys(p, sid), None, *span)
+                }
+                // One player's: the record is the one that changed.
+                TStmt::Expr { expr, span }
+                    if let TExprKind::PlayerLifeReset(sid, record) = p.expr(*expr).kind =>
+                {
+                    (life_keys(p, sid), Some(record), *span)
                 }
                 TStmt::Expr { expr, span } => match change_keys(p, self.mk, *expr) {
                     Some((k, t)) => (k, Some(t), *span),

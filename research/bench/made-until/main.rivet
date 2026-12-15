@@ -1,0 +1,50 @@
+fn by_hand(count: int) {
+    let life = Lifetime()
+
+    for _ in 1..count {
+        let p = Part(Parent: workspace)
+
+        on life.ended {
+            p.Destroy()
+        }
+    }
+
+    life.end()
+}
+
+fn tied(count: int) {
+    let life = Lifetime()
+
+    for _ in 1..count {
+        Part(Parent: workspace) until life
+    }
+
+    life.end()
+}
+
+fn bare(count: int) {
+    for _ in 1..count {
+        Part(Parent: workspace).Destroy()
+    }
+}
+
+fn time_of(run: fn(int)) -> number {
+    var times: [number] = []
+
+    for _ in 1..9 {
+        let start = os.clock()
+
+        for _ in 1..50 {
+            run(100)
+        }
+
+        times.push((os.clock() - start) / 5000 * 1e6)
+    }
+
+    times.sort(|a, b| a < b)
+    times[5]
+}
+
+for round in 1..3 {
+    print("round {round}: nothing tied {time_of(bare)} us, by hand {time_of(by_hand)} us, until {time_of(tied)} us a part")
+}

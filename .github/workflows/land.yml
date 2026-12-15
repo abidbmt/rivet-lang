@@ -6,14 +6,13 @@ name: land
 # and only then does it merge. A thread puts its pull request in the queue
 # with `python3 tools/land.py <number>`.
 #
-# It starts when a pull request is labelled `land`, when a pull request's
-# checks finish (one in the queue may have been waiting on them), and by hand.
-# Every run takes the whole queue, so a run that waits behind another and is
-# replaced by a newer one loses nothing.
+# It starts when tools/land.py puts a pull request in the queue, when a pull
+# request's checks finish (one in the queue may have been waiting on them),
+# and by hand. Every run takes the whole queue, so a run that waits behind
+# another and is replaced by a newer one loses nothing. (Not on a label:
+# GitHub refuses pull_request_target on a public repository by default.)
 
 on:
-  pull_request_target:
-    types: [labeled]
   workflow_run:
     workflows: [tests, release]
     types: [completed]
@@ -32,7 +31,6 @@ permissions:
 
 jobs:
   land:
-    if: github.event_name != 'pull_request_target' || github.event.label.name == 'land'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

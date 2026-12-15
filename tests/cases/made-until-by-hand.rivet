@@ -1,0 +1,27 @@
+-- An Instance destroyed by hand when a `Lifetime` ends, which `until` after it says.
+fn light_up(lamp: Model, lit: Lifetime) {
+    let glow = PointLight(Parent: lamp)
+
+    on RunService.Heartbeat until lit {
+        glow.Brightness = 1 + math.sin(os.clock() * 4)
+    }
+
+    on lit.ended {
+        glow.Destroy()
+    }
+}
+
+fn mark(body: Model, round: Lifetime) {
+    let spark = Sparkles(Parent: body)
+
+    on round.ended {
+        print("round over")
+        spark.Destroy()
+    }
+}
+
+let lamp = Model(Parent: workspace)
+let lit = Lifetime()
+light_up(lamp, lit)
+mark(lamp, lit)
+lit.end()
