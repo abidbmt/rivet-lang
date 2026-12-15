@@ -106,7 +106,7 @@ Rivet's debugger, on stdin and stdout, for an editor to start (the Debug Adapter
 
 ### `rivet add [<project>] <package> [as <name>]`
 
-Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `@1.2` after either a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `products.lock` pins it. See [Packages and Luau](../guides/packages.md).
+Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `rivet:scope/name` a Rivet one from the registry the game's `rivet.toml` names, `@1.2` after any of them a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `rivet.lock` pins it. See [Packages and Luau](../guides/packages.md).
 
 ### `rivet remove [<project>] <name>`
 
@@ -123,6 +123,8 @@ Turns a Luau game laid out for Rojo (`default.project.json` and its files) into 
 ### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
 
 Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`. It makes the game's products first, as `rivet products` does.
+
+`rivet publish <package>`, given a Rivet package (a folder with `lib.rivet`) and no place, puts it in the Rivet registry its `rivet.toml` names, `[registry] rivet = "..."`, under its `[package]` `name` and `version`. See [Publishing a Rivet package](../guides/packages.md#publishing-a-rivet-package).
 
 ### `rivet products <project> <place id>`
 

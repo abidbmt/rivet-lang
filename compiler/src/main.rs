@@ -37,6 +37,9 @@ usage:
                                     through Open Cloud: a saved version, or with --live a
                                     published one; --restart then moves players on older
                                     versions to it. The key is $ROBLOX_API_KEY
+  rivet publish <package>           check a Rivet package and put this version of it in the
+                                    registry its rivet.toml names, where games add it as
+                                    `rivet:scope/name`
   rivet products <project> <place id>
                                     make the game's developer products, each `@product`, in
                                     the place's game through Open Cloud, or change them to
@@ -57,8 +60,9 @@ usage:
                                     server of the game, which would save over the change
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
-                                    `@1.2` for a version, for a Luau package; a folder or a
-                                    git address (`#tag` for a tag) for a Rivet one. Its code
+                                    `@1.2` for a version, for a Luau package; for a Rivet
+                                    one, `rivet:scope/name` from the game's registry, a
+                                    folder, or a git address (`#tag` for a tag). Its code
                                     then writes `use <name>`, by default the package's own
                                     name. rivet.toml asks for it, rivet.lock pins it
   rivet remove [<project>] <name>   take a package out of the game
@@ -189,6 +193,9 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        ["publish", dir] => {
+            rivet::packages::registry::publish(Path::new(dir), &mut log).map(|r| println!("{r}"))
+        }
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
         ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),

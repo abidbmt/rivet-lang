@@ -1655,7 +1655,7 @@ place/ReplicatedStorage/Tree.rbxmx -- the Tree a game clones
 
 ### Packages
 
-`rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+`rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder, a git address, or a Rivet registry (`rivet:scope/name`). `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
 
 ```text
 $ rivet add examples/hedge daemon6109/astar-pathfinding as astar
@@ -1782,6 +1782,30 @@ pub fn share(total: number, parts: int) -> number {
 pub fn counter() -> events.Signal[int] {
     events.new()
 }
+```
+
+`rivet publish <package>` puts a Rivet package in the Rivet registry its `rivet.toml` names: a git repository, or a folder, of plain files. A version, once published, never changes, and a published package names its own packages by registry. A game names the same registry and adds from it.
+
+```toml
+# dice/rivet.toml
+[package]
+name = "you/dice"
+version = "0.2.0"
+
+[registry]
+rivet = "https://github.com/you/rivet-packages.git"
+```
+
+```text
+$ rivet publish dice
+fetching the registry https://github.com/you/rivet-packages.git
+published you/dice 0.2.0 to https://github.com/you/rivet-packages.git
+a game with `[registry] rivet = "https://github.com/you/rivet-packages.git"` adds it: rivet add rivet:you/dice
+$ rivet add my-game rivet:you/dice
+fetching the registry https://github.com/you/rivet-packages.git
+fetching rivet:you/dice@0.2.0
+added dice = "rivet:you/dice@0.2.0" to rivet.toml
+a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 ```
 
 ### Rivet's framework
