@@ -1,0 +1,102 @@
+<roblox version="4">
+  <Item class="Part" referent="RBX0">
+    <Properties>
+      <string name="Name">pizza</string>
+      <bool name="Anchored">false</bool>
+      <float name="BackParamA">-0.5</float>
+      <float name="BackParamB">0.5</float>
+      <token name="BackSurface">0</token>
+      <token name="BackSurfaceInput">0</token>
+      <float name="BottomParamA">-0.5</float>
+      <float name="BottomParamB">0.5</float>
+      <token name="BottomSurface">0</token>
+      <token name="BottomSurfaceInput">0</token>
+      <CoordinateFrame name="CFrame"><X>-3.6771417</X><Y>0.042857226</Y><Z>61.212856</Z><R00>0</R00><R01>1</R01><R02>0</R02><R10>-1</R10><R11>0</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      <bool name="CanCollide">true</bool>
+      <bool name="CastShadow">true</bool>
+      <int name="CollisionGroupId">0</int>
+      <Color3uint8 name="Color3uint8">4293040960</Color3uint8>
+      <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+      <float name="FrontParamA">-0.5</float>
+      <float name="FrontParamB">0.5</float>
+      <token name="FrontSurface">0</token>
+      <token name="FrontSurfaceInput">0</token>
+      <float name="LeftParamA">-0.5</float>
+      <float name="LeftParamB">0.5</float>
+      <token name="LeftSurface">0</token>
+      <token name="LeftSurfaceInput">0</token>
+      <bool name="Locked">false</bool>
+      <bool name="Massless">false</bool>
+      <token name="Material">272</token>
+      <float name="Reflectance">0</float>
+      <float name="RightParamA">-0.5</float>
+      <float name="RightParamB">0.5</float>
+      <token name="RightSurface">0</token>
+      <token name="RightSurfaceInput">0</token>
+      <int name="RootPriority">0</int>
+      <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+      <string name="Tags"></string>
+      <float name="TopParamA">-0.5</float>
+      <float name="TopParamB">0.5</float>
+      <token name="TopSurface">0</token>
+      <token name="TopSurfaceInput">0</token>
+      <float name="Transparency">0</float>
+      <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+      <token name="formFactorRaw">1</token>
+      <token name="shape">2</token>
+      <Vector3 name="size"><X>0.08571445</X><Y>2.5142868</Y><Z>2.6857157</Z></Vector3>
+    </Properties>
+    <Item class="Decal" referent="RBX1">
+      <Properties>
+        <string name="Name">Decal</string>
+        <Color3 name="Color3"><R>1</R><G>1</G><B>1</B></Color3>
+        <token name="Face">3</token>
+        <string name="Tags"></string>
+        <string name="Texture">http://www.roblox.com/asset/?id=182837904</string>
+        <float name="Transparency">0</float>
+      </Properties>
+    </Item>
+    <Item class="ParticleEmitter" referent="RBX2">
+      <Properties>
+        <string name="Name">ParticleEmitter</string>
+        <Vector3 name="Acceleration"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+        <ColorSequence name="Color">0 1 1 1 0 1 1 1 1 0 </ColorSequence>
+        <float name="Drag">0</float>
+        <token name="EmissionDirection">3</token>
+        <bool name="Enabled">true</bool>
+        <NumberRange name="Lifetime">1 2 </NumberRange>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="LockedToPart">false</bool>
+        <float name="Rate">20</float>
+        <NumberRange name="RotSpeed">-100 100 </NumberRange>
+        <NumberRange name="Rotation">0 0 </NumberRange>
+        <NumberSequence name="Size">0 0 0 0.38002294 0.43749988 0 1 0 0 </NumberSequence>
+        <NumberRange name="Speed">5 5 </NumberRange>
+        <Vector2 name="SpreadAngle"><X>0</X><Y>0</Y></Vector2>
+        <string name="Tags"></string>
+        <string name="Texture">rbxassetid://2724296167</string>
+        <NumberSequence name="Transparency">0 0 0 1 0 0 </NumberSequence>
+        <float name="VelocityInheritance">0</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Sound" referent="RBX3">
+      <Properties>
+        <string name="Name">sound</string>
+        <float name="EmitterSize">10</float>
+        <bool name="Looped">false</bool>
+        <bool name="PlayOnRemove">false</bool>
+        <float name="PlaybackSpeed">1</float>
+        <bool name="Playing">false</bool>
+        <token name="RollOffMode">0</token>
+        <Ref name="SoundGroup">null</Ref>
+        <string name="SoundId">rbxassetid://882426423</string>
+        <string name="Tags"></string>
+        <double name="TimePosition">0</double>
+        <float name="Volume">0.5</float>
+        <float name="xmlRead_MaxDistance_3">10000</float>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

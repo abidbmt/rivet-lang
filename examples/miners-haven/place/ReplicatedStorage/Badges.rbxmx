@@ -1,0 +1,428 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">Badges</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="IntValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Getting Started</string>
+        <string name="Tags"></string>
+        <int64 name="Value">258262122</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX2">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">0</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX3">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX4">
+      <Properties>
+        <string name="Name">Millionaire</string>
+        <string name="Tags"></string>
+        <int64 name="Value">258261279</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX5">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX6">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">20</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX7">
+      <Properties>
+        <string name="Name">Stepping It Up</string>
+        <string name="Tags"></string>
+        <int64 name="Value">258264216</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX8">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX9">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">10</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX10">
+      <Properties>
+        <string name="Name">Builder</string>
+        <string name="Tags"></string>
+        <int64 name="Value">697782412</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX11">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX12">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">30</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX13">
+      <Properties>
+        <string name="Name">Reborn</string>
+        <string name="Tags"></string>
+        <int64 name="Value">258260444</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX14">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX15">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">40</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX16">
+      <Properties>
+        <string name="Name">Genesis</string>
+        <string name="Tags"></string>
+        <int64 name="Value">258842557</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX17">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX18">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">50</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX19">
+      <Properties>
+        <string name="Name">Hands-on</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1993527293</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX20">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX21">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">18</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX22">
+      <Properties>
+        <string name="Name">Effortless</string>
+        <string name="Tags"></string>
+        <int64 name="Value">717159176</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX23">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX24">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">70</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX25">
+      <Properties>
+        <string name="Name">Passer of Knowledge</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1055729351</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX26">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX27">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">80</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX28">
+      <Properties>
+        <string name="Name">Dedicated</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1195310080</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX29">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX30">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">90</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX31">
+      <Properties>
+        <string name="Name">Evolved</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1055766390</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX32">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX33">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">100</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX34">
+      <Properties>
+        <string name="Name">The Ultimate Sacrifice</string>
+        <string name="Tags"></string>
+        <int64 name="Value">685937164</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX35">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX36">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">110</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX37">
+      <Properties>
+        <string name="Name">Hero</string>
+        <string name="Tags"></string>
+        <int64 name="Value">849040191</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX38">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX39">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">120</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX40">
+      <Properties>
+        <string name="Name">Upgraded</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1612341794</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX41">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">1</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX42">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">25</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX43">
+      <Properties>
+        <string name="Name">Overlord</string>
+        <string name="Tags"></string>
+        <int64 name="Value">285103430</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX44">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX45">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">55</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX46">
+      <Properties>
+        <string name="Name">Enchanted</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1911925958</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX47">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX48">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">106</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX49">
+      <Properties>
+        <string name="Name">Trillionaire</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1613546105</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX50">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX51">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">36</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX52">
+      <Properties>
+        <string name="Name">Yummy</string>
+        <string name="Tags"></string>
+        <int64 name="Value">264703739</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX53">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX54">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">37</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX55">
+      <Properties>
+        <string name="Name">Merchant</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1613782880</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX56">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">2</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX57">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">42</int64>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="IntValue" referent="RBX58">
+      <Properties>
+        <string name="Name">Blitz</string>
+        <string name="Tags"></string>
+        <int64 name="Value">1604869571</int64>
+      </Properties>
+      <Item class="IntValue" referent="RBX59">
+        <Properties>
+          <string name="Name">Difficulty</string>
+          <string name="Tags"></string>
+          <int64 name="Value">3</int64>
+        </Properties>
+      </Item>
+      <Item class="IntValue" referent="RBX60">
+        <Properties>
+          <string name="Name">LayoutOrder</string>
+          <string name="Tags"></string>
+          <int64 name="Value">105</int64>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

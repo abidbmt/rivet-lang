@@ -249,6 +249,9 @@ pub struct FnDecl {
     pub generics: Vec<Generic>,
     pub params: Vec<Param>,
     pub ret: Option<TypeId>,
+    /// `fn every(seconds: number, turn: block) until life`: it lasts until
+    /// what its call's `until` says, which `life` is inside.
+    pub until: Option<Name>,
     pub body: Option<Block>,
 }
 
@@ -456,6 +459,9 @@ pub enum TypeKind {
     Unit,
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, Option<TypeId>),
+    /// `block(Player, Lifetime)`: a name with types in parentheses. Only
+    /// `block` is one, the lines a call is given after it.
+    Call(Name, Vec<TypeId>),
     Optional(TypeId),
 }
 
@@ -807,6 +813,9 @@ impl Tree {
         self.sx_params(out, &f.params);
         out.push(' ');
         self.sx_opt(out, &f.ret, |t, o, &r| t.sx_type(o, r));
+        if let Some(u) = &f.until {
+            let _ = write!(out, " (until {})", u.text);
+        }
         out.push(' ');
         self.sx_opt(out, &f.body, |t, o, b| t.sx_block(o, b));
         out.push(')');
@@ -1167,6 +1176,11 @@ impl Tree {
                 self.sx_list(out, ps, |t, o, &p| t.sx_type(o, p));
                 out.push(' ');
                 self.sx_opt(out, r, |t, o, &r| t.sx_type(o, r));
+                out.push(')');
+            }
+            TypeKind::Call(n, ps) => {
+                let _ = write!(out, "(call {} ", n.text);
+                self.sx_list(out, ps, |t, o, &p| t.sx_type(o, p));
                 out.push(')');
             }
             TypeKind::Optional(a) => {

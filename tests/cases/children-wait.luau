@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 343 13 344 14 358 13 360 17 361 18 362 19 369 22 370 23 371 24 375 25 382 24 387 31 388 32 391 33 392 34 398 35 400 37 401 38 408 41 414 42 415 43 418 44 420 46 421 47 424 50 427 51 429 53 432 56 435 57 437 59 438 60 442 61 449 60 452 65 458 66 459 67 463 69 464 70 469 71 476 74 482 75 485 0", {"children-wait.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 356 13 357 14 371 13 373 17 374 18 375 19 382 22 383 23 384 24 388 25 395 24 400 31 401 32 404 33 405 34 411 35 413 37 414 38 421 41 427 42 428 43 431 44 433 46 434 47 437 50 440 51 442 53 445 56 448 57 450 59 451 60 455 61 462 60 465 65 471 66 472 67 476 69 477 70 482 71 489 74 495 75 498 0", {"children-wait.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

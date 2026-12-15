@@ -1,0 +1,37 @@
+
+
+local enabled = true
+local Tool = script.Parent
+
+print("welded")
+
+function onActivated()
+	if not enabled  then
+		return
+	end
+
+	enabled = false
+	Tool.GripForward = Vector3.new(0,-.759,-.651)
+	Tool.GripPos = Vector3.new(1.5,-.5,.3)
+	Tool.GripRight = Vector3.new(1,0,0)
+	Tool.GripUp = Vector3.new(0,.651,-.759)
+
+
+	Tool.Handle.DrinkSound:Play()
+
+	wait(4)
+	
+
+	Tool.GripForward = Vector3.new(-.976,0,-0.217)
+	Tool.GripPos = Vector3.new(0.03,0,0)
+	Tool.GripRight = Vector3.new(.217,0,-.976)
+	Tool.GripUp = Vector3.new(0,1,0)
+
+	enabled = true
+
+end
+
+
+
+script.Parent.Activated:connect(onActivated)
+

@@ -1,0 +1,941 @@
+use items.{Item, Rarity}
+use stats.{blow}
+use hero.{Hero, Vitals, hurt, gain_exp, alive}
+use loot.{drop_loot, loot_folder}
+use rivet.hits.{ray, player_of}
+
+let SPAWN_TURN = 5          -- seconds; a day spawns every other turn, as the original's 10 and 5 at night
+let THINK = 0.2             -- seconds between two thoughts, as the original's 5 a second
+let SIGHT = 200             -- studs a monster sees
+let ROAM_GAP = 5            -- seconds between two roams
+let ROAM_FAR = 50           -- studs
+let IDLE_LOCK = 3           -- seconds idling before it may fall asleep
+let REST_LOCK = 0.2         -- seconds between two attacks' steps
+let BLOW_DELAY = 0.3        -- seconds into an attack that it lands
+let DEATH_TIME = 5          -- seconds a dead monster lies
+let GIANT_ODDS = 750        -- one in this many at night
+let VISION = math.rad(75)
+
+pub fn night() -> bool {
+    Lighting.ClockTime < 5.9 or Lighting.ClockTime > 18.6
+}
+
+pub enum Kind {
+    BabyShroom
+    Shroom
+    ElderShroom
+    Chicken
+    Dummy
+
+    fn info(self) -> KindInfo {
+        match self {
+            BabyShroom => KindInfo(
+                name: "Baby Shroom",
+                level: 1,
+                health: 6,
+                damage: 2,
+                exp: 3,
+                gold: 5,
+                speed: 12,
+                attack_range: 2.5,
+                attack_speed: 4,
+                size: 3,
+                drops: [
+                    Drop(item: .Mushcoin, chance: 3 / 4),
+                    Drop(item: .MushroomSpore, chance: 1),
+                    Drop(item: .MushroomSpore, chance: 1 / 7),
+                    Drop(item: .RedPotion, chance: 1 / 12),
+                    Drop(item: .OakClub, chance: 1 / 40),
+                ],
+            )
+            Shroom => KindInfo(
+                name: "Shroom",
+                level: 3,
+                health: 14,
+                damage: 4,
+                exp: 7,
+                gold: 10,
+                speed: 17,
+                attack_range: 3.4,
+                attack_speed: 1.5,
+                size: 5,
+                drops: [
+                    Drop(item: .Mushcoin, chance: 3 / 4),
+                    Drop(item: .RedMushroom, chance: 1),
+                    Drop(item: .RedMushroom, chance: 1 / 7),
+                    Drop(item: .RedPotion, chance: 1 / 10),
+                    Drop(item: .BluePotion, chance: 1 / 15),
+                    Drop(item: .OakSword, chance: 1 / 80),
+                    Drop(item: .LeatherTunic, chance: 1 / 100),
+                ],
+            )
+            ElderShroom => KindInfo(
+                name: "Elder Shroom",
+                level: 5,
+                health: 30,
+                damage: 8,
+                defense: 1,
+                exp: 20,
+                gold: 25,
+                speed: 10,
+                attack_range: 6,
+                attack_speed: 3.2,
+                size: 7,
+                drops: [
+                    Drop(item: .Mushcoin, chance: 3 / 4),
+                    Drop(item: .ElderBeard, chance: 1),
+                    Drop(item: .RedMushroom, chance: 1 / 7),
+                    Drop(item: .MushroomSpore, chance: 1 / 7),
+                    Drop(item: .RedPotion, chance: 1 / 8),
+                    Drop(item: .BluePotion, chance: 1 / 12),
+                    Drop(item: .WeaponScroll, chance: 1 / 40),
+                    Drop(item: .RuneMushtown, chance: 1 / 120),
+                    Drop(item: .OakShoulderPads, chance: 1 / 150),
+                    Drop(item: .WornBoots, chance: 1 / 200),
+                ],
+            )
+            Chicken => KindInfo(
+                name: "Chicken",
+                level: 2,
+                health: 10,
+                damage: 10,
+                exp: 10,
+                gold: 10,
+                speed: 6,
+                attack_range: 2,
+                attack_speed: 2,
+                size: 2.5,
+                drops: [
+                    Drop(item: .ChickenEgg, chance: 0.5),
+                    Drop(item: .ChickenFeather, chance: 1),
+                    Drop(item: .ChickenLeg, chance: 0.7),
+                ],
+            )
+            Dummy => KindInfo(
+                name: "Dummy",
+                level: 1,
+                health: 1000000000,
+                damage: 0,
+                exp: 1,
+                gold: 0,
+                speed: 0,
+                attack_range: 0,
+                attack_speed: 0,
+                size: 5,
+                drops: [],
+                resilient: true,
+                scales: false,
+            )
+        }
+    }
+}
+
+pub struct Drop {
+    item: Item
+    chance: number
+}
+
+pub struct KindInfo {
+    name: string
+    level: int
+    health: number
+    damage: number
+    defense: number = 0
+    exp: number
+    gold: number
+    speed: number
+    attack_range: number
+    attack_speed: number
+    aggression_range: number = 35
+    size: number
+    drops: [Drop]
+    resilient: bool = false
+    scales: bool = true
+}
+
+-- What a monster is doing, as the original's state machine names it; each client draws it.
+pub enum Mood {
+    Sleeping -> Idling | Following | Dead
+    Idling -> Sleeping | Idling | Roaming | Following | Dead
+    Roaming -> Idling | Following | Dead
+    Following -> Idling | AttackReady | Dead
+    AttackReady -> Idling | Following | Attacking | Dead
+    Attacking -> Idling | Resting | Dead
+    Resting -> AttackReady | Following | Dead
+    Dead
+}
+
+-- A monster's body on the server: a ball the clients draw a monster around.
+pub tag struct Foe: Part {
+    kind: Kind = .BabyShroom
+    level: int = 1
+    health: number = 1
+    max_health: number = 1
+    mood: Mood = .Sleeping
+    giant: bool = false
+}
+
+-- Where monsters of a kind spawn, up to `count` at once.
+pub tag struct Spawns: Part {
+    kind: Kind = .BabyShroom
+    count: int = 4
+}
+
+struct Brain {
+    body: Foe
+    region: Spawns
+    push: LinearVelocity
+    turn: AlignOrientation
+    since: number = os.clock()
+    target: BasePart? = nil
+    nearest: BasePart? = nil
+    nearby: [BasePart] = []
+    attacker: BasePart? = nil
+    last_attack: number = -math.huge
+    last_roam: number = -math.huge
+    roam_from: Vector3 = Vector3(0, 0, 0)
+    roam_to: Vector3 = Vector3(0, 0, 0)
+    roam_turn: number? = nil
+    next_turn: number? = nil
+    speed: number
+    damage: number
+    defense: number
+    range: number
+    aggression: number
+    attack_speed: number
+    detection: number
+    vision: number
+    exp_times: number = 1
+    gold_times: number = 1
+    loot_times: number = 1
+    boosted: bool = false
+    dealt: [Player: number] = [:]
+    rewarded: bool = false
+}
+
+let brains: [Brain] = []
+pub let foe_folder = Folder(Name: "Foes", Parent: workspace)
+let dice = Random.new()
+
+fn flat(v: Vector3) -> Vector3 {
+    Vector3(v.X, 0, v.Z)
+}
+
+fn health_of(part: BasePart) -> number {
+    if let foe = part as? Foe {
+        return foe.health
+    }
+
+    player_of(part)?.Character?.Humanoid.Health ?? 0
+}
+
+-- Every Instance a monster's eyes look past: monsters, loot and characters.
+fn see_through() -> [Instance] {
+    let past: [Instance] = [foe_folder, loot_folder]
+
+    for player in Players.playing {
+        if let body = player.Character {
+            past.push(body)
+        }
+    }
+
+    past
+}
+
+fn sees(brain: Brain, target: BasePart, range: number, cone: bool) -> bool {
+    let from = brain.body.Position
+    let way = target.Position - from
+
+    if cone and way.Magnitude > brain.detection {
+        let look = brain.body.CFrame.LookVector
+
+        if math.acos(math.clamp(look.Dot(way.Unit), -1, 1)) > brain.vision {
+            return false
+        }
+    }
+
+    ray(from, from + way.Unit * math.min(way.Magnitude, range), except: see_through()) == nil
+}
+
+-- The original's line-of-sight test: the target, or failing that anyone close, can be seen.
+fn sight(brain: Brain, range: number?, cone: bool, attacker: BasePart? = nil) -> bool {
+    let first = attacker ?? brain.target ?? brain.nearest
+
+    if let one = first {
+        if sees(brain, one, range ?? SIGHT, cone) {
+            brain.nearest = one
+            brain.target = one
+            return true
+        }
+    }
+
+    for other in brain.nearby {
+        if (other.Position - brain.body.Position).Magnitude <= brain.aggression and sees(brain, other, range ?? SIGHT, cone) {
+            brain.nearest = other
+            brain.target = other
+            return true
+        }
+    }
+
+    false
+}
+
+fn gap(brain: Brain, target: BasePart) -> number {
+    let size = target.Size.Magnitude / 2
+    math.max(0, (target.Position - brain.body.Position).Magnitude - brain.body.Size.X / 2 - size / 2)
+}
+
+fn stop(brain: Brain) {
+    brain.push.VectorVelocity = Vector3(0, 0, 0)
+}
+
+fn move(brain: Brain, toward: Vector3, speed: number) {
+    let from = brain.body.Position
+    let way = flat(toward - from)
+
+    if way.Magnitude < 0.01 {
+        stop(brain)
+        return
+    }
+
+    brain.push.VectorVelocity = way.Unit * speed
+    brain.turn.CFrame = CFrame.lookAt(from, from + way)
+}
+
+fn become(brain: Brain, mood: Mood) {
+    if brain.body.mood != mood {
+        brain.body.mood = mood
+        brain.since = os.clock()
+    }
+}
+
+fn roam(brain: Brain) -> bool {
+    if os.clock() - brain.last_roam < ROAM_GAP and brain.next_turn == nil {
+        return false
+    }
+
+    let turn = brain.next_turn ?? dice.NextInteger(1, 360)
+    brain.next_turn = nil
+    let rad = math.rad(turn)
+    let from = flat(brain.body.Position)
+    let goal = from + Vector3(math.cos(rad), 0, math.sin(rad)) * dice.NextInteger(10, ROAM_FAR)
+    let up = Vector3(0, brain.body.Size.Y / 2, 0)
+    let way = goal - from - up
+    let hit = ray(brain.body.Position + up, brain.body.Position + up + way, except: see_through())
+    let end = hit?.at ?? brain.body.Position + up + way
+    let size = brain.body.Size.X
+
+    if (end - brain.body.Position).Magnitude < size {
+        brain.last_roam = os.clock() - 4.5
+        return false
+    }
+
+    brain.roam_from = from
+    brain.roam_to = flat(end - way.Unit * size / 2)
+    brain.roam_turn = turn
+    brain.last_roam = os.clock()
+    true
+}
+
+fn follow(brain: Brain, target: BasePart) {
+    if health_of(target) <= 0 {
+        brain.target = nil
+        become(brain, .Idling)
+        return
+    }
+
+    if not sight(brain, nil, false) {
+        brain.target = nil
+        stop(brain)
+        become(brain, .Idling)
+        return
+    }
+
+    move(brain, target.Position + target.AssemblyLinearVelocity * 0.1, brain.speed)
+
+    if gap(brain, target) <= brain.range {
+        become(brain, .AttackReady)
+    }
+}
+
+fn ready(brain: Brain, target: BasePart) {
+    if health_of(target) <= 0 {
+        brain.target = nil
+        become(brain, .Idling)
+        return
+    }
+
+    if gap(brain, target) > brain.range {
+        become(brain, .Following)
+    } else if os.clock() - brain.last_attack >= brain.attack_speed {
+        brain.last_attack = os.clock()
+        become(brain, .Attacking)
+    } else {
+        stop(brain)
+    }
+}
+
+fn attack(brain: Brain, target: BasePart) {
+    let from = brain.body.Position
+    brain.turn.CFrame = CFrame.lookAt(from, Vector3(target.Position.X, from.Y, target.Position.Z))
+
+    if target.AssemblyLinearVelocity.Magnitude > 3 {
+        move(brain, target.Position, brain.speed * 0.7)
+    } else {
+        stop(brain)
+    }
+
+    strike(brain, target)
+    become(brain, .Resting)
+}
+
+fn think(brain: Brain) {
+    let body = brain.body
+
+    match body.mood {
+        Sleeping => {
+            if brain.nearest != nil {
+                become(brain, .Idling)
+            }
+        }
+        Idling => {
+            stop(brain)
+
+            if brain.target != nil {
+                become(brain, .Following)
+                return
+            }
+
+            if let nearest = brain.nearest {
+                if (nearest.Position - body.Position).Magnitude <= brain.aggression and sight(brain, brain.aggression, true) {
+                    brain.next_turn = nil
+                    brain.target = brain.nearest
+                    become(brain, .Following)
+                } else if roam(brain) {
+                    become(brain, .Roaming)
+                }
+            } else if os.clock() - brain.since >= IDLE_LOCK {
+                become(brain, .Sleeping)
+            }
+        }
+        Roaming => {
+            if brain.target != nil {
+                become(brain, .Following)
+                return
+            }
+
+            if let nearest = brain.nearest {
+                if (nearest.Position - body.Position).Magnitude <= brain.aggression and sight(brain, brain.aggression, true) {
+                    brain.target = brain.nearest
+                    become(brain, .Following)
+                    return
+                }
+            }
+
+            let gone = (flat(body.Position) - brain.roam_from).Magnitude
+            let whole = (brain.roam_to - brain.roam_from).Magnitude
+            move(brain, brain.roam_to, brain.speed)
+
+            if gone >= whole {
+                if let turn = brain.roam_turn {
+                    if dice.NextNumber() > 0.5 {
+                        brain.next_turn = turn + dice.NextInteger(-35, 35)
+                    }
+                }
+
+                stop(brain)
+                become(brain, .Idling)
+                return
+            }
+
+            let ahead = body.Position + brain.push.VectorVelocity / 4
+            let ground_here = ray(body.Position, body.Position - Vector3(0, 50, 0), except: see_through())
+            let ground_ahead = ray(ahead, ahead - Vector3(0, 50, 0), except: see_through())
+            let drop = (ground_here?.at.Y ?? 0) - (ground_ahead?.at.Y ?? -50)
+            let stuck = os.clock() - brain.last_roam >= 1 and body.AssemblyLinearVelocity.Magnitude <= brain.speed / 10
+
+            if drop >= math.max(body.Size.Y, 6) or stuck {
+                stop(brain)
+                become(brain, .Idling)
+            }
+        }
+        Following => {
+            if let target = brain.target {
+                follow(brain, target)
+            } else {
+                become(brain, .Idling)
+            }
+        }
+        AttackReady => {
+            if let target = brain.target {
+                ready(brain, target)
+            } else {
+                become(brain, .Idling)
+            }
+        }
+        Attacking => {
+            if let target = brain.target {
+                attack(brain, target)
+            } else {
+                become(brain, .Idling)
+            }
+        }
+        Resting => {
+            if os.clock() - brain.since >= REST_LOCK {
+                become(brain, .AttackReady)
+            }
+        }
+        Dead => {}
+    }
+}
+
+-- An attack lands a moment in, if the target is still in reach: on a hero, through their
+-- defense and block; on another monster, whole.
+fn strike(brain: Brain, target: BasePart) {
+    if brain.damage <= 0 {
+        return
+    }
+
+    after(BLOW_DELAY) {
+        if brain.body.mood == .Dead or gap(brain, target) > brain.range + 1 {
+            return
+        }
+
+        if let player = player_of(target) {
+            let stats = Vitals.of(player)?.stats ?? return
+            let hit = blow(brain.damage, stats.defense, 0, 0, stats.block_chance, 1, dice.NextNumber())
+            hurt(player, hit.damage)
+            struck.all(target.Position, hit.damage, false, hit.blocked)
+        } else if let other = brains.find(|other| other.body == target) {
+            hurt_foe(other, brain.damage, nil, false)
+        }
+    }
+}
+
+-- Damage on a monster: who dealt how much, a new target if the attacker is closer, and the
+-- rewards when it falls.
+pub fn hurt_foe(brain: Brain, damage: number, by: Player?, critical: bool) {
+    let body = brain.body
+
+    if body.health <= 0 {
+        return
+    }
+
+    let left = math.clamp(body.health - damage, -99999999, body.max_health)
+    let counted = body.health - math.clamp(left, 0, body.max_health)
+    body.health = left
+    struck.all(body.Position, damage, critical, false)
+
+    if let player = by {
+        if damage > 0 {
+            if let root = player.Character?.HumanoidRootPart {
+                if let target = brain.target {
+                    let mine = (root.Position - body.Position).Magnitude
+                    let theirs = (target.Position - body.Position).Magnitude
+
+                    if target != root and (mine < theirs or dice.NextNumber() <= 0.3) {
+                        brain.target = root
+                    }
+                } else if body.mood != .Dead {
+                    if sight(brain, nil, false, attacker: root) {
+                        become(brain, .Following)
+                    } else if body.mood == .Sleeping {
+                        become(brain, .Idling)
+                    }
+                }
+            }
+
+            brain.dealt[player] += counted
+        }
+    }
+
+    if body.health <= 0 {
+        reward(brain)
+        stop(brain)
+        become(brain, .Dead)
+        body.Anchored = true
+        body.CanCollide = false
+
+        after(DEATH_TIME) {
+            body.Destroy()
+        }
+    }
+}
+
+pub fn brain_of(foe: Foe) -> Brain? {
+    brains.find(|brain| brain.body == foe)
+}
+
+-- The original's rewards: experience split among those who hit it, more the more of them,
+-- and every drop rolled for each.
+fn reward(brain: Brain) {
+    if brain.rewarded {
+        return
+    }
+
+    brain.rewarded = true
+    let info = brain.body.kind.info()
+    let owners: [Player] = []
+    var dealers = 0
+
+    for (player, dealt) in brain.dealt {
+        if player.Parent != nil and dealt > 0 {
+            owners.push(player)
+        }
+
+        if dealt > 1 and alive(player) {
+            dealers += 1
+        }
+    }
+
+    if owners.len() == 0 {
+        return
+    }
+
+    let together = math.max(dealers, 1) ^ (1 / 3)
+    let exp = info.exp * together * brain.exp_times
+    let lots = together * brain.loot_times
+
+    for player in owners {
+        let wisdom = Vitals.of(player)?.stats.wisdom ?? 1
+        gain_exp(player, math.ceil(exp / math.max(dealers, 1) * wisdom))
+    }
+
+    let at = brain.body.Position
+
+    for n in 1..math.ceil(lots) {
+        for drop in info.drops {
+            if n > math.floor(lots) and dice.NextNumber() >= lots - math.floor(lots) {
+                continue
+            }
+
+            var chance = drop.chance
+
+            while chance > dice.NextNumber() {
+                chance -= 1
+                let drop_info = drop.item.info()
+                let unique = drop_info.rarity != .Common or drop_info.slot != nil
+                let given = if unique { [owners[dice.NextInteger(1, owners.len())]] } else { owners.copy() }
+                let count = if drop.item == .Mushcoin { math.ceil(together * brain.gold_times * info.gold) } else { 1 }
+
+                let fling = Vector3(
+                    (dice.NextNumber() - 0.5) * 24,
+                    (2 + dice.NextNumber()) * 30,
+                    (dice.NextNumber() - 0.5) * 24,
+                ) * (1 + (lots - 1) / 27)
+
+                drop_loot(drop.item, count, at, given, fling)
+            }
+        }
+    }
+}
+
+fn spawn_spot(region: Spawns) -> Vector3? {
+    for _ in 1..5 {
+        let x = 0.9 * dice.NextInteger(-region.Size.X // 2, region.Size.X // 2)
+        let z = 0.9 * dice.NextInteger(-region.Size.Z // 2, region.Size.Z // 2)
+        let top = (region.CFrame * CFrame(x, region.Size.Y / 2, z)).Position
+
+        if let hit = ray(top, top - Vector3(0, region.Size.Y, 0), except: see_through()) {
+            return hit.at
+        }
+    }
+
+    nil
+}
+
+pub fn spawn_foe(region: Spawns) -> Brain? {
+    let info = region.kind.info()
+    let at = spawn_spot(region) ?? return nil
+    var level = info.level
+    var scale: number = 1
+    var health_times: number = 1
+    var damage_times: number = 1
+    var range = info.attack_range
+    var aggression = info.aggression_range
+    var attack_speed = info.attack_speed
+    var speed = info.speed
+    var detection = info.attack_range * 1.5
+    var vision = VISION
+    var exp_times: number = 1
+    var gold_times: number = 1
+    var loot_times: number = 1
+    var giant = false
+    let boosted = night()
+
+    if boosted {
+        level += 1
+        health_times *= 1.25
+        damage_times *= 1.25
+        exp_times *= 1.25
+        loot_times *= 1.25
+        gold_times *= 1.25
+        aggression *= 2
+        attack_speed *= 0.8
+        speed *= 1.1
+        range *= 1.1
+        detection *= 2
+        vision *= 1.25
+    }
+
+    if info.scales and night() and dice.NextInteger(1, GIANT_ODDS) == 13 {
+        giant = true
+        level += 1
+        scale = 2
+        health_times *= 70
+        loot_times = 10
+        exp_times *= 35
+        gold_times *= 2.5
+        damage_times *= 1.75
+        range *= 2
+    } else if info.scales {
+        scale = 1 + dice.NextInteger(-5, 5) / 100
+        range *= scale
+    }
+
+    let size = info.size * scale
+    let health = info.health * health_times
+
+    let part = Part(
+        Name: info.name,
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at + Vector3(0, size, 0)) * CFrame.Angles(0, math.rad(math.random(1, 360)), 0),
+        Transparency: 1,
+        CustomPhysicalProperties: PhysicalProperties.new(5, 0.4, 0.2),
+        Parent: foe_folder,
+    ) {
+        let center = Attachment()
+
+        let push = LinearVelocity(
+            Attachment0: center,
+            ForceLimitMode: .PerAxis,
+            MaxAxesForce: Vector3(1, 0, 1) * 10000 * size ^ 3,
+            VectorVelocity: Vector3(0, 0, 0),
+        )
+
+        let turn = AlignOrientation(
+            Mode: .OneAttachment,
+            Attachment0: center,
+            RigidityEnabled: true,
+        )
+    }
+
+    turn.CFrame = part.CFrame
+    part.SetNetworkOwner()
+
+    let body = Foe.add(
+        part,
+        kind: region.kind,
+        level: level,
+        health: health,
+        max_health: health,
+        giant: giant,
+    )
+
+    let brain = Brain(
+        body: body,
+        region: region,
+        push: push,
+        turn: turn,
+        speed: speed,
+        damage: info.damage * damage_times,
+        defense: info.defense,
+        range: range,
+        aggression: aggression,
+        attack_speed: attack_speed,
+        detection: detection,
+        vision: vision,
+        exp_times: exp_times,
+        gold_times: gold_times,
+        loot_times: loot_times,
+        boosted: boosted,
+    )
+
+    brains.push(brain)
+    brain
+}
+
+-- Each one living: who is near, the nearest, and one thought.
+fn look_around(brain: Brain) {
+    let body = brain.body
+    let near: [BasePart] = []
+    var nearest: BasePart? = nil
+    var nearest_far: number = 999
+
+    for player in Players.playing {
+        let root = player.Character?.HumanoidRootPart ?? continue
+
+        if not alive(player) {
+            continue
+        }
+
+        let far = (root.Position - body.Position).Magnitude
+
+        if far < SIGHT {
+            near.push(root)
+
+            if far <= nearest_far {
+                nearest = root
+                nearest_far = far
+            }
+        }
+    }
+
+    for other in brains {
+        if other.body.kind == body.kind or other.body.health <= 0 {
+            continue
+        }
+
+        let far = (other.body.Position - body.Position).Magnitude
+
+        if far < SIGHT {
+            near.push(other.body)
+
+            if far <= nearest_far {
+                nearest = other.body
+                nearest_far = far
+            }
+        }
+    }
+
+    if let target = brain.target {
+        if target.Parent == nil or health_of(target) <= 0 {
+            brain.target = nil
+        }
+    }
+
+    if brain.nearest != brain.target or brain.nearest == nil {
+        brain.nearest = nearest
+    }
+
+    brain.nearby = near
+
+    if nearest_far >= 100 and brain.boosted and not night() {
+        body.health = 0
+        body.Destroy()
+        return
+    }
+
+    think(brain)
+}
+
+every(THINK) {
+    for brain in brains {
+        if brain.body.mood != .Dead and brain.body.Parent != nil {
+            look_around(brain)
+        }
+    }
+
+    brains.retain(|brain| brain.body.Parent != nil and brain.body.mood != .Dead)
+}
+
+-- Every region short of its count spawns one more, every 10 seconds by day and 5 by night,
+-- with half again as many at night and a quarter fewer in Studio.
+var spawn_turns = 0
+
+every(SPAWN_TURN) {
+    spawn_turns += 1
+
+    if not night() and spawn_turns % 2 == 1 {
+        return
+    }
+
+    for region in Spawns {
+        var crowd: number = 1
+
+        if RunService.IsStudio() {
+            crowd = 0.75
+        }
+
+        if night() {
+            crowd *= 1.5
+        }
+
+        let living = brains.filter(|brain| brain.region == region).len()
+
+        if living < math.ceil(region.count * crowd) {
+            spawn_foe(region)
+        }
+    }
+}
+
+-- A number over whatever was hit, on every client.
+pub client remote fn struck(at: Vector3, damage: number, critical: bool, blocked: bool) {
+    let anchor = Part(
+        Size: Vector3(0.1, 0.1, 0.1),
+        CFrame: CFrame(at + Vector3(0, 2, 0)),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    ) {
+        BillboardGui(Size: UDim2(0, 80, 0, 40), AlwaysOnTop: true) {
+            TextLabel(
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                Text: if blocked { "{math.floor(damage)} block" } else { "{math.floor(damage)}" },
+                TextColor3: if critical { Color3.fromRGB(255, 200, 40) } else { Color3.fromRGB(255, 255, 255) },
+                TextStrokeTransparency: 0,
+                Font: .SourceSansBold,
+                TextScaled: true,
+            )
+        }
+    }
+
+    after(0.8) {
+        anchor.Destroy()
+    }
+}
+
+test("a monster's fall splits its experience and drops its loot for each who hit it") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+
+    let region = Spawns.add(
+        Part(Size: Vector3(4, 8, 4), CFrame: CFrame(0, 4, 0), Anchored: true, CanCollide: false, Parent: workspace),
+        kind: .Shroom,
+    )
+
+    Part(Size: Vector3(40, 1, 40), CFrame: CFrame(0, -0.5, 0), Anchored: true, Parent: workspace)
+    let brain = spawn_foe(region)!
+    hurt_foe(brain, 10, ana, false)
+    expect(brain.body.health == 4)
+    hurt_foe(brain, 10, bo, false)
+    expect(brain.body.mood == .Dead)
+    expect(brain.dealt[ana] == 10)
+    expect(brain.dealt[bo] == 4)
+    expect(Hero.of(ana)!.exp == math.ceil(7 * 2 ^ (1 / 3) / 2))
+    expect(Hero.of(bo)!.exp == math.ceil(7 * 2 ^ (1 / 3) / 2))
+}
+
+test("a shroom that sees a hero comes for them and strikes") {
+    let ana = await join("Ana")
+
+    let region = Spawns.add(
+        Part(Size: Vector3(4, 8, 4), CFrame: CFrame(0, 4, 0), Anchored: true, CanCollide: false, Parent: workspace),
+        kind: .Shroom,
+    )
+
+    Part(Size: Vector3(40, 1, 40), CFrame: CFrame(0, -0.5, 0), Anchored: true, Parent: workspace)
+    let brain = spawn_foe(region)!
+    let body = brain.body
+    brain.body.Anchored = true
+    let ahead = body.CFrame.LookVector
+    ana.Character!.PivotTo(CFrame(body.Position + Vector3(ahead.X, 0, ahead.Z).Unit * 12))
+    look_around(brain)
+    expect(body.mood == .Idling)
+    look_around(brain)
+    expect(body.mood == .Following)
+    expect(brain.target == ana.Character!.HumanoidRootPart)
+    ana.Character!.PivotTo(CFrame(body.Position + Vector3(ahead.X, 0, ahead.Z).Unit * 4))
+    look_around(brain)
+    expect(body.mood == .AttackReady)
+    look_around(brain)
+    expect(body.mood == .Attacking)
+    look_around(brain)
+    expect(body.mood == .Resting)
+    await task.wait(0.5)
+    expect(ana.Character!.Humanoid.Health == 16)
+}

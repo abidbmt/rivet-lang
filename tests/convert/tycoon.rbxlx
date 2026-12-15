@@ -1,0 +1,136 @@
+<roblox version="4">
+	<Item class="Workspace" referent="RBX0">
+		<Properties>
+			<string name="Name">Workspace</string>
+		</Properties>
+		<Item class="Model" referent="RBX1">
+			<Properties>
+				<string name="Name">Mine</string>
+			</Properties>
+			<Item class="Part" referent="RBX2">
+				<Properties>
+					<string name="Name">Drop</string>
+					<bool name="Anchored">true</bool>
+				</Properties>
+			</Item>
+			<Item class="Script" referent="RBX3">
+				<Properties>
+					<string name="Name">DropperScript</string>
+					<bool name="Disabled">false</bool>
+					<ProtectedString name="Source"><![CDATA[local lib = require(game.ReplicatedStorage.Lib)
+
+while true do
+	task.wait(2)
+	local ore = Instance.new("Part")
+	ore.Size = Vector3.new(1, 1, 1)
+	ore.CFrame = script.Parent.Drop.CFrame
+	ore:SetAttribute("Cash", lib.worth(2))
+	ore.Parent = workspace
+end
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ReplicatedStorage" referent="RBX4">
+		<Properties>
+			<string name="Name">ReplicatedStorage</string>
+		</Properties>
+		<Item class="ModuleScript" referent="RBX5">
+			<Properties>
+				<string name="Name">Lib</string>
+				<ProtectedString name="Source"><![CDATA[local Lib = {}
+
+function Lib.worth(base)
+	return base * 2
+end
+
+return Lib
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Folder" referent="RBX6">
+			<Properties>
+				<string name="Name">Items</string>
+			</Properties>
+			<Item class="Model" referent="RBX7">
+				<Properties>
+					<string name="Name">Lamp</string>
+				</Properties>
+				<Item class="Script" referent="RBX8">
+					<Properties>
+						<string name="Name">Glow</string>
+						<bool name="Disabled">true</bool>
+						<ProtectedString name="Source"><![CDATA[script.Parent:SetAttribute("Lit", true)
+]]></ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Model" referent="RBX9">
+				<Properties>
+					<string name="Name">Lamp</string>
+				</Properties>
+				<Item class="Script" referent="RBX10">
+					<Properties>
+						<string name="Name">Glow</string>
+						<bool name="Disabled">true</bool>
+						<ProtectedString name="Source"><![CDATA[script.Parent:SetAttribute("Lit", false)
+]]></ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX11">
+		<Properties>
+			<string name="Name">ServerScriptService</string>
+		</Properties>
+		<Item class="Script" referent="RBX12">
+			<Properties>
+				<string name="Name">Main</string>
+				<bool name="Disabled">false</bool>
+				<ProtectedString name="Source"><![CDATA[local lib = require(game.ReplicatedStorage.Lib)
+
+print("a mine's ore is worth", lib.worth(3))
+print("the shutdown screen is", script.Shutdown.Name)
+]]></ProtectedString>
+			</Properties>
+			<Item class="ScreenGui" referent="RBX13">
+				<Properties>
+					<string name="Name">Shutdown</string>
+				</Properties>
+			</Item>
+		</Item>
+		<Item class="Script" referent="RBX14">
+			<Properties>
+				<string name="Name">Old</string>
+				<bool name="Disabled">true</bool>
+				<ProtectedString name="Source"><![CDATA[print("never")
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterGui" referent="RBX15">
+		<Properties>
+			<string name="Name">StarterGui</string>
+		</Properties>
+		<Item class="ScreenGui" referent="RBX16">
+			<Properties>
+				<string name="Name">GUI</string>
+			</Properties>
+			<Item class="TextLabel" referent="RBX17">
+				<Properties>
+					<string name="Name">Money</string>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX18">
+				<Properties>
+					<string name="Name">HUD</string>
+					<bool name="Disabled">false</bool>
+					<ProtectedString name="Source"><![CDATA[script.Parent.Money.Text = "$0"
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

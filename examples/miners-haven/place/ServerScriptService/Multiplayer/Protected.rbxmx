@@ -1,0 +1,27 @@
+<roblox version="4">
+  <Item class="ParticleEmitter" referent="RBX0">
+    <Properties>
+      <string name="Name">Protected</string>
+      <Vector3 name="Acceleration"><X>0</X><Y>-0.5</Y><Z>0</Z></Vector3>
+      <ColorSequence name="Color">0 0.27450982 1 0.38431373 0 1 0.27450982 1 0.38431373 0 </ColorSequence>
+      <float name="Drag">0</float>
+      <token name="EmissionDirection">1</token>
+      <bool name="Enabled">false</bool>
+      <NumberRange name="Lifetime">1 1 </NumberRange>
+      <float name="LightEmission">0</float>
+      <float name="LightInfluence">0</float>
+      <bool name="LockedToPart">true</bool>
+      <float name="Rate">6</float>
+      <NumberRange name="RotSpeed">0 0 </NumberRange>
+      <NumberRange name="Rotation">0 0 </NumberRange>
+      <NumberSequence name="Size">0 0 0 0.49 0.55 0.12499988 1 0 0 </NumberSequence>
+      <NumberRange name="Speed">1 1 </NumberRange>
+      <Vector2 name="SpreadAngle"><X>0</X><Y>0</Y></Vector2>
+      <string name="Tags"></string>
+      <string name="Texture">rbxassetid://840944666</string>
+      <NumberSequence name="Transparency">0 1 0 0.49953228 0.39999998 0 1 1 0 </NumberSequence>
+      <float name="VelocityInheritance">0</float>
+      <float name="ZOffset">1</float>
+    </Properties>
+  </Item>
+</roblox>

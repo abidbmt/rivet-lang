@@ -150,7 +150,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` gives back a value, after `->`",
             "`*` takes exactly the value on its right",
             "`fn *` is a struct's or an enum's operator",
-            "`every` waits more than 0 seconds*",
+            "`*` is a block, given after the call, so it is the last value",
+            "`*` takes no block after its call",
+            "this call takes no block after it",
+            "the block of `*` is given * value*",
         ],
     ),
     (
@@ -421,7 +424,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* can't leave a `defer`*",
             "a `Lifetime` *",
             "a handler, timer or `spawn` block takes `until`*",
-            "this repeat never ends*",
+            "`*` lasts until its `until`, and these lines can run more than once*",
+            "`*` starts nothing that lasts, so it takes no `until`",
+            "`*` is what the call's `until` gave*",
         ],
     ),
     (
@@ -584,6 +589,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "generic",
         &[
+            "`*(...)` is no type: types it takes go in `[ ]`",
             "* is not a trait: *",
             "a trait's method *",
             "* is a * of *, and * names a method *",
@@ -746,6 +752,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "`*` is given *, not *",
             "a value struct holds *",
             "`*` starts a missing entry at 0*",
             "* compares two moments, and these are *",

@@ -592,6 +592,40 @@ main.rivet:8:14: error[values]: `to` stands where `Move` holds `from`: values wi
 
 A struct's pattern, `let Shot(to, from) = shot`, takes each field by its name, so there the order is free; a case's values may have no names, so a case's pattern goes by place, and a name in the wrong place would quietly swap them.
 
+A function's first lines that stop on its values are worked out where a call writes those values out, so a call they would surely stop is an error, with the function's own message:
+
+```rivet,fails
+every(0) {
+    print("a turn")
+}
+```
+
+```text
+main.rivet:1:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is 0
+  1 | every(0) {
+    |       ^
+   help: `every` checks this before it starts, and stops
+```
+
+Lines given after a call go to a function whose last value is a `block`:
+
+```rivet,fails
+fn heal(amount: int) {
+    print(amount)
+}
+
+heal(5) {
+    print("healed")
+}
+```
+
+```text
+main.rivet:5:9: error[values]: `heal` takes no block after its call
+  5 | heal(5) {
+    |         ^
+   help: a function given lines after its call names them last: `fn every(seconds: number, turn: block)`
+```
+
 ## `generic`: type parameters and traits
 
 ```rivet,fails
@@ -694,7 +728,7 @@ fn start_round() {
 ```
 
 ```text
-main.rivet:2:5: error[lifetime]: this repeat never ends, and these lines can run more than once: each run adds a repeat, and none is ever ended
+main.rivet:2:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
   2 |     every(5) {
     |     ^^^^^^^^
    help: say when it ends, as in `every(5) until arena { }`, or move it to the top level

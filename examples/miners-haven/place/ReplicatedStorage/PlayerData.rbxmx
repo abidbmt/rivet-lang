@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="PointLight" referent="RBX0">
+    <Properties>
+      <string name="Name">PlayerData</string>
+      <float name="Brightness">1</float>
+      <Color3 name="Color"><R>1</R><G>1</G><B>1</B></Color3>
+      <bool name="Enabled">true</bool>
+      <float name="Range">8</float>
+      <bool name="Shadows">false</bool>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>
