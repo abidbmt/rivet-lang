@@ -1,9 +1,9 @@
 #!/bin/sh
 # Installs the newest Rivet release on macOS or Linux: rivet, luau and the
-# VS Code extension, through `rivet setup`. While Rivet is private, it
-# downloads with the GitHub CLI's sign-in (`gh auth login` once):
+# VS Code extension, through `rivet setup`. Rivet's releases are public, so it
+# needs no sign-in:
 #
-#   gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/abidbmt/rivet-lang/main/install.sh | sh
 set -eu
 
 repo=abidbmt/rivet-lang
@@ -15,11 +15,7 @@ esac
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-if command -v gh > /dev/null; then
-  gh release download --repo "$repo" --pattern "$zip" --dir "$dir"
-else
-  curl -fsSL -o "$dir/$zip" "https://github.com/$repo/releases/latest/download/$zip"
-fi
+curl -fsSL -o "$dir/$zip" "https://github.com/$repo/releases/latest/download/$zip"
 cd "$dir"
 unzip -q "$zip"
 chmod +x rivet luau
