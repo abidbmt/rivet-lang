@@ -74,9 +74,9 @@ Most of what the community writes is in forums, not post-mortems. Where a source
 
 ## What joins the pain list
 
-One new pain, 71 in plan.md's list since Salient's first stage, and one the tactical shooter's study found too ([traitor.md](traitor.md)), 68:
+One new pain, 73 in plan.md's list since Salient's first stage, and one the tactical shooter's study found too ([traitor.md](traitor.md)), 68:
 
-- **71. What each player is sent is picked by hand.** A game's own state goes to every player, or the game picks per player and packs by hand, so bytes grow with players times things.
+- **73. What each player is sent is picked by hand.** A game's own state goes to every player, or the game picks per player and packs by hand, so bytes grow with players times things.
 - **68. A hit is judged where the shooter saw it only by hand.** The server keeps where everyone was and rewinds to the shot, with history kept and trimmed by hand.
 
 ## What Salient's first stage met in Rivet

@@ -1,0 +1,319 @@
+use airframes.{Airframe}
+use airports.{Airport, airports, nearest, runway_in_use}
+use craft.{Craft, Shell, hold_up, probe_of}
+use flight.{Flight, Controls, fly, parked, to_world}
+use flights.{crashed}
+use pilot.{Pilot}
+use weather.{weather, wind_at}
+use units.{METRES_PER_STUD, Knots, Feet, FeetPerMinute, knots, feet, feet_per_minute, studs, metres}
+
+-- The pilot's own aircraft, flown on their client: the flight model steps it, and Roblox
+-- carries where it is to the server and every other player.
+
+pub client input struct Stick {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    stick: Vector2
+
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    rudder: number
+
+    @keys((.F, .R), (.ButtonL2, .ButtonR2), touch: nil)
+    power: number
+
+    @keys((.Comma, .Period), (.DPadDown, .DPadUp), touch: nil)
+    trim: number
+
+    @keys(.V, .ButtonX, touch: "Flaps")
+    flaps: bool
+
+    @keys(.G, .ButtonY, touch: "Gear")
+    gear: bool
+
+    @keys(.B, .ButtonB, touch: "Brakes")
+    brakes: bool
+
+    @keys(.P, .DPadLeft, touch: "Park")
+    parking: bool
+
+    @keys(.C, .ButtonR3, touch: "Camera")
+    camera: bool
+}
+
+pub enum View {
+    Chase
+    Cockpit
+    Wide
+
+    fn next(self) -> View {
+        match self {
+            Chase => .Cockpit
+            Cockpit => .Wide
+            Wide => .Chase
+        }
+    }
+}
+
+-- The way to an airport's runway in use, and the glide path down to it.
+pub struct Approach {
+    airport: string = ""
+    code: string = ""
+    runway: string = ""
+    bearing: int = 0          -- degrees to the threshold
+    distance: number = 0      -- metres
+    above_path: Feet = 0 as Feet   -- feet above the 3° glide path, when lined up
+    lined_up: bool = false
+}
+
+-- What the instruments show, worked out once a frame.
+pub struct Readout {
+    plane: string = ""
+    airspeed: Knots = 0 as Knots
+    altitude: Feet = 0 as Feet
+    above_ground: Feet = 0 as Feet
+    climb: FeetPerMinute = 0 as FeetPerMinute
+    heading: int = 0
+    pitch: number = 0         -- degrees
+    bank: number = 0
+    power: number = 0         -- 0 to 1
+    afterburner: bool = false
+    flaps: number = 0
+    gear: number = 1
+    fuel: number = 1          -- of full tanks
+    load: number = 1
+    alpha: number = 0         -- degrees
+    trim: number = 0
+    braking: bool = false
+    parking: bool = true
+    stalling: bool = false
+    overspeed: bool = false
+    sinking_fast: bool = false
+    gear_warning: bool = false
+    approach: Approach = Approach()
+}
+
+pub client var flying = false
+pub client var readout = Readout()
+client var view = View.Chase
+client var parking = true
+
+client let controls = Controls(throttle: 0)
+
+fn heading_of(direction: Vector3) -> int {
+    math.round(math.deg(math.atan2(direction.X, -direction.Z)) + 360) % 360
+}
+
+-- The airport a pilot is headed for: their job's, or the nearest.
+fn destination(at: Vector3, job_to: int) -> Airport {
+    let all = airports()
+
+    if job_to > 0 {
+        return all[job_to]
+    }
+
+    let (near, _) = nearest(at)
+    all[near]
+}
+
+pub fn approach_to(airport: Airport, at: Vector3, facing: Vector3, wind: Vector3) -> Approach {
+    let way = runway_in_use(airport, wind)
+    let threshold = airport.threshold(way)
+    let to = threshold - at
+    let flat = Vector3(to.X, 0, to.Z)
+    let distance = metres(flat.Magnitude)
+    let along = airport.along(way)
+    let behind = flat.Magnitude > 1 and flat.Unit.Dot(along) > 0.9
+    let pointing = Vector3(facing.X, 0, facing.Z)
+    let lined_up = behind and pointing.Magnitude > 0.1 and pointing.Unit.Dot(along) > 0.85 and distance < 12000
+    let path = distance * math.tan(math.rad(3))
+
+    Approach(
+        airport: airport.name,
+        code: airport.code,
+        runway: airport.number(way),
+        bearing: heading_of(flat),
+        distance: distance,
+        above_path: feet(metres(at.Y - threshold.Y) - path),
+        lined_up: lined_up,
+    )
+}
+
+fn read(flight: Flight, job_to: int, wind: Vector3) -> Readout {
+    let cf = flight.at
+    let look = cf.LookVector
+    let frame = flight.frame
+    let climb = feet_per_minute(flight.speed.Y)
+    let low = flight.height < 150
+
+    Readout(
+        plane: frame.plane.title(),
+        airspeed: knots(flight.airspeed),
+        altitude: feet(metres(cf.Position.Y)),
+        above_ground: feet(flight.height),
+        climb: climb,
+        heading: heading_of(look),
+        pitch: math.deg(math.asin(math.clamp(look.Y, -1, 1))),
+        bank: math.deg(math.atan2(-cf.RightVector.Y, cf.UpVector.Y)),
+        power: flight.thrust,
+        afterburner: flight.afterburner,
+        flaps: flight.flaps,
+        gear: flight.gear,
+        fuel: flight.fuel / frame.fuel,
+        load: flight.load,
+        alpha: math.deg(flight.alpha),
+        trim: controls.trim,
+        braking: controls.brakes > 0,
+        parking: parking,
+        stalling: flight.stalling,
+        overspeed: flight.overspeed,
+        sinking_fast: low and climb < -1500 as FeetPerMinute and flight.wheels == 0,
+        gear_warning: low and flight.gear < 1 and flight.thrust < 0.3 and flight.wheels == 0,
+        approach: approach_to(destination(cf.Position, job_to), cf.Position, look, wind),
+    )
+}
+
+fn toward(value: number, goal: number, most: number) -> number {
+    if value < goal { math.min(value + most, goal) } else { math.max(value - most, goal) }
+}
+
+-- The controls from the stick and keys: a key's all-or-nothing is ramped, so the
+-- surfaces move as a hand would move them.
+client fn steer(flight: Flight, dt: number) {
+    let stick = Stick.stick.GetState()
+    controls.pitch = toward(controls.pitch, -stick.Y, dt * 3)
+    controls.roll = toward(controls.roll, stick.X, dt * 4)
+    controls.yaw = toward(controls.yaw, Stick.rudder.GetState(), dt * 3)
+    controls.throttle = math.clamp(controls.throttle + Stick.power.GetState() * dt * 0.5, 0, 1)
+
+    -- Power past a third lets the parking brake off, so a first take-off needs no key for it.
+    if parking and controls.throttle > 0.33 {
+        parking = false
+    }
+
+    controls.trim = math.clamp(controls.trim + Stick.trim.GetState() * dt * 0.4, -1, 1)
+    controls.brakes = if parking or Stick.brakes.GetState() { 1 } else { 0 }
+
+    if flight.wheels > 0 {
+        controls.gear_down = true
+    }
+
+    -- Parked with the brake on, the tanks fill.
+    if parking and flight.wheels == 3 and flight.speed.Magnitude < 0.5 {
+        flight.fuel = math.min(flight.frame.fuel, flight.fuel + flight.frame.fuel * 0.05 * dt)
+    }
+}
+
+client fn camera_for(flight: Flight, shell: Shell, camera: Camera, dt: number) {
+    let frame = flight.frame
+    let size = studs(frame.span)
+    let at = shell.Body.CFrame
+
+    let goal = match view {
+        Chase => at * CFrame(0, size * 0.22 + 4, size * 0.9 + 16)
+        Wide => at * CFrame(0, size * 0.5 + 10, size * 2.4 + 40)
+        Cockpit => shell.Seat.CFrame * CFrame(0, 4.4, 0)
+    }
+
+    if view == .Cockpit {
+        camera.CFrame = goal
+    } else {
+        let looking = CFrame.lookAt(goal.Position, at.Position + at.LookVector * size * 0.5, at.UpVector)
+        camera.CFrame = camera.CFrame.Lerp(looking, 1 - math.exp(-dt * 8))
+    }
+}
+
+-- Takes over the pilot's aircraft until it is gone.
+client fn take(craft: Craft, shell: Shell) {
+    let frame: Airframe = craft.plane.frame()
+    let flight = parked(frame, shell.Body.CFrame)
+    let world = workspace.FindFirstChild("World") ?? return
+    let probe = probe_of(world)
+    let camera = workspace.CurrentCamera ?? return
+    var reported = false
+
+    controls.throttle = 0
+    controls.flaps = 0
+    controls.gear_down = true
+    controls.trim = 0
+    parking = true
+    flying = true
+    camera.CameraType = .Scriptable
+
+    on RunService.PreSimulation until craft |dt| {
+        if shell.Body.Anchored or reported {
+            return
+        }
+
+        let wind = wind_at(weather, flight.at.Position, time())
+        steer(flight, dt)
+        fly(flight, controls, wind, probe, dt)
+
+        if let wreck = flight.wreck {
+            reported = true
+            crashed(wreck)
+            return
+        }
+
+        shell.Body.CFrame = flight.at
+        shell.Body.AssemblyLinearVelocity = flight.speed / METRES_PER_STUD
+        shell.Body.AssemblyAngularVelocity = to_world(flight.at, flight.spin)
+        hold_up(shell)
+        readout = read(flight, Pilot.mine.job?.to ?? 0, weather.wind)
+    }
+
+    on RunService.RenderStepped until craft |dt| {
+        camera_for(flight, shell, camera, dt)
+    }
+
+    on craft.Destroying {
+        flying = false
+        camera.CameraType = .Custom
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+
+    on Craft.added |craft| {
+        if craft.pilot != me {
+            return
+        }
+
+        let shell = await craft as? Shell ?? return
+        take(craft, shell)
+    }
+
+    on Stick.flaps.Pressed {
+        controls.flaps = if controls.flaps < 0.25 { 0.5 } else if controls.flaps < 0.75 { 1.0 } else { 0.0 }
+    }
+
+    on Stick.gear.Pressed {
+        controls.gear_down = not controls.gear_down
+    }
+
+    on Stick.parking.Pressed {
+        parking = not parking
+    }
+
+    on Stick.camera.Pressed {
+        view = view.next()
+    }
+}
+
+test("the way to a runway, and the glide path down to it") {
+    let gull = airports()[1]
+    let way = runway_in_use(gull, Vector3(-5, 0, 0))
+    let threshold = gull.threshold(way)
+    let out = threshold - gull.along(way) * studs(3000)
+    let on_path = out + Vector3(0, studs(3000 * math.tan(math.rad(3))), 0)
+    let lined = approach_to(gull, on_path, gull.along(way), Vector3(-5, 0, 0))
+    expect(lined.runway == "09")
+    expect(lined.lined_up)
+    expect(math.abs(lined.above_path) < 1)
+    expect(lined.bearing == 90)
+
+    let high = approach_to(gull, on_path + Vector3(0, studs(100), 0), gull.along(way), Vector3(-5, 0, 0))
+    expect(math.round(high.above_path) == 328)
+
+    let side = approach_to(gull, on_path + gull.across() * studs(4000), gull.along(way), Vector3(-5, 0, 0))
+    expect(not side.lined_up)
+}
