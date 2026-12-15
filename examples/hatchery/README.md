@@ -12,38 +12,51 @@ coins, birds and what you bought are kept between visits.
 |---|---|---|---|
 | Hatch your eggs at the incubator, buy at the stall or the hearth | E | X | The Use button |
 
-About 720 lines of Rivet with its tests, in six files. Every line a player reads is built from
-values: try it with a display name that has `<` or `&` in it.
+About 830 lines of Rivet with its tests, in eight files. Every line a player reads is built from
+values: try it with a display name that has `<` or `&` in it. Every line is in English and in
+Spanish: set your Roblox to Spanish and the game is in Spanish, signs and all.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The birds, their odds and coins, prices, what a hatch says; two tests |
+| [rules.rivet](rules.rivet) | The birds, their odds and coins, prices; two tests |
+| [say.rivet](say.rivet) | Every line a player reads, in English, and the signs; a test |
+| [spanish.rivet](spanish.rivet) | The same lines in Spanish; a test |
 | [look.rivet](look.rivet) | Colours, and each bird's |
 | [flock.rivet](flock.rivet) | What a player keeps, the feed of rare hatches, the board, coins each second |
-| [meadow.rivet](meadow.rivet) | The meadow, eggs, the incubator, the stall and the hearth; five tests with players |
-| [screen.rivet](screen.rivet) | Your coins, basket and flock, prices, the feed and the board |
+| [meadow.rivet](meadow.rivet) | The meadow, eggs, the incubator, the stall and the hearth; six tests with players |
+| [screen.rivet](screen.rivet) | Your coins, basket and flock, prices, the feed, the board and the signs |
 | [main.rivet](main.rivet) | The start |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/hatchery            # all seven, five with players on the stand-in server
+cargo run -- test ../examples/hatchery            # all ten, six with players on the stand-in server
 cargo run -- test ../examples/hatchery --roblox   # and on a real server, where both must agree
 cargo run -- place ../examples/hatchery           # build/place.rbxl: open it in Studio and press Play
 ```
 
 The pains it removes (plan.md):
 
-62. **Text for players is put together by hand: rich text, numbers, plurals and translations,** in
-    part. A `Rich` is text with Roblox's rich text tags, read as Rivet compiles: a tag left open,
+62. **Text for players is put together by hand: rich text, numbers, plurals and translations.**
+    A `Rich` is text with Roblox's rich text tags, read as Rivet compiles: a tag left open,
     out of order, misspelt or without quotes is an error, where Roblox would show every tag as
     written or drop it with nothing said. A value in it is shown as itself: a player's name is
     escaped as the game runs, a colour is written as `#ff6028`. A label given a `Rich` turns
-    `RichText` on. `rivet.text` writes numbers and counts as players read them: `grouped` puts in
-    commas, `short` gives `45.6M` and never rounds up, `count` says `1 egg` and `2 geese`,
-    `ordinal` says `2nd`, and `listed` says `Ana, Bo and Cy`. Translations are not answered yet.
+    `RichText` on, and Roblox's translation, which would take the tags out, off. `rivet.text`
+    writes numbers and counts as players read them: `grouped` puts in commas, `short` gives
+    `45.6M` and never rounds up, `count` says `1 egg` and `2 geese`, `ordinal` says `2nd`, and
+    `listed` says `Ana, Bo and Cy`. The lines are a `text` block in English and one in Spanish,
+    checked as Rivet compiles: every line in each, every value in each line. In the Spanish block
+    the same calls write `1.000.000`, `2.º` and `Ana, Bo y Cy`. A line is a value the server
+    sends, and each player reads it in the language their Roblox is set to.
 
 ```rivet
-pub fn hatch_line(player: Player, bird: Bird, warmth: int) -> Rich {
-    "<b>{player.DisplayName}</b> hatched <font color={bird_colour(bird)}>{bird.one()}</font>, 1 in {grouped(odds(bird, warmth))}"
+pub text Say in English {
+    RareHatch(who: string, bird: Bird, odds: int) => "<b>{who}</b> hatched <font color={bird_colour(bird)}>{one(bird)}</font>, 1 in {grouped(odds)}"
 }
+
+text Say in Spanish {
+    RareHatch(who, bird, odds) => "<b>{who}</b> incubó <font color={bird_colour(bird)}>{one(bird)}</font>, 1 de cada {grouped(odds)}"
+}
+
+tell_all(.RareHatch(who: player.DisplayName, bird: bird, odds: odds(bird, flock.warmth)))
 ```

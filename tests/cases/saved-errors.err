@@ -32,7 +32,7 @@ saved-errors.rivet:27:5: error[save]: `@was` takes the field's old name
 saved-errors.rivet:30:5: error[no-member]: a field has no `@renamed`
   30 |     @renamed(x)
      |     ^^^^^^^^^^^
-    help: a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`
+    help: a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a player struct's field can last one life, `@life`
 saved-errors.rivet:33:5: error[save]: `count` needs a default: a new player starts with it
   33 |     count: int
      |     ^^^^^

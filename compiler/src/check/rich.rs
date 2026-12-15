@@ -175,6 +175,10 @@ impl Checker<'_> {
     pub(super) fn rich_tail(&mut self, v: TExprId, want: TypeId) -> TExprId {
         if self.wants_rich(Some(want)) && self.p.expr(v).ty == STRING {
             self.escaped(v)
+        } else if self.wants_rich(Some(want))
+            && let Some(shown) = self.shown_line(v)
+        {
+            shown
         } else {
             v
         }
@@ -287,6 +291,9 @@ impl Checker<'_> {
     /// bool as Luau writes it, anything else as its text, escaped.
     fn rich_value(&mut self, e: ExprId) -> TExprId {
         let v = self.interp_value(e, true);
+        if let Some(shown) = self.shown_line(v) {
+            return shown;
+        }
         let ty = self.p.expr(v).ty;
         match self.p.types.get(ty) {
             Ty::Rich | Ty::Int | Ty::Number | Ty::Bool | Ty::Error => v,

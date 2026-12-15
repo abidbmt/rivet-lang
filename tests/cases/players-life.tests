@@ -1,0 +1,6 @@
+ok    a death sets the life's fields back and keeps the rest
+ok    the leaderboard follows a life's field back
+ok    a character removed ends its life once
+ok    a player with no character keeps their fields
+ok    a reset sets every field back, the life's too
+5 tests: 5 passed, 0 failed

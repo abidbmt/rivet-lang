@@ -150,6 +150,21 @@ const MODIFIERS: &[&str] = &[
     "event", "player", "value",
 ];
 
+/// Whether the name at `i` is `text` in `text Say in Spanish`, or `pub`
+/// before it.
+fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
+    let name = |j: usize| match tokens.get(j).map(|t| &t.tok) {
+        Some(Tok::Name(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    let at = match name(i) {
+        Some("pub") if name(i + 1) == Some("text") => i + 1,
+        Some("text") => i,
+        _ => return false,
+    };
+    name(at + 1).is_some() && matches!(tokens.get(at + 2).map(|t| &t.tok), Some(Tok::In))
+}
+
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
@@ -735,6 +750,9 @@ impl Analysis {
                     {
                         // A loop's name, `outer: for ...` and `break outer`.
                         Some((Kind::Variable, 0))
+                    } else if lines_head(&tokens, i) {
+                        // `text Say in Spanish`, and `pub` before it.
+                        Some((Kind::Keyword, 0))
                     } else if MODIFIERS.contains(&name.as_str())
                         && matches!(
                             next,

@@ -1,0 +1,15 @@
+players-life-errors.rivet:2:5: error[player]: a saved field is kept between visits, so `@life` can't set it back each life
+  2 |     @life
+    |     ^^^^^
+   help: what lasts one life goes in a `player struct`, and its field is `@life`
+players-life-errors.rivet:7:5: error[player]: `@life` sets a player's field back when each of their lives ends: it goes in a `player struct`
+  7 |     @life
+    |     ^^^^^
+   help: `player struct Spot { ... }`
+players-life-errors.rivet:13:5: error[twice]: a field takes one `@life`
+  13 |     @life
+     |     ^^^^^
+players-life-errors.rivet:16:5: error[values]: `@life` takes nothing
+  16 |     @life(round)
+     |     ^^^^^^^^^^^^
+    help: `@life disguised: bool = false`

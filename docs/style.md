@@ -1639,6 +1639,31 @@ fn basket_line(eggs: int) -> string {
 }
 ```
 
+A game in more than one language writes its lines in a `text` block, each language in a block of the same lines, and passes the line, not its text: a client shows it in its own player's language, and a client remote in the language of the player it goes to. A table of strings per language, looked up by `LocaleId`, is the Luau way.
+
+```rivet
+-- lines.rivet
+use rivet.text.{count}
+
+pub text Lines in English {
+    Basket(eggs: int) => "Your basket holds <b>{count(eggs, "egg")}</b>"
+}
+
+text Lines in Spanish {
+    Basket(eggs) => "Tu cesta lleva <b>{count(eggs, "huevo", "huevos")}</b>"
+}
+```
+
+```rivet,avoid
+fn basket_line(player: Player, eggs: int) -> string {
+    if string.sub(player.LocaleId, 1, 2) == "es" {
+        "Tu cesta lleva {eggs} huevos"
+    } else {
+        "Your basket holds {eggs} eggs"
+    }
+}
+```
+
 ## Errors
 
 A step that can fail in a way the caller should handle gives a `Result`, with an enum for why. `try` passes the error up; `match` handles each case; `??` gives a value instead. A Roblox call that can fail is caught with `catch`, or `try` in a function that gives a `Result[T, string]`.

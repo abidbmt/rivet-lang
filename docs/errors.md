@@ -1146,6 +1146,30 @@ main.rivet:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'
 
 A `Rich` is read as Rivet compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
 
+## `text`: a game's lines in each language
+
+```rivet,fails
+use rivet.text.{count}
+
+pub text Say in English {
+    Eggs(n: int) => "Your basket holds {count(n, "egg")}"
+    Empty => "Your basket is empty"
+}
+
+text Say in Spanish {
+    Eggs(n) => "Tu cesta lleva {count(n, "huevo", "huevos")}"
+}
+```
+
+```text
+main.rivet:8:13: error[text]: the Spanish lines `Say` have no line for `Empty`
+  8 | text Say in Spanish {
+    |             ^^^^^^^
+   help: every language writes every line its declaration has
+```
+
+A game's lines are written once in each language, and Rivet checks every language as it compiles: each has every line its first block declares, and each line shows every value, by name, in any order. `count` takes both words in a language whose plural isn't the word with `s` added, and in one with more forms, such as Polish's `One`, `Few` and `Many`, a line writes each with `match plural(n)`. A line is shown in its reader's language, so the server can't show one by itself: it sends it to a player, `tell(player, line)`, keeps it in a synced var a client shows, or names the language, `line.text(.Spanish)` ([text for players](guides/text.md#translations)).
+
 ## `kinds`: a type of its own, `type Coins: int`, mixed with another kind
 
 ```rivet,fails

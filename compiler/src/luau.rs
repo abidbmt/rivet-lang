@@ -117,11 +117,12 @@ pub fn write(program: &Program, file: &SourceFile, header: &str) -> Luau {
 
 /// Whether any of the program runs on each player's client.
 pub fn has_client(program: &Program) -> bool {
-    program
-        .body
-        .stmts
-        .iter()
-        .any(|s| belongs(program, s, Side::Client, None))
+    // Functions alone run nowhere: a framework file's `client fn` that no
+    // client code calls makes no client.
+    program.body.stmts.iter().any(|s| {
+        belongs(program, s, Side::Client, None)
+            && !matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].remote == Remote::No)
+    })
 }
 
 /// Whether a top-level statement is written into this side's module, or

@@ -1167,6 +1167,9 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The enums of a game's lines, each written once per language in a
+    /// `text` block (`crate::text`).
+    pub texts: Vec<EnumId>,
     /// The state machines some place of which an `until` ends with: a
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
