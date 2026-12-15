@@ -13,6 +13,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rivet::source::Span;
 use rivet::syntax::lexer::{Tok, Token, lex};
@@ -555,16 +556,51 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // time, and no form the other files lack.
     programs.retain(|p| !p.label.contains("tests/cases/limits-"));
     programs.extend(nesting());
+    // Every core takes the next program, longest first, and reads it with a
+    // recognizer of its own: on one core this took three minutes.
+    programs.sort_by_key(|p| std::cmp::Reverse(p.text.len()));
+    let next = AtomicUsize::new(0);
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let (wrong, total) = std::thread::scope(|s| {
+        let shares: Vec<_> = (0..cores)
+            .map(|_| s.spawn(|| agree(&bin, &programs, &next)))
+            .collect();
+        let mut wrong = Vec::new();
+        let mut total = 0;
+        for share in shares {
+            let (w, t) = share.join().unwrap();
+            wrong.extend(w);
+            total += t;
+        }
+        (wrong, total)
+    });
+    assert!(
+        wrong.is_empty(),
+        "{} of {} token lists read differently:\n{}",
+        wrong.len(),
+        total,
+        wrong
+            .iter()
+            .take(20)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+/// Reads each program and every program one token away with both the
+/// recognizer and the parser: what they disagree on, and how many lists.
+fn agree(bin: &Path, programs: &[Program], next: &AtomicUsize) -> (Vec<String>, usize) {
     // The lists one token away grow with the square of a program's length,
     // so they are read a batch at a time, never all held at once.
-    const BATCH: usize = 2_000_000; // tokens
+    const BATCH: usize = 500_000; // tokens
     let mut held = 0;
     let mut wrong = Vec::new();
     let mut total = 0;
     let mut lists = Vec::new();
     let mut labels = Vec::new();
     let mut check = |lists: &mut Vec<Vec<Token>>, labels: &mut Vec<(&Program, usize)>| {
-        let bison = recognize(&bin, lists);
+        let bison = recognize(bin, lists);
         for ((p, i), (toks, theirs)) in labels.iter().zip(lists.drain(..).zip(bison)) {
             let names: Vec<&str> = toks.iter().map(|t| t.tok.grammar_name()).collect();
             let ours = parse_tokens(toks)
@@ -586,7 +622,7 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
         }
         labels.clear();
     };
-    for p in &programs {
+    while let Some(p) = programs.get(next.fetch_add(1, Ordering::Relaxed)) {
         let Ok(toks) = lex(&p.text) else { continue };
         for (i, mut v) in std::iter::once(toks.clone())
             .chain(neighbours(&toks))
@@ -613,16 +649,5 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     if !lists.is_empty() {
         check(&mut lists, &mut labels);
     }
-    assert!(
-        wrong.is_empty(),
-        "{} of {} token lists read differently:\n{}",
-        wrong.len(),
-        total,
-        wrong
-            .iter()
-            .take(20)
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    (wrong, total)
 }
