@@ -31,6 +31,11 @@ fn new_makes_a_game_that_builds_and_passes_its_test() {
     let (ok, said) = rivet(&["place", g]);
     assert!(ok, "{said}");
     assert!(game.join("build/place.rbxl").is_file());
+    // A build after it leaves the place, which may be open in Studio.
+    let (ok, said) = rivet(&["build", g]);
+    assert!(ok, "{said}");
+    assert!(game.join("build/place.rbxl").is_file());
+    assert!(game.join("build/rivet.rbxm").is_file());
     let (ok, said) = rivet(&["fmt", "--check", g]);
     assert!(ok && said.is_empty(), "{said}");
     if std::env::var_os("RIVET_LUAU").is_some() {
