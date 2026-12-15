@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land.
+      # A pull request is tested merged with main, as it would land; one that
+      # conflicts with main is tested alone, and the lander merges it.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -29,9 +30,11 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
-              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
-            git checkout --quiet FETCH_HEAD
+            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
+              git checkout --quiet FETCH_HEAD
+            else
+              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
+            fi
             git log -1 --format='Testing %h: %s'
           fi
 
@@ -80,7 +83,8 @@ jobs:
         shard: [1, 2, 3]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land.
+      # A pull request is tested merged with main, as it would land; one that
+      # conflicts with main is tested alone, and the lander merges it.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -90,9 +94,11 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
-              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
-            git checkout --quiet FETCH_HEAD
+            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
+              git checkout --quiet FETCH_HEAD
+            else
+              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
+            fi
             git log -1 --format='Testing %h: %s'
           fi
 
@@ -114,7 +120,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land.
+      # A pull request is tested merged with main, as it would land; one that
+      # conflicts with main is tested alone, and the lander merges it.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -124,9 +131,11 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
-              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
-            git checkout --quiet FETCH_HEAD
+            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
+              git checkout --quiet FETCH_HEAD
+            else
+              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
+            fi
             git log -1 --format='Testing %h: %s'
           fi
 
@@ -168,7 +177,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land.
+      # A pull request is tested merged with main, as it would land; one that
+      # conflicts with main is tested alone, and the lander merges it.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -178,9 +188,11 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
-              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
-            git checkout --quiet FETCH_HEAD
+            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
+              git checkout --quiet FETCH_HEAD
+            else
+              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
+            fi
             git log -1 --format='Testing %h: %s'
           fi
 
