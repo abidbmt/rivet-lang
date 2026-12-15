@@ -32,6 +32,7 @@ pub mod lists;
 pub mod luau;
 pub mod modules;
 pub mod names;
+pub mod next;
 pub mod optimize;
 pub mod packages;
 pub mod place;

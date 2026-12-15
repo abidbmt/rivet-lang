@@ -62,8 +62,24 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 5. **Write the entry at the top of the log** and move the bookmarks.
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
 7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
-8. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `rivet place` every example, and keep it when every place builds.
-9. **Open a pull request and merge it when the tests pass**, then update the state file.
+8. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
+9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `rivet place` every example, and keep it when every place builds.
+10. **Open a pull request and merge it when the tests pass**, then update the state file.
+
+## Today's server
+
+A new Roblox meets a game first on its live servers: on 2026-12-15 they ran 0.751 while Studio and players had 0.750 ([research/roblox-changes.md](../research/roblox-changes.md)). So each run asks a server, not Studio, and runs the games there:
+
+```sh
+python3 tools/roblox-watch.py --api
+```
+
+1. **The server's build**: `version()` on a server of the test place, written in the entry as "Today's server: Roblox 0.751.0.7511587".
+2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
+3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
+4. **The stand-in's probe**: `tests/standin/check.py`, Roblox's answers against the stand-in server's; an answer that moved is a Breaks item for the stand-in.
+
+A game whose checks passed on the last build and fail on this one is a Breaks item under "Start now", naming both builds and the failing tests, as the script prints it; its deadline is now, since players' servers already run the build. A check that fails on two builds in a row is already work, and is not written twice. `rivet test <game> --roblox --next` is for a thread to name a switch, not for the daily run: it saves versions of a place.
 
 ## Keeping the tests on the newest Luau
 
@@ -87,7 +103,7 @@ The compiler is built with the newest stable Rust, named in one place, `rust-too
 
 ## The scheduled task
 
-"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
+"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the games run on today's server with `api.txt` following it, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
 
 ## Outside the watch
 

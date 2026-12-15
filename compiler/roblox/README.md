@@ -4,22 +4,30 @@
 
 ## Where it comes from
 
-Both sources are of Studio **0.750.0.7502041** (`version-1c723b482cbb4ba4`), read 2026-12-13.
+`api.txt` follows the Roblox a game's servers run, which is often a build ahead of Studio and players: on 2026-12-15 servers ran 0.751 while Studio was 0.750 ([research/roblox-changes.md](../../research/roblox-changes.md)). It is of Roblox **0.751.0.7511587**, written 2026-12-15:
 
-- **Roblox's API dump** of that build: classes, their members and exact types, enums.
-  `https://setup.rbxcdn.com/version-1c723b482cbb4ba4-API-Dump.json`
-- **Roblox Creator Documentation**, [github.com/Roblox/creator-docs](https://github.com/Roblox/creator-docs) at commit `f1ece7cb80df667ec3578df1f85fd4581a167278` (2026-12-12), whose `content/en-us/reference/engine/STUDIO_VERSION` names the same build. Its reference YAML gives the data types (`Vector3`, `Color3`, ...), the libraries (`math`, `task`, ...) and the globals, which the dump lacks, and the element type of lists the dump calls `Objects`. The documentation is © Roblox Corporation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); `api.txt` keeps only names and types from it.
+- **Roblox's API dump** of that build: classes, their members and exact types, enums. From the [Roblox-Client-Tracker](https://github.com/MaximumADHD/Roblox-Client-Tracker), branch `roblox`, commit `c35bde6d5288` (`API-Dump.json`), a community mirror of Studio's files, not run by Roblox, which held 0.751 an hour after Roblox uploaded it. Roblox's own CDN (`https://setup.rbxcdn.com/<version>-API-Dump.json`) names a build only once Studio goes live on it.
+- **Roblox Creator Documentation**, [github.com/Roblox/creator-docs](https://github.com/Roblox/creator-docs) at commit `922ac3d7c12a` (2026-12-15), whose `content/en-us/reference/engine/STUDIO_VERSION` names Studio 0.750.0.7502041: the docs follow Studio, two to three days behind a build. Its reference YAML gives the data types (`Vector3`, `Color3`, ...), the libraries (`math`, `task`, ...) and the globals, which the dump lacks, and the element type of lists the dump calls `Objects`. The documentation is © Roblox Corporation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); `api.txt` keeps only names and types from it.
 
-To write it again for a new build:
+The daily watch moves it ([platform/watch.md](../../platform/watch.md), "Today's server"): it asks a server of the test place for `version()`, and when that is newer than `api.txt`'s first lines, writes it again from that build's dump in the tracker and creator-docs at its newest commit, then checks that every example still compiles:
 
 ```sh
-curl -fsSL -o /tmp/API-Dump.json https://setup.rbxcdn.com/<version>-API-Dump.json
-git clone --depth 1 --filter=blob:none --sparse https://github.com/Roblox/creator-docs /tmp/creator-docs
-git -C /tmp/creator-docs sparse-checkout set content/en-us/reference/engine
-python3 tools/roblox-api.py /tmp/API-Dump.json /tmp/creator-docs   # needs PyYAML
+python3 tools/roblox-watch.py --api-only
 ```
 
-The current build's version is at `https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64` (`clientVersionUpload`). Use the docs commit whose `STUDIO_VERSION` names it.
+By hand, for a build:
+
+```sh
+git clone -q --filter=blob:none --no-checkout --single-branch -b roblox https://github.com/MaximumADHD/Roblox-Client-Tracker /tmp/tracker
+git -C /tmp/tracker show "$(git -C /tmp/tracker log --format=%H --grep='^<version>$' -1)":API-Dump.json > /tmp/API-Dump.json
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Roblox/creator-docs /tmp/creator-docs
+git -C /tmp/creator-docs sparse-checkout set content/en-us/reference/engine
+python3 tools/roblox-api.py /tmp/API-Dump.json /tmp/creator-docs <version>   # needs PyYAML
+```
+
+The version is left out when the dump is of the build the docs name. A member a game called that a build takes away then stops compiling, as `PlaceSettings.GetAvatarType()` did in 0.751 (`tests/cases/gone-member.rivet`), on the day the servers lose it.
+
+`rollouts.txt` comes from the same dump: every switch for a change Roblox rolls out, a service's property of type `Enum.RolloutState` that a place file holds, whether or not a script may read it. `rivet test --roblox --next` turns on each one the test place leaves at `Default` (`src/next.rs`).
 
 ## What it keeps, and how it types
 
