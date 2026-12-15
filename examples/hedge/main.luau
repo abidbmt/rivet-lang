@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1142 281 1149 0 1151 13 1152 14 1153 13 1155 17 1156 18 1157 17 1159 21 1160 22 1170 21 1172 26 1173 27 1174 26 1176 31 1177 32 1179 34 1180 35 1183 38 1184 39 1185 40 1186 41 1190 43 1191 44 1192 45 1193 47 1197 48 1201 49 1205 53 1208 54 1209 55 1212 58 1213 59 1215 60 1220 61 1223 62 1224 63 1226 65 1227 66 1229 68 1235 72 1236 73 1237 74 1243 78 1244 74 1246 82 1247 83 1249 85 1250 86 1251 87 1252 88 1254 90 1255 91 1256 92 1260 96 1261 97 1267 103 1268 97 1270 107 1271 108 1272 107 1274 111 1275 112 1281 111 1283 116 1284 117 1286 119 1287 120 1288 121 1294 122 1301 126 1302 122 1304 131 1305 132 1306 133 1312 135 1313 136 1319 138 1322 139 1323 141 1327 142 1330 143 1332 145 1337 150 1340 153 1341 150 1343 157 1344 158 1345 157 1347 161 1348 162 1349 161 1351 173 1352 174 1354 176 1355 177 1358 180 1359 181 1362 182 1364 184 1365 185 1366 186 1367 188 1371 189 1372 190 1373 192 1383 193 1386 194 1391 199 1392 194 1394 269 1395 270 1396 271 1397 272 1398 273 1399 274 1400 275 1401 276 1402 277 1404 301 1405 302 1411 304 1412 305 1413 306 1416 309 1419 311 1420 312 1423 315 1424 312 1426 318 1427 319 1433 321 1436 322 1439 325 1441 326 1444 327 1445 328 1447 330 1450 331 1454 335 1455 336 1457 338 1461 339 1474 338 1477 347 1479 350 1480 351 1481 352 1482 354 1486 355 1488 356 1489 357 1490 358 1491 359 1492 360 1493 361 1494 355 1497 364 1499 365 1500 366 1501 367 1502 368 1503 364 1507 354 1509 372 1510 373 1511 374 1512 375 1514 377 1515 378 1520 383 1522 385 1523 386 1526 389 1527 386 1529 392 1530 393 1532 394 1533 395 1534 396 1535 397 1536 398 1537 399 1538 400 1539 393 1542 405 1543 406 1545 408 1547 409 1548 410 1549 411 1550 412 1551 413 1552 414 1553 415 1554 416 1555 408 1557 419 1558 420 1559 421 1560 422 1561 423 1562 424 1563 425 1564 426 1565 427 1566 428 1568 430 1569 431 1578 419 1580 434 1581 435 1595 436 1599 441 1600 442 1601 443 1602 444 1603 445 1604 446 1605 447 1606 448 1607 449 1608 450 1610 452 1611 453 1620 442 1622 456 1623 457 1637 459 1638 460 1641 463 1642 464 1644 466 1645 467 1646 468 1651 482 1652 483 1653 484 1655 486 1656 487 1657 488 1659 489 1664 490 1665 491 1666 492 1667 493 1669 495 1670 496 1678 498 1684 499 1686 500 1687 501 1688 502 1689 503 1690 504 1691 505 1692 506 1693 499 1697 498 1700 486 1702 511 1703 512 1704 513 1706 520 1707 521 1708 522 1711 525 1712 526 1714 528 1715 529 1716 530 1717 531 1720 534 1726 540 1727 541 1740 542 1741 543 1746 547 1747 548 1748 549 1750 551 1751 552 1757 553 1763 554 1765 556 1766 557 1767 558 1771 562 1772 558 1774 565 1775 566 1776 567 1782 568 1788 569 1789 571 1792 572 1793 573 1795 574 1800 639 1801 640 1802 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1142 296 1149 0 1151 13 1152 14 1153 13 1155 17 1156 18 1157 17 1159 21 1160 22 1170 21 1172 26 1173 27 1174 26 1176 31 1177 32 1179 34 1180 35 1183 38 1184 39 1185 40 1186 41 1190 43 1191 44 1192 45 1193 47 1197 48 1201 49 1205 53 1208 54 1209 55 1212 58 1213 59 1215 60 1220 61 1223 62 1224 63 1226 65 1227 66 1229 68 1235 72 1236 73 1237 74 1243 78 1244 74 1246 82 1247 83 1249 85 1250 86 1251 87 1252 88 1254 90 1255 91 1256 92 1260 96 1261 97 1267 103 1268 97 1270 107 1271 108 1272 107 1274 111 1275 112 1281 111 1283 116 1284 117 1286 119 1287 120 1288 121 1294 122 1301 126 1302 122 1304 131 1305 132 1306 133 1312 135 1313 136 1319 138 1322 139 1323 141 1327 142 1330 143 1332 145 1337 150 1340 153 1341 150 1343 157 1344 158 1345 157 1347 161 1348 162 1349 161 1351 173 1352 174 1354 176 1355 177 1358 180 1359 181 1362 182 1364 184 1365 185 1366 186 1367 188 1371 189 1372 190 1373 192 1383 193 1386 194 1391 199 1392 194 1394 269 1395 270 1396 271 1397 272 1398 273 1399 274 1400 275 1401 276 1402 277 1404 296 1414 297 1427 303 1428 304 1434 306 1435 307 1436 308 1439 311 1442 313 1443 314 1446 317 1447 314 1449 320 1450 321 1456 323 1459 324 1462 327 1464 328 1467 329 1468 330 1470 332 1473 333 1477 337 1478 338 1482 345 1484 348 1485 349 1486 350 1487 352 1491 353 1493 354 1494 355 1495 356 1496 357 1497 358 1498 359 1499 353 1502 362 1504 363 1505 364 1506 365 1507 366 1508 362 1512 352 1514 370 1515 371 1516 372 1517 373 1519 375 1520 376 1525 381 1527 383 1528 384 1531 387 1532 384 1534 390 1535 391 1537 392 1538 393 1539 394 1540 395 1541 396 1542 397 1543 398 1544 391 1547 403 1548 404 1550 406 1552 407 1553 408 1554 409 1555 410 1556 411 1557 412 1558 413 1559 414 1560 406 1562 417 1563 418 1564 419 1565 420 1566 421 1567 422 1568 423 1569 424 1570 425 1571 426 1573 428 1574 429 1583 417 1585 432 1586 433 1600 434 1604 439 1605 440 1606 441 1607 442 1608 443 1609 444 1610 445 1611 446 1612 447 1613 448 1615 450 1616 451 1625 440 1627 454 1628 455 1642 457 1643 458 1646 461 1647 462 1649 464 1650 465 1651 466 1656 481 1657 482 1658 483 1660 485 1661 486 1662 487 1664 488 1669 489 1670 490 1671 491 1672 492 1674 494 1675 495 1683 497 1689 498 1691 499 1692 500 1693 501 1694 502 1695 503 1696 504 1697 505 1698 498 1702 497 1705 485 1707 510 1708 511 1709 512 1711 519 1712 520 1713 521 1716 524 1717 525 1719 527 1720 528 1721 529 1722 530 1725 533 1731 539 1732 540 1745 541 1746 542 1751 546 1752 547 1753 548 1755 550 1756 551 1762 552 1768 553 1770 555 1771 556 1772 557 1776 561 1777 557 1779 564 1780 565 1781 566 1787 567 1793 568 1794 570 1797 571 1798 572 1800 573 1805 639 1806 640 1807 0", {"rules.rivet", 0, "look.rivet", 268, "rivet/note.rivet", 277, "keeper.rivet", 291, "garden.rivet", 339, "gardener.rivet", 469, "screen.rivet", 576, "main.rivet", 634}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1401,6 +1401,29 @@ local PANEL: Color3 = Color3.fromRGB(24, 28, 34)
 local LIGHT: Color3 = Color3.fromRGB(232, 236, 226)
 local GOLD: Color3 = Color3.fromRGB(246, 210, 110)
 
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:5", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _23 = Instance.new("Folder")
+		_23.Name = "leaderstats"
+		_23.Parent = rivet_player
+		rivet_board = _23
+	end
+
+	do
+		local _24 = Instance.new("IntValue")
+		_24.Name = "Fireflies"
+
+		local function _25()
+			_24.Value = rivet_it.banked
+		end
+
+		rivet_follow(_24, _25, rivet_shows[3])
+		_24.Parent = rivet_board
+	end
+end, true))
+
 local function catch_firefly(player)
 	local keeper: {any} = Keeper.saves[player]
 
@@ -1451,27 +1474,9 @@ local function bank(player)
 	end
 end
 
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:58", function(player, keeper: {any})
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:46", function(_, keeper: {any})
 	keeper.jar = 0
 	rivet_dirty(Keeper, keeper)
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
-
-	do
-		do
-			local _23 = Instance.new("IntValue")
-			_23.Name = "Fireflies"
-
-			local function _24()
-				_23.Value = keeper.banked
-			end
-
-			rivet_follow(_23, _24, rivet_shows[3])
-			_23.Parent = folder
-		end
-	end
-
-	folder.Parent = player
 end, true))
 
 local GATE: {any} = {x = 7, y = 16}
@@ -1484,23 +1489,23 @@ local GATE: {any} = {x = 7, y = 16}
 
 	do
 		do
-			local _25 = Instance.new("Part")
-			_25.Name = "Lawn"
-			_25.Size = Vector3.new(150, 1, 170)
-			_25.CFrame = CFrame.new(0, -0.5, 10)
-			_25.Color = LAWN
-			_25.Material = Enum.Material.Grass
-			_25.Anchored = true
-			_25.Parent = garden
+			local _26 = Instance.new("Part")
+			_26.Name = "Lawn"
+			_26.Size = Vector3.new(150, 1, 170)
+			_26.CFrame = CFrame.new(0, -0.5, 10)
+			_26.Color = LAWN
+			_26.Material = Enum.Material.Grass
+			_26.Anchored = true
+			_26.Parent = garden
 		end
 
 		do
-			local _26 = Instance.new("SpawnLocation")
-			_26.Size = Vector3.new(8, 1, 8)
-			_26.CFrame = CFrame.new(spot_of(GATE, 0.5))
-			_26.Anchored = true
-			_26.Neutral = true
-			_26.Parent = garden
+			local _27 = Instance.new("SpawnLocation")
+			_27.Size = Vector3.new(8, 1, 8)
+			_27.CFrame = CFrame.new(spot_of(GATE, 0.5))
+			_27.Anchored = true
+			_27.Neutral = true
+			_27.Parent = garden
 		end
 	end
 
@@ -1528,14 +1533,14 @@ end
 
 @native function hedge(cell: {any}, garden)
 	do
-		local _27 = Instance.new("Part")
-		_27.Name = "Hedge"
-		_27.Size = Vector3.new(8, 9, 8)
-		_27.CFrame = CFrame.new(spot_of(cell, 4.5))
-		_27.Color = HEDGE
-		_27.Material = Enum.Material.LeafyGrass
-		_27.Anchored = true
-		_27.Parent = garden
+		local _28 = Instance.new("Part")
+		_28.Name = "Hedge"
+		_28.Size = Vector3.new(8, 9, 8)
+		_28.CFrame = CFrame.new(spot_of(cell, 4.5))
+		_28.Color = HEDGE
+		_28.Material = Enum.Material.LeafyGrass
+		_28.Anchored = true
+		_28.Parent = garden
 	end
 end
 
@@ -1543,15 +1548,15 @@ function fountain(garden)
 	local at: vector = spot_of({x = 7, y = 7}, 0)
 
 	do
-		local _28 = Instance.new("Part")
-		_28.Name = "Basin"
-		_28.Shape = Enum.PartType.Cylinder
-		_28.Size = Vector3.new(1.6, 14, 14)
-		_28.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		_28.Color = STONE
-		_28.Material = Enum.Material.Marble
-		_28.Anchored = true
-		_28.Parent = garden
+		local _29 = Instance.new("Part")
+		_29.Name = "Basin"
+		_29.Shape = Enum.PartType.Cylinder
+		_29.Size = Vector3.new(1.6, 14, 14)
+		_29.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		_29.Color = STONE
+		_29.Material = Enum.Material.Marble
+		_29.Anchored = true
+		_29.Parent = garden
 	end
 
 	local water = Instance.new("Part")
@@ -1567,26 +1572,26 @@ function fountain(garden)
 
 	do
 		do
-			local _29 = Instance.new("PointLight")
-			_29.Color = WATER
-			_29.Range = 16
-			_29.Brightness = 1
-			_29.Parent = water
+			local _30 = Instance.new("PointLight")
+			_30.Color = WATER
+			_30.Range = 16
+			_30.Brightness = 1
+			_30.Parent = water
 		end
 	end
 
 	water.Parent = garden
 
 	water.Touched:Connect(rivet_thread("`on` at garden.rivet:93", function(hit)
-		local _31 = hit.Parent
-		if _31 ~= nil and not _31:IsA("Model") then _31 = nil end
-		local _30 = _31
+		local _32 = hit.Parent
+		if _32 ~= nil and not _32:IsA("Model") then _32 = nil end
+		local _31 = _32
 
-		if _30 == nil then
+		if _31 == nil then
 			return
 		end
 
-		local player = Players:GetPlayerFromCharacter(_30)
+		local player = Players:GetPlayerFromCharacter(_31)
 
 		if player == nil then
 			return
@@ -1609,26 +1614,26 @@ end
 
 	do
 		do
-			local _32 = Instance.new("PointLight")
-			_32.Color = FIREFLY
-			_32.Range = 12
-			_32.Brightness = 2
-			_32.Parent = fly
+			local _33 = Instance.new("PointLight")
+			_33.Color = FIREFLY
+			_33.Range = 12
+			_33.Brightness = 2
+			_33.Parent = fly
 		end
 	end
 
 	fly.Parent = garden
 
 	fly.Touched:Connect(rivet_thread("`on` at garden.rivet:115", function(hit)
-		local _34 = hit.Parent
-		if _34 ~= nil and not _34:IsA("Model") then _34 = nil end
-		local _33 = _34
+		local _35 = hit.Parent
+		if _35 ~= nil and not _35:IsA("Model") then _35 = nil end
+		local _34 = _35
 
-		if _33 == nil then
+		if _34 == nil then
 			return
 		end
 
-		local player = Players:GetPlayerFromCharacter(_33)
+		local player = Players:GetPlayerFromCharacter(_34)
 
 		if player == nil then
 			return
@@ -1656,11 +1661,11 @@ local function start_gardener(open: {any}, garden)
 	body.Name = "Gardener"
 	body.Size = Vector3.new(3, 7, 3)
 
-	local function _35()
+	local function _36()
 		body.CFrame = CFrame.new(spot_of(at, 3.5))
 	end
 
-	rivet_follow(body, _35, at_shows)
+	rivet_follow(body, _36, at_shows)
 	body.Color = PANEL
 	body.Material = Enum.Material.Fabric
 	body.Anchored = true
@@ -1668,11 +1673,11 @@ local function start_gardener(open: {any}, garden)
 
 	do
 		do
-			local _36 = Instance.new("PointLight")
-			_36.Color = LANTERN
-			_36.Range = 20
-			_36.Brightness = 3
-			_36.Parent = body
+			local _37 = Instance.new("PointLight")
+			_37.Color = LANTERN
+			_37.Range = 20
+			_37.Brightness = 3
+			_37.Parent = body
 		end
 
 		local billboardgui = Instance.new("BillboardGui")
@@ -1682,15 +1687,15 @@ local function start_gardener(open: {any}, garden)
 
 		do
 			do
-				local _37 = Instance.new("TextLabel")
-				_37.Text = "The Gardener"
-				_37.Size = UDim2.new(1, 0, 1, 0)
-				_37.BackgroundTransparency = 1
-				_37.TextColor3 = LANTERN
-				_37.TextStrokeTransparency = 0.3
-				_37.TextScaled = true
-				_37.Font = Enum.Font.BuilderSansBold
-				_37.Parent = billboardgui
+				local _38 = Instance.new("TextLabel")
+				_38.Text = "The Gardener"
+				_38.Size = UDim2.new(1, 0, 1, 0)
+				_38.BackgroundTransparency = 1
+				_38.TextColor3 = LANTERN
+				_38.TextStrokeTransparency = 0.3
+				_38.TextScaled = true
+				_38.Font = Enum.Font.BuilderSansBold
+				_38.Parent = billboardgui
 			end
 		end
 
@@ -1699,7 +1704,7 @@ local function start_gardener(open: {any}, garden)
 
 	body.Parent = garden
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:40", @native function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:41", @native function()
 		while true do
 			local way: {any} = route(grid, open, at, hunted(open, body.Position) or {x = 7, y = 8})
 

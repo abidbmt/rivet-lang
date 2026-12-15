@@ -1,27 +1,17 @@
 use rules.{Hue, buy_hue, buy_why, hue_name}
+use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Keeper {
     sparks: int = 20
     hues: [Hue: bool] = [.Gold: true]
     hue: Hue = .Gold
-    released: int = 0
+
+    @leaderboard
     lit: int = 0
-}
 
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(5) {
-        if notes == this_note {
-            note = ""
-        }
-    }
+    @leaderboard("Lanterns")
+    released: int = 0
 }
 
 -- A hue button: buys the hue if it must, then flies the next lanterns in it.
@@ -37,12 +27,5 @@ pub server remote fn pick_hue(player: Player, hue: Hue) {
             tell(player, if price > 0 { "{hue_name(hue)} lanterns are yours" } else { "Your next lantern is {hue_name(hue)}" })
         }
         Err(e) => tell(player, buy_why(e, hue))
-    }
-}
-
-on Keeper.loaded |player, keeper| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Lit", Value: keeper.lit)
-        IntValue(Name: "Lanterns", Value: keeper.released)
     }
 }

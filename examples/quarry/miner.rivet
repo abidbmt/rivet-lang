@@ -1,26 +1,16 @@
 use rules.{Ore, MAX_PICK, pick_price}
+use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Miner {
+    @leaderboard
     coins: int = 0
+
     pick: int = 1
     bag: [Ore: int] = [:]
+
+    @leaderboard("Ore")
     mined: int = 0
-}
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
 }
 
 @limit(per_second: 2)
@@ -42,11 +32,4 @@ pub server remote fn buy_pick(player: Player) {
     miner.coins -= price
     miner.pick += 1
     tell(player, "A new pick: every strike hits harder, and your bag holds more")
-}
-
-on Miner.loaded |player, miner| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Coins", Value: miner.coins)
-        IntValue(Name: "Ore", Value: miner.mined)
-    }
 }

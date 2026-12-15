@@ -1,6 +1,6 @@
 use rules.{beeps}
 use look.{BRASS, FAR, NEAR}
-use comber.{Comber}
+use comber.{Comber, Digger}
 use treasure.{dig, nearest, bury}
 
 -- The detector each player carries: a Tool, made again for every life, since Roblox gives each new character a new Backpack.
@@ -10,8 +10,6 @@ pub type Detector = Tool {
         Beep: Sound
     }
 }
-
-let heard: [Player: int] = [:]
 
 fn make_detector(player: Player, pack: Backpack) {
     if pack.FindFirstChild("Detector") != nil or player.Character?.FindFirstChild("Detector") != nil {
@@ -59,10 +57,6 @@ on Players.PlayerAdded |player| {
     }
 }
 
-on Players.PlayerRemoving |player| {
-    heard.remove(player)
-}
-
 -- Five times a second, everyone holding a detector hears how near the nearest find is.
 pub fn listen() {
     spawn {
@@ -71,6 +65,7 @@ pub fn listen() {
 
             for player in Players.GetPlayers() {
                 let comber = Comber.of(player) ?? continue
+                let digger = Digger.of(player) ?? continue
                 let character = player.Character ?? continue
 
                 let now = if character.FindFirstChild("Detector") != nil {
@@ -79,8 +74,8 @@ pub fn listen() {
                     0
                 }
 
-                if now != (heard[player] ?? 0) {
-                    heard[player] = now
+                if now != digger.heard {
+                    digger.heard = now
                     beep(player, now)
                 }
             }

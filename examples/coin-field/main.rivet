@@ -27,23 +27,9 @@ fn random_spot() -> Vector3 {
     Vector3(math.random(-FIELD, FIELD), 3, math.random(-FIELD, FIELD))
 }
 
-let counters: [Player: IntValue] = [:]
-
-fn add_counter(player: Player) {
-    let stats = Folder(Name: "leaderstats", Parent: player)
-    counters[player] = IntValue(Name: "Coins", Value: 0, Parent: stats)
-}
-
-on Players.PlayerAdded |player| {
-    add_counter(player)
-}
-
-for player in Players.GetPlayers() {
-    add_counter(player)
-}
-
-on Players.PlayerRemoving |player| {
-    counters.remove(player)
+player struct Collector {
+    @leaderboard
+    coins: int = 0
 }
 
 fn place_coin() {
@@ -67,9 +53,9 @@ fn place_coin() {
         if taken { return }
         let character = hit.Parent as? Model ?? return
         let player = Players.GetPlayerFromCharacter(character) ?? return
-        let counter = counters[player] ?? return
+        let collector = Collector.of(player) ?? return
         taken = true
-        counter.Value += kind.value
+        collector.coins += kind.value
         coin.Parent = nil
 
         after(COME_BACK) {

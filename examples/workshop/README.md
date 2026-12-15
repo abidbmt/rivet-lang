@@ -35,10 +35,11 @@ The pains it removes (plan.md):
     hand.** Every Instance's children are in a block after it. The gear count, the rate, the hammer,
     each shop row's count, price and color, the sharpening bar, the note and the tabs follow what
     they read, and the board's rows are made again when the board changes. No line in the game sets
-    a property after a change. The sign over the anvil does the same on the server, and the
-    leaderboard's `IntValue(Value: workshop.made)` follows what each player made.
+    a property after a change. The sign over the anvil does the same on the server, and
+    `@leaderboard` keeps the Made column in step with what each player made.
 14, 15. **Server and client code mix; shared code is split awkwardly.** The client reads its own
-    workshop as `Workshop.mine`, sent by the server after each change with no remote written for it.
+    workshop as `Workshop.mine`, sent by the server after each change with no remote written for it,
+    and the board is a `synced var`.
     `price`, `rate` and `short` are plain functions, used on both sides. Changing `Workshop.mine` on
     the client is a compile error.
 18. **Things leak unless cleaned up by hand.** A board row made again takes the old one with it, and

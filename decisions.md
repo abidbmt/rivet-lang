@@ -3005,3 +3005,116 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet dev my-game
   why:     the owner tries `rivet dev` and the editor on Windows, and a build made by hand goes stale with the next merge. The job builds on Windows itself, so rivet.exe is checked where it runs: it builds a place, leaves examples/beacons as `rivet fmt` found it, makes a new game and runs its test with the Luau it ships, and `rivet setup` from the zip must put both on the user's Path. Luau is Luau's own Windows release at tools/luau-version, found beside rivet when $RIVET_LUAU isn't set, so `rivet dev` runs tests with nothing else installed. A pull request builds all of it and keeps it with the run; only main publishes. The extension's version rises with each run, so VS Code takes the newer one over the old. Studio's Script Sync is still turned on in Studio, once per place: Roblox has no command for it.
   undo:    easy: delete .github/workflows/windows.yml, compiler/src/setup.rs and the release
+
+2026-12-15  `player struct`: what a player has while they are here, made as they join and gone as they leave
+  before:  -- examples/beacons/weapons.rivet; 21 maps keyed by Player in the twenty games, with 22 PlayerRemoving handlers
+           let ready: [Player: Ready] = [:]
+
+           on Players.PlayerRemoving |player| {
+               ready.remove(player)
+           }
+
+           fn ready_of(player: Player) -> Ready {
+               if let r = ready[player] {
+                   return r
+               }
+
+               let r = Ready()
+               ready[player] = r
+               r
+           }
+
+           ready.clear()   -- a new match
+  after:   pub player struct Soldier {
+               side: Side? = nil
+               fire: number = 0
+           }
+
+           let soldier = Soldier.of(player) ?? return
+           Soldier.reset()   -- a new match
+  why:     plan step 13. What every game wrote again around players was a map from Player to a struct, a get-or-make function, a PlayerRemoving handler to forget it, and a `clear()` per round. A saved struct already had `X.of(player)` and `on X.loaded`, so the same words make it a player's without a save: `X.of`, `on X.added`, and `X.reset()` for a new round. It is the server's alone and can't be sent, made or copied, so the compiler knows every `X` lives exactly as long as its player. Its Luau is the map and the handlers a careful hand writes (runtime.rs PER_PLAYER). After: 3 maps keyed by Player and 9 PlayerRemoving handlers are left, each doing more than forgetting (a plot to destroy, a line's parts, an arena's own players).
+  undo:    medium: check.rs `per_player`; typed.rs PlayerOf, PlayerAdded, PlayerReset; luau.rs `per_player`; runtime.rs PER_PLAYER
+
+2026-12-15  `@leaderboard`: a saved or player field on Roblox's leaderboard
+  before:  -- examples/beacons/fighter.rivet; the games built `leaderstats` by hand 21 times
+           on Fighter.loaded |player, fighter| {
+               Folder(Name: "leaderstats", Parent: player) {
+                   IntValue(Name: "Wins", Value: fighter.wins)
+                   IntValue(Name: "Kills", Value: fighter.kills)
+               }
+           }
+  after:   pub saved struct Fighter {
+               @leaderboard
+               wins: int = 0
+
+               @leaderboard
+               kills: int = 0
+           }
+  why:     plan step 13. A leaderboard column is a field shown, so the compiler writes the folder once, on `loaded` or `added`, with a value that follows the field as screens follow it (follow.rs now follows saved and player fields on the server too). The name comes from the field, `best_wave` as "Best wave", or `@leaderboard("Fish")`. A method of `self` alone is a column worked out from fields (game 17's collection worth). Only int, number, string and bool fit Roblox's value objects, so anything else is an error that names them.
+  undo:    easy: board.rs; check.rs `leaderboard_attr`
+
+2026-12-15  `list.sort(|a, b| a before b)`: a list put in order, stable
+  before:  -- examples/gavel/auction.rivet; workshop and keep wrote the same
+           for i in 2..rows.len() {
+               var j = i
+
+               while j > 1 and rows[j - 1].worth < rows[j].worth {
+                   let held = rows[j]
+                   rows[j] = rows[j - 1]
+                   rows[j - 1] = held
+                   j -= 1
+               }
+           }
+  after:   rows.sort(|a, b| a.worth > b.worth)
+  why:     three games sorted a board by hand, each an insertion sort. Luau's `table.sort` is a quicksort that falls back to a heapsort, so ties don't keep their order, and an order that says yes both ways stops with "invalid order function for sorting" (VM/src/ltablib.cpp, Luau 0.750): a board of ties would jump between sends. Rivet's sort keeps ties in their order: insertion runs of 16, then merges (runtime.rs SORT). A function that says yes both ways can't break it.
+  undo:    easy: typed.rs Sort; runtime.rs SORT
+
+2026-12-15  Rivet's own framework: `use rivet.note` and `use rivet.round`, written in Rivet, built into the compiler
+  before:  -- 17 games: the same 13 lines, a note on the screen for 4 seconds
+           pub client var note = ""
+           client var notes = 0
+
+           pub client remote fn tell(text: string) {
+               note = text
+               notes += 1
+               let this_note = notes
+
+               after(4) {
+                   if notes == this_note {
+                       note = ""
+                   }
+               }
+           }
+  after:   use rivet.note.{tell, note}
+           use rivet.round.{count_down, wait_for_players}
+
+           await wait_for_players(1)
+           await count_down(20, |left| { round.seconds = left })
+  why:     plan step 13. What every game wrote and that is plain Rivet goes in framework/, read as a game's own file is, and only what a game uses is in its Luau. What the compiler can check or make faster went into the language instead (player structs, `@leaderboard`, `synced var` for what games sent to every client and again to each joiner). Rounds and teams stay in the games: each game's stages differ (keep has waves and rests, beacons a lobby with sides, cinder a hot cinder passed on), and only beacons uses Roblox's teams, so a framework for them would be one game's code with a new name. A game's own file or folder named `rivet` is an error, so the name is the framework's alone.
+  undo:    easy: framework/, framework.rs, project.rs's two `framework::add`s
+
+2026-12-15  What was left of pain 24: a wait as the game starts is an error outside main.rivet, and a value used before its file runs is said once
+  before:  -- alpha.rivet: every file after it starts a second later, and nothing says so
+           print("init alpha")
+           await task.wait(1)
+
+           -- a circle of values: three errors for one cause
+           bravo.rivet:1:12: error: `ALPHA` is set when alpha.rivet runs, which is after this file
+           bravo.rivet:4:5: error: no name `ALPHA` here
+           bravo.rivet:7:20: error: no name `ALPHA` here
+  after:   slow.rivet:4:1: error: this waits as the game starts, and every file that runs after slow.rivet waits with it
+             4 | await task.wait(1)
+              help: wait inside `spawn { }`, which runs on its own, or in main.rivet, which runs last
+
+           bravo.rivet:1:12: error: `ALPHA` is set when alpha.rivet runs, which is after this file
+  why:     research/frameworks.md left four things for step 13. Quill, Chief and ServiceBag stop on a yield in init, Leaf throws and Loren warns; Rivet held every later file without a word. No game waits at a file's start, so it is an error with the way out, and main.rivet, which runs last, holds nobody. One file that fails still stops the files after it, as 20 of the 30 frameworks do: a file that runs after it may use what it never set, and the stop names the Rivet line. Nothing new runs after every file: main.rivet's own lines are that place, and a file already runs after what it uses.
+  undo:    easy: check.rs `top_level_waits` and the `use_near` line in `use_names`
+
+2026-12-15  Step 13 done: the twenty games rewritten on the framework, every one shorter, their tests the same
+  before:  15,944 lines of Rivet in the twenty games
+  after:   15,415 lines: coin-field 85 → 71, wave-defense 436 → 426, arena 491 → 471, lobby 311 → 290, garden 346 → 334,
+           workshop 543 → 516, keep 1,006 → 913, beacons 2,761 → 2,634, lanterns 719 → 704, harbor 963 → 951,
+           quarry 756 → 741, starfall 695 → 679, hedge 640 → 626, orchard 847 → 834, regatta 938 → 922, cove 928 → 910,
+           gavel 1,057 → 1,035, cinder 994 → 962, fireflies 625 → 605, timber 803 → 791
+  why:     plan step 13's bar. Lobby, workshop, keep and beacons moved their hand-sent round and board to `synced var`s: their 0.25 s loops that compared a view by hand, and the `PlayerAdded` that sent it to each joiner, are gone. Every game's tests pass unchanged; the Roblox checks that named a remote now name its synced one (`show_board` is `synced_board`). Games 13 to 20's Rivet tests that play players pass off Roblox and on Roblox.
+  undo:    hard: each game's own diff

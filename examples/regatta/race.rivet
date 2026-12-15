@@ -1,5 +1,6 @@
 use rules.{Design, Fitting, LANES, COURSE, ENTRIES, LONGEST, check, speed, prize, hull_name}
-use captain.{Captain, tell}
+use captain.{Captain}
+use rivet.note.{tell}
 use water.{build_boat, spot}
 
 -- What every screen shows of the race.

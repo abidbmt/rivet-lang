@@ -1,0 +1,17 @@
+pub fn count_down(seconds: int, shown: fn(int)) {
+    var left = seconds
+
+    while left > 0 {
+        shown(left)
+        await task.wait(1)
+        left -= 1
+    }
+
+    shown(0)
+}
+
+pub fn wait_for_players(count: int) {
+    while Players.GetPlayers().len() < count {
+        await task.wait(1)
+    }
+}

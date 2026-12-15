@@ -143,3 +143,5 @@ bravo.rivet:7:20: error: no name `ALPHA` here
 ```
 
 - **Nothing runs after every file but `main.rivet`'s own lines.** A framework's start step is that: work that waits until every module is set up. In Rivet a file's top level already runs after everything it uses, so only work that needs a file that runs later would want it.
+
+Step 13 answered these on 2026-12-15 (decisions.md): a wait in a file's own lines is an error outside main.rivet, the circle of values gives its first error alone, one failing file still stops the files after it, and main.rivet stays the one place that runs after every file.

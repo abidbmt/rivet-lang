@@ -25,9 +25,11 @@ The pains it removes (plan.md):
 11. **A client can send a remote anything.** `cast`'s `ability` must be one of the three, and `at`
    a Vector3 with no NaN or infinity, or the call is dropped before the body runs.
 12. **Remote names are strings.** `cast(ability, at)` on the client, `cooled(player, ...)` and
-   `told.all(...)` on the server: a typo is a compile error.
-14. **Calling the wrong side fails at run time.** `bar`, `feed` and `ready_at` live on the client;
-   `fighters` and `dummies` on the server.
+   `tell.all(...)`, from Rivet's framework, on the server: a typo is a compile error.
+14. **Calling the wrong side fails at run time.** `bar` and `ready_at` live on the client;
+   each player's `Fighter` and the `dummies` on the server.
+18. **Leaks.** A `player struct Fighter` is made as each player joins and gone once they leave: no
+   map keyed by players to empty by hand.
 15. **Shared code is duplicated.** `Ability`, `label` and `ability_named` are written once and used
    on both sides.
 16. **Rate limits written again in every game.** `@limit(per_second: 6)` before `cast` drops a

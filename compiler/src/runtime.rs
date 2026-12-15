@@ -17,6 +17,52 @@ pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any },
 	return table.remove(list, i)
 end"#;
 
+/// `list.sort(before)`: runs of 16 put in order one by one, then merged
+/// two by two. A value moves ahead of another only when `before` says so,
+/// so values neither is before keep their order, as Luau's `table.sort`
+/// does not promise.
+pub const SORT: &str = r#"local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+			list[j + 1] = x
+		end
+	end
+	if n <= 16 then
+		return
+	end
+	local from, to = list, table.create(n)
+	local width = 16
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+		from, to = to, from
+		width *= 2
+	end
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end"#;
+
 /// `map.len()`: a map's keys, counted one by one, since Luau keeps no count.
 pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): number
 	local n = 0
@@ -1668,6 +1714,81 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	end)
 end"#;
 
+/// Player structs: one for each player while they are in the game. Each
+/// kind holds every player's by the Player (`of`), made from `fresh` as they
+/// join, before any of the game's own handlers of the join run, and for
+/// those here when the game starts. `added` runs a handler for each, those
+/// here already first. A player's go once every handler of their leave has
+/// run. A reset sets each player's keys again from a fresh one, in place, so
+/// a name held for one stays good.
+pub const PER_PLAYER: &str = r#"local rivet_joined = {}
+local rivet_per_players = {}
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+	table.insert(rivet_joined, p)
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end"#;
+
 /// Properties and blocks that follow what they read (`crate::follow`). Each
 /// thing followed has a set of functions, which run in the order they joined
 /// it; a change runs `rivet_show` with the set of what it changes, or
@@ -2543,6 +2664,12 @@ function rivet_play.join(name, at)
 			task.wait()
 		end
 	end
+	while rivet_play.joined ~= nil and table.find(rivet_play.joined, p) == nil do
+		if os.clock() - started > 60 then
+			error(`{name} did not join in 60 s`, 0)
+		end
+		task.wait()
+	end
 	return p
 end
 function rivet_play.leave(p)
@@ -2564,6 +2691,12 @@ function rivet_play.leave(p)
 			end
 			task.wait()
 		end
+	end
+	while rivet_play.joined ~= nil and table.find(rivet_play.joined, p) ~= nil do
+		if os.clock() - started > 60 then
+			error(`{p.Name} did not leave in 60 s`, 0)
+		end
+		task.wait()
 	end
 	if p.Character ~= nil then
 		p.CharacterRemoving.fire(p.Character)
