@@ -145,6 +145,15 @@ let typed_id = int.parse("123") ?? 0
 let typed_speed = number.parse(" 2.5 ") ?? 1.0
 ```
 
+Luau's own library takes and gives the types Luau gives it: `table.find(list, x)` gives an `int?`, `table.remove(list)` the item or `nil`, `table.create(4, x)` a list of `x`, and `string.split` a `[string]`, and a list and its item must agree. Where a list or a map has a method for the job, a `table` call warns and names it: `table.insert(list, x)` is `list.push(x)`. Luau's globals that Rivet writes another way are errors that name the form: `tostring(x)` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs` and `ipairs` are `for`, `pcall` is `catch`, and `wait` is `await task.wait`.
+
+```rivet
+let crates = string.split("rope,lamp,map", ",")
+let lamp_at = table.find(crates, "lamp") ?? 0
+let empty_slots = table.create(4, "")
+table.insert(crates, 1, "flag")
+```
+
 ### Functions
 
 The last line of a block is its value; `return` leaves early. A line at the top level runs in order, so it can only call functions declared above it. Functions call each other in any order.
@@ -417,6 +426,31 @@ struct Token {
 
 let token = Token.gold()
 print(token.worth(2))
+```
+
+A struct or enum names what an operator does to it with a method named by the operator: `fn +(self, other: Money) -> Money` makes `a + b`, and `a += b` with it. `+ - * / // % ^` take `self` and the value on their right, of any type; `fn -(self)` makes `-a`. The struct comes first: `wage * 2`, never `2 * wage`. `==` is a value struct's own, and `<` and the rest of the comparisons are planned.
+
+```rivet
+value struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+
+    fn *(self, times: int) -> Money {
+        Money(coins: self.coins * times)
+    }
+
+    fn -(self) -> Money {
+        Money(coins: -self.coins)
+    }
+}
+
+let wage = Money(coins: 5)
+var purse = wage * 2 + Money(coins: 3)
+purse += wage
+let owed = -purse
 ```
 
 A struct or enum takes type parameters, as a function does. Where one is made, its types come from its values, or from the type it should have.
@@ -2296,7 +2330,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 ```rivet
 fn struck(target: Model, _power: int) {
@@ -2408,6 +2442,18 @@ saved struct Home {
 match tile {
     Tile(x: 0) => print("left edge")
     _ => print("inside")
+}
+
+value struct Score {
+    points: int
+
+    fn <(self, other: Score) -> bool {
+        self.points < other.points
+    }
+}
+
+trait Summed {
+    fn +(self, other: Self) -> Self
 }
 ```
 

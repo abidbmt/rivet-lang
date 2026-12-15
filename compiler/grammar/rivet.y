@@ -99,9 +99,10 @@ var_decl: VAR NAME EQ expr
         | VAR LPAREN pattern COMMA pats RPAREN COLON type EQ expr
         ;
 
-fn_decl: FN NAME generics_opt LPAREN params_opt RPAREN ret_opt
-       | FN NAME generics_opt LPAREN params_opt RPAREN ret_opt block
+fn_decl: FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt
+       | FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt block
        ;
+fn_name: NAME | PLUS | MINUS | STAR | SLASH | SLASHSLASH | PERCENT | CARET | LT ;
 ret_opt: %empty | ARROW type ;
 
 params_opt: %empty | params | params COMMA ;
