@@ -35,7 +35,7 @@ grub.goal, grub.goal_1, grub.goal_2 = slug.goal, slug.goal_1, slug.goal_2
 print(describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}))
 local mite: {any} = {name = "Mite", goal = grub.goal, goal_1 = grub.goal_1, goal_2 = grub.goal_2, health = 20}
 slug.goal, slug.goal_1, slug.goal_2 = "Waiting", false, false
-print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}) .. ", " .. describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}))
+print(`{describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2})}, {describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2})}`)
 local later: {any} = {"Stunned", 7}
 mite.goal, mite.goal_1, mite.goal_2 = later[1], later[2], later[3]
 print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}))

@@ -35,7 +35,7 @@ return Events
 ## beside: The hive hears what is brought, and fires when honey is made
 rivet: hive.rivet "on brought" to "honey_made(jars, paid)"
 
-The handler runs inside the call, before `brought(player, nectar)` returns, after every handler connected before it. By hand, with sleitnick/signal, the newest handler runs first, and a stop in one is lost when the next reuses its thread:
+The handler runs inside the call, before `brought(player, nectar)` returns, after every handler connected before it. Each bee's `Share` goes when it leaves. By hand, with sleitnick/signal, the newest handler runs first, a stop in one is lost when the next reuses its thread, and `shares` keeps a bee who left until the next jar:
 
 ```luau
 Events.Brought:Connect(function(player: Player, nectar: number)

@@ -86,6 +86,11 @@ client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
     button
 }
 
+client input struct Hands {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Reach")
+    reach: bool
+}
+
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -219,11 +224,7 @@ client {
 
     let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Hands.reach.Pressed {
         let target = mouse.Target ?? return
 
         if let tree = target as? Tree {

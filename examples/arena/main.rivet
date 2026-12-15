@@ -91,19 +91,16 @@ SpawnLocation(
 
 -- The backpack: one tool for each ability, given to every player at each spawn.
 fn give(ability: Ability, handle: Color3) {
-    let tool = Tool(Name: label(ability), CanBeDropped: false)
-
-    Part(
-        Name: "Handle",
-        Size: Vector3(0.6, 0.6, 2),
-        Color: handle,
-        Material: .Neon,
-        CanCollide: false,
-        Massless: true,
-        Parent: tool,
-    )
-
-    tool.Parent = StarterPack
+    Tool(Name: label(ability), CanBeDropped: false, Parent: StarterPack) {
+        Part(
+            Name: "Handle",
+            Size: Vector3(0.6, 0.6, 2),
+            Color: handle,
+            Material: .Neon,
+            CanCollide: false,
+            Massless: true,
+        )
+    }
 }
 
 give(.Sword, Color3.fromRGB(220, 220, 240))
@@ -422,32 +419,38 @@ on RunService.Heartbeat |dt| {
 
 -- Each player's screen: the cooldowns, and who defeated whom.
 client let ready_at: [Ability: number] = [:]
+client var now = 0.0
+
+client input struct Casting {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+    cast: bool
+}
 
 client remote fn cooled(ability: Ability, seconds: number) {
     ready_at[ability] = os.clock() + seconds
 }
 
-client fn waiting(ability: Ability, now: number) -> string {
+client fn waiting(ability: Ability) -> string {
     let left = (ready_at[ability] ?? 0) - now
     if left <= 0 { "{label(ability)} ready" } else { "{label(ability)} {math.ceil(left)}" }
 }
 
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on RunService.RenderStepped {
+        now = os.clock()
+    }
 
     ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui) {
-        let bar = TextLabel(
+        TextLabel(
             Size: UDim2(0, 480, 0, 32),
             Position: UDim2(0.5, -240, 1, -140),
             BackgroundTransparency: 0.4,
             TextScaled: true,
+            Text: "{waiting(.Sword)}    {waiting(.Fireball)}    {waiting(.Heal)}",
         )
-
-        on RunService.RenderStepped {
-            let now = os.clock()
-            bar.Text = "{waiting(.Sword, now)}    {waiting(.Fireball, now)}    {waiting(.Heal, now)}"
-        }
 
         TextLabel(
             Size: UDim2(0, 360, 0, 28),
@@ -460,10 +463,10 @@ client {
         )
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
-    on mouse.Button1Down {
-        let character = player.Character ?? return
+    on Casting.cast.Pressed {
+        let character = me.Character ?? return
         let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
         let ability = ability_named(tool.Name) ?? return
         cast(ability, mouse.Hit.Position)
