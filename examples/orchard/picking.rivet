@@ -1,4 +1,4 @@
-use rules.{Fruit, REACH, REGROW, BASKET, crop, room_for, basket_count, pies_in, sale, fruit_name, held}
+use rules.{Fruit, REACH, REGROW, BASKET, room_for, basket_count, pies_in, sale, held}
 use orchard.{Tree, Stall, regrow}
 use grower.{Grower}
 use rivet.note.{tell}
@@ -23,7 +23,7 @@ pub server remote fn pick(player: Player, tree: Tree) {
         return
     }
 
-    let count = room_for(grower.basket, crop(tree.fruit))
+    let count = room_for(grower.basket, tree.fruit.crop())
 
     if count == 0 {
         tell(player, "Your basket is full: sell at the stall")
@@ -32,7 +32,7 @@ pub server remote fn pick(player: Player, tree: Tree) {
 
     grower.basket[tree.fruit] = held(grower.basket, tree.fruit) + count
     grower.picked += count
-    tell(player, "+{fruit_name(tree.fruit, count)}")
+    tell(player, "+{tree.fruit.name(count)}")
     regrow(tree)
 }
 

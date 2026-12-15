@@ -141,18 +141,18 @@ enum Goal {
     Walking
     Hitting(target: Model)
     Stunned(until_time: number)
-}
 
-fn speed_of(goal: Goal) -> number {
-    match goal {
-        Walking => 16
-        Hitting(_) => 0
-        Stunned(_) => 4
+    fn speed(self) -> number {
+        match self {
+            Walking => 16
+            Hitting(_) => 0
+            Stunned(_) => 4
+        }
     }
 }
 ```
 
-A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
+A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. What each case does goes inside the enum, as a method: `goal.speed()`. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
 
 ## pcall
 

@@ -1,4 +1,4 @@
-use rules.{Ore, grow, toughness, REGROW}
+use rules.{Ore, grow, REGROW}
 use look.{DUST, SLATE, DEEP, CLIFF, IRON_GATE, OPEN, WOOD, ore_color}
 
 -- A rock to mine: tagged `Rock`, its values kept as attributes every client sees.
@@ -40,7 +40,7 @@ pub fn regrow(rock: Rock) {
     after(REGROW) until rock {
         let ore = grow(rock.zone, math.random())
         rock.ore = ore
-        rock.hits = toughness(ore)
+        rock.hits = ore.toughness()
         paint(rock)
     }
 }
@@ -159,7 +159,7 @@ fn rock(at: Vector3, zone: int, behind: Gate?, quarry: Folder) {
     )
 
     let ore = grow(zone, math.random())
-    Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)
+    Rock.add(part, ore: ore, hits: ore.toughness(), zone: zone, behind: behind)
 }
 
 fn cart(at: Vector3, rate: int, quarry: Folder) {

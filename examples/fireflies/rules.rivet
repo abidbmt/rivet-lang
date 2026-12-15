@@ -9,22 +9,22 @@ pub enum Glow {
     Amber
     Green
     Blue
-}
 
--- The jar after this one, round and round.
-pub fn next_jar(jar: Glow) -> Glow {
-    match jar {
-        Amber => .Green
-        Green => .Blue
-        Blue => .Amber
+    -- The jar after this one, round and round.
+    fn next_jar(self) -> Glow {
+        match self {
+            Amber => .Green
+            Green => .Blue
+            Blue => .Amber
+        }
     }
-}
 
-pub fn glow_name(glow: Glow) -> string {
-    match glow {
-        Amber => "amber"
-        Green => "green"
-        Blue => "blue"
+    fn name(self) -> string {
+        match self {
+            Amber => "amber"
+            Green => "green"
+            Blue => "blue"
+        }
     }
 }
 
@@ -46,8 +46,8 @@ test("a jar of its own glow counts two") {
 }
 
 test("the jars go round") {
-    expect(next_jar(.Amber) == .Green)
-    expect(next_jar(next_jar(.Green)) == .Amber)
+    expect(Glow.Amber.next_jar() == .Green)
+    expect(Glow.Green.next_jar().next_jar() == .Amber)
 }
 
 test("a clock reads minutes and seconds") {

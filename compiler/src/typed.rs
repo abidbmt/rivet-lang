@@ -429,6 +429,9 @@ pub struct EnumDef {
     pub cases: Vec<CaseDef>,
     /// A generic enum's type parameters, as a struct's.
     pub params: Vec<TypeId>,
+    /// Its functions by name: a method, `ore.worth()`, or one called on
+    /// the enum's name, `Ore.all()`.
+    pub methods: Vec<(String, FnId)>,
 }
 
 impl EnumDef {

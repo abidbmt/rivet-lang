@@ -1,4 +1,4 @@
-use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, pick, worth, next_bid, marrow_bids, collection_worth, curio_name}
+use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, pick, next_bid, marrow_bids, collection_worth}
 use look.{rarity_color, curio_part}
 use collector.{Collector, pay}
 use rivet.note.{tell}
@@ -176,7 +176,7 @@ pub fn hammer() {
 fn open_lot(curio: Curio) {
     lot = Lot(number: lot.number + 1, curio: curio, stage: .Open, seconds: LOT_SECONDS)
     leading = nil
-    marrow_limit = worth(curio) * math.random(55, 115) // 100
+    marrow_limit = curio.worth() * math.random(55, 115) // 100
 }
 
 -- The curio on the plinth, turning slowly, with its name over it.
@@ -189,7 +189,7 @@ fn show_curio(curio: Curio, hall: Folder) -> Part {
 
     BillboardGui(Size: UDim2(0, 240, 0, 40), StudsOffset: Vector3(0, 3, 0), Parent: shown) {
         TextLabel(
-            Text: curio_name(curio),
+            Text: curio.name(),
             Size: UDim2(1, 0, 1, 0),
             BackgroundTransparency: 1,
             TextColor3: rarity_color(curio),

@@ -42,13 +42,9 @@ pub fn carve(seed: int) -> [bool] {
 
     while depth > 0 {
         let at = stack[depth]
-        let ways: [Cell] = []
 
-        for way in [Cell(x: 2, y: 0), Cell(x: -2, y: 0), Cell(x: 0, y: 2), Cell(x: 0, y: -2)] {
-            if inside(at.x + way.x, at.y + way.y) and not is_open(open, at.x + way.x, at.y + way.y) {
-                ways.push(way)
-            }
-        }
+        let ways = [Cell(x: 2, y: 0), Cell(x: -2, y: 0), Cell(x: 0, y: 2), Cell(x: 0, y: -2)]
+            .filter(|way| inside(at.x + way.x, at.y + way.y) and not is_open(open, at.x + way.x, at.y + way.y))
 
         if ways.len() == 0 {
             depth -= 1
