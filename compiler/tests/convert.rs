@@ -403,3 +403,38 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A class made the long way, `setmetatable(self, Class)` on a table made
+/// before it, as Maid and Promise are: the module is kept as Luau with why,
+/// and the rest of the game is still written.
+#[test]
+fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-kept-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Kept", "tree": {"$className": "DataModel", "ServerScriptService": {"$className": "ServerScriptService", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Bag.lua"),
+        "local Bag = {}\nBag.__index = Bag\n\nfunction Bag.new()\n\tlocal self = {}\n\tself.count = 0\n\treturn setmetatable(self, Bag)\nend\n\nreturn Bag\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("game/src/Main.server.lua"), "print(\"hi\")\n").unwrap();
+    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    assert_eq!(out.kept.len(), 1, "kept as Luau: {:?}", out.kept);
+    assert_eq!(out.kept[0].0, "place/ServerScriptService/Bag.luau");
+    assert!(
+        out.kept[0].2.contains("setmetatable"),
+        "{:?}",
+        out.kept[0].2
+    );
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    assert!(
+        main.contains("print(\"hi\")"),
+        "rivet convert wrote:\n{main}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
