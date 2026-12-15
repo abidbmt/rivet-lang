@@ -53,6 +53,7 @@ Humanoid.MoveTo(location: Vector3, part?: Instance)
 | `Vector3.new(1, 2, 3)`, `Enum.Material.Neon` | `Vector3(1, 2, 3)`, `.Neon` where the type is known |
 | `x:Connect(function(a) ... end)` | `on x |a| { ... }` |
 | `RemoteEvent` and `OnServerEvent` | `server remote fn name(player: Player, ...) { ... }`, called as `name(...)` from a client; for a key or button, an `input struct` |
+| `RemoteFunction` and `OnServerInvoke` | `server remote fn name(player: Player, ...) -> (bool, string) { ... }`, called as `await name(...)` from a client |
 | `task.wait(1)` inside code | `await task.wait(1)`: every call that can wait is marked `await` |
 | a table of fields | `struct Name { field: type = default }` |
 | strings as enums | `enum Name { A, B(value: int) }` and `match` |

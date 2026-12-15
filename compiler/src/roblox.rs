@@ -83,6 +83,10 @@ pub struct Class {
     pub creatable: bool,
     pub service: bool,
     pub members: HashMap<String, Member>,
+    /// A method listed more than once has a form for each count of values:
+    /// `members` holds the first, and this every form, in order
+    /// (`WaitForChild(name)` and `WaitForChild(name, timeOut)`).
+    pub forms: HashMap<String, Vec<Sig>>,
 }
 
 #[derive(Debug, Clone)]
@@ -279,6 +283,18 @@ impl Api {
     }
 
     /// A class's member, looked for in the class and then up its superclasses.
+    /// Each form of a class's method, by the class that declares it: one,
+    /// or one for each count of values.
+    pub fn method_forms(&self, class: usize, name: &str) -> Vec<&Sig> {
+        match self.member(class, name) {
+            Some((at, Member::Method(sig))) => match self.classes[at].forms.get(name) {
+                Some(forms) => forms.iter().collect(),
+                None => vec![sig],
+            },
+            _ => Vec::new(),
+        }
+    }
+
     pub fn member(&self, class: usize, name: &str) -> Option<(usize, &Member)> {
         let mut c = Some(class);
         while let Some(i) = c {
@@ -366,6 +382,7 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                         creatable: flags.contains(&"creatable"),
                         service: flags.contains(&"service"),
                         members: HashMap::new(),
+                        forms: HashMap::new(),
                     });
                     at = In::Class;
                 }
@@ -461,6 +478,16 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                     }
                     _ => return Err(fail(format!("unknown member `{word}`"))),
                 };
+                if let (Member::Method(sig), Some(Member::Method(first))) =
+                    (&member, class.members.get(&name))
+                {
+                    let forms = class
+                        .forms
+                        .entry(name)
+                        .or_insert_with(|| vec![first.clone()]);
+                    forms.push(sig.clone());
+                    continue;
+                }
                 class.members.insert(name, member);
             }
             In::Enum => {

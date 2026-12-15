@@ -94,6 +94,7 @@ check("a list of structs comes back whole", said("2 offers, the last Shield for 
 check("a case with values goes through a client remote", said("heard wait 3 and 2"))
 check("what the server sent before its answer is heard first", (table.find(printed, "heard wait 3 and 2") or 99) < (table.find(printed, "2 offers, the last Shield for 7") or 0))
 check("an int packed out comes back", said("pinged 2"))
+check("several values come back as a tuple", said("bought true: Success!") and said("bought false: Need 20 coins!"))
 check("a remote that waits answers when it is done", said("waited"))
 check("an optional answer can be nil", said("nothing"))
 check("a stop in the remote stops the client's call", client_stop ~= nil and string.find(client_stop, "the server stopped in the remote `open_chest`", 1, true) ~= nil)
