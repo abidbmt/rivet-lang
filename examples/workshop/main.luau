@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1620 83 1630 17 1631 24 1632 25 1633 24 1634 26 1635 24 1636 27 1637 24 1638 28 1639 24 1640 17 1643 34 1644 35 1645 34 1646 36 1647 34 1648 37 1649 34 1650 38 1651 34 1652 17 1655 43 1656 44 1657 43 1658 45 1659 43 1660 46 1661 43 1662 47 1663 43 1664 17 1667 52 1668 17 1670 62 1671 63 1673 65 1674 66 1677 69 1678 66 1680 73 1681 74 1683 76 1684 77 1687 80 1688 77 1690 83 1700 86 1713 94 1714 95 1715 97 1718 98 1721 101 1722 98 1724 104 1725 105 1726 104 1728 119 1729 120 1730 121 1731 122 1732 123 1733 124 1734 127 1736 130 1738 132 1739 133 1745 134 1747 135 1750 136 1754 139 1755 141 1758 140 1770 144 1792 146 1798 147 1799 148 1800 150 1803 151 1804 152 1807 155 1809 156 1811 157 1814 145 1817 160 1818 162 1824 163 1825 165 1828 166 1829 167 1832 170 1834 171 1836 172 1839 161 1851 176 1852 177 1854 179 1855 180 1861 181 1865 184 1871 185 1873 187 1874 188 1875 189 1880 193 1881 189 1883 197 1885 198 1886 199 1887 200 1888 201 1889 202 1890 203 1891 204 1892 197 1894 207 1896 208 1897 209 1898 210 1899 211 1900 207 1902 214 1903 215 1904 216 1905 217 1906 218 1907 219 1908 220 1909 223 1913 225 1914 226 1917 229 1923 230 1926 231 1931 232 1932 233 1933 234 1934 235 1935 236 1936 230 1940 229 1941 214 1943 242 1944 243 1946 245 1947 246 1949 248 1950 249 1956 250 1957 251 1959 252 1962 253 1964 254 1968 257 1970 259 1971 260 1977 266 1978 267 1981 268 1983 270 1984 271 1987 274 1989 276 1990 277 1992 278 1995 279 1999 283 2003 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1641 83 1651 17 1652 24 1653 25 1654 24 1655 26 1656 24 1657 27 1658 24 1659 28 1660 24 1661 17 1664 34 1665 35 1666 34 1667 36 1668 34 1669 37 1670 34 1671 38 1672 34 1673 17 1676 43 1677 44 1678 43 1679 45 1680 43 1681 46 1682 43 1683 47 1684 43 1685 17 1688 52 1689 17 1691 62 1692 63 1694 65 1695 66 1698 69 1699 66 1701 73 1702 74 1704 76 1705 77 1708 80 1709 77 1711 83 1721 86 1734 94 1735 95 1736 97 1739 98 1742 101 1743 98 1745 104 1746 105 1747 104 1749 119 1750 120 1751 121 1752 122 1753 123 1754 124 1755 127 1757 130 1759 132 1760 133 1766 134 1768 135 1771 136 1775 139 1776 141 1779 140 1791 144 1813 146 1819 147 1820 148 1821 150 1824 151 1825 152 1828 155 1830 156 1832 157 1835 145 1838 160 1839 162 1845 163 1846 165 1849 166 1850 167 1853 170 1855 171 1857 172 1860 161 1872 176 1873 177 1875 179 1876 180 1882 181 1886 184 1892 185 1894 187 1895 188 1896 189 1901 193 1902 189 1904 197 1906 198 1907 199 1908 200 1909 201 1910 202 1911 203 1912 204 1913 197 1915 207 1917 208 1918 209 1919 210 1920 211 1921 207 1923 214 1924 215 1925 216 1926 217 1927 218 1928 219 1929 220 1930 223 1934 225 1935 226 1938 229 1944 230 1947 231 1952 232 1953 233 1954 234 1955 235 1956 236 1957 230 1961 229 1962 214 1964 242 1965 243 1966 244 1972 245 1973 246 1975 247 1978 248 1980 249 1985 253 1986 254 1990 258 1991 259 1994 260 1996 262 1997 263 2000 266 2002 268 2003 269 2005 270 2008 271 2012 275 2016 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -230,6 +230,27 @@ do
 
 				error(text, 0)
 			end
+		end
+	end
+end
+
+local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+
+	return function()
+		local start, n = os.clock(), 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
 		end
 	end
 end
@@ -1940,41 +1961,33 @@ end
 billboardgui.Parent = part
 part.Parent = workspace
 
-task.spawn(rivet_thread("`spawn` at main.rivet:228", @native function()
-	local ticks: number = 0
+task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:228", @native function()
+	for _, player in Players:GetPlayers() do
+		local workshop: {any} = Workshop.saves[player]
 
-	while true do
-		task.wait(1)
-
-		for _, player in Players:GetPlayers() do
-			local workshop: {any} = Workshop.saves[player]
-
-			if workshop == nil then
-				continue
-			end
-
-			local made: number = rate(workshop)
-			workshop.gears += made
-			rivet_dirty(Workshop, workshop)
-			workshop.made += made
-			rivet_show(rivet_shows[8])
-			rivet_dirty(Workshop, workshop)
-			workshop.seen = os.time()
-			rivet_dirty(Workshop, workshop)
-			total += made
-			rivet_show(rivet_shows[4])
+		if workshop == nil then
+			continue
 		end
 
-		ticks += 1
-
-		if ticks % 3 == 0 then
-			board = ranking()
-			rivet_synced(1)
-		end
+		local made: number = rate(workshop)
+		workshop.gears += made
+		rivet_dirty(Workshop, workshop)
+		workshop.made += made
+		rivet_show(rivet_shows[8])
+		rivet_dirty(Workshop, workshop)
+		workshop.seen = os.time()
+		rivet_dirty(Workshop, workshop)
+		total += made
+		rivet_show(rivet_shows[4])
 	end
-end))
+end, true)))
 
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:252", function(player, workshop: {any})
+task.spawn(rivet_every(3, rivet_thread("`every` at main.rivet:239", function()
+	board = ranking()
+	rivet_synced(1)
+end, true)))
+
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:244", function(player, workshop: {any})
 	local workshop_seen: number = workshop.seen
 
 	if workshop_seen > 0 then

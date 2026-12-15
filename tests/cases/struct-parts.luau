@@ -2,15 +2,61 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from struct-parts.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_pool_Spot = setmetatable({}, {__mode = "v"})
+local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
+
+local rivet_value_up = setmetatable({}, {__mode = "k"})
+
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
+	end
+
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
+end
+
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end
+
+local rivet_pool_Spot = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Spot(v1: any, v2: any): any
-	local key = string.pack("<dd", v1 + 0, v2 + 0)
-	local made = rivet_pool_Spot[key]
+	local row = rivet_pool_Spot[v1]
+	local made = row and row[v2]
 
 	if made == nil then
-		made = {row = v1, col = v2}
-		rivet_pool_Spot[key] = made
+		made = rivet_value_find(rivet_pool_Spot, {row = v1, col = v2}, v1, v2)
 	end
 
 	return made

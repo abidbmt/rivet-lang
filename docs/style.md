@@ -666,7 +666,7 @@ on workspace.ChildAdded |child| {
 
 ## Events and time
 
-`on` runs a block each time an event fires, `after(n)` once later, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
+`on` runs a block each time an event fires, `after(n)` once later, `every(n)` every `n` seconds, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
 
 ```rivet
 on Players.PlayerAdded |player| {
@@ -677,11 +677,8 @@ on Players.PlayerAdded |player| {
     }
 }
 
-spawn {
-    loop {
-        await task.wait(60)
-        print("a minute passed")
-    }
+every(60) {
+    print("a minute passed")
 }
 ```
 
@@ -690,12 +687,15 @@ Players.PlayerAdded.Connect(|player| {
     task.delay(30, || print("..."))
 })
 
-task.spawn(|| {
-    while true {
-        task.wait(60)
+spawn {
+    loop {
+        await task.wait(60)
+        print("a minute passed")
     }
-})
+}
 ```
+
+A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
 A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`.
 

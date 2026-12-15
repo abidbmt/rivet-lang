@@ -80,6 +80,8 @@ pub enum Lint {
     WholeDivision,
     /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
     TaskCall,
+    /// `spawn { loop { await task.wait(n) ... } }`, which `every(n)` says.
+    RepeatByHand,
     /// `table.insert(list, x)` and the rest of Luau's `table` functions a
     /// list or map has as methods: `list.push(x)`.
     TableCall,
@@ -135,6 +137,7 @@ impl Lint {
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
             Lint::TaskCall => "task_call",
+            Lint::RepeatByHand => "repeat_by_hand",
             Lint::TableCall => "table_call",
             Lint::WaitForChild => "wait_for_child",
             Lint::PlayerMap => "player_map",

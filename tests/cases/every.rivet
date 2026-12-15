@@ -1,0 +1,30 @@
+-- `every`: turns on a schedule kept from its start, one at a time, a stop ending that turn alone.
+var turns = 0
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+every(0.25) until arena {
+    turns += 1
+    print("turn {turns} at {os.clock()}")
+
+    if turns == 2 {
+        error("the second turn stops")
+    }
+}
+
+fn hold(life: Lifetime) {
+    every(0.1) until life {
+        print("a turn that waits, at {os.clock()}")
+        await task.wait(0.25)
+    }
+}
+
+spawn {
+    let life = Lifetime()
+    hold(life)
+    await task.wait(0.5)
+    life.end()
+    await task.wait(0.6)
+    arena.Destroy()
+    print("{turns} turns")
+}

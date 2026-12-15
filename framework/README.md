@@ -6,7 +6,7 @@ What every game wrote again, written once in Rivet (plan step 13). A game reads 
 |---|---|
 | [hits.rivet](hits.rivet) | `ray(from, to, except: [body])`, the first part a ray meets as a `Hit` with the player whose body it is; `player_of(part)`; `players_near(at, reach, except: [player])`, nearest first |
 | [note.rivet](note.rivet) | `tell(player, text)`, a line on a player's screen for 4 seconds, `tell.all(text)` for everyone, and `note`, the client's line now |
-| [round.rivet](round.rivet) | `count_down(seconds, shown)`, a second at a time to 0, and `wait_for_players(count)` |
+| [round.rivet](round.rivet) | `count_down(seconds, shown)`, a second at a time to 0, each shown on the whole second from its start, and `wait_for_players(count)` |
 | [time.rivet](time.rivet) | `clock(seconds)` as `2:05` or `1:02:05`, `places: 2` for `0:41.37`; `clock_to(ends)` counts down to a `Moment`, `clock_since(start)` up from one |
 
 What the compiler can check or make faster went into the language instead: `player struct`, `@leaderboard`, `list.sort`, `synced var` and `Moment` (language.md). Why each piece sits where it does is in decisions.md, 2026-12-15.

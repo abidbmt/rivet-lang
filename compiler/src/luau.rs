@@ -587,6 +587,11 @@ fn write_with(
             case_consts.insert((*en, *c), n);
         }
     }
+    let once = if storage.made_once {
+        made_once(program, &mut reserved)
+    } else {
+        Vec::new()
+    };
     let saved_names: Vec<String> = program
         .structs
         .iter()
@@ -686,9 +691,11 @@ fn write_with(
         "rivet_set",
         "rivet_set_of",
         "rivet_sub_list",
-        "rivet_id",
-        "rivet_ids",
-        "rivet_last_id",
+        "rivet_value_none",
+        "rivet_value_weak",
+        "rivet_value_up",
+        "rivet_value_key",
+        "rivet_value_find",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -864,6 +871,7 @@ fn write_with(
         remote_names,
         case_consts,
         declared_cases: HashMap::new(),
+        once_values: HashMap::new(),
         saved_names,
         storage,
         cols,
@@ -1029,6 +1037,9 @@ fn write_with(
             .any(|s| matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].event));
         w.lines(&crate::runtime::threads(defer, w.heard_row, events));
     }
+    if uses_every(program, &body) {
+        w.lines(crate::runtime::EVERY);
+    }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
     }
@@ -1074,12 +1085,30 @@ fn write_with(
         })
         .collect();
     if !made.is_empty() {
-        let pools: Vec<String> = made.iter().map(|&s| value_pool(program, s)).collect();
-        if pools.iter().any(|p| p.contains("rivet_id(")) {
-            w.lines(crate::runtime::VALUE_ID);
+        let used_set: HashSet<TExprId> = used.iter().copied().collect();
+        let once: Vec<&(String, Vec<TExprId>)> = once
+            .iter()
+            .filter(|(_, es)| es.iter().any(|e| used_set.contains(e)))
+            .collect();
+        let made_once: HashSet<TExprId> =
+            once.iter().flat_map(|(_, es)| es.iter().copied()).collect();
+        let hot = hot_exprs(program, &w.native);
+        w.lines(crate::runtime::VALUE_POOL);
+        for &s in &made {
+            // Made where code runs often: native, as the code there is.
+            let native = used.iter().any(|&e| {
+                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                    && hot.contains(&e)
+                    && !made_once.contains(&e)
+            });
+            w.lines(&value_pool(program, s, native));
         }
-        for p in pools {
-            w.lines(&p);
+        for (name, es) in once {
+            let text = w.value(es[0]).text;
+            w.line(&format!("local {name} = {text}"));
+            for &e in es {
+                w.once_values.insert(e, name.clone());
+            }
         }
     }
     if used.iter().any(|&e| {
@@ -2048,6 +2077,22 @@ fn uses_defer(p: &Program, body: &Block) -> bool {
     blocks
         .iter()
         .any(|b| b.stmts.iter().any(|s| matches!(s, TStmt::Defer { .. })))
+}
+
+/// Whether a side's code says `every` anywhere, in its top level or a
+/// function it declares.
+fn uses_every(p: &Program, body: &Block) -> bool {
+    let mut blocks = crate::effects::blocks_within(p, body);
+    for s in &body.stmts {
+        if let TStmt::Fn { f, .. } = s {
+            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
+        }
+    }
+    blocks.iter().any(|b| {
+        b.stmts
+            .iter()
+            .any(|s| matches!(s, TStmt::After { every: true, .. }))
+    })
 }
 
 /// Whether a block writes a list's place, `list[i] = v`.
@@ -3218,6 +3263,9 @@ struct Writer<'a> {
     /// The cases with no values of enums that hold some, whose one table
     /// this side declares, by its name.
     declared_cases: HashMap<(EnumId, u32), String>,
+    /// The value structs of constants this side makes once at the top, each
+    /// place one is written by its local (`made_once`).
+    once_values: HashMap<TExprId, String>,
     /// Each saved struct's Luau name, by struct.
     saved_names: Vec<String>,
     /// Where values live: lists kept one list per field, enum values in
@@ -6223,6 +6271,42 @@ impl Writer<'_> {
                 };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
+            }
+            // A thread that keeps the schedule (`runtime::EVERY`), each turn
+            // through `rivet_thread`, as an `on` block's run is; tied to its
+            // owner as a `spawn` block's thread is, before it starts.
+            TStmt::After {
+                delay,
+                until,
+                body,
+                every: true,
+                ..
+            } => {
+                let mut vs =
+                    self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
+                let owner = until.map(|u| (vs.pop().unwrap(), self.tie(u)));
+                let d = vs.pop().unwrap();
+                let started = self.started("`every`");
+                let native = self.native_head(body, false);
+                self.name_thread("`every`");
+                let turn = format!(
+                    "rivet_every({}, rivet_thread({started}, {native}function()",
+                    d.text
+                );
+                match &owner {
+                    Some((_, tie)) => {
+                        self.line(&format!("task.spawn({tie}(coroutine.create({turn}"))
+                    }
+                    None => self.line(&format!("task.spawn({turn}")),
+                }
+                self.indent += 1;
+                self.fn_block(body, &Tail::Discard);
+                self.indent -= 1;
+                let timed = if self.can_wait(body) { "" } else { ", true" };
+                match owner {
+                    Some((o, _)) => self.line(&format!("end{timed}))), {}))", o.text)),
+                    None => self.line(&format!("end{timed})))")),
+                }
             }
             TStmt::After {
                 delay, until, body, ..
@@ -10176,6 +10260,9 @@ impl Writer<'_> {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
+            TExprKind::NewStruct(..) if self.once_values.contains_key(&e) => {
+                Val::atom(self.once_values[&e].clone())
+            }
             TExprKind::NewStruct(s, fields) if self.p.structs[*s as usize].value => {
                 // A value struct is made by its pool, which gives the one
                 // table for its values: its fields go in the order declared,
@@ -10594,19 +10681,29 @@ fn string(out: &mut String, s: &str) {
 /// A value struct's pool and the function that makes one: each value is
 /// made once, kept while anything holds it, so two made with the same
 /// values are the same table, and `==`, a map's keys and a set's values go
-/// by value with no work of their own. The pool's key is the values packed
-/// into a string (`value_key`).
-fn value_pool(p: &Program, s: StructId) -> String {
+/// by value with no work of their own. The pool is keyed field by field, a
+/// row a field (`runtime::VALUE_POOL`): a value made already is found by a
+/// read a field, with no string and no table made.
+fn value_pool(p: &Program, s: StructId, native: bool) -> String {
     let def = &p.structs[s as usize];
     let name = &def.name;
     let params: Vec<String> = (1..=def.fields.len()).map(|i| format!("v{i}")).collect();
-    let mut fmt = String::from("<");
-    let mut args = Vec::new();
-    for ((_, ty, _), v) in def.fields.iter().zip(&params) {
-        for (f, a) in value_key(p, *ty, v) {
-            fmt.push_str(&f);
-            args.push(a);
-        }
+    // A field that can be `nil` finds by a key of its own for it; every
+    // other value is its own key, and a NaN, which no read finds, is found
+    // by `rivet_value_find`.
+    let mut keys: Vec<String> = def
+        .fields
+        .iter()
+        .zip(&params)
+        .map(|((_, ty, _), v)| match p.types.get(*ty) {
+            Ty::Optional(_) => format!("if {v} == nil then rivet_value_none else {v}"),
+            _ => v.clone(),
+        })
+        .collect();
+    let mut found = params.clone();
+    if keys.is_empty() {
+        keys.push("true".into());
+        found.push("true".into());
     }
     let fields: Vec<String> = def
         .fields
@@ -10621,54 +10718,189 @@ fn value_pool(p: &Program, s: StructId) -> String {
         })
         .collect();
     let typed: Vec<String> = params.iter().map(|v| format!("{v}: any")).collect();
-    let key = if args.is_empty() {
-        "\"\"".to_string()
-    } else {
-        format!("string.pack(\"{fmt}\", {})", args.join(", "))
-    };
+    let mut reads = String::new();
+    let last = keys.len() - 1;
+    for (i, k) in keys.iter().enumerate() {
+        let from = if i == 0 {
+            format!("rivet_pool_{name}[{k}]")
+        } else {
+            format!("row and row[{k}]")
+        };
+        let to = match (i == last, i == 0) {
+            (true, _) => "local made",
+            (false, true) => "local row",
+            (false, false) => "row",
+        };
+        let _ = writeln!(reads, "\t{to} = {from}");
+    }
     format!(
-        "local rivet_pool_{name} = setmetatable({{}}, {{__mode = \"v\"}})\n\
-         local function rivet_make_{name}({}): any\n\
-         \tlocal key = {key}\n\
-         \tlocal made = rivet_pool_{name}[key]\n\
+        "local rivet_pool_{name} = setmetatable({{}}, rivet_value_weak)\n\
+         {}local function rivet_make_{name}({}): any\n\
+         {reads}\
          \tif made == nil then\n\
-         \t\tmade = {{{}}}\n\
-         \t\trivet_pool_{name}[key] = made\n\
+         \t\tmade = rivet_value_find(rivet_pool_{name}, {{{}}}, {})\n\
          \tend\n\
          \treturn made\n\
          end",
+        if native { "@native " } else { "" },
         typed.join(", "),
-        fields.join(", ")
+        fields.join(", "),
+        found.join(", ")
     )
 }
 
-/// The pieces of a value struct's key for a field holding `v` of type `ty`:
-/// each a `string.pack` format and the value it packs. A number is packed
-/// whole, `-0` as `0`; a string with its length; an Instance, an enum item
-/// or a value struct by its own number (`runtime::VALUE_ID`), as each is one
-/// thing; a `nil` by a byte before the value.
-fn value_key(p: &Program, ty: crate::types::TypeId, v: &str) -> Vec<(String, String)> {
-    let num = |a: String| ("d".to_string(), a);
-    match p.types.get(ty) {
-        Ty::Int | Ty::Number | Ty::Moment => vec![num(format!("{v} + 0"))],
-        Ty::String => vec![("s4".to_string(), v.to_string())],
-        Ty::Bool => vec![("B".to_string(), format!("if {v} then 1 else 0"))],
-        Ty::OwnEnum(..) => vec![num(v.to_string())],
-        Ty::Data(..) => vec![
-            num(format!("{v}.X + 0")),
-            num(format!("{v}.Y + 0")),
-            num(format!("{v}.Z + 0")),
-        ],
-        Ty::Optional(t) => {
-            let mut out = vec![("B".to_string(), format!("if {v} == nil then 0 else 1"))];
-            for (f, a) in value_key(p, *t, v) {
-                let none = if f == "s4" { "\"\"" } else { "0" };
-                out.push((f, format!("if {v} == nil then {none} else {a}")));
-            }
-            out
-        }
-        _ => vec![num(format!("rivet_id({v})"))],
+/// The expressions that run often: those of a function written `@native`,
+/// and those inside a loop or a loop's test anywhere.
+fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
+    let mut out = HashSet::new();
+    for &f in native {
+        p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
+            out.insert(e);
+        });
     }
+    for b in crate::effects::all_blocks(p) {
+        for s in &b.stmts {
+            if matches!(
+                s,
+                TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. }
+            ) {
+                p.each_expr_in_stmt(s, &mut |e| {
+                    out.insert(e);
+                });
+            }
+        }
+    }
+    out
+}
+
+/// At most this many value structs of constants are made once at the top of
+/// a module, so they never take the locals a big game's own names need.
+const MADE_ONCE: usize = 32;
+
+/// The value structs made of constants alone that are made once at the top
+/// of a module (`Storage::made_once`): each value's local and every place
+/// it is written, one inside another first. One written straight at the
+/// top level runs once anyway, and stays where it is.
+fn made_once(p: &Program, reserved: &mut HashSet<String>) -> Vec<(String, Vec<TExprId>)> {
+    // What the top level's own statements work out, outside any loop,
+    // handler or function.
+    let mut straight = HashSet::new();
+    for s in &p.body.stmts {
+        let mut todo = match s {
+            TStmt::Let { value, .. } => vec![*value],
+            TStmt::Expr { expr, .. } => vec![*expr],
+            TStmt::Assign { place, value, .. } => match place {
+                Place::Local(_) => vec![*value],
+                Place::Field(o, _) => vec![*o, *value],
+                Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k, *value],
+            },
+            _ => continue,
+        };
+        while let Some(e) = todo.pop() {
+            straight.insert(e);
+            todo.extend(p.children(e));
+        }
+    }
+    let mut order = Vec::new();
+    let mut seen = HashSet::new();
+    let mut visit = |e: TExprId| {
+        if seen.insert(e) {
+            order.push(e);
+        }
+    };
+    p.each_expr_in_block(&p.body, &mut visit);
+    for f in &p.fns {
+        p.each_expr_in_block(&f.body, &mut visit);
+    }
+    let mut out: Vec<(String, Vec<TExprId>)> = Vec::new();
+    let mut by_key: HashMap<String, usize> = HashMap::new();
+    for e in order {
+        if !straight.contains(&e) {
+            once_value(p, e, reserved, &mut out, &mut by_key);
+        }
+    }
+    out
+}
+
+/// `e`'s place in `out` when it is a value struct of constants, after the
+/// value structs inside it, or `None`.
+fn once_value(
+    p: &Program,
+    e: TExprId,
+    reserved: &mut HashSet<String>,
+    out: &mut Vec<(String, Vec<TExprId>)>,
+    by_key: &mut HashMap<String, usize>,
+) -> Option<usize> {
+    let TExprKind::NewStruct(s, fields) = &p.expr(e).kind else {
+        return None;
+    };
+    let def = &p.structs[*s as usize];
+    if !def.value {
+        return None;
+    }
+    let mut key = format!("{s}(");
+    // Whole numbers and bools name the local by its values, `Cell_2_m1`
+    // for `Cell(x: 2, y: -1)`; anything else by its place.
+    let mut named = Some(def.name.clone());
+    for (n, _, _) in &def.fields {
+        let v = fields.iter().find(|(f, _)| f == n)?.1;
+        match &p.expr(v).kind {
+            // `-0` and `0` are one key in a pool, which keeps the first
+            // made: made at the top, the first could change.
+            TExprKind::Number(x) if *x == 0.0 && x.is_sign_negative() => return None,
+            TExprKind::Number(x) => {
+                let _ = write!(key, "n{},", x.to_bits());
+                if x.fract() == 0.0 && x.abs() < 1e9 {
+                    let sign = if *x < 0.0 { "m" } else { "" };
+                    named = named.map(|t| format!("{t}_{sign}{}", x.abs() as i64));
+                } else {
+                    named = None;
+                }
+            }
+            TExprKind::Bool(b) => {
+                let _ = write!(key, "b{b},");
+                named = named.map(|t| format!("{t}_{b}"));
+            }
+            TExprKind::String(t) => {
+                let _ = write!(key, "s{t:?},");
+                named = None;
+            }
+            TExprKind::Nil => {
+                key.push_str("nil,");
+                named = None;
+            }
+            TExprKind::NewCase(en, c, vs) if vs.is_empty() && !p.enums[*en as usize].has_data() => {
+                let _ = write!(key, "c{c},");
+                named = None;
+            }
+            TExprKind::NewStruct(..) => {
+                let at = once_value(p, v, reserved, out, by_key)?;
+                let _ = write!(key, "v{at},");
+                named = None;
+            }
+            _ => return None,
+        }
+    }
+    if let Some(&at) = by_key.get(&key) {
+        if !out[at].1.contains(&e) {
+            out[at].1.push(e);
+        }
+        return Some(at);
+    }
+    if out.len() == MADE_ONCE {
+        return None;
+    }
+    let base = named.unwrap_or_else(|| format!("{}_{}", def.name, out.len() + 1));
+    let mut name = base.clone();
+    let mut more = 1;
+    while reserved.contains(&name) {
+        more += 1;
+        name = format!("{base}_{more}");
+    }
+    reserved.insert(name.clone());
+    by_key.insert(key, out.len());
+    out.push((name, vec![e]));
+    Some(out.len() - 1)
 }
 
 /// Luau text that reads nothing that can change: a number, a string, a
