@@ -563,6 +563,10 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
 /// version's line maps; a build leaves it alone.
 pub const PUBLISHED: &str = "published";
 
+/// What `rivet place` makes at the top of the build folder, which a build
+/// leaves where it is: the owner may have it open in Studio.
+pub const PLACE_FILES: [&str; 3] = ["place.rbxl", "place.rbx", "rivet.rbxm"];
+
 /// Makes `folder` hold exactly `files`: each written only when its text
 /// changed, and anything else in the folder removed. Gives the paths that
 /// changed, written or removed.
@@ -597,7 +601,12 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
                 } else {
                     empty = false;
                 }
-            } else if keep.contains(&path) {
+            } else if keep.contains(&path)
+                || (at == root
+                    && path
+                        .file_name()
+                        .is_some_and(|n| PLACE_FILES.iter().any(|f| n == *f)))
+            {
                 empty = false;
             } else {
                 std::fs::remove_file(&path)?;
@@ -892,8 +901,8 @@ pub fn place(
 ) -> Result<Outputs, String> {
     let built = build(dir, level)?;
     let mut outputs = Outputs {
-        place: built.build.join("place.rbxl"),
-        model: built.build.join("rivet.rbxm"),
+        place: built.build.join(PLACE_FILES[0]),
+        model: built.build.join(PLACE_FILES[2]),
         warnings: built.warnings.clone(),
     };
     let mut model = Dom::default();
@@ -939,7 +948,7 @@ pub fn place(
             }
             None => archive::Archive::new(place),
         };
-        outputs.place = built.build.join("place.rbx");
+        outputs.place = built.build.join(PLACE_FILES[1]);
         write(&outputs.place, &wrapped.write()?)?;
     } else {
         write(&outputs.place, &place)?;

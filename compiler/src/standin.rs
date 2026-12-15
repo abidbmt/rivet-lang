@@ -258,7 +258,7 @@ pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
         });
     let _ = std::fs::remove_dir_all(&dir);
     let out = result?;
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+    Ok(crate::tests::printed(&out))
 }
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -307,8 +307,7 @@ fn run_in(
             .current_dir(dir)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-        let text = String::from_utf8_lossy(&out.stdout).into_owned()
-            + &String::from_utf8_lossy(&out.stderr);
+        let text = crate::tests::printed(&out);
         let chunk = file.to_string_lossy();
         let text = module.map.translate(&text, &chunk);
         outcomes.push(outcome(name, &text));

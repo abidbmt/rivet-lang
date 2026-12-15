@@ -65,6 +65,8 @@ With `--template <place.rbxl>`, the place is that file as it is, the owner's tes
 
 **`rivet dev`** (`dev.rs`). Builds and tests, then again whenever a `.rivet` file in the project changes, by looking at the files' times and sizes four times a second. Studio's Script Sync (released 2026-06-17, platform/roblox.md) does the rest: each Rivet folder in the place, synced once with its `build/studio/` folder, takes each change as it is written. A build that fails writes nothing, so Studio keeps the last good one. `tests/place.rs` runs `rivet dev` as the owner does: a save, a mistake and its fix.
 
+**`rivet setup` and `rivet new`** (`setup.rs`). `setup` copies the running rivet, and a `luau` beside it, into `%LOCALAPPDATA%\Rivet\bin` (`~/.rivet/bin` elsewhere), adds that folder to the user's own `Path` through PowerShell and .NET, and installs `rivet-vscode-win32-x64.vsix` from beside it with VS Code's `code --install-extension`. A running rivet.exe is renamed out of the way, so `setup` from a newer zip replaces it. `rivet run`, `test` and `dev` find Luau through `$RIVET_LUAU`, then beside rivet, then on the PATH. `new` writes `starter/main.rivet`: a pad that changes colour as players step on it, and one test. The windows workflow ships all three in `rivet-windows.zip` and runs `setup` from it on Windows; `tests/setup.rs` runs both elsewhere.
+
 ## Laid out for speed
 
 - **The Luau it writes.** An optimizer stage sits between checking and writing from day one, so every later speed idea has a place to go. One list per field, enum values in fields, shared reads and checks proven never to fire are in; no closures in hot loops is next. The writer never has to keep the Rivet's layout, because the line map carries the lines.

@@ -4,7 +4,7 @@ Rivet in your editor, from Rivet's own compiler: colours, errors as you type, co
 
 ## Install
 
-In VS Code: Extensions, `...`, Install from VSIX, and pick `rivet-vscode-win32-x64.vsix`. It carries its own `rivet.exe`. Then open a game's folder, such as `examples/beacons`.
+Every merge to main builds `rivet-windows.zip` and puts it on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest) (`.github/workflows/windows.yml`). Unzip it and run `rivet.exe setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. The `.vsix` is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet.exe`. Then open a game's folder, such as `examples/beacons`.
 
 To use another `rivet`, set `rivet.path`. Without the setting, the extension uses the one inside it, then `rivet` on the PATH.
 
@@ -27,4 +27,4 @@ xvfb-run -a npm test          # VS Code itself, on a copy of compiler/tests/edit
 npm run package               # rivet.vsix, using `rivet` from the PATH
 ```
 
-The Windows package carries `bin/rivet.exe`: `vsce package --target win32-x64 --no-dependencies`.
+The Windows package carries `bin/rivet.exe`: `vsce package --target win32-x64 --no-dependencies`. CI builds it on Windows; off Windows, `cargo build --release --target x86_64-pc-windows-gnu` with MinGW's linker makes the same `rivet.exe`.
