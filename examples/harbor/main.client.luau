@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 908 321 919 579 937 3 938 67 939 3 941 137 942 138 943 137 945 142 946 143 948 145 949 146 952 149 953 146 955 152 956 153 957 152 959 190 960 191 961 192 963 194 964 195 966 197 967 198 968 199 972 203 973 199 975 216 976 217 978 219 979 220 980 221 984 225 985 221 987 303 988 304 990 306 991 307 993 308 994 309 996 311 997 312 998 313 1004 306 1005 357 1006 358 1007 359 1008 360 1010 368 1011 369 1012 370 1013 369 1014 371 1015 369 1016 372 1017 369 1018 373 1019 369 1020 374 1021 369 1022 375 1023 369 1024 376 1025 369 1026 368 1028 381 1029 382 1030 381 1032 803 1033 804 1043 805 1044 804 1046 808 1047 809 1053 810 1054 809 1056 813 1057 814 1058 815 1059 814 1061 818 1062 819 1064 820 1069 821 1070 822 1071 823 1073 824 1082 825 1083 826 1084 819 1085 818 1087 830 1088 831 1089 832 1090 831 1092 835 1093 836 1094 837 1095 836 1097 845 1099 846 1100 847 1106 849 1111 850 1114 851 1119 852 1120 853 1121 854 1122 855 1123 856 1124 857 1125 858 1126 859 1127 850 1130 862 1133 863 1138 864 1139 865 1140 866 1141 867 1142 868 1143 869 1144 870 1145 862 1148 873 1150 874 1151 875 1152 876 1153 877 1154 878 1155 879 1156 880 1157 881 1158 873 1161 885 1162 886 1163 887 1164 888 1165 889 1167 890 1168 891 1174 893 1177 894 1186 895 1187 896 1188 897 1189 898 1190 899 1191 900 1192 893 1195 903 1197 904 1203 885 1204 909 1205 910 1206 911 1207 912 1209 913 1210 914 1211 915 1212 916 1213 917 1214 918 1215 919 1216 920 1218 921 1219 922 1226 914 1228 925 1229 926 1232 929 1234 930 1239 931 1240 932 1242 933 1251 934 1252 935 1253 936 1255 937 1256 938 1263 929 1265 941 1266 942 1270 909 1271 946 1273 947 1279 948 1284 949 1285 950 1286 951 1287 952 1288 953 1289 954 1291 955 1292 956 1299 946 1302 849 1303 960 1309 962 1310 963 1317 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 908 321 919 579 937 3 938 67 939 3 941 137 942 138 943 137 945 142 946 143 948 145 949 146 952 149 953 146 955 152 956 153 957 152 959 190 960 191 961 192 963 194 964 195 966 197 967 198 968 199 972 203 973 199 975 216 976 217 978 219 979 220 980 221 984 225 985 221 987 303 988 304 990 306 991 307 993 308 994 309 996 311 997 312 998 313 1004 306 1005 357 1006 358 1007 359 1008 360 1010 368 1011 369 1012 370 1013 369 1014 371 1015 369 1016 372 1017 369 1018 373 1019 369 1020 374 1021 369 1022 375 1023 369 1024 376 1025 369 1026 368 1028 381 1029 382 1030 381 1032 803 1033 804 1043 805 1044 804 1046 808 1047 809 1053 810 1054 809 1056 813 1057 814 1058 815 1059 814 1061 818 1062 819 1064 820 1069 821 1070 822 1071 823 1073 824 1082 825 1083 826 1084 819 1085 818 1087 830 1088 831 1089 832 1090 831 1092 835 1093 836 1094 837 1095 836 1097 845 1099 846 1100 847 1106 849 1110 850 1113 851 1118 852 1119 853 1120 854 1121 855 1122 856 1123 857 1124 858 1125 859 1126 850 1129 862 1132 863 1137 864 1138 865 1139 866 1140 867 1141 868 1142 869 1143 870 1144 862 1147 873 1149 874 1150 875 1151 876 1152 877 1153 878 1154 879 1155 880 1156 881 1157 873 1160 885 1161 886 1162 887 1163 888 1164 889 1166 890 1167 891 1173 893 1176 894 1185 895 1186 896 1187 897 1188 898 1189 899 1190 900 1191 893 1194 903 1196 904 1202 885 1203 909 1204 910 1205 911 1206 912 1207 914 1208 915 1209 916 1210 917 1211 918 1212 919 1213 920 1215 921 1216 922 1223 914 1225 925 1226 926 1229 929 1231 930 1236 931 1237 932 1239 933 1248 934 1249 935 1250 936 1252 937 1253 938 1260 929 1262 941 1263 942 1266 909 1267 946 1269 947 1275 948 1280 949 1281 950 1282 951 1283 952 1284 953 1285 954 1287 955 1288 956 1295 946 1296 849 1297 960 1303 962 1304 963 1311 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1108,197 +1108,191 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
-			do
-				local _6 = Instance.new("TextLabel")
+			local _6 = Instance.new("TextLabel")
 
-				local function _7()
-					_6.Text = `{short(Angler.record.coins)} coins    {title(Angler.record.landed)}    rod {Angler.record.rod}`
-				end
-
-				rivet_follow(_6, _7, rivet_shows[9], rivet_shows[10], rivet_shows[12])
-				_6.Position = UDim2.new(0, 16, 0, 16)
-				_6.Size = UDim2.new(0, 420, 0, 32)
-				_6.BackgroundTransparency = 1
-				_6.TextColor3 = GOLD
-				_6.TextStrokeTransparency = 0.4
-				_6.TextScaled = true
-				_6.TextXAlignment = Enum.TextXAlignment.Left
-				_6.Font = Enum.Font.BuilderSansBold
-				_6.Parent = screengui
+			local function _7()
+				_6.Text = `{short(Angler.record.coins)} coins    {title(Angler.record.landed)}    rod {Angler.record.rod}`
 			end
 
-			do
-				local _8 = Instance.new("TextLabel")
-
-				local function _9()
-					_8.Text = `Bucket {#Angler.record.bucket} of {bucket_size(Angler.record.rod)}, heaviest {heaviest()}. Best ever: {record()}`
-				end
-
-				rivet_follow(_8, _9, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11], rivet_shows[12], rivet_shows[13])
-				_8.Position = UDim2.new(0, 16, 0, 50)
-				_8.Size = UDim2.new(0, 520, 0, 24)
-				_8.BackgroundTransparency = 1
-				_8.TextColor3 = LIGHT
-				_8.TextStrokeTransparency = 0.6
-				_8.TextScaled = true
-				_8.TextXAlignment = Enum.TextXAlignment.Left
-				_8.Parent = screengui
-			end
-
-			do
-				local _10 = Instance.new("TextLabel")
-				_10.Text = "Click the sea to cast, and click again when the float dips. Sell at the stall on the beach"
-				_10.Position = UDim2.new(0, 16, 0, 76)
-				_10.Size = UDim2.new(0, 560, 0, 20)
-				_10.BackgroundTransparency = 1
-				_10.TextColor3 = LIGHT
-				_10.TextStrokeTransparency = 0.6
-				_10.TextScaled = true
-				_10.TextXAlignment = Enum.TextXAlignment.Left
-				_10.Parent = screengui
-			end
-
-			local frame = Instance.new("Frame")
-			frame.Position = UDim2.new(1, -220, 0, 16)
-			frame.Size = UDim2.new(0, 204, 0, 230)
-			frame.BackgroundColor3 = PANEL
-			frame.BackgroundTransparency = 0.2
-
-			do
-				do
-					local _11 = Instance.new("UICorner")
-					_11.CornerRadius = UDim.new(0, 10)
-					_11.Parent = frame
-				end
-
-				do
-					local _12 = Instance.new("TextLabel")
-
-					local function _13()
-						local function _14(f: number)
-							return (Angler.record.caught[f] or 0) > 0
-						end
-
-						_12.Text = `Journal: {count(Fish_all(), _14)} of {#Fish_all()}`
-					end
-
-					rivet_follow(_12, _13, rivet_shows[8], rivet_shows[14])
-					_12.Position = UDim2.new(0, 10, 0, 6)
-					_12.Size = UDim2.new(1, -20, 0, 26)
-					_12.BackgroundTransparency = 1
-					_12.TextColor3 = GOLD
-					_12.TextScaled = true
-					_12.Font = Enum.Font.BuilderSansBold
-					_12.Parent = frame
-				end
-
-				do
-					for i = 1, #Fish_all() do
-						local _15 = Fish_all()
-						journal_row(_15[i] or rivet_past_end(_15, i), i).Parent = frame
-					end
-				end
-			end
-
-			frame.Parent = screengui
-			local frame_ = Instance.new("Frame")
-			frame_.Position = UDim2.new(0.5, -200, 1, -76)
-			frame_.Size = UDim2.new(0, 400, 0, 56)
-			frame_.BackgroundTransparency = 1
-
-			do
-				local sell_button = Instance.new("TextButton")
-				sell_button.Text = "Sell bucket"
-				sell_button.Size = UDim2.new(0.5, -8, 1, 0)
-				sell_button.BackgroundColor3 = GOLD
-				sell_button.TextColor3 = PANEL
-				sell_button.TextScaled = true
-				sell_button.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _16 = Instance.new("UICorner")
-						_16.CornerRadius = UDim.new(0, 8)
-						_16.Parent = sell_button
-					end
-				end
-
-				sell_button.Parent = frame_
-
-				sell_button.Activated:Connect(rivet_thread("`on` at screen.rivet:130", function()
-					remote_sell:FireServer()
-				end, true))
-
-				local rod_button = Instance.new("TextButton")
-
-				local function _17()
-					rod_button.Text = rod_text()
-				end
-
-				rivet_follow(rod_button, _17, rivet_shows[12])
-				rod_button.Position = UDim2.new(0.5, 4, 0, 0)
-				rod_button.Size = UDim2.new(0.5, -8, 1, 0)
-
-				local function _18()
-					if rod_ready() then
-						rod_button.BackgroundColor3 = GOLD
-					else
-						rod_button.BackgroundColor3 = GREY
-					end
-				end
-
-				rivet_follow(rod_button, _18, rivet_shows[9], rivet_shows[12])
-				rod_button.TextColor3 = PANEL
-				rod_button.TextScaled = true
-				rod_button.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _19 = Instance.new("UICorner")
-						_19.CornerRadius = UDim.new(0, 8)
-						_19.Parent = rod_button
-					end
-				end
-
-				rod_button.Parent = frame_
-
-				rod_button.Activated:Connect(rivet_thread("`on` at screen.rivet:146", function()
-					remote_buy_rod:FireServer()
-				end, true))
-			end
-
-			frame_.Parent = screengui
-			local textlabel = Instance.new("TextLabel")
-
-			local function _20()
-				textlabel.Text = note
-			end
-
-			rivet_follow(textlabel, _20, rivet_shows[1])
-
-			local function _21()
-				textlabel.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel, _21, rivet_shows[1])
-			textlabel.Position = UDim2.new(0.5, -260, 1, -124)
-			textlabel.Size = UDim2.new(0, 520, 0, 36)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.2
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-
-			do
-				do
-					local _22 = Instance.new("UICorner")
-					_22.CornerRadius = UDim.new(0, 8)
-					_22.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
+			rivet_follow(_6, _7, rivet_shows[9], rivet_shows[10], rivet_shows[12])
+			_6.Position = UDim2.new(0, 16, 0, 16)
+			_6.Size = UDim2.new(0, 420, 0, 32)
+			_6.BackgroundTransparency = 1
+			_6.TextColor3 = GOLD
+			_6.TextStrokeTransparency = 0.4
+			_6.TextScaled = true
+			_6.TextXAlignment = Enum.TextXAlignment.Left
+			_6.Font = Enum.Font.BuilderSansBold
+			_6.Parent = screengui
 		end
 
+		do
+			local _8 = Instance.new("TextLabel")
+
+			local function _9()
+				_8.Text = `Bucket {#Angler.record.bucket} of {bucket_size(Angler.record.rod)}, heaviest {heaviest()}. Best ever: {record()}`
+			end
+
+			rivet_follow(_8, _9, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11], rivet_shows[12], rivet_shows[13])
+			_8.Position = UDim2.new(0, 16, 0, 50)
+			_8.Size = UDim2.new(0, 520, 0, 24)
+			_8.BackgroundTransparency = 1
+			_8.TextColor3 = LIGHT
+			_8.TextStrokeTransparency = 0.6
+			_8.TextScaled = true
+			_8.TextXAlignment = Enum.TextXAlignment.Left
+			_8.Parent = screengui
+		end
+
+		do
+			local _10 = Instance.new("TextLabel")
+			_10.Text = "Click the sea to cast, and click again when the float dips. Sell at the stall on the beach"
+			_10.Position = UDim2.new(0, 16, 0, 76)
+			_10.Size = UDim2.new(0, 560, 0, 20)
+			_10.BackgroundTransparency = 1
+			_10.TextColor3 = LIGHT
+			_10.TextStrokeTransparency = 0.6
+			_10.TextScaled = true
+			_10.TextXAlignment = Enum.TextXAlignment.Left
+			_10.Parent = screengui
+		end
+
+		local frame = Instance.new("Frame")
+		frame.Position = UDim2.new(1, -220, 0, 16)
+		frame.Size = UDim2.new(0, 204, 0, 230)
+		frame.BackgroundColor3 = PANEL
+		frame.BackgroundTransparency = 0.2
+
+		do
+			do
+				local _11 = Instance.new("UICorner")
+				_11.CornerRadius = UDim.new(0, 10)
+				_11.Parent = frame
+			end
+
+			do
+				local _12 = Instance.new("TextLabel")
+
+				local function _13()
+					local function _14(f: number)
+						return (Angler.record.caught[f] or 0) > 0
+					end
+
+					_12.Text = `Journal: {count(Fish_all(), _14)} of {#Fish_all()}`
+				end
+
+				rivet_follow(_12, _13, rivet_shows[8], rivet_shows[14])
+				_12.Position = UDim2.new(0, 10, 0, 6)
+				_12.Size = UDim2.new(1, -20, 0, 26)
+				_12.BackgroundTransparency = 1
+				_12.TextColor3 = GOLD
+				_12.TextScaled = true
+				_12.Font = Enum.Font.BuilderSansBold
+				_12.Parent = frame
+			end
+
+			do
+				for i = 1, #Fish_all() do
+					local _15 = Fish_all()
+					journal_row(_15[i] or rivet_past_end(_15, i), i).Parent = frame
+				end
+			end
+		end
+
+		frame.Parent = screengui
+		local frame_ = Instance.new("Frame")
+		frame_.Position = UDim2.new(0.5, -200, 1, -76)
+		frame_.Size = UDim2.new(0, 400, 0, 56)
+		frame_.BackgroundTransparency = 1
+		local sell_button = Instance.new("TextButton")
+		sell_button.Text = "Sell bucket"
+		sell_button.Size = UDim2.new(0.5, -8, 1, 0)
+		sell_button.BackgroundColor3 = GOLD
+		sell_button.TextColor3 = PANEL
+		sell_button.TextScaled = true
+		sell_button.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _16 = Instance.new("UICorner")
+				_16.CornerRadius = UDim.new(0, 8)
+				_16.Parent = sell_button
+			end
+		end
+
+		sell_button.Parent = frame_
+
+		sell_button.Activated:Connect(rivet_thread("`on` at screen.rivet:130", function()
+			remote_sell:FireServer()
+		end, true))
+
+		local rod_button = Instance.new("TextButton")
+
+		local function _17()
+			rod_button.Text = rod_text()
+		end
+
+		rivet_follow(rod_button, _17, rivet_shows[12])
+		rod_button.Position = UDim2.new(0.5, 4, 0, 0)
+		rod_button.Size = UDim2.new(0.5, -8, 1, 0)
+
+		local function _18()
+			if rod_ready() then
+				rod_button.BackgroundColor3 = GOLD
+			else
+				rod_button.BackgroundColor3 = GREY
+			end
+		end
+
+		rivet_follow(rod_button, _18, rivet_shows[9], rivet_shows[12])
+		rod_button.TextColor3 = PANEL
+		rod_button.TextScaled = true
+		rod_button.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _19 = Instance.new("UICorner")
+				_19.CornerRadius = UDim.new(0, 8)
+				_19.Parent = rod_button
+			end
+		end
+
+		rod_button.Parent = frame_
+
+		rod_button.Activated:Connect(rivet_thread("`on` at screen.rivet:146", function()
+			remote_buy_rod:FireServer()
+		end, true))
+
+		frame_.Parent = screengui
+		local textlabel = Instance.new("TextLabel")
+
+		local function _20()
+			textlabel.Text = note
+		end
+
+		rivet_follow(textlabel, _20, rivet_shows[1])
+
+		local function _21()
+			textlabel.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel, _21, rivet_shows[1])
+		textlabel.Position = UDim2.new(0.5, -260, 1, -124)
+		textlabel.Size = UDim2.new(0, 520, 0, 36)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.2
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+
+		do
+			do
+				local _22 = Instance.new("UICorner")
+				_22.CornerRadius = UDim.new(0, 8)
+				_22.Parent = textlabel
+			end
+		end
+
+		textlabel.Parent = screengui
 		screengui.Parent = gui
 		local mouse = me:GetMouse()
 

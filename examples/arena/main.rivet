@@ -199,29 +199,28 @@ fn flash(at: Vector3, color: Color3, size: number) {
 
 -- Training dummies walk to the nearest player and hit them.
 fn spawn_dummy(home: Vector3) {
-    let model = Model(Name: "Dummy")
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let head = Part(
+            Name: "Head",
+            Size: Vector3(1.4, 1.4, 1.4),
+            CFrame: CFrame(home + Vector3(0, 4.7, 0)),
+            Color: Color3.fromRGB(230, 200, 150),
+        )
 
-    let root = Part(
-        Name: "HumanoidRootPart",
-        Size: Vector3(2, 4, 1),
-        CFrame: CFrame(home + Vector3(0, 2, 0)),
-        Color: Color3.fromRGB(170, 120, 70),
-        Anchored: true,
-        Parent: model,
-    )
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Color: Color3.fromRGB(170, 120, 70),
+            Anchored: true,
+        ) {
+            WeldConstraint(Part0: root, Part1: head)
+        }
 
-    let head = Part(
-        Name: "Head",
-        Size: Vector3(1.4, 1.4, 1.4),
-        CFrame: CFrame(home + Vector3(0, 4.7, 0)),
-        Color: Color3.fromRGB(230, 200, 150),
-        Parent: model,
-    )
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false)
+        model.PrimaryPart = root
+    }
 
-    WeldConstraint(Part0: root, Part1: head, Parent: root)
-    let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false, Parent: model)
-    model.PrimaryPart = root
-    model.Parent = workspace
     dummies.push(Dummy(home: home, model: model, humanoid: humanoid, root: root))
 }
 

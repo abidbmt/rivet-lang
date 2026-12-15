@@ -485,6 +485,47 @@ fn give_tool(name: string, color: Color3) {
 
 Keep what you make: a struct field or a `let` holds the Instance, so code never finds it again by name.
 
+A model whose parts the game keeps is one tree too. Each part it keeps is a `let` in the block, seen after the block, and `PrimaryPart` is set there, so the model goes in whole and once.
+
+```rivet
+struct Dummy {
+    model: Model
+    humanoid: Humanoid
+    root: Part
+}
+
+let dummies: [Dummy] = []
+
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Anchored: true,
+        )
+
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60)
+        model.PrimaryPart = root
+    }
+
+    dummies.push(Dummy(model: model, humanoid: humanoid, root: root))
+}
+
+spawn_dummy(Vector3(0, 0, 0))
+```
+
+```rivet,avoid
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy")
+    let root = Part(Name: "HumanoidRootPart", Anchored: true, Parent: model)
+    let humanoid = Humanoid(MaxHealth: 60, Health: 60, Parent: model)
+    model.PrimaryPart = root
+    model.Parent = workspace
+    dummies.push(Dummy(model: model, humanoid: humanoid, root: root))
+}
+```
+
 ## What an Instance holds
 
 A `type` with children names what a model holds; `as?` checks it once, and then `chest.Lid` reads the child. A player's character is a `Character`: `player.Character?.Humanoid`. Wait for what is still streaming in with `await`: `await x as? Chest`, `await chest.Glow`.

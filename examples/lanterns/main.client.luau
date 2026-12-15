@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 869 234 879 59 891 12 892 19 893 20 894 19 895 21 896 19 897 22 898 19 899 23 900 19 901 12 904 29 905 30 906 29 907 31 908 29 909 32 910 29 911 12 913 122 914 123 915 122 917 216 918 217 920 219 921 220 923 221 924 222 926 224 927 225 928 226 934 219 935 263 936 264 937 265 938 266 940 271 941 272 942 273 943 272 944 274 945 272 946 275 947 272 948 276 949 272 950 271 952 600 953 601 955 603 956 604 957 603 958 605 965 606 966 605 967 608 968 605 969 610 970 605 971 603 972 601 974 614 975 615 977 616 982 617 983 618 984 619 986 620 995 621 996 622 997 623 999 624 1000 625 1007 628 1008 629 1013 632 1014 629 1016 635 1018 636 1019 637 1025 639 1030 641 1033 642 1038 643 1039 644 1040 645 1041 646 1042 647 1043 648 1044 649 1045 650 1046 641 1049 653 1051 654 1052 655 1053 656 1054 657 1055 658 1056 659 1057 660 1058 661 1059 653 1062 665 1063 666 1064 667 1065 668 1066 669 1068 670 1069 671 1075 673 1076 674 1077 675 1078 676 1079 677 1080 678 1081 679 1082 680 1083 681 1085 682 1086 683 1093 673 1094 686 1095 687 1096 688 1097 689 1099 690 1108 691 1109 692 1110 693 1112 694 1113 695 1120 686 1122 698 1123 699 1124 700 1127 703 1128 704 1129 705 1130 706 1132 707 1133 708 1134 709 1135 710 1136 711 1139 703 1142 665 1143 715 1145 716 1151 717 1156 718 1157 719 1158 720 1159 721 1160 722 1161 723 1163 724 1164 725 1171 715 1174 639 1180 0", {"rules.rivet", 0, "rivet/note.rivet", 215, "keeper.rivet", 229, "look.rivet", 260, "meadow.rivet", 278, "lanterns.rivet", 407, "screen.rivet", 593, "main.rivet", 728}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 869 234 879 59 891 12 892 19 893 20 894 19 895 21 896 19 897 22 898 19 899 23 900 19 901 12 904 29 905 30 906 29 907 31 908 29 909 32 910 29 911 12 913 122 914 123 915 122 917 216 918 217 920 219 921 220 923 221 924 222 926 224 927 225 928 226 934 219 935 263 936 264 937 265 938 266 940 271 941 272 942 273 943 272 944 274 945 272 946 275 947 272 948 276 949 272 950 271 952 600 953 601 955 603 956 604 957 603 958 605 965 606 966 605 967 608 968 605 969 610 970 605 971 603 972 601 974 614 975 615 977 616 982 617 983 618 984 619 986 620 995 621 996 622 997 623 999 624 1000 625 1007 628 1008 629 1013 632 1014 629 1016 635 1018 636 1019 637 1025 639 1029 641 1032 642 1037 643 1038 644 1039 645 1040 646 1041 647 1042 648 1043 649 1044 650 1045 641 1048 653 1050 654 1051 655 1052 656 1053 657 1054 658 1055 659 1056 660 1057 661 1058 653 1061 665 1062 666 1063 667 1064 668 1065 669 1067 671 1073 673 1074 674 1075 675 1076 676 1077 677 1078 678 1079 679 1080 680 1081 681 1083 682 1084 683 1091 673 1092 686 1093 687 1094 688 1095 689 1097 690 1106 691 1107 692 1108 693 1110 694 1111 695 1118 686 1120 698 1121 699 1122 700 1125 703 1126 704 1127 705 1128 706 1130 707 1131 708 1132 709 1133 710 1134 711 1137 703 1138 665 1139 715 1141 716 1147 717 1152 718 1153 719 1154 720 1155 721 1156 722 1157 723 1159 724 1160 725 1167 715 1168 639 1174 0", {"rules.rivet", 0, "rivet/note.rivet", 215, "keeper.rivet", 229, "look.rivet", 260, "meadow.rivet", 278, "lanterns.rivet", 407, "screen.rivet", 593, "main.rivet", 728}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1027,150 +1027,144 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
-			do
-				local _7 = Instance.new("TextLabel")
+			local _7 = Instance.new("TextLabel")
 
-				local function _8()
-					_7.Text = `{Keeper.record.sparks} sparks    {glow_title(Keeper.record.lit)}: {Keeper.record.lit} lit`
-				end
-
-				rivet_follow(_7, _8, rivet_shows[4], rivet_shows[6])
-				_7.Position = UDim2.new(0, 16, 0, 16)
-				_7.Size = UDim2.new(0, 380, 0, 32)
-				_7.BackgroundTransparency = 1
-				_7.TextColor3 = GOLD
-				_7.TextStrokeTransparency = 0.4
-				_7.TextScaled = true
-				_7.TextXAlignment = Enum.TextXAlignment.Left
-				_7.Font = Enum.Font.BuilderSansBold
-				_7.Parent = screengui
+			local function _8()
+				_7.Text = `{Keeper.record.sparks} sparks    {glow_title(Keeper.record.lit)}: {Keeper.record.lit} lit`
 			end
 
-			do
-				local _9 = Instance.new("TextLabel")
-				_9.Text = "Walk into sparks to gather them. Click a lantern in the sky to light it"
-				_9.Position = UDim2.new(0, 16, 0, 50)
-				_9.Size = UDim2.new(0, 480, 0, 22)
-				_9.BackgroundTransparency = 1
-				_9.TextColor3 = LIGHT
-				_9.TextStrokeTransparency = 0.6
-				_9.TextScaled = true
-				_9.TextXAlignment = Enum.TextXAlignment.Left
-				_9.Parent = screengui
-			end
-
-			local frame = Instance.new("Frame")
-			frame.Position = UDim2.new(0.5, -280, 1, -150)
-			frame.Size = UDim2.new(0, 560, 0, 134)
-			frame.BackgroundColor3 = PANEL
-			frame.BackgroundTransparency = 0.15
-
-			do
-				do
-					local _10 = Instance.new("UICorner")
-					_10.CornerRadius = UDim.new(0, 12)
-					_10.Parent = frame
-				end
-
-				local wish = Instance.new("TextBox")
-				wish.Text = ""
-				wish.PlaceholderText = `Write a wish, up to {60} letters`
-				wish.ClearTextOnFocus = false
-				wish.Position = UDim2.new(0, 12, 0, 12)
-				wish.Size = UDim2.new(1, -184, 0, 50)
-				wish.BackgroundColor3 = LIGHT
-				wish.TextColor3 = PANEL
-				wish.TextScaled = true
-
-				do
-					do
-						local _11 = Instance.new("UICorner")
-						_11.CornerRadius = UDim.new(0, 8)
-						_11.Parent = wish
-					end
-				end
-
-				wish.Parent = frame
-				local send = Instance.new("TextButton")
-				send.Text = `Release: {10}`
-				send.Position = UDim2.new(1, -164, 0, 12)
-				send.Size = UDim2.new(0, 152, 0, 50)
-
-				local function _12()
-					if Keeper.record.sparks >= 10 then
-						send.BackgroundColor3 = GOLD
-					else
-						send.BackgroundColor3 = GREY
-					end
-				end
-
-				rivet_follow(send, _12, rivet_shows[6])
-				send.TextColor3 = PANEL
-				send.TextScaled = true
-				send.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _13 = Instance.new("UICorner")
-						_13.CornerRadius = UDim.new(0, 8)
-						_13.Parent = send
-					end
-				end
-
-				send.Parent = frame
-
-				send.Activated:Connect(rivet_thread("`on` at screen.rivet:105", function()
-					remote_release:FireServer(wish.Text)
-					wish.Text = ""
-				end, true))
-
-				local frame_ = Instance.new("Frame")
-				frame_.Position = UDim2.new(0, 8, 0, 74)
-				frame_.Size = UDim2.new(1, -16, 0, 48)
-				frame_.BackgroundTransparency = 1
-
-				do
-					hue_button(0, 0).Parent = frame_
-					hue_button(1, 0.25).Parent = frame_
-					hue_button(2, 0.5).Parent = frame_
-					hue_button(3, 0.75).Parent = frame_
-				end
-
-				frame_.Parent = frame
-			end
-
-			frame.Parent = screengui
-			local textlabel = Instance.new("TextLabel")
-
-			local function _14()
-				textlabel.Text = note
-			end
-
-			rivet_follow(textlabel, _14, rivet_shows[1])
-
-			local function _15()
-				textlabel.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel, _15, rivet_shows[1])
-			textlabel.Position = UDim2.new(0.5, -280, 1, -196)
-			textlabel.Size = UDim2.new(0, 560, 0, 36)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.2
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-
-			do
-				do
-					local _16 = Instance.new("UICorner")
-					_16.CornerRadius = UDim.new(0, 8)
-					_16.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
+			rivet_follow(_7, _8, rivet_shows[4], rivet_shows[6])
+			_7.Position = UDim2.new(0, 16, 0, 16)
+			_7.Size = UDim2.new(0, 380, 0, 32)
+			_7.BackgroundTransparency = 1
+			_7.TextColor3 = GOLD
+			_7.TextStrokeTransparency = 0.4
+			_7.TextScaled = true
+			_7.TextXAlignment = Enum.TextXAlignment.Left
+			_7.Font = Enum.Font.BuilderSansBold
+			_7.Parent = screengui
 		end
 
+		do
+			local _9 = Instance.new("TextLabel")
+			_9.Text = "Walk into sparks to gather them. Click a lantern in the sky to light it"
+			_9.Position = UDim2.new(0, 16, 0, 50)
+			_9.Size = UDim2.new(0, 480, 0, 22)
+			_9.BackgroundTransparency = 1
+			_9.TextColor3 = LIGHT
+			_9.TextStrokeTransparency = 0.6
+			_9.TextScaled = true
+			_9.TextXAlignment = Enum.TextXAlignment.Left
+			_9.Parent = screengui
+		end
+
+		local frame = Instance.new("Frame")
+		frame.Position = UDim2.new(0.5, -280, 1, -150)
+		frame.Size = UDim2.new(0, 560, 0, 134)
+		frame.BackgroundColor3 = PANEL
+		frame.BackgroundTransparency = 0.15
+
+		do
+			local _10 = Instance.new("UICorner")
+			_10.CornerRadius = UDim.new(0, 12)
+			_10.Parent = frame
+		end
+
+		local wish = Instance.new("TextBox")
+		wish.Text = ""
+		wish.PlaceholderText = `Write a wish, up to {60} letters`
+		wish.ClearTextOnFocus = false
+		wish.Position = UDim2.new(0, 12, 0, 12)
+		wish.Size = UDim2.new(1, -184, 0, 50)
+		wish.BackgroundColor3 = LIGHT
+		wish.TextColor3 = PANEL
+		wish.TextScaled = true
+
+		do
+			do
+				local _11 = Instance.new("UICorner")
+				_11.CornerRadius = UDim.new(0, 8)
+				_11.Parent = wish
+			end
+		end
+
+		wish.Parent = frame
+		local send = Instance.new("TextButton")
+		send.Text = `Release: {10}`
+		send.Position = UDim2.new(1, -164, 0, 12)
+		send.Size = UDim2.new(0, 152, 0, 50)
+
+		local function _12()
+			if Keeper.record.sparks >= 10 then
+				send.BackgroundColor3 = GOLD
+			else
+				send.BackgroundColor3 = GREY
+			end
+		end
+
+		rivet_follow(send, _12, rivet_shows[6])
+		send.TextColor3 = PANEL
+		send.TextScaled = true
+		send.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _13 = Instance.new("UICorner")
+				_13.CornerRadius = UDim.new(0, 8)
+				_13.Parent = send
+			end
+		end
+
+		send.Parent = frame
+
+		send.Activated:Connect(rivet_thread("`on` at screen.rivet:105", function()
+			remote_release:FireServer(wish.Text)
+			wish.Text = ""
+		end, true))
+
+		local frame_ = Instance.new("Frame")
+		frame_.Position = UDim2.new(0, 8, 0, 74)
+		frame_.Size = UDim2.new(1, -16, 0, 48)
+		frame_.BackgroundTransparency = 1
+
+		do
+			hue_button(0, 0).Parent = frame_
+			hue_button(1, 0.25).Parent = frame_
+			hue_button(2, 0.5).Parent = frame_
+			hue_button(3, 0.75).Parent = frame_
+		end
+
+		frame_.Parent = frame
+		frame.Parent = screengui
+		local textlabel = Instance.new("TextLabel")
+
+		local function _14()
+			textlabel.Text = note
+		end
+
+		rivet_follow(textlabel, _14, rivet_shows[1])
+
+		local function _15()
+			textlabel.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel, _15, rivet_shows[1])
+		textlabel.Position = UDim2.new(0.5, -280, 1, -196)
+		textlabel.Size = UDim2.new(0, 560, 0, 36)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.2
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+
+		do
+			do
+				local _16 = Instance.new("UICorner")
+				_16.CornerRadius = UDim.new(0, 8)
+				_16.Parent = textlabel
+			end
+		end
+
+		textlabel.Parent = screengui
 		screengui.Parent = gui
 	end
 

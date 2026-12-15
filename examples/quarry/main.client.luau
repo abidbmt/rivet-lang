@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1088 421 1097 495 1113 3 1114 25 1115 26 1116 25 1117 27 1118 25 1119 28 1120 25 1121 29 1122 25 1123 30 1124 25 1125 31 1126 25 1127 3 1130 36 1131 3 1133 46 1134 47 1135 48 1136 47 1137 49 1138 47 1139 50 1140 47 1141 51 1142 47 1143 52 1144 47 1145 46 1147 57 1148 58 1151 57 1153 62 1154 63 1155 62 1157 115 1158 116 1160 118 1161 119 1164 122 1165 119 1167 130 1168 131 1169 130 1171 193 1172 194 1173 195 1174 196 1175 202 1177 205 1178 206 1179 207 1180 206 1181 208 1182 206 1183 209 1184 206 1185 210 1186 206 1187 211 1188 206 1189 212 1190 206 1191 205 1193 217 1194 218 1195 217 1197 274 1198 275 1204 276 1205 275 1207 403 1208 404 1210 406 1211 407 1213 408 1214 409 1216 411 1217 412 1218 413 1224 406 1225 551 1227 553 1228 554 1231 556 1232 557 1237 553 1239 567 1240 568 1243 569 1244 568 1245 570 1248 571 1249 570 1250 573 1253 568 1256 577 1257 578 1262 581 1263 582 1264 583 1265 582 1267 586 1268 587 1269 588 1270 587 1272 596 1274 597 1275 598 1281 600 1286 601 1289 602 1294 603 1295 604 1296 605 1297 606 1298 607 1299 608 1300 609 1301 610 1302 601 1305 613 1308 614 1313 615 1314 616 1315 617 1316 618 1317 619 1318 620 1319 621 1320 613 1323 624 1325 625 1326 626 1327 627 1328 628 1329 629 1330 630 1331 631 1332 632 1333 624 1336 635 1338 636 1343 637 1344 638 1346 639 1355 640 1356 641 1357 642 1359 643 1360 644 1367 635 1369 647 1370 648 1373 651 1375 652 1381 653 1386 654 1387 655 1388 656 1389 657 1390 658 1391 659 1393 660 1394 661 1401 651 1403 664 1406 665 1412 666 1417 667 1418 668 1419 669 1420 670 1421 671 1422 672 1423 673 1424 664 1428 600 1430 679 1431 680 1432 681 1433 682 1434 683 1436 685 1437 686 1440 687 1446 688 1455 689 1456 690 1457 691 1458 692 1459 693 1460 686 1464 680 1467 698 1468 699 1469 700 1470 701 1471 702 1473 704 1474 705 1477 706 1483 707 1492 708 1493 709 1494 710 1495 711 1496 712 1497 705 1501 699 1504 717 1505 718 1506 719 1507 720 1508 721 1510 723 1511 724 1514 725 1519 726 1520 727 1521 728 1522 729 1523 730 1524 731 1525 724 1529 718 1532 736 1538 738 1539 739 1545 741 1548 742 1550 743 1553 744 1555 745 1558 746 1560 744 1561 742 1568 0", {"rules.rivet", 0, "look.rivet", 190, "quarry.rivet", 225, "rivet/note.rivet", 402, "miner.rivet", 416, "digging.rivet", 451, "screen.rivet", 559, "main.rivet", 749}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1088 421 1097 495 1113 3 1114 25 1115 26 1116 25 1117 27 1118 25 1119 28 1120 25 1121 29 1122 25 1123 30 1124 25 1125 31 1126 25 1127 3 1130 36 1131 3 1133 46 1134 47 1135 48 1136 47 1137 49 1138 47 1139 50 1140 47 1141 51 1142 47 1143 52 1144 47 1145 46 1147 57 1148 58 1151 57 1153 62 1154 63 1155 62 1157 115 1158 116 1160 118 1161 119 1164 122 1165 119 1167 130 1168 131 1169 130 1171 193 1172 194 1173 195 1174 196 1175 202 1177 205 1178 206 1179 207 1180 206 1181 208 1182 206 1183 209 1184 206 1185 210 1186 206 1187 211 1188 206 1189 212 1190 206 1191 205 1193 217 1194 218 1195 217 1197 274 1198 275 1204 276 1205 275 1207 403 1208 404 1210 406 1211 407 1213 408 1214 409 1216 411 1217 412 1218 413 1224 406 1225 551 1227 553 1228 554 1231 556 1232 557 1237 553 1239 567 1240 568 1243 569 1244 568 1245 570 1248 571 1249 570 1250 573 1253 568 1256 577 1257 578 1262 581 1263 582 1264 583 1265 582 1267 586 1268 587 1269 588 1270 587 1272 596 1274 597 1275 598 1281 600 1285 601 1288 602 1293 603 1294 604 1295 605 1296 606 1297 607 1298 608 1299 609 1300 610 1301 601 1304 613 1307 614 1312 615 1313 616 1314 617 1315 618 1316 619 1317 620 1318 621 1319 613 1322 624 1324 625 1325 626 1326 627 1327 628 1328 629 1329 630 1330 631 1331 632 1332 624 1335 635 1337 636 1342 637 1343 638 1345 639 1354 640 1355 641 1356 642 1358 643 1359 644 1366 635 1368 647 1369 648 1372 651 1374 652 1380 653 1385 654 1386 655 1387 656 1388 657 1389 658 1390 659 1392 660 1393 661 1400 651 1402 664 1405 665 1411 666 1416 667 1417 668 1418 669 1419 670 1420 671 1421 672 1422 673 1423 664 1426 600 1428 679 1429 680 1430 681 1431 682 1432 683 1434 685 1435 686 1438 687 1444 688 1453 689 1454 690 1455 691 1456 692 1457 693 1458 686 1462 680 1465 698 1466 699 1467 700 1468 701 1469 702 1471 704 1472 705 1475 706 1481 707 1490 708 1491 709 1492 710 1493 711 1494 712 1495 705 1499 699 1502 717 1503 718 1504 719 1505 720 1506 721 1508 723 1509 724 1512 725 1517 726 1518 727 1519 728 1520 729 1521 730 1522 731 1523 724 1527 718 1530 736 1536 738 1537 739 1543 741 1546 742 1548 743 1551 744 1553 745 1556 746 1558 744 1559 742 1566 0", {"rules.rivet", 0, "look.rivet", 190, "quarry.rivet", 225, "rivet/note.rivet", 402, "miner.rivet", 416, "digging.rivet", 451, "screen.rivet", 559, "main.rivet", 749}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1283,146 +1283,144 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
+			local _3 = Instance.new("TextLabel")
+
+			local function _4()
+				_3.Text = `{short(Miner.record.coins)} coins    {title(Miner.record.mined)}    pick {Miner.record.pick}`
+			end
+
+			rivet_follow(_3, _4, rivet_shows[4], rivet_shows[5], rivet_shows[6])
+			_3.Position = UDim2.new(0, 16, 0, 16)
+			_3.Size = UDim2.new(0, 420, 0, 32)
+			_3.BackgroundTransparency = 1
+			_3.TextColor3 = GOLD
+			_3.TextStrokeTransparency = 0.4
+			_3.TextScaled = true
+			_3.TextXAlignment = Enum.TextXAlignment.Left
+			_3.Font = Enum.Font.BuilderSansBold
+			_3.Parent = screengui
+		end
+
+		do
+			local _5 = Instance.new("TextLabel")
+
+			local function _6()
+				_5.Text = `Bag {bag_count(Miner.record.bag)} of {bag_size(Miner.record.pick)}, a strike takes {power(Miner.record.pick)}`
+			end
+
+			rivet_follow(_5, _6, rivet_shows[3], rivet_shows[6], rivet_shows[7])
+			_5.Position = UDim2.new(0, 16, 0, 50)
+			_5.Size = UDim2.new(0, 420, 0, 24)
+			_5.BackgroundTransparency = 1
+			_5.TextColor3 = LIGHT
+			_5.TextStrokeTransparency = 0.6
+			_5.TextScaled = true
+			_5.TextXAlignment = Enum.TextXAlignment.Left
+			_5.Parent = screengui
+		end
+
+		do
+			local _7 = Instance.new("TextLabel")
+			_7.Text = "Click a rock to mine it, a cart to sell, a gate to pay toward it"
+			_7.Position = UDim2.new(0, 16, 0, 76)
+			_7.Size = UDim2.new(0, 520, 0, 20)
+			_7.BackgroundTransparency = 1
+			_7.TextColor3 = LIGHT
+			_7.TextStrokeTransparency = 0.6
+			_7.TextScaled = true
+			_7.TextXAlignment = Enum.TextXAlignment.Left
+			_7.Parent = screengui
+		end
+
+		local pick_button = Instance.new("TextButton")
+
+		local function _8()
+			pick_button.Text = pick_text()
+		end
+
+		rivet_follow(pick_button, _8, rivet_shows[6])
+		pick_button.Position = UDim2.new(0.5, -110, 1, -76)
+		pick_button.Size = UDim2.new(0, 220, 0, 56)
+
+		local function _9()
+			if pick_ready() then
+				pick_button.BackgroundColor3 = GOLD
+			else
+				pick_button.BackgroundColor3 = GREY
+			end
+		end
+
+		rivet_follow(pick_button, _9, rivet_shows[4], rivet_shows[6])
+		pick_button.TextColor3 = PANEL
+		pick_button.TextScaled = true
+		pick_button.Font = Enum.Font.BuilderSansBold
+
+		do
 			do
-				local _3 = Instance.new("TextLabel")
-
-				local function _4()
-					_3.Text = `{short(Miner.record.coins)} coins    {title(Miner.record.mined)}    pick {Miner.record.pick}`
-				end
-
-				rivet_follow(_3, _4, rivet_shows[4], rivet_shows[5], rivet_shows[6])
-				_3.Position = UDim2.new(0, 16, 0, 16)
-				_3.Size = UDim2.new(0, 420, 0, 32)
-				_3.BackgroundTransparency = 1
-				_3.TextColor3 = GOLD
-				_3.TextStrokeTransparency = 0.4
-				_3.TextScaled = true
-				_3.TextXAlignment = Enum.TextXAlignment.Left
-				_3.Font = Enum.Font.BuilderSansBold
-				_3.Parent = screengui
+				local _10 = Instance.new("UICorner")
+				_10.CornerRadius = UDim.new(0, 8)
+				_10.Parent = pick_button
 			end
+		end
 
+		pick_button.Parent = screengui
+
+		pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:88", function()
+			remote_buy_pick:FireServer()
+		end, true))
+
+		local textlabel = Instance.new("TextLabel")
+
+		local function _11()
+			textlabel.Text = note
+		end
+
+		rivet_follow(textlabel, _11, rivet_shows[1])
+
+		local function _12()
+			textlabel.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel, _12, rivet_shows[1])
+		textlabel.Position = UDim2.new(0.5, -260, 1, -124)
+		textlabel.Size = UDim2.new(0, 520, 0, 36)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.2
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+
+		do
 			do
-				local _5 = Instance.new("TextLabel")
+				local _13 = Instance.new("UICorner")
+				_13.CornerRadius = UDim.new(0, 8)
+				_13.Parent = textlabel
+			end
+		end
 
-				local function _6()
-					_5.Text = `Bag {bag_count(Miner.record.bag)} of {bag_size(Miner.record.pick)}, a strike takes {power(Miner.record.pick)}`
-				end
+		textlabel.Parent = screengui
 
-				rivet_follow(_5, _6, rivet_shows[3], rivet_shows[6], rivet_shows[7])
-				_5.Position = UDim2.new(0, 16, 0, 50)
-				_5.Size = UDim2.new(0, 420, 0, 24)
-				_5.BackgroundTransparency = 1
-				_5.TextColor3 = LIGHT
-				_5.TextStrokeTransparency = 0.6
-				_5.TextScaled = true
-				_5.TextXAlignment = Enum.TextXAlignment.Left
-				_5.Parent = screengui
+		do
+			local _14 = Instance.new("TextLabel")
+
+			local function _15()
+				_14.Text = news
 			end
 
-			do
-				local _7 = Instance.new("TextLabel")
-				_7.Text = "Click a rock to mine it, a cart to sell, a gate to pay toward it"
-				_7.Position = UDim2.new(0, 16, 0, 76)
-				_7.Size = UDim2.new(0, 520, 0, 20)
-				_7.BackgroundTransparency = 1
-				_7.TextColor3 = LIGHT
-				_7.TextStrokeTransparency = 0.6
-				_7.TextScaled = true
-				_7.TextXAlignment = Enum.TextXAlignment.Left
-				_7.Parent = screengui
+			rivet_follow(_14, _15, rivet_shows[2])
+
+			local function _16()
+				_14.Visible = news ~= ""
 			end
 
-			local pick_button = Instance.new("TextButton")
-
-			local function _8()
-				pick_button.Text = pick_text()
-			end
-
-			rivet_follow(pick_button, _8, rivet_shows[6])
-			pick_button.Position = UDim2.new(0.5, -110, 1, -76)
-			pick_button.Size = UDim2.new(0, 220, 0, 56)
-
-			local function _9()
-				if pick_ready() then
-					pick_button.BackgroundColor3 = GOLD
-				else
-					pick_button.BackgroundColor3 = GREY
-				end
-			end
-
-			rivet_follow(pick_button, _9, rivet_shows[4], rivet_shows[6])
-			pick_button.TextColor3 = PANEL
-			pick_button.TextScaled = true
-			pick_button.Font = Enum.Font.BuilderSansBold
-
-			do
-				do
-					local _10 = Instance.new("UICorner")
-					_10.CornerRadius = UDim.new(0, 8)
-					_10.Parent = pick_button
-				end
-			end
-
-			pick_button.Parent = screengui
-
-			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:88", function()
-				remote_buy_pick:FireServer()
-			end, true))
-
-			local textlabel = Instance.new("TextLabel")
-
-			local function _11()
-				textlabel.Text = note
-			end
-
-			rivet_follow(textlabel, _11, rivet_shows[1])
-
-			local function _12()
-				textlabel.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel, _12, rivet_shows[1])
-			textlabel.Position = UDim2.new(0.5, -260, 1, -124)
-			textlabel.Size = UDim2.new(0, 520, 0, 36)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.2
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-
-			do
-				do
-					local _13 = Instance.new("UICorner")
-					_13.CornerRadius = UDim.new(0, 8)
-					_13.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
-
-			do
-				local _14 = Instance.new("TextLabel")
-
-				local function _15()
-					_14.Text = news
-				end
-
-				rivet_follow(_14, _15, rivet_shows[2])
-
-				local function _16()
-					_14.Visible = news ~= ""
-				end
-
-				rivet_follow(_14, _16, rivet_shows[2])
-				_14.Position = UDim2.new(0.5, -260, 0, 16)
-				_14.Size = UDim2.new(0, 520, 0, 40)
-				_14.BackgroundTransparency = 1
-				_14.TextColor3 = OPEN
-				_14.TextStrokeTransparency = 0.3
-				_14.TextScaled = true
-				_14.Font = Enum.Font.BuilderSansBold
-				_14.Parent = screengui
-			end
+			rivet_follow(_14, _16, rivet_shows[2])
+			_14.Position = UDim2.new(0.5, -260, 0, 16)
+			_14.Size = UDim2.new(0, 520, 0, 40)
+			_14.BackgroundTransparency = 1
+			_14.TextColor3 = OPEN
+			_14.TextStrokeTransparency = 0.3
+			_14.TextScaled = true
+			_14.Font = Enum.Font.BuilderSansBold
+			_14.Parent = screengui
 		end
 
 		screengui.Parent = gui

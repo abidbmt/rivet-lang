@@ -8,7 +8,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1744 239 1753 0 1755 3 1756 18 1757 19 1758 18 1759 20 1760 18 1761 21 1762 18 1763 22 1764 18 1765 23 1766 18 1767 24 1768 18 1769 25 1770 18 1771 26 1772 18 1773 27 1774 18 1775 28 1776 18 1777 29 1778 18 1779 30 1780 18 1781 3 1784 36 1785 37 1786 36 1787 38 1788 36 1789 39 1790 36 1791 40 1792 36 1793 41 1794 36 1795 42 1796 36 1797 43 1798 36 1799 44 1800 36 1801 45 1802 36 1803 46 1804 36 1805 47 1806 36 1807 48 1808 36 1809 3 1812 53 1813 3 1815 69 1816 70 1817 71 1818 70 1820 75 1821 76 1824 77 1825 76 1826 78 1827 76 1828 79 1829 76 1830 75 1832 84 1833 85 1835 87 1836 88 1838 90 1839 91 1843 95 1844 91 1846 99 1847 100 1848 99 1850 104 1851 105 1852 104 1854 110 1855 111 1856 110 1858 114 1859 115 1861 117 1862 118 1865 121 1866 118 1868 124 1869 125 1870 124 1872 177 1873 178 1874 179 1875 180 1876 181 1877 182 1878 183 1879 184 1880 185 1881 186 1883 188 1884 189 1887 190 1888 189 1889 191 1890 189 1891 192 1892 189 1893 188 1895 196 1896 197 1897 198 1898 197 1899 199 1900 197 1901 200 1902 197 1903 196 1905 205 1906 206 1907 207 1913 206 1914 208 1920 206 1921 209 1928 206 1929 210 1935 206 1936 211 1941 206 1942 212 1948 206 1949 213 1955 206 1956 214 1962 206 1963 215 1968 206 1969 216 1975 206 1976 217 1981 206 1982 218 1988 206 1989 205 1991 239 1992 249 1993 239 2005 240 2017 247 2030 254 2031 255 2037 257 2038 258 2039 259 2042 262 2045 263 2049 264 2051 265 2053 266 2054 267 2055 268 2056 269 2057 268 2059 273 2060 274 2061 275 2062 276 2064 278 2065 279 2068 280 2077 286 2078 287 2080 289 2081 290 2082 291 2083 292 2086 295 2089 298 2090 299 2091 300 2095 341 2097 342 2099 343 2101 345 2102 347 2103 348 2105 351 2106 352 2108 353 2111 355 2112 356 2117 361 2118 362 2119 363 2122 366 2123 367 2126 370 2128 372 2129 373 2132 376 2133 377 2134 376 2136 380 2160 382 2161 383 2164 386 2170 388 2173 389 2176 390 2180 381 2183 395 2184 396 2185 397 2188 400 2192 401 2193 402 2196 405 2200 409 2201 410 2207 411 2208 410 2210 414 2211 415 2213 417 2214 418 2215 419 2218 422 2224 423 2225 425 2228 426 2231 429 2235 436 2239 439 2240 440 2243 443 2244 444 2247 448 2248 449 2249 450 2252 453 2254 455 2255 456 2257 457 2260 458 2261 459 2264 456 2266 463 2269 464 2272 466 2276 469 2279 471 2280 472 2284 475 2287 478 2288 479 2290 480 2291 481 2294 485 2295 486 2296 487 2297 488 2298 489 2299 490 2300 492 2305 493 2307 494 2308 495 2309 496 2310 497 2311 498 2312 499 2313 500 2314 493 2318 492 2319 504 2321 506 2322 507 2325 510 2326 507 2328 514 2329 515 2331 517 2332 518 2333 519 2334 520 2337 523 2338 524 2342 529 2343 530 2344 531 2345 532 2346 533 2348 534 2351 537 2352 538 2353 539 2355 541 2356 542 2357 543 2360 546 2361 547 2362 548 2363 549 2368 641 2369 642 2375 643 2376 644 2377 645 2378 646 2379 648 2383 649 2385 650 2386 651 2387 652 2388 653 2389 654 2390 655 2391 649 2394 658 2396 659 2397 660 2398 661 2399 662 2400 663 2401 664 2402 658 2405 667 2407 668 2408 669 2409 670 2410 671 2411 672 2412 673 2413 667 2416 676 2418 677 2419 678 2420 679 2421 680 2422 681 2423 682 2424 676 2427 685 2429 686 2430 687 2431 688 2432 689 2433 690 2434 691 2435 685 2438 694 2440 695 2441 696 2442 697 2443 698 2444 699 2445 700 2446 694 2449 703 2451 704 2452 705 2453 706 2454 707 2455 708 2456 709 2457 703 2460 712 2464 713 2465 714 2466 715 2467 716 2468 717 2469 718 2470 712 2473 721 2475 722 2476 723 2477 724 2478 725 2479 726 2480 727 2481 721 2484 730 2486 731 2487 732 2488 733 2489 734 2490 735 2491 736 2492 730 2495 739 2497 740 2498 741 2499 742 2500 743 2501 744 2502 745 2503 746 2504 739 2507 749 2508 750 2509 751 2510 752 2511 753 2512 754 2513 755 2515 756 2516 757 2527 749 2529 760 2531 761 2532 762 2533 763 2534 764 2535 765 2536 766 2537 760 2541 648 2543 770 2544 771 2545 772 2546 773 2549 776 2553 780 2554 781 2555 782 2556 783 2557 784 2558 785 2559 786 2560 787 2562 789 2563 790 2572 781 2575 794 2576 795 2577 796 2578 797 2579 798 2580 799 2581 800 2582 801 2583 802 2584 803 2585 806 2586 794 2588 809 2589 810 2593 811 2595 812 2596 813 2597 814 2598 815 2599 816 2600 817 2601 811 2604 820 2606 821 2607 822 2608 823 2609 824 2610 825 2611 826 2612 820 2615 829 2617 830 2618 831 2619 832 2620 833 2621 834 2622 835 2623 829 2627 810 2630 1082 2631 1083 2632 1084 2633 0", {"rules.rivet", 0, "look.rivet", 174, "rivet/note.rivet", 220, "collector.rivet", 234, "rivet/round.rivet", 285, "auction.rivet", 302, "hall.rivet", 635, "screen.rivet", 838, "main.rivet", 1077}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1744 247 1753 0 1755 3 1756 18 1757 19 1758 18 1759 20 1760 18 1761 21 1762 18 1763 22 1764 18 1765 23 1766 18 1767 24 1768 18 1769 25 1770 18 1771 26 1772 18 1773 27 1774 18 1775 28 1776 18 1777 29 1778 18 1779 30 1780 18 1781 3 1784 36 1785 37 1786 36 1787 38 1788 36 1789 39 1790 36 1791 40 1792 36 1793 41 1794 36 1795 42 1796 36 1797 43 1798 36 1799 44 1800 36 1801 45 1802 36 1803 46 1804 36 1805 47 1806 36 1807 48 1808 36 1809 3 1812 53 1813 3 1815 69 1816 70 1817 71 1818 70 1820 75 1821 76 1824 77 1825 76 1826 78 1827 76 1828 79 1829 76 1830 75 1832 84 1833 85 1835 87 1836 88 1838 90 1839 91 1843 95 1844 91 1846 99 1847 100 1848 99 1850 104 1851 105 1852 104 1854 110 1855 111 1856 110 1858 114 1859 115 1861 117 1862 118 1865 121 1866 118 1868 124 1869 125 1870 124 1872 177 1873 178 1874 179 1875 180 1876 181 1877 182 1878 183 1879 184 1880 185 1881 186 1883 188 1884 189 1887 190 1888 189 1889 191 1890 189 1891 192 1892 189 1893 188 1895 196 1896 197 1897 198 1898 197 1899 199 1900 197 1901 200 1902 197 1903 196 1905 213 1906 214 1907 215 1908 214 1909 216 1910 214 1911 217 1912 214 1913 218 1914 214 1915 219 1916 214 1917 220 1918 214 1919 221 1920 214 1921 222 1922 214 1923 223 1924 214 1925 224 1926 214 1927 225 1928 214 1929 226 1930 214 1931 213 1933 247 1934 257 1935 247 1947 248 1959 255 1972 262 1973 263 1979 265 1980 266 1981 267 1984 270 1987 271 1991 272 1993 273 1995 274 1996 275 1997 276 1998 277 1999 276 2001 281 2002 282 2003 283 2004 284 2006 286 2007 287 2010 288 2019 294 2020 295 2022 297 2023 298 2024 299 2025 300 2028 303 2031 306 2032 307 2033 308 2037 349 2039 350 2041 351 2043 353 2044 355 2045 356 2047 359 2048 360 2050 361 2053 363 2054 364 2059 369 2060 370 2061 371 2064 374 2065 375 2068 378 2070 380 2071 381 2074 384 2075 385 2076 384 2078 388 2102 390 2103 391 2106 394 2112 396 2115 397 2118 398 2122 389 2125 403 2126 404 2127 405 2130 408 2134 409 2135 410 2138 413 2142 417 2143 418 2149 419 2150 418 2152 422 2153 423 2155 425 2156 426 2157 427 2160 430 2166 431 2167 433 2170 434 2173 437 2177 444 2181 447 2182 448 2185 451 2186 452 2189 456 2190 457 2191 458 2194 461 2196 463 2197 464 2199 465 2202 466 2203 467 2206 464 2208 471 2211 472 2214 474 2218 477 2221 479 2222 480 2226 483 2229 486 2230 487 2232 488 2233 489 2236 493 2237 494 2238 496 2240 497 2241 498 2242 499 2243 500 2244 501 2245 502 2246 503 2247 504 2248 505 2250 507 2251 508 2256 509 2258 510 2259 511 2260 512 2261 513 2262 514 2263 515 2264 516 2265 509 2269 508 2272 496 2274 521 2275 522 2278 525 2279 522 2281 529 2282 530 2284 532 2285 533 2286 534 2287 535 2290 538 2291 539 2295 544 2296 545 2297 546 2298 547 2299 548 2301 549 2304 552 2305 553 2306 554 2308 556 2309 557 2310 558 2313 561 2314 562 2315 563 2316 564 2321 656 2322 657 2328 658 2329 659 2330 660 2331 661 2332 663 2336 664 2338 665 2339 666 2340 667 2341 668 2342 669 2343 670 2344 664 2347 673 2349 674 2350 675 2351 676 2352 677 2353 678 2354 679 2355 673 2358 682 2360 683 2361 684 2362 685 2363 686 2364 687 2365 688 2366 682 2369 691 2371 692 2372 693 2373 694 2374 695 2375 696 2376 697 2377 691 2380 700 2382 701 2383 702 2384 703 2385 704 2386 705 2387 706 2388 700 2391 709 2393 710 2394 711 2395 712 2396 713 2397 714 2398 715 2399 709 2402 718 2404 719 2405 720 2406 721 2407 722 2408 723 2409 724 2410 718 2413 727 2417 728 2418 729 2419 730 2420 731 2421 732 2422 733 2423 727 2426 736 2428 737 2429 738 2430 739 2431 740 2432 741 2433 742 2434 736 2437 745 2439 746 2440 747 2441 748 2442 749 2443 750 2444 751 2445 745 2448 754 2450 755 2451 756 2452 757 2453 758 2454 759 2455 760 2456 761 2457 754 2460 764 2461 765 2462 766 2463 767 2464 768 2465 769 2466 770 2468 771 2469 772 2480 764 2482 775 2484 776 2485 777 2486 778 2487 779 2488 780 2489 781 2490 775 2494 663 2496 785 2497 786 2498 787 2499 788 2502 791 2506 795 2507 796 2508 797 2509 798 2510 799 2511 800 2512 801 2513 802 2515 804 2516 805 2525 796 2528 809 2529 810 2530 811 2531 812 2532 813 2533 814 2534 815 2535 816 2536 817 2537 818 2538 821 2539 809 2541 824 2542 825 2546 826 2548 827 2549 828 2550 829 2551 830 2552 831 2553 832 2554 826 2557 835 2559 836 2560 837 2561 838 2562 839 2563 840 2564 841 2565 835 2568 844 2570 845 2571 846 2572 847 2573 848 2574 849 2575 850 2576 844 2580 825 2583 1097 2584 1098 2585 1099 2586 0", {"rules.rivet", 0, "look.rivet", 174, "rivet/note.rivet", 228, "collector.rivet", 242, "rivet/round.rivet", 293, "auction.rivet", 310, "hall.rivet", 650, "screen.rivet", 853, "main.rivet", 1092}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1902,89 +1902,31 @@ local function rarity_name(r: number)
 	end
 end
 
-local function curio_part(curio: number)
+local function curio_look(curio: number)
 	if curio == 0 then
-		local _3 = Instance.new("Part")
-		_3.Shape = Enum.PartType.Cylinder
-		_3.Size = Vector3.new(1.2, 1.6, 1.6)
-		_3.Color = Color3.fromRGB(245, 245, 250)
-		_3.Material = Enum.Material.SmoothPlastic
-		return _3
+		return {shape = Enum.PartType.Cylinder, size = Vector3.new(1.2, 1.6, 1.6), color = Color3.fromRGB(245, 245, 250), material = Enum.Material.SmoothPlastic, transparency = 0}
 	elseif curio == 1 then
-		local _4 = Instance.new("Part")
-		_4.Shape = Enum.PartType.Cylinder
-		_4.Size = Vector3.new(0.4, 2, 2)
-		_4.Color = BRASS
-		_4.Material = Enum.Material.Metal
-		return _4
+		return {shape = Enum.PartType.Cylinder, size = Vector3.new(0.4, 2, 2), color = BRASS, material = Enum.Material.Metal, transparency = 0}
 	elseif curio == 2 then
-		local _5 = Instance.new("Part")
-		_5.Shape = Enum.PartType.Ball
-		_5.Size = Vector3.new(2.2, 2.2, 2.2)
-		_5.Color = Color3.fromRGB(200, 230, 255)
-		_5.Material = Enum.Material.Glass
-		_5.Transparency = 0.3
-		return _5
+		return {shape = Enum.PartType.Ball, size = Vector3.new(2.2, 2.2, 2.2), color = Color3.fromRGB(200, 230, 255), material = Enum.Material.Glass, transparency = 0.3}
 	elseif curio == 3 then
-		local _6 = Instance.new("Part")
-		_6.Shape = Enum.PartType.Cylinder
-		_6.Size = Vector3.new(0.6, 2.4, 2.4)
-		_6.Color = Color3.fromRGB(150, 110, 60)
-		_6.Material = Enum.Material.Wood
-		return _6
+		return {shape = Enum.PartType.Cylinder, size = Vector3.new(0.6, 2.4, 2.4), color = Color3.fromRGB(150, 110, 60), material = Enum.Material.Wood, transparency = 0}
 	elseif curio == 4 then
-		local _7 = Instance.new("Part")
-		_7.Size = Vector3.new(2.6, 1.6, 1.8)
-		_7.Color = Color3.fromRGB(150, 60, 70)
-		_7.Material = Enum.Material.Wood
-		return _7
+		return {size = Vector3.new(2.6, 1.6, 1.8), color = Color3.fromRGB(150, 60, 70), material = Enum.Material.Wood, shape = Enum.PartType.Block, transparency = 0}
 	elseif curio == 5 then
-		local _8 = Instance.new("Part")
-		_8.Shape = Enum.PartType.Cylinder
-		_8.Size = Vector3.new(4, 0.9, 0.9)
-		_8.Color = BRASS
-		_8.Material = Enum.Material.Metal
-		return _8
+		return {shape = Enum.PartType.Cylinder, size = Vector3.new(4, 0.9, 0.9), color = BRASS, material = Enum.Material.Metal, transparency = 0}
 	elseif curio == 6 then
-		local _9 = Instance.new("Part")
-		_9.Size = Vector3.new(1.4, 2.8, 1.4)
-		_9.Color = Color3.fromRGB(230, 200, 130)
-		_9.Material = Enum.Material.Glass
-		_9.Transparency = 0.2
-		return _9
+		return {size = Vector3.new(1.4, 2.8, 1.4), color = Color3.fromRGB(230, 200, 130), material = Enum.Material.Glass, transparency = 0.2, shape = Enum.PartType.Block}
 	elseif curio == 7 then
-		local _10 = Instance.new("Part")
-		_10.Shape = Enum.PartType.Ball
-		_10.Size = Vector3.new(2.6, 2.6, 2.6)
-		_10.Color = Color3.fromRGB(70, 120, 190)
-		_10.Material = Enum.Material.SmoothPlastic
-		return _10
+		return {shape = Enum.PartType.Ball, size = Vector3.new(2.6, 2.6, 2.6), color = Color3.fromRGB(70, 120, 190), material = Enum.Material.SmoothPlastic, transparency = 0}
 	elseif curio == 8 then
-		local _11 = Instance.new("Part")
-		_11.Size = Vector3.new(1.4, 2.4, 1.4)
-		_11.Color = Color3.fromRGB(255, 200, 90)
-		_11.Material = Enum.Material.Neon
-		return _11
+		return {size = Vector3.new(1.4, 2.4, 1.4), color = Color3.fromRGB(255, 200, 90), material = Enum.Material.Neon, shape = Enum.PartType.Block, transparency = 0}
 	elseif curio == 9 then
-		local _12 = Instance.new("Part")
-		_12.Shape = Enum.PartType.Cylinder
-		_12.Size = Vector3.new(0.5, 3, 3)
-		_12.Color = GOLD
-		_12.Material = Enum.Material.Foil
-		return _12
+		return {shape = Enum.PartType.Cylinder, size = Vector3.new(0.5, 3, 3), color = GOLD, material = Enum.Material.Foil, transparency = 0}
 	elseif curio == 10 then
-		local _13 = Instance.new("Part")
-		_13.Size = Vector3.new(2.4, 1.4, 2.4)
-		_13.Color = GOLD
-		_13.Material = Enum.Material.Foil
-		return _13
+		return {size = Vector3.new(2.4, 1.4, 2.4), color = GOLD, material = Enum.Material.Foil, shape = Enum.PartType.Block, transparency = 0}
 	else
-		local _14 = Instance.new("Part")
-		_14.Shape = Enum.PartType.Ball
-		_14.Size = Vector3.new(2.4, 3.2, 2.4)
-		_14.Color = Color3.fromRGB(120, 230, 140)
-		_14.Material = Enum.Material.Neon
-		return _14
+		return {shape = Enum.PartType.Ball, size = Vector3.new(2.4, 3.2, 2.4), color = Color3.fromRGB(120, 230, 140), material = Enum.Material.Neon, transparency = 0}
 	end
 end
 
@@ -1996,34 +1938,34 @@ Collector.loaded:Connect(rivet_thread("`on` at collector.rivet:5", function(rive
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _15 = Instance.new("Folder")
-		_15.Name = "leaderstats"
-		_15.Parent = rivet_player
-		rivet_board = _15
+		local _3 = Instance.new("Folder")
+		_3.Name = "leaderstats"
+		_3.Parent = rivet_player
+		rivet_board = _3
 	end
 
 	do
-		local _16 = Instance.new("IntValue")
-		_16.Name = "Coins"
+		local _4 = Instance.new("IntValue")
+		_4.Name = "Coins"
 
-		local function _17()
-			_16.Value = rivet_it.coins
+		local function _5()
+			_4.Value = rivet_it.coins
 		end
 
-		rivet_follow(_16, _17, rivet_shows[5])
-		_16.Parent = rivet_board
+		rivet_follow(_4, _5, rivet_shows[5])
+		_4.Parent = rivet_board
 	end
 
 	do
-		local _18 = Instance.new("IntValue")
-		_18.Name = "Worth"
+		local _6 = Instance.new("IntValue")
+		_6.Name = "Worth"
 
-		local function _19()
-			_18.Value = Collector_worth(rivet_it)
+		local function _7()
+			_6.Value = Collector_worth(rivet_it)
 		end
 
-		rivet_follow(_18, _19, rivet_shows[6], rivet_shows[13])
-		_18.Parent = rivet_board
+		rivet_follow(_6, _7, rivet_shows[6], rivet_shows[13])
+		_6.Parent = rivet_board
 	end
 end, true))
 
@@ -2167,12 +2109,12 @@ local function bid(player, rivet_b)
 		return
 	end
 
-	local _20 = take_bid(player.DisplayName, collector.coins, raise)
+	local _8 = take_bid(player.DisplayName, collector.coins, raise)
 
-	if type(_20) ~= "table" then
+	if type(_8) ~= "table" then
 		leading = player
 	else
-		local why = _20[2]
+		local why = _8[2]
 		remote_tell:FireClient(player, why)
 	end
 end
@@ -2198,11 +2140,11 @@ rivet_said[1] = {"bid", rivet_unpack.bid, "v"}
 end
 
 local function ranked(rows: {any})
-	local function _21(a: {any}, b: {any})
+	local function _9(a: {any}, b: {any})
 		return a.worth > b.worth
 	end
 
-	rivet_sort(rows, _21)
+	rivet_sort(rows, _9)
 	rivet_synced(3)
 	return rows
 end
@@ -2292,33 +2234,44 @@ local function open_lot(curio: number)
 end
 
 local function show_curio(curio: number, hall)
-	local shown = curio_part(curio)
+	local look: {any} = curio_look(curio)
+	local look_size: vector = look.size
+	local shown = Instance.new("Part")
 	shown.Name = "Lot"
+	shown.Shape = look.shape
+	shown.Size = look_size
+	shown.CFrame = CFrame.new(PLINTH + Vector3.new(0, look_size.Y / 2, 0))
+	shown.Color = look.color
+	shown.Material = look.material
+	shown.Transparency = look.transparency
 	shown.Anchored = true
 	shown.CanCollide = false
-	shown.CFrame = CFrame.new(PLINTH + Vector3.new(0, shown.Size.Y / 2, 0))
-	local billboardgui = Instance.new("BillboardGui")
-	billboardgui.Size = UDim2.new(0, 240, 0, 40)
-	billboardgui.StudsOffset = Vector3.new(0, 3, 0)
 
 	do
+		local billboardgui = Instance.new("BillboardGui")
+		billboardgui.Size = UDim2.new(0, 240, 0, 40)
+		billboardgui.StudsOffset = Vector3.new(0, 3, 0)
+
 		do
-			local _22 = Instance.new("TextLabel")
-			_22.Text = Curio_name(curio)
-			_22.Size = UDim2.new(1, 0, 1, 0)
-			_22.BackgroundTransparency = 1
-			_22.TextColor3 = rarity_color(curio)
-			_22.TextStrokeTransparency = 0.3
-			_22.TextScaled = true
-			_22.Font = Enum.Font.Fantasy
-			_22.Parent = billboardgui
+			do
+				local _10 = Instance.new("TextLabel")
+				_10.Text = Curio_name(curio)
+				_10.Size = UDim2.new(1, 0, 1, 0)
+				_10.BackgroundTransparency = 1
+				_10.TextColor3 = rarity_color(curio)
+				_10.TextStrokeTransparency = 0.3
+				_10.TextScaled = true
+				_10.Font = Enum.Font.Fantasy
+				_10.Parent = billboardgui
+			end
 		end
+
+		billboardgui.Parent = shown
 	end
 
-	billboardgui.Parent = shown
 	shown.Parent = hall
 
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at auction.rivet:204", @native function(dt: number)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at auction.rivet:211", @native function(dt: number)
 		shown.CFrame *= CFrame.Angles(0, dt * 0.8, 0)
 	end, true)), shown)
 
@@ -2328,7 +2281,7 @@ end
 local function strike(gavel)
 	local up: CFrame = gavel.CFrame
 
-	task.spawn(rivet_thread("`spawn` at auction.rivet:215", @native function()
+	task.spawn(rivet_thread("`spawn` at auction.rivet:222", @native function()
 		for step = 1, 4 do
 			gavel.CFrame = up * CFrame.Angles(0, 0, math.rad(-step * 12))
 			task.wait(0.03)
@@ -2340,7 +2293,7 @@ local function strike(gavel)
 end
 
 local function run_auction(hall, gavel)
-	task.spawn(rivet_thread("`spawn` at auction.rivet:228", @native function()
+	task.spawn(rivet_thread("`spawn` at auction.rivet:235", @native function()
 		while true do
 			if #Players:GetPlayers() == 0 then
 				lot.stage = Stage_Waiting
@@ -2381,127 +2334,127 @@ end
 
 	do
 		do
-			local _23 = Instance.new("Part")
-			_23.Name = "Floor"
-			_23.Size = Vector3.new(90, 2, 90)
-			_23.CFrame = CFrame.new(0, -1, 0)
-			_23.Color = FLOOR
-			_23.Material = Enum.Material.WoodPlanks
-			_23.Anchored = true
-			_23.Parent = hall
+			local _11 = Instance.new("Part")
+			_11.Name = "Floor"
+			_11.Size = Vector3.new(90, 2, 90)
+			_11.CFrame = CFrame.new(0, -1, 0)
+			_11.Color = FLOOR
+			_11.Material = Enum.Material.WoodPlanks
+			_11.Anchored = true
+			_11.Parent = hall
 		end
 
 		do
-			local _24 = Instance.new("Part")
-			_24.Name = "Back"
-			_24.Size = Vector3.new(90, 30, 2)
-			_24.CFrame = CFrame.new(0, 15, -45)
-			_24.Color = WALL
-			_24.Material = Enum.Material.Plaster
-			_24.Anchored = true
-			_24.Parent = hall
+			local _12 = Instance.new("Part")
+			_12.Name = "Back"
+			_12.Size = Vector3.new(90, 30, 2)
+			_12.CFrame = CFrame.new(0, 15, -45)
+			_12.Color = WALL
+			_12.Material = Enum.Material.Plaster
+			_12.Anchored = true
+			_12.Parent = hall
 		end
 
 		do
-			local _25 = Instance.new("Part")
-			_25.Name = "Front"
-			_25.Size = Vector3.new(90, 30, 2)
-			_25.CFrame = CFrame.new(0, 15, 45)
-			_25.Color = WALL
-			_25.Material = Enum.Material.Plaster
-			_25.Anchored = true
-			_25.Parent = hall
+			local _13 = Instance.new("Part")
+			_13.Name = "Front"
+			_13.Size = Vector3.new(90, 30, 2)
+			_13.CFrame = CFrame.new(0, 15, 45)
+			_13.Color = WALL
+			_13.Material = Enum.Material.Plaster
+			_13.Anchored = true
+			_13.Parent = hall
 		end
 
 		do
-			local _26 = Instance.new("Part")
-			_26.Name = "Left"
-			_26.Size = Vector3.new(2, 30, 90)
-			_26.CFrame = CFrame.new(-45, 15, 0)
-			_26.Color = WALL
-			_26.Material = Enum.Material.Plaster
-			_26.Anchored = true
-			_26.Parent = hall
+			local _14 = Instance.new("Part")
+			_14.Name = "Left"
+			_14.Size = Vector3.new(2, 30, 90)
+			_14.CFrame = CFrame.new(-45, 15, 0)
+			_14.Color = WALL
+			_14.Material = Enum.Material.Plaster
+			_14.Anchored = true
+			_14.Parent = hall
 		end
 
 		do
-			local _27 = Instance.new("Part")
-			_27.Name = "Right"
-			_27.Size = Vector3.new(2, 30, 90)
-			_27.CFrame = CFrame.new(45, 15, 0)
-			_27.Color = WALL
-			_27.Material = Enum.Material.Plaster
-			_27.Anchored = true
-			_27.Parent = hall
+			local _15 = Instance.new("Part")
+			_15.Name = "Right"
+			_15.Size = Vector3.new(2, 30, 90)
+			_15.CFrame = CFrame.new(45, 15, 0)
+			_15.Color = WALL
+			_15.Material = Enum.Material.Plaster
+			_15.Anchored = true
+			_15.Parent = hall
 		end
 
 		do
-			local _28 = Instance.new("Part")
-			_28.Name = "Stage"
-			_28.Size = Vector3.new(40, 2, 16)
-			_28.CFrame = CFrame.new(0, 1, -34)
-			_28.Color = OAK
-			_28.Material = Enum.Material.WoodPlanks
-			_28.Anchored = true
-			_28.Parent = hall
+			local _16 = Instance.new("Part")
+			_16.Name = "Stage"
+			_16.Size = Vector3.new(40, 2, 16)
+			_16.CFrame = CFrame.new(0, 1, -34)
+			_16.Color = OAK
+			_16.Material = Enum.Material.WoodPlanks
+			_16.Anchored = true
+			_16.Parent = hall
 		end
 
 		do
-			local _29 = Instance.new("Part")
-			_29.Name = "Curtain"
-			_29.Size = Vector3.new(40, 26, 1)
-			_29.CFrame = CFrame.new(0, 15, -43.5)
-			_29.Color = VELVET
-			_29.Material = Enum.Material.Fabric
-			_29.Anchored = true
-			_29.Parent = hall
+			local _17 = Instance.new("Part")
+			_17.Name = "Curtain"
+			_17.Size = Vector3.new(40, 26, 1)
+			_17.CFrame = CFrame.new(0, 15, -43.5)
+			_17.Color = VELVET
+			_17.Material = Enum.Material.Fabric
+			_17.Anchored = true
+			_17.Parent = hall
 		end
 
 		local PLINTH_Y: number = PLINTH.Y
 
 		do
-			local _30 = Instance.new("Part")
-			_30.Name = "Plinth"
-			_30.Size = Vector3.new(4, PLINTH_Y - 2, 4)
-			_30.CFrame = CFrame.new(PLINTH.X, (PLINTH_Y + 2) / 2, PLINTH.Z)
-			_30.Color = VELVET
-			_30.Material = Enum.Material.Fabric
-			_30.Anchored = true
-			_30.Parent = hall
+			local _18 = Instance.new("Part")
+			_18.Name = "Plinth"
+			_18.Size = Vector3.new(4, PLINTH_Y - 2, 4)
+			_18.CFrame = CFrame.new(PLINTH.X, (PLINTH_Y + 2) / 2, PLINTH.Z)
+			_18.Color = VELVET
+			_18.Material = Enum.Material.Fabric
+			_18.Anchored = true
+			_18.Parent = hall
 		end
 
 		do
-			local _31 = Instance.new("Part")
-			_31.Name = "Rim"
-			_31.Size = Vector3.new(4.6, 0.3, 4.6)
-			_31.CFrame = CFrame.new(PLINTH - Vector3.new(0, 0.15, 0))
-			_31.Color = BRASS
-			_31.Material = Enum.Material.Metal
-			_31.Anchored = true
-			_31.Parent = hall
+			local _19 = Instance.new("Part")
+			_19.Name = "Rim"
+			_19.Size = Vector3.new(4.6, 0.3, 4.6)
+			_19.CFrame = CFrame.new(PLINTH - Vector3.new(0, 0.15, 0))
+			_19.Color = BRASS
+			_19.Material = Enum.Material.Metal
+			_19.Anchored = true
+			_19.Parent = hall
 		end
 
 		do
-			local _32 = Instance.new("Part")
-			_32.Name = "Lectern"
-			_32.Size = Vector3.new(4, 4, 2.5)
-			_32.CFrame = CFrame.new(10, 4, -32)
-			_32.Color = OAK
-			_32.Material = Enum.Material.Wood
-			_32.Anchored = true
-			_32.Parent = hall
+			local _20 = Instance.new("Part")
+			_20.Name = "Lectern"
+			_20.Size = Vector3.new(4, 4, 2.5)
+			_20.CFrame = CFrame.new(10, 4, -32)
+			_20.Color = OAK
+			_20.Material = Enum.Material.Wood
+			_20.Anchored = true
+			_20.Parent = hall
 		end
 
 		do
-			local _33 = Instance.new("Part")
-			_33.Name = "Block"
-			_33.Shape = Enum.PartType.Cylinder
-			_33.Size = Vector3.new(0.4, 1.6, 1.6)
-			_33.CFrame = CFrame.new(10, 6.2, -32) * CFrame.Angles(0, 0, math.rad(90))
-			_33.Color = FLOOR
-			_33.Material = Enum.Material.Wood
-			_33.Anchored = true
-			_33.Parent = hall
+			local _21 = Instance.new("Part")
+			_21.Name = "Block"
+			_21.Shape = Enum.PartType.Cylinder
+			_21.Size = Vector3.new(0.4, 1.6, 1.6)
+			_21.CFrame = CFrame.new(10, 6.2, -32) * CFrame.Angles(0, 0, math.rad(90))
+			_21.Color = FLOOR
+			_21.Material = Enum.Material.Wood
+			_21.Anchored = true
+			_21.Parent = hall
 		end
 
 		local part = Instance.new("Part")
@@ -2514,27 +2467,27 @@ end
 
 		do
 			do
-				local _34 = Instance.new("SpotLight")
-				_34.Color = GOLD
-				_34.Brightness = 6
-				_34.Range = 30
-				_34.Angle = 40
-				_34.Face = Enum.NormalId.Bottom
-				_34.Parent = part
+				local _22 = Instance.new("SpotLight")
+				_22.Color = GOLD
+				_22.Brightness = 6
+				_22.Range = 30
+				_22.Angle = 40
+				_22.Face = Enum.NormalId.Bottom
+				_22.Parent = part
 			end
 		end
 
 		part.Parent = hall
 
 		do
-			local _35 = Instance.new("SpawnLocation")
-			_35.Size = Vector3.new(8, 1, 8)
-			_35.CFrame = CFrame.new(0, 0.5, 30)
-			_35.Color = OAK
-			_35.Material = Enum.Material.WoodPlanks
-			_35.Anchored = true
-			_35.Neutral = true
-			_35.Parent = hall
+			local _23 = Instance.new("SpawnLocation")
+			_23.Size = Vector3.new(8, 1, 8)
+			_23.CFrame = CFrame.new(0, 0.5, 30)
+			_23.Color = OAK
+			_23.Material = Enum.Material.WoodPlanks
+			_23.Anchored = true
+			_23.Neutral = true
+			_23.Parent = hall
 		end
 	end
 
@@ -2561,11 +2514,11 @@ end
 
 		do
 			do
-				local _36 = Instance.new("PointLight")
-				_36.Color = GOLD
-				_36.Brightness = 2
-				_36.Range = 40
-				_36.Parent = part_
+				local _24 = Instance.new("PointLight")
+				_24.Color = GOLD
+				_24.Brightness = 2
+				_24.Range = 40
+				_24.Parent = part_
 			end
 		end
 
@@ -2591,36 +2544,36 @@ end
 
 	do
 		do
-			local _37 = Instance.new("Part")
-			_37.Name = "Seat"
-			_37.Size = Vector3.new(3, 0.6, 3)
-			_37.CFrame = CFrame.new(at + Vector3.new(0, 1.6, 0))
-			_37.Color = VELVET
-			_37.Material = Enum.Material.Fabric
-			_37.Anchored = true
-			_37.Parent = model
+			local _25 = Instance.new("Part")
+			_25.Name = "Seat"
+			_25.Size = Vector3.new(3, 0.6, 3)
+			_25.CFrame = CFrame.new(at + Vector3.new(0, 1.6, 0))
+			_25.Color = VELVET
+			_25.Material = Enum.Material.Fabric
+			_25.Anchored = true
+			_25.Parent = model
 		end
 
 		do
-			local _38 = Instance.new("Part")
-			_38.Name = "Back"
-			_38.Size = Vector3.new(3, 3, 0.5)
-			_38.CFrame = CFrame.new(at + Vector3.new(0, 3.2, 1.3))
-			_38.Color = VELVET
-			_38.Material = Enum.Material.Fabric
-			_38.Anchored = true
-			_38.Parent = model
+			local _26 = Instance.new("Part")
+			_26.Name = "Back"
+			_26.Size = Vector3.new(3, 3, 0.5)
+			_26.CFrame = CFrame.new(at + Vector3.new(0, 3.2, 1.3))
+			_26.Color = VELVET
+			_26.Material = Enum.Material.Fabric
+			_26.Anchored = true
+			_26.Parent = model
 		end
 
 		do
-			local _39 = Instance.new("Part")
-			_39.Name = "Legs"
-			_39.Size = Vector3.new(2.6, 1.3, 2.6)
-			_39.CFrame = CFrame.new(at + Vector3.new(0, 0.65, 0))
-			_39.Color = OAK
-			_39.Material = Enum.Material.Wood
-			_39.Anchored = true
-			_39.Parent = model
+			local _27 = Instance.new("Part")
+			_27.Name = "Legs"
+			_27.Size = Vector3.new(2.6, 1.3, 2.6)
+			_27.CFrame = CFrame.new(at + Vector3.new(0, 0.65, 0))
+			_27.Color = OAK
+			_27.Material = Enum.Material.Wood
+			_27.Anchored = true
+			_27.Parent = model
 		end
 	end
 
@@ -2667,7 +2620,7 @@ return {
 	["look"] = {
 		rarity_color = rarity_color,
 		rarity_name = rarity_name,
-		curio_part = curio_part,
+		curio_look = curio_look,
 	},
 	["collector"] = {
 		pay = pay,

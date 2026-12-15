@@ -86,6 +86,9 @@ pub enum Lint {
     /// A `SoundId` or `AnimationId` written where it plays, which an
     /// `asset struct` says.
     AssetId,
+    /// An Instance made with no `Parent`, its parts put in it one by one,
+    /// then put in its own parent: a tree built by hand, which one tree says.
+    TreeByHand,
     /// Controls read from `InputBegan` or a mouse's buttons, which an
     /// `input struct` says.
     InputByHand,
@@ -122,6 +125,7 @@ impl Lint {
             Lint::PlayerMap => "player_map",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
+            Lint::TreeByHand => "tree_by_hand",
             Lint::InputByHand => "input_by_hand",
             Lint::NotUploaded => "not_uploaded",
         }
@@ -322,6 +326,7 @@ impl<'a> Linter<'a> {
         for w in stmts.windows(2) {
             self.half_swap(w[0], w[1]);
         }
+        self.tree_by_hand(stmts);
         for &s in stmts {
             self.stmt(s);
         }

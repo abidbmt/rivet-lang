@@ -1,0 +1,91 @@
+struct Dummy {
+    model: Model
+    humanoid: Humanoid
+    root: Part
+}
+
+var dummies: [Dummy] = []
+var arrivals: [string] = []
+
+on workspace.ChildAdded |child| {
+    if let model = child as? Model {
+        let primary = model.PrimaryPart?.Name ?? "none"
+        arrivals.push("{model.Name}: {model.GetChildren().len()} parts, PrimaryPart {primary}")
+    }
+}
+
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let head = Part(
+            Name: "Head",
+            Size: Vector3(1.4, 1.4, 1.4),
+            CFrame: CFrame(home + Vector3(0, 4.7, 0)),
+        )
+
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Anchored: true,
+        ) {
+            WeldConstraint(Part0: root, Part1: head)
+        }
+
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false)
+        model.PrimaryPart = root
+    }
+
+    dummies.push(Dummy(model: model, humanoid: humanoid, root: root))
+}
+
+fn build_boat(name: string) -> Model {
+    let boat = Model(Name: name, Parent: workspace) {
+        let hull = Part(Name: "Hull", Size: Vector3(5, 1, 10), Anchored: true) {
+            BillboardGui(Size: UDim2(0, 200, 0, 30)) {
+                let label = TextLabel(Text: name)
+            }
+        }
+
+        boat.PrimaryPart = hull
+    }
+
+    print("{boat.Name}'s hull holds {hull.GetChildren().len()}, its label says {label.Text}")
+    boat
+}
+
+let sign = Part(Name: "Sign", Anchored: true, Parent: workspace) {
+    let glow = PointLight(Brightness: 2)
+}
+
+glow.Brightness = 3
+
+client let hud = ScreenGui(Name: "Hud", ResetOnSpawn: false) {
+    let coins = TextLabel(Text: "0 coins")
+}
+
+client remote fn show_coins(n: int) {
+    coins.Text = "{n} coins"
+    hud.Enabled = n > 0
+}
+
+spawn_dummy(Vector3(0, 0, 0))
+build_boat("Gull")
+show_coins.all(5)
+
+test("a model goes into the workspace once, whole, its PrimaryPart set") {
+    let dummy = dummies[1]
+    expect(dummy.model.Parent == workspace)
+    await task.wait()
+    expect(arrivals.len() == 2)
+    expect(arrivals[1] == "Dummy: 3 parts, PrimaryPart HumanoidRootPart")
+    expect(arrivals[2] == "Gull: 1 parts, PrimaryPart Hull")
+}
+
+test("the names made in a tree hold its parts") {
+    let dummy = dummies[1]
+    expect(dummy.root.Parent == dummy.model)
+    expect(dummy.humanoid.Parent == dummy.model)
+    expect(dummy.model.PrimaryPart == dummy.root)
+    expect(sign.FindFirstChild("PointLight") == glow)
+    expect(glow.Brightness == 3)
+}

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1079 11 1086 16 1087 95 1088 96 1090 98 1091 99 1095 98 1099 102 1100 103 1101 102 1103 107 1104 108 1108 109 1115 108 1116 109 1118 113 1120 114 1126 115 1132 117 1137 118 1149 120 1163 121 1170 120 1172 124 1173 125 1175 126 1178 129 1187 130 1192 132 1194 133 1206 136 1208 137 1219 129 1222 117 1228 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1079 11 1086 16 1087 95 1088 96 1090 98 1091 99 1095 98 1099 102 1100 103 1101 102 1103 107 1104 108 1108 109 1115 108 1116 109 1118 113 1120 114 1126 115 1132 117 1136 118 1148 120 1162 121 1169 120 1171 124 1172 125 1174 126 1177 129 1186 130 1191 132 1193 133 1205 136 1207 137 1218 129 1219 117 1225 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1134,91 +1134,88 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
-			do
-				local _3 = Instance.new("TextLabel")
+			local _3 = Instance.new("TextLabel")
 
-				local function _4()
-					_3.Text = coins_text()
-				end
-
-				rivet_follow(_3, _4, rivet_shows[7])
-				_3.TextColor3 = GOLD
-				_3.Parent = screengui
+			local function _4()
+				_3.Text = coins_text()
 			end
 
-			local shop = Instance.new("TextButton")
-			shop.Text = "Shop"
-
-			local function _5()
-				if tab == 0 then
-					shop.BackgroundColor3 = GOLD
-				else
-					shop.BackgroundColor3 = Color3.new(0, 0, 0)
-				end
-			end
-
-			rivet_follow(shop, _5, rivet_shows[5])
-
-			do
-				do
-					local _6 = Instance.new("UICorner")
-					_6.CornerRadius = UDim.new(0, 8)
-					_6.Parent = shop
-				end
-			end
-
-			shop.Parent = screengui
-
-			shop.Activated:Connect(rivet_thread("`on` at screens.rivet:124", function()
-				tab = 0
-				rivet_show(rivet_shows[5])
-				remote_earn:FireServer()
-			end, true))
-
-			local frame_ = Instance.new("Frame")
-
-			local function _7()
-				frame_.Visible = tab == 1
-			end
-
-			rivet_follow(frame_, _7, rivet_shows[5])
-
-			do
-				do
-					local _8 = Instance.new("UIListLayout")
-					_8.Parent = frame_
-				end
-
-				@native local function _9()
-					local function _10(entry: {any}, _11)
-						local _12 = row(entry)
-						_12.Parent = frame_
-						rivet_made(_11, _12)
-					end
-
-					for _, entry: {any} in board do
-						rivet_row(entry, _10)
-					end
-				end
-
-				rivet_rows(frame_, _9, true, "flat", rivet_shows[6])
-
-				local function _13()
-					if #board == 0 then
-						do
-							local _14 = Instance.new("TextLabel")
-							_14.Text = "Nobody yet"
-							_14.Parent = frame_
-						end
-					end
-				end
-
-				rivet_remake(frame_, _13, rivet_shows[6])
-			end
-
-			frame_.Parent = screengui
+			rivet_follow(_3, _4, rivet_shows[7])
+			_3.TextColor3 = GOLD
+			_3.Parent = screengui
 		end
 
+		local shop = Instance.new("TextButton")
+		shop.Text = "Shop"
+
+		local function _5()
+			if tab == 0 then
+				shop.BackgroundColor3 = GOLD
+			else
+				shop.BackgroundColor3 = Color3.new(0, 0, 0)
+			end
+		end
+
+		rivet_follow(shop, _5, rivet_shows[5])
+
+		do
+			do
+				local _6 = Instance.new("UICorner")
+				_6.CornerRadius = UDim.new(0, 8)
+				_6.Parent = shop
+			end
+		end
+
+		shop.Parent = screengui
+
+		shop.Activated:Connect(rivet_thread("`on` at screens.rivet:124", function()
+			tab = 0
+			rivet_show(rivet_shows[5])
+			remote_earn:FireServer()
+		end, true))
+
+		local frame_ = Instance.new("Frame")
+
+		local function _7()
+			frame_.Visible = tab == 1
+		end
+
+		rivet_follow(frame_, _7, rivet_shows[5])
+
+		do
+			do
+				local _8 = Instance.new("UIListLayout")
+				_8.Parent = frame_
+			end
+
+			@native local function _9()
+				local function _10(entry: {any}, _11)
+					local _12 = row(entry)
+					_12.Parent = frame_
+					rivet_made(_11, _12)
+				end
+
+				for _, entry: {any} in board do
+					rivet_row(entry, _10)
+				end
+			end
+
+			rivet_rows(frame_, _9, true, "flat", rivet_shows[6])
+
+			local function _13()
+				if #board == 0 then
+					do
+						local _14 = Instance.new("TextLabel")
+						_14.Text = "Nobody yet"
+						_14.Parent = frame_
+					end
+				end
+			end
+
+			rivet_remake(frame_, _13, rivet_shows[6])
+		end
+
+		frame_.Parent = screengui
 		screengui.Parent = gui
 	end
 

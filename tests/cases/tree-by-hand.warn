@@ -1,0 +1,8 @@
+tree-by-hand.rivet:8:5: warning: `model` is built by hand: made, its children put in it, then put in its parent
+  8 |     model.Parent = workspace
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+   help: give `Parent` in `Model(...)` and make its children in a block after it, so the whole tree goes in at once: a `let` there is seen after the block, and `model.PrimaryPart = ...` goes inside
+tree-by-hand.rivet:25:5: warning: `tag` is built by hand: made, its children put in it, then put in its parent
+  25 |     tag.Parent = target
+     |     ^^^^^^^^^^^^^^^^^^^
+    help: give `Parent` in `StringValue(...)` and make its children in a block after it, so the whole tree goes in at once: a `let` there is seen after the block

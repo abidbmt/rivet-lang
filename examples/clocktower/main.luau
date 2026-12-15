@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1964 677 1972 0 2058 311 2062 0 2134 15 2137 17 2138 18 2149 17 2151 22 2152 23 2154 25 2155 26 2161 28 2177 29 2181 33 2182 29 2184 36 2185 37 2206 71 2207 72 2209 81 2210 82 2211 83 2214 86 2217 87 2218 86 2219 88 2220 86 2221 89 2222 86 2223 90 2224 86 2225 83 2227 95 2228 96 2229 97 2230 96 2232 102 2233 103 2234 104 2235 103 2237 109 2238 110 2239 111 2242 114 2243 116 2244 114 2246 124 2247 125 2248 124 2250 129 2251 130 2252 129 2254 172 2255 173 2257 175 2258 176 2259 177 2260 178 2263 181 2266 184 2267 185 2268 186 2272 200 2275 202 2276 203 2280 204 2281 203 2282 205 2283 203 2284 202 2286 210 2287 211 2293 212 2296 215 2297 216 2301 219 2302 220 2303 221 2306 223 2307 224 2308 225 2309 226 2313 229 2314 230 2318 234 2319 235 2320 236 2323 238 2324 239 2329 243 2330 244 2331 245 2332 246 2333 247 2334 248 2335 249 2336 250 2341 322 2342 323 2348 324 2354 325 2360 327 2361 328 2364 331 2366 333 2367 334 2370 337 2372 338 2374 339 2376 340 2377 341 2380 345 2381 346 2387 347 2393 349 2394 350 2397 353 2399 354 2400 355 2401 356 2402 357 2404 359 2405 360 2409 406 2410 407 2411 408 2412 409 2413 410 2414 411 2415 412 2416 413 2417 414 2418 415 2419 416 2420 417 2421 425 2423 432 2425 436 2426 437 2432 438 2433 439 2435 441 2439 442 2441 443 2442 444 2443 445 2444 446 2445 447 2446 448 2447 442 2450 451 2452 452 2453 453 2454 454 2455 455 2456 456 2457 457 2458 458 2459 451 2462 461 2464 462 2465 463 2466 464 2467 465 2468 466 2469 467 2470 468 2471 461 2474 471 2478 472 2480 473 2481 474 2482 475 2483 476 2484 477 2485 478 2486 479 2487 472 2490 482 2491 483 2492 484 2493 485 2494 486 2495 487 2496 488 2497 489 2498 482 2500 492 2502 493 2503 494 2504 495 2505 496 2506 497 2507 498 2508 492 2511 501 2512 502 2513 503 2514 504 2515 505 2516 506 2517 507 2518 501 2519 510 2520 511 2523 471 2526 441 2527 515 2531 517 2532 518 2533 519 2535 520 2536 521 2537 522 2538 523 2539 524 2540 525 2541 526 2542 519 2546 531 2547 519 2549 535 2550 536 2557 537 2560 541 2561 542 2562 543 2563 544 2566 545 2569 548 2572 550 2573 548 2575 559 2576 560 2577 561 2580 560 2582 565 2583 566 2584 565 2586 677 2587 686 2590 687 2591 686 2592 689 2593 686 2594 677 2606 678 2618 684 2631 694 2632 695 2638 696 2642 698 2643 699 2646 700 2648 702 2652 707 2653 709 2659 711 2662 712 2663 713 2667 717 2670 718 2672 719 2675 708 2686 921 2687 922 2688 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1964 677 1972 0 2058 311 2062 0 2134 15 2137 17 2138 18 2149 17 2151 22 2152 23 2154 25 2155 26 2161 28 2177 29 2181 33 2182 29 2184 36 2185 37 2206 71 2207 72 2209 81 2210 82 2211 83 2214 86 2217 87 2218 86 2219 88 2220 86 2221 89 2222 86 2223 90 2224 86 2225 83 2227 95 2228 96 2229 97 2230 96 2232 102 2233 103 2234 104 2235 103 2237 109 2238 110 2239 111 2242 114 2243 116 2244 114 2246 124 2247 125 2248 124 2250 129 2251 130 2252 129 2254 172 2255 173 2257 175 2258 176 2259 177 2260 178 2263 181 2266 184 2267 185 2268 186 2272 200 2275 202 2276 203 2280 204 2281 203 2282 205 2283 203 2284 202 2286 210 2287 211 2293 212 2296 215 2297 216 2301 219 2302 220 2303 221 2306 223 2307 224 2308 225 2309 226 2313 229 2314 230 2318 234 2319 235 2320 236 2323 238 2324 239 2329 243 2330 244 2331 245 2332 246 2333 247 2334 248 2335 249 2336 250 2341 322 2342 323 2348 324 2354 325 2360 327 2361 328 2364 331 2366 333 2367 334 2370 337 2372 338 2374 339 2376 340 2377 341 2380 345 2381 346 2387 347 2393 349 2394 350 2397 353 2399 354 2400 355 2401 356 2402 357 2404 359 2405 360 2409 406 2410 407 2411 408 2412 409 2413 410 2414 411 2415 412 2416 413 2417 414 2418 415 2419 416 2420 417 2421 425 2423 432 2425 436 2426 437 2432 438 2433 439 2435 441 2438 442 2440 443 2441 444 2442 445 2443 446 2444 447 2445 448 2446 442 2449 451 2451 452 2452 453 2453 454 2454 455 2455 456 2456 457 2457 458 2458 451 2461 461 2463 462 2464 463 2465 464 2466 465 2467 466 2468 467 2469 468 2470 461 2473 471 2476 472 2478 473 2479 474 2480 475 2481 476 2482 477 2483 478 2484 479 2485 472 2488 482 2489 483 2490 484 2491 485 2492 486 2493 487 2494 488 2495 489 2496 482 2498 492 2500 493 2501 494 2502 495 2503 496 2504 497 2505 498 2506 492 2509 501 2510 502 2511 503 2512 504 2513 505 2514 506 2515 507 2516 501 2517 510 2518 511 2519 471 2520 441 2521 515 2525 517 2526 518 2527 519 2529 520 2530 521 2531 522 2532 523 2533 524 2534 525 2535 526 2536 519 2540 531 2541 519 2543 535 2544 536 2551 537 2554 541 2555 542 2556 543 2557 544 2560 545 2563 548 2566 550 2567 548 2569 559 2570 560 2571 561 2574 560 2576 565 2577 566 2578 565 2580 677 2581 686 2584 687 2585 686 2586 689 2587 686 2588 677 2600 678 2612 684 2625 694 2626 695 2632 696 2636 698 2637 699 2640 700 2642 702 2646 707 2647 709 2653 711 2656 712 2657 713 2661 717 2664 718 2666 719 2669 708 2680 921 2681 922 2682 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -2436,93 +2436,87 @@ local bell = nil
 	tower.Name = "Tower"
 
 	do
-		do
-			local _11 = Instance.new("Part")
-			_11.Name = "Ground"
-			_11.Size = Vector3.new(240, 2, 240)
-			_11.CFrame = CFrame.new(0, -1, 0)
-			_11.Color = GRASS
-			_11.Material = Enum.Material.Grass
-			_11.Anchored = true
-			_11.Parent = tower
-		end
-
-		do
-			local _12 = Instance.new("SpawnLocation")
-			_12.Name = "Base"
-			_12.Size = Vector3.new(10, 1, 10)
-			_12.CFrame = CFrame.new(BASE - Vector3.new(0, 2.5, 0))
-			_12.Color = STONE
-			_12.Material = Enum.Material.Slate
-			_12.Anchored = true
-			_12.Neutral = true
-			_12.Parent = tower
-		end
-
-		do
-			local _13 = Instance.new("Part")
-			_13.Name = "Column"
-			_13.Shape = Enum.PartType.Cylinder
-			_13.Size = Vector3.new(130, 24, 24)
-			_13.CFrame = CFrame.new(0, 65, 0) * CFrame.Angles(0, 0, math.rad(90))
-			_13.Color = DARK_STONE
-			_13.Material = Enum.Material.Brick
-			_13.Anchored = true
-			_13.Parent = tower
-		end
-
-		local model = Instance.new("Model")
-		model.Name = "Top"
-
-		do
-			do
-				local _14 = Instance.new("Part")
-				_14.Name = "Floor"
-				_14.Shape = Enum.PartType.Cylinder
-				_14.Size = Vector3.new(2, 34, 34)
-				_14.CFrame = CFrame.new(0, 128, 0) * CFrame.Angles(0, 0, math.rad(90))
-				_14.Color = STONE
-				_14.Material = Enum.Material.Slate
-				_14.Anchored = true
-				_14.Parent = model
-			end
-
-			local rung = Instance.new("Part")
-			rung.Name = "Bell"
-			rung.Size = Vector3.new(5, 5, 5)
-			rung.CFrame = CFrame.new(BELL_AT)
-			rung.Color = BRASS
-			rung.Material = Enum.Material.Metal
-			rung.Anchored = true
-			rung.CanCollide = false
-			rung.Parent = model
-
-			do
-				local _15 = Instance.new("Part")
-				_15.Name = "Beam"
-				_15.Size = Vector3.new(14, 1, 1)
-				_15.CFrame = CFrame.new(BELL_AT + Vector3.new(0, 3.5, 0))
-				_15.Color = IRON
-				_15.Material = Enum.Material.Metal
-				_15.Anchored = true
-				_15.Parent = model
-			end
-
-			local face = Instance.new("Part")
-			face.Name = "Face"
-			face.Size = Vector3.new(16, 16, 1)
-			face.CFrame = CFrame.new(0, 116, 12.6) * CFrame.Angles(0, math.pi, 0)
-			face.Color = BRASS
-			face.Material = Enum.Material.Metal
-			face.Anchored = true
-			face.Parent = model
-			rivet_tag(face, "ClockFace")
-			bell = rung
-		end
-
-		model.Parent = tower
+		local _11 = Instance.new("Part")
+		_11.Name = "Ground"
+		_11.Size = Vector3.new(240, 2, 240)
+		_11.CFrame = CFrame.new(0, -1, 0)
+		_11.Color = GRASS
+		_11.Material = Enum.Material.Grass
+		_11.Anchored = true
+		_11.Parent = tower
 	end
 
+	do
+		local _12 = Instance.new("SpawnLocation")
+		_12.Name = "Base"
+		_12.Size = Vector3.new(10, 1, 10)
+		_12.CFrame = CFrame.new(BASE - Vector3.new(0, 2.5, 0))
+		_12.Color = STONE
+		_12.Material = Enum.Material.Slate
+		_12.Anchored = true
+		_12.Neutral = true
+		_12.Parent = tower
+	end
+
+	do
+		local _13 = Instance.new("Part")
+		_13.Name = "Column"
+		_13.Shape = Enum.PartType.Cylinder
+		_13.Size = Vector3.new(130, 24, 24)
+		_13.CFrame = CFrame.new(0, 65, 0) * CFrame.Angles(0, 0, math.rad(90))
+		_13.Color = DARK_STONE
+		_13.Material = Enum.Material.Brick
+		_13.Anchored = true
+		_13.Parent = tower
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "Top"
+
+	do
+		local _14 = Instance.new("Part")
+		_14.Name = "Floor"
+		_14.Shape = Enum.PartType.Cylinder
+		_14.Size = Vector3.new(2, 34, 34)
+		_14.CFrame = CFrame.new(0, 128, 0) * CFrame.Angles(0, 0, math.rad(90))
+		_14.Color = STONE
+		_14.Material = Enum.Material.Slate
+		_14.Anchored = true
+		_14.Parent = model
+	end
+
+	local rung = Instance.new("Part")
+	rung.Name = "Bell"
+	rung.Size = Vector3.new(5, 5, 5)
+	rung.CFrame = CFrame.new(BELL_AT)
+	rung.Color = BRASS
+	rung.Material = Enum.Material.Metal
+	rung.Anchored = true
+	rung.CanCollide = false
+	rung.Parent = model
+
+	do
+		local _15 = Instance.new("Part")
+		_15.Name = "Beam"
+		_15.Size = Vector3.new(14, 1, 1)
+		_15.CFrame = CFrame.new(BELL_AT + Vector3.new(0, 3.5, 0))
+		_15.Color = IRON
+		_15.Material = Enum.Material.Metal
+		_15.Anchored = true
+		_15.Parent = model
+	end
+
+	local face = Instance.new("Part")
+	face.Name = "Face"
+	face.Size = Vector3.new(16, 16, 1)
+	face.CFrame = CFrame.new(0, 116, 12.6) * CFrame.Angles(0, math.pi, 0)
+	face.Color = BRASS
+	face.Material = Enum.Material.Metal
+	face.Anchored = true
+	face.Parent = model
+	rivet_tag(face, "ClockFace")
+	bell = rung
+	model.Parent = tower
 	tower.Parent = workspace
 	local stair = Instance.new("Folder")
 	stair.Name = "Stair"

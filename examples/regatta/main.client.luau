@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1058 2 1066 118 1076 11 1077 12 1078 13 1079 14 1080 20 1082 23 1083 24 1084 23 1086 34 1087 40 1088 41 1089 40 1090 42 1091 40 1092 43 1093 40 1094 34 1097 48 1098 49 1099 48 1100 50 1101 48 1102 51 1103 48 1104 34 1107 57 1108 58 1109 57 1110 59 1111 57 1112 60 1113 57 1114 34 1116 66 1117 73 1121 74 1122 73 1124 75 1125 73 1126 76 1127 73 1128 77 1129 73 1130 66 1133 82 1137 83 1138 82 1140 84 1141 82 1142 85 1143 82 1144 86 1145 82 1146 66 1148 105 1149 106 1151 108 1152 109 1155 112 1156 109 1158 146 1159 147 1160 149 1163 150 1167 151 1170 152 1175 157 1176 152 1178 170 1179 171 1180 172 1181 171 1182 173 1183 171 1184 174 1185 171 1186 175 1187 171 1188 170 1190 180 1191 181 1193 183 1194 184 1197 187 1198 184 1200 229 1201 230 1203 232 1204 233 1206 234 1207 235 1209 237 1210 238 1211 239 1217 232 1218 453 1229 669 1230 670 1231 671 1232 672 1235 673 1238 676 1241 678 1242 676 1244 687 1245 688 1246 689 1249 688 1251 693 1252 694 1253 693 1255 703 1256 704 1257 705 1259 707 1260 708 1265 709 1266 708 1268 710 1269 708 1271 711 1272 708 1273 707 1275 715 1276 716 1281 717 1282 716 1284 718 1285 716 1287 719 1288 716 1289 715 1291 723 1292 724 1294 726 1295 727 1298 730 1299 731 1302 734 1303 731 1305 737 1306 738 1307 739 1310 740 1311 739 1313 743 1314 744 1315 745 1317 746 1320 749 1324 752 1325 753 1326 754 1327 755 1328 756 1329 757 1330 758 1331 759 1332 760 1334 761 1335 762 1342 753 1343 762 1345 766 1346 767 1348 769 1349 770 1352 772 1353 773 1358 777 1359 773 1361 780 1362 781 1364 783 1365 784 1368 787 1369 784 1371 790 1372 791 1373 792 1376 795 1377 792 1379 816 1393 798 1395 799 1396 800 1402 802 1407 803 1410 804 1415 805 1416 806 1417 807 1418 808 1419 809 1420 810 1421 811 1422 812 1423 803 1426 815 1428 816 1442 817 1443 818 1444 819 1445 820 1446 821 1447 822 1448 823 1449 815 1452 826 1453 827 1454 828 1455 829 1456 830 1458 831 1459 832 1465 834 1467 835 1468 836 1469 837 1470 838 1471 839 1472 840 1473 841 1474 842 1475 834 1478 845 1481 846 1486 847 1487 848 1488 849 1489 850 1490 851 1491 852 1492 845 1495 855 1498 856 1503 857 1504 858 1505 859 1506 860 1507 861 1508 862 1509 855 1512 865 1513 866 1514 867 1515 868 1516 869 1517 870 1518 871 1519 872 1520 873 1521 874 1522 875 1527 877 1528 878 1531 879 1534 882 1537 884 1538 885 1542 888 1545 890 1546 891 1550 894 1551 895 1552 896 1553 897 1554 898 1555 899 1556 900 1557 901 1558 902 1560 903 1561 904 1568 894 1569 907 1570 908 1571 909 1572 910 1573 911 1574 912 1575 913 1576 914 1578 915 1579 916 1586 907 1588 919 1589 920 1593 826 1594 924 1596 925 1602 926 1607 927 1608 928 1609 929 1610 930 1611 931 1612 932 1614 933 1615 934 1622 924 1625 802 1631 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 228, "water.rivet", 242, "race.rivet", 440, "rivet/time.rivet", 666, "screen.rivet", 695, "main.rivet", 937}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1058 2 1066 118 1076 11 1077 12 1078 13 1079 14 1080 20 1082 23 1083 24 1084 23 1086 34 1087 40 1088 41 1089 40 1090 42 1091 40 1092 43 1093 40 1094 34 1097 48 1098 49 1099 48 1100 50 1101 48 1102 51 1103 48 1104 34 1107 57 1108 58 1109 57 1110 59 1111 57 1112 60 1113 57 1114 34 1116 66 1117 73 1121 74 1122 73 1124 75 1125 73 1126 76 1127 73 1128 77 1129 73 1130 66 1133 82 1137 83 1138 82 1140 84 1141 82 1142 85 1143 82 1144 86 1145 82 1146 66 1148 105 1149 106 1151 108 1152 109 1155 112 1156 109 1158 146 1159 147 1160 149 1163 150 1167 151 1170 152 1175 157 1176 152 1178 170 1179 171 1180 172 1181 171 1182 173 1183 171 1184 174 1185 171 1186 175 1187 171 1188 170 1190 180 1191 181 1193 183 1194 184 1197 187 1198 184 1200 229 1201 230 1203 232 1204 233 1206 234 1207 235 1209 237 1210 238 1211 239 1217 232 1218 452 1229 668 1230 669 1231 670 1232 671 1235 672 1238 675 1241 677 1242 675 1244 686 1245 687 1246 688 1249 687 1251 692 1252 693 1253 692 1255 702 1256 703 1257 704 1259 706 1260 707 1265 708 1266 707 1268 709 1269 707 1271 710 1272 707 1273 706 1275 714 1276 715 1281 716 1282 715 1284 717 1285 715 1287 718 1288 715 1289 714 1291 722 1292 723 1294 725 1295 726 1298 729 1299 730 1302 733 1303 730 1305 736 1306 737 1307 738 1310 739 1311 738 1313 742 1314 743 1315 744 1317 745 1320 748 1324 751 1325 752 1326 753 1327 754 1328 755 1329 756 1330 757 1331 758 1332 759 1334 760 1335 761 1342 752 1343 761 1345 765 1346 766 1348 768 1349 769 1352 771 1353 772 1358 776 1359 772 1361 779 1362 780 1364 782 1365 783 1368 786 1369 783 1371 789 1372 790 1373 791 1376 794 1377 791 1379 815 1393 797 1395 798 1396 799 1402 801 1406 802 1409 803 1414 804 1415 805 1416 806 1417 807 1418 808 1419 809 1420 810 1421 811 1422 802 1425 814 1427 815 1441 816 1442 817 1443 818 1444 819 1445 820 1446 821 1447 822 1448 814 1451 825 1452 826 1453 827 1454 828 1455 829 1457 831 1463 833 1465 834 1466 835 1467 836 1468 837 1469 838 1470 839 1471 840 1472 841 1473 833 1476 844 1479 845 1484 846 1485 847 1486 848 1487 849 1488 850 1489 851 1490 844 1493 854 1496 855 1501 856 1502 857 1503 858 1504 859 1505 860 1506 861 1507 854 1510 864 1511 865 1512 866 1513 867 1514 868 1515 869 1516 870 1517 871 1518 872 1519 873 1520 874 1525 876 1526 877 1529 878 1532 881 1535 883 1536 884 1540 887 1543 889 1544 890 1548 893 1549 894 1550 895 1551 896 1552 897 1553 898 1554 899 1555 900 1556 901 1558 902 1559 903 1566 893 1567 906 1568 907 1569 908 1570 909 1571 910 1572 911 1573 912 1574 913 1576 914 1577 915 1584 906 1586 918 1587 919 1590 825 1591 923 1593 924 1599 925 1604 926 1605 927 1606 928 1607 929 1608 930 1609 931 1611 932 1612 933 1619 923 1620 801 1626 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 228, "water.rivet", 242, "race.rivet", 439, "rivet/time.rivet", 665, "screen.rivet", 694, "main.rivet", 936}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1404,224 +1404,219 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
-			do
-				local _19 = Instance.new("TextLabel")
+			local _19 = Instance.new("TextLabel")
 
-				local function _20()
-					_19.Text = `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
-				end
-
-				rivet_follow(_19, _20, rivet_shows[5], rivet_shows[6], rivet_shows[7])
-				_19.Position = UDim2.new(0, 16, 0, 16)
-				_19.Size = UDim2.new(0, 420, 0, 30)
-				_19.BackgroundTransparency = 1
-				_19.TextColor3 = GOLD
-				_19.TextStrokeTransparency = 0.4
-				_19.TextScaled = true
-				_19.TextXAlignment = Enum.TextXAlignment.Left
-				_19.Font = Enum.Font.BuilderSansBold
-				_19.Parent = screengui
+			local function _20()
+				_19.Text = `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
 			end
 
-			do
-				local _21 = Instance.new("TextLabel")
-				local _22 = rivet_tick(rivet_ticks[1], _21, nil)
-
-				local function _23()
-					local _24
-					_24 = stage_text()
-					local _25 = _22[1]
-
-					if _25 ~= nil and _24 ~= rivet_ticks[1][2][_25] then
-						rivet_ticks[1][2][_25] = _24
-						_21.Text = _24
-					end
-				end
-
-				rivet_follow(_21, _23, rivet_shows[2])
-				_21.Position = UDim2.new(0, 16, 0, 48)
-				_21.Size = UDim2.new(0, 520, 0, 24)
-				_21.BackgroundTransparency = 1
-				_21.TextColor3 = LIGHT
-				_21.TextStrokeTransparency = 0.5
-				_21.TextScaled = true
-				_21.TextXAlignment = Enum.TextXAlignment.Left
-				_21.Parent = screengui
-			end
-
-			local frame = Instance.new("Frame")
-			frame.Position = UDim2.new(0, 16, 1, -330)
-			frame.Size = UDim2.new(0, 360, 0, 314)
-			frame.BackgroundColor3 = PANEL
-			frame.BackgroundTransparency = 0.1
-
-			do
-				do
-					local _26 = Instance.new("UICorner")
-					_26.CornerRadius = UDim.new(0, 10)
-					_26.Parent = frame
-				end
-
-				do
-					local _27 = Instance.new("TextLabel")
-					_27.Text = "Draw your boat"
-					_27.Position = UDim2.new(0, 12, 0, 8)
-					_27.Size = UDim2.new(1, -24, 0, 26)
-					_27.BackgroundTransparency = 1
-					_27.TextColor3 = GOLD
-					_27.TextScaled = true
-					_27.TextXAlignment = Enum.TextXAlignment.Left
-					_27.Font = Enum.Font.BuilderSansBold
-					_27.Parent = frame
-				end
-
-				do
-					local _28 = Instance.new("TextLabel")
-
-					local function _29()
-						_28.Text = design_text()
-					end
-
-					rivet_follow(_28, _29, rivet_shows[3], rivet_shows[4])
-					_28.Position = UDim2.new(0, 12, 0, 38)
-					_28.Size = UDim2.new(1, -24, 0, 22)
-					_28.BackgroundTransparency = 1
-					_28.TextColor3 = LIGHT
-					_28.TextScaled = true
-					_28.TextXAlignment = Enum.TextXAlignment.Left
-					_28.Parent = frame
-				end
-
-				do
-					local _30 = Instance.new("TextLabel")
-
-					local function _31()
-						_30.Text = sums_text()
-					end
-
-					rivet_follow(_30, _31, rivet_shows[2], rivet_shows[3], rivet_shows[4])
-					_30.Position = UDim2.new(0, 12, 0, 62)
-					_30.Size = UDim2.new(1, -24, 0, 18)
-					_30.BackgroundTransparency = 1
-					_30.TextColor3 = LIGHT
-					_30.TextScaled = true
-					_30.TextXAlignment = Enum.TextXAlignment.Left
-					_30.Parent = frame
-				end
-
-				hull_chip(0, 0).Parent = frame
-				hull_chip(1, 1).Parent = frame
-				hull_chip(2, 2).Parent = frame
-				fitting_chip({"Sail", 1}, 0, 132).Parent = frame
-				fitting_chip({"Sail", 2}, 1, 132).Parent = frame
-				fitting_chip({"Sail", 3}, 2, 132).Parent = frame
-				fitting_chip(Fitting_Lantern, 3, 132).Parent = frame
-				fitting_chip({"Oars", 1}, 0, 170).Parent = frame
-				fitting_chip({"Oars", 2}, 1, 170).Parent = frame
-				fitting_chip({"Oars", 3}, 2, 170).Parent = frame
-				local _32 = flag_colors()
-				local _33 = flag_at
-				local flag = chip("Flag", 3, 170, _32[_33] or rivet_past_end(_32, _33))
-				flag.Parent = frame
-
-				flag.Activated:Connect(rivet_thread("`on` at screen.rivet:182", function()
-					local _34 = flag_colors()
-					local _35 = flag_at
-					add({"Flag", _34[_35] or rivet_past_end(_34, _35)})
-					flag_at = flag_at % rivet_nonzero(#flag_colors(), "%") + 1
-				end, true))
-
-				local undo = chip("Undo", 0, 208, GREY)
-				undo.Parent = frame
-
-				undo.Activated:Connect(rivet_thread("`on` at screen.rivet:189", function()
-					fittings = without_last(fittings)
-					rivet_show(rivet_shows[4])
-				end, true))
-
-				local clear = chip("Clear", 1, 208, GREY)
-				clear.Parent = frame
-
-				clear.Activated:Connect(rivet_thread("`on` at screen.rivet:195", function()
-					fittings = {}
-					rivet_show(rivet_shows[4])
-				end, true))
-
-				local name = Instance.new("TextBox")
-				name.PlaceholderText = "Name your boat"
-				name.Text = ""
-				name.ClearTextOnFocus = false
-				name.Position = UDim2.new(0, 184, 0, 208)
-				name.Size = UDim2.new(0, 164, 0, 32)
-				name.BackgroundColor3 = LIGHT
-				name.TextColor3 = PANEL
-				name.TextScaled = true
-
-				do
-					do
-						local _36 = Instance.new("UICorner")
-						_36.CornerRadius = UDim.new(0, 6)
-						_36.Parent = name
-					end
-				end
-
-				name.Parent = frame
-				local go = Instance.new("TextButton")
-				go.Text = "Launch"
-				go.Position = UDim2.new(0, 12, 0, 252)
-				go.Size = UDim2.new(1, -24, 0, 48)
-				go.BackgroundColor3 = GOLD
-				go.TextColor3 = PANEL
-				go.TextScaled = true
-				go.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _37 = Instance.new("UICorner")
-						_37.CornerRadius = UDim.new(0, 8)
-						_37.Parent = go
-					end
-				end
-
-				go.Parent = frame
-
-				go.Activated:Connect(rivet_thread("`on` at screen.rivet:224", function()
-					remote_launch:FireServer(rivet_pack.launch({name = named(name.Text), hull = hull, fittings = fittings}))
-				end, true))
-			end
-
-			frame.Parent = screengui
-			local textlabel = Instance.new("TextLabel")
-
-			local function _38()
-				textlabel.Text = note
-			end
-
-			rivet_follow(textlabel, _38, rivet_shows[1])
-
-			local function _39()
-				textlabel.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel, _39, rivet_shows[1])
-			textlabel.Position = UDim2.new(0.5, -260, 1, -120)
-			textlabel.Size = UDim2.new(0, 520, 0, 36)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.2
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-
-			do
-				do
-					local _40 = Instance.new("UICorner")
-					_40.CornerRadius = UDim.new(0, 8)
-					_40.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
+			rivet_follow(_19, _20, rivet_shows[5], rivet_shows[6], rivet_shows[7])
+			_19.Position = UDim2.new(0, 16, 0, 16)
+			_19.Size = UDim2.new(0, 420, 0, 30)
+			_19.BackgroundTransparency = 1
+			_19.TextColor3 = GOLD
+			_19.TextStrokeTransparency = 0.4
+			_19.TextScaled = true
+			_19.TextXAlignment = Enum.TextXAlignment.Left
+			_19.Font = Enum.Font.BuilderSansBold
+			_19.Parent = screengui
 		end
 
+		do
+			local _21 = Instance.new("TextLabel")
+			local _22 = rivet_tick(rivet_ticks[1], _21, nil)
+
+			local function _23()
+				local _24
+				_24 = stage_text()
+				local _25 = _22[1]
+
+				if _25 ~= nil and _24 ~= rivet_ticks[1][2][_25] then
+					rivet_ticks[1][2][_25] = _24
+					_21.Text = _24
+				end
+			end
+
+			rivet_follow(_21, _23, rivet_shows[2])
+			_21.Position = UDim2.new(0, 16, 0, 48)
+			_21.Size = UDim2.new(0, 520, 0, 24)
+			_21.BackgroundTransparency = 1
+			_21.TextColor3 = LIGHT
+			_21.TextStrokeTransparency = 0.5
+			_21.TextScaled = true
+			_21.TextXAlignment = Enum.TextXAlignment.Left
+			_21.Parent = screengui
+		end
+
+		local frame = Instance.new("Frame")
+		frame.Position = UDim2.new(0, 16, 1, -330)
+		frame.Size = UDim2.new(0, 360, 0, 314)
+		frame.BackgroundColor3 = PANEL
+		frame.BackgroundTransparency = 0.1
+
+		do
+			local _26 = Instance.new("UICorner")
+			_26.CornerRadius = UDim.new(0, 10)
+			_26.Parent = frame
+		end
+
+		do
+			local _27 = Instance.new("TextLabel")
+			_27.Text = "Draw your boat"
+			_27.Position = UDim2.new(0, 12, 0, 8)
+			_27.Size = UDim2.new(1, -24, 0, 26)
+			_27.BackgroundTransparency = 1
+			_27.TextColor3 = GOLD
+			_27.TextScaled = true
+			_27.TextXAlignment = Enum.TextXAlignment.Left
+			_27.Font = Enum.Font.BuilderSansBold
+			_27.Parent = frame
+		end
+
+		do
+			local _28 = Instance.new("TextLabel")
+
+			local function _29()
+				_28.Text = design_text()
+			end
+
+			rivet_follow(_28, _29, rivet_shows[3], rivet_shows[4])
+			_28.Position = UDim2.new(0, 12, 0, 38)
+			_28.Size = UDim2.new(1, -24, 0, 22)
+			_28.BackgroundTransparency = 1
+			_28.TextColor3 = LIGHT
+			_28.TextScaled = true
+			_28.TextXAlignment = Enum.TextXAlignment.Left
+			_28.Parent = frame
+		end
+
+		do
+			local _30 = Instance.new("TextLabel")
+
+			local function _31()
+				_30.Text = sums_text()
+			end
+
+			rivet_follow(_30, _31, rivet_shows[2], rivet_shows[3], rivet_shows[4])
+			_30.Position = UDim2.new(0, 12, 0, 62)
+			_30.Size = UDim2.new(1, -24, 0, 18)
+			_30.BackgroundTransparency = 1
+			_30.TextColor3 = LIGHT
+			_30.TextScaled = true
+			_30.TextXAlignment = Enum.TextXAlignment.Left
+			_30.Parent = frame
+		end
+
+		hull_chip(0, 0).Parent = frame
+		hull_chip(1, 1).Parent = frame
+		hull_chip(2, 2).Parent = frame
+		fitting_chip({"Sail", 1}, 0, 132).Parent = frame
+		fitting_chip({"Sail", 2}, 1, 132).Parent = frame
+		fitting_chip({"Sail", 3}, 2, 132).Parent = frame
+		fitting_chip(Fitting_Lantern, 3, 132).Parent = frame
+		fitting_chip({"Oars", 1}, 0, 170).Parent = frame
+		fitting_chip({"Oars", 2}, 1, 170).Parent = frame
+		fitting_chip({"Oars", 3}, 2, 170).Parent = frame
+		local _32 = flag_colors()
+		local _33 = flag_at
+		local flag = chip("Flag", 3, 170, _32[_33] or rivet_past_end(_32, _33))
+		flag.Parent = frame
+
+		flag.Activated:Connect(rivet_thread("`on` at screen.rivet:182", function()
+			local _34 = flag_colors()
+			local _35 = flag_at
+			add({"Flag", _34[_35] or rivet_past_end(_34, _35)})
+			flag_at = flag_at % rivet_nonzero(#flag_colors(), "%") + 1
+		end, true))
+
+		local undo = chip("Undo", 0, 208, GREY)
+		undo.Parent = frame
+
+		undo.Activated:Connect(rivet_thread("`on` at screen.rivet:189", function()
+			fittings = without_last(fittings)
+			rivet_show(rivet_shows[4])
+		end, true))
+
+		local clear = chip("Clear", 1, 208, GREY)
+		clear.Parent = frame
+
+		clear.Activated:Connect(rivet_thread("`on` at screen.rivet:195", function()
+			fittings = {}
+			rivet_show(rivet_shows[4])
+		end, true))
+
+		local name = Instance.new("TextBox")
+		name.PlaceholderText = "Name your boat"
+		name.Text = ""
+		name.ClearTextOnFocus = false
+		name.Position = UDim2.new(0, 184, 0, 208)
+		name.Size = UDim2.new(0, 164, 0, 32)
+		name.BackgroundColor3 = LIGHT
+		name.TextColor3 = PANEL
+		name.TextScaled = true
+
+		do
+			do
+				local _36 = Instance.new("UICorner")
+				_36.CornerRadius = UDim.new(0, 6)
+				_36.Parent = name
+			end
+		end
+
+		name.Parent = frame
+		local go = Instance.new("TextButton")
+		go.Text = "Launch"
+		go.Position = UDim2.new(0, 12, 0, 252)
+		go.Size = UDim2.new(1, -24, 0, 48)
+		go.BackgroundColor3 = GOLD
+		go.TextColor3 = PANEL
+		go.TextScaled = true
+		go.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _37 = Instance.new("UICorner")
+				_37.CornerRadius = UDim.new(0, 8)
+				_37.Parent = go
+			end
+		end
+
+		go.Parent = frame
+
+		go.Activated:Connect(rivet_thread("`on` at screen.rivet:224", function()
+			remote_launch:FireServer(rivet_pack.launch({name = named(name.Text), hull = hull, fittings = fittings}))
+		end, true))
+
+		frame.Parent = screengui
+		local textlabel = Instance.new("TextLabel")
+
+		local function _38()
+			textlabel.Text = note
+		end
+
+		rivet_follow(textlabel, _38, rivet_shows[1])
+
+		local function _39()
+			textlabel.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel, _39, rivet_shows[1])
+		textlabel.Position = UDim2.new(0.5, -260, 1, -120)
+		textlabel.Size = UDim2.new(0, 520, 0, 36)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.2
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+
+		do
+			do
+				local _40 = Instance.new("UICorner")
+				_40.CornerRadius = UDim.new(0, 8)
+				_40.Parent = textlabel
+			end
+		end
+
+		textlabel.Parent = screengui
 		screengui.Parent = gui
 	end
 

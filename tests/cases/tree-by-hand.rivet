@@ -1,0 +1,38 @@
+-- A model built by hand warns; the same model as one tree, and Instances put
+-- in a parent that is already in the game, don't.
+fn dummy_by_hand(home: Vector3) -> Part {
+    let model = Model(Name: "Dummy")
+    let root = Part(Name: "HumanoidRootPart", CFrame: CFrame(home), Anchored: true, Parent: model)
+    Humanoid(Parent: model)
+    model.PrimaryPart = root
+    model.Parent = workspace
+    root
+}
+
+fn dummy(home: Vector3) -> Part {
+    Model(Name: "Dummy", Parent: workspace) {
+        let root = Part(Name: "HumanoidRootPart", CFrame: CFrame(home), Anchored: true)
+        Humanoid()
+    }
+
+    root
+}
+
+fn tag_by_hand(target: Part) {
+    let tag = StringValue(Name: "Tag", Value: "hit")
+    let source = ObjectValue(Name: "Source")
+    source.Parent = tag
+    tag.Parent = target
+}
+
+fn lamp(stand: Folder) {
+    let bulb = Part(Name: "Bulb", Anchored: true, Parent: stand)
+    PointLight(Parent: bulb)
+    let spare = Part(Name: "Spare")
+    spare.Parent = stand
+}
+
+let stand = Folder(Name: "Stand", Parent: workspace)
+lamp(stand)
+tag_by_hand(dummy_by_hand(Vector3(0, 3, 0)))
+tag_by_hand(dummy(Vector3(5, 3, 0)))
