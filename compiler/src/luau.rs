@@ -730,6 +730,9 @@ fn write_with(
         "rivet_template",
         "rivet_animator",
         "rivet_held",
+        "rivet_voices",
+        "rivet_sound_play",
+        "rivet_sound_stop",
         "rivet_animate",
         "rivet_animates",
         "rivet_moving",
@@ -884,6 +887,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
         debug: tests
@@ -3218,7 +3222,7 @@ struct Writer<'a> {
     /// statements the ticks' loops go.
     at_top: bool,
     /// Which functions can wait, so a thread that can't is timed.
-    waiting: Vec<bool>,
+    waiting: crate::waits::Waits,
     /// The next `for` written is a keyed remake's: each row made by one
     /// function, `rivet_row(item, make)`; with the owner when its rows name
     /// what they put in it themselves (`rivet_made`).
@@ -3240,6 +3244,10 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// This side reads an asset struct's sound, so `Play` and `Stop` on a
+    /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
+    /// (`runtime::VOICES`).
+    voices: bool,
     /// Writing the client with its stories (`write_stories`): no remote is
     /// heard, since no server sends.
     story: bool,
@@ -3488,6 +3496,14 @@ impl Writer<'_> {
             return;
         }
         self.lines(crate::runtime::ASSETS);
+        let sound = crate::roblox::api().class("Sound").map(|c| c as u32);
+        self.voices = used.iter().any(|&e| {
+            matches!(self.p.expr(e).kind, TExprKind::AssetOf(..))
+                && self.p.types.class_of(self.p.expr(e).ty) == sound
+        });
+        if self.voices {
+            self.lines(crate::runtime::VOICES);
+        }
         if used.iter().any(|&e| {
             matches!(
                 self.p.expr(e).kind,
@@ -6554,10 +6570,16 @@ impl Writer<'_> {
                 }
                 self.heard_row_line(f, &params[0], &raw);
                 if asks {
+                    // Several values go back as one list.
+                    let call = format!("{name}({})", params.join(", "));
+                    let call = if matches!(self.p.types.get(func.ret), Ty::Tuple(_)) {
+                        format!("{{{call}}}")
+                    } else {
+                        call
+                    };
                     self.line(&format!(
-                        "rivet_answer({}, rivet_n, true, {name}({}))",
-                        params[0],
-                        params.join(", ")
+                        "rivet_answer({}, rivet_n, true, {call})",
+                        params[0]
                     ));
                 } else {
                     self.line(&format!("{name}({})", params.join(", ")));
@@ -9306,7 +9328,13 @@ impl Writer<'_> {
                     // The client waits for the value the server gives back.
                     let name = &self.p.fns[fid as usize].name;
                     args.insert(0, format!("{r}, \"{name}\""));
-                    return Val::atom(format!("rivet_ask({})", args.join(", ")));
+                    let asked = format!("rivet_ask({})", args.join(", "));
+                    // Several values come as one list, given out as Luau's
+                    // several values.
+                    if let Ty::Tuple(ts) = self.p.types.get(self.p.fns[fid as usize].ret) {
+                        return Val::atom(format!("table.unpack({asked}, 1, {})", ts.len()));
+                    }
+                    return Val::atom(asked);
                 }
                 if self.p.fns[fid as usize].latest {
                     return Val::atom(format!("{r}_latest({})", args.join(", ")));
@@ -9345,6 +9373,20 @@ impl Writer<'_> {
                 if let Some(twin) = self.vector_twin(*o, name) {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
+                if self.voices
+                    && args.is_empty()
+                    && (name == "Play" || name == "Stop")
+                    && self.p.types.class_of(self.p.expr(*o).ty)
+                        == crate::roblox::api().class("Sound").map(|c| c as u32)
+                {
+                    let s = it.next().unwrap().text;
+                    let f = if name == "Play" {
+                        "rivet_sound_play"
+                    } else {
+                        "rivet_sound_stop"
+                    };
+                    return Val::atom(format!("{f}({s})"));
                 }
                 let stand_in =
                     matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
@@ -9730,7 +9772,16 @@ impl Writer<'_> {
                         if self.asks(*f) {
                             let name = &self.p.fns[*f as usize].name;
                             let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
-                            format!("rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})")
+                            let asked = format!(
+                                "rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})"
+                            );
+                            // Several values come as one list.
+                            match self.p.types.get(self.p.fns[*f as usize].ret) {
+                                Ty::Tuple(ts) => {
+                                    format!("table.unpack({asked}, 1, {})", ts.len())
+                                }
+                                _ => asked,
+                            }
                         } else {
                             format!("rivet_play.from({player}, {r}):FireServer({sent})")
                         }

@@ -1568,6 +1568,34 @@ impl<'a> Checker<'a> {
         );
     }
 
+    /// A Roblox callback, read or set: those Rivet has a form for name it,
+    /// and the rest are planned.
+    fn callback(&mut self, span: Span, name: &str) {
+        let (msg, help) = match name {
+            "OnServerInvoke" => (
+                "Roblox's `OnServerInvoke` is a `server remote fn` that gives back a value, which checks what the client sends",
+                "`server remote fn buy(player: Player, item: string) -> bool { ... }`, called on a client as `await buy(item)`",
+            ),
+            "OnClientInvoke" => (
+                "Roblox's `OnClientInvoke` has no form in Rivet: the server would wait on a client, which could keep it waiting forever",
+                "the server sends with a `client remote fn`, and the client answers with a `server remote fn` of its own",
+            ),
+            "ProcessReceipt" => (
+                "Roblox's `ProcessReceipt` is `@product` before a `server remote fn`, which gives each purchase exactly once",
+                "`@product(\"250 seeds\", robux: 25)` before `server remote fn seed_pack(player: Player, garden: Garden)`",
+            ),
+            "OnInvoke" => (
+                "Roblox's `OnInvoke` is a function call in Rivet: a file's `pub fn` is called from any other file on its side",
+                "`use shop.{buy}`, then `buy(item)`",
+            ),
+            _ => {
+                self.planned(span, &format!("Roblox's callback `{name}`"));
+                return;
+            }
+        };
+        self.diags.push(Diagnostic::new(span, msg).help(help));
+    }
+
     fn name_of(&self, ty: TypeId) -> String {
         self.p.types.name(ty)
     }
@@ -5238,13 +5266,31 @@ impl<'a> Checker<'a> {
                     )
                     .help("the client answers with a `server remote fn` of its own"),
                 );
-            } else if !self.sendable_to_client(ret, &mut Vec::new()) {
+            } else if !self.answer_parts(ret).iter().all(|&t| {
+                !matches!(self.p.types.get(t), Ty::Tuple(_))
+                    && self.sendable_to_client(t, &mut Vec::new())
+            }) {
                 let msg = format!(
-                    "a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; this is {}",
+                    "a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, or several of them, `(bool, string)`; this is {}",
                     self.name_of(ret)
                 );
                 self.diags.push(Diagnostic::new(at, msg));
-            } else if let Some(case) = self.cut_reply(ret, &mut Vec::new()) {
+            } else if let Ty::Tuple(ts) = self.p.types.get(ret)
+                && let Some(&part) = ts
+                    .iter()
+                    .find(|&&t| matches!(self.p.types.get(t), Ty::Optional(_)))
+            {
+                let msg = format!(
+                    "a remote that gives back several values can't give one that may be `nil`, as `{}`: they go as a list, which a `nil` cuts short",
+                    self.name_of(part)
+                );
+                self.diags
+                    .push(Diagnostic::new(at, msg).help("give back a struct, whose fields may be"));
+            } else if let Some(case) = self
+                .answer_parts(ret)
+                .into_iter()
+                .find_map(|t| self.cut_reply(t, &mut Vec::new()))
+            {
                 let msg = format!(
                     "a remote can't give back a case with a value that may be `nil`, as `{case}`: an answer goes as Roblox copies it, and a case's values go as a list, which a `nil` cuts short"
                 );
@@ -5304,6 +5350,15 @@ impl<'a> Checker<'a> {
                 );
                 self.diags.push(Diagnostic::new(local.span, msg).help(why));
             }
+        }
+    }
+
+    /// What a remote gives back, value by value: a tuple's parts, which go
+    /// as one list, or the one value.
+    fn answer_parts(&self, ret: TypeId) -> Vec<TypeId> {
+        match self.p.types.get(ret) {
+            Ty::Tuple(ts) => ts.clone(),
+            _ => vec![ret],
         }
     }
 
@@ -7009,6 +7064,7 @@ impl<'a> Checker<'a> {
             .collect();
         let body = tree::ClosureBody::Block(body.clone());
         let value = self.closure(&params, None, &body, Some(fty), f.name.span);
+        self.p.inner_fns.insert(local);
         out.stmts.push(TStmt::Let { local, value, span });
     }
 
@@ -7162,6 +7218,10 @@ impl<'a> Checker<'a> {
                             }
                             let ty = self.p.types.from_api(ty);
                             (Place::Field(o, field.text.clone()), ty)
+                        }
+                        Some((_, Member::Callback(_))) => {
+                            self.callback(field.span, &field.text);
+                            return;
                         }
                         Some(_) => {
                             self.error(field.span, format!("`{}` is not a property", field.text));
@@ -10212,7 +10272,7 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
                 Some((_, Member::Callback(_))) => {
-                    self.planned(field.span, "a Roblox callback");
+                    self.callback(field.span, &field.text);
                     self.err_expr(span)
                 }
                 None => {
@@ -13242,9 +13302,18 @@ impl<'a> Checker<'a> {
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &name.text) {
-                Some((_, Member::Method(sig))) => {
+                Some((_, Member::Method(_))) => {
                     let path = format!("{}.{}", api.classes[c as usize].name, name.text);
-                    let (args, mut ret) = self.sig_args(&path, &[sig], args, span);
+                    let forms = api.method_forms(c as usize, &name.text);
+                    let (args, mut ret) = self.sig_args(&path, &forms, args, span);
+                    let sig = forms
+                        .iter()
+                        .find(|f| {
+                            f.params.len() == args.len()
+                                || (f.params.len() > args.len()
+                                    && f.params[args.len()..].iter().all(|p| p.optional))
+                        })
+                        .unwrap_or(&forms[0]);
                     // `part.Clone()` gives a Part: the class it is called on.
                     if let roblox::ApiType::Optional(t) = &sig.ret
                         && **t == roblox::ApiType::Same
@@ -13543,6 +13612,7 @@ impl<'a> Checker<'a> {
                     let v = self.expr_to(a.value, ty);
                     props.push((name.text.clone(), v));
                 }
+                Some((_, Member::Callback(_))) => self.callback(name.span, &name.text),
                 Some(_) => {
                     self.error(name.span, format!("`{}` is not a property", name.text));
                 }

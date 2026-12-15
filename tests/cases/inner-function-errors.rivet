@@ -25,6 +25,12 @@ fn outer() -> int {
         print(2)
     }
 
+    fn later() {
+        await task.wait(1)
+    }
+
+    let held = later
+    later()
     early(by: 3)
     0
 }

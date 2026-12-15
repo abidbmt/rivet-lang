@@ -1,7 +1,5 @@
-use "@game/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer" as music_player {
-    fn init()
-}
+use music_player.{music_player_init}
 
 client {
-    music_player.init()
+    music_player_init()
 }
