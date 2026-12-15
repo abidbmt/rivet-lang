@@ -8,6 +8,7 @@ my-game/
   rules.rivet         any other .rivet files, in folders too: shared/look.rivet
   place/              the game's own Luau, laid out as the place: place/ServerScriptService/Shop.luau
   rivet.toml          the packages the game uses, and settings for its place
+  place/              what the game keeps of its place, built in Studio
   rivet.lock          written by rivet: the exact packages it builds with
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
@@ -35,6 +36,10 @@ authority = "server"
 ```
 
 `[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+
+## place/
+
+A map, a model or anything else built in Studio that the game keeps is a file here, at the path where it sits in the place: `place/Workspace/Map.rbxmx` is `workspace.Map`. Each is Roblox's own model format as text, one property a line, so a diff shows what moved. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to one in Studio is written back to its file, and Rivet's Keep button, in Studio's Plugins tab, starts keeping the instance selected. When the file changed in the project since Studio had it, the file wins and goes to Studio. Keep the folder in version control.
 
 ## rivet.lock and packages/
 

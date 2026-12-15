@@ -1,0 +1,41 @@
+1 + 2
+let speed = 5
+fn far(seconds: number) -> number {
+    speed * seconds
+}
+far(2)
+let speed = 7
+far(2)
+var count = 0
+count += 1
+count
+struct Enemy {
+    at: number
+    name: string
+}
+let bob = Enemy(at: 3, name: "Bob")
+[bob, Enemy(at: 1, name: "Ana")]
+enum Shape {
+    Empty
+    Circle(number)
+}
+Shape.Circle(2)
+["a": 1, "b": 2]
+let r: Result[int, string] = Err("no")
+print("the count is {count}")
+let list = [1, 2]
+list[5]
+1 + "a"
+:list
+:drop
+:list
+let rock = Part(Name: "Rock", Size: Vector3(4, 1, 2))
+rock.Size
+await task.wait(2)
+os.clock()
+for i in 1..3 {
+    print(i * 10)
+}
+:clear
+speed
+:help

@@ -41,6 +41,9 @@ pub struct SourceFile {
         String,
         std::collections::HashMap<String, crate::packages::Named>,
     >,
+    /// The id on Roblox of each file an asset struct's `@file` names, by its
+    /// path in the game, from `assets.lock` (`crate::assets`).
+    pub assets: std::collections::HashMap<String, u64>,
     /// Those packages and the Luau modules of the place the files use
     /// (`api`), worked out once.
     api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
@@ -124,6 +127,7 @@ impl SourceFile {
             line_starts,
             packages: None,
             scopes: std::collections::HashMap::new(),
+            assets: std::collections::HashMap::new(),
             api: std::sync::OnceLock::new(),
         }
     }

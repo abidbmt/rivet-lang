@@ -178,6 +178,21 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
     let v = match p.name.as_str() {
         "string" | "ProtectedString" => Value::String(t.as_bytes().to_vec()),
         "BinaryString" => Value::String(base64(t)?),
+        "Content" if p.kid("uri").is_some() => Value::Content(Content::Uri(
+            p.kid("uri")
+                .map(|u| u.text.clone())
+                .unwrap_or_default()
+                .into_bytes(),
+        )),
+        "Content" if p.kid("null").is_some() => Value::Content(Content::None),
+        "Content" if p.kid("Ref").is_some() => {
+            let target = p
+                .kid("Ref")
+                .map(|r| r.text.trim().to_string())
+                .unwrap_or_default();
+            return Ok(Some(Prop::Ref(target)));
+        }
+        "AssetContentMap" => Value::AssetContentMap(base64(t)?),
         "Content" | "ContentId" => {
             let url = p
                 .kid("url")
@@ -189,11 +204,12 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
         "int" => Value::Int32(int(t)? as i32),
         "int64" => Value::Int64(int(t)?),
         "float" => Value::Float32(number(t)?),
-        "double" => Value::Float64(
-            t.trim()
-                .parse()
-                .map_err(|_| format!("`{t}` is not a number"))?,
-        ),
+        "double" => Value::Float64(match t.trim() {
+            "INF" | "inf" => f64::INFINITY,
+            "-INF" | "-inf" => f64::NEG_INFINITY,
+            "NAN" | "nan" => f64::NAN,
+            n => n.parse().map_err(|_| format!("`{t}` is not a number"))?,
+        }),
         "token" => Value::Enum(int(t)? as u32),
         "BrickColor" => Value::BrickColor(int(t)? as u32),
         "Vector2" => Value::Vector2([p.num("X")?, p.num("Y")?]),
@@ -505,6 +521,305 @@ fn unescape(s: &str) -> Result<String, String> {
     Ok(out)
 }
 
+/// Writes instances as an `.rbxmx` file: the format Studio saves a model in
+/// and opens, as text, so a change to one property is one changed line in a
+/// diff. Each instance's properties are sorted by name, `Name` first, and
+/// every value reads back to the same bits (`read`). A `Content` value is
+/// written as rbx-dom writes Roblox's newer Content type, `<uri>`, `<Ref>` or
+/// `<null>`, so a legacy content id, which `<url>` holds, stays a string.
+pub fn write(dom: &Dom) -> String {
+    let mut w = Writer {
+        dom,
+        out: String::new(),
+        ids: HashMap::new(),
+    };
+    w.out.push_str("<roblox version=\"4\">\n");
+    for &r in &dom.roots {
+        w.item(r, 1);
+    }
+    let used: Vec<usize> = {
+        let mut u = Vec::new();
+        w.shared_used(&mut u);
+        u
+    };
+    if !used.is_empty() {
+        w.out.push_str("  <SharedStrings>\n");
+        for i in used {
+            let (hash, bytes) = &dom.shared[i];
+            w.out.push_str(&format!(
+                "    <SharedString md5=\"{}\">{}</SharedString>\n",
+                to_base64(hash),
+                to_base64(bytes)
+            ));
+        }
+        w.out.push_str("  </SharedStrings>\n");
+    }
+    w.out.push_str("</roblox>\n");
+    w.out
+}
+
+struct Writer<'a> {
+    dom: &'a Dom,
+    out: String,
+    /// Each instance written, by its referent.
+    ids: HashMap<usize, String>,
+}
+
+impl Writer<'_> {
+    fn id(&mut self, i: usize) -> String {
+        let n = self.ids.len();
+        self.ids
+            .entry(i)
+            .or_insert_with(|| format!("RBX{n}"))
+            .clone()
+    }
+
+    /// The shared strings the written instances name, in the order first
+    /// named.
+    fn shared_used(&self, out: &mut Vec<usize>) {
+        let mut stack: Vec<usize> = self.dom.roots.clone();
+        while let Some(i) = stack.pop() {
+            for (_, v) in &self.dom.instances[i].props {
+                if let Value::SharedString(s) = v
+                    && *s < self.dom.shared.len()
+                    && !out.contains(s)
+                {
+                    out.push(*s);
+                }
+            }
+            stack.extend(self.dom.instances[i].children.iter().rev());
+        }
+        out.sort();
+    }
+
+    /// Whether an instance is among those written.
+    fn written(&self, i: usize) -> bool {
+        let mut at = Some(i);
+        while let Some(a) = at {
+            if self.dom.roots.contains(&a) {
+                return true;
+            }
+            at = self.dom.instances[a].parent;
+        }
+        false
+    }
+
+    fn item(&mut self, i: usize, depth: usize) {
+        let pad = "  ".repeat(depth);
+        let inst = &self.dom.instances[i];
+        let id = self.id(i);
+        self.out.push_str(&format!(
+            "{pad}<Item class=\"{}\" referent=\"{id}\">\n{pad}  <Properties>\n",
+            escape(&inst.class)
+        ));
+        let mut props: Vec<&(String, Value)> = inst.props.iter().collect();
+        props.sort_by(|a, b| (a.0 != "Name", &a.0).cmp(&(b.0 != "Name", &b.0)));
+        for (name, v) in props {
+            if let Some(line) = self.value(name, v) {
+                self.out.push_str(&format!("{pad}    {line}\n"));
+            }
+        }
+        self.out.push_str(&format!("{pad}  </Properties>\n"));
+        for &c in &inst.children {
+            self.item(c, depth + 1);
+        }
+        self.out.push_str(&format!("{pad}</Item>\n"));
+    }
+
+    fn reference(&mut self, r: Option<usize>) -> String {
+        match r {
+            Some(r) if self.written(r) => self.id(r),
+            _ => "null".into(),
+        }
+    }
+
+    /// One property as one line, or none for a value only a place file
+    /// holds (a script's bytecode, a value kept outside the place).
+    fn value(&mut self, name: &str, v: &Value) -> Option<String> {
+        let n = escape(name);
+        let el = |tag: &str, body: String| format!("<{tag} name=\"{n}\">{body}</{tag}>");
+        let xyz = |v: &[f32]| format!("<X>{}</X><Y>{}</Y><Z>{}</Z>", f(v[0]), f(v[1]), f(v[2]));
+        let frame = |rot: &[f32; 9], pos: &[f32; 3]| {
+            let mut s = xyz(pos);
+            for (k, r) in [
+                "R00", "R01", "R02", "R10", "R11", "R12", "R20", "R21", "R22",
+            ]
+            .iter()
+            .zip(rot)
+            {
+                s.push_str(&format!("<{k}>{}</{k}>", f(*r)));
+            }
+            s
+        };
+        let list = |v: &[f32]| v.iter().map(|x| format!("{} ", f(*x))).collect::<String>();
+        Some(match v {
+            Value::String(bytes) => match std::str::from_utf8(bytes) {
+                Ok(text) if text.chars().all(|c| c >= ' ' || c == '\n' || c == '\t') => {
+                    el("string", escape(text))
+                }
+                _ => el("BinaryString", to_base64(bytes)),
+            },
+            Value::Bool(b) => el("bool", b.to_string()),
+            Value::Int32(i) => el("int", i.to_string()),
+            Value::Int64(i) => el("int64", i.to_string()),
+            Value::Float32(x) => el("float", f(*x)),
+            Value::Float64(x) => el("double", f64s(*x)),
+            Value::Enum(e) => el("token", e.to_string()),
+            Value::BrickColor(b) => el("BrickColor", b.to_string()),
+            Value::Vector2(v) => el("Vector2", format!("<X>{}</X><Y>{}</Y>", f(v[0]), f(v[1]))),
+            Value::Vector3(v) => el("Vector3", xyz(v)),
+            Value::Vector3int16(v) => el(
+                "Vector3int16",
+                format!("<X>{}</X><Y>{}</Y><Z>{}</Z>", v[0], v[1], v[2]),
+            ),
+            Value::CFrame { rot, pos, .. } => el("CoordinateFrame", frame(rot, pos)),
+            Value::OptionalCFrame(None) => el("OptionalCoordinateFrame", String::new()),
+            Value::OptionalCFrame(Some((rot, _, pos))) => el(
+                "OptionalCoordinateFrame",
+                format!("<CFrame>{}</CFrame>", frame(rot, pos)),
+            ),
+            Value::Color3(c) => el(
+                "Color3",
+                format!("<R>{}</R><G>{}</G><B>{}</B>", f(c[0]), f(c[1]), f(c[2])),
+            ),
+            Value::Color3uint8(c) => el(
+                "Color3uint8",
+                (0xFF00_0000u32 | (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32)
+                    .to_string(),
+            ),
+            Value::UDim(s, o) => el("UDim", format!("<S>{}</S><O>{o}</O>", f(*s))),
+            Value::UDim2(s, o) => el(
+                "UDim2",
+                format!(
+                    "<XS>{}</XS><XO>{}</XO><YS>{}</YS><YO>{}</YO>",
+                    f(s[0]),
+                    o[0],
+                    f(s[1]),
+                    o[1]
+                ),
+            ),
+            Value::Rect(r) => el(
+                "Rect2D",
+                format!(
+                    "<min><X>{}</X><Y>{}</Y></min><max><X>{}</X><Y>{}</Y></max>",
+                    f(r[0]),
+                    f(r[1]),
+                    f(r[2]),
+                    f(r[3])
+                ),
+            ),
+            Value::Ray(r) => el(
+                "Ray",
+                format!(
+                    "<origin>{}</origin><direction>{}</direction>",
+                    xyz(&r[..3]),
+                    xyz(&r[3..])
+                ),
+            ),
+            Value::NumberRange(a, b) => el("NumberRange", format!("{} {} ", f(*a), f(*b))),
+            Value::NumberSequence(v) => el("NumberSequence", list(v)),
+            Value::ColorSequence(v) => el("ColorSequence", list(v)),
+            Value::Faces(x) => el("Faces", format!("<faces>{x}</faces>")),
+            Value::Axes(x) => el("Axes", format!("<axes>{x}</axes>")),
+            Value::PhysicalProperties { flags, values } if flags & 1 != 0 && values.len() >= 5 => {
+                let mut s = format!(
+                    "<CustomPhysics>true</CustomPhysics><Density>{}</Density><Friction>{}</Friction><Elasticity>{}</Elasticity><FrictionWeight>{}</FrictionWeight><ElasticityWeight>{}</ElasticityWeight>",
+                    f(values[0]),
+                    f(values[1]),
+                    f(values[2]),
+                    f(values[3]),
+                    f(values[4])
+                );
+                if flags & 2 != 0
+                    && let Some(a) = values.get(5)
+                {
+                    s.push_str(&format!(
+                        "<AcousticAbsorption>{}</AcousticAbsorption>",
+                        f(*a)
+                    ));
+                }
+                el("PhysicalProperties", s)
+            }
+            Value::PhysicalProperties { .. } => el(
+                "PhysicalProperties",
+                "<CustomPhysics>false</CustomPhysics>".into(),
+            ),
+            Value::SharedString(i) => {
+                let (hash, _) = self.dom.shared.get(*i)?;
+                el("SharedString", to_base64(hash))
+            }
+            Value::UniqueId(id) => el("UniqueId", id.iter().map(|b| format!("{b:02x}")).collect()),
+            Value::SecurityCapabilities(c) => el("SecurityCapabilities", c.to_string()),
+            Value::Font {
+                family,
+                weight,
+                style,
+                cached,
+            } => el(
+                "Font",
+                format!(
+                    "<Family><url>{}</url></Family><Weight>{weight}</Weight><Style>{}</Style><CachedFaceId><url>{}</url></CachedFaceId>",
+                    escape(&String::from_utf8_lossy(family)),
+                    if *style == 1 { "Italic" } else { "Normal" },
+                    escape(&String::from_utf8_lossy(cached))
+                ),
+            ),
+            Value::Ref(r) => el("Ref", self.reference(*r)),
+            Value::Content(Content::None) => el("Content", "<null></null>".into()),
+            Value::Content(Content::Uri(u)) => el(
+                "Content",
+                format!("<uri>{}</uri>", escape(&String::from_utf8_lossy(u))),
+            ),
+            Value::Content(Content::Object(r)) => {
+                let target = self.reference(*r);
+                el("Content", format!("<Ref>{target}</Ref>"))
+            }
+            Value::AssetContentMap(bytes) => el("AssetContentMap", to_base64(bytes)),
+            Value::Bytecode(_) | Value::Stored(_) => return None,
+        })
+    }
+}
+
+/// A 32-bit number as the shortest text that reads back to it.
+fn f(x: f32) -> String {
+    if x.is_nan() {
+        "NAN".into()
+    } else if x.is_infinite() {
+        if x > 0. { "INF".into() } else { "-INF".into() }
+    } else {
+        format!("{x}")
+    }
+}
+
+fn f64s(x: f64) -> String {
+    if x.is_nan() {
+        "NAN".into()
+    } else if x.is_infinite() {
+        if x > 0. { "INF".into() } else { "-INF".into() }
+    } else {
+        format!("{x}")
+    }
+}
+
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\r' => out.push_str("&#13;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn to_base64(bytes: &[u8]) -> String {
+    crate::sync::base64(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -545,5 +860,42 @@ mod tests {
         assert_eq!(part.get("Target"), Some(&Value::Ref(Some(light))));
         assert_eq!(dom.instances[light].name(), "Glow");
         assert_eq!(left, ["Part.Odd, a `MysteryType`"]);
+    }
+
+    #[test]
+    fn writes_what_it_reads() {
+        let (dom, _) = read(
+            r#"<roblox version="4">
+  <Item class="Model" referent="A">
+    <Properties>
+      <string name="Name">Map &lt;1&gt;</string>
+      <Ref name="PrimaryPart">B</Ref>
+    </Properties>
+    <Item class="Part" referent="B">
+      <Properties>
+        <string name="Name">Floor</string>
+        <CoordinateFrame name="CFrame"><X>12</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Vector3 name="size"><X>0.1</X><Y>1</Y><Z>2.5</Z></Vector3>
+        <Color3uint8 name="Color3uint8">4294901760</Color3uint8>
+        <token name="Material">256</token>
+        <Content name="TextureId"><uri>rbxassetid://5</uri></Content>
+        <double name="Far">INF</double>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>"#,
+        )
+        .unwrap();
+        let text = write(&dom);
+        let (again, left) = read(&text).unwrap();
+        assert!(left.is_empty(), "{left:?}");
+        assert_eq!(write(&again), text);
+        let map = &again.instances[again.roots[0]];
+        assert_eq!(map.name(), "Map <1>");
+        let floor = map.children[0];
+        assert_eq!(map.get("PrimaryPart"), Some(&Value::Ref(Some(floor))));
+        let floor = &again.instances[floor];
+        assert_eq!(floor.get("size"), Some(&Value::Vector3([0.1, 1., 2.5])));
+        assert_eq!(floor.get("Far"), Some(&Value::Float64(f64::INFINITY)));
     }
 }

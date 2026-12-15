@@ -838,6 +838,8 @@ let ding = Sound(SoundId: "rbxassetid://9120972444", Volume: 0.4, Parent: part)
 ding.Play()
 ```
 
+A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
@@ -973,6 +975,10 @@ Write the plain form first. Don't copy a field into a local to read it faster, k
 ## Studio plugins
 
 A tool for Studio is a Rivet folder with `[plugin]` in its `rivet.toml`, built and tested as a game is, not a Luau plugin kept beside the game. Its logic sits in functions its tests call off Roblox; its button handlers only read the selection, call them and record one undo step. `examples/tidy` is one.
+
+## What is built in Studio
+
+A map, a model to clone or a screen laid out by hand is built in Studio and kept in `place/` with Rivet's Keep button, not made by code that sets each part's properties, and not left only in the owner's place. Code that makes many of a thing clones the kept one.
 
 ## Files
 
