@@ -1339,10 +1339,47 @@ end
 	return nil, at
 end"#;
 
+/// `text` with the lines of a part only some games need: those between
+/// `--rivet:<part>` and `--rivet:else <part>` or `--rivet:end <part>` when
+/// `keep`, and those between `--rivet:else <part>` and its end when not.
+fn part(text: &str, name: &str, keep: bool) -> String {
+    let (start, other, end) = (
+        format!("--rivet:{name}"),
+        format!("--rivet:else {name}"),
+        format!("--rivet:end {name}"),
+    );
+    let mut out = String::new();
+    let mut skip = false;
+    for line in text.lines() {
+        match line.trim() {
+            l if l == start => skip = !keep,
+            l if l == other => skip = keep,
+            l if l == end => skip = false,
+            _ if !skip => {
+                out.push_str(line);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    out.pop();
+    out
+}
+
+/// The codec, with a set's lines only for a game that saves one.
+pub fn codec(sets: bool) -> String {
+    part(CODEC, "set", sets)
+}
+
+/// `.mine` on a client, with a set's lines only for a game that saves one.
+pub fn mine(sets: bool) -> String {
+    part(MINE, "set", sets)
+}
+
 /// How a saved struct's values are kept: turned to JSON and back by the shape
 /// the compiler writes for each struct. The server saves with it, and sends a
 /// client its `.mine` with it.
-pub const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
 local function rivet_decode(shape: any, raw: any): (boolean, any)
@@ -1404,6 +1441,24 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			end
 		end
 		return true, out
+--rivet:set
+	elseif shape.set then
+		-- Kept as a map to true. A map to bools an older save kept holds the
+		-- keys set to true, and a list holds its items.
+		local out = {}
+		for k, item in raw do
+			local fits, value
+			if item == true then
+				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			elseif item ~= false then
+				fits, value = rivet_decode(shape.key, item)
+			end
+			if fits and value ~= nil then
+				out[value] = true
+			end
+		end
+		return true, out
+--rivet:end set
 	end
 	-- A struct: a field that does not fit takes its default, and a struct
 	-- missing a field with none does not fit.
@@ -1472,6 +1527,17 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
+--rivet:set
+	elseif shape.set then
+		local out = {}
+		for k in v do
+			if shape.key == "string" and utf8.len(k) == nil then
+				return false, nil
+			end
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
+		end
+		return true, out
+--rivet:end set
 	end
 	local out = {}
 	for _, field in shape.fields do
@@ -2868,7 +2934,7 @@ pub fn rows(fields: bool) -> String {
 /// `Progress.mine` on a client: the record the server sends, copied into the
 /// same tables each time, so every name held for it or for what it holds
 /// stays good; then what follows it runs.
-pub const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
+const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
 	if type(shape) ~= "table" or shape.cases then
 		return new
 	elseif shape.maybe then
@@ -2886,14 +2952,22 @@ pub const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: 
 		for i = #new + 1, n do
 			old[i] = nil
 		end
+--rivet:set
+	elseif shape.map or shape.set then
+--rivet:else set
 	elseif shape.map then
+--rivet:end set
 		for k in old do
 			if new[k] == nil then
 				old[k] = nil
 			end
 		end
 		for k, item in new do
+--rivet:set
+			old[k] = if shape.set then true else rivet_merge(shape.map, old[k], item)
+--rivet:else set
 			old[k] = rivet_merge(shape.map, old[k], item)
+--rivet:end set
 		end
 	else
 		for _, field in shape.fields do
@@ -3052,9 +3126,13 @@ end
 function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
--- `Moment.now()`, on the same clock.
+-- `Moment.now()`, on the same clock. Roblox's server time moves between two
+-- reads in one frame, by about a microsecond, so each read is a microsecond
+-- past the last.
+local rivet_now_last = 0
 local function rivet_now(): number
-	return rivet_epoch + rivet_frame / 60
+	rivet_now_last = math.max(rivet_now_last + 1e-6, rivet_epoch + rivet_frame / 60)
+	return rivet_now_last
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
 local function rivet_thread(
@@ -3630,6 +3708,13 @@ end
 -- what the server hears of the action.
 local rivet_held = {}
 local rivet_states = {}
+-- Where a test's press of an `Aim` aims: a point, or a part, at its position.
+local function rivet_play_aim(v)
+	if typeof(v) == "Instance" then
+		return v.Position, v
+	end
+	return v, nil
+end
 function rivet_play.input(p, verb, moves, value)
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
@@ -3640,7 +3725,7 @@ function rivet_play.input(p, verb, moves, value)
 		rivet_held[p][key] = held
 		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
 		local function state()
-			if kind == "Bool" then
+			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
 					if v == true or (type(v) == "number" and v >= 0.5) then
 						return true
@@ -3667,7 +3752,7 @@ function rivet_play.input(p, verb, moves, value)
 			local now = state()
 			local was = rivet_states[p][key]
 			if was == nil then
-				was = if kind == "Bool" then false elseif kind == "Direction1D" then 0 else Vector2.zero
+				was = if kind == "Bool" or kind == "Aim" then false elseif kind == "Direction1D" then 0 else Vector2.zero
 			end
 			if now == was then
 				return
@@ -3675,13 +3760,17 @@ function rivet_play.input(p, verb, moves, value)
 			rivet_states[p][key] = now
 			local client = rivet_play.from(p, remote)
 			if hears == "presses" then
-				if now == true then
+				if now == true and kind == "Aim" then
+					client:FireServer(rivet_play_aim(value))
+				elseif now == true then
 					client:FireServer()
 				end
 			elseif hears == "releases" then
 				if now == false then
 					client:FireServer()
 				end
+			elseif now == true and kind == "Aim" then
+				client:FireServer(now, rivet_play_aim(value))
 			else
 				client:FireServer(now)
 			end
@@ -3890,6 +3979,286 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 	end)
 
 	return heard
+end"#;
+
+/// What `INPUT_HEARD` changes for a struct with an `Aim`: a press comes with
+/// where the player aimed, checked, and `Pressed` fires with it.
+const HEARD_AIM: [(&str, &str); 4] = [
+    (
+        r#"	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+"#,
+        r#"	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
+		end
+
+		return { at = at, part = part }
+	end
+"#,
+    ),
+    (
+        r#"		if hears == "presses" then
+"#,
+        r#"		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player) and aim ~= nil then
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+"#,
+    ),
+    (
+        r#"		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+"#,
+        r#"		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+"#,
+    ),
+    (
+        r#"			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+"#,
+        r#"			if kind == "Bool" or kind == "Aim" then
+				if v then
+					s.Pressed.fire(player, aim)
+"#,
+    ),
+];
+
+/// `INPUT_HEARD`, with `HEARD_AIM` when a struct the server hears has an
+/// `Aim`, so a game with none sends nothing of it.
+pub fn input_heard(aim: bool) -> String {
+    let mut out = INPUT_HEARD.to_string();
+    if aim {
+        for (from, to) in HEARD_AIM {
+            assert!(
+                out.contains(from),
+                "INPUT_HEARD lost a line HEARD_AIM changes"
+            );
+            out = out.replacen(from, to, 1);
+        }
+    }
+    out
+}
+
+/// A client's `Aim`s, after `INPUT_CLIENT` has made their actions, each a
+/// `Bool`: where the player aims as each is pressed, a ray from the camera
+/// 1,000 studs long past their own character, as Roblox's `Mouse.Hit` and
+/// `Mouse.Target` are: through the mouse with a keyboard and mouse, through
+/// the middle of the screen otherwise, where a dot shows on a gamepad. On
+/// touch, a tap on the world (`TouchTapInWorld`, which skips the screen's
+/// buttons) presses the `Aim` picked last with its button, the first until
+/// then, through a `Scriptable` binding, at the tap. Each `Aim`'s `Pressed`
+/// is Rivet's, with the aim; an `Aim` the server hears sends the aim with
+/// the press.
+pub const INPUT_AIM: &str = r#"local rivet_aim_input = game:GetService("UserInputService")
+local rivet_aim_taps = {}
+local rivet_aim_dotted = false
+
+local function rivet_aim_through(ray: Ray)
+	local params = RaycastParams.new()
+	local player = game:GetService("Players").LocalPlayer
+	local character = player and player.Character
+
+	if character ~= nil then
+		params.FilterDescendantsInstances = { character }
+	end
+
+	local found = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+
+	if found ~= nil then
+		return { at = found.Position, part = found.Instance }
+	end
+
+	return { at = ray.Origin + ray.Direction * 1000, part = nil }
+end
+
+local function rivet_aim_now()
+	local camera = workspace.CurrentCamera
+
+	if rivet_aim_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = rivet_aim_input:GetMouseLocation()
+		return rivet_aim_through(camera:ViewportPointToRay(mouse.X, mouse.Y))
+	end
+
+	local size = camera.ViewportSize
+	return rivet_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
+end
+
+local function rivet_aim_dot()
+	if rivet_aim_dotted then
+		return
+	end
+
+	rivet_aim_dotted = true
+	local player = game:GetService("Players").LocalPlayer
+	local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+	if gui == nil then
+		return
+	end
+
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "Rivet aim"
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+	screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+
+	rivet_aim_input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+	end)
+
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(8, 8)
+	dot.BackgroundColor3 = Color3.new(1, 1, 1)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = dot
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 1.5
+	edge.Color = Color3.new(0, 0, 0)
+	edge.Parent = dot
+	dot.Parent = screen
+	screen.Parent = gui
+end
+
+local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+	local out = {}
+	local aims = {}
+	local picked = nil
+
+	local function shade()
+		for _, a in aims do
+			if a.button ~= nil then
+				a.button.BackgroundTransparency = if a == (picked or aims[1]) then 0.1 else 0.45
+			end
+		end
+	end
+
+	for _, d in defs do
+		local action = actions[d[1]]
+		local text, hears, remote = d[2], d[3], d[4]
+		local list = {}
+		local pressed = {}
+
+		function pressed.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		out[d[1]] = pressed
+		local tap = Instance.new("InputBinding")
+		tap.Name = "Tap"
+		tap.Type = Enum.InputBindingType.Scriptable
+		tap.Parent = action
+		local aim = { action = action, tap = tap }
+		table.insert(aims, aim)
+
+		action.Pressed:Connect(function()
+			local t = rivet_aim_taps[action]
+			rivet_aim_taps[action] = nil
+			local where = if t ~= nil and os.clock() - t[2] < 0.5 then t[1] else rivet_aim_now()
+
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], where)
+				end
+			end
+		end)
+
+		if remote ~= nil then
+			if hears == "presses" then
+				pressed:Connect(function(where)
+					remote:FireServer(where.at, where.part)
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			else
+				pressed:Connect(function(where)
+					remote:FireServer(true, where.at, where.part)
+				end)
+
+				action.Released:Connect(function()
+					remote:FireServer(false)
+				end)
+			end
+		end
+
+		if text ~= nil then
+			task.spawn(function()
+				local holder = {}
+				rivet_touch_button(text, holder)
+				aim.button = holder.UIButton
+
+				if aim.button ~= nil then
+					aim.button.Activated:Connect(function()
+						picked = aim
+						shade()
+					end)
+
+					shade()
+				end
+			end)
+		end
+	end
+
+	rivet_aim_input.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
+		local aim = picked or aims[1]
+
+		if processed or aim == nil or not context.Enabled or not aim.action.Enabled then
+			return
+		end
+
+		local camera = workspace.CurrentCamera
+		rivet_aim_taps[aim.action] = { rivet_aim_through(camera:ScreenPointToRay(position.X, position.Y)), os.clock() }
+		aim.tap:Fire(true)
+		aim.tap:Fire(false)
+	end)
+
+	task.spawn(rivet_aim_dot)
+	return out
 end"#;
 
 /// An `input struct` on a client: its `InputContext` in ReplicatedStorage,

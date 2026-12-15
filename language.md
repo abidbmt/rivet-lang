@@ -594,7 +594,7 @@ for n in Countdown(left: 3) {
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items, and `list[a..b]` a new list of the items at `a` to `b`, as `for i in a..b` counts them: a range that counts nothing gives an empty list, and past either end it stops as `list[i]` does. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `list[i] += x` changes a place in place, as `x += 1` does a name, with each of `-= *= /= //= %= ^=`: `list` and `i` are worked out once, and the place stops past either end as `list[i]` does. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items, and `list[a..b]` a new list of the items at `a` to `b`, as `for i in a..b` counts them: a range that counts nothing gives an empty list, and past either end it stops as `list[i]` does. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
 
 `find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
 
@@ -604,6 +604,7 @@ let spots: [Vector3] = []
 spots.push(Vector3(0, 1, 0))
 print(primes[2])
 primes[1] = 1
+primes[2] += 10
 var sum = 0
 
 for p in primes {
@@ -709,7 +710,7 @@ let lost: Outcome[string] = .Failed("busy")
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -718,6 +719,8 @@ print(ages["Ana"] ?? 0)
 ages.remove("Ana")
 print(ages.len())
 ages["Bo"] = 4
+ages["Bo"] += 1
+ages["Cy"] += 1
 
 for (name, age) in ages {
     print("{name}: {age}")
@@ -1242,9 +1245,9 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
-While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
+While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name. A set is saved as the map it is in Luau, each value a key to `true`, so a field that was a map to `bool` loads as a set of the keys that were `true`, and one that was a list as a set of its items.
 
 ```rivet
 struct Plant {
@@ -1259,6 +1262,7 @@ saved struct Garden {
     best_wave: int = 0
     plants: [Plant] = []
     seeds: [Tool: int] = [.Sword: 1]
+    badges: Set[Tool] = Set([])
 }
 
 on Garden.added |player, garden| {
@@ -1630,13 +1634,15 @@ client fn pages(count: int) -> Frame {
 
 ### Input
 
-An `input struct` is what a player does, written once for every device. Each field is an action, and its type says what kind: a `bool` is a button, a `number` from -1 to 1 is two keys or a trigger, a `Vector2` is four keys or a stick. `@keys` names the keys and buttons that do it: a key or button (`.Space`, `.MouseLeftButton`, `.ButtonR2`), two keys for a `number` (`(.Q, .E)`: -1, then +1), four for a `Vector2` (`(.W, .A, .S, .D)`: up, left, down, right) or a stick (`.Thumbstick1`). Every action names a keyboard or mouse key and a gamepad button, and says what its touch button reads, `touch: "Swing"`, or `touch: nil` for none. A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone. Each is a compile error when missing.
+An `input struct` is what a player does, written once for every device. Each field is an action, and its type says what kind: a `bool` is a button, a `number` from -1 to 1 is two keys or a trigger, a `Vector2` is four keys or a stick, and an `Aim` is a button that says where the player aims. `@keys` names the keys and buttons that do it: a key or button (`.Space`, `.MouseLeftButton`, `.ButtonR2`), two keys for a `number` (`(.Q, .E)`: -1, then +1), four for a `Vector2` (`(.W, .A, .S, .D)`: up, left, down, right) or a stick (`.Thumbstick1`). Every action names a keyboard or mouse key and a gamepad button, and says what its touch button reads, `touch: "Swing"`, or `touch: nil` for none. A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone. Each is a compile error when missing.
 
 Rivet makes Roblox's own input actions from it on each client: `Net` is the InputContext, and `Net.swing` its InputAction, so `InputActionLabel(InputAction: Net.swing)` draws the key, button or finger for the device in hand, and `Net.Enabled = false` turns them all off. The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
 
 On the server, `on Net.swing.Pressed |player|` runs when a player presses it, `Released` when they let go, `StateChanged |player, value|` on any change, and `Net.of(player).swing` is its state now. Each client sends the server what the game hears of each action, and no more: each press alone, with no state, for an action the server hears only `Pressed`; each release alone for one it hears only `Released`; each change with its state for one whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`; nothing for one the server never names. The server checks what a client sends: a `bool` that isn't one, a number that isn't between -1 and 1, and more than 60 calls a second are dropped. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
 
 A `client input struct` stays on the client: its screens alone hear it, and the server can't. On a client, `Net.swing.GetState()` is its own player's state, and a screen that reads it follows it.
+
+An `Aim`'s press says where the player aims: `on Throwing.throw.Pressed |player, aim|` on the server, `|aim|` on a client. `aim.at` is the point a ray from the camera meets, 1,000 studs long and past the player's own character, as Roblox's `Mouse.Hit` is, or the ray's end when it meets nothing; `aim.part` is the part there, or `nil`. The ray goes through the mouse with a keyboard and mouse, and through the middle of the screen with a gamepad, where Rivet shows a dot. On touch a tap on the world presses it, through the tap, so an `Aim` needs no `touch:`; a struct with several gives each a touch button, which picks the one a tap presses, the first until then. Its state is whether it is held, a `bool`. The server drops a press whose point isn't a finite `Vector3` or whose part isn't a `BasePart`; what is near enough is the game's to check.
 
 ```rivet
 input struct Net {
@@ -1661,6 +1667,19 @@ on Net.swing.Pressed |player| {
 
 on Net.jar.StateChanged |player, value| {
     print("{player.Name} turns the jar {value}")
+}
+
+input struct Throwing {
+    @keys(.F, .ButtonL1)
+    throw: Aim
+}
+
+on Throwing.throw.Pressed |player, aim| {
+    print("{player.Name} throws at {aim.at.X}, {aim.at.Z}")
+
+    if let part = aim.part {
+        print("and hits {part.Name}")
+    }
 }
 
 client var showing = false
@@ -2156,7 +2175,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; a press of an `Aim` says where, `press(ana, .F, at: Vector3(0, 0, 20))` at a point and `at: crate` at a part, from its position; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -2337,7 +2356,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), and a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`).
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), and a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`).
 
 ```rivet
 fn struck(target: Model, _power: int) {

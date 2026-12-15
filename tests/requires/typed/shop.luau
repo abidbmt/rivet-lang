@@ -19,6 +19,7 @@ local shop: {
 	Bag: {
 		spend: (self: Bag, n: number) -> boolean,
 		full: () -> Bag,
+		["+"]: (self: Bag, other: Bag) -> Bag,
 	},
 	Rarity: {
 		Common: Rarity,

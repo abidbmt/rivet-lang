@@ -388,8 +388,7 @@ pub struct Simulation {
     }
 
     fn move_walking(self, cmd: Command) {
-        let state = self.state
-        let constants = self.constants
+        let Simulation(state, constants) = self
         var on_ground = self.do_ground_check(state.pos)
 
         -- Too steep to stand on is no ground, unless the character can't slide.

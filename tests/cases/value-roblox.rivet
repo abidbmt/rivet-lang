@@ -8,7 +8,7 @@ let marks: [Mark: int] = [:]
 
 fn mark(part: Part, at: Vector3) {
     let here = Mark(part: part, at: at)
-    marks[here] = (marks[here] ?? 0) + 1
+    marks[here] += 1
 }
 
 test("a mark is its part, its place and its look") {

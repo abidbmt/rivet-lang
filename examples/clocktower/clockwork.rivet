@@ -14,7 +14,7 @@ client fn face_text() -> string {
     match round {
         Waiting => "--:--"
         Climbing(ends) => clock_to(ends)
-        Resting(next, _, _) => clock_to(next)
+        Resting(next: at) => clock_to(at)
     }
 }
 

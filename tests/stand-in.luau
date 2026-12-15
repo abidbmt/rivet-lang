@@ -94,6 +94,12 @@ function Instance.new(class: string): any
 	return i
 end
 workspace = Instance.new("Workspace")
+-- Roblox's server time moves between two reads, by about a microsecond.
+local server_time = 0
+function workspace:GetServerTimeNow(): number
+	server_time = math.max(server_time + 1e-6, 1797283421 + now)
+	return server_time
+end
 function warn(...)
 	print("warning:", ...)
 end
