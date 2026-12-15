@@ -1541,6 +1541,18 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+### The Rivet a game needs
+
+A game names the Rivet it needs, or newer, at the top of its `rivet.toml`. `rivet new` writes the Rivet that made it. An older Rivet stops before reading any code, with the command to run:
+
+```toml
+rivet = "0.2.14"
+```
+
+```
+this game needs Rivet 0.2.14 or newer, and this is Rivet 0.2.9: run `rivet update`
+```
+
 ### Packages
 
 `rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.

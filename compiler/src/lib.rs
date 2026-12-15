@@ -46,6 +46,7 @@ pub mod tests;
 pub mod typed;
 pub mod types;
 pub mod update;
+pub mod version;
 pub mod waits;
 
 use diag::Diagnostic;
