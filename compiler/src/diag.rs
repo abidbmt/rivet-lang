@@ -15,9 +15,10 @@ pub struct Diagnostic {
     /// The edits that make the fix `help` names, when it names one edit:
     /// the editor offers each as a quick fix.
     fixes: Vec<Fix>,
-    /// Whether it marks a form Rivet changed, whose first fix writes the
-    /// form that replaced it: `rivet fix` makes that fix (`crate::fix`).
-    old_form: bool,
+    /// Whether `rivet fix` makes its first fix (`crate::fix`): an error's
+    /// for a form Rivet changed, which writes the form that replaced it, or
+    /// a warning's that is sure, which writes what the code means.
+    rewrite: bool,
 }
 
 /// One fix a diagnostic offers, as edits to the file. Those that need the
@@ -76,7 +77,7 @@ impl Diagnostic {
             help: None,
             lint: None,
             fixes: Vec::new(),
-            old_form: false,
+            rewrite: false,
         }
     }
 
@@ -122,14 +123,23 @@ impl Diagnostic {
     /// it in every file of a game.
     pub fn old_form(mut self, fix: Fix) -> Diagnostic {
         self.fixes.insert(0, fix);
-        self.old_form = true;
+        self.rewrite = true;
         self
     }
 
-    /// The fix that writes an old form as Rivet writes it now, if this
-    /// marks one.
-    pub fn new_form(&self) -> Option<&Fix> {
-        self.fixes.first().filter(|_| self.old_form)
+    /// A warning's fix that is sure: it writes what the code means, with
+    /// no choice left to the person, as `>` for a sort's `>=`. The editor
+    /// offers it first, and `rivet fix` makes it in every file of a game.
+    pub fn sure(mut self, fix: Fix) -> Diagnostic {
+        self.fixes.insert(0, fix);
+        self.rewrite = true;
+        self
+    }
+
+    /// The fix `rivet fix` makes, if this carries one: an old form written
+    /// as Rivet writes it now, or a warning's sure fix.
+    pub fn rewrite(&self) -> Option<&Fix> {
+        self.fixes.first().filter(|_| self.rewrite)
     }
 
     /// `help: did you mean `near`?`, with the fix that writes `near` in

@@ -1,0 +1,47 @@
+-- A sort's function that is one `>=` or `<=` puts a tie both ways, so the
+-- sort turns tied items around, and warns. `>` and `<` keep ties in the
+-- order they had, as does a function of more than one comparison.
+struct Player {
+    name: string
+    score: int
+}
+
+fn names(board: [Player]) -> string {
+    board.map(|player| player.name).join(" ")
+}
+
+fn lowest_first(a: Player, b: Player) -> bool {
+    a.score <= b.score
+}
+
+let board = [
+    Player(name: "Ana", score: 3),
+    Player(name: "Di", score: 5),
+    Player(name: "Cy", score: 3),
+    Player(name: "Bo", score: 5),
+    Player(name: "Ed", score: 5),
+]
+
+let kept = board.copy()
+kept.sort(|a, b| a.score > b.score)
+print(names(kept))
+
+let turned = board.copy()
+turned.sort(|a, b| a.score >= b.score)
+print(names(turned))
+
+let low = board.copy()
+low.sort(lowest_first)
+print(names(low))
+
+let low_kept = board.copy()
+
+low_kept.sort(|a, b| {
+    a.score < b.score
+})
+
+print(names(low_kept))
+
+let by_name = board.copy()
+by_name.sort(|a, b| a.score > b.score or (a.score == b.score and a.name < b.name))
+print(names(by_name))

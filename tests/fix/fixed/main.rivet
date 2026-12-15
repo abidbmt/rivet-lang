@@ -39,3 +39,13 @@ for n in Countdown(left: 3) {
 for n in Countdown(left: 2) {
     print(n)
 }
+
+let scores = [3, 5, 3]
+scores.sort(|a, b| a > b)
+print(scores.len())
+
+fn halfway(low: number, high: number) -> number {
+    math.lerp(low, high, 0.5)
+}
+
+print(halfway(2, 4))

@@ -93,7 +93,7 @@ pub struct Catch {
 -- A fish's weight from a roll between 0 and 1, to a tenth of a kilogram.
 pub fn weigh(fish: Fish, roll: number) -> number {
     let range = fish.weight_range()
-    math.max(0.1, math.round((range.X + (range.Y - range.X) * roll) * 10) / 10)
+    math.max(0.1, math.round(math.lerp(range.X, range.Y, roll) * 10) / 10)
 }
 
 -- What a catch sells for, with the market's want for it in hundredths: 150 is half as much again.
