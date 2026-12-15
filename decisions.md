@@ -3314,6 +3314,42 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
   undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
 
+2026-12-15  `rivet repl`: type Rivet, see what it gives, with Roblox's Instances on the stand-in server
+  before:  -- a file written to try one line, then `rivet run`, then the file thrown away
+           $ rivet run try.rivet
+  after:   $ rivet repl
+           > let speed = 5
+           speed: int = 5
+           > fn far(seconds: number) -> number {
+           .     speed * seconds
+           . }
+           > far(2)
+           10: number
+           > let speed = 7
+           speed: int = 7
+           > far(2)
+           14: number
+           > let rock = Part(Name: "Rock", Size: Vector3(4, 1, 2))
+           rock: Part = Part(Name: "Rock")
+           > rock.Size
+           Vector3(4, 1, 2): Vector3
+  why:     item P17 of research/product: seven of the ten toolchains read ship a REPL, and 442 collected projects
+           and DevForum posts ask to try a line of Luau (research/product/ranking.md). Each entry runs the whole
+           session again, from the start, rather than only the new lines in a Luau that stays open: then every
+           entry is checked with all the others as one program, compiled by the same writer as a game, so a
+           struct, an enum case or a list is the same value in every line. A Luau that stays open would need the
+           writer to keep every top-level name in a table across chunks, and an enum case's frozen table made
+           again in a later chunk would no longer be `==` to one kept from before. Running again costs nothing a
+           person sees: 31 entries took 0.23 s in all. It runs on the stand-in server, where a test that reaches
+           Roblox runs off it, whose random numbers and clock start the same each run, so a value stays what it
+           was. So `Part(...)`, a property and `await task.wait(2)` work, as nowhere else off Studio. A value on
+           its own is shown as Rivet writes it, with its type after a colon, as `let x: int` writes a type. A
+           name declared again takes the old one's place, so a function or a number can be fixed and what uses
+           it sees the fix. An entry that doesn't check or stops is not kept, so the session always runs.
+           Left: a REPL inside a game's own files, which would run the game's start each time, and whose round
+           may wait forever.
+  undo:    easy: repl.rs, main.rs `repl`, lib.rs `compile_repl`
+
 2026-12-15  docs/: the documentation, every sample checked by cargo test
   before:  language.md, every form as short code, and each game's page; nothing that teaches,
            nothing that says what an error means, and samples that nobody runs
@@ -3607,38 +3643,51 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            `rivet new`'s to write (step 16).
   undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes
 
-2026-12-15  `rivet repl`: type Rivet, see what it gives, with Roblox's Instances on the stand-in server
-  before:  -- a file written to try one line, then `rivet run`, then the file thrown away
-           $ rivet run try.rivet
-  after:   $ rivet repl
-           > let speed = 5
-           speed: int = 5
-           > fn far(seconds: number) -> number {
-           .     speed * seconds
-           . }
-           > far(2)
-           10: number
-           > let speed = 7
-           speed: int = 7
-           > far(2)
-           14: number
-           > let rock = Part(Name: "Rock", Size: Vector3(4, 1, 2))
-           rock: Part = Part(Name: "Rock")
-           > rock.Size
-           Vector3(4, 1, 2): Vector3
-  why:     item P17 of research/product: seven of the ten toolchains read ship a REPL, and 442 collected projects
-           and DevForum posts ask to try a line of Luau (research/product/ranking.md). Each entry runs the whole
-           session again, from the start, rather than only the new lines in a Luau that stays open: then every
-           entry is checked with all the others as one program, compiled by the same writer as a game, so a
-           struct, an enum case or a list is the same value in every line. A Luau that stays open would need the
-           writer to keep every top-level name in a table across chunks, and an enum case's frozen table made
-           again in a later chunk would no longer be `==` to one kept from before. Running again costs nothing a
-           person sees: 31 entries took 0.23 s in all. It runs on the stand-in server, where a test that reaches
-           Roblox runs off it, whose random numbers and clock start the same each run, so a value stays what it
-           was. So `Part(...)`, a property and `await task.wait(2)` work, as nowhere else off Studio. A value on
-           its own is shown as Rivet writes it, with its type after a colon, as `let x: int` writes a type. A
-           name declared again takes the old one's place, so a function or a number can be fixed and what uses
-           it sees the fix. An entry that doesn't check or stops is not kept, so the session always runs.
-           Left: a REPL inside a game's own files, which would run the game's start each time, and whose round
-           may wait forever.
-  undo:    easy: repl.rs, main.rs `repl`, lib.rs `compile_repl`
+2026-12-15  The ports, the cases and the bench harnesses in the guide's forms; a port keeps what its original prints
+  before:  pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               for e in playerData[player]?.equipment ?? [] {
+                   if e.position == position {
+                       return e
+                   }
+               }
+
+               nil
+           }
+
+           manifest.health.Value = manifest.health.Value - damageData.damage
+
+           if animationName == "strike1" { ... } else if animationName == "strike2" { ... } else if ...
+
+           fn middle(times: [number]) -> number {                -- every bench: an insertion sort by hand
+               for i in 2..times.len() {
+                   ...
+               }
+
+               times[(times.len() + 1) // 2]
+           }
+  after:   pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               playerData[player]?.equipment.find(|e| e.position == position)
+           }
+
+           manifest.health.Value -= damageData.damage
+
+           match animationName {
+               "strike1" => { ... }
+               "strike2" => { ... }
+               _ => {}
+           }
+
+           fn middle(times: [number]) -> number {
+               times.sort(|a, b| a < b)
+
+               times[(times.len() + 1) // 2]
+           }
+  why:     the owner, 2026-12-15: the ports and the code Claude wrote aren't ideal Rivet. Vesteria's and WTH's ports take
+           `+=`, `find` and `match`; seven cases read `Players.LocalPlayer!` once as `me`, build a model as one tree and
+           take `pop()`; the benches' set-up and timing lines take `sort`, `_` and `match`, and the timed lines are
+           unchanged, so every bench's world is the same as before. A port still prints exactly what its original prints,
+           so it keeps the original's shape where that shows: simple-game's hand-made leaderstats and Sound, Vesteria's
+           per-player maps and animation ids, WTH's `InputBegan`. Their warnings stay in each `warnings.out`, as the
+           record of what Rivet would write instead. The screens bench's four functions are called by its Luau harness,
+           so they stay.
+  undo:    easy: each file's own diff
