@@ -329,9 +329,14 @@ client fn shop_row(helper: Helper) -> Frame {
     }
 }
 
+client input struct Anvil {
+    @keys(.F, .ButtonX, touch: nil)
+    strike: bool
+}
+
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
         -- What you have, what your helpers make, and how near the next sharpening is.
@@ -507,10 +512,7 @@ client {
         }
     }
 
-    -- F strikes too.
-    on UserInputService.InputBegan |input, typing| {
-        if not typing and input.KeyCode == .F {
-            strike()
-        }
+    on Anvil.strike.Pressed {
+        strike()
     }
 }

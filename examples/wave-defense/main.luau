@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1250 94 1257 19 1258 28 1260 48 1261 49 1262 50 1263 49 1264 51 1265 49 1266 48 1268 55 1269 56 1270 57 1271 56 1272 58 1273 56 1274 55 1276 94 1286 95 1299 101 1300 102 1301 103 1302 104 1303 105 1305 108 1306 109 1307 110 1309 112 1311 113 1312 114 1313 115 1314 116 1315 117 1316 118 1317 119 1318 112 1321 123 1322 124 1323 125 1324 126 1326 127 1327 128 1328 129 1329 132 1330 133 1331 134 1332 135 1333 136 1334 137 1335 140 1336 141 1337 142 1338 143 1339 144 1340 145 1341 146 1343 149 1344 150 1345 151 1349 155 1350 156 1356 157 1360 161 1361 162 1364 161 1366 165 1390 166 1396 167 1397 169 1400 170 1401 171 1404 174 1406 176 1407 177 1408 178 1411 181 1412 187 1413 189 1414 190 1415 191 1416 192 1417 193 1418 194 1419 195 1420 198 1421 199 1422 200 1423 201 1426 165 1429 205 1430 206 1431 208 1436 209 1439 211 1442 212 1443 213 1444 214 1447 217 1451 218 1452 219 1455 222 1458 224 1459 225 1460 226 1462 228 1466 232 1469 233 1471 235 1472 236 1477 240 1478 241 1484 249 1485 250 1486 251 1487 252 1490 255 1491 256 1494 257 1497 260 1498 261 1500 262 1502 264 1503 265 1506 268 1509 269 1510 270 1511 271 1512 272 1513 273 1514 274 1515 275 1517 278 1518 279 1521 282 1526 287 1527 288 1528 289 1529 290 1533 294 1550 296 1553 297 1554 298 1555 299 1559 303 1577 306 1578 307 1579 308 1583 313 1584 314 1586 316 1589 317 1590 319 1591 320 1592 321 1593 322 1594 323 1595 324 1596 325 1597 326 1598 327 1599 328 1600 331 1604 335 1605 336 1606 337 1612 339 1613 340 1617 344 1618 345 1619 346 1621 348 1622 349 1625 352 1626 353 1629 356 1632 359 1633 360 1638 362 1642 364 1643 365 1644 366 1649 370 1650 371 1652 373 1653 374 1656 377 1657 378 1659 380 1662 383 1666 387 1671 389 1672 390 1673 391 1678 395 1679 396 1680 397 1685 403 1686 404 1687 405 1688 406 1689 407 1690 408 1691 409 1694 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1252 113 1259 15 1260 16 1262 18 1263 19 1264 20 1265 21 1268 24 1271 27 1272 28 1273 29 1277 37 1278 46 1280 66 1281 67 1282 68 1283 67 1284 69 1285 67 1286 66 1288 73 1289 74 1290 75 1291 74 1292 76 1293 74 1294 73 1296 113 1306 114 1319 120 1320 121 1321 122 1322 123 1323 124 1325 127 1326 128 1327 129 1329 131 1331 132 1332 133 1333 134 1334 135 1335 136 1336 137 1337 138 1338 131 1341 142 1342 143 1347 144 1348 143 1350 145 1351 143 1353 146 1354 143 1356 147 1357 143 1358 142 1360 151 1361 152 1362 153 1363 154 1365 155 1366 156 1368 158 1369 159 1375 160 1378 161 1383 162 1384 163 1385 164 1386 165 1387 166 1388 160 1392 159 1395 151 1397 171 1398 172 1404 173 1408 177 1409 178 1412 177 1414 181 1438 182 1444 183 1445 185 1448 186 1449 187 1452 190 1454 192 1455 193 1456 194 1459 197 1460 203 1461 205 1462 206 1463 207 1464 208 1465 209 1466 210 1467 211 1468 214 1469 215 1470 216 1471 217 1474 181 1477 221 1478 222 1480 224 1481 225 1484 227 1485 228 1487 229 1488 230 1491 233 1495 234 1496 235 1499 238 1503 240 1504 241 1505 242 1507 244 1511 248 1514 249 1516 251 1517 252 1522 256 1523 257 1529 265 1530 266 1531 267 1532 268 1535 271 1536 272 1539 273 1542 276 1543 277 1545 278 1547 280 1548 281 1551 284 1554 285 1555 286 1556 287 1557 288 1558 289 1559 290 1560 291 1562 294 1563 295 1566 298 1571 303 1572 304 1573 305 1574 306 1578 310 1595 312 1596 313 1597 314 1598 315 1602 319 1620 322 1621 323 1622 324 1626 329 1627 330 1629 332 1630 333 1631 335 1632 336 1633 337 1634 338 1635 339 1636 340 1637 341 1638 342 1639 343 1640 344 1641 347 1645 351 1646 352 1647 353 1653 355 1654 356 1658 360 1659 361 1661 362 1663 364 1664 365 1667 368 1668 369 1672 374 1673 375 1674 376 1676 377 1678 379 1679 380 1682 383 1683 384 1686 387 1687 388 1690 391 1691 392 1700 396 1701 392 1703 400 1704 401 1705 402 1708 403 1714 404 1715 405 1716 406 1720 410 1721 411 1722 412 1723 413 1724 414 1725 415 1728 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 31}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -455,6 +455,8 @@ end
 
 local rivet_shows = {
 	false,
+	rivet_set(), -- base_health
+	rivet_set(), -- stage
 	rivet_set(), -- Progress.coins
 }
 
@@ -1254,6 +1256,24 @@ end, {
 	{"best_wave", "int", nil},
 }, false)
 
+@native local function count_down(seconds: number, shown)
+	local left: number = seconds
+
+	while left > 0 do
+		shown(left)
+		task.wait(1)
+		left -= 1
+	end
+
+	shown(0)
+end
+
+@native local function wait_for_players(count: number)
+	while #Players:GetPlayers() < count do
+		task.wait(1)
+	end
+end
+
 local PATH: {any} = {Vector3.new(-48, 1, -40), Vector3.new(-48, 1, 24), Vector3.new(0, 1, 24), Vector3.new(0, 1, -24), Vector3.new(48, 1, -24), Vector3.new(48, 1, 40)}
 local WAVES: {any} = {5, 8, 12, 18, 25}
 
@@ -1273,7 +1293,7 @@ local function name(kind: number)
 	end
 end
 
-Progress.loaded:Connect(rivet_thread("`on` at main.rivet:80", function(rivet_player, rivet_it: {any})
+Progress.loaded:Connect(rivet_thread("`on` at main.rivet:82", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
@@ -1291,7 +1311,7 @@ Progress.loaded:Connect(rivet_thread("`on` at main.rivet:80", function(rivet_pla
 			_2.Value = rivet_it.coins
 		end
 
-		rivet_follow(_2, _3, rivet_shows[2])
+		rivet_follow(_2, _3, rivet_shows[4])
 		_2.Parent = rivet_board
 	end
 end, true))
@@ -1300,11 +1320,11 @@ local enemies: {any} = {}
 local buildings: {any} = {}
 local grid: {any} = {}
 local base_health: number = 10
-local round: {any} = {"Lobby", os.clock() + 15}
+local stage: {any} = {"Lobby", 15}
 
 for i = 1, #PATH - 1 do
-	local a: vector = PATH[i] - Vector3.new(0, 0.9, 0)
-	local b: vector = PATH[i + 1] - Vector3.new(0, 0.9, 0)
+	local a: vector = (PATH[i] or rivet_past_end(PATH, i)) - Vector3.new(0, 0.9, 0)
+	local b: vector = (PATH[i + 1] or rivet_past_end(PATH, i + 1)) - Vector3.new(0, 0.9, 0)
 
 	do
 		local _4 = Instance.new("Part")
@@ -1318,33 +1338,61 @@ for i = 1, #PATH - 1 do
 	end
 end
 
-local base = Instance.new("Part")
-base.Name = "Base"
-base.Size = Vector3.new(10, 6, 10)
-local _5 = #PATH
-base.CFrame = CFrame.new((PATH[_5] or rivet_past_end(PATH, _5)) + Vector3.new(0, 2, 0))
-base.Color = Color3.fromRGB(240, 220, 120)
-base.Anchored = true
-base.Parent = workspace
-local sign = Instance.new("BillboardGui")
-sign.Size = UDim2.new(0, 360, 0, 60)
-sign.StudsOffset = Vector3.new(0, 7, 0)
-sign.AlwaysOnTop = true
-sign.Adornee = base
-sign.Parent = base
-local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, 0, 1, 0)
-status.BackgroundTransparency = 1
-status.TextScaled = true
-status.TextColor3 = Color3.fromRGB(255, 255, 255)
-status.TextStrokeTransparency = 0
-status.Parent = sign
+local function sign_text()
+	local _5 = stage
+	local _6 = _5[1]
 
-local function show(text: string)
-	if status.Text ~= text then
-		status.Text = text
+	if _6 == "Lobby" then
+		local seconds = _5[2]
+		return `Wave 1 in {seconds}`
+	elseif _6 == "Fighting" then
+		local wave = _5[2]
+		return `Wave {wave} of {#WAVES}, base {base_health}`
+	elseif _6 == "Resting" then
+		local wave, seconds = _5[2], _5[3]
+		return `Wave {wave + 1} in {seconds}`
+	else
+		local held = _5[2]
+		return if held then "The base held!" else "The base fell"
 	end
 end
+
+local part_ = Instance.new("Part")
+part_.Name = "Base"
+part_.Size = Vector3.new(10, 6, 10)
+local _7 = #PATH
+part_.CFrame = CFrame.new((PATH[_7] or rivet_past_end(PATH, _7)) + Vector3.new(0, 2, 0))
+part_.Color = Color3.fromRGB(240, 220, 120)
+part_.Anchored = true
+
+do
+	local billboardgui = Instance.new("BillboardGui")
+	billboardgui.Size = UDim2.new(0, 360, 0, 60)
+	billboardgui.StudsOffset = Vector3.new(0, 7, 0)
+	billboardgui.AlwaysOnTop = true
+
+	do
+		do
+			local _8 = Instance.new("TextLabel")
+
+			local function _9()
+				_8.Text = sign_text()
+			end
+
+			rivet_follow(_8, _9, rivet_shows[2], rivet_shows[3])
+			_8.Size = UDim2.new(1, 0, 1, 0)
+			_8.BackgroundTransparency = 1
+			_8.TextScaled = true
+			_8.TextColor3 = Color3.fromRGB(255, 255, 255)
+			_8.TextStrokeTransparency = 0
+			_8.Parent = billboardgui
+		end
+	end
+
+	billboardgui.Parent = part_
+end
+
+part_.Parent = workspace
 
 @native local function pay(player, coins: number)
 	local progress: {any} = Progress.saves[player]
@@ -1354,13 +1402,13 @@ end
 	end
 
 	progress.coins += coins
-	rivet_show(rivet_shows[2])
+	rivet_show(rivet_shows[4])
 end
 
 @native local function key_of(at: vector)
-	local _6 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
-	if _6 * 0 ~= 0 then rivet_whole("math.floor") end
-	return _6
+	local _10 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
+	if _10 * 0 ~= 0 then rivet_whole("math.floor") end
+	return _10
 end
 
 local function build(player, rivet_b)
@@ -1428,18 +1476,14 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 
 @native local function step(now: number, dt: number)
 	local reach: number = 6 * dt
-	local PATH: {any} = PATH
-	local PATH_len: number = #PATH
-	local grid: {any} = grid
 
 	for _, enemy: {any} in enemies do
-		local _7 = enemy.goal
+		local _11 = enemy.goal
 
-		if _7 == "Walking" then
-			local enemy_next: number = enemy.next
-
-			if enemy_next > PATH_len then
+		if _11 == "Walking" then
+			if enemy.next > #PATH then
 				base_health -= 1
+				rivet_show(rivet_shows[2])
 				enemy.health = 0
 				continue
 			end
@@ -1452,6 +1496,7 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 				continue
 			end
 
+			local enemy_next: number = enemy.next
 			local PATH_item: vector = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)
 			local offset: vector = PATH_item - enemy_position
 
@@ -1461,7 +1506,7 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 			else
 				enemy.position = enemy_position + vector.normalize(offset) * reach
 			end
-		elseif _7 == "Hitting" then
+		elseif _11 == "Hitting" then
 			local building, next_swing = enemy.goal_1, enemy.goal_2
 			local building_health: number = building.health
 
@@ -1514,7 +1559,7 @@ end
 			shot.CanCollide = false
 			shot.Parent = workspace
 
-			task.delay(0.1, rivet_thread("`after` at main.rivet:264", function()
+			task.delay(0.1, rivet_thread("`after` at main.rivet:263", function()
 				shot:Destroy()
 			end, true))
 
@@ -1531,23 +1576,21 @@ end
 	end
 
 	do
-		local _8 = 0
+		local _12 = 0
 
-		for _9 = 1, #enemies do
-			local enemy = enemies[_9]
+		for _13 = 1, #enemies do
+			local enemy = enemies[_13]
 
 			if enemy.health > 0 then
-				_8 += 1
-				enemies[_8] = enemy
+				_12 += 1
+				enemies[_12] = enemy
 			end
 		end
 
-		for _9 = #enemies, _8 + 1, -1 do
-			enemies[_9] = nil
+		for _13 = #enemies, _12 + 1, -1 do
+			enemies[_13] = nil
 		end
 	end
-
-	local grid: {any} = grid
 
 	for _, building: {any} in buildings do
 		if building.health <= 0 then
@@ -1557,19 +1600,19 @@ end
 	end
 
 	do
-		local _10 = 0
+		local _14 = 0
 
-		for _11 = 1, #buildings do
-			local building = buildings[_11]
+		for _15 = 1, #buildings do
+			local building = buildings[_15]
 
 			if building.health > 0 then
-				_10 += 1
-				buildings[_10] = building
+				_14 += 1
+				buildings[_14] = building
 			end
 		end
 
-		for _11 = #buildings, _10 + 1, -1 do
-			buildings[_11] = nil
+		for _15 = #buildings, _14 + 1, -1 do
+			buildings[_15] = nil
 		end
 	end
 end
@@ -1581,12 +1624,10 @@ end
 end
 
 @native local function spawn_wave(wave: number)
-	local PATH_item_: vector = PATH[1]
-	local back: vector = vector.normalize(PATH_item_ - PATH[2])
-	local enemies: {any} = enemies
+	local back: vector = vector.normalize(PATH[1] - PATH[2])
 
 	for i = 1, WAVES[wave] or rivet_past_end(WAVES, wave) do
-		local position: vector = PATH_item_ + back * (i * 4)
+		local position: vector = PATH[1] + back * (i * 4)
 		local part = Instance.new("Part")
 		part.Name = "Enemy"
 		part.Shape = Enum.PartType.Ball
@@ -1601,7 +1642,7 @@ end
 	end
 end
 
-@native local function end_round(now: number, waves_held: number)
+@native local function end_round(held: number)
 	for _, player in Players:GetPlayers() do
 		local progress: {any} = Progress.saves[player]
 
@@ -1609,14 +1650,15 @@ end
 			continue
 		end
 
-		if waves_held > progress.best_wave then
-			progress.best_wave = waves_held
+		if held > progress.best_wave then
+			progress.best_wave = held
 		end
 	end
 
-	local won: boolean = waves_held == #WAVES
-	remote_tell:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
-	show(if won then "The base held!" else "The base fell")
+	local won: boolean = held == #WAVES
+	stage = {"Over", won}
+	rivet_show(rivet_shows[3])
+	remote_tell:FireAllClients(if won then "The base held!" else `The base fell after {held} waves`)
 
 	for _, enemy: {any} in enemies do
 		enemy.health = 0
@@ -1625,70 +1667,62 @@ end
 	for _, building: {any} in buildings do
 		building.health = 0
 	end
-
-	round = {"Over", now + 10}
 end
 
-@native local function step_round(now: number)
-	local _12 = round
-	local _13 = _12[1]
+@native local function play_waves()
+	for wave = 1, #WAVES do
+		stage = {"Fighting", wave}
+		rivet_show(rivet_shows[3])
+		spawn_wave(wave)
 
-	if _13 == "Lobby" then
-		local starts = _12[2]
-		local _14 = math.ceil(starts - now)
-		if _14 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave 1 in {_14}`)
-
-		if now >= starts then
-			round = {"Fighting", 1}
-			spawn_wave(1)
+		while #enemies > 0 and base_health > 0 do
+			task.wait(0.25)
 		end
-	elseif _13 == "Fighting" then
-		local wave = _12[2]
 
 		if base_health <= 0 then
-			end_round(now, wave - 1)
-		elseif #enemies == 0 then
-			for _, player in Players:GetPlayers() do
-				pay(player, 10)
+			return wave - 1
+		end
+
+		for _, player in Players:GetPlayers() do
+			pay(player, 10)
+		end
+
+		if wave < #WAVES then
+			local function _16(seconds: number)
+				stage = {"Resting", wave, seconds}
+				rivet_show(rivet_shows[3])
 			end
 
-			if wave == #WAVES then
-				end_round(now, wave)
-			else
-				round = {"Resting", wave, now + 6}
-			end
-		else
-			show(`Wave {wave} of {#WAVES}, base {base_health}`)
-		end
-	elseif _13 == "Resting" then
-		local wave, ends = _12[2], _12[3]
-		local _15 = wave + 1
-		local _16 = math.ceil(ends - now)
-		if _16 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave {_15} in {_16}`)
-
-		if now >= ends then
-			round = {"Fighting", wave + 1}
-			spawn_wave(wave + 1)
-		end
-	else
-		local again = _12[2]
-
-		if now >= again then
-			base_health = 10
-			round = {"Lobby", now + 15}
+			count_down(6, _16)
 		end
 	end
+
+	return #WAVES
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:389", @native function(dt: number)
+task.spawn(rivet_thread("`spawn` at main.rivet:369", @native function()
+	while true do
+		base_health = 10
+		rivet_show(rivet_shows[2])
+
+		local function _17(seconds: number)
+			stage = {"Lobby", seconds}
+			rivet_show(rivet_shows[3])
+		end
+
+		count_down(15, _17)
+		local held: number = play_waves()
+		end_round(held)
+		task.wait(10)
+	end
+end))
+
+RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:379", @native function(dt: number)
 	local now: number = os.clock()
 	step(now, dt)
 	fire(now)
 	clear()
 	draw()
-	step_round(now)
 end, true))
 
 rivet_saved_start({Progress})

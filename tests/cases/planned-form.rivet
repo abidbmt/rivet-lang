@@ -1,2 +1,1 @@
-type PlayerId = int
 let whole = 3.0 as int

@@ -51,6 +51,7 @@ const OFF_ROBLOX: &[&str] = &[
     "vector.",
     "os.clock",
     "os.time",
+    "rivet_now",
     "Vector3.new",
     "task.wait",
     "task.delay",
@@ -1005,4 +1006,185 @@ fn run_task(
         on_roblox: true,
         skipped: false,
     })
+}
+
+/// How one `bench` went under `rivet bench`: on Luau's interpreter and with
+/// its native code, or why it was not timed.
+pub struct Timing {
+    pub name: String,
+    /// Each way it ran: `interpreted` or `native`, the middle run's seconds,
+    /// half the spread of the middle half of the runs, as a share of the
+    /// middle, and how many runs.
+    pub ways: Vec<(&'static str, f64, f64, u64)>,
+    /// Why it was not timed, or how it failed.
+    pub detail: String,
+    pub passed: bool,
+}
+
+/// Times each `bench` of a tests' module, `budget` seconds each way: on
+/// Luau's interpreter, then with its native code, as a Roblox server runs a
+/// function marked `@native`. Each runs in a Luau of its own, as a test does.
+pub fn bench(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    benches: &[String],
+    budget: f64,
+) -> Result<Vec<Timing>, String> {
+    let dir = std::env::temp_dir().join(format!(
+        "rivet-bench-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("tests.luau");
+    let result = (|| {
+        for (rel, text) in &module.beside {
+            let path = dir.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&file, &module.text).map_err(|e| e.to_string())?;
+        let chunk = file.to_string_lossy().into_owned();
+        let go = |native: bool, args: &[String]| -> Result<String, String> {
+            let mut command = Command::new(luau);
+            if native {
+                command.arg("--codegen");
+            }
+            let out = command
+                .arg(&file)
+                .arg("-a")
+                .args(args)
+                .output()
+                .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            Ok(module.map.translate(&printed(&out), &chunk))
+        };
+        let list = go(false, &[])?;
+        let mut timings = Vec::new();
+        for (i, name) in list.lines().enumerate() {
+            if !benches.iter().any(|b| b == name) {
+                continue;
+            }
+            let mut t = Timing {
+                name: name.to_string(),
+                ways: Vec::new(),
+                detail: String::new(),
+                passed: true,
+            };
+            for (way, native) in [("interpreted", false), ("native", true)] {
+                let out = go(native, &[(i + 1).to_string(), budget.to_string()])?;
+                let (said, result) = match out.rsplit_once("--rivet--\n") {
+                    Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
+                    None => (String::new(), format!("error\n{}", out.trim_end())),
+                };
+                let lines: Vec<&str> = result.lines().collect();
+                let numbers: Vec<f64> = lines
+                    .iter()
+                    .skip(1)
+                    .filter_map(|l| l.parse().ok())
+                    .collect();
+                match (lines.first(), numbers.as_slice()) {
+                    (Some(&"bench"), &[mid, low, high, runs]) => {
+                        let spread = if mid > 0.0 {
+                            (high - low) / 2.0 / mid
+                        } else {
+                            0.0
+                        };
+                        t.ways.push((way, mid, spread, runs as u64));
+                    }
+                    _ => {
+                        t.passed = false;
+                        let why = match result.split_once('\n') {
+                            Some(("expect", why)) => why.to_string(),
+                            Some(("error", why)) => format!("stopped with an error: {why}"),
+                            _ => result.clone(),
+                        };
+                        t.detail = why;
+                        if !said.trim().is_empty() {
+                            t.detail.push_str("\nit printed:\n");
+                            t.detail.push_str(said.trim_end());
+                        }
+                        break;
+                    }
+                }
+            }
+            timings.push(t);
+        }
+        Ok(timings)
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
+/// Seconds as a person reads them: `3.47 ms`, `812 ns`.
+pub fn seconds(s: f64) -> String {
+    let (v, unit) = if s >= 1.0 {
+        (s, "s")
+    } else if s >= 1e-3 {
+        (s * 1e3, "ms")
+    } else if s >= 1e-6 {
+        (s * 1e6, "µs")
+    } else {
+        (s * 1e9, "ns")
+    };
+    if v >= 100.0 {
+        format!("{v:.0} {unit}")
+    } else if v >= 10.0 {
+        format!("{v:.1} {unit}")
+    } else {
+        format!("{v:.2} {unit}")
+    }
+}
+
+/// A share as a percent: `2`, or `0.4` below 10.
+fn percent(share: f64) -> String {
+    let p = share * 100.0;
+    if p < 10.0 {
+        format!("{p:.1}")
+    } else {
+        format!("{p:.0}")
+    }
+}
+
+/// A count with its thousands apart: `276,479`.
+fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// `rivet bench`'s report: each bench, then each way it ran.
+///
+/// ```text
+/// a step of 2,000 enemies
+///       interpreted   3.47 ms a run   ±2%   288 runs
+///       native        1.09 ms a run   ±1%   917 runs
+/// ```
+pub fn bench_report(timings: &[Timing]) -> String {
+    let mut out = String::new();
+    for t in timings {
+        out.push_str(if t.passed { "" } else { "FAIL  " });
+        out.push_str(&t.name);
+        out.push('\n');
+        for (way, mid, spread, runs) in &t.ways {
+            out.push_str(&format!(
+                "      {way:<12}{:>9} a run   ±{}%   {} run{}\n",
+                seconds(*mid),
+                percent(*spread),
+                thousands(*runs),
+                if *runs == 1 { "" } else { "s" }
+            ));
+        }
+        for line in t.detail.lines() {
+            out.push_str("      ");
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }

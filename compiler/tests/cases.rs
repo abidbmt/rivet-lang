@@ -18,6 +18,9 @@
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
 //! - `x.coverage`: where there is one, what `rivet test --coverage` adds at -O1.
+//! - `x.bench`: for a case with `bench`es, what `rivet bench` reports at -O1,
+//!   each timing left out. Every bench of a case or example must be timed
+//!   both ways, interpreted and native.
 //! - `x.warn`: the warnings it gives, where it gives any. An example gives
 //!   none.
 //!
@@ -494,6 +497,70 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
         expect(&expected, &report, &mut failures, "coverage report");
     }
     assert!(ran >= 2, "no case reports coverage");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// `rivet bench` at -O1, briefly, for each case or example with a `bench`:
+/// every bench is timed both ways, and the report, its numbers left out, is
+/// the case's `x.bench`.
+#[test]
+fn benches_report_their_timings() {
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for path in cases() {
+        if path.with_extension("err").exists() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let file = if name == "main.rivet" {
+            rivet::project::load(path.parent().unwrap()).unwrap()
+        } else {
+            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+        };
+        let Ok(Some(plan)) = rivet::plan_tests(&file, Level::O1, false) else {
+            continue;
+        };
+        let p = &plan.program;
+        if p.benches.is_empty() {
+            continue;
+        }
+        let names: Vec<String> = p
+            .benches
+            .iter()
+            .map(|&b| p.fns[b as usize].test.clone().unwrap())
+            .collect();
+        let timings =
+            rivet::tests::bench(plan.off.as_ref().unwrap(), &luau_binary(), &names, 0.01).unwrap();
+        ran += 1;
+        for t in &timings {
+            if !t.passed || t.ways.len() != 2 || t.ways.iter().any(|w| w.1 <= 0.0 || w.3 == 0) {
+                failures.push(format!(
+                    "{}: the bench \"{}\" was not timed both ways:\n{}",
+                    path.display(),
+                    t.name,
+                    rivet::tests::bench_report(&timings)
+                ));
+            }
+        }
+        let expected = path.with_extension("bench");
+        if expected.exists() || !path.starts_with(repo().join("examples")) {
+            let report: String = rivet::tests::bench_report(&timings)
+                .lines()
+                .map(|l| match l.find(" a run") {
+                    Some(at) => format!(
+                        "{} a run\n",
+                        l[..at]
+                            .split_whitespace()
+                            .next()
+                            .map_or(l, |w| &l[..l.find(w).unwrap() + w.len()])
+                    ),
+                    None => format!("{l}\n"),
+                })
+                .collect();
+            expect(&expected, &report, &mut failures, "bench report");
+        }
+    }
+    assert!(ran >= 1, "no case has a bench");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 

@@ -44,7 +44,7 @@ enemy.goal, enemy.goal_1, enemy.goal_2 = "Stunned", 2.5, false
 print(describe(if enemy.goal == "Walking" then Goal_Walking else {enemy.goal, enemy.goal_1, enemy.goal_2}))
 print(enemy.goal == "Walking")
 enemy.health -= 6
-enemy.name = enemy.name .. " the Second"
+enemy.name ..= " the Second"
 print(`{enemy.name} has {enemy.health} health`)
 
 local function size(score: number)
@@ -57,7 +57,7 @@ local function size(score: number)
 	end
 end
 
-print(size(0) .. " " .. size(2) .. " " .. size(30))
+print(`{size(0)} {size(2)} {size(30)}`)
 local count: number = 0
 
 for _, goal: {any} in {Goal_Walking, {"Stunned", 1}, Goal_Walking} do

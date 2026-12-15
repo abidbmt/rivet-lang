@@ -119,3 +119,34 @@ fn setup_puts_the_studio_plugin_in() {
     );
     std::fs::remove_dir_all(&home).unwrap();
 }
+
+/// With Neovim used on this computer, `rivet setup` puts Rivet's plugin in
+/// its packages, once.
+#[cfg(not(windows))]
+#[test]
+fn setup_puts_the_neovim_plugin_in() {
+    let home = scratch("neovim");
+    std::fs::create_dir_all(home.join(".config/nvim")).unwrap();
+    let run = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .arg("setup")
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env("PATH", "/usr/bin:/bin")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let dir = home.join(".local/share/nvim/site/pack/rivet/start/rivet");
+    let said = run();
+    assert!(
+        said.contains(&format!("put Rivet's Neovim plugin in {}", dir.display())),
+        "{said}"
+    );
+    for (name, text) in rivet::setup::NEOVIM {
+        assert_eq!(&std::fs::read_to_string(dir.join(name)).unwrap(), text);
+    }
+    assert!(run().contains("Rivet's Neovim plugin is already in"));
+    std::fs::remove_dir_all(&home).unwrap();
+}

@@ -110,7 +110,7 @@ pub enum LoadError {
     At {
         file: String,
         text: String,
-        diag: crate::diag::Diagnostic,
+        diag: Box<crate::diag::Diagnostic>,
     },
 }
 
@@ -396,7 +396,7 @@ fn visit(
     let at = |diag| LoadError::At {
         file: name.to_string(),
         text: text.clone(),
-        diag,
+        diag: Box::new(diag),
     };
     for used in uses(text).map_err(at)? {
         let Some(file) = names.file(name, &used) else {

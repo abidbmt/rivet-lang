@@ -184,12 +184,20 @@ client remote fn unearthed(chest: Model, find: Find) {
         AlwaysOnTop: true,
         Parent: whole.Prize,
     ) {
-        TextLabel(Text: "+{worth(find)}", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: find_color(find), TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+        TextLabel(
+            Text: "+{worth(find)}",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: find_color(find),
+            TextStrokeTransparency: 0.3,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
     }
 
     for step in 1..12 {
         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)
-        whole.Prize.CFrame = whole.Prize.CFrame * CFrame(0, 0.12, 0)
+        whole.Prize.CFrame *= CFrame(0, 0.12, 0)
         await task.wait(0.03)
     }
 }

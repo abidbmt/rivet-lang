@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rivet</title>
-<meta name="claude:search" content="A playground for Rivet, a language for Roblox games that compiles to Luau: type Rivet on the left and see the Luau it becomes on the right, with each line linked to the lines it wrote. Each game also has a page of its key lines beside the Luau Rivet writes and hand-written Luau, and a page of common mistakes with the error Rivet gives. Like a compiler explorer.">
+<meta name="claude:search" content="Rivet's documentation and playground. Rivet is a language for Roblox games that compiles to Luau: the docs hold a tour from a first script to a whole game, guides, a reference, a Luau-to-Rivet guide and every error explained, each sample opening in the playground. In the playground, type Rivet on the left and see the Luau it becomes on the right, with each line linked to the lines it wrote. Each game also has a page of its key lines beside the Luau Rivet writes and hand-written Luau, and a page of common mistakes with the error Rivet gives. Like a compiler explorer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -24,7 +24,7 @@ a{color:var(--accent)}
 header{background:var(--band);color:var(--bandink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 18px;position:sticky;top:0;z-index:5}
 header b{font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 header b i{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffb38a,var(--accent) 55%,#8c2f08)}
-nav{display:flex;flex-wrap:wrap;gap:4px}
+header nav{display:flex;flex-wrap:wrap;gap:4px}
 nav a,nav select{color:var(--bandink);text-decoration:none;font:600 15px "IBM Plex Sans",sans-serif;padding:8px 12px;border-radius:6px;background:transparent;border:0;min-height:40px}
 nav a[aria-current]{background:#ffffff1f}
 nav select{background:#ffffff14;cursor:pointer}
@@ -98,6 +98,46 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 .grid a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
 .grid a:hover{border-color:var(--accent)}
 .grid a b{display:block;font-size:17px}.grid a span{color:var(--soft);font-size:14px}
+/* Docs */
+.docs{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1320px;margin:0 auto}
+.docs aside{position:sticky;top:var(--head,60px);height:calc(100dvh - var(--head,60px));overflow:auto;border-right:1px solid var(--line);padding:18px 14px 40px}
+.docs aside input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;margin-bottom:12px}
+.docs aside input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.docs summary{display:none}
+.toc a,.found a{display:block;color:var(--ink);text-decoration:none;padding:5px 10px;border-radius:6px;font-size:15px;line-height:1.35}
+.toc a:hover,.found a:hover{background:var(--code)}
+.toc a[aria-current]{background:var(--accentsoft);color:var(--accent);font-weight:600}
+.toc .part{margin:16px 0 4px;padding:0 10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.toc .part a{display:inline;padding:0;font-size:inherit;color:inherit}
+.toc .part a[aria-current]{background:none;color:var(--accent)}
+.found a small{display:block;color:var(--soft);font-size:13px}
+.found p{color:var(--soft);font-size:14px;padding:0 10px}
+.doc{padding:30px 44px 90px;max-width:940px}
+.doc h1{font-size:40px;line-height:1.1;margin:0 0 16px;letter-spacing:-.02em}
+.doc h2{font-size:26px;line-height:1.2;margin:44px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
+.doc h3{font-size:20px;margin:30px 0 8px}
+.doc h4{font-size:17px;margin:24px 0 6px}
+.doc :is(h2,h3,h4){scroll-margin-top:calc(var(--head,60px) + 12px)}
+.doc :is(h2,h3,h4) .anchor{margin-left:8px;color:var(--soft);text-decoration:none;opacity:0;font-weight:400}
+.doc :is(h2,h3,h4):hover .anchor,.doc .anchor:focus-visible{opacity:1}
+.doc p,.doc li{max-width:75ch}
+.doc ul,.doc ol{padding-left:24px}.doc li{margin:4px 0}
+.doc .table{overflow-x:auto;margin:14px 0}
+.doc table{border-collapse:collapse;font-size:15px;line-height:1.45}
+.doc th,.doc td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.doc th{background:var(--code)}
+.snip{margin:14px 0 18px}
+.snip-head{display:flex;justify-content:space-between;align-items:end;gap:10px;font-size:13px;color:var(--soft);margin-bottom:4px;min-height:22px}
+.snip-head b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600}
+.snip-head button{font-size:13px;min-height:32px;padding:4px 10px}
+.snip.avoid pre.code,.snip.fails pre.code{border-color:var(--bad)}
+.snip.avoid .snip-head span,.snip.fails .snip-head span{color:var(--bad);font-weight:600}
+.snip.warns .snip-head span{color:var(--warn);font-weight:600}
+.snip pre.said{white-space:pre}.said .c{color:#ffd0b5;font-weight:600}
+.pager{display:flex;justify-content:space-between;gap:16px;margin-top:56px;padding-top:18px;border-top:1px solid var(--line)}
+.pager a{text-decoration:none;max-width:48%}.pager small{display:block;color:var(--soft)}.pager b{font-size:17px}.pager .next{margin-left:auto;text-align:right}
+.source{font-size:14px;color:var(--soft);margin-top:28px}.source a{color:var(--soft)}
+@media(max-width:860px){.docs{grid-template-columns:minmax(0,1fr)}.docs aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 14px}.docs summary{display:block;cursor:pointer;font-weight:600;padding:6px 0;min-height:36px}.doc{padding:22px 16px 70px}.doc h1{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -105,6 +145,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 <header>
   <b><i></i>Rivet</b>
   <nav>
+    <a href="#docs" id="nav-docs">Docs</a>
     <a href="#playground" id="nav-play">Playground</a>
     <a href="#games" id="nav-games">Games</a>
     <select id="nav-game" aria-label="Open a game's page"><option value="">A game's page…</option></select>
@@ -139,6 +180,15 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 
 <main id="game"><div class="page" id="game-page"></div></main>
 
+<main id="docs"><div class="docs">
+  <aside>
+    <input id="docs-search" type="search" placeholder="Search the docs" aria-label="Search the docs">
+    <div class="found" id="docs-found" hidden></div>
+    <details id="docs-toc" open><summary>All pages</summary><div class="toc" id="docs-nav" role="navigation" aria-label="The docs"></div></details>
+  </aside>
+  <article class="doc" id="docs-page"></article>
+</div></main>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/lua/lua.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
@@ -156,14 +206,14 @@ CodeMirror.defineSimpleMode('rivet', {start: [
   {regex: /"(?:[^\\"]|\\.)*"?/, token: 'string'},
   {regex: /\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\b/, token: 'number'},
   {regex: /\b(?:true|false|nil|self)\b/, token: 'atom'},
-  {regex: /\b(?:client|entity|pub|remote|saved|server|tag)\b(?=\s+(?:client|entity|pub|remote|saved|server|tag|fn|struct|enum|let|var|type|trait)\b)/, token: 'keyword'},
+  {regex: /\b(?:asset|client|entity|input|player|pub|remote|saved|server|synced|tag)\b(?=\s+(?:asset|client|entity|input|player|pub|remote|saved|server|synced|tag|fn|struct|enum|let|var|type|trait)\b)/, token: 'keyword'},
   {regex: /\b(?:and|as|await|break|catch|continue|else|enum|fn|for|if|impl|in|is|let|loop|match|not|on|or|return|struct|trait|try|type|until|use|var|while|test|expect|after|every|spawn|defer)\b/, token: 'keyword'},
   {regex: /@[A-Za-z_]\w*/, token: 'meta'},
   {regex: /[A-Z]\w*/, token: 'builtin'},
   {regex: /[a-z_]\w*/, token: 'variable'},
 ]});
 
-let pages = {games: []}, examples = {}, wasm = null;
+let pages = {games: []}, examples = {}, docs = [], wasm = null;
 let level = store.get('rivet.level') || '-O1';
 let current = null;      // {game, files: {name: text}, open: name}
 let result = null, side = 'server';
@@ -320,7 +370,7 @@ edit.on('change', () => {
 function showFiles() {
   const names = Object.keys(current.files).sort((a, b) => (b === 'main.rivet') - (a === 'main.rivet') || a.localeCompare(b));
   $('files').innerHTML = names.map(n => `<button data-f="${esc(n)}" class="${n === current.open ? 'on' : ''}">${esc(n)}</button>`).join('')
-    + `<span class="label">${current.game ? 'your copy of ' + esc(titleOf(current.game)) : 'your own'}</span>`;
+    + `<span class="label">${current.game ? 'your copy of ' + esc(titleOf(current.game)) : current.from ? 'from ' + esc(current.from) : 'your own'}</span>`;
   for (const b of $('files').querySelectorAll('button')) b.onclick = () => openFile(b.dataset.f);
 }
 function openFile(name) {
@@ -334,6 +384,14 @@ function openFile(name) {
   showFiles();
   showErrors();
   light();
+}
+function startFiles(files, open, line, from) {
+  current = {game: null, from, files, open: ''};
+  $('example').value = '';
+  openFile(open);
+  store.set('rivet.draft', JSON.stringify(current));
+  run();
+  if (line) { edit.setCursor({line: line - 1, ch: 0}); edit.scrollIntoView({line: line - 1, ch: 0}, 120); }
 }
 function start(game, file, line) {
   const files = game ? Object.fromEntries(examples[game]) : {'main.rivet': 'let greeting = "hello"\nprint(greeting)\n'};
@@ -393,11 +451,264 @@ function gamePage(g) {
   for (const a of $('game-page').querySelectorAll('.jump a[href*="-"]')) a.onclick = e => { e.preventDefault(); document.getElementById(a.getAttribute('href').slice(1)).scrollIntoView(); };
 }
 
-// Views on the hash: #playground, #games, #<game>.
+// The docs: docs/*.md and language.md, read as the repository has them.
+const REPO = 'https://github.com/abidbmt/rivet-lang';
+// A page's view is a plain #name, as the artifact's address keeps it: docs/guides/players.md
+// is #docs-guides-players, and its heading #docs-guides-players--the-leaderboard.
+const docId = path => path === 'language.md' ? 'docs-forms' : path.replace(/(\/README)?\.md$/, '').replace(/\//g, '-');
+const docOf = id => docs.find(d => docId(d.path) === id);
+const partOf = path => path === 'language.md' ? 'reference' : (path.match(/^docs\/(tour|guides|reference)\//) || [])[1] || '';
+const PARTS = {tour: 'The tour', guides: 'Guides', reference: 'Reference'};
+// A heading's id, as GitHub makes it, so links between pages hold on both.
+const slug = raw => raw.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`|\*\*/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');
+
+// A link as the page writes it, to a doc, a place on one, or the file on GitHub.
+function linkTo(raw, from) {
+  if (/^[a-z]+:/i.test(raw)) return {href: raw, out: true};
+  const [path, anchor] = raw.split('#');
+  if (!path) return {href: '#' + docId(from) + '--' + anchor};
+  const at = from.split('/').slice(0, -1);
+  for (const part of path.split('/')) {
+    if (part === '..') at.pop();
+    else if (part && part !== '.') at.push(part);
+  }
+  const full = at.join('/');
+  if (docs.some(d => d.path === full)) return {href: '#' + docId(full) + (anchor ? '--' + anchor : '')};
+  const kind = /\.[a-z0-9]+$/i.test(full) ? 'blob' : 'tree';
+  return {href: `${REPO}/${kind}/main/${full}${anchor ? '#' + anchor : ''}`, out: true};
+}
+
+// Markdown's inline parts: code spans, links, bold and italics.
+function inline(text, from) {
+  const held = [];
+  const hold = html => `\u0000${held.push(html) - 1}\u0000`;
+  let t = '', i = 0;
+  while (i < text.length) {
+    if (text[i] === '`') {
+      const run = text.slice(i).match(/^`+/)[0];
+      const end = text.indexOf(run, i + run.length);
+      let j = end;
+      while (j >= 0 && text[j + run.length] === '`') j = text.indexOf(run, j + run.length + 1);
+      if (j >= 0) {
+        let code = text.slice(i + run.length, j);
+        if (/^ .* $/.test(code)) code = code.slice(1, -1);
+        t += hold(`<code>${esc(code)}</code>`);
+        i = j + run.length;
+        continue;
+      }
+      t += run; i += run.length; continue;
+    }
+    t += text[i++];
+  }
+  t = esc(t)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, raw) => {
+      const l = linkTo(raw.replace(/&amp;/g, '&'), from);
+      return `<a href="${esc(l.href)}"${l.out ? ' target="_blank" rel="noopener"' : ''}>${words}</a>`;
+    })
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?![\w*])/g, '$1<i>$2</i>')
+    .replace(/(^|[^\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<i>$2</i>');
+  return t.replace(/\u0000(\d+)\u0000/g, (_, k) => held[+k]);
+}
+function cells(line) {
+  const out = [];
+  let cur = '', tick = 0;
+  const body = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '`') { const run = body.slice(i).match(/^`+/)[0]; tick = tick === run.length ? 0 : tick || run.length; cur += run; i += run.length - 1; continue; }
+    if (c === '\\' && body[i + 1] === '|') { cur += '|'; i++; continue; }
+    if (c === '|' && !tick) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+// A page's samples build one program as compiler/tests/docs.rs builds it,
+// so a sample opens in the playground with the samples before it.
+function programs(page) {
+  let files = {}, playable = true;
+  const alone = page.path === 'language.md';
+  return (info, text) => {
+    const [lang, ...flags] = info.split(',');
+    if (lang !== 'rivet' || flags.includes('avoid')) return null;
+    if (alone || flags.includes('fails') || flags.includes('warns')) return {files: {'main.rivet': text}, open: 'main.rivet', line: 1};
+    if (flags.includes('new') || flags.includes('starter')) { files = {}; playable = true; }
+    if (flags.includes('kits')) playable = false;   // its packages aren't in the playground
+    const head = (text.match(/^-- (\S+\.rivet)\n/) || [])[1];
+    const name = head || 'main.rivet';
+    if (name.startsWith('packages/')) playable = false;   // nor are a package's files
+    const body = head ? text.slice(text.indexOf('\n') + 1) : text;
+    let t = files[name] || '';
+    if (t && !t.endsWith('\n\n')) t += '\n';
+    const line = t ? t.split('\n').length : 1;
+    files[name] = t + body;
+    return playable ? {files: {...files}, open: name, line} : null;
+  };
+}
+
+function render(page) {
+  const lines = page.text.split('\n');
+  const id = docId(page.path);
+  const program = programs(page);
+  const samples = [];
+  const seen = {};
+  let html = '', i = 0, after = '';
+  const isBlock = l => /^(```|~~~|#{1,6}\s|\||\s*([-*]|\d+\.)\s)/.test(l);
+  while (i < lines.length) {
+    const l = lines[i];
+    const fence = l.match(/^(```+|~~~+)\s*(.*)$/);
+    if (fence) {
+      const body = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith(fence[1])) body.push(lines[i++]);
+      i++;
+      const info = fence[2].trim(), text = body.join('\n') + '\n';
+      const [lang, ...flags] = info.split(',');
+      if (lang === 'text' || (!lang && after)) {
+        html += `<div class="snip"><pre class="said">${said(text.replace(/\n$/, '')).replace(/^(\$ .*)$/gm, '<span class="c">$1</span>')}</pre></div>`;
+      } else {
+        let run = program(info, text);
+        // language.md's forms are pieces: one that isn't a program alone stays on the page.
+        if (run && page.path === 'language.md' && (!wasm || !compile(Object.entries(run.files)).ok)) run = null;
+        const head = lang === 'rivet' ? (text.match(/^-- (\S+\.rivet)\n/) || [])[1] : null;
+        const label = flags.includes('avoid') ? 'Avoid: Luau habits written in Rivet' : flags.includes('fails') ? 'Doesn’t compile' : flags.includes('warns') ? 'Compiles, with a warning' : lang === 'luau' ? 'Luau' : lang === 'toml' ? 'TOML' : '';
+        const button = run ? `<button data-sample="${samples.push(run) - 1}" title="Open this sample, with the page's samples before it, in the playground">Open in the playground</button>` : '';
+        html += `<div class="snip ${esc(flags.join(' '))}"><div class="snip-head"><span>${head ? `<b>${esc(head)}</b>` : esc(label)}</span>${button}</div>`
+          + hl(text, lang === 'rivet' ? 'rivet' : lang === 'luau' ? 'lua' : 'text/plain') + '</div>';
+      }
+      after = lang === 'rivet' && (flags.includes('fails') || flags.includes('warns')) ? lang : '';
+      continue;
+    }
+    after = '';
+    const h = l.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      const n = h[1].length, words = inline(h[2], page.path);
+      if (n === 1) html += `<h1>${words}</h1>`;
+      else {
+        let s = slug(h[2]);
+        if (seen[s] !== undefined) s += '-' + ++seen[s]; else seen[s] = 0;
+        html += `<h${n} id="${esc(s)}">${words}<a class="anchor" href="#${esc(id)}--${esc(s)}" aria-label="Link to this part">#</a></h${n}>`;
+      }
+      i++;
+      continue;
+    }
+    if (l.startsWith('|') && /^\|?\s*:?-{3,}/.test(lines[i + 1] || '')) {
+      const top = cells(l);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith('|')) rows.push(cells(lines[i++]));
+      html += `<div class="table"><table><thead><tr>${top.map(c => `<th>${inline(c, page.path)}</th>`).join('')}</tr></thead><tbody>`
+        + rows.map(r => `<tr>${r.map(c => `<td>${inline(c, page.path)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+      continue;
+    }
+    const item = l.match(/^\s*([-*]|(\d+)\.)\s+(.*)$/);
+    if (item) {
+      const ordered = !!item[2];
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^\s*([-*]|(\d+)\.)\s+(.*)$/);
+        if (m && !!m[2] === ordered) { items.push(m[3]); i++; }
+        else if (lines[i].trim() && !isBlock(lines[i]) && items.length) items[items.length - 1] += ' ' + lines[i++].trim();
+        else break;
+      }
+      const tag = ordered ? 'ol' : 'ul';
+      html += `<${tag}${ordered && item[2] !== '1' ? ` start="${item[2]}"` : ''}>${items.map(t => `<li>${inline(t, page.path)}</li>`).join('')}</${tag}>`;
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !isBlock(lines[i])) para.push(lines[i++].trim());
+    if (!para.length) { para.push(l); i++; }
+    html += `<p>${inline(para.join(' '), page.path)}</p>`;
+  }
+  return {html, samples};
+}
+
+function docsNav(id) {
+  let html = '', part = null;
+  for (const d of docs) {
+    const p = partOf(d.path), did = docId(d.path);
+    if (p !== part) {
+      part = p;
+      if (p) {
+        const top = docs.find(x => x.path === `docs/${p}/README.md`);
+        html += `<div class="part">${top ? `<a href="#${docId(top.path)}"${docId(top.path) === id ? ' aria-current="page"' : ''}>${PARTS[p]}</a>` : PARTS[p]}</div>`;
+      } else html += '<div class="part">Rivet</div>';
+      if (d.path === `docs/${p}/README.md`) continue;
+    }
+    const title = d.path === 'docs/README.md' ? 'Overview' : d.path === 'language.md' ? 'Every form' : d.title;
+    html += `<a href="#${did}"${did === id ? ' aria-current="page"' : ''}>${esc(title)}</a>`;
+  }
+  $('docs-nav').innerHTML = html;
+}
+
+let shownDoc = null;
+function docsPage(id, anchor) {
+  const page = docOf(id) || docs[0];
+  if (!page) { $('docs-page').innerHTML = '<p>The docs could not load.</p>'; return; }
+  if (shownDoc !== page) {
+    shownDoc = page;
+    const {html, samples} = render(page);
+    const k = docs.indexOf(page), prev = docs[k - 1], next = docs[k + 1];
+    $('docs-page').innerHTML = html
+      + `<p class="source">Every sample on this page is compiled by <code>cargo test</code>, and what it prints is what Rivet prints today. <a href="${REPO}/blob/main/${page.path}" target="_blank" rel="noopener">This page in the repository</a>.</p>`
+      + `<div class="pager">${prev ? `<a href="#${docId(prev.path)}"><small>Before</small><b>${esc(prev.title)}</b></a>` : ''}${next ? `<a class="next" href="#${docId(next.path)}"><small>Next</small><b>${esc(next.title)}</b></a>` : ''}</div>`;
+    for (const b of $('docs-page').querySelectorAll('[data-sample]')) b.onclick = () => {
+      const s = samples[+b.dataset.sample];
+      go('playground');
+      startFiles(s.files, s.open, s.line, page.title);
+    };
+    docsNav(docId(page.path));
+    document.title = page.title + ' · Rivet';
+    if (matchMedia('(max-width:860px)').matches) $('docs-toc').open = false;
+  }
+  const to = anchor && document.getElementById(anchor);
+  if (to) to.scrollIntoView(); else scrollTo(0, 0);
+}
+
+// Search over the pages' titles and headings, then their text.
+$('docs-search').oninput = () => {
+  const q = $('docs-search').value.trim().toLowerCase();
+  $('docs-found').hidden = !q;
+  $('docs-toc').hidden = !!q;
+  if (!q) return;
+  const hits = [], also = [];
+  for (const d of docs) {
+    const id = docId(d.path);
+    if (d.title.toLowerCase().includes(q)) hits.push([`#${id}`, d.title, '']);
+    const seen = {};
+    for (const m of d.text.matchAll(/^#{2,4}\s+(.*)$/gm)) {
+      let s = slug(m[1]);
+      if (seen[s] !== undefined) s += '-' + ++seen[s]; else seen[s] = 0;
+      if (m[1].toLowerCase().includes(q)) hits.push([`#${id}--${s}`, m[1].replace(/`/g, ''), d.title]);
+    }
+    if (!d.title.toLowerCase().includes(q) && d.text.toLowerCase().includes(q)) also.push([`#${id}`, d.title, 'mentions it']);
+  }
+  const all = hits.concat(also).slice(0, 50);
+  $('docs-found').innerHTML = all.length
+    ? all.map(([href, t, where]) => `<a href="${esc(href)}">${esc(t)}${where ? `<small>${esc(where)}</small>` : ''}</a>`).join('')
+    : '<p>Nothing on any page.</p>';
+};
+
+// Views on the hash: #docs, #docs-<page>--<part>, #playground, #games, #<game>.
 function go(view) { if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); route(); }
 function route() {
   let h = location.hash.slice(1) || 'playground';
   let anchor = null;
+  const isDocs = /^docs($|-)/.test(h);
+  $('docs').classList.toggle('on', isDocs);
+  $('nav-docs').toggleAttribute('aria-current', isDocs);
+  if (isDocs) {
+    const cut = h.indexOf('--'), id = cut < 0 ? h : h.slice(0, cut), part = cut < 0 ? '' : h.slice(cut + 2);
+    for (const v of ['play', 'games', 'game']) $(v).classList.remove('on');
+    for (const v of ['nav-play', 'nav-games']) $(v).removeAttribute('aria-current');
+    $('nav-game').value = '';
+    docsPage(id, part ? decodeURIComponent(part) : null);
+    return;
+  }
+  document.title = 'Rivet';
   const m = h.match(/^(.*)-(beside|mistakes)$/);
   if (m && pages.games.some(p => p.game === m[1])) { anchor = h; h = m[1]; }
   const isGame = pages.games.some(p => p.game === h);
@@ -418,7 +729,7 @@ $('nav-game').onchange = () => { if ($('nav-game').value) location.hash = $('nav
 
 (async () => {
   try {
-    [pages, examples] = await Promise.all([fetch('pages.json').then(r => r.json()), fetch('examples.json').then(r => r.json())]);
+    [pages, examples, docs] = await Promise.all([fetch('pages.json').then(r => r.json()), fetch('examples.json').then(r => r.json()), fetch('docs.json').then(r => r.json()).catch(() => [])]);
   } catch (e) { $('status').textContent = 'Could not load the games: ' + e; }
   const playable = pages.games.filter(p => examples[p.game]);
   $('example').innerHTML = '<option value="">Your own code</option>' + playable.map(p => `<option value="${p.game}">${esc(p.title)}</option>`).join('');
@@ -427,6 +738,7 @@ $('nav-game').onchange = () => { if ($('nav-game').value) location.hash = $('nav
   route();
   try { await loadCompiler(); }
   catch (e) { $('status').innerHTML = `<span class="bad">The compiler could not start here:</span> ${esc(e.message || e)}`; return; }
+  if (shownDoc && shownDoc.path === 'language.md') { shownDoc = null; route(); }
   let draft = null;
   try { draft = JSON.parse(store.get('rivet.draft')); } catch {}
   if (draft && draft.files && draft.files[draft.open] !== undefined) {

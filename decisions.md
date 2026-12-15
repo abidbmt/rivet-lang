@@ -3243,6 +3243,369 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner asked for one command. The repository is private, so the release needs a GitHub login: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com, which Git for Windows' Credential Manager holds once the owner has cloned or pushed. The login goes to curl on its standard input, never its command line, and curl does not send it on to the host GitHub redirects the file to. The download is installed by the new rivet's own `setup`, not the old one's, so a later setup step (the Studio plugin) comes with the update that brings it. CI writes the commit into each build, so an update to the build already installed does nothing. Checked against a stand-in for GitHub in `cargo test`, and for real on Windows in the windows workflow, from the release as it is.
   undo:    easy: delete compiler/src/update.rs and its lines in main.rs and the workflow
 
+
+2026-12-15  Rivet warns where code takes the Luau way to a job Rivet has a form for, and names the form
+  before:  on UserInputService.InputBegan |input, typing| {        -- 10 games: controls for a keyboard and mouse alone
+               if typing {
+                   return
+               }
+
+               if input.UserInputType == .MouseButton1 {
+                   build(.Turret, mouse.Hit.Position)
+               } else if input.KeyCode == .R {
+                   build(.Wall, mouse.Hit.Position)
+               }
+           }
+
+           if row.caught > 0 and (top == nil or row.caught > top!.caught) {
+  after:   client input struct Placing {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+               turret: bool
+
+               @keys(.R, .ButtonL2, touch: "Wall")
+               wall: bool
+           }
+
+           on Placing.turret.Pressed {
+               build(.Turret, mouse.Hit.Position)
+           }
+
+           on Placing.wall.Pressed {
+               build(.Wall, mouse.Hit.Position)
+           }
+
+           if row.caught > (top?.caught ?? 0) {
+  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
+  undo:    easy: compiler/src/lints/older.rs
+
+2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
+  before:  -- a timing written by hand in a script, read off Studio's output, and lost:
+           local started = os.clock()
+
+           for i = 1, 1000 do
+               carve(i)
+           end
+
+           print((os.clock() - started) / 1000)
+  after:   bench("carving a maze") {
+               var seed = 1
+
+               measure {
+                   expect(carve(seed).len() == SIZE * SIZE)
+                   seed += 1
+               }
+           }
+
+           $ rivet bench examples/hedge
+           carving a maze
+                 interpreted   49.6 µs a run   ±0.4%   20,223 runs
+                 native        29.6 µs a run   ±0.4%   33,919 runs
+  why:     item P18 of research/product. Of the ten toolchains read, Rust, Go and Deno write a bench beside the tests and
+           run it with one command (research/product/ranking.md); Go's `for b.Loop() { ... }` and Rust's `b.iter(|| ...)`
+           both keep setup out of the timing, which is what a game's bench needs most: making 1,000 enemies is not the
+           step being timed. `measure { ... }` is that loop as a block, the shape `spawn`, `defer` and `client` already
+           have, so it takes no new syntax; a bench without one times its whole block, the common short case. It is
+           checked as `while rivet_measuring() { ... }`, so the optimizer and every pass see an ordinary loop: the timed
+           lines are optimized exactly as the game's are, and hard limit 1 holds. `rivet test` runs each bench once, as
+           Rust's `cargo test` does, so a bench that stops working fails in CI. Each bench is timed interpreted and
+           native, since a Roblox server runs `@native` functions natively and a client doesn't; the clock is read once
+           a batch, not once a run, so a 300 ns body still times true. The value the timed lines give must be used (a
+           call whose value nothing keeps is a warning), so no bench times work the optimizer could drop.
+           Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
+  undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
+
+2026-12-15  docs/: the documentation, every sample checked by cargo test
+  before:  language.md, every form as short code, and each game's page; nothing that teaches,
+           nothing that says what an error means, and samples that nobody runs
+  after:   docs/start.md            install, `rivet setup`, `rivet new`, `rivet dev`, updating
+           docs/tour/               15 chapters, a first script to a whole game, each sample built on the last
+           docs/guides/             13 jobs: players, remotes, synced, saving, screens, input, assets, tags,
+                                    lifetimes, entities, testing, packages, shipping
+           docs/reference/          every command and rivet.toml
+           docs/from-luau.md        each Luau habit beside its Rivet
+           docs/errors.md           each error, warning and stop, the code that gives it and the fix
+
+           ```rivet                       -- appends to the page's program, which must build at -O0 and -O1
+           ```rivet,new / ,fails / ,warns -- starts again / must give exactly the errors or warnings below
+           ```text  $ rivet test my-game  -- run, and must print exactly this
+  why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
+  undo:    easy: docs/ but style.md, compiler/tests/docs.rs
+
+2026-12-15  Type aliases: `type PlayerId = int`, the same type under a second name
+  before:  let arrowsShotByPlayers: [Player: [Arrow]] = [:]      -- ports/vesteria-damage
+           let magicBallsByPlayer: [Player: [Arrow]] = [:]
+
+           type PlayerId = int
+           planned-form.rivet:1:1: error: `type` is planned, not built yet
+  after:   type Shots = [Player: [Arrow]]
+
+           let arrowsShotByPlayers: Shots = [:]
+           let magicBallsByPlayer: Shots = [:]
+
+           type Pair[T] = (T, T)
+           let span: Pair[number] = (0.5, 2)
+  why:     plan step 20, rank 1 (L6): all eight languages read have them, and 84% of the collected Roblox projects write Luau's `type X = ...`, 14.5 a thousand lines. An alias is the type itself, not a new one, as in Luau, TypeScript, Go's `type A = B`, Rust and Gleam: a `PlayerId` fits where an `int` goes and back. A new type that doesn't mix (Rust's newtype, Go's `type A B`) would be a second form for what a struct of one field already does. It takes type parameters, as a struct does, since Luau's and every other language's do. It is declared at a file's top level and named in any order; `pub type` shares it; one that names itself, at any distance, is an error at its name. `type X = Model { ... }` stays the form for an Instance with children. Messages name the type itself, `int`, as Luau's do. Hover in the editor shows `type PlayerId = int`.
+  undo:    easy: check.rs `alias_type`, `alias_use`, `Binding::Alias`
+
+2026-12-15  `print` and `{}` show any value, as Rivet writes it
+  before:  print(spot)
+           error: `print` takes a number, a string or a bool, and this is [int]
+
+           print("{spot.X}, {spot.Y}, {spot.Z}")
+  after:   print(board)
+           [Row(name: "Ana", points: 3, goal: Walking), Row(name: "Bo", points: 9, goal: Hitting(wall: Wall(health: 40), next_swing: 2.5))]
+
+           print(["Cy": 4, "Ana": 9])
+           ["Ana": 9, "Cy": 4]
+
+           print("marks: {Set([3, 1])}")
+           marks: Set([1, 3])
+  why:     plan step 20, rank 2 (L3): seven of eight languages print any value (Rust's `{:?}`, Go's `%v`, Gleam's `inspect`, Swift's and Kotlin's `print`), and Luau prints a table as `table: 0x...`. The text is Rivet's own way of writing the value, as Swift and Gleam do, so what a test or the output shows can be pasted back as code: a struct by its fields named, a case as its `match` arm names it, a string inside in quotes with Rivet's escapes. A map's keys and a set's values come in order (by number, else by text), as Go's `fmt` does since 1.12, so the same value prints the same at every optimization level and in every `.out`. Each type shown gets one function, `rivet_show_Row`, made by the checker from the program's own parts (check/show.rs), so a case kept in a struct's fields or an enum that is its case's number is read as anywhere else, and the optimizer and writer need nothing new. An Instance shows its name and a Roblox value as Roblox writes it, as `print` always did. `{}` in a string still refuses a value that may be `nil`, with the same help: a string usually goes on a screen, and `nil` there is a slip; `print(x)` of an optional shows `nil`. A generic function's `T` is shown where it is called, since Luau has one function for every `T`. A struct that holds itself in a loop prints until Luau's stack runs out, as Rust's `{:?}` and Kotlin's `toString` do; none of our code makes one.
+  undo:    easy: check/show.rs, `builtin` and the `{}` arm in check.rs, runtime.rs `QUOTE`
+
+2026-12-15  Lists: `find`, `contains`, `filter`, `map` and `pop`
+  before:  fn row_of(player: Player) -> Row? {        -- examples/fireflies/round.rivet
+               for row in board {
+                   if row.name == player.Name {
+                       return row
+                   }
+               }
+
+               nil
+           }
+
+           fn names(list: [Player]) -> [string] {     -- examples/cinder/round.rivet
+               let out: [string] = []
+
+               for p in list {
+                   out.push(p.DisplayName)
+               }
+
+               out
+           }
+  after:   fn row_of(player: Player) -> Row? {
+               board.find(|row| row.name == player.Name)
+           }
+
+           fn names(list: [Player]) -> [string] {
+               list.map(|p| p.DisplayName)
+           }
+
+           let has_bo = names.contains("Bo")
+           let busy = board.filter(|row| row.caught > 0)
+           let newest = scores.pop() ?? 0
+  why:     plan step 20, rank 3 (L2): 19 loops in our games find an item by hand, and 54% of Roblox projects call `table.find` (1.28 a thousand lines). Rust, Gleam, TypeScript, Swift and Kotlin all name these five; Go's `slices` has `Index`, `Contains` and `IndexFunc`. Each is a method, as `retain` and `sort` are: `filter` makes a new list where `retain` changes the one it is called on, and both stay, since a game does both. A function written in place runs in place: `find` is the loop a game writes by hand, `for _, row in board do if row.name == name then found = row break end end`, with no function made or called (luau.rs `list_fn`), so it is as fast as the loop it replaces; another function value is called once an item. `map` makes its list at its length, `table.create(#list)`. `contains` is Luau's own `table.find(list, x) ~= nil`, which compares as `==` does. `pop` is `table.remove(list)`, `nil` on an empty list as `list[1]` never is. Left out: `any`, `all`, `index_of`, `first`, `last`, `sum`: none of the 19 loops needs one, and each can come when a game does.
+  undo:    easy: typed.rs `ListFn`, `Contains`, `Pop`, and their arms in each pass
+
+2026-12-15  `assert(ok)` and `assert(ok, "why")`
+  before:  if players <= 0 {
+               error("a pot is shared by someone")
+           }
+
+           assert(players > 0)
+           error: no name `assert` here
+  after:   assert(players > 0, "a pot is shared by someone")
+           assert(coins >= 0)
+
+           main.rivet:12: `coins >= 0` is false
+  why:     plan step 20, rank 5 (L12): 55% of Roblox projects call Luau's `assert` (4.85 a thousand lines), and six of eight languages have one. It gives no value, unlike Luau's, which gives back what it checked: what may be `nil` is taken out with `!` or `?? error(...)`, which say so where it is read. With no message it stops with the check as written, as Rust's `assert!` does, so the stop names the line and what was false. It is written `if not (ok) then error(...) end`, not Luau's `assert`, whose stop names no line and whose message is made even when the check holds. In a test, `expect` stays the form: it reports and shows both sides of a comparison, where `assert` stops.
+  undo:    easy: check.rs `assert`
+
+2026-12-15  A case named among a case's values matches that case: `Err(TooPoor)`
+  before:  match buy(25) {
+               Ok(left) => print("left: {left}")
+               Err(TooPoor) => print("too poor")
+               Err(SoldOut) => print("sold out")
+           }
+
+           -- `TooPoor` was a new name, so every error printed "too poor", and the lint said:
+           warning: this arm never runs: `` is taken by the arm on line 3
+  after:   match buy(25) {
+               Ok(left) => print("left: {left}")
+               Err(TooPoor) => print("too poor")
+               Err(SoldOut) => print("sold out")
+           }
+
+           -- Luau: elseif type(r) == "table" and r[2] == 1 then ... else ... end
+  why:     the docs thread found it in language.md's own Errors sample. The form was the Result entry's (2026-12-14) from the start, but the checker read any name among a case's values as a new name, at -O0 and -O1 alike. A name alone already names a case at an arm's start (`Walking =>`), so among values it does too, in every case's values (`Hitting(Sword, swing)`) and a Roblox enum's items (`Ok(Neon)`): one form, as Rust reads a variant in scope and OCaml and Haskell read a capital letter. Swift's `.tooPoor` would be a second spelling of the same case, so `Err(.TooPoor)` stays an error that now says a pattern names a case alone. A capitalised name that is no case is an error with the nearest case, since taking it as a name would match every value without a word, the bug's own shape. The arm's guard tests the value where it is (`r[2] == 1`, nothing made), arms that name every case cover the case, and the last one runs untested; `match` says what is left, `misses Err(Locked)`. The lint named no case for a Result; it says `Err` now, and finds an arm whose case an arm above named. Not built: a case's values named inside another case's (`Err(Roblox(message))`), and `|` between `Ok(_)` and `Err(TooPoor)`.
+  undo:    easy: check.rs value_pattern, case_in_value, inner_test, join_inner; typed.rs Within; luau.rs `covers`; lints.rs dead_arms
+
+2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
+  before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
+               Lobby(starts: number)
+               Fighting(wave: int)
+               Resting(wave: int, ends: number)
+               Over(again: number)
+           }
+
+           fn step_round(now: number) {
+               match round {
+                   Lobby(starts) => {
+                       show("Wave 1 in {math.ceil(starts - now)}")
+
+                       if now >= starts {
+                           round = .Fighting(wave: 1)
+                           spawn_wave(1)
+                       }
+                   }
+                   ...
+               }
+           }
+
+           var taken = false                                   -- coin-field: a flag tested on every touch
+
+           on coin.Touched |hit| {
+               if taken { return }
+               ...
+               taken = true
+           }
+  after:   spawn {
+               loop {
+                   base_health = BASE_HEALTH
+                   await count_down(LOBBY, |seconds| { stage = .Lobby(seconds) })
+                   let held = await play_waves()
+                   end_round(held)
+                   await task.wait(10)
+               }
+           }
+
+           TextLabel(Text: sign_text(), ...)                   -- the sign follows `stage` and `base_health`
+
+           let untaken = Lifetime(within: coin)
+
+           on coin.Touched until untaken |hit| {
+               ...
+               untaken.end()
+               coin.Destroy()
+           }
+  why:     the owner, 2026-12-15: the games aren't ideal Rivet. The second pass, over what the warnings can't see: wave-defense's round reads in the order it is played, as keep's does; lobby's arena is one tree, its tiles fall once through a `Lifetime`, and `defer` takes it away however the match ends; coin-field's coin pays once the same way; arena names `by:` and `size:` at the call and lets `by` default; fireflies' meadow, timber's trees and apiary's flowers go in as one tree; fifteen games' clients read `Players.LocalPlayer!`, named `me`; five Instances written on one line take a line a property. docs/style.md gains the two forms. Left as they are, for forms being built (step 20): 19 loops that find one item, and 74 functions that match one enum, which become `find` and enum methods.
+  undo:    easy: each game's own diff
+
+
+2026-12-15  Game 22 is Clocktower: climb a tower whose steps keep time, ring its bell, beat the fastest
+  before:  eleven games timed rounds with an int counted down once a second, sent each time
+           (`await task.wait(1)` then `left -= 1`), and three formatted it with their own `fn clock`
+  after:   examples/clocktower: about 860 lines in eleven files; a round, each climber's start, a wind's end and a
+           saved gift are moments, sent once; beat steps, pistons and the tower's face move on every client from the
+           shared clock with nothing sent
+  why:     Track 1 picks the highest-ranked open pain: 61, clocks between server and client (rank 30). Clocktower needs
+           every kind of time a game has: a round that ends at a moment, a stopwatch per player shown to everyone,
+           a cooldown the client shows, a time kept in a save across servers, and things that move in step on every
+           client. Played off Roblox (`rivet test examples/clocktower`, 11 of 11, six with players on the stand-in)
+           and on a real server.
+  undo:    easy: examples/clocktower
+
+2026-12-15  `Moment`: a point on the clock every side shares
+  before:  -- the server tells each client how long is left, every second
+           local left = 180
+           while left > 0 do
+               task.wait(1)
+               left -= 1
+               timeLeft:FireAllClients(left)
+           end
+
+           -- or sends a time, read on the client against its own clock
+           roundEnds.Value = os.time() + 180           -- whole seconds; a client's os.time() may differ
+           label.Text = roundEnds.Value - os.time()
+
+           -- or the right clock, and a number that mixes with every other number
+           local ends = workspace:GetServerTimeNow() + 180
+           local took = os.clock() - started            -- started was server time: wrong, and no error
+  after:   synced var ends = Moment.now()
+
+           ends = Moment.now() + 180
+           let took = Moment.now() - started          -- seconds, a number
+           let wrong = os.clock() - started           -- error: a moment and a number don't mix
+
+           -- Luau: ends = workspace:GetServerTimeNow() + 180
+  why:     pain 61. Roblox has one clock both sides share, `workspace:GetServerTimeNow()`, and its page says nothing of
+           it; staff on the DevForum say it is a Unix timestamp from the server's clock for clients to sync to
+           (devforum.roblox.com/t/1909687). Measured on a real server (Roblox 0.751, 2026-12-15, tools/roblox-run.py):
+           it is Unix time, matching DateTime to the millisecond; it moves within a frame (two reads in a row differ
+           by about 1 µs, so tests on Roblox compare with a tolerance); it never went back in 200,000 reads; a read
+           costs 0.26 µs against 0.06 for `os.clock()`. No project in the collection is for this (research/census.tsv files none under pain 61), so there is no library to read beside it. So a moment is that number, with its own type: a moment and
+           seconds make a moment, two moments the seconds between them, and a moment beside a plain number,
+           `os.clock()`, another moment's `+`, or `*` is a compile error with help. It is sent, synced and saved as
+           the number it is, so a gift saved by one server is due at the same time in the next. It is never shown
+           as its number (`"{ends}"` is an error that names `clock_to`). In tests it reads the test's own clock. Because it moves within a frame, `Moment.now() < (gift ?? Moment.now())` is true on Roblox and false off it: the first real-server run caught this in the game's gift, now read once into a `let`; language.md says so.
+  undo:    medium: types.rs MOMENT; check.rs `moment_call` and the arithmetic and comparison rules; luau.rs `rivet_now`
+
+2026-12-15  A screen that reads the clock is worked out every frame, and set only when it changed
+  before:  local label = Instance.new("TextLabel")
+           RunService.RenderStepped:Connect(function()
+               local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
+               label.Text = string.format("%d:%02d left", left // 60, left % 60)
+           end)
+  after:   TextLabel(Text: "{clock_to(ends)} left")
+
+           -- Luau: on PreRender, rivet_clock = workspace:GetServerTimeNow(); each property reading the clock is
+           -- worked out, and `if text ~= last then last = text; label.Text = text end`
+  why:     pain 61, and pain 45 in part: a screen follows what it reads (language.md, "Screens"), and the clock is
+           something it reads. The compiler finds `Moment.now()` through the functions a property calls, as it
+           finds a `var`. Setting `.Text` every frame would cost Roblox a layout each frame, so a property is set
+           only when its value changed: a countdown in whole seconds is set once a second. All of a side's clock
+           properties read one `GetServerTimeNow()` a frame. A `for`, `if` or `match` whose head reads the clock is
+           an error, since it would be made again every frame; the help says to read it in a property. Speed
+           (bench/targets/clocks, 20 stopwatches and a countdown, Luau 0.750, middle of nine): 13.8 µs a frame
+           interpreted against 12.5 by hand (1.12x), 14.2 against 11.5 native (1.25x). The gap is a closure and a
+           pcall per property, where the hand version runs one loop; left to step 12.
+  undo:    medium: typed.rs ShowKey::Clock; follow.rs read_key; luau.rs clock watcher and `setter`'s `last`
+
+2026-12-15  `rivet.time`: `clock`, `clock_to`, `clock_since`
+  before:  -- examples/beacons/rules.rivet, fireflies and timber each wrote this again
+           pub fn clock(seconds: int) -> string {
+               string.format("%d:%02d", seconds // 60, seconds % 60)
+           }
+  after:   use rivet.time.{clock, clock_to, clock_since}
+
+           clock(125)                        -- "2:05"; "1:02:05" past an hour
+           clock(41.37, places: 2)           -- "0:41.37"
+           clock_to(ends)                    -- counts down to a moment, rounding up: "0:00" only once it's here
+           clock_since(started, places: 1)   -- counts up from one
+  why:     pain 61's second half, timers formatted by hand. Three games had their own `fn clock`; Roblox has no
+           formatter for a span of time (DateTime formats a date). `clock_to` rounds up, so a countdown shows 0:01
+           for its last second and 0:00 only at the end, as every game's own did. Written in Rivet, in the framework.
+           The three games' own `fn clock` are left to the thread rewriting code in ideal Rivet.
+  undo:    easy: framework/time.rivet
+
+2026-12-15  An error's own fix is a quick fix, and the editor shows calls, types and an outline
+  before:  round.rivet:44:9: error: no name `lft` here
+             help: did you mean `left`?
+           -- fixed by hand; no signature help, type hints or outline
+  after:   the same error, with a light bulb: "Change to `left`", one click or Ctrl+.
+
+               let full: int = 10 + level * 3        -- `: int` shown by the editor, not written
+
+               orb_damage(level, |                    -- orb_damage(level: int, flown: number) -> int,
+                                                      -- `flown` marked
+  why:     plan step 18, items P13 and part of P19's "from the editor". A fix is part of the diagnostic (`Fix` in diag.rs),
+           set where the help is, so the help and the edit can't drift apart: `did_you_mean` sets both at all 27 places that
+           said it. Fixes are only offered where the help names one edit: a mistyped name, a `match` missing cases (each arm
+           added as `Case => error("not written yet")`, since `error` fits any type, as rust-analyzer's `todo!()` does), a
+           package not brought in, and six lint warnings (a name never read: its line out, or `_`, or `_name` for a value;
+           `var` to `let`; a `use` name for nothing; `x = x`). A fix whose text isn't as expected, such as a statement over
+           several lines, is not offered rather than offered wrong. Type hints leave out names whose value says the type
+           (`let shop = Shop(...)`), as rust-analyzer does. Signature help and the outline read tokens, so they work while a
+           call is half typed; for the game's own functions the last check that parsed names it. Checked in VS Code itself
+           headless (`editor.action.autoFix` makes the fix) and in `tests/lsp.rs`.
+  undo:    easy: editor/fixes.rs, outline.rs, signature.rs; `Fix` in diag.rs
+
+2026-12-15  Neovim is the second editor; GitHub colours .rivet as Luau
+  before:  only VS Code runs `rivet lsp`; .rivet is plain text on GitHub
+  after:   `rivet setup` puts editors/nvim in Neovim's packages: errors, quick fixes, hover, signature help, type hints,
+           outline, rename, format and the compiler's colours, from the same server; .gitattributes:
+
+               *.rivet linguist-language=Luau
+  why:     plan step 18, item P14. Neovim 0.11 has an LSP client with semantic tokens and inlay hints built in, so the plugin
+           is 30 lines and nothing to install beside it, and it runs headless in CI (`editors/nvim/test/run.sh`, on 0.13.0 and
+           0.11.6). Helix and Zed colour only through a tree-sitter grammar, which would be a second parser of Rivet to keep
+           in step; Sublime's LSP client is a package someone installs. Neovim's syntax file is written by the compiler from
+           the lexer's words, as the TextMate grammar is. GitHub: Linguist adds a language at 2,000 files in the last year
+           across many repositories (its CONTRIBUTING.md), which a private Rivet can't reach; `linguist-language` colours a
+           file as another language (docs/overrides.md). Luau's `--` comments, strings and numbers are Rivet's, so a file
+           reads right; Rust's would colour every comment as code. A game's own repository needs the same line; that is
+           `rivet new`'s to write (step 16).
+  undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes
 2026-12-15  Numbered releases for Windows, macOS and Linux, and the Rivet a game needs in its rivet.toml
   before:  # one release, "latest", Windows only, no number; rivet --version names a commit
            rivet update        -- moves to whatever "latest" holds
