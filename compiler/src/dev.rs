@@ -1,6 +1,6 @@
 //! `rivet dev`: the one command to leave running while you work. It builds
 //! the game, runs its tests off Roblox, and does both again each time a
-//! `.rivet` file or `rivet.toml` is saved. Each build goes to Studio through
+//! `.rivet` file, `rivet.toml` or a file in `place/` is saved. Each build goes to Studio through
 //! Rivet's own plugin (`sync.rs`), which finds `rivet dev` by itself and keeps
 //! the open place in step: a save shows in Studio with nothing else to do.
 //!
@@ -15,7 +15,8 @@ use crate::optimize::Level;
 use crate::project;
 use crate::sync;
 
-/// Each `.rivet` file of a project, with when it last changed and its size.
+/// Each `.rivet` file of a project, and each file it keeps of its place
+/// (`place/*.rbxmx`), with when it last changed and its size.
 type Snapshot = Vec<(PathBuf, SystemTime, u64)>;
 
 fn snapshot(dir: &Path) -> Snapshot {
@@ -29,7 +30,9 @@ fn snapshot(dir: &Path) -> Snapshot {
                 if path.file_name().is_some_and(|n| n != "build") {
                     walk(&path, out);
                 }
-            } else if (path.extension().is_some_and(|x| x == "rivet")
+            } else if (path
+                .extension()
+                .is_some_and(|x| x == "rivet" || x == "rbxmx")
                 || path
                     .file_name()
                     .is_some_and(|n| n == crate::packages::MANIFEST))

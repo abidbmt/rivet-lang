@@ -72,11 +72,28 @@ pub const OWNS: [&[&str]; 2] = [
     &["StarterPlayer", "StarterPlayerScripts", "Rivet"],
 ];
 
-/// A build as the plugin gets it: its model, and the instances in it that
-/// go in whole.
+/// A build as the plugin gets it: its model, where each of its roots goes,
+/// and the instances in it that go in whole.
 pub struct Model {
     pub bytes: Vec<u8>,
+    /// Where the instance in each root Folder goes, root `1` first: Rivet's
+    /// two folders (`OWNS`), then each instance the game keeps in `place/`.
+    pub owns: Vec<Vec<String>>,
     pub whole: Vec<(String, String)>,
+}
+
+/// The hash the plugin compares to know a whole instance changed.
+fn whole_hash(dom: &Dom, at: usize) -> Result<String, String> {
+    let mut alone = Dom::default();
+    alone.graft(dom, at, None);
+    let hash = archive::blake3(&alone.write()?);
+    Ok(archive::hex(&hash[..16]))
+}
+
+/// The hash a kept instance is sent with: Studio's copy matches the file's
+/// when the plugin's hash is this.
+pub fn kept_hash(kept: &project::Kept) -> Result<String, String> {
+    whole_hash(&kept.dom, kept.dom.roots[0])
 }
 
 /// The build's instances for a place: each instance of `OWNS` the game has,
@@ -109,8 +126,19 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
             wholes(&dom, folder, &path.join("/"), &mut whole)?;
         }
     }
+    let mut owns: Vec<Vec<String>> = OWNS
+        .iter()
+        .map(|p| p.iter().map(|n| n.to_string()).collect())
+        .collect();
+    for k in &layout.kept {
+        owns.push(k.path.clone());
+        let wrapper = dom.add(Instance::new("Folder", &owns.len().to_string()), None);
+        dom.graft(&k.dom, k.dom.roots[0], Some(wrapper));
+        whole.push((k.key(), kept_hash(k)?));
+    }
     Ok(Model {
         bytes: dom.write()?,
+        owns,
         whole,
     })
 }
@@ -134,10 +162,7 @@ fn wholes(dom: &Dom, at: usize, key: &str, out: &mut Vec<(String, String)>) -> R
         if in_place(&inst.class) {
             wholes(dom, c, &path, out)?;
         } else {
-            let mut alone = Dom::default();
-            alone.graft(dom, c, None);
-            let hash = archive::blake3(&alone.write()?);
-            out.push((path, archive::hex(&hash[..16])));
+            out.push((path, whole_hash(dom, c)?));
         }
     }
     Ok(())
@@ -169,6 +194,7 @@ pub fn base64(bytes: &[u8]) -> String {
 /// in whole.
 struct Sent {
     base64: String,
+    owns: Vec<Vec<String>>,
     whole: Vec<(String, String)>,
 }
 
@@ -196,6 +222,8 @@ struct Shared {
     changed: Condvar,
     game: String,
     dir: String,
+    /// The game's folder, where Studio's changes to what it keeps are written.
+    root: PathBuf,
     /// Says a line from the plugin in `rivet dev`'s output.
     say: Box<dyn Fn(String) + Send + Sync>,
     /// The game's build folder, whose line maps name Rivet's lines in
@@ -232,6 +260,7 @@ impl Server {
             changed: Condvar::new(),
             game: game.to_string(),
             dir: shown(dir),
+            root: dir.to_path_buf(),
             say: Box::new(say),
             build: dir.join("build"),
         });
@@ -263,6 +292,7 @@ impl Server {
         state.good = state.version;
         state.model = Some(Arc::new(Sent {
             base64: base64(&model.bytes),
+            owns: model.owns,
             whole: model.whole,
         }));
         state.error = None;
@@ -414,6 +444,7 @@ fn serve(mut stream: TcpStream, shared: &Shared) {
         200 => "OK",
         204 => "No Content",
         400 => "Bad Request",
+        409 => "Conflict",
         _ => "Not Found",
     };
     let head = format!(
@@ -547,6 +578,7 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             }
             (200, "{}".into())
         }
+        ("POST", "/kept") => kept(shared, &request.body),
         _ => (404, "{}".into()),
     }
 }
@@ -584,11 +616,111 @@ pub fn output_lines(
         .collect()
 }
 
+/// Studio's copy of an instance the game keeps, or one the owner asked to
+/// keep (`keep`), written to its file in `place/`. Answers the hash the next
+/// build sends it with, so the plugin doesn't put it in again.
+fn kept(shared: &Shared, body: &[u8]) -> (u16, String) {
+    let Ok(said) = crate::json::parse(&String::from_utf8_lossy(body)) else {
+        return (400, "{}".into());
+    };
+    let key = said.get_str("key").unwrap_or("");
+    let Some(path) = project::kept_path(key) else {
+        return (400, obj![("error", "not a path Rivet keeps")].write());
+    };
+    let known = shared
+        .state
+        .lock()
+        .unwrap()
+        .model
+        .as_ref()
+        .is_some_and(|m| m.owns.iter().skip(OWNS.len()).any(|p| *p == path));
+    let asked = matches!(said.at("keep"), Json::Bool(true));
+    if !known && !asked {
+        return (400, obj![("error", "the game doesn't keep this")].write());
+    }
+    // Studio's copy came from the file as it was when Studio last had it
+    // (`seen`); a file changed since then is the truth, and goes to Studio.
+    if let Some(seen) = said.get_str("seen") {
+        let file = project::kept_file(&shared.root, &path);
+        let now = project::read_kept(&file).and_then(|dom| {
+            kept_hash(&project::Kept {
+                path: path.clone(),
+                file,
+                dom,
+            })
+        });
+        if now.is_ok_and(|now| now != seen) {
+            (shared.say)(format!(
+                "Studio's {} not written: its file changed since Studio had it",
+                path.join(".")
+            ));
+            return (
+                409,
+                obj![(
+                    "error",
+                    "its file changed in the project, and Studio gets that"
+                )]
+                .write(),
+            );
+        }
+    }
+    let Some(bytes) = said.get_str("model").and_then(from_base64) else {
+        return (400, obj![("error", "no model")].write());
+    };
+    match project::write_kept(&shared.root, &path, &bytes).and_then(|k| {
+        let hash = kept_hash(&k)?;
+        Ok((k, hash))
+    }) {
+        Ok((k, hash)) => {
+            let file = k.file.strip_prefix(&shared.root).unwrap_or(&k.file);
+            (shared.say)(format!(
+                "Studio {} {}: wrote {}",
+                if known { "changed" } else { "keeps" },
+                path.join("."),
+                file.display()
+            ));
+            (200, obj![("hash", hash.as_str())].write())
+        }
+        Err(e) => {
+            (shared.say)(format!("Studio's {} not written: {e}", path.join(".")));
+            (400, obj![("error", e.as_str())].write())
+        }
+    }
+}
+
+/// Base64 as `EncodingService:Base64Encode` writes it.
+pub fn from_base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b'\r' | b'\n' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
 /// A build as JSON, with its model when the plugin's good build isn't it.
 fn build_json(shared: &Shared, state: &State, have: usize) -> String {
-    let owns: Vec<Json> = OWNS
+    let owns: Vec<Json> = state
+        .model
         .iter()
-        .map(|p| Json::Arr(p.iter().map(|n| Json::from(*n)).collect()))
+        .flat_map(|m| m.owns.iter())
+        .map(|p| Json::Arr(p.iter().map(|n| Json::from(n.as_str())).collect()))
         .collect();
     let mut out = obj![
         ("rivet", 1u32),

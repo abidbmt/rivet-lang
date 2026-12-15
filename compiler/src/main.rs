@@ -39,6 +39,15 @@ usage:
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
+  rivet assets <project> <place id>  upload each file an asset struct names with @file that
+                                    isn't on Roblox yet, or changed, as the owner of the
+                                    place's game, and keep its id in assets.lock; `rivet
+                                    publish` does it first
+  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]
+                                    a player's save, as the game in that place keeps it, read
+                                    through Open Cloud and shown as Rivet writes it; with a
+                                    field and a value, change it, unless the player is in a
+                                    server of the game, which would save over the change
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
                                     `@1.2` for a version, for a Luau package; a folder or a
@@ -54,6 +63,10 @@ usage:
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
                                     stand-in must give the same outcome
+  rivet repl                        type Rivet, see what it gives: each entry is checked and
+                                    run with those kept before it, on Rivet's stand-in
+                                    server; a value on its own is shown with its type.
+                                    :list, :drop, :clear, :save <file>, :quit
   rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]
                                     time the program's benches off Roblox, each on Luau's
                                     interpreter and with native code, as a Roblox server
@@ -128,6 +141,24 @@ fn command() -> ExitCode {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
+        ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
+            (Ok(place), Ok(user)) => {
+                let change = change.join(" ");
+                rivet::data::data(
+                    Path::new(dir),
+                    place,
+                    name,
+                    user,
+                    (!change.is_empty()).then_some(change.as_str()),
+                )
+                .map(|r| print!("{r}"))
+            }
+            _ => Err(USAGE.to_string()),
+        },
+        ["assets", dir, place] => match place.parse() {
+            Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
+            _ => Err(USAGE.to_string()),
+        },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
         ["update"] => rivet::update::update().map(|r| print!("{r}")),
         ["--version"] | ["version"] => {
@@ -150,6 +181,7 @@ fn command() -> ExitCode {
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
+        ["repl"] => return repl(),
         ["bench", path] => return bench(Path::new(path), level, 1.0),
         ["bench", path, "--seconds", n] => match n.parse::<f64>() {
             Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
@@ -262,6 +294,11 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
             "--restart" if !restart => restart = true,
             _ => return Err(USAGE.to_string()),
         }
+    }
+    // The files its asset structs name go up first, so their ids are in.
+    let uploaded = rivet::assets::upload(Path::new(dir), place)?;
+    if uploaded.starts_with("uploaded") {
+        print!("{uploaded}");
     }
     let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
     eprint!("{}", p.warnings);
@@ -610,6 +647,76 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet repl`: reads entries from the terminal, or any input, and says
+/// what each gives. An entry with a bracket left open reads on.
+fn repl() -> ExitCode {
+    use std::io::{BufRead, IsTerminal, Write};
+    let stdin = std::io::stdin();
+    let terminal = stdin.is_terminal();
+    let luau = luau_binary();
+    let mut session = rivet::repl::Session::new();
+    if terminal {
+        println!("Rivet. Type a line to run it; :help lists the rest.");
+    }
+    let mut entry = String::new();
+    let mut lines = stdin.lock().lines();
+    loop {
+        if terminal {
+            print!("{}", if entry.is_empty() { "> " } else { ". " });
+            let _ = std::io::stdout().flush();
+        }
+        let Some(Ok(line)) = lines.next() else {
+            break;
+        };
+        if entry.is_empty() {
+            let command = line.trim();
+            if let Some(rest) = command.strip_prefix(':') {
+                let mut words = rest.split_whitespace();
+                match (words.next(), words.next()) {
+                    (Some("quit" | "q"), _) => break,
+                    (Some("list"), _) => print!("{}", session.list()),
+                    (Some("drop"), _) => println!(
+                        "{}",
+                        if session.drop_last() {
+                            "dropped the last entry"
+                        } else {
+                            "nothing to drop"
+                        }
+                    ),
+                    (Some("clear"), _) => {
+                        session.clear();
+                        println!("cleared");
+                    }
+                    (Some("save"), Some(file)) => match std::fs::write(file, session.text()) {
+                        Ok(()) => println!("saved {file}"),
+                        Err(e) => println!("could not save {file}: {e}"),
+                    },
+                    _ => println!(
+                        ":list   what is kept, numbered as errors number it\n\
+                         :drop   forget the last entry\n\
+                         :clear  forget them all\n\
+                         :save <file>  write what is kept as a Rivet file\n\
+                         :quit   leave (or end the input)"
+                    ),
+                }
+                continue;
+            }
+        }
+        entry.push_str(&line);
+        entry.push('\n');
+        if rivet::repl::incomplete(&entry) {
+            continue;
+        }
+        print!("{}", session.enter(&entry, &luau));
+        let _ = std::io::stdout().flush();
+        entry.clear();
+    }
+    if !entry.trim().is_empty() {
+        print!("{}", session.enter(&entry, &luau));
+    }
+    ExitCode::SUCCESS
 }
 
 fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {

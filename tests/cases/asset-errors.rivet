@@ -11,6 +11,18 @@ asset struct Axe {
     tree: Part
 
     swish: Sound
+
+    @file("../sounds/thunk.ogg")
+    thud: Sound
+
+    @file("sounds/thunk.mp4")
+    clap: Sound
+
+    @file("anims/chop.rbxm")
+    swing: Animation
+
+    @file(9114725984)
+    coin: Image
 }
 
 asset struct Moves {
@@ -30,3 +42,4 @@ Axe.of(tree)
 let axe = Axe
 Moves.animate(workspace.FindFirstChild("Ana"))
 print("x") until tree
+Axe.of(tree).coin
