@@ -29,6 +29,14 @@ A `saved struct` loads when the player joins, and is saved:
 
 While one server holds a player's save, no other loads it. A second server waits for the first to let go, and takes it over after 30 seconds. A failed call is tried again, backing off.
 
+In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`. A playtest loads and writes its own saves, as a live server does, and never touches a live player's. Studio needs access to data stores, which Roblox leaves off; without it the Output says, once:
+
+```text
+Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept
+```
+
+`rivet data … --studio` reads and changes the saves Studio keeps.
+
 ## Using it
 
 `Garden.of(player)` gives the player's save once it has loaded, so it is a `Garden?`:
@@ -241,6 +249,13 @@ A field and its new value, written in Rivet, changes the save. The value is chec
 $ rivet data my-game 126266032320624 Garden 9101 coins = 12
 $ rivet data my-game 126266032320624 Garden 9101 coins = 2.5
 `coins: int`, but this is not a whole number
+```
+
+With `--studio`, it reads and changes the save Studio's playtests keep instead:
+
+```text
+$ rivet data my-game 126266032320624 Garden 9101 --studio
+player 9101 has no saved Garden in Studio: the game gives them a fresh one when they join
 ```
 
 It runs a Luau execution task on a server of the place, so the Open Cloud key needs that place's `universe.place.luau-execution-session` permission, as `rivet test --roblox` does.

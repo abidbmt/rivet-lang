@@ -1,0 +1,35 @@
+struct Spot {
+    x: int
+    y: int
+}
+
+fn next(seed: int) -> int {
+    seed * 3 % 7
+}
+
+let carried: [string: string] = [:]
+let route = ["spawn", "cave"]
+let seen: Set[string] = Set([])
+let start = Spot(x: 1, y: 2)
+let walked = route
+let lost: [string]? = nil
+print(walked == route)
+print(carried.len() == 0)
+print(seen.len() == 0)
+print(0 == seen.len())
+print(lost?.len() == 0)
+var seed = 1
+
+for _ in 1..3 {
+    seed = next(seed)
+    carried["{seed}"] = "gem {seed}"
+    seen.add("{seed}")
+}
+
+print(carried.len() == 0)
+print(carried.len() != 0)
+print(carried.len() > 0)
+print(0 < seen.len())
+print(seen.len() == 3)
+print(route.len() == 2 and route[1] == "spawn" and route[2] == "cave")
+print(start.x == 1 and start.y == 2)

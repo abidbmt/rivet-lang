@@ -25,13 +25,16 @@ use crate::types::{Ty, TypeId};
 /// still held: the same as a join's (`runtime.rs` SAVED, `STALE`).
 const STALE: u32 = 180;
 
-/// `rivet data <project> <place id> <struct> <user id> [<field> = <value>]`.
+/// `rivet data <project> <place id> <struct> <user id> [<field> = <value>]`,
+/// with `studio` the saves Studio's playtests keep, under the scope
+/// "studio" (`runtime.rs` SAVED).
 pub fn data(
     dir: &Path,
     place: u64,
     name: &str,
     user: u64,
     change: Option<&str>,
+    studio: bool,
 ) -> Result<String, String> {
     let file = crate::project::load(dir)?;
     let program = crate::typed_program(&file).map_err(|d| {
@@ -46,14 +49,14 @@ pub fn data(
         None => None,
     };
     let universe = crate::cloud::universe_of(place)?;
-    let script = task_script(program.structs[saved].kept_name(), user, set.as_ref());
+    let script = task_script(program.structs[saved].kept_name(), user, set.as_ref(), studio);
     let said = crate::cloud::luau_task(universe, place, &script)?;
     let answer = said
         .rsplit_once("--rivet-data--")
         .map(|(_, a)| a.trim())
         .ok_or_else(|| format!("the task gave no answer; it printed:\n{said}"))?;
     let answer = Json::parse(answer).map_err(|e| format!("the task's answer: {e}"))?;
-    let shown = show(&program, saved, user, set.is_some(), &answer);
+    let shown = show(&program, saved, user, set.is_some(), studio, &answer);
     // A change left alone fails, so a script that runs it hears.
     if set.is_some() && matches!(answer.get("held"), Some(Json::Bool(true))) {
         return Err(shown.trim_end().to_string());
@@ -321,7 +324,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
 /// The task: reads the player's save, or changes it in one `UpdateAsync`
 /// that leaves it alone while a server holds it. Prints its answer last,
 /// after `--rivet-data--`.
-fn task_script(store: &str, user: u64, change: Option<&Change>) -> String {
+fn task_script(store: &str, user: u64, change: Option<&Change>, studio: bool) -> String {
     let change = match change {
         None => "nil".to_string(),
         Some(c) => {
@@ -337,6 +340,9 @@ fn task_script(store: &str, user: u64, change: Option<&Change>) -> String {
     };
     let mut name = String::new();
     crate::luau::write_string(&mut name, store);
+    if studio {
+        name.push_str(", \"studio\"");
+    }
     format!(
         r#"local HttpService = game:GetService("HttpService")
 local store = game:GetService("DataStoreService"):GetDataStore({name})
@@ -390,8 +396,16 @@ print("--rivet-data--" .. HttpService:JSONEncode(answer))
 
 /// What the task said, as Rivet writes the save: the struct with one field a
 /// line, and a line on whether a server holds it.
-pub fn show(p: &Program, saved: usize, user: u64, changing: bool, answer: &Json) -> String {
+pub fn show(
+    p: &Program,
+    saved: usize,
+    user: u64,
+    changing: bool,
+    studio: bool,
+    answer: &Json,
+) -> String {
     let def = &p.structs[saved];
+    let kept = if studio { " in Studio" } else { "" };
     let value = answer.get("value").unwrap_or(&Json::Null);
     let held = matches!(answer.get("held"), Some(Json::Bool(true)));
     let when = answer
@@ -417,12 +431,12 @@ pub fn show(p: &Program, saved: usize, user: u64, changing: bool, answer: &Json)
     }
     if value.is_null() {
         out.push_str(&format!(
-            "player {user} has no saved {}: the game gives them a fresh one when they join\n",
+            "player {user} has no saved {}{kept}: the game gives them a fresh one when they join\n",
             def.name
         ));
         return out;
     }
-    out.push_str(&format!("-- player {user}'s {}{when}\n", def.name));
+    out.push_str(&format!("-- player {user}'s {}{kept}{when}\n", def.name));
     out.push_str(&format!("{}(\n", def.name));
     for (i, (name, ty, _)) in def.fields.iter().enumerate() {
         let mut raw = value.get(name);
@@ -633,7 +647,7 @@ saved struct Garden {
         )
         .unwrap();
         assert_eq!(
-            show(&p, saved, 9101, false, &answer),
+            show(&p, saved, 9101, false, false, &answer),
             "-- player 9101's Garden, saved 2026-12-15 14:02:11 UTC
 Garden(
     coins: 14
@@ -703,7 +717,7 @@ saved struct Fighter {
                 r#"{{"value":{{"powers":{raw},"rooms":{rooms}}},"held":false}}"#
             ))
             .unwrap();
-            let shown = show(&p, saved, 9101, false, &answer);
+            let shown = show(&p, saved, 9101, false, false, &answer);
             assert!(
                 shown.contains("    powers: Set([.Dash, .Shield])\n    rooms: Set([4, 12])\n"),
                 "{shown}"

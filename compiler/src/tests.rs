@@ -413,6 +413,10 @@ pub struct Outcome {
     pub on_roblox: bool,
     /// It runs on Roblox, and was not run.
     pub skipped: bool,
+    /// It was not run because it needs physics, which neither the stand-in
+    /// server nor a Luau execution task runs: only a playtest or a live
+    /// server does.
+    pub physics: bool,
 }
 
 /// Every test of the program in the order written, with the outcomes of
@@ -454,6 +458,7 @@ pub fn merge(
             ),
             on_roblox: true,
             skipped: true,
+            physics: false,
         }));
     }
     out
@@ -603,6 +608,7 @@ fn run_each(
             detail,
             on_roblox: false,
             skipped: false,
+            physics: false,
         });
     }
     Ok((outcomes, hits))
@@ -719,12 +725,18 @@ pub fn report(outcomes: &[Outcome]) -> String {
     }
     let failed = outcomes.iter().filter(|o| !o.passed).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
+    let physics = outcomes.iter().filter(|o| o.skipped && o.physics).count();
     let n = outcomes.len();
-    let not_run = if skipped > 0 {
-        format!(", {skipped} on Roblox not run")
-    } else {
-        String::new()
-    };
+    let mut not_run = String::new();
+    if skipped > physics {
+        not_run.push_str(&format!(", {} on Roblox not run", skipped - physics));
+    }
+    if physics > 0 {
+        not_run.push_str(&format!(
+            ", {physics} need{} physics",
+            if physics == 1 { "s" } else { "" }
+        ));
+    }
     out.push_str(&format!(
         "{n} test{}: {} passed, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
@@ -1132,6 +1144,7 @@ fn run_task(
             detail,
             on_roblox: true,
             skipped: false,
+            physics: false,
         },
         server,
     ))

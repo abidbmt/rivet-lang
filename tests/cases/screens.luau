@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1719 11 1727 16 1729 19 1730 20 1732 22 1733 23 1736 26 1737 23 1739 30 1740 31 1741 32 1742 34 1746 35 1759 36 1771 38 1773 39 1785 41 1787 42 1808 34 1809 47 1811 57 1812 59 1816 60 1818 61 1839 63 1841 64 1865 59 1867 69 1893 70 1897 69 1900 73 1926 74 1930 73 1933 77 1934 78 1938 77 1946 81 1947 82 1951 81 1963 85 1964 86 1968 85 1976 89 1977 90 1983 91 1985 92 1990 89 1998 143 1999 144 2002 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1755 11 1763 16 1765 19 1766 20 1768 22 1769 23 1772 26 1773 23 1775 30 1776 31 1777 32 1778 34 1782 35 1795 36 1807 38 1809 39 1821 41 1823 42 1844 34 1845 47 1847 57 1848 59 1852 60 1854 61 1875 63 1877 64 1901 59 1903 69 1929 70 1933 69 1936 73 1962 74 1966 73 1969 77 1970 78 1974 77 1982 81 1983 82 1987 81 1999 85 2000 86 2004 85 2012 89 2013 90 2019 91 2021 92 2026 89 2034 143 2035 144 2038 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1287,6 +1287,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1297,7 +1309,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.store)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 
@@ -1308,10 +1320,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -1579,7 +1615,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
