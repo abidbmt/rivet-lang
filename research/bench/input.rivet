@@ -1,0 +1,68 @@
+pub input struct Net {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys(.Q, .ButtonY, touch: "Jar")
+    jar: bool
+}
+
+client input struct Menu {
+    @keys(.B, .ButtonX, touch: "Scores")
+    scores: bool
+}
+
+var swings = 0
+var jars = 0
+
+on Net.swing.Pressed {
+    swings += 1
+}
+
+on Net.jar.Pressed {
+    jars += 1
+}
+
+client var showing = false
+
+client fn hint(action: InputAction) -> InputActionLabel {
+    InputActionLabel(InputAction: action, Size: UDim2(0, 30, 0, 30))
+}
+
+client fn by_touch() -> bool {
+    UserInputService.PreferredInput == .Touch
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    on Menu.scores.Pressed {
+        showing = not showing
+    }
+
+    ScreenGui(Name: "Controls", ResetOnSpawn: false, Parent: gui) {
+        Frame(
+            Visible: not by_touch(),
+            Size: UDim2(0, 220, 0, 102),
+            Position: UDim2(0, 16, 1, -118),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout()
+            hint(Net.swing)
+            hint(Net.jar)
+            hint(Menu.scores)
+        }
+    }
+}
+
+pub fn swung() -> int {
+    swings
+}
+
+pub fn jarred() -> int {
+    jars
+}
+
+pub client fn shown() -> bool {
+    showing
+}
