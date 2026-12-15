@@ -1,0 +1,62 @@
+enum BuyError {
+    Locked
+    TooPoor
+}
+
+fn buy(coins: int) -> Result[int, BuyError] {
+    if coins > 20 {
+        return Err(.TooPoor)
+    }
+
+    Ok(coins)
+}
+
+fn twice(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPoor) => "poor"
+        Err(TooPoor) => "poor again"
+        Err(_) => "other"
+    }
+}
+
+fn every(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPoor) => "poor"
+        Err(Locked) => "locked"
+        Err(_) => "other"
+    }
+}
+
+fn whole(coins: int) -> string {
+    match buy(coins) {
+        Err(_) => "error"
+        Err(Locked) => "locked"
+        Ok(_) => "ok"
+    }
+}
+
+fn split(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPoor) => "poor"
+        Err(Locked) => "locked"
+        Err(TooPoor) | Err(Locked) => "never"
+    }
+}
+
+fn after_all(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPoor) => "poor"
+        Err(Locked) => "locked"
+        _ => "never"
+    }
+}
+
+print(twice(1))
+print(every(1))
+print(whole(1))
+print(split(1))
+print(after_all(1))

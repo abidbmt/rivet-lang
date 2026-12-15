@@ -1033,6 +1033,13 @@ impl Parser {
             Tok::True => Lit::Bool(true),
             Tok::False => Lit::Bool(false),
             Tok::Nil => Lit::Nil,
+            Tok::Dot => {
+                let d = self.expected("a pattern");
+                return Err(match self.peek2() {
+                    Tok::Name(n) => d.help(format!("a pattern names a case alone: `{n}`")),
+                    _ => d,
+                });
+            }
             _ => return Err(self.expected("a pattern")),
         };
         self.bump();

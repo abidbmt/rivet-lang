@@ -7541,7 +7541,10 @@ impl Writer<'_> {
             };
             let reads = &reads;
             let any = arm.pats.iter().any(|p| matches!(p, Pattern::Any));
-            if arm.guard.is_none() && (any || (i + 1 == n && total)) {
+            // A guard that tests only cases named among the case's values
+            // holds for the last arm, as the checker found them covered.
+            let covers = arm.guard.is_none() || arm.within.as_ref().is_some_and(|w| !w.guarded);
+            if (arm.guard.is_none() && any) || (covers && i + 1 == n && total) {
                 if chain {
                     self.line("else");
                 } else {
