@@ -1504,7 +1504,7 @@ player struct Soldier {
     fire_ready: Moment = Moment.now() until life
 }
 
-fn new_round() {
+fn back_to_lobby() {
     Soldier.reset()
 }
 ```
