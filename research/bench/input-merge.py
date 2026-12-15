@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One library's runs of a bench (input.luau, camera.luau, synced.luau) as one: each line once, in the order first printed,
-and each time the median of its runs.
+and each time the median of its runs (a time may be below 0: clocks.luau's timer that ran early).
 
     python3 research/bench/input-merge.py off <runs file>
     python3 research/bench/input-merge.py on <runs file> <runs folder>
@@ -19,7 +19,7 @@ import re
 import statistics
 import sys
 
-TIME = re.compile(r"(time \| .* \| .*) \| ([0-9.]+) us")
+TIME = re.compile(r"(time \| .* \| .*) \| (-?[0-9.]+) us")
 LOOP = re.compile(r"server \| .* \| a fixed loop \| ([0-9.]+) us")
 
 

@@ -25,7 +25,7 @@ pub fn keep(player: Player, find: Find) {
     let was = title(comber.found)
     comber.coins += find.worth()
     comber.found += 1
-    comber.finds[find] = (comber.finds[find] ?? 0) + 1
+    comber.finds[find] += 1
     tell(player, "{find.name()}! +{find.worth()} coins")
 
     if title(comber.found) != was {

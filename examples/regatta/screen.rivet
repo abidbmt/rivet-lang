@@ -11,9 +11,9 @@ client var flag_at = 1
 
 client fn wind_now() -> int {
     match stage {
-        Entries(wind, _, _) => wind
-        Racing(wind, _, _, _) => wind
-        Finished(_, wind) => wind
+        Entries(wind: w) => w
+        Racing(wind: w) => w
+        Finished(wind: w) => w
     }
 }
 
@@ -21,7 +21,7 @@ client fn stage_text() -> string {
     match stage {
         Entries(wind, closes, boats) => "{wind_name(wind)}. The dock takes boats for {clock_to(closes)} more: {boats} in"
         Racing(wind, started, finished, boats) => "{wind_name(wind)}. Racing, {clock_since(started)}: {finished} of {boats} home"
-        Finished(winner, _) => if let name = winner { "{name} wins!" } else { "Nobody finished" }
+        Finished(winner: who) => if let name = who { "{name} wins!" } else { "Nobody finished" }
     }
 }
 

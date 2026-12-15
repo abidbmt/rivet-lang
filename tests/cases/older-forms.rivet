@@ -126,3 +126,7 @@ print(crates + shares + scale + list[1])
 print(greeting + joined + kind_text + pick_text(.One) + first_word(.Two))
 print(scores.len() + local_scores())
 print(top_row([Row(score: 3)])?.score ?? 0)
+let caught: [string: int] = [:]
+caught["cod"] = (caught["cod"] ?? 0) + 1
+caught["cod"] += 1
+print(caught)

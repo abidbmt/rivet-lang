@@ -1,0 +1,48 @@
+enum Hue {
+    Gold
+    Rose
+    Jade
+}
+
+saved struct Keeper {
+    hues: Set[Hue] = Set([.Gold])
+    rooms: Set[int] = Set([])
+    names: Set[string] = Set([])
+}
+
+test("a set is saved and loads back") {
+    let ana = await join("Ana")
+    let keeper = Keeper.of(ana)!
+    keeper.hues.add(.Rose)
+    keeper.rooms.add(12)
+    keeper.names.add("cave")
+    await leave(ana)
+    let back = Keeper.of(await join("Ana"))!
+    expect(back.hues.has(.Gold))
+    expect(back.hues.has(.Rose))
+    expect(not back.hues.has(.Jade))
+    expect(back.rooms.has(12))
+    expect(back.names.has("cave"))
+}
+
+test("an old save's map to bools loads as the keys set to true") {
+    let ana = await join("Ana")
+    await leave(ana)
+    let store = DataStoreService.GetDataStore("Keeper")!
+    await store.SetAsync("player_{ana.UserId}", ["hues": ["Rose": true, "Jade": false, "Teal": true]])
+    let back = Keeper.of(await join("Ana"))!
+    expect(back.hues.has(.Rose))
+    expect(back.hues.len() == 1)
+}
+
+test("an old save's list loads as its items") {
+    let ana = await join("Ana")
+    await leave(ana)
+    let store = DataStoreService.GetDataStore("Keeper")!
+    await store.SetAsync("player_{ana.UserId}", ["rooms": [4, 12, 4]])
+    let back = Keeper.of(await join("Ana"))!
+    expect(back.rooms.has(4))
+    expect(back.rooms.has(12))
+    expect(back.rooms.len() == 2)
+    expect(back.hues.has(.Gold))
+}

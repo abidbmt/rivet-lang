@@ -89,7 +89,7 @@ server remote fn close(player: Player) {
 server remote fn earn(player: Player) {
     let p = Progress.of(player) ?? return
     p.coins += 1
-    p.owned["hat"] = (p.owned["hat"] ?? 0) + 1
+    p.owned["hat"] += 1
 }
 
 client var tab = Tab.Shop
