@@ -6,7 +6,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 291 19 292 20 293 22 295 24 296 25 299 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 340 19 341 20 342 22 344 24 345 25 348 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -275,6 +275,55 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
+local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+
+	local class = if type(kind) == "string" then kind else kind[1]
+
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+
+	if type(kind) == "string" then
+		return nil
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+
+		if why ~= nil then
+			return why
+		end
+	end
+
+	return nil
+end
+
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+
+	if found ~= nil then
+		return found
+	end
+
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+
+	error(`\`{what}\` is nil: {why}`, 2)
+end
+
 local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
@@ -288,7 +337,7 @@ end
 local rivet_kids_Storage__Bank__Vault = {"Model", "Door", "Part", "Safe", "Part"}
 local rivet_kids_Storage__Bank = {"Folder", "Clovers", "IntValue", "Vault", rivet_kids_Storage__Bank__Vault, "Trim", "BrickColorValue"}
 local rivet_kids_Storage = {"ServerStorage", "Bank", rivet_kids_Storage__Bank}
-local storage = rivet_as_kids(ServerStorage, rivet_kids_Storage, false) or error("`ServerStorage as? Storage` is nil")
+local storage = rivet_as_kids_sure(ServerStorage, rivet_kids_Storage, "ServerStorage as? Storage", "Storage", false)
 local bank = rivet_child_sure(storage, "Bank")
 local gold: number = 0
 

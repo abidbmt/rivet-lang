@@ -96,7 +96,7 @@ require("@game/ServerScriptService/UpdateServer")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 299 18 300 19 301 20 302 21 304 25 305 26 306 27 307 28 308 29 314 30 320 31 321 33 324 34 325 35 328 38 331 39 332 40 335 43 336 40 338 46 339 47 346 48 354 50 355 51 358 54 364 55 370 56 376 57 378 59 379 60 382 63 384 65 385 66 389 0", {"fall_damage.rivet", 0, "main.rivet", 68}, debug.info(1, "l") - 99
+	local map, files, shift = "1 0 348 18 349 19 350 20 351 21 353 25 354 26 355 27 356 28 357 29 363 30 369 31 370 33 373 34 374 35 377 38 380 39 381 40 384 43 385 40 387 46 388 47 395 48 403 50 404 51 407 54 413 55 419 56 425 57 427 59 428 60 431 63 433 65 434 66 438 0", {"fall_damage.rivet", 0, "main.rivet", 68}, debug.info(1, "l") - 99
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -283,6 +283,55 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
+local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+
+	local class = if type(kind) == "string" then kind else kind[1]
+
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+
+	if type(kind) == "string" then
+		return nil
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+
+		if why ~= nil then
+			return why
+		end
+	end
+
+	return nil
+end
+
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+
+	if found ~= nil then
+		return found
+	end
+
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+
+	error(`\`{what}\` is nil: {why}`, 2)
+end
+
 local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
@@ -296,13 +345,13 @@ end
 local rivet_kids_Remotes__ClientServer = {"Folder", "Fell", "RemoteEvent"}
 local rivet_kids_Remotes = {"Folder", "ClientServer", rivet_kids_Remotes__ClientServer}
 local rivet_kids_MapStructure = {"Instance", "Dynamic", "Instance"}
-local remotes = rivet_as_kids(ReplicatedStorage:FindFirstChild("Remotes"), rivet_kids_Remotes) or error("`ReplicatedStorage.FindFirstChild(\"Remotes\") as? Remotes` is nil")
+local remotes = rivet_as_kids_sure(ReplicatedStorage:FindFirstChild("Remotes"), rivet_kids_Remotes, "ReplicatedStorage.FindFirstChild(\"Remotes\") as? Remotes", "Remotes")
 local characters = workspace:FindFirstChild("Characters") or error("`workspace.FindFirstChild(\"Characters\")` is nil")
 local below: RaycastParams = RaycastParams.new()
 below.RespectCanCollide = false
 
 local function absorbed(body, position: vector, round: {any}, damage: number, attacker: {any})
-	local map = rivet_as_kids(round:GetMap().Structure, rivet_kids_MapStructure, false) or error("`round.GetMap().Structure as? MapStructure` is nil")
+	local map = rivet_as_kids_sure(round:GetMap().Structure, rivet_kids_MapStructure, "round.GetMap().Structure as? MapStructure", "MapStructure", false)
 	below.IncludeInstances = {characters, rivet_child_sure(map, "Dynamic")}
 	below.ExcludeInstances = {body}
 	local hit: RaycastResult = workspace:Raycast(position, -Vector3.yAxis * 10, below)

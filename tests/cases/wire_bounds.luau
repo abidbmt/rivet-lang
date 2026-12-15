@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 397 16 398 17 399 16 401 20 402 21 403 22 406 25 407 22 409 28 410 29 411 30 414 33 415 30 417 42 418 43 419 44 420 45 421 46 424 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 397 16 398 17 399 16 401 20 402 21 403 22 406 25 407 22 409 28 410 29 411 30 414 33 415 30 417 42 418 43 420 44 421 45 422 46 425 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -416,9 +416,10 @@ end
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire_bounds.rivet:42", function(player)
 	local walker = rivet_add_Walker(900, 2)
-	Walker_act[rivet_slot(Walker, walker)] = 5
-	Walker_x[rivet_slot(Walker, walker)] += 1
-	remote_moved:FireClient(player, rivet_pack.moved({{x = quarter(Walker_x[rivet_slot(Walker, walker)]), act = Walker_act[rivet_slot(Walker, walker)] % 8, health = health_of(30, 60), far = far(7)}}))
+	local walker_slot = walker % 16777216
+	Walker_act[walker_slot] = 5
+	Walker_x[walker_slot] += 1
+	remote_moved:FireClient(player, rivet_pack.moved({{x = quarter(Walker_x[walker_slot]), act = Walker_act[walker_slot] % 8, health = health_of(30, 60), far = far(7)}}))
 end, true))
 
 return nil
