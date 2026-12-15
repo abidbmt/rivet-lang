@@ -117,8 +117,13 @@ fn analyzed(dir: &Path) -> String {
         return String::new();
     }
     assert!(!files.is_empty());
-    let run = Command::new(luau_analyze())
-        .args(&files)
+    // Bare names, run in `dir`: every case's full path passes Windows' limit
+    // of 32,767 characters on a command line.
+    let names: Vec<_> = files.iter().map(|f| f.file_name().unwrap()).collect();
+    let analyze = std::path::absolute(luau_analyze()).unwrap();
+    let run = Command::new(analyze)
+        .args(&names)
+        .current_dir(dir)
         .output()
         .unwrap_or_else(|e| {
             panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
