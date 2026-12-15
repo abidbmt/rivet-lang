@@ -75,6 +75,12 @@ python3 research/scripts/assets.py /tmp/rc/repos > research/out/assets.tsv   # a
 python3 research/scripts/assets_probe.py research/out/assets-each.tsv /tmp/rc/repos . 1 7 > /tmp/assets-1.luau   # part 1 of 7 of the ids asked of Roblox for their type; run each part with tools/roblox-run.py (assets-probe.out)
 ROBLOX=1 sh research/bench/run.sh assets > research/bench/assets.out   # an image by name in every way the collection names one, and on a label, off Roblox and on it
 python3 tools/roblox-run.py research/bench/assets-preload.luau   # what PreloadAsync tells a server about sounds, animations and images (assets-preload.out)
+python3 research/scripts/live.py /tmp/rc/repos research/pains/kinds.tsv > research/out/live.tsv   # what the collection does to see a live server: prints, loggers, switches, log hooks, memory, commands, admins, debug drawing, analytics
+sh research/bench/live-roblox.sh > research/bench/live-roblox.out   # Roblox's structured logging, log history and memory reads, asked of a server three times, with costs
+python3 tools/roblox-run.py research/bench/live-numbers.luau   # how a structured line writes numbers and braces (live-numbers.out)
+python3 research/scripts/live_cloud_log.py > research/bench/live-cloud-log.out   # what a Luau execution task's own log keeps of each kind of line
+ROBLOX=1 sh research/bench/live-commands.sh > research/bench/live-commands.out   # one admin command in 7 consoles and by hand, a stranger's line and a wrong number, off Roblox and a task each on it
+sh research/bench/live-draw.sh > research/bench/live-draw.out   # 100 debug lines a frame in 8 libraries and two ways by hand, a task each on Roblox
 ```
 
 | File | What it is |
@@ -138,6 +144,7 @@ python3 tools/roblox-run.py research/bench/assets-preload.luau   # what PreloadA
 | `watch-probe.luau`, `watch-flags.luau`, `watch-lag.out`, `watch-diff.out`, `watch-copies.out`, `watch-clients.out` | pain 67: the guards, switches and `PlaceSettings` asked of a server; the user flags of the collection's copies of Roblox's scripts; each tool's hours behind ten Roblox builds; 0.750 against 0.751; the age of the copies of Roblox's API; the client versions Roblox served that morning, and a game's checks on Roblox timed ([roblox-changes.md](../roblox-changes.md)) |
 | `studio-probe.luau`, `studio-fall/`, `studio-fall.out` | pain 56: each job Studio does differently, asked of a server of the test place, with whether it simulates; a Rivet test of a loose part falling onto a floor, which the stand-in skips and Roblox fails ([studio-and-live.md](../studio-and-live.md)) |
 | `assets.luau`, `assets-probe.out`, `assets-preload.luau`, `assets-preload.out` | pain 49: one image's id by name from the modules Tarmac, asphalt and tungsten wrote in the collection, lucide-roblox and rbx-iconify, beside the string Rivet writes, and on an ImageLabel as a string or a `Content`; the type Roblox gives for 2,289 ids; what `PreloadAsync` tells a server |
+| `live-roblox.luau`, `live-roblox.sh`, `live-numbers.luau`, `live-commands.luau`, `live-commands.sh`, `live-draw.luau`, `live-draw.sh`, and their `.out`s, `live-cloud-log.out` | pain 55: Roblox's structured logging, memory reads and log history on a server; one admin command in Cmdr (two), Centurion, Konsole, zyrakia's command and conch's language beside by hand; 100 debug lines a frame in gizmo, better-gizmos, ceive-im-gizmo, snarlyzoo's gizmos, visualize, perceive and rbx-draw beside one adornment and 100 by hand |
 | `react-tree.sh` | lays out react-lua and the `@jsdotlua` packages it needs as `node_modules`, at the versions it pins |
 | `run.sh`, `table.py`, `fetch-npm.sh`, `npm.lock` | running, printing, fetching (npm, `@flamework/core` for class-validator and Flamework's components with `@flamework/components`, two Wally packages: retained-scope for miu, and jecs 0.11.0, which rubine pins; and iter 0.1.4 from its clone, which R-unic's array pins; two Forest packages for DataStream, stratiz/Signal and stratiz/Cleaner, checked by their SHA-256). `run.sh` sends Roblox only the modules a run off Roblox loaded when a bundle is past Roblox's limit |
 

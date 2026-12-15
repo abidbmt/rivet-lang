@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1975 146 1986 0 1988 3 1989 9 1992 10 1993 9 1994 11 1995 9 1996 12 1997 9 1999 15 2000 9 2002 3 2003 20 2004 21 2005 20 2006 22 2007 20 2008 23 2009 20 2010 3 2013 29 2014 30 2015 29 2016 31 2017 29 2018 32 2019 29 2020 3 2023 38 2024 39 2025 38 2026 40 2027 38 2028 41 2029 38 2030 3 2032 52 2033 53 2034 52 2036 56 2037 57 2039 59 2040 60 2043 63 2044 60 2046 67 2047 68 2049 70 2050 71 2053 74 2054 71 2056 78 2057 79 2058 80 2060 82 2061 83 2064 86 2065 83 2067 90 2068 91 2069 90 2071 94 2072 95 2073 94 2075 99 2076 100 2077 99 2079 146 2089 147 2101 153 2114 160 2115 161 2116 162 2117 163 2118 164 2119 165 2120 166 2121 167 2122 168 2123 169 2124 170 2126 172 2127 173 2128 174 2129 173 2130 175 2131 173 2132 176 2133 173 2134 172 2136 191 2137 192 2138 193 2141 196 2142 197 2145 201 2146 202 2147 203 2149 205 2150 206 2151 207 2155 211 2156 212 2157 214 2161 215 2163 216 2164 217 2165 218 2166 219 2167 220 2168 221 2169 215 2172 224 2174 225 2175 226 2176 227 2177 228 2178 229 2179 230 2180 224 2184 214 2186 235 2189 236 2190 237 2191 238 2192 239 2196 243 2197 244 2198 245 2199 246 2200 247 2201 248 2202 249 2203 250 2205 253 2207 254 2208 255 2209 256 2210 257 2211 258 2212 259 2213 260 2214 253 2216 263 2219 266 2220 267 2222 268 2223 269 2224 270 2225 271 2226 272 2227 273 2228 274 2229 267 2231 277 2232 278 2233 279 2234 280 2235 281 2236 282 2237 283 2238 286 2241 308 2242 309 2255 310 2256 309 2258 314 2259 315 2265 317 2266 318 2269 321 2270 322 2271 323 2274 326 2276 328 2277 329 2278 330 2281 333 2285 334 2287 335 2288 336 2291 340 2292 341 2298 343 2299 344 2300 345 2303 348 2304 349 2305 350 2308 353 2310 354 2311 355 2314 356 2317 357 2319 358 2322 368 2323 369 2329 371 2332 372 2334 373 2337 374 2339 372 2342 380 2343 381 2344 382 2345 383 2349 387 2350 383 2352 390 2353 391 2354 392 2357 395 2358 392 2360 447 2362 451 2363 452 2364 453 2370 455 2374 464 2375 465 2377 467 2381 468 2388 469 2391 470 2395 474 2397 467 2401 477 2402 467 2404 482 2405 483 2406 484 2408 486 2409 487 2415 488 2417 490 2418 491 2419 492 2423 496 2428 497 2429 496 2431 513 2433 522 2486 524 2492 526 2493 527 2496 530 2497 531 2498 532 2501 535 2502 536 2503 537 2506 540 2524 541 2525 542 2526 543 2529 523 2532 546 2533 547 2544 546 2546 550 2547 551 2565 552 2568 556 2569 558 2575 559 2581 560 2582 561 2589 563 2593 564 2594 565 2597 568 2600 569 2601 570 2604 573 2607 574 2608 575 2611 578 2615 579 2619 580 2622 581 2625 582 2627 583 2629 584 2630 585 2633 557 2645 588 2646 590 2652 591 2653 592 2656 589 2668 596 2669 597 2670 598 2671 599 2675 603 2694 891 2695 0", {"rules.rivet", 0, "grower.rivet", 142, "look.rivet", 157, "orchard.rivet", 178, "rivet/note.rivet", 287, "picking.rivet", 301, "rivet/hits.rivet", 437, "trading.rivet", 498, "screen.rivet", 669, "main.rivet", 888}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1981 146 1992 0 1994 3 1995 9 1998 10 1999 9 2000 11 2001 9 2002 12 2003 9 2005 15 2006 9 2008 3 2009 20 2010 21 2011 20 2012 22 2013 20 2014 23 2015 20 2016 3 2019 29 2020 30 2021 29 2022 31 2023 29 2024 32 2025 29 2026 3 2029 38 2030 39 2031 38 2032 40 2033 38 2034 41 2035 38 2036 3 2038 52 2039 53 2040 52 2042 56 2043 57 2045 59 2046 60 2049 63 2050 60 2052 67 2053 68 2055 70 2056 71 2059 74 2060 71 2062 78 2063 79 2064 80 2066 82 2067 83 2070 86 2071 83 2073 90 2074 91 2075 90 2077 94 2078 95 2079 94 2081 99 2082 100 2083 99 2085 146 2095 147 2107 153 2120 160 2121 161 2122 162 2123 163 2124 164 2125 165 2126 166 2127 167 2128 168 2129 169 2130 170 2132 172 2133 173 2134 174 2135 173 2136 175 2137 173 2138 176 2139 173 2140 172 2142 191 2143 192 2144 193 2147 196 2148 197 2151 201 2152 202 2153 203 2155 205 2156 206 2157 207 2161 211 2162 212 2163 214 2167 215 2169 216 2170 217 2171 218 2172 219 2173 220 2174 221 2175 215 2178 224 2180 225 2181 226 2182 227 2183 228 2184 229 2185 230 2186 224 2190 214 2192 235 2195 236 2196 237 2197 238 2198 239 2202 243 2203 244 2204 245 2205 246 2206 247 2207 248 2208 249 2209 250 2211 253 2213 254 2214 255 2215 256 2216 257 2217 258 2218 259 2219 260 2220 253 2222 263 2225 266 2226 267 2228 268 2229 269 2230 270 2231 271 2232 272 2233 273 2234 274 2235 267 2237 277 2238 278 2239 279 2240 280 2241 281 2242 282 2243 283 2244 286 2247 308 2248 309 2261 310 2262 309 2264 314 2265 315 2271 317 2272 318 2275 321 2276 322 2277 323 2280 326 2282 328 2283 329 2284 330 2287 333 2291 334 2293 335 2294 336 2297 340 2298 341 2304 343 2305 344 2306 345 2309 348 2310 349 2311 350 2314 353 2316 354 2317 355 2320 356 2323 357 2325 358 2328 368 2329 369 2335 371 2338 372 2340 373 2343 374 2345 372 2348 380 2349 381 2350 382 2351 383 2355 387 2356 383 2358 390 2359 391 2360 392 2363 395 2364 392 2366 447 2368 451 2369 452 2370 453 2376 455 2380 464 2381 465 2383 467 2387 468 2394 469 2397 470 2401 474 2403 467 2407 477 2408 467 2410 482 2411 483 2412 484 2414 486 2415 487 2421 488 2423 490 2424 491 2425 492 2429 496 2434 497 2435 496 2437 513 2439 522 2492 524 2498 526 2499 527 2502 530 2503 531 2504 532 2507 535 2508 536 2509 537 2512 540 2530 541 2531 542 2532 543 2535 523 2538 546 2539 547 2550 546 2552 550 2553 551 2571 552 2574 556 2575 558 2581 559 2587 560 2588 561 2595 563 2599 564 2600 565 2603 568 2606 569 2607 570 2610 573 2613 574 2614 575 2617 578 2621 579 2625 580 2628 581 2631 582 2633 583 2635 584 2636 585 2639 557 2651 588 2652 590 2658 591 2659 592 2662 589 2674 596 2675 597 2676 598 2677 599 2681 603 2700 891 2701 0", {"rules.rivet", 0, "grower.rivet", 142, "look.rivet", 157, "orchard.rivet", 178, "rivet/note.rivet", 287, "picking.rivet", 301, "rivet/hits.rivet", 437, "trading.rivet", 498, "screen.rivet", 669, "main.rivet", 888}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -291,6 +291,12 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	if from ~= list then
 		table.move(from, 1, n, 1, list)
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -2284,7 +2290,7 @@ local function pick(player, tree_)
 	rivet_dirty(Grower, grower)
 	grower.picked += count
 	rivet_dirty(Grower, grower)
-	remote_tell:FireClient(player, "+" .. Fruit_name(rivet_Tree_fruit(tree_), count))
+	remote_tell:FireClient(player, `+{rivet_rich(Fruit_name(rivet_Tree_fruit(tree_), count))}`)
 	regrow(tree_)
 end
 
@@ -2494,7 +2500,7 @@ local offers: {any} = {}
 	end
 
 	if count < 1 or held(seller.basket, fruit) < count then
-		remote_tell:FireClient(player, "You have " .. Fruit_name(fruit, held(seller.basket, fruit)) .. " to offer")
+		remote_tell:FireClient(player, `You have {rivet_rich(Fruit_name(fruit, held(seller.basket, fruit)))} to offer`)
 		return
 	end
 
@@ -2523,7 +2529,7 @@ local offers: {any} = {}
 
 	table.insert(offers, {seller = player, buyer = buyer, fruit = fruit, count = count, asked = asked})
 	remote_show_offer:FireClient(buyer, `{player.Name} offers {Fruit_name(fruit, count)} for {asked} coins`)
-	remote_tell:FireClient(player, `You offered {buyer.Name} {Fruit_name(fruit, count)} for {asked} coins`)
+	remote_tell:FireClient(player, `You offered {rivet_rich(buyer.Name)} {rivet_rich(Fruit_name(fruit, count))} for {asked} coins`)
 end
 
 remote_offer.OnServerEvent:Connect(rivet_thread("remote `offer`", offer, true, nil, 1))
@@ -2590,7 +2596,7 @@ local function accept(player)
 	local o_count: number = o.count
 
 	if held(seller.basket, o_fruit) < o_count then
-		remote_tell:FireClient(player, o_seller.Name .. " no longer has " .. Fruit_name(o_fruit, o_count))
+		remote_tell:FireClient(player, `{rivet_rich(o_seller.Name)} no longer has {rivet_rich(Fruit_name(o_fruit, o_count))}`)
 		return
 	end
 
@@ -2604,7 +2610,7 @@ local function accept(player)
 	local o_count_: number = o.count
 
 	if room_for(buyer.basket, o_count_) < o_count_ then
-		remote_tell:FireClient(player, "Your basket has no room for " .. Fruit_name(o.fruit, o_count_))
+		remote_tell:FireClient(player, `Your basket has no room for {rivet_rich(Fruit_name(o.fruit, o_count_))}`)
 		return
 	end
 
@@ -2626,8 +2632,8 @@ local function accept(player)
 	rivet_dirty(Grower, seller)
 	buyer.trades += 1
 	rivet_dirty(Grower, buyer)
-	remote_tell:FireClient(o.seller, `{player.Name} paid {o.asked} coins for {Fruit_name(o.fruit, o.count)}`)
-	remote_tell:FireClient(player, `You bought {Fruit_name(o.fruit, o.count)} for {o.asked} coins`)
+	remote_tell:FireClient(o.seller, `{rivet_rich(player.Name)} paid {o.asked} coins for {rivet_rich(Fruit_name(o.fruit, o.count))}`)
+	remote_tell:FireClient(player, `You bought {rivet_rich(Fruit_name(o.fruit, o.count))} for {o.asked} coins`)
 end
 
 remote_accept.OnServerEvent:Connect(rivet_thread("remote `accept`", function(player)
@@ -2650,7 +2656,7 @@ local function decline(player)
 	end
 
 	withdraw(o)
-	remote_tell:FireClient(o.seller, player.Name .. " turned down your offer")
+	remote_tell:FireClient(o.seller, `{rivet_rich(player.Name)} turned down your offer`)
 end
 
 remote_decline.OnServerEvent:Connect(rivet_thread("remote `decline`", function(player)

@@ -54,6 +54,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("input", "input structs and their keys"),
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
+    ("rich", "rich text's tags, and a `Rich` where a string goes"),
     ("test", "tests and benches"),
     (
         "plugin",
@@ -70,6 +71,10 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "rich",
+        &["*rich text*", "a `Rich` *", "`*` is given twice in `<*>`"],
+    ),
     (
         "plugin",
         &[

@@ -153,7 +153,8 @@ impl Checker<'_> {
                 })
                 .help(format!("write `{whole}`")),
             );
-            return self.err_expr(span);
+            // What the function gave, so nothing after it errs as well.
+            return self.every_case_value(eid, hint, span);
         }
         let cspan = self.tree.expr(callee).span;
         self.fn_call(fid, None, cspan, args, hint, span)

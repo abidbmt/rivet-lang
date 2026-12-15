@@ -1592,6 +1592,40 @@ client {
 
 A screen for each device reads `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`, which it follows too.
 
+## Text for players
+
+Text with tags is a `Rich`: Rivet checks its tags and escapes what goes in it, and a label given one turns `RichText` on. A count, a price or a place is written by `rivet.text`, never by hand.
+
+```rivet
+-- shown.rivet
+use rivet.text.{short, count, ordinal}
+
+pub let SHOWN_GOLD = Color3.fromRGB(255, 206, 84)
+
+pub fn hatch_line(player: Player, odds: int) -> Rich {
+    "<b>{player.DisplayName}</b> hatched <font color={SHOWN_GOLD}>a Phoenix</font>, 1 in {odds}"
+}
+
+pub fn basket_line(eggs: int, price: int) -> Rich {
+    "{count(eggs, "egg")}, a bigger basket <b>{short(price)}</b>"
+}
+
+pub fn place_line(place: int, name: string) -> string {
+    "{ordinal(place)} {name}"
+}
+```
+
+```rivet,avoid
+fn hatch_line(player: Player, odds: int) -> string {
+    let (name, _) = string.gsub(player.DisplayName, "<", "&lt;")
+    "<b>" + name + "</b> hatched a Phoenix, 1 in {odds}"
+}
+
+fn basket_line(eggs: int) -> string {
+    if eggs == 1 { "1 egg" } else { "{eggs} eggs" }
+}
+```
+
 ## Errors
 
 A step that can fail in a way the caller should handle gives a `Result`, with an enum for why. `try` passes the error up; `match` handles each case; `??` gives a value instead. A Roblox call that can fail is caught with `catch`, or `try` in a function that gives a `Result[T, string]`.
