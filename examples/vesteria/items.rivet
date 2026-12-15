@@ -12,6 +12,15 @@ pub enum Slot {
     Lower
     Offhand
     Ammo
+
+    -- How many scrolls a piece worn here takes, as the original sets them.
+    fn upgrades(self) -> int {
+        match self {
+            Weapon | Upper => 7
+            Head => 3
+            Lower | Offhand | Ammo => 0
+        }
+    }
 }
 
 pub enum Gear {
@@ -58,11 +67,20 @@ pub enum Effect {
     Lore
     Megaphone
 
-    -- What a hero can use from the bag now; scrolls, name tags, ink and megaphones come later.
+    -- What a hero can use from the bag now; scrolls are read on gear, and name tags, ink and
+    -- megaphones come later.
     fn usable(self) -> bool {
         match self {
             Heal(_, _) | FullHeal | Feast(_, _, _, _) | Poison(_) | Rune(_) => true
             Gold | Scroll(_, _) | Rename | Lore | Megaphone => false
+        }
+    }
+
+    -- Whether it is read on a piece of gear.
+    fn scroll(self) -> bool {
+        match self {
+            Scroll(_, _) => true
+            _ => false
         }
     }
 }
@@ -301,6 +319,7 @@ pub enum Item {
                 about: "A magical scroll that has the ability to increase an armor's defense.",
                 rarity: .Rare,
                 icon: Icons.armor_scroll,
+                bonus: [.Defense: 1],
                 effect: .Scroll(slot: .Upper, chance: 1),
                 buy: 12000,
                 sell: 400,
@@ -319,13 +338,14 @@ pub enum Item {
                 about: "A magical scroll that has the ability to increase a weapon's attack power.",
                 rarity: .Rare,
                 icon: Icons.weapon_scroll,
+                bonus: [.Damage: 1],
                 effect: .Scroll(slot: .Weapon, chance: 1),
                 buy: 15000,
                 sell: 1000,
             )
             RedApple => ItemInfo(
-                name: "Red RedApple",
-                about: "A crisp red_apple fresh from the tree.",
+                name: "Red Apple",
+                about: "A crisp apple fresh from the tree.",
                 icon: Icons.red_apple,
                 effect: .Heal(health: 30, mana: 0),
                 stack: 44,

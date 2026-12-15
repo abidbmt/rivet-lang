@@ -4,6 +4,7 @@ use levels.{exp_to_next_level}
 use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
 use craft.{craft, craftable}
+use scrolls.{Spot, read_scroll}
 use party.{Partying, invite, join_party, turn_down, leave_party, kick}
 use trade.{Dealing, Offer, ask_trade, accept_trade, turn_down_trade, put_up, take_down, put_up_gold, set_ready, cancel_trade}
 use rivet.note.{note}
@@ -19,6 +20,7 @@ let EXP = Color3.fromRGB(240, 200, 60)
 let GOLD = Color3.fromRGB(255, 210, 60)
 let STAMINA = Color3.fromRGB(46, 153, 46)
 let TIRED = Color3.fromRGB(255, 255, 127)
+let LIT = Color3.fromRGB(112, 241, 255)
 
 client input struct Menus {
     @keys(.B, .ButtonY, touch: "Bag")
@@ -36,6 +38,7 @@ client var max_health: number = 1
 client var bag_open = false
 client var stats_open = false
 client var picked: int? = nil
+client var reading: int? = nil
 client var shop_open = false
 client var craft_open = false
 
@@ -112,6 +115,19 @@ client fn stack_text(stack: Stack) -> string {
     if stack.count > 1 { "{stack.count}" } else { "" }
 }
 
+-- A piece's scrolls that took, as the original's stars: one to three, then one with the count.
+client fn stars(stack: Stack) -> string {
+    let took = stack.scrolls.len()
+
+    match took {
+        0 => ""
+        1 => "★"
+        2 => "★★"
+        3 => "★★★"
+        _ => "★{took}"
+    }
+}
+
 client fn cell(stack: Stack, place: int) -> ImageButton {
     let info = stack.item.info()
 
@@ -134,9 +150,27 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
             TextScaled: true,
             TextXAlignment: .Right,
         )
+
+        TextLabel(
+            Position: UDim2(0, 3, 0, 1),
+            Size: UDim2(0, 40, 0, 14),
+            BackgroundTransparency: 1,
+            Text: stars(stack),
+            TextColor3: LIT,
+            TextStrokeTransparency: 0.3,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
     }
 
     on button.Activated {
+        if let scroll = reading {
+            reading = nil
+            await read_scroll(scroll, .Bag(place: place))
+            return
+        }
+
         picked = if picked == place { nil } else { place }
     }
 
@@ -144,20 +178,24 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
 }
 
 client fn worn(slot: Slot) -> TextButton {
-    let item = Hero.mine.gear[slot]
+    let piece = Hero.mine.gear[slot]
+    let name = if let worn = piece { "{worn.item.info().name} {stars(worn)}" } else { "nothing" }
 
     let button = TextButton(
         Size: UDim2(1, 0, 0, 26),
         BackgroundColor3: PANEL,
-        Text: "{slot}: {item?.info().name ?? "nothing"}",
-        TextColor3: if item == nil { DIM } else { LIGHT },
+        Text: "{slot}: {name}",
+        TextColor3: if piece == nil { DIM } else { LIGHT },
         Font: .SourceSans,
         TextScaled: true,
         TextXAlignment: .Left,
     )
 
     on button.Activated {
-        if item != nil {
+        if let scroll = reading {
+            reading = nil
+            await read_scroll(scroll, .Worn(slot: slot))
+        } else if piece != nil {
             unequip(slot)
         }
     }
@@ -180,6 +218,8 @@ client fn action_text(stack: Stack?) -> string {
 
     if info.slot != nil {
         "Wear"
+    } else if info.effect?.scroll() ?? false {
+        "Read"
     } else if info.effect?.usable() ?? false {
         "Use"
     } else {
@@ -246,7 +286,7 @@ client fn bag_window() -> Frame {
             Position: UDim2(0, 0, 0, 446),
             Size: UDim2(1, 0, 0, 22),
             BackgroundTransparency: 1,
-            Text: picked_stack()?.item.info().about ?? "",
+            Text: if reading != nil { "Pick the piece to read the scroll on" } else { picked_stack()?.item.info().about ?? "" },
             TextColor3: DIM,
             Font: .SourceSans,
             TextScaled: true,
@@ -280,6 +320,9 @@ client fn bag_window() -> Frame {
 
             if info.slot != nil {
                 equip(place)
+                picked = nil
+            } else if info.effect?.scroll() ?? false {
+                reading = place
                 picked = nil
             } else {
                 use_item(place)

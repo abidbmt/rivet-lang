@@ -1,6 +1,6 @@
 # Large game: Vesteria
 
-Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. In the third they form parties and trade with each other. In the fourth they chop, mine, craft and fish. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
+Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. In the third they form parties and trade with each other. In the fourth they chop, mine, craft and fish. In the fifth they read scrolls on their gear. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
 
 ## beside: A monster's mind
 rivet: foes.rivet "pub enum Mood"
@@ -99,3 +99,8 @@ The original names a drop by its file's name, `{itemName = "health potion"}`, an
 loot.rivet: `        hero.gold += gold` → `        hero.gold += loot.count * greed`
 
 In Luau a purse holds whatever number it is given: greed of 1.25 leaves 16.25 gold in a save.
+
+## slip: A scroll that failed
+scrolls.rivet: `        piece.failed += 1` → `        piece.scrolls.push(-1)`
+
+The original marks a failed scroll by adding `{id = scroll.id, state = -1}` to the piece's list, and every reader of the list must know a state below 0 means nothing took. Its stats add nothing for one only because `enchantments[-1]` happens to be `nil`.

@@ -75,6 +75,15 @@ original's eight recipes, from an Oak Axe (10 Oak Wood) to a Copper Sword (30 Co
 Old Fishing Rod, click the pond by Mushtown to cast; when the bobber dips by a ripple, click again
 within 2.2 seconds for a Fresh Fish.
 
+## Slice 5: scrolls
+
+Click a scroll in the bag, then the piece to read it on, worn or in the bag. A weapon scroll adds a
+point of damage to a weapon, an armour scroll a point of defence to body armour, and a headgear
+scroll raises a hat's own stats (the Mushroom Hat's jump) once more. A weapon or body armour takes
+seven scrolls and a hat three, failed ones counted too; each that took shows as a star. The
+original's scrolls all take, so none fails; a piece keeps its scrolls when it is worn, dropped or
+traded, and never stacks with a plain one. Elder Shrooms drop weapon scrolls.
+
 ## Pains it removes
 
 - **11, 12, 16:** the original names 360 remotes by string, calls 25 it never made, and one of those
@@ -98,6 +107,11 @@ within 2.2 seconds for a Fresh Fish.
   where the original polls a ticket in a loop to see whether anything changed.
 - **1, 4:** the original's Chicken uses old field names, so its `maxHealth` is `nil` and it never
   spawns; `KindInfo` has no field a kind can leave out. Items' effects are an enum, `Effect`.
+
+- **4, 3:** the original marks a scroll read on a piece as `{id, state}`, `state = -1` for one that
+  failed, and the client names the piece by sending its own copy of the piece's data, which the
+  server then hunts for. Here a piece holds `scrolls` and `failed`, and the client sends a `Spot`,
+  `.Bag(place: 3)` or `.Worn(slot: .Weapon)`.
 
 ## Where the port differs from the original
 
@@ -142,5 +156,5 @@ Choices, since the original's assets and settings were never released:
   `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
 Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
-release holds only a test quest and a test talk), guilds, scrolls and name tags, pets, the other
+release holds only a test quest and a test talk), guilds, name tags, lore ink and the megaphone, treasure chests, pets, the other
 places and teleports, and a party's walk through a door to another place.

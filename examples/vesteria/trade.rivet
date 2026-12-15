@@ -1,4 +1,4 @@
-use hero.{Hero, Stack, stow, unstow, held, fits}
+use hero.{Hero, Stack, stow, unstow, stow_stack, unstow_stack, held, fits}
 use rivet.note.{tell}
 
 let COUNTDOWN = 6       -- seconds both must stay ready before the trade goes through, as the original's
@@ -52,7 +52,7 @@ fn offer_of(deal: Deal, player: Player) -> Offer {
 fn copied(offer: Offer) -> Offer {
     Offer(
         gold: offer.gold,
-        stacks: offer.stacks.map(|stack| Stack(item: stack.item, count: stack.count)),
+        stacks: offer.stacks.map(|stack| stack.copied()),
         ready: offer.ready,
     )
 }
@@ -116,13 +116,13 @@ fn finish(deal: Deal) {
         }
 
         for stack in one.stacks {
-            unstow(a.bag, stack.item, stack.count)
-            stow(b.bag, stack.item, stack.count)
+            unstow_stack(a.bag, stack)
+            stow_stack(b.bag, stack)
         }
 
         for stack in two.stacks {
-            unstow(b.bag, stack.item, stack.count)
-            stow(a.bag, stack.item, stack.count)
+            unstow_stack(b.bag, stack)
+            stow_stack(a.bag, stack)
         }
 
         a.gold += math.floor(two.gold * GOLD_KEPT) - one.gold
@@ -187,11 +187,22 @@ pub server remote fn put_up(player: Player, place: int, count: int) {
         return
     }
 
-    let item = hero.bag[place].item
+    let stack = hero.bag[place]
     let offer = offer_of(deal, player)
+
+    if not stack.plain() {
+        if offer.stacks.find(|up| up.same(stack)) == nil {
+            offer.stacks.push(stack.copied())
+        }
+
+        changed(deal)
+        return
+    }
+
+    let item = stack.item
     let have = held(hero.bag, item)
 
-    if let up = offer.stacks.find(|stack| stack.item == item) {
+    if let up = offer.stacks.find(|up| up.item == item and up.plain()) {
         up.count = math.min(up.count + count, have)
     } else {
         offer.stacks.push(Stack(item: item, count: math.min(count, have)))
@@ -337,4 +348,23 @@ test("an item spent before the countdown ends calls the trade off") {
     expect(held(a.bag, .RedPotion) == 1)
     expect(held(Hero.of(bo)!.bag, .RedPotion) == 0)
     expect(tell.last(bo) == "The trade fell through.")
+}
+
+test("a scrolled piece is traded with its scrolls, and a plain one like it stays") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let a = Hero.of(ana)!
+    let b = Hero.of(bo)!
+    stow(a.bag, .OakSword, 1)
+    stow_stack(a.bag, Stack(item: .OakSword, scrolls: [.WeaponScroll, .WeaponScroll]))
+    ask_trade(ana, bo)
+    accept_trade(bo)
+    put_up(ana, 2, 1)
+    set_ready(ana, true)
+    set_ready(bo, true)
+    await task.wait(8)
+    expect(a.bag.len() == 1)
+    expect(a.bag[1].plain())
+    expect(b.bag.len() == 1)
+    expect(b.bag[1].scrolls.len() == 2)
 }

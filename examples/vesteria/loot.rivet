@@ -1,5 +1,5 @@
 use items.{Item, Rarity}
-use hero.{Hero, Vitals, give, alive}
+use hero.{Hero, Vitals, Stack, stow_stack, alive}
 use rivet.note.{tell}
 
 let OPEN_AFTER = 60     -- seconds before anyone may take a pile; the original reads it from a file never released
@@ -14,6 +14,7 @@ pub tag struct Loot: Part {
 
 struct Pile {
     loot: Loot
+    stack: Stack
     owners: Set[Player]
     took: Set[Player] = Set([])
     open_at: Moment
@@ -34,6 +35,17 @@ fn rarity_color(rarity: Rarity) -> Color3 {
 
 -- Drops a pile for these players, flung up and out as a monster's loot is.
 pub fn drop_loot(item: Item, count: int, at: Vector3, owners: [Player], fling: Vector3) {
+    pile_up(Stack(item: item, count: count), at, owners, fling)
+}
+
+-- What a hero drops from their bag, which anyone may take: a piece keeps its scrolls.
+pub fn drop_on_ground(stack: Stack, at: Vector3) {
+    pile_up(stack, at, [], Vector3(0, 10, 0))
+    yours.all(piles[piles.len()].loot)
+}
+
+fn pile_up(stack: Stack, at: Vector3, owners: [Player], fling: Vector3) {
+    let item = stack.item
     let info = item.info()
 
     let loot = Loot.add(
@@ -47,10 +59,10 @@ pub fn drop_loot(item: Item, count: int, at: Vector3, owners: [Player], fling: V
             Parent: loot_folder,
         ),
         item: item,
-        count: count,
+        count: stack.count,
     )
 
-    piles.push(Pile(loot: loot, owners: Set(owners), open_at: Moment.now() + OPEN_AFTER))
+    piles.push(Pile(loot: loot, stack: stack, owners: Set(owners), open_at: Moment.now() + OPEN_AFTER))
 
     for owner in owners {
         yours(owner, loot)
@@ -66,12 +78,6 @@ pub fn drop_loot(item: Item, count: int, at: Vector3, owners: [Player], fling: V
         piles.retain(|pile| pile.loot != loot)
         loot.Destroy()
     }
-}
-
--- What a hero drops from their bag, which anyone may take.
-pub fn drop_on_ground(item: Item, count: int, at: Vector3) {
-    drop_loot(item, count, at, [], Vector3(0, 10, 0))
-    yours.all(piles[piles.len()].loot)
 }
 
 @limit(per_second: 10)
@@ -96,13 +102,14 @@ fn take(player: Player, pile: Pile) -> bool {
         return false
     }
 
+    let hero = Hero.of(player) ?? return false
+
     if loot.item == .Mushcoin {
-        let hero = Hero.of(player) ?? return false
         let greed = Vitals.of(player)?.stats.greed ?? 1
         let gold = math.floor(loot.count * greed)
         hero.gold += gold
         tell(player, "+{gold} gold")
-    } else if give(player, loot.item, loot.count) {
+    } else if stow_stack(hero.bag, pile.stack) {
         tell(player, "+{loot.count} {info.name}")
     } else {
         tell(player, "Your bag is full")

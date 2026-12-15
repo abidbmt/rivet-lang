@@ -52,7 +52,7 @@ on Fight.attack.Pressed |player, aim| {
 
     vitals.swung = now
     let weapon = hero.gear[.Weapon]
-    let gear = weapon?.info().gear
+    let gear = weapon?.item.info().gear
     let hit: [Foe] = []
 
     if gear == .FishingRod {

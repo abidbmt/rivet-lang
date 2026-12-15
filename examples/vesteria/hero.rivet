@@ -13,9 +13,40 @@ let TOMBSTONE_TIME = 300    -- seconds
 let GOLD_LOST = 0.1         -- of the purse, at each fall
 let EXP_LOST = 0.2          -- of the next level's experience, at each fall
 
+-- A pile of one item in a bag, or one piece of gear with the scrolls read on it, which stays a
+-- place of its own.
 pub struct Stack {
     item: Item
     count: int = 1
+    scrolls: [Item] = []
+    failed: int = 0
+
+    fn plain(self) -> bool {
+        self.scrolls.len() == 0 and self.failed == 0
+    }
+
+    -- The scrolls read on it, those that failed too, as the original counts a piece's upgrades.
+    fn upgrades(self) -> int {
+        self.scrolls.len() + self.failed
+    }
+
+    fn same(self, other: Stack) -> bool {
+        if self.item != other.item or self.failed != other.failed or self.scrolls.len() != other.scrolls.len() {
+            return false
+        }
+
+        for (place, scroll) in self.scrolls.enumerate() {
+            if other.scrolls[place] != scroll {
+                return false
+            }
+        }
+
+        true
+    }
+
+    fn copied(self) -> Stack {
+        Stack(item: self.item, count: self.count, scrolls: self.scrolls.copy(), failed: self.failed)
+    }
 }
 
 -- What a hero keeps between visits.
@@ -27,7 +58,7 @@ pub saved struct Hero {
     gold: int = 10
     points: [Stat: int] = [:]
     bag: [Stack] = []
-    gear: [Slot: Item] = [.Weapon: .Stick]
+    gear: [Slot: Stack] = [.Weapon: Stack(item: .Stick)]
     last_spot: Vector3? = nil
 
     fn points_left(self) -> int {
@@ -140,7 +171,7 @@ pub fn stow(bag: [Stack], item: Item, count: int) -> bool {
     var room = (BAG_SIZE - bag.len()) * most
 
     for stack in bag {
-        if stack.item == item {
+        if stack.item == item and stack.plain() {
             room += most - stack.count
         }
     }
@@ -152,7 +183,7 @@ pub fn stow(bag: [Stack], item: Item, count: int) -> bool {
     var left = count
 
     for stack in bag {
-        if left > 0 and stack.item == item and stack.count < most {
+        if left > 0 and stack.item == item and stack.plain() and stack.count < most {
             let put = math.min(left, most - stack.count)
             stack.count += put
             left -= put
@@ -173,7 +204,7 @@ pub fn held(bag: [Stack], item: Item) -> int {
     var count = 0
 
     for stack in bag {
-        if stack.item == item {
+        if stack.item == item and stack.plain() {
             count += stack.count
         }
     }
@@ -190,7 +221,7 @@ pub fn unstow(bag: [Stack], item: Item, count: int) -> bool {
     var left = count
 
     for stack in bag {
-        if left > 0 and stack.item == item {
+        if left > 0 and stack.item == item and stack.plain() {
             let took = if stack.count < left { stack.count } else { left }
             stack.count -= took
             left -= took
@@ -203,16 +234,16 @@ pub fn unstow(bag: [Stack], item: Item, count: int) -> bool {
 
 -- Whether a bag can lose some stacks and take others, all of them.
 pub fn fits(bag: [Stack], losing: [Stack], getting: [Stack]) -> bool {
-    let after = bag.map(|stack| Stack(item: stack.item, count: stack.count))
+    let after = bag.map(|stack| stack.copied())
 
     for stack in losing {
-        if not unstow(after, stack.item, stack.count) {
+        if not unstow_stack(after, stack) {
             return false
         }
     }
 
     for stack in getting {
-        if not stow(after, stack.item, stack.count) {
+        if not stow_stack(after, stack) {
             return false
         }
     }
@@ -220,9 +251,51 @@ pub fn fits(bag: [Stack], losing: [Stack], getting: [Stack]) -> bool {
     true
 }
 
+-- Puts a stack in a bag: a plain one on its item's stacks, a scrolled piece in a place of its own.
+pub fn stow_stack(bag: [Stack], stack: Stack) -> bool {
+    if stack.plain() {
+        return stow(bag, stack.item, stack.count)
+    }
+
+    if bag.len() >= BAG_SIZE {
+        return false
+    }
+
+    bag.push(stack.copied())
+    true
+}
+
+-- Takes a stack out of a bag: a plain one from its item's stacks, a scrolled piece by its scrolls.
+pub fn unstow_stack(bag: [Stack], stack: Stack) -> bool {
+    if stack.plain() {
+        return unstow(bag, stack.item, stack.count)
+    }
+
+    for (place, one) in bag.enumerate() {
+        if one.same(stack) {
+            bag.remove(place)
+            return true
+        }
+    }
+
+    false
+}
+
 pub fn give(player: Player, item: Item, count: int = 1) -> bool {
     let hero = Hero.of(player) ?? return false
     stow(hero.bag, item, count)
+}
+
+-- Takes one from the stack at `place` in the bag: the piece itself, scrolls and all, when it is alone.
+fn take_piece(hero: Hero, place: int) -> Stack {
+    let stack = hero.bag[place]
+
+    if stack.count == 1 {
+        return hero.bag.remove(place)
+    }
+
+    stack.count -= 1
+    Stack(item: stack.item)
 }
 
 -- Takes one from the stack at `place` in the bag, and gives what it was.
@@ -274,13 +347,13 @@ pub server remote fn equip(player: Player, place: int) {
         return
     }
 
-    take_one(hero, place)
+    let piece = take_piece(hero, place)
 
     if let worn = hero.gear[slot] {
-        give(player, worn)
+        stow_stack(hero.bag, worn)
     }
 
-    hero.gear[slot] = item
+    hero.gear[slot] = piece
     refresh(player)
 }
 
@@ -289,7 +362,7 @@ pub server remote fn unequip(player: Player, slot: Slot) {
     let hero = Hero.of(player) ?? return
     let worn = hero.gear[slot] ?? return
 
-    if not give(player, worn) {
+    if not stow_stack(hero.bag, worn) {
         tell(player, "Your bag is full")
         return
     }
@@ -365,7 +438,7 @@ pub server remote fn drop_item(player: Player, place: int) {
     }
 
     let stack = hero.bag.remove(place)
-    drop_on_ground(stack.item, stack.count, root.Position + root.CFrame.LookVector * 3)
+    drop_on_ground(stack, root.Position + root.CFrame.LookVector * 3)
 }
 
 -- A fallen hero goes home: a tenth of their gold and a fifth of the next level's experience go.
@@ -579,11 +652,11 @@ test("gear is worn from the bag, and what it replaces goes back") {
     give(ana, .OakAxe)
     give(ana, .CopperSword)
     equip(ana, 1)
-    expect(hero.gear[.Weapon] == .OakAxe)
+    expect(hero.gear[.Weapon]?.item == .OakAxe)
     expect(hero.bag[1].item == .CopperSword)
     expect(hero.bag[2].item == .Stick)
     equip(ana, 1)
-    expect(hero.gear[.Weapon] == .OakAxe)
+    expect(hero.gear[.Weapon]?.item == .OakAxe)
     expect(Vitals.of(ana)!.stats.damage == 2)
     unequip(ana, .Weapon)
     expect(hero.gear[.Weapon] == nil)
