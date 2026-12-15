@@ -1724,6 +1724,8 @@ client {
 
 A screen for each device reads `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`, which it follows too.
 
+A label, button or panel written many times is a function that gives it, called with what it shows: `label("{coins} coins")` follows `coins` as the label written in place would, and a `let` in the function follows what it read.
+
 ## Text for players
 
 Text with tags is a `Rich`: Rivet checks its tags and escapes what goes in it, and a label given one turns `RichText` on. A count, a price or a place is written by `rivet.text`, never by hand.

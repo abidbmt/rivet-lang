@@ -1,0 +1,12 @@
+set-once.rivet:26:25: warning: `Text` reads `title`, worked out once since working it out changes something, so it won't follow `round` and `asked`
+  26 |         TextLabel(Text: title)
+     |                         ^^^^^
+    help: work `title` out without changing anything; change things in a handler or function
+set-once.rivet:27:15: warning: `label` sets `Text` from `text`, worked out once since working it out changes something, so it won't follow `round` and `asked`
+  27 |         label(announce("Round {round}"))
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: work the value out without changing anything; change things in a handler or function
+set-once.rivet:28:24: warning: `lines` sets `Text` from `texts`, which takes many values and is set once, so it won't follow `round`
+  28 |         lines("Money", "Round {round}")
+     |                        ^^^^^^^^^^^^^^^
+    help: give `Text` its own parameter, or set it here
