@@ -77,19 +77,10 @@ pub fn listen() {
                     0
                 }
 
-                if now != digger.heard {
-                    digger.heard = now
-                    beep(player, now)
-                }
+                digger.heard = now
             }
         }
     }
-}
-
-pub client var rate = 0
-
-client remote fn beep(now: int) {
-    rate = now
 }
 
 -- The detector in this player's hands, when they hold it.
@@ -101,6 +92,8 @@ client fn held() -> Detector? {
 client {
     spawn {
         loop {
+            let rate = Digger.mine.heard
+
             if rate == 0 {
                 await task.wait(0.1)
                 continue
@@ -132,8 +125,8 @@ test("each character gets a detector, and holding it beeps faster near a find") 
     let pack = await ana.Backpack
     let tool = pack?.FindFirstChild("Detector") as? Detector
     expect(tool != nil)
-    expect(beep.last(ana) == nil)
+    expect(Digger.of(ana)!.heard == 0)
     tool!.Parent = ana.Character
     await task.wait(0.5)
-    expect(beep.last(ana) == 4)
+    expect(Digger.of(ana)!.heard == 4)
 }

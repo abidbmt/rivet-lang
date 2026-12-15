@@ -50,7 +50,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     };
     // What each mirrored struct holds, as keys: a change to any is sent.
     let held: Vec<(StructId, BTreeSet<ShowKey>)> =
-        mirrored.iter().map(|&s| (s, struct_keys(p, s))).collect();
+        mirrored.iter().map(|&s| (s, mirror_keys(p, s))).collect();
     // Each synced name, and what it holds, by type: a change to any is sent,
     // through whatever name holds it.
     let synced: Vec<(LocalId, BTreeSet<ShowKey>)> = p
@@ -278,10 +278,13 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         }
     }
 
-    // A client changes no saved struct: the server's copy wins.
+    // A client changes no saved struct or player struct: the server's copy
+    // wins.
     for b in client_blocks(p) {
         each_write(p, b, &mut |place_root, span| {
-            if let Some(s) = saved_root(p, place_root, |s| p.structs[s as usize].saved) {
+            if let Some(s) = saved_root(p, place_root, |s| {
+                p.structs[s as usize].saved || p.structs[s as usize].per_player
+            }) {
                 let name = &p.structs[s as usize].name;
                 diags.push(
                     Diagnostic::new(
@@ -870,14 +873,25 @@ fn merge(a: &mut Touch, b: &Touch) -> bool {
     before != (a.keys.len(), a.calls.len(), a.other)
 }
 
-/// Every key a struct holds: its fields, and the fields, lists and maps of
-/// what they hold.
-fn struct_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
+/// Every key a client's `.mine` holds: its fields, and the fields, lists and
+/// maps of what they hold; of a player struct, only the fields it sends.
+fn mirror_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
     let ty = p
         .types
         .find(&Ty::Struct(s, Vec::new()))
         .expect("a mirrored struct's type is made where `.mine` is read");
-    type_keys(p, ty)
+    if !p.structs[s as usize].per_player {
+        return type_keys(p, ty);
+    }
+    let sent = p.mirror_fields(s);
+    let mut out = BTreeSet::new();
+    for (name, t, _) in &p.structs[s as usize].fields {
+        if sent.contains(name) {
+            out.insert(ShowKey::Field(s, name.clone()));
+            out.extend(type_keys(p, *t));
+        }
+    }
+    out
 }
 
 /// What a value of this type holds, as keys: its structs' fields and the

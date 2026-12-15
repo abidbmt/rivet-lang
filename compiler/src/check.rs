@@ -9545,10 +9545,14 @@ impl<'a> Checker<'a> {
                         let ty = self.p.types.add(Ty::Signal(vec![player, me], false));
                         return self.p.add(TExprKind::PlayerAdded(sid), ty, span);
                     }
+                    if field.text == "mine" {
+                        let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
+                        return self.p.add(TExprKind::SavedMine(sid), ty, span);
+                    }
                     self.error(
                         field.span,
                         format!(
-                            "a player struct has `{n}.of(player)`, `{n}.added` and `{n}.reset()`"
+                            "a player struct has `{n}.of(player)`, `{n}.added`, `{n}.reset()` and, on a client, `{n}.mine`"
                         ),
                     );
                     return self.err_expr(span);
@@ -14879,6 +14883,7 @@ impl<'a> Checker<'a> {
         let mut client_fns = vec![false; p.fns.len()];
         let mut client_locals = vec![false; p.locals.len()];
         let mut errors = Vec::new();
+        let mut mine_reads: Vec<(StructId, String, Span)> = Vec::new();
         // Each plain function, once per side that reaches it.
         let mut seen: Vec<[bool; 2]> = vec![[false, false]; p.fns.len()];
         let mut work: Vec<(Side, &Block)> = Vec::new();
@@ -15085,17 +15090,75 @@ impl<'a> Checker<'a> {
                             .help(format!("a client reads its own player's as `{name}.mine`")),
                         );
                     }
+                    // What a client reads of its player struct is what the
+                    // server sends it.
+                    TExprKind::Field(o, name) if side == Side::Client => {
+                        if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty)
+                            && p.structs[*s as usize].per_player
+                        {
+                            mine_reads.push((*s, name.clone(), x.span));
+                        }
+                    }
                     _ => {}
                 }
             }
         }
         self.diags.extend(errors);
+        self.mine_fields(mine_reads);
         // Each client keeps its own copy of a synced name, which its remote sets.
         for &(l, _) in &self.p.synced {
             client_locals[l as usize] = true;
         }
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
+    }
+
+    /// The fields of each player struct its client reads, through `.mine`:
+    /// only these are sent, so each must hold what a client's copy can,
+    /// which is what a save can.
+    fn mine_fields(&mut self, reads: Vec<(StructId, String, Span)>) {
+        let mut out: Vec<(StructId, Vec<String>)> = Vec::new();
+        let mut told: Vec<(StructId, String)> = Vec::new();
+        for (s, name, span) in reads {
+            let def = &self.p.structs[s as usize];
+            let Some(&(_, ty, _)) = def.fields.iter().find(|f| f.0 == name) else {
+                continue;
+            };
+            if self.unsavable(ty, &mut Vec::new()).is_some() {
+                if !told.contains(&(s, name.clone())) {
+                    told.push((s, name.clone()));
+                    let n = &self.p.structs[s as usize].name;
+                    let held = self.p.types.name(ty);
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can"),
+                        )
+                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, maps and structs of these; send the rest with a client remote"),
+                    );
+                }
+                continue;
+            }
+            match out.iter_mut().find(|(t, _)| *t == s) {
+                Some((_, fields)) => {
+                    if !fields.contains(&name) {
+                        fields.push(name)
+                    }
+                }
+                None => out.push((s, vec![name])),
+            }
+        }
+        // In the struct's own order, so both sides list them alike.
+        for (s, fields) in &mut out {
+            let order: Vec<String> = self.p.structs[*s as usize]
+                .fields
+                .iter()
+                .map(|f| f.0.clone())
+                .collect();
+            fields.sort_by_key(|f| order.iter().position(|o| o == f));
+        }
+        out.sort_by_key(|(s, _)| *s);
+        self.p.mine_fields = out;
     }
 }
 

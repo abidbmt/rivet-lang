@@ -8,26 +8,6 @@ use rivet.hits.{players_near}
 
 pub var fighting = false
 
--- What each client shows while its weapon and ability charge.
-pub client var fire_ready = true
-pub client var ability_ready = true
-
-client remote fn fired(seconds: number) {
-    fire_ready = false
-
-    after(seconds) {
-        fire_ready = true
-    }
-}
-
-client remote fn ability_used(seconds: number) {
-    ability_ready = false
-
-    after(seconds) {
-        ability_ready = true
-    }
-}
-
 -- A ring that grows and goes, where an ability was used.
 client remote fn ring(at: Vector3, color: Color3, size: number) {
     let part = Part(
@@ -62,9 +42,9 @@ pub server remote fn fire(player: Player, at: Vector3) {
     let weapon = fighter.weapon
     let level = fighter.guns[weapon] ?? return
     let g = weapon.gun()
-    let now = os.clock()
+    let now = Moment.now()
 
-    if now < soldier.fire {
+    if now < soldier.fire_ready {
         return
     }
 
@@ -74,8 +54,7 @@ pub server remote fn fire(player: Player, at: Vector3) {
         return
     }
 
-    soldier.fire = now + g.wait
-    fired(player, g.wait)
+    soldier.fire_ready = now + g.wait
     let aim = (at - hand).Unit
 
     if g.drops {
@@ -113,14 +92,13 @@ pub server remote fn use_ability(player: Player) {
         return
     }
 
-    let now = os.clock()
+    let now = Moment.now()
 
-    if now < soldier.ability {
+    if now < soldier.ability_ready {
         return
     }
 
-    soldier.ability = now + ability.cooldown()
-    ability_used(player, ability.cooldown())
+    soldier.ability_ready = now + ability.cooldown()
 
     match ability {
         Dash => dash(root)

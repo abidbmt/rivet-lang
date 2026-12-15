@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 829 179 833 0 836 162 846 25 847 26 848 27 849 28 855 30 859 39 860 40 862 42 866 43 873 44 876 45 880 49 882 42 886 52 887 42 889 57 890 58 892 60 893 61 899 63 900 64 904 68 909 69 910 68 912 72 913 73 919 74 920 73 922 82 924 103 925 109 926 110 927 109 928 111 929 109 930 112 931 109 932 103 934 117 935 118 936 119 937 118 938 120 939 118 940 121 941 118 942 122 943 118 944 117 946 127 948 128 949 129 950 130 951 131 952 132 953 133 954 134 955 135 956 127 958 138 959 139 961 141 963 142 964 143 965 144 966 146 967 147 968 148 969 149 970 141 973 153 975 154 976 155 977 156 978 157 979 153 981 161 982 162 987 163 989 164 990 165 991 166 992 167 993 168 994 169 995 163 999 162 1002 174 1003 175 1004 176 1006 179 1016 180 1029 202 1031 204 1032 205 1038 206 1039 207 1041 209 1042 210 1045 213 1046 210 1048 216 1049 217 1051 219 1052 220 1055 221 1059 225 1060 226 1063 227 1067 236 1068 227 1070 239 1071 240 1074 241 1077 244 1079 246 1080 247 1083 250 1089 251 1095 252 1097 253 1100 256 1101 257 1102 258 1103 259 1104 260 1105 261 1106 262 1107 263 1108 264 1109 265 1110 266 1111 267 1113 270 1114 271 1118 276 1119 277 1121 279 1122 280 1123 281 1124 282 1125 283 1126 284 1127 285 1128 288 1129 289 1130 290 1131 291 1132 292 1133 293 1135 296 1142 297 1147 298 1148 299 1149 300 1152 303 1153 304 1156 307 1157 308 1158 309 1159 310 1162 313 1164 314 1166 316 1167 317 1170 320 1176 321 1177 322 1178 324 1181 325 1182 326 1184 328 1185 329 1190 335 1191 336 1192 337 1193 338 1196 341 1197 342 1198 343 1200 345 1201 346 1205 350 1223 362 1225 364 1226 365 1228 367 1229 368 1230 369 1233 372 1235 374 1236 375 1240 379 1243 382 1244 383 1245 384 1247 386 1248 387 1251 390 1253 392 1254 393 1255 394 1256 395 1257 396 1258 397 1259 398 1260 399 1261 400 1262 401 1263 402 1264 405 1267 414 1268 415 1270 416 1273 419 1301 421 1307 422 1313 423 1314 425 1317 426 1320 429 1321 430 1326 432 1327 433 1329 434 1331 435 1335 420 1338 439 1339 440 1341 442 1342 443 1344 444 1346 446 1347 447 1350 448 1353 451 1354 452 1355 453 1356 454 1357 455 1361 459 1362 460 1366 464 1384 467 1385 468 1386 469 1387 470 1388 471 1391 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1107 179 1115 0 1118 162 1128 25 1129 26 1130 27 1131 28 1137 30 1141 39 1142 40 1144 42 1148 43 1155 44 1158 45 1162 49 1164 42 1168 52 1169 42 1171 57 1172 58 1174 60 1175 61 1181 63 1182 64 1186 68 1191 69 1192 68 1194 72 1195 73 1201 74 1202 73 1204 82 1206 103 1207 109 1208 110 1209 109 1210 111 1211 109 1212 112 1213 109 1214 103 1216 117 1217 118 1218 119 1219 118 1220 120 1221 118 1222 121 1223 118 1224 122 1225 118 1226 117 1228 127 1230 128 1231 129 1232 130 1233 131 1234 132 1235 133 1236 134 1237 135 1238 127 1240 138 1241 139 1243 141 1245 142 1246 143 1247 144 1248 146 1249 147 1250 148 1251 149 1252 141 1255 153 1257 154 1258 155 1259 156 1260 157 1261 153 1263 161 1264 162 1269 163 1271 164 1272 165 1273 166 1274 167 1275 168 1276 169 1277 163 1281 162 1284 174 1285 175 1286 176 1288 179 1298 180 1311 202 1313 204 1314 205 1320 206 1321 207 1323 209 1324 210 1327 213 1328 210 1330 216 1331 217 1333 219 1334 220 1337 221 1341 225 1342 226 1345 227 1349 236 1350 227 1352 239 1353 240 1356 241 1359 244 1361 246 1362 247 1365 250 1371 251 1377 252 1379 253 1382 256 1383 257 1384 258 1385 259 1386 260 1387 261 1388 262 1389 263 1390 264 1391 265 1392 266 1393 267 1395 270 1396 271 1400 276 1401 277 1403 279 1404 280 1405 281 1406 282 1407 283 1408 284 1409 285 1410 288 1411 289 1412 290 1413 291 1414 292 1415 293 1417 296 1424 297 1429 298 1430 299 1431 300 1434 303 1435 304 1438 307 1439 308 1440 309 1441 310 1444 313 1446 314 1448 316 1449 317 1452 320 1458 321 1459 322 1460 324 1463 325 1464 326 1466 328 1467 329 1472 335 1473 336 1474 337 1475 338 1478 341 1479 342 1480 343 1482 345 1483 346 1487 350 1505 362 1507 364 1508 365 1510 367 1511 368 1512 369 1515 372 1517 374 1518 375 1522 379 1525 382 1526 383 1527 384 1529 386 1530 387 1533 390 1535 392 1536 393 1537 394 1538 395 1539 396 1540 397 1541 398 1542 399 1543 400 1544 401 1545 402 1546 405 1549 414 1550 415 1552 416 1555 419 1583 421 1589 422 1595 423 1596 425 1599 426 1602 429 1605 431 1606 432 1608 433 1610 434 1614 420 1617 438 1618 439 1620 441 1621 442 1623 443 1625 445 1626 446 1629 447 1632 450 1633 451 1634 452 1635 453 1636 454 1640 458 1641 459 1645 463 1663 466 1664 467 1665 468 1666 469 1667 470 1670 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -499,7 +499,6 @@ end
 
 local rivet_shows = {
 	false,
-	false,
 	rivet_set(), -- Fighter.kills
 }
 
@@ -543,9 +542,6 @@ remote_tell.Parent = rivet_remotes
 local remote_cast = Instance.new("RemoteEvent")
 remote_cast.Name = "cast"
 remote_cast.Parent = rivet_remotes
-local remote_cooled = Instance.new("RemoteEvent")
-remote_cooled.Name = "cooled"
-remote_cooled.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -731,13 +727,295 @@ do
 
 		return true, a1, a2
 	end
+end
 
-	function rivet_pack.cooled(a1, a2)
-		local out, at = buffer.create(9), 0
-		buffer.writeu8(out, at, a1)
-		buffer.writef64(out, at + 1, a2)
-		return out
+-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+-- numbers and an enum's case is its name. A value that does not fit its
+-- shape gives false.
+local function rivet_decode(shape: any, raw: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" then
+			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
+		elseif shape == "number" then
+			return type(raw) == "number" and raw * 0 == 0, raw
+		elseif shape == "string" then
+			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
+		elseif shape == "bool" then
+			return type(raw) == "boolean", raw
+		end
+
+		local count = if shape == "CFrame" then 12 else 3
+
+		if type(raw) ~= "table" or #raw ~= count then
+			return false, nil
+		end
+
+		for i = 1, count do
+			local n = raw[i]
+
+			if type(n) ~= "number" or n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		if shape == "Vector3" then
+			return true, Vector3.new(raw[1], raw[2], raw[3])
+		elseif shape == "Color3" then
+			return true, Color3.new(raw[1], raw[2], raw[3])
+		end
+
+		return true, CFrame.new(table.unpack(raw))
 	end
+
+	if shape.cases then
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
+	elseif shape.maybe then
+		if raw == nil then
+			return true, nil
+		end
+
+		return rivet_decode(shape.maybe, raw)
+	elseif type(raw) ~= "table" then
+		return false, nil
+	elseif shape.list then
+		-- An item that does not fit is left out.
+		local out = {}
+
+		for _, item in ipairs(raw) do
+			local fits, value = rivet_decode(shape.list, item)
+
+			if fits and value ~= nil then
+				table.insert(out, value)
+			end
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in raw do
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value = rivet_decode(shape.map, item)
+
+			if key_fits and fits and value ~= nil then
+				out[key] = value
+			end
+		end
+
+		return true, out
+	end
+
+	-- A struct: a field that does not fit takes its default, and a struct
+	-- missing a field with none does not fit.
+	local out = {}
+
+	for _, field in shape.fields do
+		local v = raw[field[1]]
+
+		if v == nil and field[4] ~= nil then
+			v = raw[field[4]]
+		end
+
+		local fits, value = rivet_decode(field[2], v)
+
+		if fits then
+			out[field[1]] = value
+		elseif field[3] ~= nil then
+			out[field[1]] = field[3]()
+		else
+			return false, nil
+		end
+	end
+
+	return true, out
+end
+
+-- The JSON a data store keeps for a value. A number that is NaN or infinite,
+-- or a string that is not UTF-8, gives false: the save leaves it out.
+local function rivet_encode(shape: any, v: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" or shape == "number" then
+			return v * 0 == 0, v
+		elseif shape == "string" then
+			return utf8.len(v) ~= nil, v
+		elseif shape == "bool" then
+			return true, v
+		end
+
+		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
+			elseif shape == "Color3" then { v.R, v.G, v.B }
+			else { v:GetComponents() }
+
+		for _, n in out do
+			if n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		return true, out
+	end
+
+	if shape.cases then
+		return true, shape.cases[v + 1]
+	elseif shape.maybe then
+		if v == nil then
+			return true, nil
+		end
+
+		return rivet_encode(shape.maybe, v)
+	elseif shape.list then
+		local out = {}
+
+		for _, item in v do
+			local fits, value = rivet_encode(shape.list, item)
+
+			if not fits then
+				return false, nil
+			end
+
+			table.insert(out, value)
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in v do
+			local fits, value = rivet_encode(shape.map, item)
+
+			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+		end
+
+		return true, out
+	end
+
+	local out = {}
+
+	for _, field in shape.fields do
+		local fits, value = rivet_encode(field[2], v[field[1]])
+
+		if not fits then
+			return false, nil
+		end
+
+		out[field[1]] = value
+	end
+
+	return true, out
+end
+
+local rivet_sending = false
+local rivet_changed = {}
+
+-- Each marked record goes to its player: only the fields that differ from
+-- what that player was sent last, and the names of optional fields now nil
+-- under "-nil", a key no field can have. Nothing goes when nothing differs.
+local function rivet_send()
+	rivet_sending = false
+
+	for saved in rivet_changed do
+		local all = saved.changed_all
+		saved.changed_all = false
+
+		for player, record in saved.saves do
+			if all or saved.changed[record] then
+				local last = saved.sent[record]
+				local first = last == nil
+
+				if first then
+					last = {}
+					saved.sent[record] = last
+				end
+
+				local out, any = {}, first
+
+				for _, field in saved.fields do
+					local name = field[1]
+					local v = record[name]
+
+					if v == nil then
+						if last[name] ~= nil then
+							last[name] = nil
+							out["-nil"] = out["-nil"] or {}
+							table.insert(out["-nil"], name)
+							any = true
+						end
+					else
+						local fits, value = rivet_encode(field[2], v)
+
+						if fits and (first or not rivet_same(last[name], value)) then
+							out[name] = value
+							last[name] = value
+							any = true
+						end
+					end
+				end
+
+				if any then
+					saved.remote:FireClient(player, out)
+				end
+			end
+		end
+
+		table.clear(saved.changed)
+	end
+
+	table.clear(rivet_changed)
+end
+
+local function rivet_dirty(saved: any, record: any?)
+	if saved.remote == nil then
+		return
+	end
+
+	if record == nil then
+		saved.changed_all = true
+	else
+		saved.changed[record] = true
+	end
+
+	rivet_changed[saved] = true
+
+	if not rivet_sending then
+		rivet_sending = true
+		task.defer(rivet_send)
+	end
+end
+
+-- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
+-- one Folder.
+local rivet_mirrors = nil
+
+local function rivet_mirror_remote(name: string): RemoteEvent
+	if rivet_mirrors == nil then
+		rivet_mirrors = Instance.new("Folder")
+		rivet_mirrors.Name = "RivetSaved"
+		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+	end
+
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = rivet_mirrors
+	return remote
+end
+
+local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+	kind.fields = fields
+	kind.saves = kind.of
+	kind.changed = {}
+	kind.sent = setmetatable({}, { __mode = "k" })
+	kind.changed_all = false
+	kind.remote = rivet_mirror_remote(name)
+
+	kind.added:Connect(function(_, record)
+		rivet_dirty(kind, record)
+	end)
 end
 
 local rivet_joined = {}
@@ -830,10 +1108,14 @@ local Fighter = rivet_per_player(function()
 	return {kills = 0, ready = {}}
 end, { "kills", "ready" })
 
+rivet_mirror_kind(Fighter, "Fighter", {
+	{"ready", {key = {cases = {"Sword", "Fireball", "Heal"}}, map = "number"}, nil},
+})
+
 rivet_per_player_start()
 local player_of, distance
 
-local function rivet_show_Ability(value: number)
+@native local function rivet_show_Ability(value: number)
 	if value == 0 then
 		return "Sword"
 	elseif value == 1 then
@@ -1021,7 +1303,7 @@ Fighter.added:Connect(rivet_thread("`on` at main.rivet:104", function(rivet_play
 			_7.Value = rivet_it.kills
 		end
 
-		rivet_follow(_7, _8, rivet_shows[3])
+		rivet_follow(_7, _8, rivet_shows[2])
 		_7.Parent = rivet_board
 	end
 end, true))
@@ -1093,7 +1375,7 @@ end
 	end
 
 	fighter.kills += 1
-	rivet_show(rivet_shows[3])
+	rivet_show(rivet_shows[2])
 	remote_tell:FireAllClients(killer.Name .. " defeated " .. body.name)
 end
 
@@ -1310,18 +1592,15 @@ local function cast(player, rivet_b)
 		return
 	end
 
-	local now: number = os.clock()
+	local now: number = workspace:GetServerTimeNow()
 	local fighter_ready: {any} = fighter.ready
 
-	if now < (fighter_ready[ability] or 0) then
+	if now < (fighter_ready[ability] or now) then
 		return
 	end
 
 	fighter_ready[ability] = now + Ability_cooldown(ability)
-	local _12 = buffer.create(9)
-	buffer.writeu8(_12, 0, ability)
-	buffer.writef64(_12, 1, Ability_cooldown(ability))
-	remote_cooled:FireClient(player, _12)
+	rivet_dirty(Fighter, fighter)
 
 	if ability == 0 then
 		swing(player, body)
@@ -1364,24 +1643,24 @@ rivet_said[1] = {"cast", rivet_unpack.cast, {"Sword", "Fireball", "Heal"}, "v"}
 	end
 
 	do
-		local _13 = 0
+		local _12 = 0
 
-		for _14 = 1, #fireballs do
-			local ball = fireballs[_14]
+		for _13 = 1, #fireballs do
+			local ball = fireballs[_13]
 
 			if now < ball.ends then
-				_13 += 1
-				fireballs[_13] = ball
+				_12 += 1
+				fireballs[_12] = ball
 			end
 		end
 
-		for _14 = #fireballs, _13 + 1, -1 do
-			fireballs[_14] = nil
+		for _13 = #fireballs, _12 + 1, -1 do
+			fireballs[_13] = nil
 		end
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:392", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:391", @native function(dt: number)
 	local now: number = os.clock()
 	step_dummies(now, dt)
 	step_fireballs(now, dt)

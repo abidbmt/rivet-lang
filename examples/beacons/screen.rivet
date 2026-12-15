@@ -2,10 +2,10 @@ use rules.{Side, Weapon, BEACON_MAX}
 use look.{RED, BLUE, GOLD, PANEL, DARK, GREY, GREEN, LIGHT, side_color, maybe_color, ability_color}
 use rivet.note.{note}
 use fighter.{Fighter, hold}
-use arena.{Beacon, Relay, beacon_hp, relays_up}
+use arena.{Beacon, Relay, Soldier, beacon_hp, relays_up}
 use combat.{Line, feed, red_kills, blue_kills}
-use weapons.{fire, use_ability, fire_ready, ability_ready}
-use round.{Stage, Row, round, mine, board, results, picked, is_ready, pick, pick_any, set_ready}
+use weapons.{fire, use_ability}
+use round.{Stage, Row, round, board, results, pick, pick_any, set_ready}
 use shop.{shop_open}
 use rivet.time.{clock_to}
 
@@ -22,8 +22,17 @@ client fn round_text() -> string {
     }
 }
 
+-- Whether your weapon, and your ability, have charged since you last used them.
+client fn fire_charged() -> bool {
+    Moment.now() >= Soldier.mine.fire_ready
+}
+
+client fn ability_charged() -> bool {
+    Moment.now() >= Soldier.mine.ability_ready
+}
+
 client fn side_text() -> string {
-    if let side = mine {
+    if let side = Soldier.mine.side {
         "You are {side}: break the other beacon"
     } else {
         "In the lobby"
@@ -86,7 +95,7 @@ client fn owned_text() -> string {
 }
 
 client fn pick_color(side: Side?) -> Color3 {
-    if picked == side { maybe_color(side) } else { DARK }
+    if Soldier.mine.pick == side { maybe_color(side) } else { DARK }
 }
 
 client fn lobby_text() -> string {
@@ -212,7 +221,7 @@ client {
             Text: side_text(),
             Position: UDim2(0.5, -200, 0, 108),
             Size: UDim2(0, 400, 0, 28),
-            BackgroundColor3: maybe_color(mine),
+            BackgroundColor3: maybe_color(Soldier.mine.side),
             TextColor3: LIGHT,
             TextScaled: true,
             Font: .BuilderSansBold,
@@ -255,7 +264,7 @@ client {
 
         -- Health, bottom left.
         Frame(
-            Visible: mine != nil,
+            Visible: Soldier.mine.side != nil,
             Position: UDim2(0, 16, 1, -60),
             Size: UDim2(0, 260, 0, 40),
             BackgroundColor3: PANEL,
@@ -281,7 +290,7 @@ client {
 
         -- What you hold and what charges, bottom middle.
         Frame(
-            Visible: mine != nil,
+            Visible: Soldier.mine.side != nil,
             Position: UDim2(0.5, -240, 1, -96),
             Size: UDim2(0, 480, 0, 84),
             BackgroundTransparency: 1,
@@ -289,7 +298,7 @@ client {
             TextLabel(
                 Text: weapon_text(),
                 Size: UDim2(0.5, -6, 0, 52),
-                BackgroundColor3: if fire_ready { maybe_color(mine) } else { GREY },
+                BackgroundColor3: if fire_charged() { maybe_color(Soldier.mine.side) } else { GREY },
                 TextColor3: LIGHT,
                 TextScaled: true,
                 Font: .BuilderSansBold,
@@ -298,10 +307,10 @@ client {
             }
 
             TextLabel(
-                Text: if ability_ready { "Q: {Fighter.mine.ability}" } else { "Q: {Fighter.mine.ability}, charging" },
+                Text: if ability_charged() { "Q: {Fighter.mine.ability}" } else { "Q: {Fighter.mine.ability}, charging" },
                 Position: UDim2(0.5, 6, 0, 0),
                 Size: UDim2(0.5, -6, 0, 52),
-                BackgroundColor3: if ability_ready { ability_color(Fighter.mine.ability) } else { GREY },
+                BackgroundColor3: if ability_charged() { ability_color(Fighter.mine.ability) } else { GREY },
                 TextColor3: PANEL,
                 TextScaled: true,
                 Font: .BuilderSansBold,
@@ -333,7 +342,7 @@ client {
 
         -- The lobby: pick a side, say you're ready.
         Frame(
-            Visible: mine == nil and round.stage != .Over,
+            Visible: Soldier.mine.side == nil and round.stage != .Over,
             Position: UDim2(0.5, -230, 0.5, -90),
             Size: UDim2(0, 460, 0, 200),
             BackgroundColor3: PANEL,
@@ -403,10 +412,10 @@ client {
             }
 
             let ready_button = TextButton(
-                Text: if is_ready { "Ready!" } else { "Ready?" },
+                Text: if Soldier.mine.ready { "Ready!" } else { "Ready?" },
                 Position: UDim2(0, 12, 0, 104),
                 Size: UDim2(1, -24, 0, 44),
-                BackgroundColor3: if is_ready { GREEN } else { GREY },
+                BackgroundColor3: if Soldier.mine.ready { GREEN } else { GREY },
                 TextColor3: LIGHT,
                 TextScaled: true,
                 Font: .BuilderSansBold,
@@ -415,7 +424,7 @@ client {
             }
 
             on ready_button.Activated {
-                set_ready(not is_ready)
+                set_ready(not Soldier.mine.ready)
             }
 
             TextLabel(
@@ -545,7 +554,7 @@ client {
     let mouse = me.GetMouse() ?? return
 
     on Controls.fire.Pressed {
-        if mine != nil and not shop_open {
+        if Soldier.mine.side != nil and not shop_open {
             fire(mouse.Hit.Position)
         }
     }

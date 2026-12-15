@@ -1,0 +1,72 @@
+enum Side {
+    Red
+    Blue
+}
+
+enum Power {
+    Dash
+    Shield
+}
+
+-- Each player's own while here: the client reads `side`, `ready` and
+-- `charged`, so only those are sent; `kills` and `marker` stay on the server.
+player struct Soldier {
+    kills: int = 0
+    side: Side? = nil
+    ready: bool = false
+    charged: [Power: Moment] = [:]
+    marker: Part? = nil
+}
+
+@limit(per_second: 4)
+server remote fn pick(player: Player, side: Side) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.side = side
+    soldier.ready = true
+    soldier.kills += 1
+}
+
+@limit(per_second: 4)
+server remote fn use_power(player: Player, power: Power) {
+    let soldier = Soldier.of(player) ?? return
+    let now = Moment.now()
+
+    if now < (soldier.charged[power] ?? now) {
+        return
+    }
+
+    soldier.charged[power] = now + 5
+}
+
+fn back_to_lobby() {
+    Soldier.reset()
+}
+
+client fn waiting(power: Power) -> string {
+    let charged = Soldier.mine.charged[power] ?? return "{power} ready"
+    let left = charged - Moment.now()
+    if left > 0 { "{power} in {math.ceil(left)}" } else { "{power} ready" }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Soldier", Parent: gui) {
+        TextLabel(Text: if let side = Soldier.mine.side { "You are {side}" } else { "Pick a side" })
+        TextLabel(Text: if Soldier.mine.ready { "Ready!" } else { "Ready?" })
+        TextLabel(Text: "{waiting(.Dash)}    {waiting(.Shield)}")
+    }
+}
+
+test("a pick and a power change the soldier the client reads") {
+    let ana = await join("Ana")
+    pick(ana, .Blue)
+    use_power(ana, .Dash)
+    let soldier = Soldier.of(ana)!
+    expect(soldier.side == .Blue)
+    expect(soldier.ready)
+    expect(soldier.charged[.Dash] != nil)
+    back_to_lobby()
+    expect(soldier.side == nil)
+}

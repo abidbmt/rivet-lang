@@ -813,7 +813,7 @@ What a player has while they are here is a `player struct`; what they keep betwe
 ```rivet
 player struct Runner {
     laps: int = 0
-    boost_at: number = 0
+    boost_ready: Moment = Moment.now()
 }
 
 saved struct Racer {
@@ -890,7 +890,7 @@ fn gift_by_hand(from: Player, to: Player, coins: int) {
 
 ## Server and client
 
-A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`, and what one player's client shows of their own is a field of their `player struct`, which it reads as `Runner.mine`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
 
 ```rivet
 enum Stage {
@@ -904,23 +904,17 @@ synced var stage = Stage.Waiting
 @limit(per_second: 4)
 server remote fn boost(player: Player) {
     let runner = Runner.of(player) ?? return
+    let now = Moment.now()
 
-    if os.clock() < runner.boost_at {
+    if now < runner.boost_ready {
         return
     }
 
-    runner.boost_at = os.clock() + 5
-    boosted(player, 5)
+    runner.boost_ready = now + 5
 }
 
-client var boost_ready = true
-
-client remote fn boosted(seconds: number) {
-    boost_ready = false
-
-    after(seconds) {
-        boost_ready = true
-    }
+client fn boost_text() -> string {
+    if Moment.now() < Runner.mine.boost_ready { "Boost charging" } else { "Boost ready" }
 }
 
 fn start_race() {
@@ -930,9 +924,18 @@ fn start_race() {
 
 ```rivet,avoid
 client var stage = Stage.Waiting
+client var boost_ready = true
 
 client remote fn show_stage(now: Stage) {
     stage = now
+}
+
+client remote fn boosted(seconds: number) {
+    boost_ready = false
+
+    after(seconds) {
+        boost_ready = true
+    }
 }
 
 fn start_race() {
@@ -1132,7 +1135,7 @@ client {
 
     ScreenGui(Name: "Race", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: stage_text(), Size: UDim2(0, 300, 0, 36), Visible: not scores_open)
-        TextLabel(Text: if boost_ready { "Boost ready" } else { "Boost charging" })
+        TextLabel(Text: boost_text())
 
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)

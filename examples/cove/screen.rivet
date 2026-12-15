@@ -1,8 +1,7 @@
 use rules.{Find, BEST, price, range, title}
 use look.{PANEL, LIGHT, GOLD, FAR, NEAR, find_color}
-use comber.{Comber, upgrade}
+use comber.{Comber, Digger, upgrade}
 use rivet.note.{note}
-use detector.{rate}
 
 client fn shop_text() -> string {
     let level = Comber.mine.level
@@ -18,8 +17,8 @@ client fn bar(i: int) -> Frame {
     Frame(
         Position: UDim2(0, (i - 1) * 26, 0, 0),
         Size: UDim2(0, 22, 0, 30),
-        BackgroundColor3: if i <= rate { FAR.Lerp(NEAR, i / 8) } else { PANEL },
-        BackgroundTransparency: if i <= rate { 0 } else { 0.5 },
+        BackgroundColor3: if i <= Digger.mine.heard { FAR.Lerp(NEAR, i / 8) } else { PANEL },
+        BackgroundTransparency: if i <= Digger.mine.heard { 0 } else { 0.5 },
     ) {
         UICorner(CornerRadius: UDim(0, 4))
     }

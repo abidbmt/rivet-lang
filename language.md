@@ -1144,7 +1144,7 @@ client fn open(name: string) {
 }
 ```
 
-A `synced var` is the server's, and every client reads it as the server last sent it: a round, a scoreboard, the lot on sale. The server changes it as any `var`, through its name or any other that holds what it holds, and once the code running now is done each one that changed goes to every client, packed as a remote's values, only if it differs from what was sent last. A player who joins gets it at once. A client starts with it as declared, so its value can use only what both sides have, and can't change it: the server's next send would undo that. Screens follow it on a client as they follow a `var`. It holds what a client remote sends.
+A `synced var` is the server's, and every client reads it as the server last sent it: a round, a scoreboard, the lot on sale. The server changes it as any `var`, through its name or any other that holds what it holds, and once the code running now is done each one that changed goes to every client, packed as a remote's values, only if it differs from what was sent last. A player who joins gets it at once. A client starts with it as declared, so its value can use only what both sides have, and can't change it: the server's next send would undo that. Screens follow it on a client as they follow a `var`. It holds what a client remote sends. What is one player's own, such as their cooldowns or their side, is a field of a `player struct`, which only their client reads, as `Ready.mine` (see Players).
 
 ```rivet
 struct Lot {
@@ -1276,32 +1276,42 @@ let spot = workspace.GetAttribute("Spot") as? Vector3
 
 ### Players
 
-A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's: a client can't read it, and it can't be made with `Ready()`, copied, sent or given types.
+A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's, and it can't be made with `Ready()`, copied, sent or given types. On a client, `Ready.mine` is its own player's, as the server last sent it: read-only, never `nil`, and followed by screens, as a saved struct's `.mine` is. Only the fields client code reads are sent, once the code that changed them is done and only where they differ, and all of them as the player joins; each must hold what a saved field can, or reading it there is an error.
 
 ```rivet
 player struct Ready {
-    bolt: number = 0
+    bolt: Moment = Moment.now()
     takedowns: int = 0
 }
 
 on Ready.added |player, ready| {
-    print("{player.Name} can cast in {ready.bolt} s")
+    print("{player.Name} has taken down {ready.takedowns}")
 }
 
 @limit(per_second: 4)
 server remote fn bolt(player: Player) {
     let ready = Ready.of(player) ?? return
+    let now = Moment.now()
 
-    if os.clock() < ready.bolt {
+    if now < ready.bolt {
         return
     }
 
-    ready.bolt = os.clock() + 2
+    ready.bolt = now + 2
     ready.takedowns += 1
 }
 
 fn new_round() {
     Ready.reset()
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Bolt", Parent: gui) {
+        TextLabel(Text: if Moment.now() < Ready.mine.bolt { "Bolt charging" } else { "Bolt ready" })
+    }
 }
 ```
 
@@ -1484,7 +1494,7 @@ client {
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock is an error, since it would be made again every frame: read the clock in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct, and `Ready.mine` its player struct, as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock is an error, since it would be made again every frame: read the clock in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1

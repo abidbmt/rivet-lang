@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1192 12 1200 0 1286 1 1290 22 1294 0 1296 1 1297 8 1298 1 1310 6 1323 12 1333 13 1340 16 1353 22 1363 23 1375 26 1388 30 1389 31 1392 34 1393 35 1399 36 1403 34 1411 39 1412 40 1418 41 1420 42 1423 39 1431 45 1432 46 1436 0", {"players.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1171 12 1179 0 1265 1 1269 22 1273 0 1275 1 1276 8 1277 1 1289 6 1302 12 1312 13 1319 16 1332 22 1342 23 1354 26 1367 30 1368 31 1371 34 1372 35 1378 36 1382 34 1390 39 1391 40 1397 41 1399 42 1402 39 1410 45 1411 46 1415 0", {"players.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -737,27 +737,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 
 		return false, err
-	end
-
-	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
-	local folder = nil
-
-	for _, saved in kinds do
-		if saved.mirror then
-			if folder == nil then
-				folder = Instance.new("Folder")
-				folder.Name = "RivetSaved"
-			end
-
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = saved.name
-			remote.Parent = folder
-			saved.remote = remote
-		end
-	end
-
-	if folder ~= nil then
-		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 
 	local stores = {}

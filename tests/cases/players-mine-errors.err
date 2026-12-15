@@ -1,0 +1,12 @@
+players-mine-errors.rivet:9:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
+  9 |     print(Cutter.mine.log?.Name ?? "no log")
+    |           ^^^^^^^^^^^^^^^
+   help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, maps and structs of these; send the rest with a client remote
+players-mine-errors.rivet:11:11: error[player]: `Cutter.mine` can't hold `held`, a `[string: Model]`: a client's copy holds what a save can
+  11 |     print(Cutter.mine.held.len())
+     |           ^^^^^^^^^^^^^^^^
+    help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, maps and structs of these; send the rest with a client remote
+players-mine-errors.rivet:15:5: error[side]: `Cutter.mine` is a client's copy of its own player's; this runs on the server
+  15 |     Cutter.mine.swings
+     |     ^^^^^^^^^^^
+    help: the server reads a player's with `Cutter.of(player)`

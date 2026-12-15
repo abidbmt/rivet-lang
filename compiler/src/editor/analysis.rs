@@ -474,6 +474,7 @@ impl Analysis {
                         Kind::Method,
                         format!("{n}.reset(): each player's {n} as they joined"),
                     )),
+                    "mine" => Some((Kind::Property, format!("{n}.mine: {n}"))),
                     _ => None,
                 }
             }
@@ -1178,7 +1179,7 @@ impl Analysis {
                 } else if d.saved {
                     ["of", "trade", "added", "mine"].map(String::from).to_vec()
                 } else if d.per_player {
-                    ["of", "added", "reset"].map(String::from).to_vec()
+                    ["of", "added", "reset", "mine"].map(String::from).to_vec()
                 } else {
                     self.struct_fns(s, false, &mut out);
                     Vec::new()

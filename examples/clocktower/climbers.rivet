@@ -14,16 +14,9 @@ pub input struct Tower {
 -- A climber rang the bell, this many seconds after their climb began.
 pub event fn rang(player: Player, took: number)
 
--- When a climber can wind up again, on the server alone.
-player struct Climber {
+-- When a climber can wind up again, which their screen shows.
+pub player struct Climber {
     wind_ready: Moment = Moment.now()
-}
-
--- When this client's own wind is ready, as the server said.
-pub client var wind_ready = Moment.now()
-
-client remote fn wound(ready: Moment) {
-    wind_ready = ready
 }
 
 on Tower.ring.Pressed |player| {
@@ -58,7 +51,6 @@ on Tower.wind.Pressed |player| {
     }
 
     climber.wind_ready = Moment.now() + WIND
-    wound(player, climber.wind_ready)
     let humanoid = body.Humanoid
     humanoid.UseJumpPower = false
     humanoid.JumpHeight = WOUND_JUMP
@@ -101,7 +93,7 @@ test("a wind lasts a few seconds, and is ready again after its wait") {
     let humanoid = cy.Character!.Humanoid
     press(cy, .Q)
     expect(humanoid.JumpHeight == WOUND_JUMP)
-    expect(math.abs(wound.last(cy)! - Moment.now() - WIND) < 0.1)
+    expect(math.abs(Climber.of(cy)!.wind_ready - Moment.now() - WIND) < 0.1)
     await task.wait(WOUND + 0.1)
     expect(math.abs(humanoid.JumpHeight - JUMP) < 0.01)
     press(cy, .Q)
