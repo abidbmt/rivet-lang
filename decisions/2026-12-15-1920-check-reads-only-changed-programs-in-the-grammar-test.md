@@ -8,3 +8,7 @@
            the whole test ran. CI (tests.yml, on each pull request and on main
            after each landing) still reads every program.
   undo:    easy: take the RIVET_GRAMMAR_ONLY lines out of tools/check.sh
+  also:    when half of a failed batch passes and lands, the rest still fails on the main
+           it left, so the lander halves the rest instead of starting over with a fresh
+           batch; the last one left goes back without a check of its own. The first day
+           of batches lost three rounds to one pull request this way.
