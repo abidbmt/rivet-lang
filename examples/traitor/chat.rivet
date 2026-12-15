@@ -1,0 +1,18 @@
+use "@game/ReplicatedStorage/API/Interface/Message" as message {
+    fn Chat(text: Rich, target: string)
+}
+
+let JOINED = Color3.fromRGB(100, 207, 100)
+let LEFT = Color3.fromRGB(255, 213, 98)
+
+on Players.PlayerAdded |player| {
+    let line: Rich = "<font color={JOINED}>{player.Name} has joined the server.</font>"
+
+    message.Chat(line, "All")
+}
+
+on Players.PlayerRemoving |player| {
+    let line: Rich = "<font color={LEFT}>{player.Name} has left the server.</font>"
+
+    message.Chat(line, "All")
+}

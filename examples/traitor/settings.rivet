@@ -1,0 +1,18 @@
+use "@game/ServerScriptService/PlayerData/ProfileManager" as profiles {
+    fn UpdateProfile(player: Player, key: string, value: string)
+}
+
+use remotes.{from_clients}
+
+let LONGEST = 10000
+
+on from_clients.SaveSettings.OnServerEvent |player, settings| {
+    let settings = settings as? string ?? return
+
+    if string.len(settings) > LONGEST {
+        warn("Settings length exceeds max {LONGEST} characters!")
+        return
+    }
+
+    profiles.UpdateProfile(player, "Settings", settings)
+}

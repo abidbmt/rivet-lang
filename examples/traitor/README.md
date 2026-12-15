@@ -29,6 +29,17 @@ On a real server of the check place, `require(ServerScriptService.Rivet.main)` s
 the map loads and the round waits in Preparing for players. A Luau execution task makes no
 `TextChatService.TextChannels`, which a live server makes, so a check makes them first.
 
+Rewritten in Rivet so far, each in place of the Luau it names, which is gone:
+
+| File | What it does | Was |
+|---|---|---|
+| [remotes.rivet](remotes.rivet) | the two remote folders, checked once at start for the remotes in them | `ReplicatedStorage.Remotes.ClientServer.Crouch` read in each script |
+| [character.rivet](character.rivet) | a player's crouch, as an attribute on the Humanoid | `Character/CrouchedStatus` |
+| [camera.rivet](camera.rivet) | where each player looks, sent to the others, at most 20 times a second | `Character/ReplicateCameraJoints` |
+| [chat.rivet](chat.rivet) | the joined and left lines, as `Rich` text | `Chat/JoinMessage` |
+| [maps.rivet](maps.rivet) | the list of maps the clients read | `ReplicateMapList` |
+| [settings.rivet](settings.rivet) | a player's settings saved, refused past 10,000 characters | `PlayerData/SaveData` |
+
 Next: each part rewritten in Rivet, by the pains it hits, starting with the round and its states,
 hits (pain 68) and what runs every frame (pain 69); then played by the owner against the original.
 

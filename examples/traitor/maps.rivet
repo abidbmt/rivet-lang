@@ -1,0 +1,9 @@
+type Assets = Folder {
+    ReplicatedMapList: Folder
+}
+
+let list = (ReplicatedStorage.FindFirstChild("Assets") as? Assets)!.ReplicatedMapList
+
+for map in (ServerStorage.FindFirstChild("Maps") as? Folder)!.GetChildren() {
+    Configuration(Name: map.Name, Parent: list)
+}
