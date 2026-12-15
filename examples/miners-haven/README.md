@@ -28,6 +28,10 @@ before it requires the copy.
 | [upgrader.rivet](upgrader.rivet) | An upgrader: the ore it takes, what it does to its worth, how it refuses |
 | [upgraders.rivet](upgraders.rivet) | Every upgrader, by its name in `Items`, and the second part of those with two |
 | [odd_upgraders.rivet](odd_upgraders.rivet) | What the upgraders that work in a way of their own do |
+| [furnace.rivet](furnace.rivet) | A furnace: the ore it takes, what it gives, the research points, how it burns ore |
+| [furnaces.rivet](furnaces.rivet) | Every furnace, by its name in `Items` |
+| [odd_furnaces.rivet](odd_furnaces.rivet) | What the furnaces that sell in a way of their own do |
+| [movers.rivet](movers.rivet) | The teleporters, each sender linked to its receiver, and the Ore Replicator |
 | [money.rivet](money.rivet) | Money as the game shows it, `$1.5k`, as the original's `MoneyLib.HandleMoney` |
 | [place/](place) | The rest, as the place holds it: the world, each child of a service a model file (binary `.rbxm` past 2 MB), and every script as Luau at its path |
 | [original/](original) | The license, its notice and the item credits, from the original repository |
@@ -67,8 +71,33 @@ and stopped after the x2.5. Rivet can't write that call, and does the x2.5 alone
 Digital Ore Cleaner and Quantum Ore Cleaner, whose names end in a space, had their scripts kept
 inside `Items.rbxm`; those are out of it now.
 
-Every other script is still the original Luau. Furnaces come next, then saving, bases, the market
-and the screens.
+The furnaces are Rivet: all 92, a table of `Furnace` values and hooks for the ones that sell their
+own way ([the decision](../../decisions/2026-12-15-1940-miners-haven-furnaces-are-data.md)). So are
+the five industrial mines, which burn fuel, and the teleporters and the Ore Replicator. On the same
+real server, each original and Rivet's took the same ores and gave the same cash, text and colour,
+but for the draws of chance. The research points went to PointsService, which Roblox has taken away;
+they go to the player's `Points`. These slips of the originals are not copied:
+
+- Haunted Carnival showed another amount than it gave.
+- Sweet Tooth's and the Justices' research text named the wrong number.
+- Thingamajig, Fracture, Pirate's Treasure and Eternal Fracture gave NaN for an ore worth less
+  than nothing.
+- Sunken Past and Dreamer's Fright showed a second draw of chance, not the one they gave.
+- Sakura's regrowth read `Multi`, which it never has, so it never regrew.
+- Hungry Spirit's branch for 2 and up was never reached.
+- Aurora showed x750 and gave x1700.
+- Precursor compared `HasTag` with nil, so it never went back to x70.
+- The Flying Dutchman gave x32 for 0 to 5 rebirths.
+- Great Parasite's smoke was always speed 5.
+- Easter Shrine paid the running total, not the egg's reward.
+- Dark Illuminator's x1.5 for the Educated was never used.
+- Solar Flare's night popup left out the power.
+- Book of Knowledge wrote its clamp back into its multiplier.
+- Shortcake's teleporter set its lava's colour twice; Rivet's is the second, as the game showed.
+- Equinox removed from its list in a loop and skipped entries.
+
+Every other script is still the original Luau. Saving, bases, the market and the screens come
+next.
 
 ## Left out
 
