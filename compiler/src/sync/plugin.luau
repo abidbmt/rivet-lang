@@ -328,7 +328,9 @@ function Sync.restart(build): number
 	for _, root in build.roots do
 		wrappers[root.Name] = root
 	end
-	for i = #build.owns, 1, -1 do
+	-- Only Rivet's two folders, the first two `owns`: what the game keeps
+	-- in the place, its map, stays as the playtest has it.
+	for i = math.min(#build.owns, 2), 1, -1 do
 		local path = build.owns[i]
 		local name = path[#path]
 		local parent = at(path, #path - 1)
