@@ -1,0 +1,28 @@
+[Row(name: "Ana", points: 3, goal: Walking, tags: []), Row(name: "Bo \"the\" \{best}\n", points: 9, goal: Hitting(wall: Wall(health: 40), next_swing: 2.5), tags: [])]
+Row(name: "Ana", points: 3, goal: Walking, tags: [])
+rows: [Row(name: "Ana", points: 3, goal: Walking, tags: []), Row(name: "Bo \"the\" \{best}\n", points: 9, goal: Hitting(wall: Wall(health: 40), next_swing: 2.5), tags: [])]
+["Ana": 9, "Bo": 1, "Cy": 4]
+[2: "two", 10: "ten", 33: "x"]
+[:]
+Set(["a", "b"])
+(1, "one", true)
+nil
+5
+Done(5)
+Failed(error: "busy")
+Stunned(ends: 2)
+[[1, 2], [3]]
+[1.5, 2, 0.1]
+Box(held: "gift")
+Box(held: [1, 2])
+[]
+Set([1, 2, 3])
+marks: Set([])
+[("Ana", 3)]
+Ok(3)
+Err("no")
+Ok()
+["a": [1], "b": []]
+show.rivet:69: attempt to call a nil value
+stacktrace:
+show.rivet:69

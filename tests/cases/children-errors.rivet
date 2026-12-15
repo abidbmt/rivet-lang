@@ -14,8 +14,6 @@ type Flat = Vector3 {
     X: Part
 }
 
-type Alias = int
-
 fn open(found: Instance) {
     let chest = found as? Chest ?? return
     chest.Glwo?.Destroy()
