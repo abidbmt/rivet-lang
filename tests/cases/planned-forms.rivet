@@ -1,0 +1,28 @@
+use "@game/ReplicatedStorage/Packages/Trove" as Trove
+
+value struct Tile {
+    x: int
+    y: int
+}
+
+saved struct Home {
+    door: Tile = Tile(x: 0, y: 0)
+}
+
+saved struct Progress {
+    @was(gold, |old: number| old // 1)
+    coins: int = 0
+}
+
+fn first[T](items: [T]) -> T? {
+    items[1]
+}
+
+let steps = 1..10
+let one = first[int]([1, 2])
+let tile = Tile(x: 0, y: 1)
+
+match tile {
+    Tile(x: 0) => print("left edge")
+    _ => print("inside")
+}

@@ -61,6 +61,58 @@ WHOLE_RESULTS = {
 # class's method or a data type's method, by its owner's name. A name listed
 # more than once has a form for each count of arguments.
 OVERRIDES = {
+    # Luau's own library, as Luau types it: Luau 0.750's
+    # Analysis/src/EmbeddedBuiltinDefinitions.cpp (`declare table`) and
+    # Analysis/src/BuiltinDefinitions.cpp (the string library). The docs type
+    # a table `any`, and some of their parameters as needed that Luau's `T?`
+    # lets a call leave out. A table of values is a list here, `{V}` `[V]`,
+    # and a place in it, which Luau types `number`, is an `int`.
+    #
+    # find: <V>(haystack: {V}, needle: V, init: number?) -> number?
+    ("table", "find"): [
+        "find[V](haystack: [V], needle: V, init: int = default) -> int?",
+    ],
+    # remove: <V>(t: {V}, number?) -> V?
+    ("table", "remove"): [
+        "remove[V](t: [V], pos: int = default) -> V?",
+    ],
+    # insert: (<V>(t: {V}, value: V) -> ()) & (<V>(t: {V}, pos: number, value: V) -> ())
+    ("table", "insert"): [
+        "insert[V](t: [V], value: V) -> ()",
+        "insert[V](t: [V], pos: int, value: V) -> ()",
+    ],
+    # concat: <V>(t: {V}, sep: string?, i: number?, j: number?) -> string
+    ("table", "concat"): [
+        "concat[V](t: [V], sep: string = default, i: int = default, j: int = default) -> string",
+    ],
+    # sort: <V>(t: {V}, comp: ((V, V) -> boolean)?) -> ()
+    ("table", "sort"): [
+        "sort[V](t: [V], comp: (fn(V, V) -> bool)? = default) -> ()",
+    ],
+    # create: <V>(count: number, value: V?) -> {V}
+    ("table", "create"): [
+        "create[V](count: int, value: V = default) -> [V]",
+    ],
+    # move: <V>(src: {V}, a: number, b: number, t: number, dst: {V}?) -> {V}
+    ("table", "move"): [
+        "move[V](src: [V], a: int, b: int, t: int, dst: [V] = default) -> [V]",
+    ],
+    # maxn: <V>(t: {V}) -> number
+    ("table", "maxn"): [
+        "maxn[V](t: [V]) -> number",
+    ],
+    # clone: <T>(T) -> T in BuiltinDefinitions.cpp, "which act ... like
+    # generics that are constrained to the top table type": here a list's
+    # and a map's.
+    ("table", "clone"): [
+        "clone[V](t: [V]) -> [V]",
+        "clone[K, V](t: [K: V]) -> [K: V]",
+    ],
+    # split: (string, string?) -> {string}, a table of strings indexed by
+    # number (`TableIndexer{numberType, stringType}`).
+    ("string", "split"): [
+        "split(s: string, separator: string = default) -> [string]",
+    ],
     # "If no match is found, the function returns `nil`" (string.match);
     # "If no match is found, it returns `nil`" (string.find). The checker
     # reads a written pattern and gives each capture (check.rs
@@ -507,10 +559,16 @@ def main():
         for m in d.get("properties") or []:
             if live(m):
                 w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+        written = set()
         for m in d.get("functions") or []:
             short = m["name"].split(".", 1)[1]
             whole = (lambda r: "int" if r == "number" else r) if (name, short) in WHOLE_RESULTS else (lambda r: r)
             if (name, short) in OVERRIDES:
+                # The docs list a function once for each form; the overrides
+                # name every form, written once.
+                if short in written:
+                    continue
+                written.add(short)
                 for sig in OVERRIDES[(name, short)]:
                     head, ret = sig.rsplit(" -> ", 1)
                     w(f"  static {head} -> {whole(ret)}")

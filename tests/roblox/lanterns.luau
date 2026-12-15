@@ -76,17 +76,11 @@ local function client_part(expose_client)
 end
 
 local A = server()
--- What a script can't fire: a ClickDetector's click and a Part's touch.
+-- What a script can't fire: a ClickDetector's click.
 local clicks = {}
-local touches = {}
 A.fakes_for = function(class, inst)
 	if class == "ClickDetector" then
 		return { MouseClick = { Connect = function(_, f) clicks[inst] = f end } }
-	elseif class == "Part" then
-		-- Roblox fires no touch on a part with CanTouch off.
-		return { Touched = { Connect = function(_, f)
-			touches[inst] = function(hit) if inst.CanTouch then f(hit) end end
-		end } }
 	end
 	return nil
 end
@@ -212,16 +206,26 @@ check("not twice", A.last("tell", bo) == "You lit that one already" and a.lit ==
 click(ava)
 check("and nobody lights their own", A.last("tell", ava) == "That one is yours: the others light it" and a.lit == 1)
 
--- Ava walks into a spark.
+-- Ava walks into a spark, and what she walks into hears her within a few frames.
+local function step_to(at)
+	ava.Character:PivotTo(CFrame.new(at))
+	task.wait(0.1)
+end
 local spark = sparks[1]
-touches[spark](ava_head)
-check("a spark gives one more", a.sparks == 11 and spark.Transparency == 1 and spark.CanTouch == false)
-touches[spark](ava_head)
+local stood = ava_head.Position
+step_to(spark.Position)
+check("a spark gives one more", a.sparks == 11 and spark.Transparency == 1)
+step_to(Vector3.new(300, 4.5, 300))
+step_to(spark.Position)
 check("and is gone until it comes back", a.sparks == 11)
 local stray = RealInstance.new("Part")
-touches[sparks[2]](stray)
+stray.Anchored = true
+stray.CFrame = sparks[2].CFrame
+stray.Parent = workspace
+task.wait(0.1)
 check("a part that is nobody's gathers nothing", a.sparks == 11 and sparks[2].Transparency == 0)
 stray:Destroy()
+step_to(stood)
 
 -- The hue shop.
 A.fire("pick_hue", ava, 1)

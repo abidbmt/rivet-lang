@@ -210,6 +210,24 @@ print("row {row}, seat {n}")
 
 It works after `for` and `if let` too, as a tuple's pattern does.
 
+## Operators
+
+A struct says what `+` does to it with a method named `+`, which takes `self` and the value on the right. `a += b` comes with it. `- * / // % ^` work the same way, and `fn -(self)` gives `-a`:
+
+```rivet
+value struct Purse {
+    coins: int
+
+    fn +(self, other: Purse) -> Purse {
+        Purse(coins: self.coins + other.coins)
+    }
+}
+
+var bag = Purse(coins: 5)
+bag += Purse(coins: 7)
+print(bag)
+```
+
 ```text
 $ rivet run tour/main.rivet
 5
@@ -226,6 +244,7 @@ $ rivet run tour/main.rivet
 Ana
 true
 row 4, seat 12
+Purse(coins: 12)
 ```
 
 Next: [enums and match](06-enums.md).

@@ -292,7 +292,7 @@ library string
     string.packsize(format: string) -> number
     string.rep(s: string, n: int) -> string
     string.reverse(s: string) -> string
-    string.split(s: string, separator?: string) -> any
+    string.split(s: string, separator?: string) -> [string]
     string.sub(s: string, i?: int, j?: int) -> string
     string.unpack(format: string, data: string, readStart?: number) -> any
     string.upper(s: string) -> string
@@ -303,18 +303,18 @@ library string
 ```text
 library table
     table.clear(table: any)
-    table.clone(t: any) -> any
-    table.concat(t: any, sep?: string, i?: int, j: int) -> string
-    table.create(count: number, value: any) -> any
-    table.find(haystack: any, needle: any, init: number) -> any
+    table.clone[V](t: [V]) -> [V]
+    table.concat[V](t: [V], sep?: string, i?: int, j?: int) -> string
+    table.create[V](count: int, value?: V) -> [V]
+    table.find[V](haystack: [V], needle: V, init?: int) -> int?
     table.freeze(t: any) -> any
-    table.insert(t: any, pos: number, value: any)
+    table.insert[V](t: [V], value: V)
     table.isfrozen(t: any) -> bool
-    table.maxn(t: any) -> number
-    table.move(src: any, a: number, b: number, t: number, dst?: any) -> any
+    table.maxn[V](t: [V]) -> number
+    table.move[V](src: [V], a: int, b: int, t: int, dst?: [V]) -> [V]
     table.pack(values...: any) -> any
-    table.remove(t: any, pos: number) -> any
-    table.sort(t: any, comp?: any)
+    table.remove[V](t: [V], pos?: int) -> V?
+    table.sort[V](t: [V], comp?: (fn(V, V) -> bool)?)
     table.unpack(list: any, i?: number, j?: number) -> any
 ```
 

@@ -489,6 +489,14 @@ impl<'a> Linter<'a> {
                     "task.delay" => "`after(seconds) { ... }`",
                     _ => "",
                 };
+                if let Some((whose, method)) = self.table_method(path, x.span, args) {
+                    self.warn(
+                        Lint::TableCall,
+                        x.span,
+                        format!("{whose} own method does `{path}` in Rivet"),
+                        &format!("write `{method}`"),
+                    );
+                }
                 if !instead.is_empty() {
                     self.warn(
                         Lint::TaskCall,
@@ -555,6 +563,52 @@ impl<'a> Linter<'a> {
             }
             _ => {}
         }
+    }
+
+    /// The method that says a call of Luau's `table` library on a list or
+    /// a map, as it is written: `table.insert(xs, 3)` is `xs.push(3)`.
+    fn table_method(
+        &self,
+        path: &str,
+        span: Span,
+        args: &[TExprId],
+    ) -> Option<(&'static str, String)> {
+        // Only a call the code writes, not one the checker makes for a form,
+        // such as `copy()`'s.
+        if !self.text(span).starts_with(path) {
+            return None;
+        }
+        let (&first, rest) = args.split_first()?;
+        let ty = self.p.types.get(self.p.expr(first).ty);
+        let list = matches!(ty, Ty::List(_));
+        if !list && !matches!(ty, Ty::Map(..)) {
+            return None;
+        }
+        let of = self.text(self.p.expr(first).span);
+        let of = if of
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+        {
+            of.to_string()
+        } else {
+            if list { "list" } else { "map" }.to_string()
+        };
+        let text: Vec<&str> = rest
+            .iter()
+            .map(|&a| self.text(self.p.expr(a).span))
+            .collect();
+        let method = match (path, text.as_slice()) {
+            ("table.insert", [value]) if list => format!("{of}.push({value})"),
+            ("table.remove", []) if list => format!("{of}.pop()"),
+            ("table.remove", [at]) if list => format!("{of}.remove({at})"),
+            ("table.concat", [sep]) if list => format!("{of}.join({sep})"),
+            ("table.sort", []) if list => format!("{of}.sort(|a, b| a < b)"),
+            ("table.sort", [by]) if list => format!("{of}.sort({by})"),
+            ("table.clone", []) => format!("{of}.copy()"),
+            ("table.clear", []) => format!("{of}.clear()"),
+            _ => return None,
+        };
+        Some((if list { "a list's" } else { "a map's" }, method))
     }
 
     fn is_int(&self, e: TExprId) -> bool {
