@@ -3119,6 +3119,31 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     plan step 13's bar. Lobby, workshop, keep and beacons moved their hand-sent round and board to `synced var`s: their 0.25 s loops that compared a view by hand, and the `PlayerAdded` that sent it to each joiner, are gone. Every game's tests pass unchanged; the Roblox checks that named a remote now name its synced one (`show_board` is `synced_board`). Games 13 to 20's Rivet tests that play players pass off Roblox and on Roblox.
   undo:    hard: each game's own diff
 
+2026-12-15  docs/style.md: for each job a game does, the one form to write, and the Luau habit it replaces
+  before:  fn give(ability: Ability, handle: Color3) {          -- arena: Rivet written as Luau is
+               let tool = Tool(Name: label(ability), CanBeDropped: false)
+               Part(Name: "Handle", Color: handle, Parent: tool)
+               tool.Parent = StarterPack
+           }
+
+           let mouse = player.GetMouse() ?? return
+
+           on mouse.Button1Down { ... }
+  after:   fn give(ability: Ability, handle: Color3) {
+               Tool(Name: label(ability), CanBeDropped: false, Parent: StarterPack) {
+                   Part(Name: "Handle", Color: handle)
+               }
+           }
+
+           client input struct Casting {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+               cast: bool
+           }
+
+           on Casting.cast.Pressed { ... }
+  why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
+  undo:    easy: docs/style.md
+
 2026-12-15  `rivet dev` syncs with Studio through Rivet's own plugin, which connects by itself; Script Sync is gone
   before:  rivet dev my-game
            -- writes my-game/build/studio/server and build/studio/client
