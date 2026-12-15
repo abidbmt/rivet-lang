@@ -28,7 +28,7 @@ table.remove(names)
 print(table.concat(names, " and "))
 print(#names)
 local none: {any} = {}
-print(`[{table.concat(none, ", ")}]`)
+print("[" .. table.concat(none, ", ") .. "]")
 local ages: {any} = {["Ana"] = 9, ["Bo"] = 12}
 print(rivet_map_len(ages))
 ages["Cy"] = 3

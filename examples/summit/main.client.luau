@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1659 95 1667 37 1668 38 1671 39 1672 38 1674 40 1675 38 1677 41 1678 38 1679 37 1681 127 1682 128 1683 129 1684 130 1685 131 1686 132 1688 134 1689 135 1691 136 1692 137 1694 139 1695 140 1696 141 1702 134 1703 561 1714 562 1725 563 1736 708 1737 709 1738 710 1739 711 1742 712 1745 715 1748 717 1749 715 1751 726 1752 727 1753 728 1756 727 1758 746 1760 748 1761 749 1765 750 1766 749 1768 751 1769 749 1771 753 1772 754 1773 753 1774 748 1776 759 1777 760 1778 759 1780 764 1781 765 1782 764 1784 768 1785 769 1786 770 1787 771 1788 772 1789 773 1790 774 1791 775 1792 769 1793 768 1795 779 1796 780 1807 781 1815 783 1817 784 1818 785 1819 786 1820 787 1821 788 1822 789 1823 790 1824 783 1828 780 1829 783 1831 795 1833 796 1834 797 1840 799 1841 800 1842 801 1843 802 1846 805 1849 807 1850 808 1856 813 1861 814 1862 815 1875 816 1876 817 1877 818 1878 819 1879 820 1880 821 1881 822 1882 823 1884 824 1885 825 1891 826 1899 814 1900 829 1902 830 1911 831 1912 832 1913 833 1914 834 1915 835 1916 836 1917 837 1919 838 1920 839 1927 829 1928 842 1929 843 1930 844 1931 845 1932 846 1933 847 1935 848 1936 849 1942 850 1950 851 1956 852 1957 853 1958 854 1961 842 1962 857 1963 858 1964 859 1965 860 1966 861 1967 862 1969 863 1970 864 1976 865 1984 866 1990 867 1992 869 1994 870 2007 857 2008 874 2010 875 2016 876 2021 877 2022 878 2023 879 2024 880 2025 881 2026 882 2027 883 2029 884 2030 885 2037 874 2040 813 2046 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 541, "rivet/time.rivet", 705, "screen.rivet", 734, "main.rivet", 888}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1738 95 1746 37 1747 38 1750 39 1751 38 1753 40 1754 38 1756 41 1757 38 1758 37 1760 127 1761 128 1762 129 1763 130 1764 131 1765 132 1767 134 1768 135 1770 136 1771 137 1773 139 1774 140 1775 141 1781 134 1782 561 1793 562 1804 563 1815 708 1816 709 1817 710 1818 711 1821 712 1824 715 1827 717 1828 715 1830 726 1831 727 1832 728 1835 727 1837 746 1839 748 1840 749 1844 750 1845 749 1847 751 1848 749 1850 753 1851 754 1852 753 1853 748 1855 759 1856 760 1857 759 1859 764 1860 765 1861 764 1863 768 1864 769 1865 770 1866 771 1867 772 1868 773 1869 774 1870 775 1871 769 1872 768 1874 779 1875 780 1886 781 1894 783 1896 784 1897 785 1898 786 1899 787 1900 788 1901 789 1902 790 1903 783 1907 780 1908 783 1910 815 1924 795 1926 796 1927 797 1933 799 1934 800 1935 801 1936 802 1939 805 1942 807 1943 808 1949 813 1954 814 1955 815 1969 816 1970 817 1971 818 1972 819 1973 820 1974 821 1975 822 1976 823 1978 824 1979 825 1985 826 1993 814 1994 829 1996 830 2005 831 2006 832 2007 833 2008 834 2009 835 2010 836 2011 837 2013 838 2014 839 2021 829 2022 842 2023 843 2024 844 2025 845 2026 846 2027 847 2029 848 2030 849 2036 850 2044 851 2050 852 2051 853 2052 854 2055 842 2056 857 2057 858 2058 859 2059 860 2060 861 2061 862 2063 863 2064 864 2070 865 2078 866 2084 867 2086 869 2088 870 2101 857 2102 874 2104 875 2110 876 2115 877 2116 878 2117 879 2118 880 2119 881 2120 882 2121 883 2123 884 2124 885 2131 874 2134 813 2140 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 541, "rivet/time.rivet", 705, "screen.rivet", 734, "main.rivet", 888}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -838,6 +838,85 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	}, owner)
 end
 
+local rivet_ticking = false
+local rivet_tick_gone: { () -> () } = {}
+
+local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+	local insts = list[1]
+	local n = #insts + 1
+	local handle: { number? } = { n }
+	insts[n] = instance
+	list[2][n] = last
+	list[3][n] = handle
+
+	for k = 1, select("#", ...) do
+		list[k + 3][n] = (select(k, ...))
+	end
+
+	local function stop()
+		if rivet_ticking then
+			table.insert(rivet_tick_gone, stop)
+			return
+		end
+
+		local at = handle[1]
+
+		if at ~= nil then
+			handle[1] = nil
+			local m = #insts
+
+			for _, column in list do
+				column[at] = column[m]
+				column[m] = nil
+			end
+
+			if at ~= m then
+				list[3][at][1] = at
+			end
+		end
+	end
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+	return handle
+end
+
+local rivet_tick_runs: { () -> () } = {}
+
+local function rivet_tick_end()
+	rivet_ticking = false
+
+	if #rivet_tick_gone > 0 then
+		local gone = rivet_tick_gone
+		rivet_tick_gone = {}
+
+		for _, stop in gone do
+			stop()
+		end
+	end
+end
+
+-- A frame that stopped on an error ends its rows first.
+@native local function rivet_tick_all(set: RivetSet)
+	rivet_tick_end()
+	rivet_ticking = true
+
+	for i = 1, #rivet_tick_runs do
+		rivet_tick_runs[i]()
+	end
+
+	rivet_tick_end()
+
+	if #set.list > 0 then
+		rivet_show(set)
+	end
+end
+
+local rivet_ticks = { { {}, {}, {} } }
+
 local rivet_shows = {
 	rivet_set(), -- note
 	rivet_set(), -- round
@@ -924,7 +1003,7 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 end
 
 game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[9]) end)
-game:GetService("RunService").PreRender:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[10]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[10]) rivet_clock = nil if not ok then error(message, 0) end end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -1671,7 +1750,7 @@ local function summit_text(summit: {any})
 		return "Nobody holds the summit"
 	elseif _1 == "Held" then
 		local name = summit[2]
-		return `{name} holds the summit`
+		return name .. " holds the summit"
 	else
 		local count = summit[2]
 		return `{count} fight for the summit`
@@ -1733,7 +1812,7 @@ remote_synced_summit.OnClientEvent:Connect(rivet_thread("remote `synced_summit`"
 	synced_summit(rivet_unpack.synced_summit(...))
 end, true))
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _2 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -1748,7 +1827,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _4 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
 	if _4 * 0 ~= 0 then rivet_whole("math.ceil") end
@@ -1757,7 +1836,7 @@ end
 
 local crowned: boolean = false
 
-local function round_text()
+@native local function round_text()
 	local _5 = round
 	local _6 = _5[1]
 
@@ -1768,8 +1847,8 @@ local function round_text()
 		return `Stand alone in the crown: {30} points wins. {clock_to(ends, 0)} left`
 	else
 		local winner, next = _5[2], _5[3]
-		local who: string = if winner ~= nil then `{winner} holds the hill` else "Nobody held the hill"
-		return `{who}. Next round in {clock_to(next, 0)}`
+		local who: string = if winner ~= nil then winner .. " holds the hill" else "Nobody held the hill"
+		return who .. ". Next round in " .. clock_to(next, 0)
 	end
 end
 
@@ -1828,8 +1907,22 @@ local function hint(action, text: string)
 	return frame
 end
 
+table.insert(rivet_tick_runs, @native function()
+	local _11 = rivet_ticks[1]
+	local _12, _13 = _11[1], _11[2]
+
+	for _14 = #_12, 1, -1 do
+		local _15 = round_text()
+
+		if _15 ~= _13[_14] then
+			_13[_14] = _15
+			_12[_14].Text = _15
+		end
+	end
+end)
+
 do
-	local function _11()
+	local function _16()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:63")
 
@@ -1859,19 +1952,20 @@ do
 
 		do
 			local textlabel = Instance.new("TextLabel")
-			local _12
+			local _17 = rivet_tick(rivet_ticks[1], textlabel, nil)
 
-			local function _13()
-				local _14
-				_14 = round_text()
+			local function _18()
+				local _19
+				_19 = round_text()
+				local _20 = _17[1]
 
-				if _14 ~= _12 then
-					_12 = _14
-					textlabel.Text = _14
+				if _20 ~= nil and _19 ~= rivet_ticks[1][2][_20] then
+					rivet_ticks[1][2][_20] = _19
+					textlabel.Text = _19
 				end
 			end
 
-			rivet_follow(textlabel, _13, rivet_shows[2], rivet_shows[10])
+			rivet_follow(textlabel, _18, rivet_shows[2])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 10)
 			textlabel.Size = UDim2.new(0, 560, 0, 40)
@@ -1883,23 +1977,23 @@ do
 
 			do
 				do
-					local _15 = Instance.new("UICorner")
-					_15.CornerRadius = UDim.new(0, 10)
-					_15.Parent = textlabel
+					local _21 = Instance.new("UICorner")
+					_21.CornerRadius = UDim.new(0, 10)
+					_21.Parent = textlabel
 				end
 
 				do
-					local _16 = Instance.new("UIPadding")
-					_16.PaddingLeft = UDim.new(0, 12)
-					_16.PaddingRight = UDim.new(0, 12)
-					_16.Parent = textlabel
+					local _22 = Instance.new("UIPadding")
+					_22.PaddingLeft = UDim.new(0, 12)
+					_22.PaddingRight = UDim.new(0, 12)
+					_22.Parent = textlabel
 				end
 			end
 
 			textlabel.Parent = screengui
 			local textlabel_ = Instance.new("TextLabel")
 
-			local function _17()
+			local function _23()
 				if crowned then
 					textlabel_.Text = "You stand in the crown"
 				else
@@ -1907,7 +2001,7 @@ do
 				end
 			end
 
-			rivet_follow(textlabel_, _17, rivet_shows[4], rivet_shows[5])
+			rivet_follow(textlabel_, _23, rivet_shows[4], rivet_shows[5])
 			textlabel_.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel_.Position = UDim2.new(0.5, 0, 0, 56)
 			textlabel_.Size = UDim2.new(0, 340, 0, 30)
@@ -1918,9 +2012,9 @@ do
 
 			do
 				do
-					local _18 = Instance.new("UICorner")
-					_18.CornerRadius = UDim.new(0, 8)
-					_18.Parent = textlabel_
+					local _24 = Instance.new("UICorner")
+					_24.CornerRadius = UDim.new(0, 8)
+					_24.Parent = textlabel_
 				end
 			end
 
@@ -1934,23 +2028,23 @@ do
 
 			do
 				do
-					local _19 = Instance.new("UICorner")
-					_19.CornerRadius = UDim.new(0, 10)
-					_19.Parent = frame_
+					local _25 = Instance.new("UICorner")
+					_25.CornerRadius = UDim.new(0, 10)
+					_25.Parent = frame_
 				end
 
 				do
-					local _20 = Instance.new("UIPadding")
-					_20.PaddingTop = UDim.new(0, 8)
-					_20.PaddingLeft = UDim.new(0, 12)
-					_20.PaddingRight = UDim.new(0, 12)
-					_20.Parent = frame_
+					local _26 = Instance.new("UIPadding")
+					_26.PaddingTop = UDim.new(0, 8)
+					_26.PaddingLeft = UDim.new(0, 12)
+					_26.PaddingRight = UDim.new(0, 12)
+					_26.Parent = frame_
 				end
 
 				do
-					local _21 = Instance.new("UIListLayout")
-					_21.Padding = UDim.new(0, 4)
-					_21.Parent = frame_
+					local _27 = Instance.new("UIListLayout")
+					_27.Padding = UDim.new(0, 4)
+					_27.Parent = frame_
 				end
 
 				label(`{Champion.record.wins} wins, {Champion.record.coins} coins`, GOLD, 26).Parent = frame_
@@ -1968,56 +2062,56 @@ do
 
 			do
 				do
-					local _22 = Instance.new("UICorner")
-					_22.CornerRadius = UDim.new(0, 10)
-					_22.Parent = frame__
+					local _28 = Instance.new("UICorner")
+					_28.CornerRadius = UDim.new(0, 10)
+					_28.Parent = frame__
 				end
 
 				do
-					local _23 = Instance.new("UIPadding")
-					_23.PaddingTop = UDim.new(0, 8)
-					_23.PaddingLeft = UDim.new(0, 12)
-					_23.PaddingRight = UDim.new(0, 12)
-					_23.Parent = frame__
+					local _29 = Instance.new("UIPadding")
+					_29.PaddingTop = UDim.new(0, 8)
+					_29.PaddingLeft = UDim.new(0, 12)
+					_29.PaddingRight = UDim.new(0, 12)
+					_29.Parent = frame__
 				end
 
 				do
-					local _24 = Instance.new("UIListLayout")
-					_24.Padding = UDim.new(0, 4)
-					_24.Parent = frame__
+					local _30 = Instance.new("UIListLayout")
+					_30.Padding = UDim.new(0, 4)
+					_30.Parent = frame__
 				end
 
 				label("Points", DIM, 24).Parent = frame__
 
-				@native local function _25()
-					local function _26(row: {any}, _27)
-						local _28 = label(row_text(row), LIGHT, 22)
-						_28.Parent = frame__
-						rivet_made(_27, _28)
+				@native local function _31()
+					local function _32(row: {any}, _33)
+						local _34 = label(row_text(row), LIGHT, 22)
+						_34.Parent = frame__
+						rivet_made(_33, _34)
 					end
 
 					for _, row: {any} in board do
-						rivet_row(row, _26)
+						rivet_row(row, _32)
 					end
 				end
 
-				rivet_rows(frame__, _25, true, "flat", rivet_shows[3])
+				rivet_rows(frame__, _31, true, "flat", rivet_shows[3])
 			end
 
 			frame__.Parent = screengui
 			local textlabel__ = Instance.new("TextLabel")
 
-			local function _29()
+			local function _35()
 				textlabel__.Text = note
 			end
 
-			rivet_follow(textlabel__, _29, rivet_shows[1])
+			rivet_follow(textlabel__, _35, rivet_shows[1])
 
-			local function _30()
+			local function _36()
 				textlabel__.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel__, _30, rivet_shows[1])
+			rivet_follow(textlabel__, _36, rivet_shows[1])
 			textlabel__.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel__.Position = UDim2.new(0.5, 0, 0, 94)
 			textlabel__.Size = UDim2.new(0, 340, 0, 30)
@@ -2028,9 +2122,9 @@ do
 
 			do
 				do
-					local _31 = Instance.new("UICorner")
-					_31.CornerRadius = UDim.new(0, 8)
-					_31.Parent = textlabel__
+					local _37 = Instance.new("UICorner")
+					_37.CornerRadius = UDim.new(0, 8)
+					_37.Parent = textlabel__
 				end
 			end
 
@@ -2040,7 +2134,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_11()
+	_16()
 end
 
 return {

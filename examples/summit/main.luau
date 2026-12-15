@@ -2349,7 +2349,7 @@ local function summit_text(summit: {any})
 		return "Nobody holds the summit"
 	elseif _1 == "Held" then
 		local name = summit[2]
-		return `{name} holds the summit`
+		return name .. " holds the summit"
 	else
 		local count = summit[2]
 		return `{count} fight for the summit`
@@ -2781,7 +2781,7 @@ input_Moves.shove.Pressed:Connect(rivet_thread("`on` at moves.rivet:52", @native
 
 	for _, other in players_near(root.Position + root.CFrame.LookVector * 3, 3.5, {player}) do
 		knock(other, root.Position, 70)
-		remote_tell:FireClient(other, `{player.Name} shoved you`)
+		remote_tell:FireClient(other, player.Name .. " shoved you")
 	end
 end, true))
 
@@ -2815,7 +2815,7 @@ input_Moves.sling.Pressed:Connect(rivet_thread("`on` at moves.rivet:70", functio
 
 	if other ~= nil then
 		knock(other, from, 45)
-		remote_tell:FireClient(other, `{player.Name}'s pebble hit you`)
+		remote_tell:FireClient(other, player.Name .. "'s pebble hit you")
 	end
 end, true))
 
@@ -3000,7 +3000,7 @@ end
 			local name: string? = if top ~= nil then top.name else nil
 
 			if name ~= nil then
-				remote_tell:FireClient(player, `{name} holds the hill`)
+				remote_tell:FireClient(player, name .. " holds the hill")
 			end
 		end
 	end
@@ -3046,7 +3046,7 @@ local function rounds(crown)
 	end))
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _35 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -3061,7 +3061,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _37 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _37 * 0 ~= 0 then rivet_whole("math.ceil") end

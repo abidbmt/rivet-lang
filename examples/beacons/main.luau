@@ -2755,7 +2755,7 @@ end, true))
 
 function rivet_top.beacon(side: number)
 	local part = Instance.new("Part")
-	part.Name = `{rivet_show_Side(side)}Beacon`
+	part.Name = rivet_show_Side(side) .. "Beacon"
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(11, 11, 11)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 1.07, 8, 0))
@@ -2769,7 +2769,7 @@ end
 
 local function relay(side: number, z: number)
 	local part = Instance.new("Part")
-	part.Name = `{rivet_show_Side(side)}Relay`
+	part.Name = rivet_show_Side(side) .. "Relay"
 	part.Size = Vector3.new(3, 9, 3)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 0.8, 4.5, z))
 	part.Color = side_color(side)
@@ -2794,7 +2794,7 @@ local function base(side: number)
 
 	do
 		local _16 = Instance.new("SpawnLocation")
-		_16.Name = `{rivet_show_Side(side)}Spawn`
+		_16.Name = rivet_show_Side(side) .. "Spawn"
 		_16.Size = Vector3.new(10, 1, 10)
 		_16.CFrame = CFrame.new(spawn_at(side) - Vector3.new(0, 3, 0))
 		_16.TeamColor = team_of(side).TeamColor
@@ -3053,12 +3053,12 @@ local function buy_weapon(player, rivet_b)
 		return
 	end
 
-	local name: string = `{rivet_show_Weapon(weapon)}`
+	local name: string = rivet_show_Weapon(weapon)
 	local level: number? = fighter.guns[weapon]
 
 	if level ~= nil then
 		if level >= 5 then
-			remote_tell:FireClient(player, `Your {name} is at its best`)
+			remote_tell:FireClient(player, "Your " .. name .. " is at its best")
 			return
 		end
 
@@ -3092,7 +3092,7 @@ local function buy_weapon(player, rivet_b)
 	rivet_dirty(Fighter, fighter)
 	fighter.weapon = weapon
 	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `The {name} is yours, and in your hands`)
+	remote_tell:FireClient(player, "The " .. name .. " is yours, and in your hands")
 end
 
 remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", buy_weapon, true, nil, 1))
@@ -3126,12 +3126,12 @@ local function buy_ability(player, rivet_b)
 		return
 	end
 
-	local name: string = `{rivet_show_Ability(ability)}`
+	local name: string = rivet_show_Ability(ability)
 
 	if fighter.powers[ability] == true then
 		fighter.ability = ability
 		rivet_dirty(Fighter, fighter)
-		remote_tell:FireClient(player, `{name} is ready on Q`)
+		remote_tell:FireClient(player, name .. " is ready on Q")
 		return
 	end
 
@@ -3149,7 +3149,7 @@ local function buy_ability(player, rivet_b)
 	rivet_dirty(Fighter, fighter)
 	fighter.ability = ability
 	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `{name} is yours, ready on Q`)
+	remote_tell:FireClient(player, name .. " is yours, ready on Q")
 end
 
 remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", buy_ability, true, nil, 2))
@@ -3184,7 +3184,7 @@ local function hold(player, rivet_b)
 	end
 
 	if fighter.guns[weapon] == nil then
-		remote_tell:FireClient(player, `Buy the {rivet_show_Weapon(weapon)} in the shop (B) first`)
+		remote_tell:FireClient(player, "Buy the " .. rivet_show_Weapon(weapon) .. " in the shop (B) first")
 		return
 	end
 
@@ -3408,7 +3408,7 @@ end
 end
 
 @native function rivet_top.with(shot: {any})
-	return if shot.turret then "Turret" else `{rivet_show_Weapon(shot.weapon)}`
+	return if shot.turret then "Turret" else rivet_show_Weapon(shot.weapon)
 end
 
 @native function rivet_top.burst(shot: {any}, radius: number)
@@ -4207,7 +4207,7 @@ end
 			rivet_dirty(Fighter, fighter)
 		end
 
-		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else `{rivet_show_Side(side)} lost this one`
+		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else rivet_show_Side(side) .. " lost this one"
 		remote_tell:FireClient(player, `{result} +{coins} coins`)
 	end
 end
@@ -4291,7 +4291,7 @@ task.spawn(rivet_thread("`spawn` at round.rivet:262", @native function()
 	end
 end))
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _46 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -4306,7 +4306,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _48 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _48 * 0 ~= 0 then rivet_whole("math.ceil") end

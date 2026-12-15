@@ -2000,7 +2000,7 @@ local function bank(player)
 	local keeper_banked_: number = keeper.banked
 
 	if title(keeper_banked_) ~= was then
-		remote_tell:FireClient(player, `You are now a {title(keeper_banked_)}`)
+		remote_tell:FireClient(player, "You are now a " .. title(keeper_banked_))
 	end
 end
 

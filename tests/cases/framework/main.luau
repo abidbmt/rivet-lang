@@ -543,7 +543,7 @@ local seconds: number = 0
 rivet_syncs[1] = rivet_sync(function() return seconds end, function(v) remote_synced_seconds:FireAllClients(rivet_pack.synced_seconds(v)) end, function(p, v) remote_synced_seconds:FireClient(p, rivet_pack.synced_seconds(v)) end)
 
 local function ask(player)
-	remote_tell:FireClient(player, `Hello {player.Name}`)
+	remote_tell:FireClient(player, "Hello " .. player.Name)
 end
 
 remote_ask.OnServerEvent:Connect(rivet_thread("remote `ask`", function(player)

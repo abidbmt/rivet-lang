@@ -19,7 +19,7 @@ end
 local function sum_at(i: number)
 	local x: number = xs[i] or rivet_past_end(xs, i)
 	local y: number = ys[i]
-	local _1 = `{names[i]}!`
+	local _1 = names[i] .. "!"
 	names[i] = _1
 	return x + y
 end

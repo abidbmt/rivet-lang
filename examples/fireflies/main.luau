@@ -1185,7 +1185,7 @@ input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:45", function(
 	local got: number = points(glow, row.jar)
 	row.caught += got
 	rivet_synced(2)
-	remote_tell:FireClient(player, if got == 2 then `A {Glow_name(glow)} one, in its own jar: 2` else `A {Glow_name(glow)} one: 1`)
+	remote_tell:FireClient(player, if got == 2 then "A " .. Glow_name(glow) .. " one, in its own jar: 2" else "A " .. Glow_name(glow) .. " one: 1")
 end, true))
 
 input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:58", function(player)
@@ -1302,7 +1302,7 @@ local function jar_of(name: string)
 	end
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale_: number = 10 ^ places
 		local _22 = math.floor(math.max(seconds, 0) * scale_ + 1e-6)
@@ -1317,7 +1317,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale_: number = 10 ^ places
 	local _24 = math.ceil((ends - workspace:GetServerTimeNow()) * scale_ - 1e-6)
 	if _24 * 0 ~= 0 then rivet_whole("math.ceil") end

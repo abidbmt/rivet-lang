@@ -35,7 +35,7 @@ end
 		table.insert(parts, `{item}`)
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 @native local function rivet_show_list_string(value: {any})
@@ -45,7 +45,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local primes: {any} = {2, 3, 5, 7, 11}

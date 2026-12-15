@@ -2139,7 +2139,7 @@ rivet_syncs[2] = rivet_sync(function() return left end, function(v) remote_synce
 	local tall: number = Kind_size(kind).Y
 	local at: vector = (GATES[gate] or rivet_past_end(GATES, gate)) + Vector3.new(math.random(-8, 8), tall / 2, math.random(-8, 8))
 	local part = Instance.new("Part")
-	part.Name = `{rivet_show_Kind(kind)}`
+	part.Name = rivet_show_Kind(kind)
 	part.Size = Kind_size(kind)
 	part.CFrame = CFrame.new(at)
 	part.Color = Kind_color(kind)
@@ -2591,7 +2591,7 @@ end
 	end
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _10 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -2606,7 +2606,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _12 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _12 * 0 ~= 0 then rivet_whole("math.ceil") end

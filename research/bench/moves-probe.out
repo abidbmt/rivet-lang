@@ -1,0 +1,28 @@
+probe | Roblox | 0.751.0.7511587
+probe | a character's Animator | Workspace.Player.Humanoid.Animator
+probe | a character's Animate | LocalScript, Enabled true, RunContext Enum.RunContext.Legacy
+probe | Animator:LoadAnimation(Roblox's toolslash, 522635514) | Length 0, Priority Enum.AnimationPriority.Action, Looped false
+probe | the track, after a second | Length 0.5, Priority Enum.AnimationPriority.Action, Looped false
+probe | the right shoulder joint | AnimationConstraint
+probe | Play, then 20 frames | IsPlaying true, TimePosition 0, shoulder Transform moved false
+probe | Play again while playing | TimePosition 0 before, 0 a frame after
+probe | Stop(0), then a frame | IsPlaying false, playing tracks 1
+probe | a loose character standing on a floor | TimePosition 0 after 20 frames, joint moved false
+probe | a rig of Motor6Ds with an AnimationController | TimePosition 0 after 20 frames, joint moved false
+probe | RunService:IsRunning, IsServer, IsClient, IsStudio | false, true, false, false
+probe | Animator:StepAnimations on a server | TimePosition 0.1 after StepAnimations(0.1)
+probe | LoadAnimation of the same Animation twice | the same track: false
+probe | 70 tracks loaded and played, none stopped | 70 of 70 say IsPlaying; said 6: Failed to play animation: rbxassetid://522635514. AnimationTrack limit of 64 tracks exceeded for 'Player', new animations will not be played.
+probe | KeyframeSequenceProvider:RegisterKeyframeSequence, made in code | error: Usage error: RegisterKeyframeSequence can only be called in Studio.
+probe | AnimationClipProvider:GetAnimationClipAsync(522635514) | KeyframeSequence, 5 children
+probe | a Sound of Roblox's own file, rbxasset://sounds/swordslash.wav | IsLoaded true, TimeLength 0.6530612244897959
+probe | a Sound by asset id, 9120972444 | IsLoaded true, TimeLength 0.65
+probe | Sound:Play on a server, then 0.3 s | IsPlaying true, TimePosition 0, Played fired true
+probe | Sound:Play again while playing | TimePosition 0 before, 0 a frame after
+probe | Sound.Ended on a server | fired false, after 0.65 s
+probe | SoundService:PlayLocalSound on a server | error: SoundService:PlayLocalSound only works on a client.
+probe | a Sound with PlayOnRemove, destroyed | no error
+probe | an AudioPlayer on a server | IsReady true, IsPlaying true, TimePosition 0.31, TimeLength 0.65
+probe | TweenService on a server: a door turned 90 degrees in 0.5 s | Completed after 0.49 s, at the goal true, PlaybackState Enum.PlaybackState.Completed
+probe | a tween's Luau cost per frame | 100 Play calls, 12 us
+probe | warnings and errors said | 6

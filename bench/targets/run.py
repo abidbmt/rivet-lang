@@ -91,7 +91,7 @@ def build(job, form, roblox):
         marker = "-- ---- each player's client ----\n"
         if marker in body:
             server, client = body.split(marker)
-            part = lambda text: "do\n" + text[: text.rindex("return nil\n")] + "end\n"
+            part = lambda text: "do\n" + text[: last_return(text)] + "end\n"
             body = part(server) + part(client) + "rivet_bench_join()\n"
     else:
         source = os.path.join(folder, form + ".luau")
@@ -140,14 +140,21 @@ def stand_in_text(path):
     return open(os.path.join(ROOT, use.group(1)), encoding="utf-8").read() if use else text
 
 
+def last_return(text):
+    """Where a side of Rivet's module gives back what it gives: `return nil`, or the table of its
+    files' exports (`return {...}`), its last line that starts `return`."""
+    return text.rindex("\nreturn ") + 1
+
+
 def with_harness(body, form, harness):
     """A form as a module whose functions the job's harness times: the form's Luau runs inside a
     function, and the harness after it gets what it gives back as `rivet_form`. Rivet's program
-    gives back nothing (`return nil`), so it gives the names the harness's `--!form` line lists."""
+    gives back nothing (`return nil`), or its files' typed modules' tables, so it gives the names the
+    harness's `--!form` line lists in place of either."""
     names = [n.strip() for n in re.search(r"(?m)^--!form (.+)$", harness).group(1).split(",")]
     if form == "rivet":
-        end = body.rindex("return nil")
-        body = body[:end] + "return { " + ", ".join(f"{n} = {n}" for n in names) + " }" + body[end + len("return nil"):]
+        end = last_return(body)
+        body = body[:end] + "return { " + ", ".join(f"{n} = {n}" for n in names) + " }\n"
     return f"local rivet_form = (function()\n{body}\nend)()\nlocal rivet_form_name = \"{form}\"\n{harness}"
 
 

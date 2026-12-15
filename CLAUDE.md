@@ -7,7 +7,7 @@ Rivet is a language made for Roblox games that compiles to Luau. It is private, 
 1. **One goal at a time: the next game the owner can play.** All work moves toward it, following plan.md's steps in order. A game is a few hundred lines of Rivet, built into a place the owner opens in Studio. It names the pains it removes, by number.
 2. **Claude makes the choices.** Judge each one on the sheet (plan.md, "The sheet"), as a whole, on the same game code. Write it as one entry, a file of its own in [decisions/](decisions/README.md), with the code before and after. No branches per option, pages, pick notes, reviews or look-backs. Ask the owner no design questions.
 3. **Two ways only when truly unsure,** and both fit in an afternoon. The same thread tries both on the same code and writes one line on the result.
-4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, and rewrites the games and tests with it. Nothing changes Rivet's look without showing up there.
+4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, keeps the old form as an error whose fix writes the new one (`Diagnostic::old_form`), and rewrites the games and tests with `rivet fix`. Nothing changes Rivet's look without showing up there.
 5. **Every game is checked on real Roblox** through Open Cloud, besides the tests off Roblox. Speed is measured once per game (the 50,000-enemy step against careful hand-written Luau), not per choice.
 6. **Work never waits for the owner.** Threads run side by side whenever their files don't overlap. Each ends with a pull request that the thread merges itself once the tests pass.
 7. **Every thread that merges updates the state file**, `/mnt/project-files/rivet/state.md`: Rivet's forms, recent decisions with dates, and what is running. Read it again just before writing, since other threads write it too. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
@@ -34,6 +34,7 @@ A new rule has to earn its place here.
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; every other folder is a game, whose README says its number and what it brought. |
 | `tests/requires/` | Luau that requires a Rivet game's files through the typed modules Rivet writes beside `main`: `uses.luau`, which `luau-analyze` passes and `luau` runs, printing `uses.out`; `wrong.luau`, whose wrong calls it reports as `wrong.err`; `typed/`, the modules as written; `roblox.luau`, the same on real Roblox. |
 | `tests/convert/` | Luau games from the collection, as their repositories hold them, each beside what `rivet convert` writes from it (`x.rivet/`); `x.port` names the port whose stand-in it plays on, printing what the original prints. |
+| `tests/fix/` | `game/`, a game in every old form that has a fix, and `fixed/`, what `rivet fix` writes from it, which checks; `game.out`, what it prints. A change of form adds its old form to `game/`. |
 | `tests/standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
 | [ports/](ports/README.md) | Real Roblox code by others, written again in Rivet: decimal, SHA-256, Chickynoid's step, jecs, simple-game's server and Vesteria's damage manager. Each prints what its original prints, in `cargo test` (`compiler/tests/ports.rs`); `python3 ports/run.py chickynoid` runs both on real Roblox. |
 | `editors/vscode/` | The VS Code extension: it starts `rivet lsp`, the language server in `compiler/src/editor/`. `xvfb-run -a npm test` there runs VS Code itself on a copy of `compiler/tests/editor/game`. `editors/nvim/` is the same server in Neovim, which `rivet setup` installs; `editors/nvim/test/run.sh` runs Neovim headless on the same game. |
@@ -59,6 +60,7 @@ cargo run -- test ../examples/orchard --roblox   # and those on a fresh server o
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
+cargo run -- fix ../examples          # each form Rivet changed, rewritten as Rivet writes it now
 cargo run -- check ../examples/beacons   # errors, or else warnings; a game gives none, and cargo test checks
 cargo run -- doc ../examples/beacons     # the game's names, each with its doc comment; `doc ../examples/beacons Part.Touched` looks one up
 cargo run -- explain flow                # an error code's page, from docs/errors.md

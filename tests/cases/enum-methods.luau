@@ -11,7 +11,7 @@ local Goal_Idle = table.freeze({"Idle"})
 		table.insert(parts, `{item}`)
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local function Priced_label(self, Self_price, Self_label)
@@ -54,7 +54,7 @@ local function Goal_says(self: {any})
 		return `walking to {to} at {speed}`
 	else
 		local target = self[2]
-		return `hitting {target}`
+		return "hitting " .. target
 	end
 end
 

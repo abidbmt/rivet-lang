@@ -2661,7 +2661,7 @@ local STALL_AT: vector = Vector3.new(30, 3, 20)
 
 	for _, gem: number in Gem_all() do
 		local _23 = Instance.new("Part")
-		_23.Name = `{Gem_name(gem, 2)} vein`
+		_23.Name = Gem_name(gem, 2) .. " vein"
 		_23.Size = Vector3.new(16, 1, 16)
 		_23.CFrame = CFrame.new(vein_at(gem))
 		_23.Color = gem_colour(gem)
@@ -2725,7 +2725,7 @@ rivet_tag_signal("Vein", "Part", true):Connect(rivet_thread("`on` at market.rive
 				return
 			end
 
-			remote_tell:FireClient(player, `You dig {Gem_name(own, 2)}, in their vein`)
+			remote_tell:FireClient(player, "You dig " .. Gem_name(own, 2) .. ", in their vein")
 			return
 		end
 
@@ -2747,14 +2747,14 @@ local function barter(player, hoard: {any})
 	end
 
 	if held(hoard.gems, own) < 3 then
-		remote_tell:FireClient(player, `The merchant takes {Gem_name(own, 3)} for one of another`)
+		remote_tell:FireClient(player, "The merchant takes " .. Gem_name(own, 3) .. " for one of another")
 		return
 	end
 
 	local gem: number = wanted(hoard.gems, own)
 	add(hoard, own, -3)
 	add(hoard, gem, 1)
-	remote_tell:FireClient(player, `The merchant gave you {Gem_name(gem, 1)} for {Gem_name(own, 3)}`)
+	remote_tell:FireClient(player, "The merchant gave you " .. Gem_name(gem, 1) .. " for " .. Gem_name(own, 3))
 end
 
 local function stands_in(player, area_)
@@ -2877,7 +2877,7 @@ end
 local offers: {any} = {}
 
 local function swap_text(give: number, get: number)
-	return `{Gem_name(give, 1)} for {Gem_name(get, 1)}`
+	return Gem_name(give, 1) .. " for " .. Gem_name(get, 1)
 end
 
 input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:26", @native function(player)
@@ -2927,12 +2927,12 @@ input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:26", @nativ
 	end
 
 	if give == get then
-		remote_tell:FireClient(player, `{to.Name} digs {Gem_name(get, 2)} too`)
+		remote_tell:FireClient(player, to.Name .. " digs " .. Gem_name(get, 2) .. " too")
 		return
 	end
 
 	if held(mine.gems, give) < 1 then
-		remote_tell:FireClient(player, `Dig {Gem_name(give, 1)} to offer first`)
+		remote_tell:FireClient(player, "Dig " .. Gem_name(give, 1) .. " to offer first")
 		return
 	end
 
@@ -2955,8 +2955,8 @@ input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:26", @nativ
 	end
 
 	table.insert(offers, {from = player, to = to})
-	remote_show_offer:FireClient(to, `{player.Name} offers {swap_text(give, get)}`)
-	remote_tell:FireClient(player, `You offered {to.Name} {swap_text(give, get)}`)
+	remote_show_offer:FireClient(to, player.Name .. " offers " .. swap_text(give, get))
+	remote_tell:FireClient(player, "You offered " .. to.Name .. " " .. swap_text(give, get))
 end, true))
 
 @native local function withdraw(o: {any})
@@ -3031,10 +3031,10 @@ input_Hands.accept.Pressed:Connect(rivet_thread("`on` at trading.rivet:63", func
 	local swapped: boolean = Hoard:trade(o.from, player, _34)
 
 	if swapped then
-		remote_tell:FireClient(o.from, `{player.Name} took your swap`)
-		remote_tell:FireClient(player, `Swapped with {o.from.Name}`)
+		remote_tell:FireClient(o.from, player.Name .. " took your swap")
+		remote_tell:FireClient(player, "Swapped with " .. o.from.Name)
 	else
-		remote_tell:FireClient(player, `The swap with {o.from.Name} didn't happen: a gem is gone, or they left`)
+		remote_tell:FireClient(player, "The swap with " .. o.from.Name .. " didn't happen: a gem is gone, or they left")
 	end
 end))
 
@@ -3057,7 +3057,7 @@ input_Hands.decline.Pressed:Connect(rivet_thread("`on` at trading.rivet:91", fun
 
 	local o: {any} = _35
 	withdraw(o)
-	remote_tell:FireClient(o.from, `{player.Name} turned down your swap`)
+	remote_tell:FireClient(o.from, player.Name .. " turned down your swap")
 end, true))
 
 Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:98", @native function(player)

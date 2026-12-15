@@ -399,20 +399,20 @@ end
 local seen: {any} = {}
 
 rivet_game_entered():Connect(rivet_thread("`on` at playing.rivet:3", function(player, stay)
-	table.insert(seen, `{player.Name} in`)
+	table.insert(seen, player.Name .. " in")
 
 	stay:Connect(rivet_thread("`on` at playing.rivet:6", function()
-		table.insert(seen, `{player.Name} out`)
+		table.insert(seen, player.Name .. " out")
 	end, true))
 end, true))
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at playing.rivet:11", function(player)
-	table.insert(seen, `{player.Name} joining`)
+	table.insert(seen, player.Name .. " joining")
 end, true))
 
 local function greet_while(sign)
 	rivet_until(rivet_game_entered():Connect(rivet_thread("`on` at playing.rivet:16", function(player)
-		table.insert(seen, `hello {player.Name}`)
+		table.insert(seen, "hello " .. player.Name)
 	end, true)), sign)
 end
 

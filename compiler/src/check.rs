@@ -3860,20 +3860,26 @@ impl<'a> Checker<'a> {
         let until = until.map(|u| self.until(u));
         // Only a struct that says it is a character's moves gives them.
         if !self.moves.contains(&sid) {
-            self.diags.push(
-                Diagnostic::new(
-                    method.span,
-                    format!("`{n}.{verb}` gives a character its moves, and `{n}` isn't `Moves`"),
-                )
-                .help(format!(
+            let mut d = Diagnostic::new(
+                method.span,
+                format!("`{n}.{verb}` gives a character its moves, and `{n}` isn't `Moves`"),
+            );
+            // Any asset struct gave its moves, without saying so.
+            if let Some(decl) = self.declared(sid) {
+                d = d.old_form(Fix::Is {
+                    title: format!("Say `asset struct {n}: Moves`"),
+                    name: decl,
+                    what: "Moves".to_string(),
+                });
+            }
+            self.diags.push(d.help(format!(
                     "`asset struct {n}: Moves`, each of its fields one of {}",
                     MOVES
                         .iter()
                         .map(|m| format!("`{}`", m.0))
                         .collect::<Vec<_>>()
                         .join(", ")
-                )),
-            );
+                )));
         } else if self.p.structs[sid as usize].fields.is_empty() {
             self.error(span, format!("`{n}` has no animations to give a character"));
         }
@@ -8142,6 +8148,15 @@ impl<'a> Checker<'a> {
             })
     }
 
+    /// Where a struct's name is declared.
+    fn declared(&self, sid: StructId) -> Option<Span> {
+        self.names
+            .defs
+            .iter()
+            .find(|(_, s)| matches!(s, Sym::Struct(x) if *x == sid))
+            .map(|(span, _)| *span)
+    }
+
     fn for_next(
         &mut self,
         pat: tree::PatId,
@@ -8165,13 +8180,21 @@ impl<'a> Checker<'a> {
                     "`struct {name}: Iterator`, with `fn next(self) -> T?` giving each value, then nil when there are no more"
                 ),
             };
-            self.diags.push(
-                Diagnostic::new(
-                    at,
-                    format!("`for` walks a struct that is an `Iterator`, and `{name}` isn't one"),
-                )
-                .help(help),
+            let mut d = Diagnostic::new(
+                at,
+                format!("`for` walks a struct that is an `Iterator`, and `{name}` isn't one"),
             );
+            // A struct with a `next` was walked without saying so.
+            if next.is_some()
+                && let Some(decl) = self.declared(sid)
+            {
+                d = d.old_form(Fix::Is {
+                    title: format!("Say `struct {name}: Iterator`"),
+                    name: decl,
+                    what: "Iterator".to_string(),
+                });
+            }
+            self.diags.push(d.help(help));
             return;
         }
         // A struct that says it is an `Iterator` has its `next`, or an
@@ -9551,6 +9574,11 @@ impl<'a> Checker<'a> {
                                 field.span,
                                 format!("a saved struct's handler is `on {n}.added`, as a player or tag struct's is"),
                             )
+                            .old_form(Fix::Replace {
+                                title: format!("Write `on {n}.added`"),
+                                span: field.span,
+                                text: "added".to_string(),
+                            })
                             .help(format!(
                                 "`on {n}.added |player, {}|` runs once each player's save has loaded",
                                 n.chars()
@@ -11742,13 +11770,24 @@ impl<'a> Checker<'a> {
                 );
                 return self.err_expr(span);
             }
-            self.diags.push(
-                Diagnostic::new(
-                    span,
-                    format!("`{name}` is a developer product: it runs once its player pays, so a call doesn't run it"),
-                )
-                .help(format!("`{name}.buy()` opens Roblox's purchase prompt on a client")),
+            let mut d = Diagnostic::new(
+                span,
+                format!(
+                    "`{name}` is a developer product: it runs once its player pays, so a call doesn't run it"
+                ),
             );
+            // `coin_pack()` was how a client bought it.
+            if args.is_empty() {
+                let at = self.tree.expr(callee).span.end;
+                d = d.old_form(Fix::Replace {
+                    title: format!("Write `{name}.buy()`"),
+                    span: Span { start: at, end: at },
+                    text: ".buy".to_string(),
+                });
+            }
+            self.diags.push(d.help(format!(
+                "`{name}.buy()` opens Roblox's purchase prompt on a client"
+            )));
             return self.err_expr(span);
         }
         let mut params: Vec<TypeId> = func
