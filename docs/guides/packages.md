@@ -31,6 +31,8 @@ Three files keep them:
 
 A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
 
+A roblox-ts package from npm, such as `@rbxts/ripple`, isn't read. Most wrap a Luau library that is on Wally, `littensy/ripple` there, and `rivet add` takes that one, typed from its Luau.
+
 ## Keeping packages up to date
 
 `rivet outdated` lists each package with a newer version: the version `rivet.lock` holds, the newest its requirement in `rivet.toml` fits, and the latest. A git package's are commits and tags: what its tag or branch names now, and its newest version tag.

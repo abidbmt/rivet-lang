@@ -114,6 +114,12 @@ impl Source {
             };
             return Ok(Source::Git { url, rev });
         }
+        // roblox-ts's packages (decisions/2026-12-15-0600-npm-roblox-ts-packages-are-not-read.md).
+        if text.starts_with('@') {
+            return Err(format!(
+                "`{text}` is a package from npm, which Rivet doesn't read: most of roblox-ts's wrap a Luau library on Wally, which `rivet add` takes by its `scope/name`"
+            ));
+        }
         let (name, req) = match text.split_once('@') {
             Some((n, r)) => (n, Req::parse(r)?),
             None => (text, Req::parse("*")?),
@@ -1844,6 +1850,11 @@ mod tests {
             }
         );
         assert!(Source::parse("nothing").is_err());
+        assert!(
+            Source::parse("@rbxts/ripple")
+                .unwrap_err()
+                .starts_with("`@rbxts/ripple` is a package from npm")
+        );
         assert_eq!(
             default_alias(&Source::parse("daemon6109/astar-pathfinding").unwrap()),
             "astar_pathfinding"

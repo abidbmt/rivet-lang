@@ -6,6 +6,7 @@ Notes on rival answers to plan.md's pains. Each says which pains a project answe
 |---|---|---|
 | [alloy.md](alloy.md) | Alloy, a language for Roblox that compiles to Luau | 0.2.1, 2026-12-13 |
 | [flamework.md](flamework.md) | Flamework, a roblox-ts framework, and Alloy beside it | 1.3.2, 2026-12-13 |
+| [npm-packages.md](npm-packages.md) | What the 40 most downloaded roblox-ts packages on npm publish: Luau with TypeScript types, most of it on Wally too, Roblox's types, and TypeScript compiled by roblox-ts, which needs its runtime | each at the npm version read, 2026-12-15 |
 | [census.md](census.md) | Every project in the collection sorted by the pain it answers (census.tsv, by hand), with lines, tests, licenses, upkeep and bug fixes from `scripts/census.py` | each at the commit cloned, 2026-12-14 |
 | [cleanup-and-waits.md](cleanup-and-waits.md) | Every library in the collection that answers pains 17, 18 and 19: cleanup bags, Promises and Futures, waits for Instances; with speed on Roblox and reliability | each at the commit scanned, 2026-12-14 |
 | [saving.md](saving.md) | Every data store library in the collection, and Roblox's guide, on pains 21 to 23: session locks, retries, shapes, values; with the requests each spends in one player's session, and reliability | each at the commit scanned, 2026-12-14 |
