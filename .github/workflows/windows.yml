@@ -113,7 +113,7 @@ jobs:
           SHA: ${{ github.sha }}
           RUN: ${{ github.run_number }}
         run: |
-          notes="Built from main at ${SHA:0:12}. Unzip rivet-windows.zip and run \`rivet.exe setup\` in it: rivet and luau go on your PATH and the VS Code extension 0.1.$RUN is installed. Then \`rivet new my-game\` and \`rivet dev my-game\`."
+          notes="Built from main at ${SHA:0:12}. Unzip rivet-windows.zip and run \`rivet.exe setup\` in it: rivet and luau go on your PATH and the VS Code extension 0.1.$RUN is installed. Then \`rivet new my-game\`, which says what to run next."
           gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
           gh release create latest out/rivet-windows.zip out/rivet.exe out/luau.exe out/rivet-vscode-win32-x64.vsix \
             --repo "$REPO" --target "$SHA" --title "Latest Windows build" --notes "$notes" --prerelease

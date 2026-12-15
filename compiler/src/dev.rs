@@ -116,7 +116,7 @@ pub fn studio_note(dir: &Path) -> String {
         .unwrap_or_else(|_| dir.to_path_buf())
         .join("build");
     let show = |rel: &str| {
-        let p = build.join(rel);
+        let p = rel.split('/').fold(build.clone(), |p, part| p.join(part));
         // Windows' canonical paths start with \\?\, which Studio's folder
         // picker does not take.
         p.display()
@@ -138,7 +138,7 @@ pub fn studio_note(dir: &Path) -> String {
             show(project::STUDIO_CLIENT)
         ));
     }
-    out.push_str("Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes a place with them.\n");
+    out.push_str("Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes build/place.rbxl with them: open it in Studio.\n");
     out
 }
 

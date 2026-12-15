@@ -27,7 +27,7 @@ fn new_makes_a_game_that_builds_and_passes_its_test() {
     let g = game.to_str().unwrap();
     let (ok, said) = rivet(&["new", g]);
     assert!(ok, "{said}");
-    assert!(said.contains("next: rivet dev"), "{said}");
+    assert!(said.contains("next: rivet place"), "{said}");
     let (ok, said) = rivet(&["place", g]);
     assert!(ok, "{said}");
     assert!(game.join("build/place.rbxl").is_file());
@@ -39,6 +39,9 @@ fn new_makes_a_game_that_builds_and_passes_its_test() {
     }
     let (ok, said) = rivet(&["new", g]);
     assert!(!ok && said.contains("already there"), "{said}");
+    let missing = game.join("my-game");
+    let (ok, said) = rivet(&["dev", missing.to_str().unwrap()]);
+    assert!(!ok && said.contains("no game in"), "{said}");
     std::fs::remove_dir_all(&top).unwrap();
 }
 

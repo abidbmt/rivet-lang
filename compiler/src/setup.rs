@@ -18,10 +18,12 @@ pub fn new_game(dir: &Path) -> Result<String, String> {
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&main, STARTER).map_err(|e| format!("{}: {e}", main.display()))?;
+    let place = dir.join("build").join("place.rbxl");
     Ok(format!(
-        "made {}\nnext: rivet dev {}\n",
+        "made {}\nnext: rivet place {d}, open {} in Studio, then rivet dev {d}\n",
         main.display(),
-        dir.display()
+        place.display(),
+        d = dir.display(),
     ))
 }
 
@@ -88,7 +90,7 @@ pub fn setup() -> Result<String, String> {
             "no {EXTENSION} beside rivet, so the VS Code extension was left as it is\n"
         ));
     }
-    out.push_str("\nOpen a new terminal, then: rivet new my-game, and rivet dev my-game\n");
+    out.push_str("\nOpen a new terminal, then: rivet new my-game\n");
     Ok(out)
 }
 

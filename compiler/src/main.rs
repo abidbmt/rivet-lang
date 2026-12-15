@@ -102,8 +102,8 @@ fn command() -> ExitCode {
         },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
         ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
-        ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
-        ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
+        ["dev"] => dev(Path::new("."), level),
+        ["dev", dir] => dev(Path::new(dir), level),
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
@@ -156,6 +156,21 @@ fn command() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet dev`, once the folder holds a game.
+fn dev(dir: &Path, level: Level) -> Result<(), String> {
+    if !dir.join("main.rivet").is_file() {
+        let here = if dir == Path::new(".") {
+            "this folder".to_string()
+        } else {
+            dir.display().to_string()
+        };
+        return Err(format!(
+            "no game in {here}: a game is a folder with main.rivet. `rivet new <folder>` makes one"
+        ));
+    }
+    rivet::dev::run(dir, level, &luau_binary())
 }
 
 /// What `rivet add` and a build say as they fetch packages.
