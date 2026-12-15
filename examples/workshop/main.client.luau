@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1281 79 1291 1 1292 2 1294 4 1295 5 1297 6 1298 7 1300 9 1301 10 1302 11 1308 4 1310 17 1311 24 1312 25 1313 24 1314 26 1315 24 1316 27 1317 24 1318 28 1319 24 1320 17 1323 34 1324 35 1325 34 1326 36 1327 34 1328 37 1329 34 1330 38 1331 34 1332 17 1335 43 1336 44 1337 43 1338 45 1339 43 1340 46 1341 43 1342 47 1343 43 1344 17 1346 58 1347 59 1349 61 1350 62 1353 65 1354 62 1356 69 1357 70 1359 72 1360 73 1363 76 1364 73 1366 90 1367 91 1368 93 1371 94 1374 97 1375 94 1377 100 1378 101 1379 100 1381 115 1382 116 1383 117 1384 118 1385 119 1386 120 1387 122 1388 123 1399 274 1400 275 1401 274 1403 278 1404 279 1405 278 1407 282 1408 283 1409 282 1411 286 1412 287 1413 286 1415 291 1416 292 1421 293 1427 295 1430 296 1435 297 1436 298 1437 299 1438 300 1439 301 1440 302 1441 303 1442 295 1445 306 1447 307 1448 308 1449 309 1450 310 1451 311 1452 312 1453 313 1454 306 1457 316 1459 317 1464 318 1465 319 1467 320 1472 321 1473 322 1474 323 1476 324 1477 325 1484 316 1486 328 1487 329 1492 292 1493 329 1495 339 1497 340 1498 341 1504 343 1507 345 1508 346 1509 347 1510 348 1511 349 1513 350 1514 351 1520 353 1523 354 1528 355 1529 356 1530 357 1531 358 1532 359 1533 360 1534 353 1537 363 1540 364 1545 365 1546 366 1547 367 1548 368 1549 369 1550 363 1553 372 1554 373 1555 374 1556 375 1558 376 1559 377 1565 379 1567 380 1572 381 1574 382 1575 383 1582 379 1585 372 1588 345 1589 388 1591 389 1596 390 1597 391 1598 392 1599 393 1600 394 1601 395 1603 396 1604 397 1611 388 1613 400 1614 401 1617 404 1622 405 1628 406 1633 407 1634 408 1635 409 1636 410 1637 411 1638 412 1639 404 1642 416 1643 417 1644 418 1645 419 1646 421 1647 422 1648 423 1650 424 1655 425 1656 426 1657 427 1659 428 1660 429 1667 421 1669 432 1670 433 1674 436 1675 437 1676 438 1677 439 1679 440 1684 441 1685 442 1686 443 1688 444 1689 445 1696 436 1698 448 1699 449 1703 452 1705 453 1710 454 1711 455 1712 456 1714 458 1721 460 1723 461 1727 464 1729 465 1734 466 1735 467 1737 468 1742 469 1743 470 1744 471 1746 472 1747 473 1754 464 1756 476 1757 477 1760 452 1761 481 1763 482 1768 483 1769 484 1770 485 1771 486 1773 487 1774 488 1780 489 1787 491 1789 492 1792 493 1799 494 1800 495 1801 496 1802 497 1803 498 1804 492 1816 502 1818 503 1820 504 1821 505 1822 506 1823 507 1824 508 1825 503 1833 481 1834 416 1835 343 1837 515 1838 516 1845 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1323 79 1333 1 1334 2 1336 4 1337 5 1339 6 1340 7 1342 9 1343 10 1344 11 1350 4 1352 17 1353 24 1354 25 1355 24 1356 26 1357 24 1358 27 1359 24 1360 28 1361 24 1362 17 1365 34 1366 35 1367 34 1368 36 1369 34 1370 37 1371 34 1372 38 1373 34 1374 17 1377 43 1378 44 1379 43 1380 45 1381 43 1382 46 1383 43 1384 47 1385 43 1386 17 1388 58 1389 59 1391 61 1392 62 1395 65 1396 62 1398 69 1399 70 1401 72 1402 73 1405 76 1406 73 1408 90 1409 91 1410 93 1413 94 1416 97 1417 94 1419 100 1420 101 1421 100 1423 115 1424 116 1425 117 1426 118 1427 119 1428 120 1429 122 1430 123 1441 274 1442 275 1443 274 1445 278 1446 279 1447 278 1449 282 1450 283 1451 282 1453 286 1454 287 1455 286 1457 291 1458 292 1463 293 1469 295 1472 296 1477 297 1478 298 1479 299 1480 300 1481 301 1482 302 1483 303 1484 295 1487 306 1489 307 1490 308 1491 309 1492 310 1493 311 1494 312 1495 313 1496 306 1499 316 1501 317 1506 318 1507 319 1509 320 1514 321 1515 322 1516 323 1518 324 1519 325 1526 316 1528 328 1529 329 1534 292 1535 329 1537 339 1539 340 1540 341 1546 343 1549 345 1550 346 1551 347 1552 348 1553 349 1555 350 1556 351 1562 353 1565 354 1570 355 1571 356 1572 357 1573 358 1574 359 1575 360 1576 353 1579 363 1582 364 1587 365 1588 366 1589 367 1590 368 1591 369 1592 363 1595 372 1596 373 1597 374 1598 375 1600 376 1601 377 1607 379 1609 380 1614 381 1616 382 1617 383 1624 379 1627 372 1630 345 1631 388 1633 389 1638 390 1639 391 1640 392 1641 393 1642 394 1643 395 1645 396 1646 397 1653 388 1655 400 1656 401 1659 404 1664 405 1670 406 1675 407 1676 408 1677 409 1678 410 1679 411 1680 412 1681 404 1684 416 1685 417 1686 418 1687 419 1688 421 1689 422 1690 423 1692 424 1697 425 1698 426 1699 427 1701 428 1702 429 1709 421 1711 432 1712 433 1716 436 1717 437 1718 438 1719 439 1721 440 1726 441 1727 442 1728 443 1730 444 1731 445 1738 436 1740 448 1741 449 1745 452 1747 453 1752 454 1753 455 1754 456 1756 458 1763 460 1765 461 1769 464 1771 465 1776 466 1777 467 1779 468 1784 469 1785 470 1786 471 1788 472 1789 473 1796 464 1798 476 1799 477 1802 452 1803 481 1805 482 1810 483 1811 484 1812 485 1813 486 1815 487 1816 488 1822 489 1829 491 1831 492 1833 493 1835 494 1836 495 1837 496 1838 497 1839 498 1840 492 1861 493 1862 492 1878 493 1879 492 1887 502 1889 503 1891 504 1892 505 1893 506 1894 507 1895 508 1896 503 1904 481 1905 416 1906 343 1908 515 1909 516 1916 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -269,12 +269,28 @@ local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	end
 end
 
+-- A set whose one function is a kept list's tells its `fast`, which the
+-- compiler writes, that list's function for each field it sets again on one
+-- item's row: where the field is changed, that function is called at once.
+-- Any other function, or none, tells it no fields.
+local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function rivet_one(set: any, one: ((any?, string?) -> ())?)
+	set.one = one
+	local tell = set.fast
+
+	if tell ~= nil then
+		local fast = if one ~= nil then rivet_fast[one] else nil
+		tell(fast or {})
+	end
+end
+
 -- A set with one function runs it alone, with no walk.
 local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
-		set.one = if #set.list - set.dead == 1 then show else nil
+		rivet_one(set, if #set.list - set.dead == 1 then show else nil)
 	end
 end
 
@@ -297,15 +313,17 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 				set.dead = 0
 			end
 
-			set.one = nil
+			local one = nil
 
 			if #set.list - set.dead == 1 then
 				for _, f in set.list do
 					if set.live[f] then
-						set.one = f
+						one = f
 					end
 				end
 			end
+
+			rivet_one(set, one)
 		end
 	end
 end
@@ -408,36 +426,20 @@ end
 
 local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
-local function rivet_made(row: any, instance: Instance)
-	if row.made == nil then
-		row.made = instance
-	elseif row.more == nil then
-		row.more = { instance }
+local function rivet_made(row: { any }, instance: Instance)
+	if row[3] == false then
+		row[3] = instance
+	elseif row[4] == false then
+		row[4] = { instance }
 	else
-		table.insert(row.more, instance)
+		table.insert(row[4], instance)
 	end
 end
 
-local function rivet_field(row: any, set: (any) -> (), field: string)
-	local fields = row.fields
-
-	if fields == nil then
-		row.fields = { [field] = set }
-	else
-		local before = fields[field]
-
-		fields[field] = if before == nil
-			then set
-			else function(item)
-				before(item)
-				set(item)
-			end
-	end
-end
-
-local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, fields: { [string]: boolean }?, ...: RivetSet)
+local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string | { string }, size: number, patch: { [string]: (any, () -> ()) -> (any) -> () }?, ...: RivetSet)
 	local sets = { ... }
 	local flat = copy == "flat"
+	local fields = if type(copy) == "table" then copy else nil
 	local rows = {}
 
 	-- Each item's row, or false when the item has two.
@@ -458,40 +460,41 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	local function clear(r, gone: boolean?)
-		for i = 1, #r do
+		for i = size + 1, #r do
 			r[i]()
 		end
 
-		if r.made ~= nil then
-			drop(r.made, gone)
+		local made = r[3]
+
+		if made then
+			drop(made, gone)
 		end
 
-		if r.more ~= nil then
-			for _, child in r.more do
+		local more = r[4]
+
+		if more then
+			for _, child in more do
 				drop(child, gone)
 			end
 		end
 	end
 
-	local function run(item: any?, field: string?)
-		-- One item's field changed: its row's properties that read it are
-		-- set again, and the row stays. Anything else runs the whole list.
-		if field ~= nil and fields ~= nil and fields[field] then
-			local r = by_item[item]
+	-- Whether a row was made for an item the same as this one.
+	local function same(r, item: any): boolean
+		if fields == nil then
+			return rivet_same(r[1], item)
+		end
 
-			if r then
-				r.item[field] = if flat then item[field] else rivet_copy(item[field], 1)
-				local setters = r.fields
-				local set = setters and setters[field]
-
-				if set ~= nil then
-					set(item)
-				end
-
-				return
+		for j, field in fields do
+			if r[4 + j] ~= item[field] then
+				return false
 			end
 		end
 
+		return true
+	end
+
+	local function all()
 		local old, new, taken = rows, {}, {}
 		local known = if listed then nil else {}
 
@@ -503,47 +506,56 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 
 		table.clear(by_item)
 
-		local function keep(r, item)
-			by_item[item] = if by_item[item] == nil then r else false
-			table.insert(new, r)
-		end
-
 		-- A row is kept while its item is the same, and over `enumerate()`
 		-- its place too.
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
+			local where = if place == nil then false else place
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r[2] == where and same(r, item) then
 				taken[at] = true
-				keep(r, item)
-				return
-			end
+			else
+				r = nil
 
-			for i, r in old do
-				if not taken[i] and r.place == place and rivet_same(r.item, item) then
-					taken[i] = true
-					keep(r, item)
-					return
+				for i, o in old do
+					if not taken[i] and o[2] == where and same(o, item) then
+						taken[i] = true
+						r = o
+						break
+					end
 				end
-			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
-			local outer = rivet_scope
-			rivet_scope = r
-			make(item, r, place)
-			rivet_scope = outer
+				if r == nil then
+					r = table.create(size, false)
 
-			if known ~= nil then
-				for _, child in owner:GetChildren() do
-					if not known[child] then
-						known[child] = true
-						rivet_made(r, child)
+					if fields ~= nil then
+						for j, field in fields do
+							r[4 + j] = item[field]
+						end
+					else
+						r[1] = if flat then table.clone(item) else rivet_copy(item, 0)
+					end
+
+					r[2] = where
+					local outer = rivet_scope
+					rivet_scope = r
+					make(item, r, place)
+					rivet_scope = outer
+
+					if known ~= nil then
+						for _, child in owner:GetChildren() do
+							if not known[child] then
+								known[child] = true
+								rivet_made(r, child)
+							end
+						end
 					end
 				end
 			end
 
-			keep(r, item)
+			by_item[item] = if by_item[item] == nil then r else false
+			new[at] = r
 		end
 
 		-- A stop in a row leaves the list as it was before this run.
@@ -564,6 +576,36 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 		end
 	end
 
+	-- Each field's function, made from `patch` with this list's rows: one
+	-- item's field changed, so its row's properties that read it are set
+	-- again, and the row stays. An item with no row, or two, runs it all.
+	local fast: { [string]: (any) -> () }? = nil
+
+	if patch ~= nil then
+		fast = {}
+
+		for field, make in patch do
+			fast[field] = make(by_item, all)
+		end
+	end
+
+	local function run(item: any?, field: string?)
+		if field ~= nil and fast ~= nil then
+			local f = fast[field]
+
+			if f ~= nil then
+				f(item)
+				return
+			end
+		end
+
+		all()
+	end
+
+	if fast ~= nil then
+		rivet_fast[run] = fast
+	end
+
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
 
@@ -576,7 +618,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	rivet_join(sets, run)
-	run()
+	all()
 
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
@@ -1788,14 +1830,8 @@ do
 				local function _36(entry: {any}, _37, i: number)
 					do
 						local _38 = Instance.new("TextLabel")
-
-						local function _39(entry: {any})
-							_38.Text = `{i}.  {entry.name}    {short(entry.made)}`
-						end
-
-						_39(entry)
-						rivet_field(_37, _39, "made")
-						rivet_field(_37, _39, "name")
+						_38.Text = `{i}.  {entry.name}    {short(entry.made)}`
+						_37[7] = _38
 						_38.Size = UDim2.new(1, 0, 0, 36)
 						_38.LayoutOrder = i
 						_38.BackgroundTransparency = 1
@@ -1811,23 +1847,58 @@ do
 				end
 			end
 
-			rivet_rows(frame______, _35, true, "flat", { name = true, made = true }, rivet_shows[3])
+			rivet_rows(frame______, _35, true, {"name", "made"}, 7, {
+				name = function(_39, _40)
+					return function(entry)
+						local _41 = _39[entry]
 
-			local function _40()
+						if _41 then
+							local i: number = _41[2]
+							_41[5] = entry.name
+							local _42 = _41[7]
+
+							if _42 then
+								_42.Text = `{i}.  {entry.name}    {short(entry.made)}`
+							end
+						else
+							_40()
+						end
+					end
+				end,
+				made = function(_43, _44)
+					return function(entry)
+						local _45 = _43[entry]
+
+						if _45 then
+							local i: number = _45[2]
+							_45[6] = entry.made
+							local _46 = _45[7]
+
+							if _46 then
+								_46.Text = `{i}.  {entry.name}    {short(entry.made)}`
+							end
+						else
+							_44()
+						end
+					end
+				end,
+			}, rivet_shows[3])
+
+			local function _47()
 				if #board == 0 then
 					do
-						local _41 = Instance.new("TextLabel")
-						_41.Text = "Nobody has made a gear yet"
-						_41.Size = UDim2.new(1, 0, 0, 36)
-						_41.BackgroundTransparency = 1
-						_41.TextColor3 = LIGHT
-						_41.TextScaled = true
-						_41.Parent = frame______
+						local _48 = Instance.new("TextLabel")
+						_48.Text = "Nobody has made a gear yet"
+						_48.Size = UDim2.new(1, 0, 0, 36)
+						_48.BackgroundTransparency = 1
+						_48.TextColor3 = LIGHT
+						_48.TextScaled = true
+						_48.Parent = frame______
 					end
 				end
 			end
 
-			rivet_remake(frame______, _40, rivet_shows[3], rivet_shows[9])
+			rivet_remake(frame______, _47, rivet_shows[3], rivet_shows[9])
 		end
 
 		frame______.Parent = frame____

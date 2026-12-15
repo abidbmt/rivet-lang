@@ -503,12 +503,17 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             let t = resolve(&t, &fn_writes);
             t.keys.is_empty() && !t.other && !has_await(p, x)
         };
+        // The row's own names; its place over `enumerate()` the row keeps.
+        let mut declared = HashSet::new();
+        crate::share::declared_in_block(p, row, &mut declared);
         let mut r = RowReads {
             p,
             item: *v,
             pure: &pure,
             follows: &following,
+            declared: &declared,
             later: 0,
+            looped: 0,
             fixed: HashSet::new(),
             whole: false,
             props: Vec::new(),
@@ -726,9 +731,15 @@ struct RowReads<'a> {
     pure: &'a dyn Fn(TExprId) -> bool,
     /// The blocks made again when what they follow changes.
     follows: &'a HashSet<TExprId>,
+    /// The names the row declares: a property set again from outside the
+    /// row, by its field's function, can't read them.
+    declared: &'a HashSet<LocalId>,
     /// How many function values deep the walk is: what is made there may be
     /// made later, outside the row's making.
     later: u32,
+    /// How many loops deep in the row the walk is: an Instance made there is
+    /// one of several, and its row keeps one place for it.
+    looped: u32,
     fixed: HashSet<String>,
     whole: bool,
     props: Vec<(TExprId, usize, BTreeSet<String>)>,
@@ -765,12 +776,15 @@ impl RowReads<'_> {
                 self.later -= 1;
                 return;
             }
-            TExprKind::NewInstance(_, list) if prop.is_none() && self.later == 0 => {
+            TExprKind::NewInstance(_, list)
+                if prop.is_none() && self.later == 0 && self.looped == 0 =>
+            {
                 for (j, (name, v)) in list.iter().enumerate() {
                     let simple = name != "Parent"
                         && !matches!(p.expr(*v).kind, TExprKind::Follow(..))
                         && (self.pure)(*v)
-                        && !self.makes(*v);
+                        && !self.makes(*v)
+                        && !self.reads_declared(*v);
                     if simple {
                         let mut fs = Some(BTreeSet::new());
                         self.expr(*v, &mut fs);
@@ -804,6 +818,15 @@ impl RowReads<'_> {
         for b in p.inner_blocks(e) {
             self.block(b, prop);
         }
+    }
+
+    /// Whether a value reads a name the row declares.
+    fn reads_declared(&self, v: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(v, &mut |x| {
+            found |= matches!(self.p.expr(x).kind, TExprKind::Local(l) if self.declared.contains(&l));
+        });
+        found
     }
 
     /// Whether a value makes an Instance or a function value.
@@ -858,6 +881,11 @@ impl RowReads<'_> {
                     | TStmt::Spawn { .. }
                     | TStmt::Client { .. }
                     | TStmt::Defer { .. } => self.block(inner, &mut None),
+                    TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. } => {
+                        self.looped += 1;
+                        self.block(inner, prop);
+                        self.looped -= 1;
+                    }
                     _ => self.block(inner, prop),
                 }
             }

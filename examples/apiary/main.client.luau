@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1043 91 1044 92 1045 93 1046 94 1047 235 1058 259 1069 401 1070 402 1072 404 1073 405 1075 406 1076 407 1078 409 1079 410 1080 411 1086 404 1088 544 1089 545 1090 546 1101 545 1103 550 1104 551 1105 550 1107 554 1108 555 1109 556 1110 557 1111 558 1112 559 1113 560 1114 561 1115 555 1116 554 1118 565 1120 566 1121 567 1127 569 1132 570 1133 571 1134 572 1135 573 1136 574 1137 575 1139 576 1140 577 1146 579 1149 580 1154 581 1155 582 1156 583 1157 584 1158 585 1159 586 1160 579 1163 589 1164 590 1165 591 1166 592 1168 593 1169 594 1175 596 1177 597 1182 598 1184 599 1185 600 1192 596 1195 589 1198 570 1199 605 1200 606 1201 607 1202 608 1203 609 1204 610 1206 611 1207 612 1213 613 1221 614 1227 615 1275 616 1291 617 1307 619 1318 620 1320 621 1321 622 1322 623 1323 620 1326 626 1328 627 1329 628 1330 629 1331 630 1332 631 1333 632 1334 633 1335 626 1339 619 1342 605 1343 638 1344 639 1345 640 1346 641 1347 642 1348 643 1350 644 1351 645 1357 646 1365 647 1371 648 1373 650 1375 651 1388 638 1389 655 1393 656 1399 657 1404 658 1405 659 1406 660 1407 661 1408 662 1409 663 1410 664 1412 665 1413 666 1420 655 1423 569 1429 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1085 91 1086 92 1087 93 1088 94 1089 235 1100 259 1111 401 1112 402 1114 404 1115 405 1117 406 1118 407 1120 409 1121 410 1122 411 1128 404 1130 544 1131 545 1132 546 1143 545 1145 550 1146 551 1147 550 1149 554 1150 555 1151 556 1152 557 1153 558 1154 559 1155 560 1156 561 1157 555 1158 554 1160 565 1162 566 1163 567 1169 569 1174 570 1175 571 1176 572 1177 573 1178 574 1179 575 1181 576 1182 577 1188 579 1191 580 1196 581 1197 582 1198 583 1199 584 1200 585 1201 586 1202 579 1205 589 1206 590 1207 591 1208 592 1210 593 1211 594 1217 596 1219 597 1224 598 1226 599 1227 600 1234 596 1237 589 1240 570 1241 605 1242 606 1243 607 1244 608 1245 609 1246 610 1248 611 1249 612 1255 613 1263 614 1269 615 1317 616 1333 617 1349 619 1360 620 1362 621 1363 622 1364 623 1365 620 1368 626 1370 627 1371 628 1372 629 1373 630 1374 631 1375 632 1376 633 1377 626 1381 619 1384 605 1385 638 1386 639 1387 640 1388 641 1389 642 1390 643 1392 644 1393 645 1399 646 1407 647 1413 648 1415 650 1417 651 1475 638 1476 655 1480 656 1486 657 1491 658 1492 659 1493 660 1494 661 1495 662 1496 663 1497 664 1499 665 1500 666 1507 655 1510 569 1516 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -270,12 +270,28 @@ local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	end
 end
 
+-- A set whose one function is a kept list's tells its `fast`, which the
+-- compiler writes, that list's function for each field it sets again on one
+-- item's row: where the field is changed, that function is called at once.
+-- Any other function, or none, tells it no fields.
+local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function rivet_one(set: any, one: ((any?, string?) -> ())?)
+	set.one = one
+	local tell = set.fast
+
+	if tell ~= nil then
+		local fast = if one ~= nil then rivet_fast[one] else nil
+		tell(fast or {})
+	end
+end
+
 -- A set with one function runs it alone, with no walk.
 local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
-		set.one = if #set.list - set.dead == 1 then show else nil
+		rivet_one(set, if #set.list - set.dead == 1 then show else nil)
 	end
 end
 
@@ -298,15 +314,17 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 				set.dead = 0
 			end
 
-			set.one = nil
+			local one = nil
 
 			if #set.list - set.dead == 1 then
 				for _, f in set.list do
 					if set.live[f] then
-						set.one = f
+						one = f
 					end
 				end
 			end
+
+			rivet_one(set, one)
 		end
 	end
 end
@@ -409,36 +427,20 @@ end
 
 local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
-local function rivet_made(row: any, instance: Instance)
-	if row.made == nil then
-		row.made = instance
-	elseif row.more == nil then
-		row.more = { instance }
+local function rivet_made(row: { any }, instance: Instance)
+	if row[3] == false then
+		row[3] = instance
+	elseif row[4] == false then
+		row[4] = { instance }
 	else
-		table.insert(row.more, instance)
+		table.insert(row[4], instance)
 	end
 end
 
-local function rivet_field(row: any, set: (any) -> (), field: string)
-	local fields = row.fields
-
-	if fields == nil then
-		row.fields = { [field] = set }
-	else
-		local before = fields[field]
-
-		fields[field] = if before == nil
-			then set
-			else function(item)
-				before(item)
-				set(item)
-			end
-	end
-end
-
-local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, fields: { [string]: boolean }?, ...: RivetSet)
+local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string | { string }, size: number, patch: { [string]: (any, () -> ()) -> (any) -> () }?, ...: RivetSet)
 	local sets = { ... }
 	local flat = copy == "flat"
+	local fields = if type(copy) == "table" then copy else nil
 	local rows = {}
 
 	-- Each item's row, or false when the item has two.
@@ -459,40 +461,41 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	local function clear(r, gone: boolean?)
-		for i = 1, #r do
+		for i = size + 1, #r do
 			r[i]()
 		end
 
-		if r.made ~= nil then
-			drop(r.made, gone)
+		local made = r[3]
+
+		if made then
+			drop(made, gone)
 		end
 
-		if r.more ~= nil then
-			for _, child in r.more do
+		local more = r[4]
+
+		if more then
+			for _, child in more do
 				drop(child, gone)
 			end
 		end
 	end
 
-	local function run(item: any?, field: string?)
-		-- One item's field changed: its row's properties that read it are
-		-- set again, and the row stays. Anything else runs the whole list.
-		if field ~= nil and fields ~= nil and fields[field] then
-			local r = by_item[item]
+	-- Whether a row was made for an item the same as this one.
+	local function same(r, item: any): boolean
+		if fields == nil then
+			return rivet_same(r[1], item)
+		end
 
-			if r then
-				r.item[field] = if flat then item[field] else rivet_copy(item[field], 1)
-				local setters = r.fields
-				local set = setters and setters[field]
-
-				if set ~= nil then
-					set(item)
-				end
-
-				return
+		for j, field in fields do
+			if r[4 + j] ~= item[field] then
+				return false
 			end
 		end
 
+		return true
+	end
+
+	local function all()
 		local old, new, taken = rows, {}, {}
 		local known = if listed then nil else {}
 
@@ -504,47 +507,56 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 
 		table.clear(by_item)
 
-		local function keep(r, item)
-			by_item[item] = if by_item[item] == nil then r else false
-			table.insert(new, r)
-		end
-
 		-- A row is kept while its item is the same, and over `enumerate()`
 		-- its place too.
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
+			local where = if place == nil then false else place
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r[2] == where and same(r, item) then
 				taken[at] = true
-				keep(r, item)
-				return
-			end
+			else
+				r = nil
 
-			for i, r in old do
-				if not taken[i] and r.place == place and rivet_same(r.item, item) then
-					taken[i] = true
-					keep(r, item)
-					return
+				for i, o in old do
+					if not taken[i] and o[2] == where and same(o, item) then
+						taken[i] = true
+						r = o
+						break
+					end
 				end
-			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
-			local outer = rivet_scope
-			rivet_scope = r
-			make(item, r, place)
-			rivet_scope = outer
+				if r == nil then
+					r = table.create(size, false)
 
-			if known ~= nil then
-				for _, child in owner:GetChildren() do
-					if not known[child] then
-						known[child] = true
-						rivet_made(r, child)
+					if fields ~= nil then
+						for j, field in fields do
+							r[4 + j] = item[field]
+						end
+					else
+						r[1] = if flat then table.clone(item) else rivet_copy(item, 0)
+					end
+
+					r[2] = where
+					local outer = rivet_scope
+					rivet_scope = r
+					make(item, r, place)
+					rivet_scope = outer
+
+					if known ~= nil then
+						for _, child in owner:GetChildren() do
+							if not known[child] then
+								known[child] = true
+								rivet_made(r, child)
+							end
+						end
 					end
 				end
 			end
 
-			keep(r, item)
+			by_item[item] = if by_item[item] == nil then r else false
+			new[at] = r
 		end
 
 		-- A stop in a row leaves the list as it was before this run.
@@ -565,6 +577,36 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 		end
 	end
 
+	-- Each field's function, made from `patch` with this list's rows: one
+	-- item's field changed, so its row's properties that read it are set
+	-- again, and the row stays. An item with no row, or two, runs it all.
+	local fast: { [string]: (any) -> () }? = nil
+
+	if patch ~= nil then
+		fast = {}
+
+		for field, make in patch do
+			fast[field] = make(by_item, all)
+		end
+	end
+
+	local function run(item: any?, field: string?)
+		if field ~= nil and fast ~= nil then
+			local f = fast[field]
+
+			if f ~= nil then
+				f(item)
+				return
+			end
+		end
+
+		all()
+	end
+
+	if fast ~= nil then
+		rivet_fast[run] = fast
+	end
+
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
 
@@ -577,7 +619,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	rivet_join(sets, run)
-	run()
+	all()
 
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
@@ -1382,7 +1424,52 @@ do
 					end
 				end
 
-				rivet_rows(frame_____, _32, true, "flat", { pouch = true, quest = true, done = true, goal = true }, rivet_shows[1])
+				rivet_rows(frame_____, _32, true, {"name", "coins", "pouch", "quest", "done", "goal"}, 10, {
+					pouch = function(_36, _37)
+						return function(row)
+							local _38 = _36[row]
+
+							if _38 then
+								_38[7] = row.pouch
+							else
+								_37()
+							end
+						end
+					end,
+					quest = function(_39, _40)
+						return function(row)
+							local _41 = _39[row]
+
+							if _41 then
+								_41[8] = row.quest
+							else
+								_40()
+							end
+						end
+					end,
+					done = function(_42, _43)
+						return function(row)
+							local _44 = _42[row]
+
+							if _44 then
+								_44[9] = row.done
+							else
+								_43()
+							end
+						end
+					end,
+					goal = function(_45, _46)
+						return function(row)
+							local _47 = _45[row]
+
+							if _47 then
+								_47[10] = row.goal
+							else
+								_46()
+							end
+						end
+					end,
+				}, rivet_shows[1])
 			end
 
 			frame_____.Parent = screengui
@@ -1390,17 +1477,17 @@ do
 			textlabel.AutoLocalize = false
 			textlabel.RichText = true
 
-			local function _36()
+			local function _48()
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _36, rivet_shows[3])
+			rivet_follow(textlabel, _48, rivet_shows[3])
 
-			local function _37()
+			local function _49()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _37, rivet_shows[3])
+			rivet_follow(textlabel, _49, rivet_shows[3])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 90)
 			textlabel.Size = UDim2.new(0, 300, 0, 30)
@@ -1411,9 +1498,9 @@ do
 
 			do
 				do
-					local _38 = Instance.new("UICorner")
-					_38.CornerRadius = UDim.new(0, 8)
-					_38.Parent = textlabel
+					local _50 = Instance.new("UICorner")
+					_50.CornerRadius = UDim.new(0, 8)
+					_50.Parent = textlabel
 				end
 			end
 
