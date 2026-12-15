@@ -4991,15 +4991,28 @@ impl Writer<'_> {
     }
 
     /// `for item in list` over a list kept by field: `item` is the place.
-    fn each_columns(&mut self, l: LocalId, var: Option<LocalId>, body: &Block) {
+    fn each_columns(
+        &mut self,
+        l: LocalId,
+        place: Option<LocalId>,
+        var: Option<LocalId>,
+        body: &Block,
+    ) {
         let keys = var.map_or_else(Vec::new, |v| self.item_keys(v, body));
         self.line("do");
         self.indent += 1;
         self.cache_columns(l, &keys);
         let len = self.column_len(l, &keys);
-        let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
+        // The item is its place in the columns.
+        let name = var
+            .or(place)
+            .map_or("_".to_string(), |v| self.names[v as usize].clone());
         self.line(&format!("for {name} = 1, {len} do"));
         self.indent += 1;
+        if let (Some(at), Some(_)) = (place, var) {
+            let typed = self.typed_name(at);
+            self.line(&format!("local {typed} = {name}"));
+        }
         self.enter_loop(body);
         self.loop_block(body, &Tail::Discard);
         self.leave_loop();
@@ -6059,7 +6072,7 @@ impl Writer<'_> {
                 // A row kept while its number stays in the range.
                 if let Some(owner) = row {
                     let typed = var.map_or("_".to_string(), |l| self.typed_name(l));
-                    let make = self.row_maker(&typed, owner, body);
+                    let make = self.row_maker(&typed, None, owner, body);
                     self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                     self.indent += 1;
                     self.line(&format!("rivet_row({name}, {make})"));
@@ -6090,8 +6103,12 @@ impl Writer<'_> {
                 self.fused_each(body)
             }
             TStmt::Each {
-                var, list, body, ..
-            } if let Some(c) = self.columnar(*list) => self.each_columns(c, *var, body),
+                key,
+                var,
+                list,
+                body,
+                ..
+            } if let Some(c) = self.columnar(*list) => self.each_columns(c, *key, *var, body),
             TStmt::Each {
                 var, list, body, ..
             } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
@@ -6132,12 +6149,18 @@ impl Writer<'_> {
                 } else {
                     l.text
                 };
-                // A row kept while its item stays the same.
+                // A row kept while its item stays the same, and at the same
+                // place when the row reads it.
                 if let Some(owner) = row {
-                    let make = self.row_maker(&typed, owner, body);
+                    let place = key.map(|k| (self.names[k as usize].clone(), k));
+                    let make =
+                        self.row_maker(&typed, place.as_ref().map(|_| k.as_str()), owner, body);
                     self.line(&format!("for {k}, {typed} in {over} do"));
                     self.indent += 1;
-                    self.line(&format!("rivet_row({name}, {make})"));
+                    match place {
+                        Some((at, _)) => self.line(&format!("rivet_row({name}, {make}, {at})")),
+                        None => self.line(&format!("rivet_row({name}, {make})")),
+                    }
                     self.indent -= 1;
                     self.line("end");
                     return;
@@ -7526,12 +7549,22 @@ impl Writer<'_> {
         ));
     }
 
-    /// A kept row's function, written before its `for`: given the item and
-    /// the row's table, it makes the row. Its name.
-    fn row_maker(&mut self, item: &str, owner: Option<LocalId>, body: &Block) -> String {
+    /// A kept row's function, written before its `for`: given the item, the
+    /// row's table and, over `enumerate()`, the item's place, it makes the
+    /// row. Its name.
+    fn row_maker(
+        &mut self,
+        item: &str,
+        place: Option<&str>,
+        owner: Option<LocalId>,
+        body: &Block,
+    ) -> String {
         let make = self.temp();
         let r = self.temp();
-        self.line(&format!("local function {make}({item}, {r})"));
+        match place {
+            Some(at) => self.line(&format!("local function {make}({item}, {r}, {at})")),
+            None => self.line(&format!("local function {make}({item}, {r})")),
+        }
         self.indent += 1;
         let outer = self.row.replace((r, owner));
         self.fn_block(body, &Tail::Discard);
@@ -7746,11 +7779,13 @@ impl Writer<'_> {
                         [
                             TStmt::Each {
                                 list,
-                                key: None,
+                                key,
                                 var: Some(_),
                                 ..
                             },
-                        ] => self.columnar(*list).is_none(),
+                        ] if key.is_none() || self.p.walks_list(*list) => {
+                            self.columnar(*list).is_none()
+                        }
                         [TStmt::Range { var: Some(_), .. }] => true,
                         _ => false,
                     };

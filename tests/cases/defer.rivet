@@ -32,12 +32,12 @@ fn first_free(seats: [bool]) -> int? {
         note("seats checked")
     }
 
-    for i in 1..seats.len() {
+    for (i, taken) in seats.enumerate() {
         defer {
             note("seat {i} looked at")
         }
 
-        if seats[i] {
+        if taken {
             continue
         }
 

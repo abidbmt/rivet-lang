@@ -247,8 +247,8 @@ line_button.Click:Connect(rivet_thread("`on` at main.rivet:31", @native function
 	local recording: string? = begin("Line up")
 	local lined: {any} = line_up(spots)
 
-	for i = 1, #parts do
-		(parts[i] or rivet_past_end(parts, i)).Position = lined[i] or rivet_past_end(lined, i)
+	for i: number, part in parts do
+		part.Position = lined[i] or rivet_past_end(lined, i)
 	end
 
 	finish(recording)

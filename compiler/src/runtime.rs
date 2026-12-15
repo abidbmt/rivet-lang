@@ -2727,7 +2727,7 @@ const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	end
 	return out
 end
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
 		row.made = instance
@@ -2815,27 +2815,29 @@ end
 			table.insert(new, r)
 		end
 @fields-end
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 @fields 				keep(r, item)
 @plain 				table.insert(new, r)
 				return
 			end
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 @fields 					keep(r, item)
 @plain 					table.insert(new, r)
 					return
 				end
 			end
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 			if known ~= nil then
 				for _, child in owner:GetChildren() do
@@ -3099,9 +3101,13 @@ end
 function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
--- `Moment.now()`, on the same clock.
+-- `Moment.now()`, on the same clock. Roblox's server time moves between two
+-- reads in one frame, by about a microsecond, so each read is a microsecond
+-- past the last.
+local rivet_now_last = 0
 local function rivet_now(): number
-	return rivet_epoch + rivet_frame / 60
+	rivet_now_last = math.max(rivet_now_last + 1e-6, rivet_epoch + rivet_frame / 60)
+	return rivet_now_last
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
 local function rivet_thread(

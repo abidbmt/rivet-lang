@@ -8770,6 +8770,107 @@ impl<'a> Checker<'a> {
         });
     }
 
+    /// `for (i, item) in list.enumerate()`: each item of the list with its
+    /// place, counted from 1, walked as `for item in list` walks it.
+    #[allow(clippy::too_many_arguments)]
+    fn for_enumerate(
+        &mut self,
+        pat: tree::PatId,
+        obj: ExprId,
+        m: &tree::Name,
+        given: usize,
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let list = self.expr(obj, None);
+        let lty = self.p.expr(list).ty;
+        self.member(m.span, Recv::Ty(lty));
+        let item = match self.p.types.get(lty).clone() {
+            Ty::List(t) => t,
+            Ty::Error => ERROR,
+            Ty::Map(..) => {
+                self.diags.push(
+                    Diagnostic::new(
+                        m.span,
+                        "a map has no places: `enumerate()` walks a list, each item with its place",
+                    )
+                    .help("`for (name, age) in ages` walks each key and its value"),
+                );
+                return;
+            }
+            _ => {
+                let msg = format!(
+                    "`enumerate()` walks a list, each item with its place, and this is {}",
+                    self.name_of(lty)
+                );
+                self.error(m.span, msg);
+                return;
+            }
+        };
+        if given != 0 {
+            self.error(
+                m.span,
+                "`enumerate` takes no values: `for (i, item) in list.enumerate()`",
+            );
+            return;
+        }
+        let p = self.tree.pat(pat);
+        let parts = match &p.kind {
+            PatKind::Tuple(ps) if ps.len() == 2 => (ps[0], ps[1]),
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(
+                        p.span,
+                        "`for` over `enumerate()` names each place and its item",
+                    )
+                    .help("`for (i, item) in list.enumerate()`; `for item in list` walks the items alone"),
+                );
+                return;
+            }
+        };
+        let place = self.tree.pat(parts.0);
+        let PatKind::Name(place_name) = &place.kind else {
+            self.diags.push(
+                Diagnostic::new(place.span, "a place is an int: name it, as in `(i, item)`")
+                    .help("`for (i, item) in list.enumerate()`"),
+            );
+            return;
+        };
+        let (place_name, place_span) = (place_name.clone(), place.span);
+        self.scopes.push(HashMap::new());
+        let key = (place_name != "_").then(|| self.new_local(&place_name, INT, false, place_span));
+        let mut pre = Block::default();
+        let q = self.tree.pat(parts.1);
+        let var = match &q.kind {
+            PatKind::Name(name) => (name != "_").then(|| self.new_local(name, item, false, q.span)),
+            // `for (i, (name, score)) in scores.enumerate()`.
+            PatKind::Tuple(_) => {
+                let whole = self.parts_local(parts.1, item);
+                self.p.locals[whole as usize].made = Made::Read;
+                self.take_apart(parts.1, whole, Side::Both, span, &mut pre);
+                Some(whole)
+            }
+            _ => {
+                self.planned(q.span, "this pattern after `for`");
+                self.scopes.pop();
+                return;
+            }
+        };
+        self.fns.last_mut().unwrap().loops += 1;
+        let mut body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
+        body.stmts.splice(0..0, pre.stmts);
+        self.fns.last_mut().unwrap().loops -= 1;
+        self.scopes.pop();
+        out.stmts.push(TStmt::Each {
+            key,
+            var,
+            list,
+            body,
+            span,
+        });
+    }
+
     fn for_(
         &mut self,
         pat: tree::PatId,
@@ -8780,6 +8881,14 @@ impl<'a> Checker<'a> {
     ) {
         self.saw(iter);
         let it = self.tree.expr(iter);
+        if let ExprKind::Call(callee, args) = &it.kind
+            && let ExprKind::Field(obj, m) = &self.tree.expr(*callee).kind
+            && m.text == "enumerate"
+        {
+            let (obj, m, given) = (*obj, m.clone(), args.len());
+            self.for_enumerate(pat, obj, &m, given, body, span, out);
+            return;
+        }
         let ExprKind::Binary(tree::BinOp::Range, from, to) = &it.kind else {
             let list = match &it.kind {
                 ExprKind::Name(n)
@@ -10420,6 +10529,7 @@ impl<'a> Checker<'a> {
                         | "contains"
                         | "filter"
                         | "map"
+                        | "enumerate"
                 ) =>
             {
                 self.error(
@@ -13606,12 +13716,35 @@ impl<'a> Checker<'a> {
                     }
                     "len" | "push" | "clear" | "retain" | "sort" | "remove" | "join" | "copy"
                     | "find" | "filter" | "map" | "contains" | "pop" => self.err_expr(span),
+                    // A walk, not a list: it is only a `for`'s head.
+                    "enumerate" => {
+                        self.diags.push(
+                            Diagnostic::new(
+                                name.span,
+                                "`enumerate()` walks a list in a `for`, each item with its place",
+                            )
+                            .help("`for (i, item) in list.enumerate() { ... }`; `list.map(...)` makes a new list"),
+                        );
+                        self.err_expr(span)
+                    }
                     other => {
                         let near = Self::nearest(
                             other,
                             [
-                                "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
-                                "find", "filter", "map", "contains", "pop",
+                                "len",
+                                "push",
+                                "clear",
+                                "retain",
+                                "sort",
+                                "remove",
+                                "join",
+                                "copy",
+                                "find",
+                                "filter",
+                                "map",
+                                "contains",
+                                "pop",
+                                "enumerate",
                             ]
                             .into_iter(),
                         );

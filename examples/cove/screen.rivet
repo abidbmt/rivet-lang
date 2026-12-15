@@ -24,9 +24,7 @@ client fn bar(i: int) -> Frame {
     }
 }
 
-client fn journal_row(index: int) -> TextLabel {
-    let find = Find.all()[index]
-
+client fn journal_row(find: Find, index: int) -> TextLabel {
     TextLabel(
         Text: "{find.name()}  {Comber.mine.finds[find] ?? 0}",
         Position: UDim2(0, 0, 0, (index - 1) * 22),
@@ -88,8 +86,8 @@ client {
             Size: UDim2(0, 200, 0, 110),
             BackgroundTransparency: 1,
         ) {
-            for i in 1..Find.all().len() {
-                journal_row(i)
+            for (i, find) in Find.all().enumerate() {
+                journal_row(find, i)
             }
         }
 

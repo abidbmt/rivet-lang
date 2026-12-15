@@ -134,7 +134,7 @@ on Players.PlayerAdded {
 }
 ```
 
-A `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, so a list where one name is added makes one row, not all of them. A `for i in a..b` keeps each row whose `i` is still in the range.
+A `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, so a list where one name is added makes one row, not all of them. A `for (i, x) in list.enumerate()` keeps each row whose item is the same at the same place: a name added at the end makes one row, and one taken out makes again only the rows after it, whose places moved. A `for i in a..b` keeps each row whose `i` is still in the range.
 
 ## Parts of a screen as functions
 

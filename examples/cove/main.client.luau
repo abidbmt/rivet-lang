@@ -3,15 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1018 382 1027 394 1033 3 1034 11 1035 12 1036 11 1037 13 1038 11 1039 14 1040 11 1041 15 1042 11 1043 16 1044 11 1045 3 1048 21 1049 22 1050 21 1051 23 1052 21 1053 24 1054 21 1055 25 1056 21 1057 26 1058 21 1059 3 1062 42 1063 3 1065 67 1066 68 1067 69 1068 68 1069 70 1070 68 1071 71 1072 68 1073 72 1074 68 1075 67 1077 76 1078 77 1079 78 1080 77 1081 79 1082 77 1083 80 1084 77 1085 81 1086 77 1087 76 1089 96 1090 97 1091 96 1093 170 1094 171 1095 172 1096 173 1097 174 1099 176 1100 177 1101 178 1102 177 1103 179 1104 177 1105 180 1106 177 1107 181 1108 177 1109 182 1110 177 1111 176 1113 364 1114 365 1116 367 1117 368 1119 369 1120 370 1122 372 1123 373 1124 374 1130 367 1132 609 1133 610 1139 611 1141 612 1142 614 1143 615 1144 616 1145 617 1147 619 1148 620 1150 621 1151 622 1152 623 1153 624 1154 625 1155 626 1156 627 1157 620 1161 614 1163 631 1164 632 1165 633 1167 634 1171 609 1175 746 1176 747 1182 748 1183 747 1185 751 1186 752 1187 753 1188 754 1190 756 1191 757 1192 758 1195 761 1198 762 1199 763 1200 764 1201 765 1202 766 1203 767 1205 769 1206 770 1210 774 1215 797 1216 798 1217 800 1218 798 1220 807 1221 808 1222 809 1223 810 1225 811 1235 812 1245 813 1246 814 1253 808 1254 814 1256 818 1257 819 1259 821 1261 822 1266 823 1267 824 1268 825 1269 826 1270 827 1271 828 1272 829 1273 821 1274 819 1276 833 1278 834 1279 835 1285 837 1290 838 1293 839 1298 840 1299 841 1300 842 1301 843 1302 844 1303 845 1304 846 1305 847 1306 838 1309 850 1312 851 1317 852 1318 853 1319 854 1320 855 1321 856 1322 857 1323 858 1324 850 1327 861 1329 862 1334 863 1335 864 1337 865 1346 866 1347 867 1348 868 1350 869 1351 870 1358 861 1360 873 1361 874 1364 877 1365 878 1366 879 1367 880 1369 881 1370 882 1372 883 1377 877 1378 887 1379 888 1380 889 1381 890 1383 891 1384 892 1386 893 1391 887 1393 897 1395 898 1396 899 1397 900 1398 901 1399 902 1400 903 1401 904 1402 897 1405 907 1407 908 1413 909 1418 910 1419 911 1420 912 1421 913 1422 914 1423 915 1425 916 1426 917 1433 907 1436 837 1442 0", {"rules.rivet", 0, "look.rivet", 160, "beach.rivet", 184, "rivet/note.rivet", 363, "comber.rivet", 377, "treasure.rivet", 433, "detector.rivet", 659, "screen.rivet", 791, "main.rivet", 920}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1013 382 1022 394 1028 3 1029 11 1030 12 1031 11 1032 13 1033 11 1034 14 1035 11 1036 15 1037 11 1038 16 1039 11 1040 3 1043 21 1044 22 1045 21 1046 23 1047 21 1048 24 1049 21 1050 25 1051 21 1052 26 1053 21 1054 3 1057 42 1058 3 1060 67 1061 68 1062 69 1063 68 1064 70 1065 68 1066 71 1067 68 1068 72 1069 68 1070 67 1072 76 1073 77 1074 78 1075 77 1076 79 1077 77 1078 80 1079 77 1080 81 1081 77 1082 76 1084 96 1085 97 1086 96 1088 170 1089 171 1090 172 1091 173 1092 174 1094 176 1095 177 1096 178 1097 177 1098 179 1099 177 1100 180 1101 177 1102 181 1103 177 1104 182 1105 177 1106 176 1108 364 1109 365 1111 367 1112 368 1114 369 1115 370 1117 372 1118 373 1119 374 1125 367 1127 609 1128 610 1134 611 1136 612 1137 614 1138 615 1139 616 1140 617 1142 619 1143 620 1145 621 1146 622 1147 623 1148 624 1149 625 1150 626 1151 627 1152 620 1156 614 1158 631 1159 632 1160 633 1162 634 1166 609 1170 746 1171 747 1177 748 1178 747 1180 751 1181 752 1182 753 1183 754 1185 756 1186 757 1187 758 1190 761 1193 762 1194 763 1195 764 1196 765 1197 766 1198 767 1200 769 1201 770 1205 774 1210 797 1211 798 1212 800 1213 798 1215 807 1216 808 1217 809 1218 810 1220 811 1230 812 1240 813 1241 814 1248 808 1249 814 1251 818 1252 819 1254 820 1259 821 1260 822 1261 823 1262 824 1263 825 1264 826 1265 827 1266 819 1267 818 1269 831 1271 832 1272 833 1278 835 1283 836 1286 837 1291 838 1292 839 1293 840 1294 841 1295 842 1296 843 1297 844 1298 845 1299 836 1302 848 1305 849 1310 850 1311 851 1312 852 1313 853 1314 854 1315 855 1316 856 1317 848 1320 859 1322 860 1327 861 1328 862 1330 863 1339 864 1340 865 1341 866 1343 867 1344 868 1351 859 1353 871 1354 872 1357 875 1358 876 1359 877 1360 878 1362 879 1363 880 1365 881 1370 875 1371 885 1372 886 1373 887 1374 888 1376 889 1377 890 1379 891 1384 885 1386 895 1388 896 1389 897 1390 898 1391 899 1392 900 1393 901 1394 902 1395 895 1398 905 1400 906 1406 907 1411 908 1412 909 1413 910 1414 911 1415 912 1416 913 1418 914 1419 915 1426 905 1429 835 1435 0", {"rules.rivet", 0, "look.rivet", 160, "beach.rivet", 184, "rivet/note.rivet", 363, "comber.rivet", 377, "treasure.rivet", 433, "detector.rivet", 659, "screen.rivet", 791, "main.rivet", 918}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1253,30 +1248,28 @@ local function bar(i: number)
 	return frame
 end
 
-local function journal_row(index: number)
-	local _5 = Find_all()
-	local find: number = _5[index] or rivet_past_end(_5, index)
-	local _6 = Instance.new("TextLabel")
+local function journal_row(find: number, index: number)
+	local _5 = Instance.new("TextLabel")
 
-	local function _7()
-		_6.Text = `{Find_name(find)}  {Comber.record.finds[find] or 0}`
+	local function _6()
+		_5.Text = `{Find_name(find)}  {Comber.record.finds[find] or 0}`
 	end
 
-	rivet_follow(_6, _7, rivet_shows[3], rivet_shows[7])
-	_6.Position = UDim2.new(0, 0, 0, (index - 1) * 22)
-	_6.Size = UDim2.new(1, 0, 0, 20)
-	_6.BackgroundTransparency = 1
-	_6.TextColor3 = find_color(find)
-	_6.TextStrokeTransparency = 0.5
-	_6.TextScaled = true
-	_6.TextXAlignment = Enum.TextXAlignment.Left
-	return _6
+	rivet_follow(_5, _6, rivet_shows[3], rivet_shows[7])
+	_5.Position = UDim2.new(0, 0, 0, (index - 1) * 22)
+	_5.Size = UDim2.new(1, 0, 0, 20)
+	_5.BackgroundTransparency = 1
+	_5.TextColor3 = find_color(find)
+	_5.TextStrokeTransparency = 0.5
+	_5.TextScaled = true
+	_5.TextXAlignment = Enum.TextXAlignment.Left
+	return _5
 end
 
 do
-	local function _8()
+	local function _7()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:44")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:42")
 
 		if gui == nil then
 			return
@@ -1288,53 +1281,53 @@ do
 
 		do
 			do
-				local _9 = Instance.new("TextLabel")
+				local _8 = Instance.new("TextLabel")
 
-				local function _10()
-					_9.Text = `{Comber.record.coins} coins    {Comber.record.found} found`
+				local function _9()
+					_8.Text = `{Comber.record.coins} coins    {Comber.record.found} found`
 				end
 
-				rivet_follow(_9, _10, rivet_shows[2], rivet_shows[4])
-				_9.Position = UDim2.new(0, 16, 0, 16)
-				_9.Size = UDim2.new(0, 320, 0, 32)
-				_9.BackgroundTransparency = 1
-				_9.TextColor3 = GOLD
-				_9.TextStrokeTransparency = 0.4
-				_9.TextScaled = true
-				_9.TextXAlignment = Enum.TextXAlignment.Left
-				_9.Font = Enum.Font.BuilderSansBold
-				_9.Parent = screengui
+				rivet_follow(_8, _9, rivet_shows[2], rivet_shows[4])
+				_8.Position = UDim2.new(0, 16, 0, 16)
+				_8.Size = UDim2.new(0, 320, 0, 32)
+				_8.BackgroundTransparency = 1
+				_8.TextColor3 = GOLD
+				_8.TextStrokeTransparency = 0.4
+				_8.TextScaled = true
+				_8.TextXAlignment = Enum.TextXAlignment.Left
+				_8.Font = Enum.Font.BuilderSansBold
+				_8.Parent = screengui
 			end
 
 			do
-				local _11 = Instance.new("TextLabel")
+				local _10 = Instance.new("TextLabel")
 
-				local function _12()
-					_11.Text = `{title(Comber.record.found)}    detector {Comber.record.level}, hears {range(Comber.record.level)} studs`
+				local function _11()
+					_10.Text = `{title(Comber.record.found)}    detector {Comber.record.level}, hears {range(Comber.record.level)} studs`
 				end
 
-				rivet_follow(_11, _12, rivet_shows[4], rivet_shows[5])
-				_11.Position = UDim2.new(0, 16, 0, 50)
-				_11.Size = UDim2.new(0, 420, 0, 22)
-				_11.BackgroundTransparency = 1
-				_11.TextColor3 = LIGHT
-				_11.TextStrokeTransparency = 0.5
-				_11.TextScaled = true
-				_11.TextXAlignment = Enum.TextXAlignment.Left
-				_11.Parent = screengui
+				rivet_follow(_10, _11, rivet_shows[4], rivet_shows[5])
+				_10.Position = UDim2.new(0, 16, 0, 50)
+				_10.Size = UDim2.new(0, 420, 0, 22)
+				_10.BackgroundTransparency = 1
+				_10.TextColor3 = LIGHT
+				_10.TextStrokeTransparency = 0.5
+				_10.TextScaled = true
+				_10.TextXAlignment = Enum.TextXAlignment.Left
+				_10.Parent = screengui
 			end
 
 			local shop = Instance.new("TextButton")
 
-			local function _13()
+			local function _12()
 				shop.Text = shop_text()
 			end
 
-			rivet_follow(shop, _13, rivet_shows[5])
+			rivet_follow(shop, _12, rivet_shows[5])
 			shop.Position = UDim2.new(0, 16, 0, 80)
 			shop.Size = UDim2.new(0, 240, 0, 34)
 
-			local function _14()
+			local function _13()
 				if Comber.record.level < 4 and Comber.record.coins >= price(Comber.record.level + 1) then
 					shop.BackgroundColor3 = Color3.fromRGB(70, 150, 80)
 				else
@@ -1342,22 +1335,22 @@ do
 				end
 			end
 
-			rivet_follow(shop, _14, rivet_shows[2], rivet_shows[5])
+			rivet_follow(shop, _13, rivet_shows[2], rivet_shows[5])
 			shop.BackgroundTransparency = 0.15
 			shop.TextColor3 = LIGHT
 			shop.TextScaled = true
 
 			do
 				do
-					local _15 = Instance.new("UICorner")
-					_15.CornerRadius = UDim.new(0, 8)
-					_15.Parent = shop
+					local _14 = Instance.new("UICorner")
+					_14.CornerRadius = UDim.new(0, 8)
+					_14.Parent = shop
 				end
 			end
 
 			shop.Parent = screengui
 
-			shop.Activated:Connect(rivet_thread("`on` at screen.rivet:82", function()
+			shop.Activated:Connect(rivet_thread("`on` at screen.rivet:80", function()
 				remote_upgrade:FireServer()
 			end, true))
 
@@ -1368,8 +1361,8 @@ do
 
 			do
 				do
-					for i = 1, #Find_all() do
-						journal_row(i).Parent = frame_
+					for i: number, find: number in Find_all() do
+						journal_row(find, i).Parent = frame_
 					end
 				end
 			end
@@ -1391,30 +1384,30 @@ do
 			frame__.Parent = screengui
 
 			do
-				local _16 = Instance.new("TextLabel")
-				_16.Text = "Hold the detector (1) and walk: it beeps faster near treasure. Click to dig."
-				_16.Position = UDim2.new(0.5, -300, 1, -112)
-				_16.Size = UDim2.new(0, 600, 0, 20)
-				_16.BackgroundTransparency = 1
-				_16.TextColor3 = LIGHT
-				_16.TextStrokeTransparency = 0.6
-				_16.TextScaled = true
-				_16.Parent = screengui
+				local _15 = Instance.new("TextLabel")
+				_15.Text = "Hold the detector (1) and walk: it beeps faster near treasure. Click to dig."
+				_15.Position = UDim2.new(0.5, -300, 1, -112)
+				_15.Size = UDim2.new(0, 600, 0, 20)
+				_15.BackgroundTransparency = 1
+				_15.TextColor3 = LIGHT
+				_15.TextStrokeTransparency = 0.6
+				_15.TextScaled = true
+				_15.Parent = screengui
 			end
 
 			local textlabel = Instance.new("TextLabel")
 
-			local function _17()
+			local function _16()
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _17, rivet_shows[1])
+			rivet_follow(textlabel, _16, rivet_shows[1])
 
-			local function _18()
+			local function _17()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _18, rivet_shows[1])
+			rivet_follow(textlabel, _17, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -240, 1, -200)
 			textlabel.Size = UDim2.new(0, 480, 0, 36)
 			textlabel.BackgroundColor3 = PANEL
@@ -1424,9 +1417,9 @@ do
 
 			do
 				do
-					local _19 = Instance.new("UICorner")
-					_19.CornerRadius = UDim.new(0, 8)
-					_19.Parent = textlabel
+					local _18 = Instance.new("UICorner")
+					_18.CornerRadius = UDim.new(0, 8)
+					_18.Parent = textlabel
 				end
 			end
 
@@ -1436,7 +1429,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_8()
+	_7()
 end
 
 return {

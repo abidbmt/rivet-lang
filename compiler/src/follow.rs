@@ -432,17 +432,20 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         let Some(b) = closure_body(p, *body) else {
             continue;
         };
-        // `for i in a..b` keeps each row while its `i` stays in the range.
+        // `for i in a..b` keeps each row while its `i` stays in the range,
+        // and `for (i, x) in list.enumerate()` while its item stays at its
+        // place.
         let (v, row) = match b.stmts.as_slice() {
             [
                 TStmt::Each {
-                    key: None,
+                    key,
                     var: Some(v),
+                    list,
                     body: row,
                     ..
                 },
-            ]
-            | [
+            ] if key.is_none() || p.walks_list(*list) => (v, row),
+            [
                 TStmt::Range {
                     var: Some(v),
                     body: row,

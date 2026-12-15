@@ -366,4 +366,25 @@ wallA:Destroy()
 ghost:Destroy()
 ball:Destroy()
 
+-- The server time moves within a frame: two reads with work between differ,
+-- by under a millisecond, and no read goes back. Two reads with nothing between
+-- them differ about one time in five, so the probe doesn't ask that.
+local readA = workspace:GetServerTimeNow()
+local work = 0
+for i = 1, 100000 do
+	work += i
+end
+local readB = workspace:GetServerTimeNow()
+say("GetServerTimeNow moves within a frame", readB > readA)
+local back = false
+local last = workspace:GetServerTimeNow()
+for _ = 1, 1000 do
+	local t = workspace:GetServerTimeNow()
+	back = back or t < last
+	last = t
+end
+say("GetServerTimeNow never goes back", not back)
+local c = workspace:GetServerTimeNow()
+say("GetServerTimeNow moves under a millisecond", workspace:GetServerTimeNow() - c < 0.001)
+
 print(table.concat(out, "\n"))

@@ -1048,6 +1048,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `for i in 10..1` | a range counts up, so this never runs | count down with a `while` |
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
+| `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 
 ```rivet,warns
 fn struck(target: Model, power: int) {
