@@ -198,6 +198,18 @@ print(Seat(row: 1, number: 1) == Seat(row: 1, number: 1))
 
 A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its fields hold values that never change themselves: numbers, strings, bools, enum cases, Vector3s, Instances and other value structs.
 
+## Taking a struct apart
+
+`let Seat(row, number) = seat` makes a name for each field it names, the field of that name. `number: n` puts the field in a name of your own, and a field left out isn't taken:
+
+```rivet
+let seat = Seat(row: 4, number: 12)
+let Seat(row, number: n) = seat
+print("row {row}, seat {n}")
+```
+
+It works after `for` and `if let` too, as a tuple's pattern does.
+
 ```text
 $ rivet run tour/main.rivet
 5
@@ -213,6 +225,7 @@ $ rivet run tour/main.rivet
 1
 Ana
 true
+row 4, seat 12
 ```
 
 Next: [enums and match](06-enums.md).

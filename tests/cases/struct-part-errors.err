@@ -1,0 +1,28 @@
+struct-part-errors.rivet:12:10: error[no-member]: `Tile` has no field `z`
+  12 | let Tile(z) = tile
+     |          ^
+    help: did you mean `x`?
+struct-part-errors.rivet:13:13: error[twice]: `x` is given twice
+  13 | let Tile(x, x: again) = tile
+     |             ^
+struct-part-errors.rivet:14:10: error[values]: a struct's pattern names its fields: this names none of `Tile`'s
+  14 | let Tile(_) = tile
+     |          ^
+    help: `Tile(x, y: row)` takes `x` into `x` and `y` into `row`; leave out a field it doesn't take
+struct-part-errors.rivet:15:10: error[values]: a struct's pattern names its fields: this names none of `Tile`'s
+  15 | let Tile(3) = tile
+     |          ^
+    help: `Tile(x, y: row)` takes `x` into `x` and `y` into `row`; leave out a field it doesn't take
+struct-part-errors.rivet:16:5: error[values]: this is int, and `Tile(...)` takes a Tile apart
+  16 | let Tile(a) = 5
+     |     ^^^^
+struct-part-errors.rivet:20:13: error[values]: `Hitting` has no value named `swing`
+  20 |     Hitting(swing: s) => print("swing")
+     |             ^^^^^
+struct-part-errors.rivet:21:28: error[values]: a value after a named one is named too
+  21 |     Hitting(next_swing: t, w) => print(t)
+     |                            ^
+    help: values without names come first, in order
+struct-part-errors.rivet:22:22: error[twice]: `wall` is given twice
+  22 |     Hitting(wall: w, wall: v) => print(w.x)
+     |                      ^^^^^^^

@@ -308,6 +308,31 @@ announce(3, ["Ana", "Bo"])
 announce(4, [])
 ```
 
+When a few lines read several fields of one struct, take it apart into names first. In a `match`, name the case values the arm reads and leave out the rest.
+
+```rivet
+struct Shot {
+    from: Vector3
+    to: Vector3
+    damage: int
+}
+
+fn tracer(shot: Shot) -> number {
+    let Shot(from, to) = shot
+    (to - from).Magnitude
+}
+
+print(tracer(Shot(from: Vector3(0, 0, 0), to: Vector3(3, 4, 0), damage: 5)))
+```
+
+```rivet,avoid
+fn tracer(shot: Shot) -> number {
+    let from = shot.from
+    let to = shot.to
+    (to - from).Magnitude
+}
+```
+
 ## Lists, maps and sets
 
 A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.

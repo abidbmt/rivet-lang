@@ -455,6 +455,19 @@ print(claims[Tile(x: 0, y: 2).right()] ?? "nobody")
 print(Tile(x: 1, y: 2) == Tile(y: 2, x: 1))
 ```
 
+`let Tile(x, y) = tile` takes a struct apart into names: each name is the field of that name, and `y: row` puts the field `y` in `row`. A pattern takes the fields it names and leaves the rest. It goes where a tuple's does: after `let`, `for` and `if let`, and among a case's values, `Ok(Tile(x, y))`.
+
+```rivet
+fn spot_text(tile: Tile) -> string {
+    let Tile(x, y: row) = tile
+    "{x}, {row}"
+}
+
+for Tile(x: across, y: down) in [Tile(x: 4, y: 7), Tile(x: 1, y: 1)] {
+    print(across * down)
+}
+```
+
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
 
 ```rivet
@@ -575,7 +588,7 @@ let all_but_last = names[1..names.len() - 1]
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -627,6 +640,7 @@ if goal == .Walking {
 match goal {
     Walking => print("walking")
     Hitting(target, next_swing) if next_swing > 2 => print(target.health)
+    Hitting(next_swing: swing) if swing > 1 => print(swing)
     Hitting(_, _) => print("waiting")
     Stunned(ends) => print(ends)
 }
@@ -2383,6 +2397,11 @@ value struct Span[T] {
 
 saved struct Home {
     door: Tile = Tile(x: 0, y: 0)
+}
+
+match tile {
+    Tile(x: 0) => print("left edge")
+    _ => print("inside")
 }
 ```
 

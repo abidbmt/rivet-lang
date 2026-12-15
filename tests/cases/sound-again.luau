@@ -90,7 +90,7 @@ local function rivet_asset(item: any, x: Instance, ...): any
 	return v
 end
 
-local function rivet_play(s: Sound)
+local function rivet_sound_play(s: Sound)
 	local copies = rivet_voices[s]
 
 	if copies == nil or not s.IsPlaying or s.Looped then
@@ -111,7 +111,7 @@ local function rivet_play(s: Sound)
 	copy:Play()
 end
 
-local function rivet_stop(s: Sound)
+local function rivet_sound_stop(s: Sound)
 	s:Stop()
 	local copies = rivet_voices[s]
 
@@ -145,7 +145,7 @@ local function rig(name: string)
 end
 
 local function swing(body)
-	rivet_play(rivet_asset(asset_Axe.swish, body))
+	rivet_sound_play(rivet_asset(asset_Axe.swish, body))
 end
 
 @native local function sounds(body, name: string)
