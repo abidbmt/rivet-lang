@@ -4,7 +4,9 @@
     python3 research/scripts/reliability.py /tmp/rc/repos Janitor=howmanysmall/Janitor \\
         Maid=Quenty/NevermoreEngine:src/maid Trove=Sleitnick/RbxUtil:modules/trove @rbxts/better-maid
 
-A whole repository is read from research/out/census.json (census.py). `repo:path` reads only that
+A whole repository is read from research/out/census.json (census.py); one found for pains 41 to 67
+(research/pains/new/projects.tsv), which the census does not list, is read from its clone the same
+way, its vendored folders left out. `repo:path` reads only that
 folder of the repository's clone, for a library that lives in a monorepo: its lines and test lines,
 its commits, its bug fixes (a commit touching the folder whose first line says it fixes something,
 by research/pains/pains.py's FIX, as fixes.py counts them), its last commit and its authors.
@@ -25,7 +27,7 @@ RESEARCH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RESEARCH, "pains"))
 sys.path.insert(0, os.path.join(RESEARCH, "scripts"))
 from pains import FIX  # noqa: E402
-from census import license_file  # noqa: E402
+from census import CI_TEST, NOTICE, license_file, npm_downloads  # noqa: E402
 
 NOT_FIX = re.compile(r'^\s*(v?\d+\.\d+(\.\d+)?\b|release\b|bump\b|version\b|merge\b|revert\b|"?revert)', re.I)
 TEST = re.compile(r"spec|test|bench", re.I)
@@ -36,11 +38,11 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout
 
 
-def folder(clones, name, path):
+def folder(clones, name, path, skip=(".git", "node_modules")):
     repo = os.path.join(clones, name.replace("/", "_"))
     lines = tests = 0
     for base, dirs, files in os.walk(os.path.join(repo, path)):
-        dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
+        dirs[:] = [d for d in dirs if d.lower() not in skip]
         for f in files:
             if f.endswith((".lua", ".luau", ".ts", ".tsx")) and not f.endswith(".d.ts"):
                 full = os.path.join(base, f)
@@ -102,6 +104,38 @@ def any_language(clones, name):
     return lang, code[lang], sum(tests.values())
 
 
+def from_clone(clones, name):
+    """A project of pains 41 to 67, read from its clone: what the census keeps, but its lines."""
+    new = os.path.join(RESEARCH, "pains", "new", "projects.tsv")
+    listed = {line.split("\t")[0].lower() for line in open(new, encoding="utf-8")}
+    repo = os.path.join(clones, name.replace("/", "_"))
+    if name.replace("/", "_").lower() not in listed or not os.path.isdir(repo):
+        return None
+    ci = None
+    wf = os.path.join(repo, ".github", "workflows")
+    if os.path.isdir(wf):
+        ci = any(CI_TEST.search(open(os.path.join(wf, f), encoding="utf-8", errors="replace").read())
+                 for f in os.listdir(wf) if os.path.isfile(os.path.join(wf, f)))
+    found = sorted(f for f in os.listdir(repo) if re.match(r"LICEN[CS]E", f, re.I))
+    notice = ""
+    for f in ("README.md", "readme.md", "README.markdown"):
+        if os.path.exists(os.path.join(repo, f)):
+            m = NOTICE.search(open(os.path.join(repo, f), encoding="utf-8", errors="replace").read()[:1500])
+            notice = m.group(0).lower() if m else ""
+            break
+    lic = license_file(repo, found[0]) if found else ""
+    for manifest, pattern in (("package.json", r'"license"\s*:\s*"([^"]+)"'), ("wally.toml", r'^license\s*=\s*"([^"]+)"')):
+        path = os.path.join(repo, manifest)
+        m = not lic and os.path.exists(path) and re.search(pattern, open(path, encoding="utf-8").read(), re.M)
+        if m:
+            lic = f"{m.group(1)} ({manifest})"
+    head = git(repo, "rev-parse", "HEAD").strip()
+    downloads = npm_downloads().get(name.replace("/", "_").lower(), {}).get("downloads")
+    return {"name": name, "link": f"https://github.com/{name}", "source": "repository", "lines": None,
+            "license": lic or "none", "head": head, "ci": ci,
+            "notice": notice, "downloads": downloads}
+
+
 def main():
     args = sys.argv[1:]
     languages = "--any-language" in args
@@ -113,9 +147,9 @@ def main():
     for spec in specs:
         label, _, target = spec.rpartition("=") if "=" in spec else ("", "", spec)
         name, _, path = target.partition(":")
-        r = rows.get(name.lower())
+        r = rows.get(name.lower()) or from_clone(clones, name)
         if not r:
-            sys.exit(f"{name} is not in the census")
+            sys.exit(f"{name} is not in the census, nor in research/pains/new/projects.tsv")
         label = label or r["name"]
         n = lambda x: "" if x is None else f"{x:,}"
         if r["source"] == "npm":
@@ -131,6 +165,9 @@ def main():
             own = sorted(glob.glob(os.path.join(repo, path, "LICEN[CS]E*")))
             if own:
                 lic = license_file(repo, os.path.relpath(own[0], repo)) + f" (the folder's own)"
+        elif r.get("lines") is None:
+            lines, tests, last, year, authors, fixes, commits = folder(clones, r["name"], ".", VENDORED)
+            where = ""
         else:
             lines, tests, last, year, authors = r["lines"], r["tests"], r["last"], r["commits_year"], r["authors"]
             fixes, commits, where = r["fixes"], r["commits"], ""
