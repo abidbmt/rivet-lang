@@ -114,7 +114,7 @@ impl Source {
             };
             return Ok(Source::Git { url, rev });
         }
-        // roblox-ts's packages (decisions/2026-12-15-0600-npm-roblox-ts-packages-are-not-read.md).
+        // roblox-ts's packages (decisions/2026-12-15-0610-npm-roblox-ts-packages-are-not-read.md).
         if text.starts_with('@') {
             return Err(format!(
                 "`{text}` is a package from npm, which Rivet doesn't read: most of roblox-ts's wrap a Luau library on Wally, which `rivet add` takes by its `scope/name`"

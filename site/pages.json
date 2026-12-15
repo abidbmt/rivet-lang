@@ -630,41 +630,41 @@
         {
           "title": "A Luau package, typed from its own source",
           "file": "rules.rivet",
-          "line": 112,
+          "line": 99,
           "note": "`rivet add ../examples/hedge daemon6109/astar-pathfinding as astar` fetches the package, locks its version and hash, and `use astar` reads its Luau types: `astar.Grid(width: ...)` is checked against the package's own `GridProps`. By hand, the package comes through wally.toml, `wally install`, a Rojo project that maps `Packages`, and a `require` path.",
-          "rivet": "pub fn grid_of(open: [bool]) -> astar.Grid {\n    let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)\n\n    for y in 1..SIZE {\n        for x in 1..SIZE {\n            let node = grid.getNode(x, y) ?? continue\n            node.walkable = open[index(x, y)]\n        }\n    }\n\n    grid\n}\n",
-          "server": "@native local function grid_of(open: {any})\n\tlocal grid: {any} = astar.Grid({[\"width\"] = 13, [\"height\"] = 13, [\"blockProbability\"] = 0})\n\n\tfor y = 1, 13 do\n\t\tfor x = 1, 13 do\n\t\t\tlocal node: {any} = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tlocal _19 = index(x, y)\n\t\t\tlocal _20 = open[_19]\n\t\t\tif _20 == nil then rivet_past_end(open, _19) end\n\t\t\tnode.walkable = _20\n\t\tend\n\tend\n\n\treturn grid\nend\n\n",
+          "rivet": "pub fn grid_of(open: Set[Cell]) -> astar.Grid {\n    let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)\n\n    for y in 1..SIZE {\n        for x in 1..SIZE {\n            let node = grid.getNode(x, y) ?? continue\n            node.walkable = open.has(Cell(x: x, y: y))\n        }\n    }\n\n    grid\n}\n",
+          "server": "@native local function grid_of(open: {any})\n\tlocal grid: {any} = astar.Grid({[\"width\"] = 13, [\"height\"] = 13, [\"blockProbability\"] = 0})\n\n\tfor y = 1, 13 do\n\t\tfor x = 1, 13 do\n\t\t\tlocal node: {any} = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tnode.walkable = open[rivet_make_Cell(x, y)] ~= nil\n\t\tend\n\tend\n\n\treturn grid\nend\n\n",
           "client": null,
-          "by_hand": "-- wally.toml: [dependencies] astar = \"daemon6109/astar-pathfinding@1.1.8\"; then `wally install`,\n-- and Packages mapped into ReplicatedStorage by the Rojo project.\nlocal AStar = require(ReplicatedStorage.Packages.astar)\n\nlocal function gridOf(open: { boolean }): AStar.Grid\n\tlocal grid = AStar.Grid({ width = SIZE, height = SIZE, blockProbability = 0 })\n\n\tfor y = 1, SIZE do\n\t\tfor x = 1, SIZE do\n\t\t\tlocal node = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tnode.walkable = open[index(x, y)]\n\t\tend\n\tend\n\n\treturn grid\nend\n"
+          "by_hand": "-- wally.toml: [dependencies] astar = \"daemon6109/astar-pathfinding@1.1.8\"; then `wally install`,\n-- and Packages mapped into ReplicatedStorage by the Rojo project.\nlocal AStar = require(ReplicatedStorage.Packages.astar)\n\nlocal function gridOf(open: { [string]: boolean }): AStar.Grid\n\tlocal grid = AStar.Grid({ width = SIZE, height = SIZE, blockProbability = 0 })\n\n\tfor y = 1, SIZE do\n\t\tfor x = 1, SIZE do\n\t\t\tlocal node = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tnode.walkable = open[`{x},{y}`] == true\n\t\tend\n\tend\n\n\treturn grid\nend\n"
         }
       ],
       "slips": [
         {
           "title": "A typo in a package's field",
           "file": "rules.rivet",
-          "line": 113,
+          "line": 100,
           "before": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)",
           "after": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)",
           "note": "In Luau, the package reads `props.blockProbability` as `nil`; what that does is up to the package's code.",
-          "error": "rules.rivet:113:54: error[no-member]: `astar.Grid` takes no field `blockProbabilty`\n  113 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
+          "error": "rules.rivet:100:54: error[no-member]: `astar.Grid` takes no field `blockProbabilty`\n  100 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
         },
         {
           "title": "A node the package may not have",
           "file": "rules.rivet",
-          "line": 117,
+          "line": 104,
           "before": "let node = grid.getNode(x, y) ?? continue",
           "after": "let node = grid.getNode(x, y)",
           "note": "In Luau, the package's `getNode` gives `Node | nil`, and only luau-lsp in strict mode says so, in the editor.",
-          "error": "rules.rivet:118:13: error[maybe-nil]: `node` may be nil (astar.Node?), so it has no `walkable` to set\n  118 |             node.walkable = open[index(x, y)]\n      |             ^^^^\n     help: handle the nil where `node` is made: `let node = grid.getNode(x, y) ?? continue`\n"
+          "error": "rules.rivet:105:13: error[maybe-nil]: `node` may be nil (astar.Node?), so it has no `walkable` to set\n  105 |             node.walkable = open.has(Cell(x: x, y: y))\n      |             ^^^^\n     help: handle the nil where `node` is made: `let node = grid.getNode(x, y) ?? continue`\n"
         },
         {
           "title": "The wrong type for a package's field",
           "file": "rules.rivet",
-          "line": 118,
-          "before": "node.walkable = open[index(x, y)]",
+          "line": 105,
+          "before": "node.walkable = open.has(Cell(x: x, y: y))",
           "after": "node.walkable = 1",
           "note": "In Luau, `1` is truthy, and the gardener walks through hedges.",
-          "error": "rules.rivet:118:29: error[wrong-type]: expected bool, and this is int\n  118 |             node.walkable = 1\n      |                             ^\n"
+          "error": "rules.rivet:105:29: error[wrong-type]: expected bool, and this is int\n  105 |             node.walkable = 1\n      |                             ^\n"
         }
       ]
     },
@@ -1005,7 +1005,7 @@
           "line": 69,
           "note": "`Axe.of(body).chop` loads the chop on that body's Animator the first time and gives the same track after, and a sound is put inside what it plays from, once, so it goes when that goes. By hand, the Animator is found or made, each track is cached by hand so a swing doesn't load a new one, and each sound is cloned in and cleaned up:",
           "rivet": "on Net.chop.Pressed |player| {\n    let cutter = Cutter.of(player) ?? return\n    let body = player.Character ?? return\n\n    if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {\n        return\n    }\n\n    cutter.swung = os.clock()\n    Axe.of(body).chop.Play()\n    Axe.of(body).swish.Play()\n\n    after(BITE) until body {\n        let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return\n        strike(tree)\n    }\n}\n",
-          "server": "input_Net.chop.Pressed:Connect(rivet_thread(\"`on` at round.rivet:69\", function(player)\n\tlocal cutter: {any} = Cutter.of[player]\n\n\tif cutter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif round.stage ~= Stage_Chopping or cutter.carrying ~= nil or not ready(cutter.swung, os.clock()) then\n\t\treturn\n\tend\n\n\tcutter.swung = os.clock()\n\trivet_asset(asset_Axe.chop, body):Play()\n\trivet_asset(asset_Axe.swish, body):Play()\n\n\trivet_until(task.delay(0.25, rivet_thread(\"`after` at round.rivet:81\", function()\n\t\tlocal tree = nearest_tree(rivet_child_sure(body, \"HumanoidRootPart\").Position, 8)\n\n\t\tif tree == nil then\n\t\t\treturn\n\t\tend\n\n\t\tstrike(tree)\n\tend, true)), body)\nend, true))\n\n",
+          "server": "input_Net.chop.Pressed:Connect(rivet_thread(\"`on` at round.rivet:69\", function(player)\n\tlocal cutter: {any} = Cutter.of[player]\n\n\tif cutter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif round.stage ~= Stage_Chopping or cutter.carrying ~= nil or not ready(cutter.swung, os.clock()) then\n\t\treturn\n\tend\n\n\tcutter.swung = os.clock()\n\trivet_asset(asset_Axe.chop, body):Play()\n\trivet_sound_play(rivet_asset(asset_Axe.swish, body))\n\n\trivet_until(task.delay(0.25, rivet_thread(\"`after` at round.rivet:81\", function()\n\t\tlocal tree = nearest_tree(rivet_child_sure(body, \"HumanoidRootPart\").Position, 8)\n\n\t\tif tree == nil then\n\t\t\treturn\n\t\tend\n\n\t\tstrike(tree)\n\tend, true)), body)\nend, true))\n\n",
           "client": null,
           "by_hand": "local tracks = setmetatable({}, { __mode = \"k\" })\n\nlocal function trackOf(body: Model, animation: Animation, priority: Enum.AnimationPriority): AnimationTrack\n\tlocal humanoid = body:FindFirstChildOfClass(\"Humanoid\")\n\tlocal animator = humanoid:FindFirstChildOfClass(\"Animator\")\n\n\tif animator == nil then\n\t\tanimator = Instance.new(\"Animator\")\n\t\tanimator.Parent = humanoid\n\tend\n\n\ttracks[body] = tracks[body] or {}\n\tlocal track = tracks[body][animation]\n\n\tif track == nil then\n\t\ttrack = animator:LoadAnimation(animation)\n\t\ttrack.Priority = priority\n\t\ttracks[body][animation] = track\n\tend\n\n\treturn track\nend\n\nlocal function soundIn(x: Instance, sound: Sound): Sound\n\tlocal copy = x:FindFirstChild(sound.Name)\n\n\tif copy == nil then\n\t\tcopy = sound:Clone()\n\t\tcopy.Parent = x\n\tend\n\n\treturn copy\nend\n\ntrackOf(body, Assets.Chop, Enum.AnimationPriority.Action):Play()\nsoundIn(body, Assets.Swish):Play()\n"
         },
@@ -1022,7 +1022,7 @@
         {
           "title": "A test that lifts, walks and saws",
           "file": "round.rivet",
-          "line": 243,
+          "line": 244,
           "note": "The test runs off Roblox on Rivet's stand-in server, which loads animations and plays sounds as Roblox does: what it reads is what a player would see and hear. By hand, animations and sounds are checked by playing.",
           "rivet": "test(\"a log on the shoulder is held, walked under slowly, and sawn at the mill\") {\n    let bo = await join(\"Bo\", at: Vector3(-300, 3, 0))\n    let body = bo.Character!\n    let log = a_log(Vector3(-302, 1, 0), 2)\n    press(bo, .E)\n    expect(not log.Anchored)\n    expect(Load.of(body).hold.IsPlaying)\n    expect(Heavy.animates(body))\n    expect(body.Humanoid.WalkSpeed == LADEN)\n    press(bo, .MouseLeftButton)\n    expect(not Axe.of(body).chop.IsPlaying)\n    body.HumanoidRootPart.Position = MILL_AT + Vector3(3, 3, 2)\n    press(bo, .ButtonX)\n    await task.wait(0.1)\n    expect(log.Parent == nil)\n    expect(score_of(\"Bo\") == 4)\n    expect(not Heavy.animates(body))\n    expect(not Load.of(body).hold.IsPlaying)\n    expect(body.Humanoid.WalkSpeed == WALK)\n}\n",
           "server": null,

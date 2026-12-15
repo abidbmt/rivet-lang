@@ -145,6 +145,15 @@ let typed_id = int.parse("123") ?? 0
 let typed_speed = number.parse(" 2.5 ") ?? 1.0
 ```
 
+Luau's own library takes and gives the types Luau gives it: `table.find(list, x)` gives an `int?`, `table.remove(list)` the item or `nil`, `table.create(4, x)` a list of `x`, and `string.split` a `[string]`, and a list and its item must agree. Where a list or a map has a method for the job, a `table` call warns and names it: `table.insert(list, x)` is `list.push(x)`. Luau's globals that Rivet writes another way are errors that name the form: `tostring(x)` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs` and `ipairs` are `for`, `pcall` is `catch`, and `wait` is `await task.wait`.
+
+```rivet
+let crates = string.split("rope,lamp,map", ",")
+let lamp_at = table.find(crates, "lamp") ?? 0
+let empty_slots = table.create(4, "")
+table.insert(crates, 1, "flag")
+```
+
 ### Functions
 
 The last line of a block is its value; `return` leaves early. A line at the top level runs in order, so it can only call functions declared above it. Functions call each other in any order.
@@ -186,7 +195,7 @@ let positive: fn(int) -> bool = |n| n > 0
 let on_hit: (fn(Part) -> ())? = nil
 ```
 
-A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
+A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It can wait when it is only ever called, as a file's `fn` can; one that waits can't be passed as a value. It has no type parameters or defaults yet.
 
 ```rivet
 fn tally(items: [int]) -> int {
@@ -203,6 +212,15 @@ fn tally(items: [int]) -> int {
     }
 
     total
+}
+
+client {
+    fn greet(player: Player) {
+        let gui = await player.PlayerGui ?? return
+        print("{player.Name} has {gui.Name}")
+    }
+
+    await greet(Players.LocalPlayer!)
 }
 ```
 
@@ -419,6 +437,31 @@ let token = Token.gold()
 print(token.worth(2))
 ```
 
+A struct or enum names what an operator does to it with a method named by the operator: `fn +(self, other: Money) -> Money` makes `a + b`, and `a += b` with it. `+ - * / // % ^` take `self` and the value on their right, of any type; `fn -(self)` makes `-a`. The struct comes first: `wage * 2`, never `2 * wage`. `==` is a value struct's own, and `<` and the rest of the comparisons are planned.
+
+```rivet
+value struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+
+    fn *(self, times: int) -> Money {
+        Money(coins: self.coins * times)
+    }
+
+    fn -(self) -> Money {
+        Money(coins: -self.coins)
+    }
+}
+
+let wage = Money(coins: 5)
+var purse = wage * 2 + Money(coins: 3)
+purse += wage
+let owed = -purse
+```
+
 A struct or enum takes type parameters, as a function does. Where one is made, its types come from its values, or from the type it should have.
 
 ```rivet
@@ -453,6 +496,19 @@ let claims: [Tile: string] = [:]
 claims[Tile(x: 1, y: 2)] = "Ana"
 print(claims[Tile(x: 0, y: 2).right()] ?? "nobody")
 print(Tile(x: 1, y: 2) == Tile(y: 2, x: 1))
+```
+
+`let Tile(x, y) = tile` takes a struct apart into names: each name is the field of that name, and `y: row` puts the field `y` in `row`. A pattern takes the fields it names and leaves the rest. It goes where a tuple's does: after `let`, `for` and `if let`, and among a case's values, `Ok(Tile(x, y))`.
+
+```rivet
+fn spot_text(tile: Tile) -> string {
+    let Tile(x, y: row) = tile
+    "{x}, {row}"
+}
+
+for Tile(x: across, y: down) in [Tile(x: 4, y: 7), Tile(x: 1, y: 1)] {
+    print(across * down)
+}
 ```
 
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
@@ -575,7 +631,7 @@ let all_but_last = names[1..names.len() - 1]
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -627,6 +683,7 @@ if goal == .Walking {
 match goal {
     Walking => print("walking")
     Hitting(target, next_swing) if next_swing > 2 => print(target.health)
+    Hitting(next_swing: swing) if swing > 1 => print(swing)
     Hitting(_, _) => print("waiting")
     Stunned(ends) => print(ends)
 }
@@ -717,7 +774,7 @@ print(seen.len())
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's or method's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name and `dice.NextNumber()` takes no values. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. Two Instances of different classes meet at the nearest class both are, so `model ?? coin` is a `PVInstance`. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's or method's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name and `dice.NextNumber()` takes no values. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`, and `WaitForChild` given a name alone, which waits until the child is there; given a time out too, it may give `nil`). `x.Clone()` gives the class of `x`, optional. Two Instances of different classes meet at the nearest class both are, so `model ?? coin` is a `PVInstance`. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 `time()` is the seconds since the game started. `tick()` is an error: Roblox's docs say it can be off by up to a second. `require(module)` runs a `ModuleScript` and gives what it gives back, as `any`, which `as?` reads.
 
@@ -763,6 +820,8 @@ if let copy = coin.Clone() {
     copy.Parent = workspace
 }
 ```
+
+A Roblox callback, a function Roblox calls for an answer, is an error that names Rivet's form for the job: `OnServerInvoke` is a `server remote fn` that gives back a value, `ProcessReceipt` is `@product`, and `OnInvoke` is a call to a file's `pub fn`. `OnClientInvoke` has none, since the server would wait on a client. Chat's callbacks are planned.
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`, and skips the rest of the chain after it: `head?.CFrame.LookVector` is a `Vector3?`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
@@ -881,7 +940,7 @@ fn watch(player: Player) {
 
 ### Waiting and lifetimes
 
-A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
+A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait; a `fn` inside a block can, when it is only called.
 
 Something that may not be there yet is waited for with `await` too. `await x as? Chest` waits until `x` holds every child `Chest` names, down the tree, and `await chest.Glow` until a child marked `?` is there: a character whose parts are still on their way to a client, a model a client sees before its parts stream in, a player's new `Backpack`. Each gives `nil` if `x` is destroyed first, so a wait never outlives what it waits on. One still waiting after 5 seconds warns once, as Roblox's `WaitForChild` does, with its Rivet line and what is missing: `cove.rivet:12: still waiting after 5 s: Workspace.Chest has no Lid`. `await` before a child not marked `?` is an error, since `as?` found it already.
 
@@ -1123,7 +1182,7 @@ client {
 }
 ```
 
-A server remote can give back a value. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
+A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
 
 ```rivet
 enum Opening {
@@ -1625,7 +1684,7 @@ client {
 
 An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound or an image the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns. An `Image` field is the image's id, a `string`: `Bell.coin`.
 
-`Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
+`Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. Played again while it still plays, it is heard twice: a copy of it as it is now plays beside it, and goes when it ends, so quick swings, steps or shots overlap. `Stop()` ends its copies too; a looped sound starts over. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
 
 A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct that says it is `Moves`, `asset struct Heavy: Moves`, holds a character's moves, each an `Animation` named as `Animate` names it (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`); any other field is an error. It gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
 
@@ -1859,15 +1918,17 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`.
 
 ```text
 $ rivet convert simple-game simple-game-rivet
 wrote coin_manager.rivet, 95 lines
-wrote game_logic.rivet, 79 lines
-kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
+wrote game_logic.rivet, 76 lines
+wrote shop_manager.rivet, 51 lines
+kept place/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.luau as Luau: client_coin_animator.rivet:53: expected BasePart, and this is BasePart?
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
-by hand game_logic.rivet:78: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+note src/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.lua:13: `currentTrackIndex` is first set inside a function: Rivet's `var current_track_index` starts at `0`, where Luau's field starts as `nil`
+by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 ```
 
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
@@ -2276,7 +2337,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), and `task.spawn` or `task.delay` (`spawn`, `after`).
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), and a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`).
 
 ```rivet
 fn struck(target: Model, _power: int) {
@@ -2383,6 +2444,23 @@ value struct Span[T] {
 
 saved struct Home {
     door: Tile = Tile(x: 0, y: 0)
+}
+
+match tile {
+    Tile(x: 0) => print("left edge")
+    _ => print("inside")
+}
+
+value struct Score {
+    points: int
+
+    fn <(self, other: Score) -> bool {
+        self.points < other.points
+    }
+}
+
+trait Summed {
+    fn +(self, other: Self) -> Self
 }
 ```
 

@@ -1,0 +1,16 @@
+Money(coins: 10)
+Money(coins: 4)
+Money(coins: -7)
+Money(coins: 17)
+Money(coins: 3)
+Money(coins: 1)
+Money(coins: -10)
+Money(coins: 12)
+true
+Push(x: 2, y: 2)
+Push(x: 1, y: 1)
+Push(x: 4, y: 4)
+Mid
+High
+Pair(left: "a", right: "d")
+Money(coins: 17)

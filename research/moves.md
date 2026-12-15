@@ -202,7 +202,7 @@ TweenService's 0.70 µs is the bench's own frame: its tweens are moved by Roblox
 - **Each animation loaded once per character,** as by hand, SimpleAnimate and wrello's Animations do: `Axe.of(body).chop` is the same track every swing. A swing costs 0.16 µs more than by hand.
 - **Named once, with its options.** `@id(522635514, priority: .Action)`: a priority out of range or an id written as a URL is a compile error. Every library takes the id as a number or a string.
 - **Moves swapped and put back:** `Heavy.animate(body) until log`. No library puts the character's own moves back.
-- **One voice a sound.** `Axe.of(axe).swish` is one `Sound`, so a swish played before the last has ended cuts it off. Games with a quick repeated sound (a swing, footsteps, gunfire) want it to overlap: a copy each play, as by hand, Nevermore and Echo do. That is a change to how Rivet plays a sound, so it goes to a thread as a brief, not built here.
+- **One voice a sound.** `Axe.of(axe).swish` is one `Sound`, so a swish played before the last has ended cuts it off. Games with a quick repeated sound (a swing, footsteps, gunfire) want it to overlap: a copy each play, as by hand, Nevermore and Echo do. That is a change to how Rivet plays a sound, so it goes to a thread as a brief, not built here. Built since: a sound played again while it plays is heard twice ([decision](../decisions/2026-12-15-0658-a-sound-played-again-overlaps.md)).
 - **Tweens stay Roblox's.** TweenService costs a game nothing a frame; Rivet calls it as Luau does. A spring that can be retargeted mid-way (spr, Nevermore) is the one job TweenService can't do; no Rivet game has asked for one.
 
 ## Read, not run

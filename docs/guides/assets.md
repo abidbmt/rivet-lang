@@ -68,6 +68,8 @@ A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a
 
 A sound is put inside an Instance, once, so it plays from there and goes when it goes: `Axe.of(tree).swish` is a `Sound` in `tree`.
 
+A sound played again while it still plays is heard twice. A swish every 0.3 seconds, each 0.65 seconds long, leaves two playing: the second is a copy of the swish as it is now, with any speed the game set, put beside it and gone when it ends. `Axe.of(body).swish` is still the first. `Stop()` stops it and ends its copies. A looped sound starts over, as on Roblox, since two loops would never end.
+
 ```rivet
 fn swing(body: Character) {
     Axe.of(body).chop.Play()

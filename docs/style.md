@@ -64,6 +64,30 @@ let standings: Standings = ["Ana": 3, "Bo": 1]
 print(standings)
 ```
 
+A value made of parts that add up together, a load of ores or a wallet of two coins, is a struct that names its operators, `fn +(self, other: Load) -> Load`, so it adds as a number does, never through a function that takes two.
+
+```rivet
+value struct Load {
+    stone: int
+    iron: int
+
+    fn +(self, other: Load) -> Load {
+        Load(stone: self.stone + other.stone, iron: self.iron + other.iron)
+    }
+}
+
+var cart = Load(stone: 2, iron: 0)
+cart += Load(stone: 1, iron: 4)
+```
+
+```rivet,avoid
+fn add_loads(a: Load, b: Load) -> Load {
+    Load(stone: a.stone + b.stone, iron: a.iron + b.iron)
+}
+
+cart = add_loads(cart, Load(stone: 1, iron: 4))
+```
+
 ## Values that may be missing
 
 Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the block reads straight. Use `if let` when both cases do something. Read through a chain with `?.`. Give a default with `??`.
@@ -308,6 +332,31 @@ announce(3, ["Ana", "Bo"])
 announce(4, [])
 ```
 
+When a few lines read several fields of one struct, take it apart into names first. In a `match`, name the case values the arm reads and leave out the rest.
+
+```rivet
+struct Shot {
+    from: Vector3
+    to: Vector3
+    damage: int
+}
+
+fn tracer(shot: Shot) -> number {
+    let Shot(from, to) = shot
+    (to - from).Magnitude
+}
+
+print(tracer(Shot(from: Vector3(0, 0, 0), to: Vector3(3, 4, 0), damage: 5)))
+```
+
+```rivet,avoid
+fn tracer(shot: Shot) -> number {
+    let from = shot.from
+    let to = shot.to
+    (to - from).Magnitude
+}
+```
+
 ## Lists, maps and sets
 
 A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
@@ -446,6 +495,22 @@ if feed.len() > 3 {
 
     feed = last
 }
+```
+
+Change a list with its own methods, `push`, `pop`, `remove`, `join` and `sort`, not Luau's `table` functions, which warn where a method does the job. `table.find`, `table.create` and `table.insert(list, at, x)` have no method and are written as in Luau, typed as Luau types them.
+
+```rivet
+let in_line = ["Ana", "Bo"]
+in_line.push("Cy")
+let served = in_line.pop() ?? "nobody"
+let bo_at = table.find(in_line, "Bo") ?? 0
+print("{served}; next {in_line.join(", ")}; Bo is {bo_at}")
+```
+
+```rivet,avoid
+table.insert(in_line, "Cy")
+let served = table.remove(in_line) ?? "nobody"
+print(table.concat(in_line, ", "))
 ```
 
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
@@ -890,7 +955,7 @@ fn gift_by_hand(from: Player, to: Player, coins: int) {
 
 ## Server and client
 
-A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state. A client that needs the server's answer waits on a server remote that gives it back, several values as a tuple, `-> (bool, string)`: not a RemoteFunction set up by hand with `OnServerInvoke`.
 
 ```rivet
 enum Stage {
@@ -1078,6 +1143,8 @@ fn chime(at: BasePart) {
 let ding = Sound(SoundId: "rbxassetid://9120972444", Volume: 0.4, Parent: part)
 ding.Play()
 ```
+
+A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 

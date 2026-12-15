@@ -1,0 +1,40 @@
+client var current_track_index = 0
+client var sound: Sound? = nil
+
+pub client let TRACK_LIST = ["rbxassetid://9043887091", "rbxassetid://1837879082", "rbxassetid://1848354536", "rbxassetid://17422113153"]
+
+-- Working track from Roblox (Synthwave/Retro)
+-- Working track from Roblox (Upbeat Electronic)
+-- Working track from Roblox (Chill/Ambient)
+-- Working track from Roblox (Upbeat Electronic)
+
+pub client fn music_player_init() {
+    current_track_index = 1
+
+    let music_player = Sound(
+        Name: "BackgroundMusic",
+        Volume: 0.3,
+        Parent: SoundService,
+    )
+
+    sound = music_player
+
+    on music_player.Ended {
+        play_next_track()
+    }
+
+    play_next_track()
+}
+
+pub client fn play_next_track() {
+    let sound = sound ?? return
+
+    sound.SoundId = TRACK_LIST[current_track_index]
+    sound.Play()
+
+    current_track_index += 1
+
+    if current_track_index > TRACK_LIST.len() {
+        current_track_index = 1
+    }
+}
