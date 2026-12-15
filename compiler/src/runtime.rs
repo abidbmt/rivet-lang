@@ -526,7 +526,9 @@ const HEARD: &str = r#"	-- The last calls the server heard, for a stop to name. 
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 	do
 		local first = table.create(RIVET_ROW, false)
@@ -550,8 +552,12 @@ const HEARD: &str = r#"	-- The last calls the server heard, for a stop to name. 
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
 	end
@@ -3795,15 +3801,20 @@ end
 return nil"#;
 
 /// What each player's client sends of an `input struct` the server hears.
-/// Each action is its name, its kind, what the server hears of it and its
-/// RemoteEvent: an action heard only `"presses"` or only `"releases"` comes
-/// with no value, and fires that event; one heard as `"changes"` comes with
-/// its state, checked as its type says (a `bool`, a finite `number` from -1
-/// to 1, a `Vector2` with both from -1 to 1), kept for each player, and
-/// fires `Pressed`, `Released` and `StateChanged`, with the player first.
-/// More than 60 calls a second from one player, over all the struct's
-/// actions, are dropped, as is one that doesn't fit.
-pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
+/// Each action is its name, its kind, what the server hears of it, its
+/// RemoteEvent, its `@limit` (or nil), and the numbers of its `Pressed` and
+/// `Released` among the calls a stop names: an action heard only
+/// `"presses"` or only `"releases"` comes with no value, and fires that
+/// event; one heard as `"changes"` comes with its state, checked as its type
+/// says (a `bool`, a finite `number` from -1 to 1, a `Vector2` with both
+/// from -1 to 1), kept for each player, and fires `Pressed`, `Released` and
+/// `StateChanged`, with the player first. More than 60 calls a second from
+/// one player, over all the struct's actions, are dropped, as is one that
+/// doesn't fit, and a press past the action's own limit, whose release then
+/// changes nothing. A line that starts `@aim` is written only into a game
+/// with an `Aim` the server hears, and `@ring` only where a stop names the
+/// last calls heard; `@!aim` and `@!ring` only where not (`input_heard`).
+const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 	local heard = { states = {}, actions = actions }
 
 	local function event()
@@ -3832,7 +3843,20 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 		return e
 	end
 
-	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+@!aim	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+@aim	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+@aim
+@aim	-- Where a client says its player aimed: a finite point, and a part or
+@aim	-- nothing; the press is dropped otherwise.
+@aim	local function aimed(at, part)
+@aim		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+@aim			return nil
+@aim		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+@aim			return nil
+@aim		end
+@aim
+@aim		return { at = at, part = part }
+@aim	end
 
 	local function fresh()
 		local t = {}
@@ -3853,7 +3877,9 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 
 	local calls = {}
 
-	local function allowed(player): boolean
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
 		local now = os.clock()
 		local c = calls[player]
 
@@ -3863,11 +3889,19 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 		end
 
 		c[2] += 1
-		return c[2] <= 60
+		return c[2] <= 60 and (limit == nil or limit(player))
 	end
+@ring
+@ring	-- A press or release goes among the last calls the server heard, which
+@ring	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+@ring	local function noted(player, n, aim)
+@ring		local r = rivet_ring
+@ring		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+@ring	end
 
 	for _, a in actions do
-		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+@!ring		local n, kind, hears, remote, limit = a[1], a[2], a[3], a[4], a[5]
+@ring		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
 		if remote == nil then
 			continue
@@ -3876,9 +3910,22 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 		local s = { Pressed = event(), Released = event(), StateChanged = event() }
 		heard[n] = s
 
-		if hears == "presses" then
+@aim		if hears == "presses" and kind == "Aim" then
+@aim			remote.OnServerEvent:Connect(function(player, at, part)
+@aim				local aim = aimed(at, part)
+@aim
+@aim				if allowed(player, limit) and aim ~= nil then
+@aim@ring					noted(player, pressed, aim)
+@aim					s.Pressed.fire(player, aim)
+@aim				end
+@aim			end)
+@aim
+@aim			continue
+@aim		elseif hears == "presses" then
+@!aim		if hears == "presses" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+@ring					noted(player, pressed)
 					s.Pressed.fire(player)
 				end
 			end)
@@ -3886,7 +3933,8 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "releases" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+@ring					noted(player, released)
 					s.Released.fire(player)
 				end
 			end)
@@ -3894,13 +3942,28 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 			continue
 		end
 
-		remote.OnServerEvent:Connect(function(player, v)
-			if not allowed(player) then
-				return
-			elseif kind == "Bool" then
-				if type(v) ~= "boolean" then
-					return
-				end
+@!aim		remote.OnServerEvent:Connect(function(player, v)
+@!aim			if not allowed(player) then
+@!aim				return
+@!aim			elseif kind == "Bool" then
+@!aim				if type(v) ~= "boolean" then
+@!aim					return
+@!aim				end
+@aim		remote.OnServerEvent:Connect(function(player, v, at, part)
+@aim			local aim = nil
+@aim
+@aim			if not allowed(player) then
+@aim				return
+@aim			elseif kind == "Bool" or kind == "Aim" then
+@aim				if type(v) ~= "boolean" then
+@aim					return
+@aim				elseif kind == "Aim" and v then
+@aim					aim = aimed(at, part)
+@aim
+@aim					if aim == nil then
+@aim						return
+@aim					end
+@aim				end
 			elseif kind == "Direction1D" then
 				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
 					return
@@ -3916,16 +3979,22 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 				heard.states[player] = state
 			end
 
-			if state[n] == v then
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
 				return
 			end
 
 			state[n] = v
 
-			if kind == "Bool" then
-				if v then
-					s.Pressed.fire(player)
+@!aim			if kind == "Bool" then
+@!aim				if v then
+@ring@!aim					noted(player, pressed)
+@!aim					s.Pressed.fire(player)
+@aim			if kind == "Bool" or kind == "Aim" then
+@aim				if v then
+@ring@aim					noted(player, pressed, aim)
+@aim					s.Pressed.fire(player, aim)
 				else
+@ring					noted(player, released)
 					s.Released.fire(player)
 				end
 			end
@@ -3942,94 +4011,35 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 	return heard
 end"#;
 
-/// What `INPUT_HEARD` changes for a struct with an `Aim`: a press comes with
-/// where the player aimed, checked, and `Pressed` fires with it.
-const HEARD_AIM: [(&str, &str); 4] = [
-    (
-        r#"	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
-"#,
-        r#"	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
-
-	-- Where a client says its player aimed: a finite point, and a part or
-	-- nothing; the press is dropped otherwise.
-	local function aimed(at, part)
-		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
-			return nil
-		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
-			return nil
-		end
-
-		return { at = at, part = part }
-	end
-"#,
-    ),
-    (
-        r#"		if hears == "presses" then
-"#,
-        r#"		if hears == "presses" and kind == "Aim" then
-			remote.OnServerEvent:Connect(function(player, at, part)
-				local aim = aimed(at, part)
-
-				if allowed(player) and aim ~= nil then
-					s.Pressed.fire(player, aim)
-				end
-			end)
-
-			continue
-		elseif hears == "presses" then
-"#,
-    ),
-    (
-        r#"		remote.OnServerEvent:Connect(function(player, v)
-			if not allowed(player) then
-				return
-			elseif kind == "Bool" then
-				if type(v) ~= "boolean" then
-					return
-				end
-"#,
-        r#"		remote.OnServerEvent:Connect(function(player, v, at, part)
-			local aim = nil
-
-			if not allowed(player) then
-				return
-			elseif kind == "Bool" or kind == "Aim" then
-				if type(v) ~= "boolean" then
-					return
-				elseif kind == "Aim" and v then
-					aim = aimed(at, part)
-
-					if aim == nil then
-						return
-					end
-				end
-"#,
-    ),
-    (
-        r#"			if kind == "Bool" then
-				if v then
-					s.Pressed.fire(player)
-"#,
-        r#"			if kind == "Bool" or kind == "Aim" then
-				if v then
-					s.Pressed.fire(player, aim)
-"#,
-    ),
-];
-
-/// `INPUT_HEARD`, with `HEARD_AIM` when a struct the server hears has an
-/// `Aim`, so a game with none sends nothing of it.
-pub fn input_heard(aim: bool) -> String {
-    let mut out = INPUT_HEARD.to_string();
-    if aim {
-        for (from, to) in HEARD_AIM {
-            assert!(
-                out.contains(from),
-                "INPUT_HEARD lost a line HEARD_AIM changes"
-            );
-            out = out.replacen(from, to, 1);
+/// `INPUT_HEARD` as a game needs it: with the `Aim` lines when a struct the
+/// server hears has an `Aim`, so a game with none sends nothing of it, and
+/// with the `@ring` lines when a stop names the last calls heard.
+pub fn input_heard(aim: bool, ring: bool) -> String {
+    let mut out = String::new();
+    for line in INPUT_HEARD.lines() {
+        let mut rest = line;
+        let mut keep = true;
+        while let Some(tagged) = rest.strip_prefix('@') {
+            let end = tagged.find(['@', '\t']).unwrap_or(tagged.len());
+            let (tag, after) = tagged.split_at(end);
+            let (not, name) = match tag.strip_prefix('!') {
+                Some(name) => (true, name),
+                None => (false, tag),
+            };
+            keep &= not
+                != match name {
+                    "aim" => aim,
+                    "ring" => ring,
+                    _ => panic!("INPUT_HEARD has no tag `@{tag}`"),
+                };
+            rest = after;
+        }
+        if keep {
+            out.push_str(rest);
+            out.push('\n');
         }
     }
+    out.pop();
     out
 }
 

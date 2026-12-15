@@ -243,12 +243,16 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`@limit*",
             "`@latest*",
             "* takes a whole number of *, from 1 to 1,000,000*",
-            "`per_second` *",
+            "`per_second` is a number above 0*",
         ],
     ),
     (
         "input",
         &[
+            "a `client input struct` sends the server nothing*",
+            "`*` sends each change of its state*",
+            "an action's `@limit`*",
+            "`per_second` is how many presses*",
             "the game never listens to *, so no client sends it",
             "the game never reads *, so no client sends its state",
             "`.*` is not a key, a button, a trigger or a stick",

@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1392 321 1403 0 1489 399 1493 489 1497 0 1500 579 1518 3 1519 14 1520 15 1521 14 1522 16 1523 14 1524 17 1525 14 1526 18 1527 14 1528 19 1529 14 1530 20 1531 14 1532 21 1533 14 1534 3 1537 27 1540 28 1541 27 1542 29 1543 27 1544 30 1545 27 1546 31 1547 27 1548 32 1549 27 1550 33 1551 27 1552 34 1553 27 1555 37 1556 27 1558 3 1559 42 1560 43 1561 42 1562 44 1563 42 1564 45 1565 42 1566 46 1567 42 1568 47 1569 42 1570 48 1571 42 1572 49 1573 42 1574 3 1577 55 1578 56 1579 55 1580 57 1581 55 1582 58 1583 55 1584 59 1585 55 1586 60 1587 55 1588 61 1589 55 1590 62 1591 55 1592 3 1595 67 1596 3 1598 76 1599 77 1601 82 1602 83 1606 92 1607 93 1608 94 1614 98 1615 99 1618 98 1620 103 1621 104 1622 103 1624 113 1625 114 1626 115 1629 118 1630 115 1632 122 1633 123 1636 124 1637 123 1639 128 1640 129 1641 128 1643 133 1644 134 1645 133 1647 137 1648 138 1649 137 1651 142 1652 143 1654 145 1655 146 1658 149 1659 146 1661 152 1662 153 1663 152 1665 165 1666 166 1668 168 1669 169 1672 172 1674 174 1675 175 1677 177 1678 178 1682 182 1685 183 1688 186 1689 183 1691 190 1692 191 1693 192 1695 194 1696 195 1698 197 1699 198 1700 199 1704 203 1705 199 1707 206 1708 207 1710 209 1711 210 1714 213 1715 210 1717 216 1718 217 1720 219 1721 220 1722 221 1726 225 1727 221 1729 321 1739 322 1751 329 1764 335 1765 337 1771 339 1772 340 1773 341 1776 344 1778 346 1779 347 1780 348 1783 351 1786 352 1788 353 1791 336 1802 357 1803 358 1804 359 1805 360 1806 361 1807 362 1808 363 1809 364 1810 365 1811 366 1813 368 1814 369 1815 370 1816 369 1817 371 1818 369 1819 372 1820 369 1821 373 1822 369 1823 374 1824 369 1825 375 1826 369 1827 376 1828 369 1829 368 1831 381 1832 382 1833 381 1835 394 1836 395 1837 396 1839 403 1840 404 1841 403 1843 408 1844 409 1845 410 1850 413 1856 414 1861 418 1862 419 1863 420 1865 421 1885 422 1886 423 1889 425 1890 426 1893 429 1894 430 1910 431 1916 432 1919 433 1924 438 1925 440 1931 441 1944 443 1945 444 1946 445 1949 448 1950 449 1951 450 1954 453 1959 454 1960 455 1963 456 1965 457 1966 458 1970 439 1982 461 1983 462 1985 464 1986 465 1987 466 1988 467 1992 471 1993 472 1994 473 1995 474 2000 494 2001 496 2007 497 2013 499 2016 500 2017 501 2020 504 2033 506 2034 507 2035 508 2038 511 2039 512 2040 513 2043 516 2044 517 2045 518 2048 521 2054 522 2055 523 2056 525 2057 526 2058 527 2059 528 2060 529 2061 530 2062 531 2063 532 2064 533 2065 534 2066 535 2067 538 2068 539 2069 540 2071 542 2072 543 2073 544 2074 545 2075 546 2076 547 2077 548 2078 549 2082 495 2098 553 2099 554 2105 555 2111 556 2112 557 2115 560 2116 561 2118 563 2119 564 2120 565 2123 568 2128 569 2129 570 2131 571 2135 572 2138 573 2140 575 2141 576 2145 579 2146 580 2149 583 2150 584 2151 585 2152 586 2153 587 2154 588 2155 589 2156 590 2157 591 2158 592 2159 593 2160 594 2161 595 2163 598 2164 599 2168 603 2169 604 2172 610 2173 611 2174 613 2178 614 2180 615 2181 616 2182 617 2183 618 2184 619 2185 620 2186 621 2187 614 2190 624 2192 625 2193 626 2194 627 2195 628 2196 629 2197 630 2198 624 2201 633 2203 634 2204 635 2205 636 2206 637 2207 638 2208 639 2209 633 2212 642 2214 643 2215 644 2216 645 2217 646 2218 647 2219 648 2220 642 2224 613 2226 652 2227 653 2228 654 2231 657 2232 658 2235 661 2236 662 2238 663 2239 664 2240 665 2241 666 2242 667 2243 668 2244 662 2246 671 2247 672 2248 673 2249 674 2250 675 2251 676 2252 677 2253 678 2254 679 2256 681 2257 682 2266 671 2269 687 2270 688 2272 689 2273 690 2274 691 2275 692 2276 693 2277 694 2278 695 2279 688 2281 698 2283 699 2284 700 2285 701 2286 702 2287 703 2288 704 2289 705 2290 698 2292 708 2294 709 2295 710 2296 711 2297 712 2298 713 2299 714 2300 708 2302 717 2304 718 2305 719 2306 720 2307 721 2308 722 2309 723 2310 717 2312 726 2313 727 2314 728 2315 729 2316 730 2317 731 2319 733 2320 734 2325 735 2327 736 2328 737 2329 738 2330 739 2331 740 2332 741 2333 735 2336 744 2338 745 2344 734 2347 726 2350 751 2351 752 2353 753 2358 754 2359 755 2360 756 2362 757 2371 758 2372 759 2373 760 2374 752 2375 751 2377 765 2378 766 2379 767 2380 768 2381 769 2382 770 2383 771 2384 772 2386 774 2387 775 2393 776 2396 777 2401 778 2402 779 2403 780 2404 781 2405 782 2406 776 2409 785 2411 786 2412 787 2413 788 2414 789 2415 790 2416 791 2417 785 2421 775 2424 766 2427 967 2428 968 2429 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 963}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1590 321 1601 0 1687 399 1691 489 1695 0 1698 525 1716 3 1717 14 1718 15 1719 14 1720 16 1721 14 1722 17 1723 14 1724 18 1725 14 1726 19 1727 14 1728 20 1729 14 1730 21 1731 14 1732 3 1735 27 1738 28 1739 27 1740 29 1741 27 1742 30 1743 27 1744 31 1745 27 1746 32 1747 27 1748 33 1749 27 1750 34 1751 27 1753 37 1754 27 1756 3 1757 42 1758 43 1759 42 1760 44 1761 42 1762 45 1763 42 1764 46 1765 42 1766 47 1767 42 1768 48 1769 42 1770 49 1771 42 1772 3 1775 55 1776 56 1777 55 1778 57 1779 55 1780 58 1781 55 1782 59 1783 55 1784 60 1785 55 1786 61 1787 55 1788 62 1789 55 1790 3 1793 67 1794 3 1796 76 1797 77 1799 82 1800 83 1804 92 1805 93 1806 94 1812 98 1813 99 1816 98 1818 103 1819 104 1820 103 1822 113 1823 114 1824 115 1827 118 1828 115 1830 122 1831 123 1834 124 1835 123 1837 128 1838 129 1839 128 1841 133 1842 134 1843 133 1845 137 1846 138 1847 137 1849 142 1850 143 1852 145 1853 146 1856 149 1857 146 1859 152 1860 153 1861 152 1863 165 1864 166 1866 168 1867 169 1870 172 1872 174 1873 175 1875 177 1876 178 1880 182 1883 183 1886 186 1887 183 1889 190 1890 191 1891 192 1893 194 1894 195 1896 197 1897 198 1898 199 1902 203 1903 199 1905 206 1906 207 1908 209 1909 210 1912 213 1913 210 1915 216 1916 217 1918 219 1919 220 1920 221 1924 225 1925 221 1927 321 1937 322 1949 329 1962 335 1963 337 1969 339 1970 340 1971 341 1974 344 1976 346 1977 347 1978 348 1981 351 1984 352 1986 353 1989 336 2000 357 2001 358 2002 359 2003 360 2004 361 2005 362 2006 363 2007 364 2008 365 2009 366 2011 368 2012 369 2013 370 2014 369 2015 371 2016 369 2017 372 2018 369 2019 373 2020 369 2021 374 2022 369 2023 375 2024 369 2025 376 2026 369 2027 368 2029 381 2030 382 2031 381 2033 394 2034 395 2035 396 2037 403 2038 404 2039 403 2041 408 2042 409 2043 410 2048 413 2054 414 2059 418 2060 419 2061 420 2063 421 2083 422 2084 423 2087 425 2088 426 2091 429 2092 430 2108 431 2114 432 2117 433 2122 438 2123 440 2129 441 2142 443 2143 444 2144 445 2147 448 2148 449 2149 450 2152 453 2157 454 2158 455 2161 456 2163 457 2164 458 2168 439 2180 461 2181 462 2183 464 2184 465 2185 466 2186 467 2190 471 2191 472 2192 473 2193 474 2198 499 2199 500 2205 501 2211 502 2212 503 2215 506 2216 507 2218 509 2219 510 2220 511 2223 514 2228 515 2229 516 2231 517 2235 518 2238 519 2240 521 2241 522 2245 525 2246 526 2249 529 2250 530 2251 531 2252 532 2253 533 2254 534 2255 535 2256 536 2257 537 2258 538 2259 539 2260 540 2261 541 2263 544 2264 545 2268 549 2269 550 2272 554 2273 555 2274 556 2280 557 2286 559 2289 560 2290 561 2293 564 2306 566 2307 567 2308 568 2311 571 2312 572 2313 573 2316 576 2317 577 2318 578 2321 581 2327 582 2328 583 2329 585 2330 586 2331 587 2332 588 2333 589 2334 590 2335 591 2336 592 2337 593 2338 594 2339 595 2340 598 2341 599 2342 600 2344 602 2345 603 2346 604 2347 605 2348 606 2349 607 2350 608 2351 609 2355 643 2356 644 2357 646 2361 647 2363 648 2364 649 2365 650 2366 651 2367 652 2368 653 2369 654 2370 647 2373 657 2375 658 2376 659 2377 660 2378 661 2379 662 2380 663 2381 657 2384 666 2386 667 2387 668 2388 669 2389 670 2390 671 2391 672 2392 666 2395 675 2397 676 2398 677 2399 678 2400 679 2401 680 2402 681 2403 675 2407 646 2409 685 2410 686 2411 687 2414 690 2415 691 2418 694 2419 695 2421 696 2422 697 2423 698 2424 699 2425 700 2426 701 2427 695 2429 704 2430 705 2431 706 2432 707 2433 708 2434 709 2435 710 2436 711 2437 712 2439 714 2440 715 2449 704 2452 720 2453 721 2455 722 2456 723 2457 724 2458 725 2459 726 2460 727 2461 728 2462 721 2464 731 2466 732 2467 733 2468 734 2469 735 2470 736 2471 737 2472 738 2473 731 2475 741 2477 742 2478 743 2479 744 2480 745 2481 746 2482 747 2483 741 2485 750 2487 751 2488 752 2489 753 2490 754 2491 755 2492 756 2493 750 2495 759 2496 760 2497 761 2498 762 2499 763 2500 764 2502 766 2503 767 2508 768 2510 769 2511 770 2512 771 2513 772 2514 773 2515 774 2516 768 2519 777 2521 778 2527 767 2530 759 2533 784 2534 785 2536 786 2541 787 2542 788 2543 789 2545 790 2554 791 2555 792 2556 793 2557 785 2558 784 2560 798 2561 799 2562 800 2563 801 2564 802 2565 803 2566 804 2567 805 2569 807 2570 808 2576 809 2579 810 2584 811 2585 812 2586 813 2587 814 2588 815 2589 809 2592 818 2594 819 2595 820 2596 821 2597 822 2598 823 2599 824 2600 818 2604 808 2607 799 2610 990 2611 991 2612 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 638, "screen.rivet", 828, "main.rivet", 986}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -87,7 +87,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -116,8 +118,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
@@ -535,9 +541,9 @@ remote_buy_rod.Parent = rivet_remotes
 local remote_sell = Instance.new("RemoteEvent")
 remote_sell.Name = "sell"
 remote_sell.Parent = rivet_remotes
-local remote_cast = Instance.new("RemoteEvent")
-remote_cast.Name = "cast"
-remote_cast.Parent = rivet_remotes
+local remote_input_Fishing_cast = Instance.new("RemoteEvent")
+remote_input_Fishing_cast.Name = "input Fishing.cast"
+remote_input_Fishing_cast.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -572,7 +578,199 @@ end
 
 local remote_buy_rod_limit = rivet_limit(2)
 local remote_sell_limit = rivet_limit(2)
-local remote_cast_limit = rivet_limit(4)
+local remote_input_Fishing_cast_limit = rivet_limit(4)
+
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
+
+	local function event()
+		local list = {}
+
+		local e = {}
+
+		function e.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
+			end
+		end
+
+		return e
+	end
+
+	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
+		end
+
+		return { at = at, part = part }
+	end
+
+	local function fresh()
+		local t = {}
+
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
+		end
+
+		return t
+	end
+
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
+	end
+
+	local calls = {}
+
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
+		local now = os.clock()
+
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+	end
+
+	for _, a in actions do
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
+
+		if remote == nil then
+			continue
+		end
+
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+
+		heard[n] = s
+
+		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player, limit) and aim ~= nil then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, pressed)
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+				return
+			end
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
+				return
+			end
+
+			state[n] = v
+
+			if kind == "Bool" or kind == "Aim" then
+				if v then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				else
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end
+
+			s.StateChanged.fire(player, v)
+		end)
+	end
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
+end
+
+local input_Fishing = rivet_heard({
+	{ "cast", "Aim", "presses", remote_input_Fishing_cast, remote_input_Fishing_cast_limit, 3 },
+})
+
+rivet_said[3] = {"Fishing.cast.Pressed", false, "a"}
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1495,7 +1693,7 @@ local Fisher = rivet_per_player(function()
 end, { "line" })
 
 rivet_per_player_start()
-local end_line, reel, splash, post, stall, price_row, chest_box
+local splash, post, stall, price_row, chest_box
 
 local function rivet_show_Fish(value: number)
 	if value == 0 then
@@ -1997,7 +2195,82 @@ local function open_market()
 	end))
 end
 
-local function cast(player, at: vector)
+local function end_line(player)
+	local fisher: {any} = Fisher.of[player]
+
+	if fisher == nil then
+		return
+	end
+
+	local line: {any} = fisher.line
+
+	if line == nil then
+		return
+	end
+
+	fisher.line = nil
+	line.float:Destroy()
+end
+
+local function reel(player, angler: {any}, line: {any})
+	end_line(player)
+
+	if not line.biting then
+		remote_tell:FireClient(player, "Too soon: wait for the float to dip")
+		return
+	end
+
+	local function _16(f: number)
+		return Fish_chance(f, angler.rod)
+	end
+
+	local fish: number = pick(Fish_all(), _16, math.random()) or 0
+	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
+	table.insert(angler.bucket, caught)
+	rivet_dirty(Angler, angler)
+	local angler_caught: {any} = angler.caught
+	angler_caught[fish] = (angler_caught[fish] or 0) + 1
+	rivet_show(rivet_shows[14])
+	rivet_dirty(Angler, angler)
+	angler.landed += 1
+	rivet_show(rivet_shows[10])
+	rivet_dirty(Angler, angler)
+	local record_: {any}? = angler.record
+
+	if record_ == nil or worth(caught, 100) > worth(record_ or caught, 100) then
+		angler.record = caught
+		rivet_dirty(Angler, angler)
+	end
+
+	remote_tell:FireClient(player, `A {caught.weight} kg {rivet_show_Fish(fish)}!`)
+	splash(line.float.Position, fish)
+end
+
+function splash(at: vector, fish: number)
+	local drop = Instance.new("Part")
+	drop.Name = "Splash"
+	drop.Shape = Enum.PartType.Ball
+	drop.Size = Vector3.new(2.4, 2.4, 2.4)
+	drop.CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0))
+	drop.Color = fish_color(fish)
+	drop.Material = Enum.Material.Neon
+	drop.Transparency = 0.35
+	drop.Anchored = true
+	drop.CanCollide = false
+	drop.CanQuery = false
+	drop.Parent = workspace
+
+	task.delay(0.6, rivet_thread("`after` at fishing.rivet:67", function()
+		drop:Destroy()
+	end, true))
+end
+
+Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:72", function(player)
+	end_line(player)
+end, true))
+
+input_Fishing.cast.Pressed:Connect(rivet_thread("`on` at fishing.rivet:77", function(player, aim: {any})
+	local at: vector = aim.at
 	local angler: {any} = Angler.saves[player]
 
 	if angler == nil then
@@ -2068,7 +2341,7 @@ local function cast(player, at: vector)
 	fisher.line = line
 	local rod: number = angler.rod
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at fishing.rivet:65", function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at fishing.rivet:125", function()
 		task.wait(bite_wait(rod, math.random()))
 		line.biting = true
 		float.Color = BITE
@@ -2077,97 +2350,7 @@ local function cast(player, at: vector)
 		remote_tell:FireClient(player, "It got away. Click as soon as the float dips")
 		end_line(player)
 	end)), float))
-end
-
-remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", function(player, at)
-	if not remote_cast_limit(player) then
-		return
-	end
-
-	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 3, at
-	cast(player, at)
 end, true, nil, 3))
-
-rivet_said[3] = {"cast", false, "v"}
-
-function end_line(player)
-	local fisher: {any} = Fisher.of[player]
-
-	if fisher == nil then
-		return
-	end
-
-	local line: {any} = fisher.line
-
-	if line == nil then
-		return
-	end
-
-	fisher.line = nil
-	line.float:Destroy()
-end
-
-function reel(player, angler: {any}, line: {any})
-	end_line(player)
-
-	if not line.biting then
-		remote_tell:FireClient(player, "Too soon: wait for the float to dip")
-		return
-	end
-
-	local function _16(f: number)
-		return Fish_chance(f, angler.rod)
-	end
-
-	local fish: number = pick(Fish_all(), _16, math.random()) or 0
-	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
-	table.insert(angler.bucket, caught)
-	rivet_dirty(Angler, angler)
-	local angler_caught: {any} = angler.caught
-	angler_caught[fish] = (angler_caught[fish] or 0) + 1
-	rivet_show(rivet_shows[14])
-	rivet_dirty(Angler, angler)
-	angler.landed += 1
-	rivet_show(rivet_shows[10])
-	rivet_dirty(Angler, angler)
-	local record_: {any}? = angler.record
-
-	if record_ == nil or worth(caught, 100) > worth(record_ or caught, 100) then
-		angler.record = caught
-		rivet_dirty(Angler, angler)
-	end
-
-	remote_tell:FireClient(player, `A {caught.weight} kg {rivet_show_Fish(fish)}!`)
-	splash(line.float.Position, fish)
-end
-
-function splash(at: vector, fish: number)
-	local drop = Instance.new("Part")
-	drop.Name = "Splash"
-	drop.Shape = Enum.PartType.Ball
-	drop.Size = Vector3.new(2.4, 2.4, 2.4)
-	drop.CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0))
-	drop.Color = fish_color(fish)
-	drop.Material = Enum.Material.Neon
-	drop.Transparency = 0.35
-	drop.Anchored = true
-	drop.CanCollide = false
-	drop.CanQuery = false
-	drop.Parent = workspace
-
-	task.delay(0.6, rivet_thread("`after` at fishing.rivet:121", function()
-		drop:Destroy()
-	end, true))
-end
-
-Players.PlayerRemoving:Connect(rivet_thread("`on` at fishing.rivet:126", function(player)
-	end_line(player)
-end, true))
 
 @native local function build_harbor()
 	Lighting.ClockTime = 17.6

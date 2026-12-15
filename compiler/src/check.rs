@@ -4180,11 +4180,22 @@ impl<'a> Checker<'a> {
         let mut touch: Option<Option<String>> = None;
         let mut touch_at: Option<Span> = None;
         let mut found = false;
+        let mut limit = None;
+        let mut limited = false;
         for a in attrs {
+            if a.name.text == "limit" {
+                if limited {
+                    self.error(a.span, "an action takes one `@limit`".to_string());
+                    continue;
+                }
+                limited = true;
+                limit = self.action_limit(sid, a, kind, n);
+                continue;
+            }
             if a.name.text != "keys" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text)).help(
-                        "an action says its keys: `@keys(.Space, .ButtonA, touch: \"Jump\")`",
+                        "an action says its keys, `@keys(.Space, .ButtonA, touch: \"Jump\")`, and may take `@limit(per_second: 4)`",
                     ),
                 );
                 continue;
@@ -4298,6 +4309,7 @@ impl<'a> Checker<'a> {
             keys,
             touch,
             hears: Hears::Nothing,
+            limit,
         };
         match def {
             Some(d) => d.actions.push(action),
@@ -4310,6 +4322,70 @@ impl<'a> Checker<'a> {
             self.aim_buttons.push((sid, n.clone(), at));
         }
         state
+    }
+
+    /// `@limit(per_second: n)` before an action the server hears: how many
+    /// times a second each player may press it. A press past that is
+    /// dropped, and so its release changes nothing. A stick's or trigger's
+    /// changes carry its state, so one dropped would leave the server's
+    /// state wrong; a client sends them at most 20 times a second already.
+    fn action_limit(
+        &mut self,
+        sid: StructId,
+        a: &tree::Attr,
+        kind: ActionKind,
+        n: &str,
+    ) -> Option<f64> {
+        if self.p.structs[sid as usize].input == Some(Side::Client) {
+            self.diags.push(
+                Diagnostic::new(
+                    a.span,
+                    "a `client input struct` sends the server nothing, so there is nothing to limit"
+                        .to_string(),
+                )
+                .help("make it an `input struct`, whose presses the server hears, or limit the remote its handler calls"),
+            );
+            return None;
+        }
+        if !kind.button() {
+            self.diags.push(
+                Diagnostic::new(
+                    a.span,
+                    format!("`{n}` sends each change of its state, and a change dropped would leave the server's state wrong until the next"),
+                )
+                .help("a client sends a stick or trigger at most 20 times a second already: `@limit` a button or an `Aim`"),
+            );
+            return None;
+        }
+        let per_second = match a.args.as_deref() {
+            Some([arg]) if arg.name.as_ref().is_some_and(|t| t.text == "per_second") => arg.value,
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "an action's `@limit` says how many times a second each player may press it"
+                            .to_string(),
+                    )
+                    .help("`@limit(per_second: 4)`"),
+                );
+                return None;
+            }
+        };
+        let e = self.tree.expr(per_second);
+        match e.kind {
+            ExprKind::Number(x, _) if x > 0.0 && x.is_finite() => Some(x),
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(
+                        e.span,
+                        "`per_second` is how many presses a second, a number above 0, written out"
+                            .to_string(),
+                    )
+                    .help("`@limit(per_second: 4)`, or `0.5` for one press every two seconds"),
+                );
+                None
+            }
+        }
     }
 
     /// An input struct's `Aim`s, once all its actions are read. On touch, a

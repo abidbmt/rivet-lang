@@ -1,0 +1,19 @@
+press-limit-errors.rivet:3:5: error[input]: a `client input struct` sends the server nothing, so there is nothing to limit
+  3 |     @limit(per_second: 2)
+    |     ^^^^^^^^^^^^^^^^^^^^^
+   help: make it an `input struct`, whose presses the server hears, or limit the remote its handler calls
+press-limit-errors.rivet:9:5: error[input]: `lean` sends each change of its state, and a change dropped would leave the server's state wrong until the next
+  9 |     @limit(per_second: 4)
+    |     ^^^^^^^^^^^^^^^^^^^^^
+   help: a client sends a stick or trigger at most 20 times a second already: `@limit` a button or an `Aim`
+press-limit-errors.rivet:13:5: error[input]: an action's `@limit` says how many times a second each player may press it
+  13 |     @limit(text: 20)
+     |     ^^^^^^^^^^^^^^^^
+    help: `@limit(per_second: 4)`
+press-limit-errors.rivet:17:24: error[input]: `per_second` is how many presses a second, a number above 0, written out
+  17 |     @limit(per_second: 0)
+     |                        ^
+    help: `@limit(per_second: 4)`, or `0.5` for one press every two seconds
+press-limit-errors.rivet:22:5: error[input]: an action takes one `@limit`
+  22 |     @limit(per_second: 3)
+     |     ^^^^^^^^^^^^^^^^^^^^^

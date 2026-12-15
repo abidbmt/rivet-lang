@@ -63,3 +63,21 @@ server remote fn crunch(player: Player, count: int) {
 
     print("{player.Name} crunched {sum}")
 }
+
+input struct Hands {
+    @keys(.H, .ButtonY, touch: "Clap")
+    clap: bool
+
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    tilt: number
+}
+
+on Hands.clap.Pressed |player| {
+    print("{player.Name} claps {score_of(4)}")
+}
+
+on Hands.tilt.StateChanged |player, tilt| {
+    if tilt > 0.5 {
+        error("{player.Name} tipped over")
+    }
+}

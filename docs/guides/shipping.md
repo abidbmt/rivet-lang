@@ -52,7 +52,7 @@ rules.rivet:129: an int // by 0
   in the `spawn` at market.rivet:73
 ```
 
-On the server, a stop in a remote names the call and who sent it, and lists the last calls the server heard, so a bug that took two players can be played again:
+On the server, a stop in a remote, or in a handler of a player's [press](input.md#when-a-handler-stops), names the call and who sent it, and lists the last calls the server heard, so a bug that took two players can be played again:
 
 ```text
 digging.rivet:7: the body is gone

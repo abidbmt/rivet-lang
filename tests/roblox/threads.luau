@@ -1,8 +1,8 @@
 -- A stop in each kind of thread Rivet starts, a `spawn` block, an `after`
--- timer and a remote, is reported with the Rivet lines it passed through and
--- where the thread started, by the program itself; what a thread deferred
--- runs however it ends, a stop or `until` included. tests/roblox/run.py
--- builds tests/cases/threads.rivet and runs it.
+-- timer, a remote and a handler of a press, is reported with the Rivet lines
+-- it passed through and where the thread started, by the program itself;
+-- what a thread deferred runs however it ends, a stop or `until` included.
+-- tests/roblox/run.py builds tests/cases/threads.rivet and runs it.
 local real = game
 local seen, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
@@ -73,6 +73,20 @@ print(whole)
 check("a stop in a remote is its first line alone", not ok and message == "threads.rivet:54: an int // by 0")
 check("and all of it, before, names its line and the remote", string.find(whole, "^threads%.rivet:54: an int // by 0\n") ~= nil and string.find(whole, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
 check("and the calls the server heard before it", string.find(whole, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
+-- A stop in a handler of a press names the player and the press, which is
+-- among the last calls; one in a `StateChanged` handler names the change,
+-- which isn't, since a stick's changes come up to 20 a second.
+A.fire_raw("input Hands.clap", ava)
+A.fire_raw("input Hands.tilt", ava, 0.75)
+task.wait()
+local clapped = seen[found("threads.rivet:4: no place 4 in a list of 2\n") or 0] or ""
+print(clapped)
+check("a stop in a press's handler names the player and the press", string.find(clapped, "\n  in the `on` at threads.rivet:75, sent by Ava (9921): Hands.clap.Pressed()\n", 1, true) ~= nil)
+check("and the press is among the last calls the server heard", string.find(clapped, "\n    Ava (9921): Hands.clap.Pressed(), 0.0 s before", 1, true) ~= nil)
+local tipped = seen[found("threads.rivet:81: Ava tipped over\n") or 0] or ""
+print(tipped)
+check("a stop in a change's handler names the change", string.find(tipped, "\n  in the `on` at threads.rivet:79, sent by Ava (9921): Hands.tilt.StateChanged(0.75)\n", 1, true) ~= nil)
+check("which isn't among the last calls", string.find(tipped, "Hands.clap.Pressed(), 0.0 s before", 1, true) ~= nil and string.find(tipped, "StateChanged(0.75), ", 1, true) == nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
 task.wait(3)
