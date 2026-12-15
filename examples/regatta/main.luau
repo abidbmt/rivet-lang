@@ -1921,7 +1921,7 @@ local function prize(place: number)
 	end
 end
 
-local function wind_name(wind: number)
+@native local function wind_name(wind: number)
 	if wind == 0 then
 		return "Calm"
 	elseif wind == 1 then
@@ -2305,7 +2305,7 @@ local function launch(player, rivet_b)
 	local entry: {any}? = _21
 
 	if entry ~= nil then
-		remote_tell:FireClient(player, `{entry.name} is already at the dock`)
+		remote_tell:FireClient(player, entry.name .. " is already at the dock")
 		return
 	end
 
@@ -2323,7 +2323,7 @@ local function launch(player, rivet_b)
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
 		local lane: number = #entries + 1
-		local name: string = design.name or `{player.Name}'s {rivet_show_Hull(design.hull)}`
+		local name: string = design.name or player.Name .. "'s " .. rivet_show_Hull(design.hull)
 		local boat_ = build_boat(design, name, lane)
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
@@ -2469,7 +2469,7 @@ local function sloop(fittings: {any})
 	return {name = nil, hull = 1, fittings = fittings}
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _25 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -2484,14 +2484,14 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _27 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _27 * 0 ~= 0 then rivet_whole("math.ceil") end
 	return clock(_27 / scale, places)
 end
 
-local function clock_since(start: number, places: number)
+@native local function clock_since(start: number, places: number)
 	return clock(workspace:GetServerTimeNow() - start, places)
 end
 

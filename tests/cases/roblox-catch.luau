@@ -51,7 +51,7 @@ local function load(key: string)
 		return 1
 	else
 		local message = _6[2]
-		warn(`not loaded: {message}`)
+		warn("not loaded: " .. message)
 		return 0
 	end
 end

@@ -674,6 +674,13 @@ fn write_with(
         "rivet_show",
         "rivet_show_sets",
         "rivet_follow",
+        "rivet_tick",
+        "rivet_tick_all",
+        "rivet_tick_end",
+        "rivet_tick_gone",
+        "rivet_tick_runs",
+        "rivet_ticking",
+        "rivet_ticks",
         "rivet_remake",
         "rivet_scope",
         "rivet_set",
@@ -859,6 +866,10 @@ fn write_with(
         cols,
         followed: HashSet::new(),
         clock_follows: false,
+        ticks: HashMap::new(),
+        tick_order: Vec::new(),
+        ticks_written: 0,
+        at_top: false,
         waiting: crate::waits::waiting_fns(program),
         row_each: None,
         row: None,
@@ -1243,6 +1254,16 @@ fn write_with(
         if keyed_rows {
             w.lines(&crate::runtime::rows(patch_rows));
         }
+        w.plan_ticks(&body);
+        if !w.tick_order.is_empty() {
+            w.lines(crate::runtime::TICK);
+            let lists: Vec<String> = w
+                .tick_order
+                .iter()
+                .map(|v| format!("{{ {} }}", vec!["{}"; 3 + w.ticks[v].caps.len()].join(", ")))
+                .collect();
+            w.line(&format!("local rivet_ticks = {{ {} }}", lists.join(", ")));
+        }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
         // One set for each thing followed, by its index in the program; a
@@ -1305,9 +1326,12 @@ fn write_with(
                 ShowKey::Input(s, a) => w.input_watches.push((*s, *a, i + 1)),
                 // The clock moves every frame: on a client before it is
                 // drawn, on the server after its physics.
+                // Each line's loop of the properties that follow it runs
+                // first, then what follows it as a function of its own.
                 ShowKey::Clock => w.line(&format!(
-                    "game:GetService(\"RunService\").{}:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
+                    "game:GetService(\"RunService\").{}:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall({}, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
                     if side == Side::Client { "PreRender" } else { "Heartbeat" },
+                    if w.tick_order.is_empty() { "rivet_show" } else { "rivet_tick_all" },
                     i + 1
                 )),
                 _ => {}
@@ -1568,6 +1592,7 @@ fn write_with(
     if !top_fns.is_empty() {
         w.line(&format!("local {}", top_fns.join(", ")));
     }
+    w.at_top = true;
     w.block(&body, &Tail::Discard);
     w.at = 0;
     if story {
@@ -2415,6 +2440,42 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
     let mut native: HashSet<FnId> = (0..p.fns.len() as FnId)
         .filter(|&f| has_loop(p, &p.fns[f as usize].body))
         .collect();
+    // What a property that follows the clock calls runs every frame, and so
+    // does all that calls in turn.
+    let mut frame: Vec<FnId> = Vec::new();
+    let calls = |e: TExprId, out: &mut Vec<FnId>| {
+        p.each_expr(e, &mut |x| {
+            if let TExprKind::Call(c, _) = &p.expr(x).kind
+                && let TExprKind::Fn(g) = p.expr(*c).kind
+            {
+                out.push(g);
+            }
+        });
+    };
+    if let Some(clock) = p.shows.iter().position(|k| matches!(k, ShowKey::Clock)) {
+        for x in &p.exprs {
+            if let TExprKind::Follow(shows, f) = &x.kind
+                && shows.contains(&(clock as u32))
+            {
+                calls(*f, &mut frame);
+            }
+        }
+    }
+    let mut seen: HashSet<FnId> = HashSet::new();
+    while let Some(g) = frame.pop() {
+        if seen.insert(g) {
+            let mut more = Vec::new();
+            p.each_expr_in_block(&p.fns[g as usize].body, &mut |x| {
+                if let TExprKind::Call(c, _) = &p.expr(x).kind
+                    && let TExprKind::Fn(h) = p.expr(*c).kind
+                {
+                    more.push(h);
+                }
+            });
+            frame.extend(more);
+        }
+    }
+    native.extend(seen);
     loop {
         let mut more = Vec::new();
         for &f in &native {
@@ -3065,6 +3126,23 @@ fn op_info(op: BinOp) -> (&'static str, u8) {
     }
 }
 
+/// A property that follows the clock, worked out each frame with the others
+/// of its line in one loop, from a row of its own (`runtime::TICK`), rather
+/// than as a function of its own in the clock's set.
+#[derive(Clone)]
+struct Tick {
+    /// Its line's list in `rivet_ticks`, from 1.
+    list: usize,
+    /// The top-level statement it is in: its loop is written before it.
+    stmt: usize,
+    /// The property it sets.
+    prop: String,
+    /// The names it reads from around it, kept in its row from `r[4]`.
+    caps: Vec<LocalId>,
+    /// The names it declares itself.
+    inner: Vec<LocalId>,
+}
+
 /// A Luau expression and how tightly it binds.
 struct Val {
     text: String,
@@ -3130,6 +3208,15 @@ struct Writer<'a> {
     /// Whether this side follows the clock, so `Moment.now()` reads the
     /// frame's moment while that is worked out.
     clock_follows: bool,
+    /// The properties that follow the clock worked out in their line's loop
+    /// each frame, by their `Follow` (`plan_ticks`), and that order.
+    ticks: HashMap<TExprId, Tick>,
+    tick_order: Vec<TExprId>,
+    /// How many of `tick_order` have their loop written.
+    ticks_written: usize,
+    /// The next block written is the module's top level, before whose
+    /// statements the ticks' loops go.
+    at_top: bool,
     /// Which functions can wait, so a thread that can't is timed.
     waiting: Vec<bool>,
     /// The next `for` written is a keyed remake's: each row made by one
@@ -5326,11 +5413,15 @@ impl Writer<'_> {
                 TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
             )
         });
+        let top = std::mem::take(&mut self.at_top);
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
         self.tested.push(HashSet::new());
         let mut skip = 0;
         for (i, s) in b.stmts.iter().enumerate() {
+            if top {
+                self.tick_loops(i);
+            }
             if skip > 0 {
                 skip -= 1;
                 continue;
@@ -6720,6 +6811,14 @@ impl Writer<'_> {
             let target = format!("{name}{}", field_access(prop));
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
                 let (shows, f) = (shows.clone(), *f);
+                if let Some(tick) = self.ticks.get(v).cloned()
+                    && tick.list <= self.ticks_written
+                    && self.ent.is_empty()
+                    && self.fuse.is_none()
+                {
+                    self.tick_row(name, &target, &tick, &shows, f);
+                    continue;
+                }
                 // One that follows the clock runs every frame, and mostly
                 // works out what it set last: it tells Roblox only a change.
                 let clock = shows
@@ -6731,7 +6830,7 @@ impl Writer<'_> {
                     last
                 });
                 let set = self.temp();
-                self.setter(&set, f, &target, last.as_deref());
+                self.setter(&set, f, &target, last.as_deref(), clock);
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
@@ -6744,7 +6843,7 @@ impl Writer<'_> {
                 let item = self.names[params[0] as usize].clone();
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
-                self.setter(&set, f, &target, None);
+                self.setter(&set, f, &target, None, false);
                 self.line(&format!("{set}({item})"));
                 let row = match &self.row {
                     Some((r, _)) => r.clone(),
@@ -6802,13 +6901,20 @@ impl Writer<'_> {
     /// function written sets it, so a change runs one function, not two.
     /// With `last`, a local that holds the value set last, the value is
     /// set only when it differs.
-    fn setter(&mut self, name: &str, f: TExprId, target: &str, last: Option<&str>) {
+    fn setter(
+        &mut self,
+        name: &str,
+        f: TExprId,
+        target: &str,
+        last: Option<&str>,
+        every_frame: bool,
+    ) {
         let x = self.p.expr(f);
         let TExprKind::Closure { params, body } = &x.kind else {
             unreachable!("a following property's value is a function value")
         };
         let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-        let native = if has_loop(self.p, body) {
+        let native = if every_frame || has_loop(self.p, body) {
             "@native "
         } else {
             ""
@@ -6843,6 +6949,254 @@ impl Writer<'_> {
         }
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// The properties that follow the clock and can be worked out in their
+    /// line's loop: each reads, from around it, only the top level's names
+    /// declared before its top-level statement, and names that never change
+    /// once it is made, which its row keeps. One that reads a `var` of a
+    /// function, leaves with `return`, `break` or `continue`, or makes an
+    /// Instance stays a function of its own in the clock's set.
+    fn plan_ticks(&mut self, body: &Block) {
+        let p = self.p;
+        let Some(clock) = p.shows.iter().position(|k| matches!(k, ShowKey::Clock)) else {
+            return;
+        };
+        if !self.followed.contains(&(clock as u32)) {
+            return;
+        }
+        let early = named_early(p, body);
+        let mut top_locals: HashMap<LocalId, usize> = HashMap::new();
+        let mut top_fns: HashMap<FnId, usize> = HashMap::new();
+        for (i, s) in body.stmts.iter().enumerate() {
+            match s {
+                TStmt::Let { local, .. } => {
+                    top_locals.insert(*local, i);
+                }
+                TStmt::Fn { f, .. } => {
+                    top_fns.insert(*f, i);
+                }
+                _ => {}
+            }
+        }
+        let mut sites: Vec<(usize, TExprId, String)> = Vec::new();
+        for (i, s) in body.stmts.iter().enumerate() {
+            p.each_expr_in_stmt(s, &mut |e| {
+                if let TExprKind::NewInstance(_, props) = &p.expr(e).kind {
+                    for (prop, v) in props {
+                        if let TExprKind::Follow(shows, _) = &p.expr(*v).kind
+                            && shows.contains(&(clock as u32))
+                        {
+                            sites.push((i, *v, prop.clone()));
+                        }
+                    }
+                }
+            });
+        }
+        for (stmt, v, prop) in sites {
+            if self.ticks.contains_key(&v) {
+                continue;
+            }
+            let TExprKind::Follow(_, f) = &p.expr(v).kind else {
+                continue;
+            };
+            let f = *f;
+            let inner = crate::share::declared_in_expr(p, f);
+            let mut caps: Vec<LocalId> = Vec::new();
+            let mut fits = true;
+            p.each_expr(f, &mut |e| match &p.expr(e).kind {
+                TExprKind::Local(l) if inner.contains(l) => {}
+                TExprKind::Local(l) => match top_locals.get(l) {
+                    Some(&j) => fits &= j < stmt,
+                    None => {
+                        let local = &p.locals[*l as usize];
+                        if local.mutable
+                            || self.storage.columns.contains_key(l)
+                            || self.storage.items.contains_key(l)
+                        {
+                            fits = false;
+                        } else if !caps.contains(l) {
+                            caps.push(*l);
+                        }
+                    }
+                },
+                TExprKind::Fn(g) => {
+                    fits &= early.contains(g)
+                        || self.fn_names[*g as usize].contains('.')
+                        || top_fns.get(g).is_some_and(|&j| j < stmt);
+                }
+                TExprKind::Return(_)
+                | TExprKind::Break(_)
+                | TExprKind::Continue
+                | TExprKind::NewInstance(..) => fits = false,
+                _ => {}
+            });
+            let given = p.expr(v).ty;
+            let player = self.play
+                && {
+                    let t = p.types.strip_optional(given);
+                    matches!(p.types.get(t), Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player")
+                };
+            if !fits || player {
+                continue;
+            }
+            let mut inner: Vec<LocalId> = inner.into_iter().collect();
+            inner.sort();
+            self.tick_order.push(v);
+            self.ticks.insert(
+                v,
+                Tick {
+                    list: self.tick_order.len(),
+                    stmt,
+                    prop,
+                    caps,
+                    inner,
+                },
+            );
+        }
+    }
+
+    /// Before the top-level statement `stmt`, the loop of each line of it
+    /// whose properties follow the clock: each frame, before the clock's set
+    /// (`rivet_tick_all`), it works out every row's value and sets it when
+    /// it changed.
+    fn tick_loops(&mut self, stmt: usize) {
+        while let Some(&v) = self.tick_order.get(self.ticks_written) {
+            let tick = self.ticks[&v].clone();
+            if tick.stmt > stmt {
+                return;
+            }
+            self.ticks_written += 1;
+            let TExprKind::Follow(_, f) = &self.p.expr(v).kind else {
+                unreachable!("a tick is a following property")
+            };
+            let TExprKind::Closure { body, .. } = &self.p.expr(*f).kind else {
+                unreachable!("a following property's value is a function value")
+            };
+            let value = body.tail.expect("a following property gives a value");
+            let saved = self.at;
+            self.at = self.rivet_line(v);
+            self.line("table.insert(rivet_tick_runs, @native function()");
+            self.indent += 1;
+            let (list, insts, lasts, i) = (self.temp(), self.temp(), self.temp(), self.temp());
+            self.line(&format!("local {list} = rivet_ticks[{}]", tick.list));
+            let columns: Vec<String> = tick.caps.iter().map(|_| self.temp()).collect();
+            let mut names = vec![insts.clone(), lasts.clone()];
+            let mut reads = vec![format!("{list}[1]"), format!("{list}[2]")];
+            for (k, c) in columns.iter().enumerate() {
+                names.push(c.clone());
+                reads.push(format!("{list}[{}]", k + 4));
+            }
+            self.line(&format!(
+                "local {} = {}",
+                names.join(", "),
+                reads.join(", ")
+            ));
+            self.line(&format!("for {i} = #{insts}, 1, -1 do"));
+            self.indent += 1;
+            // The names it reads and declares get names of their own here:
+            // around it they may live in a table of their function's.
+            let mut outer: Vec<(LocalId, String, bool)> = Vec::new();
+            for &l in tick.caps.iter().chain(&tick.inner) {
+                let own = self.temp();
+                let name = std::mem::replace(&mut self.names[l as usize], own);
+                let spilled = self.spilled.remove(&l);
+                outer.push((l, name, spilled));
+            }
+            for (&l, c) in tick.caps.iter().zip(&columns) {
+                let typed = self.typed_name(l);
+                self.line(&format!("local {typed} = {c}[{i}]"));
+            }
+            let ent = std::mem::take(&mut self.ent);
+            let row = self.row.take();
+            let fuse = self.fuse.take();
+            self.frames.push(Frame::Function);
+            self.tested.push(HashSet::new());
+            let t = self.temp();
+            self.bind(&t, value, Some(&t));
+            self.tested.pop();
+            self.frames.pop();
+            self.ent = ent;
+            self.row = row;
+            self.fuse = fuse;
+            for (l, name, spilled) in outer {
+                self.names[l as usize] = name;
+                if spilled {
+                    self.spilled.insert(l);
+                }
+            }
+            self.line(&format!("if {t} ~= {lasts}[{i}] then"));
+            self.indent += 1;
+            self.line(&format!("{lasts}[{i}] = {t}"));
+            self.line(&format!("{insts}[{i}]{} = {t}", field_access(&tick.prop)));
+            self.indent -= 1;
+            self.line("end");
+            self.indent -= 1;
+            self.line("end");
+            self.indent -= 1;
+            self.line("end)");
+            self.at = saved;
+        }
+    }
+
+    /// A property that follows the clock, made as a row of its line's
+    /// columns (`tick_loops`): its value now, set at once; or, with what else
+    /// it follows, a function that sets it now and on those changes, and finds
+    /// the value it set last through the row's handle.
+    fn tick_row(&mut self, name: &str, target: &str, tick: &Tick, shows: &[u32], f: TExprId) {
+        let TExprKind::Closure { body, .. } = &self.p.expr(f).kind else {
+            unreachable!("a following property's value is a function value")
+        };
+        let caps: Vec<String> = tick
+            .caps
+            .iter()
+            .map(|&l| self.names[l as usize].clone())
+            .collect();
+        let others: Vec<String> = shows
+            .iter()
+            .filter(|&&i| !matches!(self.p.shows[i as usize], ShowKey::Clock))
+            .map(|&i| self.show_set(i))
+            .collect();
+        if others.is_empty() {
+            let value = body.tail.expect("a following property gives a value");
+            let t = self.temp();
+            self.bind(&t, value, Some(&t));
+            self.line(&format!("{target} = {t}"));
+            let mut args = vec![format!("rivet_ticks[{}]", tick.list), name.to_string(), t];
+            args.extend(caps);
+            self.line(&format!("rivet_tick({})", args.join(", ")));
+            return;
+        }
+        // What else it follows sets it too, through its row's last value,
+        // while the row is there; `rivet_follow` sets it first.
+        let mut args = vec![
+            format!("rivet_ticks[{}]", tick.list),
+            name.to_string(),
+            "nil".into(),
+        ];
+        args.extend(caps);
+        let handle = self.temp();
+        self.line(&format!("local {handle} = rivet_tick({})", args.join(", ")));
+        let set = self.temp();
+        self.line(&format!("local function {set}()"));
+        self.indent += 1;
+        let (t, at) = (self.temp(), self.temp());
+        self.line(&format!("local {t}"));
+        self.fn_block(body, &Tail::Assign(t.clone()));
+        let last = format!("rivet_ticks[{}][2][{at}]", tick.list);
+        self.line(&format!("local {at} = {handle}[1]"));
+        self.line(&format!("if {at} ~= nil and {t} ~= {last} then"));
+        self.indent += 1;
+        self.line(&format!("{last} = {t}"));
+        self.line(&format!("{target} = {t}"));
+        self.indent -= 1;
+        self.line("end");
+        self.indent -= 1;
+        self.line("end");
+        self.line(&format!(
+            "rivet_follow({name}, {set}, {})",
+            others.join(", ")
+        ));
     }
 
     /// A kept row's function, written before its `for`: given the item and
@@ -9191,6 +9545,42 @@ impl Writer<'_> {
                     })
                     .collect();
                 let mut vs = self.values(&es).into_iter();
+                // Strings alone are joined with `..`, one CONCAT, where an
+                // interpolation calls `string.format`.
+                if es.iter().all(|&v| self.p.expr(v).ty == crate::types::STRING) {
+                    let mut parts: Vec<Result<String, Val>> = Vec::new();
+                    for p in pieces {
+                        match (p, parts.last_mut()) {
+                            (Piece::Text(t), _) if t.is_empty() => {}
+                            (Piece::Text(t), Some(Ok(text))) => text.push_str(t),
+                            (Piece::Text(t), _) => parts.push(Ok(t.clone())),
+                            (Piece::Value(_), _) => parts.push(Err(vs.next().unwrap())),
+                        }
+                    }
+                    if let [Err(_)] = parts[..] {
+                        return parts.pop().unwrap().unwrap_err();
+                    }
+                    let single = parts.len() == 1;
+                    let joined: Vec<String> = parts
+                        .into_iter()
+                        .map(|part| match part {
+                            Ok(t) => {
+                                let mut s = String::new();
+                                string(&mut s, &t);
+                                s
+                            }
+                            Err(v) => v.at(P_CONCAT),
+                        })
+                        .collect();
+                    return match joined.len() {
+                        0 => Val::atom("\"\"".into()),
+                        _ if single => Val::atom(joined.concat()),
+                        _ => Val {
+                            text: joined.join(" .. "),
+                            prec: P_CONCAT,
+                        },
+                    };
+                }
                 let mut out = String::from("`");
                 for p in pieces {
                     match p {

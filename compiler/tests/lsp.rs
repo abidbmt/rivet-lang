@@ -1022,6 +1022,38 @@ fn an_errors_own_fix_is_a_quick_fix() {
     e.close();
 }
 
+/// An old form's fix is the quick fix the editor prefers, and may change
+/// another file: `: Moves` goes where the asset struct is declared.
+#[test]
+fn an_old_forms_fix_changes_the_file_that_declares() {
+    let mut e = Editor::on("../tests/fix/game", "old-forms");
+    e.open("main.rivet");
+    e.open("moves.rivet");
+    let main = e.text("main.rivet");
+    let moves = e.text("moves.rivet");
+    let at = position_of(&main, "animate");
+    let fixes = e.fixes("main.rivet", at, (at.0, at.1 + 7));
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(
+        fixes[0].at("title").str(),
+        Some("Say `asset struct Heavy: Moves`")
+    );
+    assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(true));
+    assert_eq!(
+        fix_applied(&moves, &e.uri("moves.rivet"), &fixes[0]),
+        moves.replacen("Heavy {", "Heavy: Moves {", 1)
+    );
+
+    // One in its own file.
+    let at = position_of(&main, "loaded");
+    let fixes = e.fixes("main.rivet", at, at);
+    assert_eq!(fixes[0].at("title").str(), Some("Write `on Garden.added`"));
+    assert_eq!(
+        fix_applied(&main, &e.uri("main.rivet"), &fixes[0]),
+        main.replacen("Garden.loaded", "Garden.added", 1)
+    );
+}
+
 #[test]
 fn a_call_shows_what_it_takes_as_it_is_written() {
     let mut e = Editor::on("tests/editor/game", "signature");

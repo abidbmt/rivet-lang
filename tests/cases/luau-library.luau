@@ -19,7 +19,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local wares: {any} = string.split("sword,shield,rope", ",")
@@ -33,7 +33,7 @@ table.insert(wares, 1, "map")
 print(table.concat(wares, ", "))
 local last: string = table.remove(wares) or "none"
 local first: string = table.remove(wares, 1) or "none"
-print(`{first} {last}`)
+print(first .. " " .. last)
 print(rivet_show_list_string(wares))
 table.sort(wares)
 print(rivet_show_list_string(wares))

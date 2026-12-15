@@ -1,0 +1,70 @@
+version | slip | what the checker says
+by hand, a list | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+by hand, a list | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+by hand, a BindableEvent | a fire with a string for the nectar | not caught
+by hand, a BindableEvent | a handler that names a fourth value | not caught
+Rivet event fn | a fire with a string for the nectar | caught: expected int, and this is string
+Rivet event fn | a handler that names a fourth value | caught: this event gives 3 values
+GoodSignal | as written | /tmp/p59/checks/luau/src/goodsignal.luau [game/ReplicatedStorage/Game/goodsignal](11,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding
+GoodSignal | a fire with a string for the nectar | not caught
+GoodSignal | a handler that names a fourth value | caught: TypeError: Expected this to be exactly 't1 where t1 = { read _handlerListHead: boolean } & { _handlerListHead: setmetatable<{ _connected: boolean, _fn: (unknown, unknown, unknown, unknown) -> (), _nex
+sleitnick/signal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+sleitnick/signal | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+LemonSignal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+LemonSignal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+LimeSignal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+LimeSignal | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+LuauSignal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+LuauSignal | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+LastTalon's signal | as written | /tmp/p59/checks/luau/src/lasttalon.luau [game/ReplicatedStorage/Game/lasttalon](12,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding o
+LastTalon's signal | a fire with a string for the nectar | not caught
+LastTalon's signal | a handler that names a fourth value | not caught
+Javelin | as written | /tmp/p59/checks/luau/src/javelin.luau [game/ReplicatedStorage/Game/javelin](11,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding overl
+Javelin | a fire with a string for the nectar | not caught
+Javelin | a handler that names a fourth value | not caught
+AcidSignal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+AcidSignal | a handler that names a fourth value | not caught
+Wire | a fire with a string for the nectar | not caught
+Wire | a handler that names a fourth value | not caught
+object-event | as written | /tmp/p59/checks/luau/src/object-event.luau [game/ReplicatedStorage/Game/object-event](10,1): TypeError: Type 't1 where t1 = setmetatable<{ Event: t5, SubscribedConnections: {  } }, t2?> ; t2 = setmeta
+object-event | a fire with a string for the nectar | not caught
+object-event | a handler that names a fourth value | not caught
+Nevermore Signal | as written | /tmp/p59/checks/luau/src/nevermore.luau [game/ReplicatedStorage/Game/nevermore](12,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding o
+Nevermore Signal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+Nevermore Signal | a handler that names a fourth value | caught: TypeError: Expected this to be 'Model, Part, number', but got 'unknown, unknown, unknown, unknown'
+red-blox Signal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+red-blox Signal | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+SignalPlus | as written | /tmp/p59/checks/luau/src/signalplus.luau [game/ReplicatedStorage/Game/signalplus](7,58): TypeError: Expected this to be 'Signal<Model, Part, number>', but got 'Signal<>'; 
+SignalPlus | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+SignalPlus | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+TrueSignal | as written | /tmp/p59/checks/luau/src/truesignal.luau [game/ReplicatedStorage/Game/truesignal](11,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding
+TrueSignal | a fire with a string for the nectar | not caught
+TrueSignal | a handler that names a fourth value | not caught
+stratiz Signal | a fire with a string for the nectar | caught: TypeError: Expected this to be 'number', but got 'string'
+stratiz Signal | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
+@rbxts/signal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+@rbxts/signal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+@rbxts/goodsignal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+@rbxts/goodsignal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+rbx-better-signal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+rbx-better-signal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+hidden-signal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+hidden-signal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+lightsignal | as written | src/lightsignal.ts:8:18 - error TS2345: Argument of type '(bee: Model, flower: Part, nectar: number) => void' is not assignable to parameter of type 'callback<[bee: Model, flower: Part, nectar: number
+lightsignal | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+lightsignal | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type 'callback<[bee: Model, flower: Part, nectar: number], unknown[]>'.
+Beacon | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+Beacon | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type 'SignalCallback<[bee: Model, flower: Part, nectar: number]>'.
+BetterSignal | a fire with a string for the nectar | not caught
+BetterSignal | a handler that names a fourth value | not caught
+Ping | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+Ping | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type 'PingHandler<[bee: Model, flower: Part, nectar: number]>'.
+SignalsTooling | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+SignalsTooling | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+Emitter | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+Emitter | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+EventEmitter | a fire with a string for the nectar | caught: TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
+EventEmitter | a handler that names a fourth value | caught: TS2345: Argument of type '(bee: any, flower: any, nectar: any, scent: any) => void' is not assignable to parameter of type '(bee: Model, flower: Part, nectar: number) => void'.
+signal-plus | as written | src/signal-plus.ts:3:20 - error TS2307: Cannot find module '@rbxts/signal-plus' or its corresponding type declarations.
+signal-plus | a fire with a string for the nectar | not caught
+signal-plus | a handler that names a fourth value | caught: TS7006: Parameter 'scent' implicitly has an 'any' type.

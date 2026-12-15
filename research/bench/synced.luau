@@ -17,6 +17,26 @@ local ROUNDS = 300
 local NAMES = { "Ada", "Bo", "Cy", "Di", "Ed", "Flo", "Gus", "Hal" }
 local CURIOS = { "Teacup", "Pocketwatch", "Snowglobe", "Compass" }
 
+-- How fast this machine runs Luau: a fixed loop, the middle of 21. Roblox's servers run at two
+-- speeds; input-merge.py takes every library's times on one (bench/README.md).
+do
+	local times = {}
+	for round = 1, 21 do
+		local t0 = os.clock()
+		local list = table.create(2000)
+		for i = 1, 2000 do
+			list[i] = i * 2
+		end
+		local sum = 0
+		for i = 1, 2000 do
+			sum += list[i]
+		end
+		times[round] = os.clock() - t0
+	end
+	table.sort(times)
+	print(string.format("server | %s | a fixed loop | %.2f us", ONLY, times[11] * 1e6))
+end
+
 local function new_lot()
 	return { number = 0, curio = "Teacup", stage = "Waiting", bid = 0, leader = nil, seconds = 0 }
 end

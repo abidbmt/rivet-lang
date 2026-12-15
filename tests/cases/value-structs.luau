@@ -122,7 +122,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local function Cell_right(self: {any})
@@ -190,7 +190,7 @@ end
 print(same(rivet_make_Cell(4, 4), rivet_make_Cell(4, 4)))
 
 local function Label_name(self: {any})
-	return `<{self.text}>`
+	return "<" .. self.text .. ">"
 end
 
 local function names(items: {any}, T_name)

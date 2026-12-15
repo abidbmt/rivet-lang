@@ -1,0 +1,1270 @@
+server | by hand | a fixed loop | 52.49 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.29 us
+time | by hand | setup and the first swing | 123 us
+server | by hand | a fixed loop | 48.54 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.40 us
+time | by hand | setup and the first swing | 95 us
+server | by hand | a fixed loop | 55.69 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.28 us
+time | by hand | setup and the first swing | 99 us
+server | by hand | a fixed loop | 46.29 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.31 us
+time | by hand | setup and the first swing | 102 us
+server | by hand | a fixed loop | 42.95 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.03 us
+time | by hand | setup and the first swing | 113 us
+server | by hand | a fixed loop | 57.10 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.56 us
+time | by hand | setup and the first swing | 101 us
+server | by hand | a fixed loop | 43.31 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.22 us
+time | by hand | setup and the first swing | 108 us
+server | by hand | a fixed loop | 43.86 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.24 us
+time | by hand | setup and the first swing | 90 us
+server | by hand | a fixed loop | 44.23 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.33 us
+time | by hand | setup and the first swing | 102 us
+server | by hand | a fixed loop | 44.15 us
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.33 us
+time | by hand | setup and the first swing | 106 us
+server | by hand, loaded each swing | a fixed loop | 64.75 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 11.41 us
+time | by hand, loaded each swing | setup and the first swing | 122 us
+server | by hand, loaded each swing | a fixed loop | 62.66 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 11.67 us
+time | by hand, loaded each swing | setup and the first swing | 136 us
+server | by hand, loaded each swing | a fixed loop | 45.12 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 10.97 us
+time | by hand, loaded each swing | setup and the first swing | 94 us
+server | by hand, loaded each swing | a fixed loop | 45.10 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 12.03 us
+time | by hand, loaded each swing | setup and the first swing | 97 us
+server | by hand, loaded each swing | a fixed loop | 50.80 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 8.79 us
+time | by hand, loaded each swing | setup and the first swing | 88 us
+server | by hand, loaded each swing | a fixed loop | 46.05 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 9.83 us
+time | by hand, loaded each swing | setup and the first swing | 115 us
+server | by hand, loaded each swing | a fixed loop | 50.92 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 11.38 us
+time | by hand, loaded each swing | setup and the first swing | 106 us
+server | by hand, loaded each swing | a fixed loop | 43.00 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 9.33 us
+time | by hand, loaded each swing | setup and the first swing | 82 us
+server | by hand, loaded each swing | a fixed loop | 44.58 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 11.05 us
+time | by hand, loaded each swing | setup and the first swing | 118 us
+server | by hand, loaded each swing | a fixed loop | 59.59 us
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 10.16 us
+time | by hand, loaded each swing | setup and the first swing | 96 us
+server | Rivet asset struct | a fixed loop | 46.03 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.72 us
+time | Rivet asset struct | setup and the first swing | 171 us
+server | Rivet asset struct | a fixed loop | 45.91 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.50 us
+time | Rivet asset struct | setup and the first swing | 153 us
+server | Rivet asset struct | a fixed loop | 41.98 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.18 us
+time | Rivet asset struct | setup and the first swing | 104 us
+server | Rivet asset struct | a fixed loop | 44.50 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.50 us
+time | Rivet asset struct | setup and the first swing | 134 us
+server | Rivet asset struct | a fixed loop | 45.00 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.44 us
+time | Rivet asset struct | setup and the first swing | 158 us
+server | Rivet asset struct | a fixed loop | 43.33 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 1.95 us
+time | Rivet asset struct | setup and the first swing | 105 us
+server | Rivet asset struct | a fixed loop | 55.62 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.46 us
+time | Rivet asset struct | setup and the first swing | 124 us
+server | Rivet asset struct | a fixed loop | 44.70 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.56 us
+time | Rivet asset struct | setup and the first swing | 128 us
+server | Rivet asset struct | a fixed loop | 43.75 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.46 us
+time | Rivet asset struct | setup and the first swing | 137 us
+server | Rivet asset struct | a fixed loop | 44.56 us
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.43 us
+time | Rivet asset struct | setup and the first swing | 134 us
+server | SimpleAnimate | a fixed loop | 72.25 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 3.05 us
+time | SimpleAnimate | setup and the first swing | 1035 us
+server | SimpleAnimate | a fixed loop | 50.61 us
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.73 us
+time | SimpleAnimate | setup and the first swing | 782 us
+server | SimpleAnimate | a fixed loop | 45.19 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.34 us
+time | SimpleAnimate | setup and the first swing | 744 us
+server | SimpleAnimate | a fixed loop | 50.79 us
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766951, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.03 us
+time | SimpleAnimate | setup and the first swing | 765 us
+server | SimpleAnimate | a fixed loop | 53.47 us
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.68 us
+time | SimpleAnimate | setup and the first swing | 995 us
+server | SimpleAnimate | a fixed loop | 53.85 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 3.08 us
+time | SimpleAnimate | setup and the first swing | 957 us
+server | SimpleAnimate | a fixed loop | 53.30 us
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 3.24 us
+time | SimpleAnimate | setup and the first swing | 995 us
+server | SimpleAnimate | a fixed loop | 52.24 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 3.12 us
+time | SimpleAnimate | setup and the first swing | 1278 us
+server | SimpleAnimate | a fixed loop | 72.10 us
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.99 us
+time | SimpleAnimate | setup and the first swing | 817 us
+server | SimpleAnimate | a fixed loop | 47.51 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.11 us
+time | SimpleAnimate | setup and the first swing | 774 us
+server | Animations | a fixed loop | 68.23 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 6.11 us
+time | Animations | setup and the first swing | 70446 us
+server | Animations | a fixed loop | 49.70 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 4.91 us
+time | Animations | setup and the first swing | 72271 us
+server | Animations | a fixed loop | 63.50 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 5.78 us
+time | Animations | setup and the first swing | 71076 us
+server | Animations | a fixed loop | 52.28 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 5.96 us
+time | Animations | setup and the first swing | 75659 us
+server | Animations | a fixed loop | 49.83 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 5.68 us
+time | Animations | setup and the first swing | 65117 us
+server | Animations | a fixed loop | 47.39 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 4.61 us
+time | Animations | setup and the first swing | 64423 us
+server | Animations | a fixed loop | 51.80 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 6.04 us
+time | Animations | setup and the first swing | 92472 us
+server | Animations | a fixed loop | 52.95 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 6.50 us
+time | Animations | setup and the first swing | 88317 us
+server | Animations | a fixed loop | 60.76 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 5.61 us
+time | Animations | setup and the first swing | 17758 us
+server | Animations | a fixed loop | 48.50 us
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 4.79 us
+time | Animations | setup and the first swing | 56873 us
+server | Nevermore AnimationUtils | a fixed loop | 54.81 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 8.72 us
+time | Nevermore AnimationUtils | setup and the first swing | 240 us
+server | Nevermore AnimationUtils | a fixed loop | 57.93 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 8.03 us
+time | Nevermore AnimationUtils | setup and the first swing | 258 us
+server | Nevermore AnimationUtils | a fixed loop | 49.53 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.80 us
+time | Nevermore AnimationUtils | setup and the first swing | 208 us
+server | Nevermore AnimationUtils | a fixed loop | 51.41 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.3 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.35 us
+time | Nevermore AnimationUtils | setup and the first swing | 250 us
+server | Nevermore AnimationUtils | a fixed loop | 69.63 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.33 us
+time | Nevermore AnimationUtils | setup and the first swing | 258 us
+server | Nevermore AnimationUtils | a fixed loop | 48.93 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 8.40 us
+time | Nevermore AnimationUtils | setup and the first swing | 234 us
+server | Nevermore AnimationUtils | a fixed loop | 50.34 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.29 us
+time | Nevermore AnimationUtils | setup and the first swing | 226 us
+server | Nevermore AnimationUtils | a fixed loop | 52.19 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 6.24 us
+time | Nevermore AnimationUtils | setup and the first swing | 186 us
+server | Nevermore AnimationUtils | a fixed loop | 65.39 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.22 us
+time | Nevermore AnimationUtils | setup and the first swing | 214 us
+server | Nevermore AnimationUtils | a fixed loop | 49.84 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.05 us
+time | Nevermore AnimationUtils | setup and the first swing | 241 us
+server | one Sound, by hand | a fixed loop | 55.71 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.49 us
+time | one Sound, by hand | setup and the first swish | 144 us
+server | one Sound, by hand | a fixed loop | 49.17 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.33 us
+time | one Sound, by hand | setup and the first swish | 110 us
+server | one Sound, by hand | a fixed loop | 52.96 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.43 us
+time | one Sound, by hand | setup and the first swish | 118 us
+server | one Sound, by hand | a fixed loop | 57.08 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.48 us
+time | one Sound, by hand | setup and the first swish | 134 us
+server | one Sound, by hand | a fixed loop | 51.43 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.50 us
+time | one Sound, by hand | setup and the first swish | 131 us
+server | one Sound, by hand | a fixed loop | 60.25 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.53 us
+time | one Sound, by hand | setup and the first swish | 136 us
+server | one Sound, by hand | a fixed loop | 64.45 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.47 us
+time | one Sound, by hand | setup and the first swish | 124 us
+server | one Sound, by hand | a fixed loop | 50.57 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.51 us
+time | one Sound, by hand | setup and the first swish | 153 us
+server | one Sound, by hand | a fixed loop | 58.12 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.33 us
+time | one Sound, by hand | setup and the first swish | 118 us
+server | one Sound, by hand | a fixed loop | 55.83 us
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.50 us
+time | one Sound, by hand | setup and the first swish | 113 us
+server | a copy each swing, by hand | a fixed loop | 58.33 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 20.51 us
+time | a copy each swing, by hand | setup and the first swish | 173 us
+server | a copy each swing, by hand | a fixed loop | 58.09 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 19.38 us
+time | a copy each swing, by hand | setup and the first swish | 206 us
+server | a copy each swing, by hand | a fixed loop | 60.44 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 20.88 us
+time | a copy each swing, by hand | setup and the first swish | 138 us
+server | a copy each swing, by hand | a fixed loop | 47.68 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 20.31 us
+time | a copy each swing, by hand | setup and the first swish | 162 us
+server | a copy each swing, by hand | a fixed loop | 51.64 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 21.20 us
+time | a copy each swing, by hand | setup and the first swish | 179 us
+server | a copy each swing, by hand | a fixed loop | 59.25 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 24.55 us
+time | a copy each swing, by hand | setup and the first swish | 217 us
+server | a copy each swing, by hand | a fixed loop | 46.12 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 21.88 us
+time | a copy each swing, by hand | setup and the first swish | 168 us
+server | a copy each swing, by hand | a fixed loop | 53.33 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 19.86 us
+time | a copy each swing, by hand | setup and the first swish | 179 us
+server | a copy each swing, by hand | a fixed loop | 54.23 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 17.79 us
+time | a copy each swing, by hand | setup and the first swish | 187 us
+server | a copy each swing, by hand | a fixed loop | 55.62 us
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 20.86 us
+time | a copy each swing, by hand | setup and the first swish | 171 us
+server | Rivet asset struct, a sound | a fixed loop | 73.81 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.75 us
+time | Rivet asset struct, a sound | setup and the first swish | 268 us
+server | Rivet asset struct, a sound | a fixed loop | 71.53 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.77 us
+time | Rivet asset struct, a sound | setup and the first swish | 278 us
+server | Rivet asset struct, a sound | a fixed loop | 49.47 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.53 us
+time | Rivet asset struct, a sound | setup and the first swish | 178 us
+server | Rivet asset struct, a sound | a fixed loop | 55.47 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.57 us
+time | Rivet asset struct, a sound | setup and the first swish | 194 us
+server | Rivet asset struct, a sound | a fixed loop | 58.81 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.60 us
+time | Rivet asset struct, a sound | setup and the first swish | 205 us
+server | Rivet asset struct, a sound | a fixed loop | 51.30 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.44 us
+time | Rivet asset struct, a sound | setup and the first swish | 177 us
+server | Rivet asset struct, a sound | a fixed loop | 47.97 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.64 us
+time | Rivet asset struct, a sound | setup and the first swish | 343 us
+server | Rivet asset struct, a sound | a fixed loop | 58.10 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.57 us
+time | Rivet asset struct, a sound | setup and the first swish | 204 us
+server | Rivet asset struct, a sound | a fixed loop | 47.44 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.48 us
+time | Rivet asset struct, a sound | setup and the first swish | 158 us
+server | Rivet asset struct, a sound | a fixed loop | 57.94 us
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.64 us
+time | Rivet asset struct, a sound | setup and the first swish | 243 us
+server | Nevermore SoundUtils | a fixed loop | 61.30 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 23.09 us
+time | Nevermore SoundUtils | setup and the first swish | 416 us
+server | Nevermore SoundUtils | a fixed loop | 54.98 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 26.82 us
+time | Nevermore SoundUtils | setup and the first swish | 510 us
+server | Nevermore SoundUtils | a fixed loop | 84.11 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 26.37 us
+time | Nevermore SoundUtils | setup and the first swish | 430 us
+server | Nevermore SoundUtils | a fixed loop | 48.98 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 27.02 us
+time | Nevermore SoundUtils | setup and the first swish | 469 us
+server | Nevermore SoundUtils | a fixed loop | 44.75 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 17.38 us
+time | Nevermore SoundUtils | setup and the first swish | 322 us
+server | Nevermore SoundUtils | a fixed loop | 46.64 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 24.78 us
+time | Nevermore SoundUtils | setup and the first swish | 415 us
+server | Nevermore SoundUtils | a fixed loop | 54.40 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 23.75 us
+time | Nevermore SoundUtils | setup and the first swish | 402 us
+server | Nevermore SoundUtils | a fixed loop | 52.82 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 25.69 us
+time | Nevermore SoundUtils | setup and the first swish | 415 us
+server | Nevermore SoundUtils | a fixed loop | 48.77 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 23.87 us
+time | Nevermore SoundUtils | setup and the first swish | 341 us
+server | Nevermore SoundUtils | a fixed loop | 52.63 us
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 22.47 us
+time | Nevermore SoundUtils | setup and the first swish | 426 us
+server | Echo | a fixed loop | 70.72 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 37.03 us
+time | Echo | setup and the first swish | 17528 us
+server | Echo | a fixed loop | 50.61 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 37.42 us
+time | Echo | setup and the first swish | 13171 us
+server | Echo | a fixed loop | 53.01 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 33.04 us
+time | Echo | setup and the first swish | 13633 us
+server | Echo | a fixed loop | 49.20 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 33.37 us
+time | Echo | setup and the first swish | 12950 us
+server | Echo | a fixed loop | 51.36 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 35.89 us
+time | Echo | setup and the first swish | 13999 us
+server | Echo | a fixed loop | 50.93 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 35.33 us
+time | Echo | setup and the first swish | 13390 us
+server | Echo | a fixed loop | 51.89 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 36.10 us
+time | Echo | setup and the first swish | 12886 us
+server | Echo | a fixed loop | 46.78 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 32.97 us
+time | Echo | setup and the first swish | 12905 us
+server | Echo | a fixed loop | 56.16 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 35.95 us
+time | Echo | setup and the first swish | 12690 us
+server | Echo | a fixed loop | 52.13 us
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 27.96 us
+time | Echo | setup and the first swish | 11303 us
+server | Roblox's Animator | a fixed loop | 53.81 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 92.72 us
+time | Roblox's Animator | setup, once | 284 us
+server | Roblox's Animator | a fixed loop | 46.15 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 107.12 us
+time | Roblox's Animator | setup, once | 376 us
+server | Roblox's Animator | a fixed loop | 45.26 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 93.38 us
+time | Roblox's Animator | setup, once | 292 us
+server | Roblox's Animator | a fixed loop | 54.69 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 94.85 us
+time | Roblox's Animator | setup, once | 241 us
+server | Roblox's Animator | a fixed loop | 54.58 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 88.55 us
+time | Roblox's Animator | setup, once | 253 us
+server | Roblox's Animator | a fixed loop | 45.00 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 95.66 us
+time | Roblox's Animator | setup, once | 253 us
+server | Roblox's Animator | a fixed loop | 47.70 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 98.05 us
+time | Roblox's Animator | setup, once | 279 us
+server | Roblox's Animator | a fixed loop | 44.51 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 92.88 us
+time | Roblox's Animator | setup, once | 314 us
+server | Roblox's Animator | a fixed loop | 44.57 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 83.88 us
+time | Roblox's Animator | setup, once | 442 us
+server | Roblox's Animator | a fixed loop | 43.84 us
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 79.81 us
+time | Roblox's Animator | setup, once | 215 us
+server | crunchyroll | a fixed loop | 60.67 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 259.73 us
+time | crunchyroll | setup, once | 4939 us
+server | crunchyroll | a fixed loop | 49.26 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 247.95 us
+time | crunchyroll | setup, once | 3873 us
+server | crunchyroll | a fixed loop | 44.06 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 229.54 us
+time | crunchyroll | setup, once | 4292 us
+server | crunchyroll | a fixed loop | 50.49 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 236.41 us
+time | crunchyroll | setup, once | 4907 us
+server | crunchyroll | a fixed loop | 53.14 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 238.53 us
+time | crunchyroll | setup, once | 5766 us
+server | crunchyroll | a fixed loop | 46.41 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 252.74 us
+time | crunchyroll | setup, once | 5603 us
+server | crunchyroll | a fixed loop | 51.79 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 222.72 us
+time | crunchyroll | setup, once | 4062 us
+server | crunchyroll | a fixed loop | 44.72 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 223.37 us
+time | crunchyroll | setup, once | 4408 us
+server | crunchyroll | a fixed loop | 52.01 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 229.63 us
+time | crunchyroll | setup, once | 4402 us
+server | crunchyroll | a fixed loop | 63.45 us
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 233.30 us
+time | crunchyroll | setup, once | 4081 us
+server | reel | a fixed loop | 59.65 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 172.40 us
+time | reel | setup, once | 3937 us
+server | reel | a fixed loop | 46.83 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 170.05 us
+time | reel | setup, once | 3752 us
+server | reel | a fixed loop | 50.33 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 162.54 us
+time | reel | setup, once | 3667 us
+server | reel | a fixed loop | 56.43 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 168.17 us
+time | reel | setup, once | 5707 us
+server | reel | a fixed loop | 61.07 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 158.24 us
+time | reel | setup, once | 3978 us
+server | reel | a fixed loop | 54.81 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 174.18 us
+time | reel | setup, once | 4503 us
+server | reel | a fixed loop | 50.36 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 161.26 us
+time | reel | setup, once | 3888 us
+server | reel | a fixed loop | 57.39 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 153.35 us
+time | reel | setup, once | 3739 us
+server | reel | a fixed loop | 52.73 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 162.44 us
+time | reel | setup, once | 4207 us
+server | reel | a fixed loop | 60.80 us
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 154.54 us
+time | reel | setup, once | 4142 us
+server | TweenService | a fixed loop | 54.54 us
+probe | TweenService | the doors, the farthest from open | 50.63 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.75 us
+time | TweenService | starting 100 doors | 270 us
+time | TweenService | setup, once | 13 us
+server | TweenService | a fixed loop | 46.19 us
+probe | TweenService | the doors, the farthest from open | 50.65 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.78 us
+time | TweenService | starting 100 doors | 289 us
+time | TweenService | setup, once | 14 us
+server | TweenService | a fixed loop | 57.19 us
+probe | TweenService | the doors, the farthest from open | 50.64 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.65 us
+time | TweenService | starting 100 doors | 224 us
+time | TweenService | setup, once | 10 us
+server | TweenService | a fixed loop | 61.50 us
+probe | TweenService | the doors, the farthest from open | 50.64 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.75 us
+time | TweenService | starting 100 doors | 260 us
+time | TweenService | setup, once | 13 us
+server | TweenService | a fixed loop | 53.84 us
+probe | TweenService | the doors, the farthest from open | 50.65 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.70 us
+time | TweenService | starting 100 doors | 266 us
+time | TweenService | setup, once | 13 us
+server | TweenService | a fixed loop | 50.56 us
+probe | TweenService | the doors, the farthest from open | 50.63 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.66 us
+time | TweenService | starting 100 doors | 236 us
+time | TweenService | setup, once | 11 us
+server | TweenService | a fixed loop | 74.27 us
+probe | TweenService | the doors, the farthest from open | 50.63 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.75 us
+time | TweenService | starting 100 doors | 303 us
+time | TweenService | setup, once | 20 us
+server | TweenService | a fixed loop | 59.53 us
+probe | TweenService | the doors, the farthest from open | 50.64 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.73 us
+time | TweenService | starting 100 doors | 256 us
+time | TweenService | setup, once | 17 us
+server | TweenService | a fixed loop | 51.18 us
+probe | TweenService | the doors, the farthest from open | 50.67 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.70 us
+time | TweenService | starting 100 doors | 238 us
+time | TweenService | setup, once | 12 us
+server | TweenService | a fixed loop | 50.25 us
+probe | TweenService | the doors, the farthest from open | 50.64 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.65 us
+time | TweenService | starting 100 doors | 215 us
+time | TweenService | setup, once | 9 us
+server | FunctionTween | a fixed loop | 64.06 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 274.45 us
+time | FunctionTween | starting 100 doors | 293 us
+time | FunctionTween | setup, once | 36 us
+server | FunctionTween | a fixed loop | 67.38 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 260.16 us
+time | FunctionTween | starting 100 doors | 265 us
+time | FunctionTween | setup, once | 41 us
+server | FunctionTween | a fixed loop | 64.54 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 246.68 us
+time | FunctionTween | starting 100 doors | 248 us
+time | FunctionTween | setup, once | 42 us
+server | FunctionTween | a fixed loop | 55.77 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 212.62 us
+time | FunctionTween | starting 100 doors | 184 us
+time | FunctionTween | setup, once | 26 us
+server | FunctionTween | a fixed loop | 48.90 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 209.52 us
+time | FunctionTween | starting 100 doors | 177 us
+time | FunctionTween | setup, once | 41 us
+server | FunctionTween | a fixed loop | 55.01 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 218.46 us
+time | FunctionTween | starting 100 doors | 205 us
+time | FunctionTween | setup, once | 38 us
+server | FunctionTween | a fixed loop | 50.95 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 212.79 us
+time | FunctionTween | starting 100 doors | 173 us
+time | FunctionTween | setup, once | 24 us
+server | FunctionTween | a fixed loop | 67.77 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 248.26 us
+time | FunctionTween | starting 100 doors | 245 us
+time | FunctionTween | setup, once | 39 us
+server | FunctionTween | a fixed loop | 64.79 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 228.77 us
+time | FunctionTween | starting 100 doors | 227 us
+time | FunctionTween | setup, once | 27 us
+server | FunctionTween | a fixed loop | 56.75 us
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 231.93 us
+time | FunctionTween | starting 100 doors | 210 us
+time | FunctionTween | setup, once | 37 us
+server | MethodTween | a fixed loop | 55.11 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 253.70 us
+time | MethodTween | starting 100 doors | 189 us
+time | MethodTween | setup, once | 42 us
+server | MethodTween | a fixed loop | 56.96 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 263.45 us
+time | MethodTween | starting 100 doors | 228 us
+time | MethodTween | setup, once | 35 us
+server | MethodTween | a fixed loop | 55.25 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 234.97 us
+time | MethodTween | starting 100 doors | 160 us
+time | MethodTween | setup, once | 33 us
+server | MethodTween | a fixed loop | 58.89 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 238.15 us
+time | MethodTween | starting 100 doors | 178 us
+time | MethodTween | setup, once | 35 us
+server | MethodTween | a fixed loop | 62.07 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 225.02 us
+time | MethodTween | starting 100 doors | 155 us
+time | MethodTween | setup, once | 28 us
+server | MethodTween | a fixed loop | 62.73 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 218.45 us
+time | MethodTween | starting 100 doors | 167 us
+time | MethodTween | setup, once | 39 us
+server | MethodTween | a fixed loop | 49.17 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 195.71 us
+time | MethodTween | starting 100 doors | 139 us
+time | MethodTween | setup, once | 30 us
+server | MethodTween | a fixed loop | 50.68 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 231.54 us
+time | MethodTween | starting 100 doors | 166 us
+time | MethodTween | setup, once | 29 us
+server | MethodTween | a fixed loop | 51.65 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 223.84 us
+time | MethodTween | starting 100 doors | 169 us
+time | MethodTween | setup, once | 25 us
+server | MethodTween | a fixed loop | 49.83 us
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 215.81 us
+time | MethodTween | starting 100 doors | 156 us
+time | MethodTween | setup, once | 26 us
+server | BoatTween | a fixed loop | 56.12 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 222.19 us
+time | BoatTween | starting 100 doors | 996 us
+time | BoatTween | setup, once | 102 us
+server | BoatTween | a fixed loop | 58.48 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 216.88 us
+time | BoatTween | starting 100 doors | 983 us
+time | BoatTween | setup, once | 96 us
+server | BoatTween | a fixed loop | 74.05 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 232.94 us
+time | BoatTween | starting 100 doors | 902 us
+time | BoatTween | setup, once | 78 us
+server | BoatTween | a fixed loop | 48.40 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 216.50 us
+time | BoatTween | starting 100 doors | 887 us
+time | BoatTween | setup, once | 79 us
+server | BoatTween | a fixed loop | 54.85 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 208.88 us
+time | BoatTween | starting 100 doors | 874 us
+time | BoatTween | setup, once | 74 us
+server | BoatTween | a fixed loop | 48.93 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 228.28 us
+time | BoatTween | starting 100 doors | 961 us
+time | BoatTween | setup, once | 80 us
+server | BoatTween | a fixed loop | 55.31 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 200.71 us
+time | BoatTween | starting 100 doors | 990 us
+time | BoatTween | setup, once | 83 us
+server | BoatTween | a fixed loop | 54.18 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 211.73 us
+time | BoatTween | starting 100 doors | 885 us
+time | BoatTween | setup, once | 73 us
+server | BoatTween | a fixed loop | 49.35 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 201.69 us
+time | BoatTween | starting 100 doors | 918 us
+time | BoatTween | setup, once | 75 us
+server | BoatTween | a fixed loop | 51.35 us
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 186.53 us
+time | BoatTween | starting 100 doors | 655 us
+time | BoatTween | setup, once | 63 us
+server | spr | a fixed loop | 60.64 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 151.72 us
+time | spr | starting 100 doors | 127 us
+time | spr | setup, once | 28 us
+server | spr | a fixed loop | 51.76 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 127.20 us
+time | spr | starting 100 doors | 131 us
+time | spr | setup, once | 20 us
+server | spr | a fixed loop | 60.99 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 144.56 us
+time | spr | starting 100 doors | 128 us
+time | spr | setup, once | 32 us
+server | spr | a fixed loop | 50.55 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 134.74 us
+time | spr | starting 100 doors | 137 us
+time | spr | setup, once | 28 us
+server | spr | a fixed loop | 51.04 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 129.24 us
+time | spr | starting 100 doors | 125 us
+time | spr | setup, once | 22 us
+server | spr | a fixed loop | 63.47 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 143.14 us
+time | spr | starting 100 doors | 142 us
+time | spr | setup, once | 28 us
+server | spr | a fixed loop | 54.34 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 138.92 us
+time | spr | starting 100 doors | 131 us
+time | spr | setup, once | 34 us
+server | spr | a fixed loop | 54.70 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 138.28 us
+time | spr | starting 100 doors | 140 us
+time | spr | setup, once | 23 us
+server | spr | a fixed loop | 54.43 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 146.98 us
+time | spr | starting 100 doors | 132 us
+time | spr | setup, once | 26 us
+server | spr | a fixed loop | 70.56 us
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 138.82 us
+time | spr | starting 100 doors | 135 us
+time | spr | setup, once | 23 us
+server | Nevermore Spring | a fixed loop | 56.80 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 216.35 us
+time | Nevermore Spring | starting 100 doors | 125 us
+time | Nevermore Spring | setup, once | 21 us
+server | Nevermore Spring | a fixed loop | 73.54 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 204.50 us
+time | Nevermore Spring | starting 100 doors | 119 us
+time | Nevermore Spring | setup, once | 16 us
+server | Nevermore Spring | a fixed loop | 53.43 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 197.01 us
+time | Nevermore Spring | starting 100 doors | 116 us
+time | Nevermore Spring | setup, once | 16 us
+server | Nevermore Spring | a fixed loop | 53.04 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 205.99 us
+time | Nevermore Spring | starting 100 doors | 120 us
+time | Nevermore Spring | setup, once | 18 us
+server | Nevermore Spring | a fixed loop | 58.70 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 188.23 us
+time | Nevermore Spring | starting 100 doors | 109 us
+time | Nevermore Spring | setup, once | 16 us
+server | Nevermore Spring | a fixed loop | 53.84 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 197.22 us
+time | Nevermore Spring | starting 100 doors | 117 us
+time | Nevermore Spring | setup, once | 19 us
+server | Nevermore Spring | a fixed loop | 58.97 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 211.68 us
+time | Nevermore Spring | starting 100 doors | 117 us
+time | Nevermore Spring | setup, once | 17 us
+server | Nevermore Spring | a fixed loop | 67.04 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 194.41 us
+time | Nevermore Spring | starting 100 doors | 111 us
+time | Nevermore Spring | setup, once | 17 us
+server | Nevermore Spring | a fixed loop | 50.56 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 175.81 us
+time | Nevermore Spring | starting 100 doors | 94 us
+time | Nevermore Spring | setup, once | 11 us
+server | Nevermore Spring | a fixed loop | 55.54 us
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 193.18 us
+time | Nevermore Spring | starting 100 doors | 112 us
+time | Nevermore Spring | setup, once | 12 us

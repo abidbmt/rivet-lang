@@ -14,7 +14,7 @@ Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet
 
 ### `rivet update`
 
-Downloads the newest build of `rivet`, made by CI from every merge to main and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. Rivet is private, so it signs in to GitHub as you: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's login, then the one git keeps for github.com, which may ask you to sign in once. When you already have the newest, it says so and changes nothing.
+Downloads the newest build of `rivet`, made by CI from every merge to main and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. Rivet is private, so it signs in to GitHub as you: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's login, then the one git keeps for github.com, which may ask you to sign in once. When you already have the newest, it says so and changes nothing. When the new build changes how a form is written, `rivet fix` rewrites your game.
 
 ### `rivet --version`
 
@@ -180,6 +180,10 @@ Lists each package of the game that is behind: the version `rivet.lock` holds, t
 ### `rivet convert <luau game> <folder> [--keep <path>]...`
 
 Turns a Luau game laid out for Rojo (`default.project.json` and its files) into a new Rivet game in `<folder>`: a `.rivet` file for each script and module. A file Rivet can't write yet stays Luau in the game's `place/` folder, and the Rivet uses it by its path, `use "@game/..."`; the command says why for each. `--keep ServerScriptService/Shop` keeps that one as Luau too. Tests, stories and packages are left out, and named. Rivet's warnings on what it wrote come last, `by hand`: each names a form of Rivet's to rewrite a part in.
+
+### `rivet fix <path>...`
+
+Rewrites each form Rivet has changed as Rivet writes it now. When a form changes, the old one is an error that names the new one, and carries the fix that writes it: `rivet fix` makes those fixes, in a game's every file; in one file of a game, only there; in any other folder, in every game and file in it. A fix may change another file than its error's: `: Moves` goes where the asset struct is declared. It prints each rewrite by file, line and column, then the errors left, as `rivet check` prints them, and fails if any are left. It makes no other fix: a near name for a typo is a guess, which only the editor offers, for you to pick.
 
 ## Live
 

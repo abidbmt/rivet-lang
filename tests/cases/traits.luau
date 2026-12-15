@@ -25,7 +25,7 @@ local Coin_shout, Shown_show, Shown_shout
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local function Coin_rank(self: {any})
@@ -58,7 +58,7 @@ end
 
 @native function Shown_shout(self, times: number, Self_rank, Self_show, Self_shout)
 	for _ = 1, times do
-		print(`{Self_show(self)}!`)
+		print(Self_show(self) .. "!")
 	end
 end
 

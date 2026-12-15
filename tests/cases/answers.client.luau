@@ -372,7 +372,7 @@ do
 		print(`wait {seconds}`)
 	else
 		local why = _2[2]
-		print(`refused: {why}`)
+		print("refused: " .. why)
 	end
 
 	local _4 = rivet_ask(remote_open_chest, "open_chest", "gold")

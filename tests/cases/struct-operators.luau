@@ -53,7 +53,7 @@ local function rivet_show_Tier(value: number)
 end
 
 local function rivet_show_Pair_string(value: {any})
-	return `Pair(left: {rivet_quote(value.left)}, right: {rivet_quote(value.right)})`
+	return "Pair(left: " .. rivet_quote(value.left) .. ", right: " .. rivet_quote(value.right) .. ")"
 end
 
 @native local function Money_add(self: {any}, other: {any})

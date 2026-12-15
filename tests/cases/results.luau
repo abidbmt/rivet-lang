@@ -62,7 +62,7 @@ for _, text: string in {"", "a very long wish indeed", "rain", "sun"} do
 
 	if not (type(_1) == "table" and _1[1] == rivet_err) then
 		local l = _1
-		print(`up goes {l.wish}`)
+		print("up goes " .. l.wish)
 	else
 		local e = _1[2]
 		print(why(e))
@@ -87,7 +87,7 @@ local function first_ok()
 		return "none"
 	end
 
-	return `{w}!`
+	return w .. "!"
 end
 
 print(first_ok())

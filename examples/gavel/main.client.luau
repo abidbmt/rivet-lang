@@ -1350,7 +1350,7 @@ local function headline()
 		local to, price = _2[2], _2[3]
 		return `Sold to {to} for {price}!`
 	else
-		return `No sale: the {Curio_name(lot.curio)} goes back`
+		return "No sale: the " .. Curio_name(lot.curio) .. " goes back"
 	end
 end
 
