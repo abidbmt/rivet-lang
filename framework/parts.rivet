@@ -10,7 +10,7 @@
 
 -- One `on part.entered`: its lines, and whom it saw in the part, each with
 -- the `Lifetime` of their stay.
-struct Hearer {
+struct RivetHearer {
     heard: block(Player, Lifetime)
     inside: [Player: Lifetime]
     live: bool
@@ -18,7 +18,7 @@ struct Hearer {
 
 -- A body this frame: its box, how far its corners reach from its middle,
 -- its root, and the way it went since the last frame, when it is swept.
-struct Body {
+struct RivetBody {
     player: Player
     at: CFrame
     half: Vector3
@@ -28,7 +28,7 @@ struct Body {
 }
 
 -- Where a body's root was, from when, at what speed.
-struct Was {
+struct RivetWas {
     at: Vector3
     since: number
     speed: number
@@ -36,24 +36,24 @@ struct Was {
 
 -- A player who came into a part this frame, for one hearer: `through` when
 -- they went through it between two frames, so their stay ends at once.
-struct Coming {
-    h: Hearer
+struct RivetComing {
+    h: RivetHearer
     part: BasePart
     player: Player
     through: bool
 }
 
-var part_hearers: [BasePart: [Hearer]] = [:]
+var part_hearers: [BasePart: [RivetHearer]] = [:]
 var parts_beat: Lifetime? = nil
 var parts_clock = 0.0
-var roots_last: [BasePart: Was] = [:]
-var roots_spare: [BasePart: Was] = [:]
+var roots_last: [BasePart: RivetWas] = [:]
+var roots_spare: [BasePart: RivetWas] = [:]
 var stays_ending: [Lifetime] = []
-var stays_coming: [Coming] = []
+var stays_coming: [RivetComing] = []
 
 -- A player's body as a box; `nil` while they can't play or their character
 -- is not alive.
-fn body_box(player: Player) -> Body? {
+fn body_box(player: Player) -> RivetBody? {
     if player.Presence != .Connected {
         return nil
     }
@@ -76,7 +76,7 @@ fn body_box(player: Player) -> Body? {
     let up = size.Y / 2 + 1.5
     let half = Vector3(size.X / 2, (up + down) / 2, size.Z / 2)
 
-    Body(
+    RivetBody(
         player: player,
         at: root.CFrame * CFrame.new(0, (up - down) / 2, 0),
         half: half,
@@ -186,14 +186,14 @@ fn box_sweeps(a: CFrame, ha: Vector3, b: CFrame, hb: Vector3, d: Vector3) -> boo
 }
 
 -- Each body of a player who can play, swept where it went far and fast.
-fn body_boxes() -> [Body] {
+fn body_boxes() -> [RivetBody] {
     let seen = roots_spare
-    var bodies: [Body] = []
+    var bodies: [RivetBody] = []
 
     for player in Players.GetPlayers() {
         let b = body_box(player) ?? continue
         let here = b.at.Position
-        let was = roots_last[b.root] ?? Was(at: here, since: parts_clock, speed: 0)
+        let was = roots_last[b.root] ?? RivetWas(at: here, since: parts_clock, speed: 0)
 
         if here != was.at {
             let d = here - was.at
@@ -263,7 +263,7 @@ fn parts_frame(dt: number) {
             if let passed = crossed {
                 for b in bodies {
                     if passed.has(b.player) and h.inside[b.player] == nil {
-                        stays_coming.push(Coming(h: h, part: part, player: b.player, through: true))
+                        stays_coming.push(RivetComing(h: h, part: part, player: b.player, through: true))
                     }
                 }
             }
@@ -277,7 +277,7 @@ fn parts_frame(dt: number) {
 
             for b in bodies {
                 if now.has(b.player) and h.inside[b.player] == nil {
-                    stays_coming.push(Coming(h: h, part: part, player: b.player, through: false))
+                    stays_coming.push(RivetComing(h: h, part: part, player: b.player, through: false))
                 }
             }
         }
@@ -315,7 +315,7 @@ fn parts_frame(dt: number) {
 
 -- A hearer that stops: each stay it saw ends, and the frame stops when no
 -- part is heard.
-fn drop_hearer(part: BasePart, h: Hearer) {
+fn drop_hearer(part: BasePart, h: RivetHearer) {
     if not h.live {
         return
     }
@@ -369,7 +369,7 @@ impl BasePart {
     -- Runs `heard` as each player comes into the part, with a `Lifetime`
     -- that ends when they are out of it, or when it ends.
     fn entered(self, heard: block(Player, Lifetime)) until life {
-        let h = Hearer(heard: heard, inside: [:], live: true)
+        let h = RivetHearer(heard: heard, inside: [:], live: true)
         let part = self
 
         if let mine = part_hearers[part] {

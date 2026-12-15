@@ -8,7 +8,7 @@
 -- server hears lives from the start; a client from its first `spawned`.
 
 -- One `on Players.spawned`: its lines, and the life it gave each player.
-struct Spawner {
+struct RivetSpawner {
     heard: block(Player, Character, Lifetime)
     lives: [Player: Lifetime]
     live: bool
@@ -16,19 +16,19 @@ struct Spawner {
 
 -- A player's character: the body and its life while it lives, and what is
 -- heard of the body.
-struct Living {
+struct RivetLiving {
     body: Model?
     character: Character?
     life: Lifetime?
     watch: Lifetime?
 }
 
-var spawners: [Spawner] = []
-var livings: [Player: Living] = [:]
+var spawners: [RivetSpawner] = []
+var livings: [Player: RivetLiving] = [:]
 var lives_heard = false
 
 -- A life ends: each `spawned`'s first, then the player's own.
-fn life_stops(player: Player, l: Living) {
+fn life_stops(player: Player, l: RivetLiving) {
     l.watch?.end()
     l.watch = nil
     let life = l.life
@@ -52,7 +52,7 @@ fn life_stops(player: Player, l: Living) {
 -- fires it "usually" at 0 health (creator-docs `922ac3d`, Humanoid.yaml);
 -- a server that isn't running, as a Luau execution task's, fires neither it
 -- nor anything else of physics.
-fn life_begins(player: Player, l: Living, body: Model) -> bool {
+fn life_begins(player: Player, l: RivetLiving, body: Model) -> bool {
     let character = body as? Character ?? return false
     l.watch?.end()
     l.watch = nil
@@ -98,7 +98,7 @@ fn life_begins(player: Player, l: Living, body: Model) -> bool {
 
 -- A new body: the last life ends, and this one begins, or once its
 -- Humanoid and root come.
-fn life_starts(player: Player, l: Living, body: Model?) {
+fn life_starts(player: Player, l: RivetLiving, body: Model?) {
     life_stops(player, l)
     let b = body ?? return
 
@@ -119,7 +119,7 @@ fn life_starts(player: Player, l: Living, body: Model?) {
 }
 
 -- One `spawned`'s lines run for a player's life, once a life.
-fn give_life(s: Spawner, player: Player) {
+fn give_life(s: RivetSpawner, player: Player) {
     let l = livings[player] ?? return
     let character = l.character ?? return
 
@@ -136,7 +136,7 @@ fn give_life(s: Spawner, player: Player) {
     }
 }
 
-fn drop_spawner(s: Spawner) {
+fn drop_spawner(s: RivetSpawner) {
     if not s.live {
         return
     }
@@ -152,7 +152,7 @@ fn drop_spawner(s: Spawner) {
 
 -- A player who can play: each body's life, until they leave.
 fn lives_come(player: Player, stay: Lifetime) {
-    let l = Living(body: nil, character: nil, life: nil, watch: nil)
+    let l = RivetLiving(body: nil, character: nil, life: nil, watch: nil)
     livings[player] = l
 
     on player.CharacterAdded until stay |body| {
@@ -195,7 +195,7 @@ impl Players {
     -- its death, its removal or the player's leaving, or when it ends.
     fn spawned(self, heard: block(Player, Character, Lifetime)) until life {
         hear_lives()
-        let s = Spawner(heard: heard, lives: [:], live: true)
+        let s = RivetSpawner(heard: heard, lives: [:], live: true)
         spawners.push(s)
 
         for player in Players.playing() {

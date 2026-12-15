@@ -8,7 +8,7 @@
 -- starts at its first ask.
 
 -- One `on Players.entered`: its lines, and each player's stay.
-struct Greeter {
+struct RivetGreeter {
     heard: block(Player, Lifetime)
     stays: [Player: Lifetime]
     live: bool
@@ -17,7 +17,7 @@ struct Greeter {
 var players_in: [Player] = []
 var players_loading: [Player: Lifetime] = [:]
 var players_heard = false
-var greeters: [Greeter] = []
+var greeters: [RivetGreeter] = []
 
 -- A player who can play comes in, and each `entered` runs.
 fn player_comes(player: Player) {
@@ -100,7 +100,7 @@ fn hear_players() {
 }
 
 -- One `entered`'s lines run for a player, once a stay.
-fn greet(g: Greeter, player: Player) {
+fn greet(g: RivetGreeter, player: Player) {
     if not g.live or g.stays[player] != nil {
         return
     }
@@ -114,7 +114,7 @@ fn greet(g: Greeter, player: Player) {
     }
 }
 
-fn drop_greeter(g: Greeter) {
+fn drop_greeter(g: RivetGreeter) {
     if not g.live {
         return
     }
@@ -135,7 +135,7 @@ impl Players {
     -- with a `Lifetime` that ends when they leave, or when it ends.
     fn entered(self, heard: block(Player, Lifetime)) until life {
         hear_players()
-        let g = Greeter(heard: heard, stays: [:], live: true)
+        let g = RivetGreeter(heard: heard, stays: [:], live: true)
         greeters.push(g)
 
         for player in players_in.copy() {
