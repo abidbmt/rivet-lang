@@ -216,6 +216,11 @@ Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most
 66. Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds.
 67. Roblox changes under a live game, and nothing runs a game's tests on the new Roblox first.
 
+**Found by the large games**
+
+68. Each player must be sent only what they may see, and only what changed since they last heard, and both are written by hand. Found by the strategy game: [research/strategy.md](research/strategy.md).
+69. A simulation meant to come out the same everywhere, for replays, lockstep and tests, has no help: floats, Roblox's random numbers and a map's order of keys each break it quietly. Found by the strategy game: [research/strategy.md](research/strategy.md).
+
 ## Using the collected projects
 
 The old project collected about 550 open-source Roblox repositories, from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each. They carry over. They can be used six ways:

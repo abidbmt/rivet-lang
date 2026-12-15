@@ -23,7 +23,7 @@ Written before any Rivet, from what Age of Empires 2 and StarCraft 2 do and what
 
 8. Four resources, food, wood, gold and stone. A worker gathers from a tree, a mine, a bush or a farm, carries up to 10, and walks it to the nearest town center or camp that takes it, then goes back for more; when the spot runs out it finds the nearest of the same.
 9. Population: each unit takes one place, each house gives 5 and a town center 5, up to 200.
-10. Buildings, placed on free cells by workers, who build them over time; several workers build faster: town center, house, lumber camp, mining camp, mill, farm, barracks, archery range, stable, blacksmith, tower, wall.
+10. Buildings, placed on free cells by workers, who build them over time; several workers build faster: town center, house, lumber camp, mining camp, mill, farm, barracks, archery range, stable, siege workshop, blacksmith, tower, wall.
 11. Each building that trains or researches has a queue of 5, paid when queued, refunded when cancelled, and a rally point where what it trains walks.
 12. Research at the blacksmith (+1 melee attack, +1 ranged attack, +1 armor, twice each) and the town center (gathering 25% faster, carrying 5 more), each once.
 
@@ -55,3 +55,92 @@ Written before any Rivet, from what Age of Empires 2 and StarCraft 2 do and what
 27. The simulation is in whole numbers, with its own random numbers, so a match played again from its seed and its orders comes out the same: off Roblox and on it, interpreted and native, at every optimization level. Each match ends with a check number of its state, and a test replays a match to the same number. (Pain 69.)
 28. Each player is sent, 10 times a second, only the units and buildings their side sees, and of those only what changed since they last heard, rounded to what the screen needs. (Pain 68.)
 29. Scale: 1,600 units, 8 sides at 200, step within the server's frame; the bytes each player gets a second are measured beside careful hand-written Luau.
+
+## Playing it
+
+About 6,000 lines of Rivet in 22 files. Every client makes the map from the seed; the server runs the match and sends each player what their side sees.
+
+```sh
+cd compiler
+cargo run -- place ../examples/frontier            # build/place.rbxl: open it in Studio and press Play
+cargo run -- test ../examples/frontier --roblox    # the tests, and those that reach Roblox on a real server
+cargo run -- bench ../examples/frontier            # a step of 1,600 units at war
+```
+
+In the lobby, press Ready; a player alone plays the computer, and more computers can be added. Then:
+
+| Do | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Move the camera | arrow keys, or the screen's edge | left stick | the minimap |
+| Zoom | `-` and `=` | L2 and R2 | |
+| Select | click, or drag a box; Shift adds | A; Select adds | Select; Add adds |
+| Order | right click | B | Order |
+| What the panel offers | Q W E R A S D F | X, Y, L1, R1, D-pad | its buttons |
+| Every idle worker | `.` | L3 | Idle worker |
+| The whole army | `,` | R3 | Army |
+
+| File | What it holds |
+|---|---|
+| [numbers.rivet](numbers.rivet) | Whole-number space: cells, steps of 1/64 stud, the eight ways, facing, the square root, the dice |
+| [rules.rivet](rules.rivet) | Resources and costs, units, buildings, research, and the blows each deals |
+| [map.rivet](map.rivet) | The map from a seed: land, what is left to gather, what stands where |
+| [state.rivet](state.rivet) | A match: its sides, units, buildings, arrows, and the buckets units are found by |
+| [paths.rivet](paths.rivet) | Flow fields, made at most six a step and kept, and sliding along what blocks |
+| [sight.rivet](sight.rivet) | Fog of war, stamped and unstamped as units move |
+| [units.rivet](units.rivet) | Walking, fighting, arrows, towers, and pushing apart |
+| [work.rivet](work.rivet) | Gathering, carrying, building, farming |
+| [halls.rivet](halls.rivet) | Placing, finishing and razing buildings; queues and research |
+| [orders.rivet](orders.rivet) | The commands a side gives, checked, logged with their step, and carried out |
+| [computer.rivet](computer.rivet) | The computer side, through the same commands |
+| [step.rivet](step.rivet) | One step, the check number, a match of computers, and a replay |
+| [record.rivet](record.rivet) | Each player's saved record and rating |
+| [play.rivet](play.rivet) | The lobby, the match on the server, its end and records |
+| [wire.rivet](wire.rivet) | What each player is told: the units and buildings their side sees that changed |
+| [show.rivet](show.rivet) | The client's world: the map, fog, units and buildings drawn between steps |
+| [view.rivet](view.rivet) | The camera |
+| [controls.rivet](controls.rivet) | Selecting, ordering, placing, and the panel's acts |
+| [screen.rivet](screen.rivet) | The lobby, the top bar, the minimap, the panel, the end |
+| [look.rivet](look.rivet) | Colors, sizes and materials |
+| [scale.rivet](scale.rivet) | Eight armies of 200 at war: the step's bench, and each player's bytes |
+| [main.rivet](main.rivet) | Players coming and going, and the lobby's clock |
+
+## The pains it removes
+
+68. **Each player is sent only what they may see, and only what changed.** Not yet a form: `unit_news` in wire.rivet keeps what each player was told and compares, as Astro Force does by hand. What Rivet does give: the lists of structs go packed by shape, each field in the bytes its bounds need, with no table per unit.
+69. **A simulation that comes out the same everywhere.** Ints are exact in Rivet and every optimization level keeps results (limit 1), so a match played from its seed and commands gives one check number off Roblox, on a real server, interpreted and native. The tests hold it to that.
+13. **Sending less by hand.** `see_units(player, gone, fresh, moved)` is a call; the compiler packs it.
+16. **Rate limits and checks.** `@limit(per_second: 30, units: 200)` on `command`, and every command is checked against the side's own units and buildings in orders.rivet.
+41. **Every device.** One `input struct` gives keyboard, gamepad and touch their bindings: `@keys(.MouseLeftButton, .ButtonA, touch: "Select") pick: Aim`.
+50. **NPCs at scale.** 1,600 units with no Humanoid and no part on the server: data in an `entity struct`, parts only on clients.
+57. **What a client gets.** A client never hears of a unit its side can't see, so a cheat can't show it.
+60. **State machines.** A unit's `Task` and the lobby's `Phase` are enums matched in full.
+
+## Numbers
+
+Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
+
+| What | Rivet | Careful Luau by hand |
+|---|---|---|
+| A step of 1,600 units at war (`rivet bench`) | 24 ms native, 27 interpreted | about 4.6 ms (see below) |
+| A step of a match of two computers | 0.9 ms interpreted | |
+| Bytes each player gets a second, 8 players, 1,600 units at war | 17,237 | 15,446 |
+| `rivet build` | 0.25 s | |
+| `rivet check` | 0.06 s | |
+| Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
+
+The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.6 ms native instead of 14.8: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte; Rivet gives each its own, 9 bytes a moving unit to 8.
+
+The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
+
+## What it found in Rivet
+
+- A remote field built by a function, `x: quarter(unit.x)`, took a varint, and an `entity struct`'s field of the same name, `unit.act = STILL`, made every struct's `act` unknown. Both fixed here (compiler/src/ranges.rs): a call gives the bounds of what its function gives, and an entity's field is its own.
+- Entities in a plain list (`m.buckets[b]`) are checked at every field read; see Numbers.
+- `for unit in Unit` goes in an order that depends on what was removed before, so a simulation that must come out the same keeps its own list, `m.units`, in the order made.
+- `x ?? { ... }` isn't a form; `if let` or `?? return` did each job.
+- `return f()` where `f` gives nothing is an error, so a function that ends a branch with one takes two lines.
+- `if let Troop(id) = at` and names in `|` patterns aren't built yet: a `match` with an arm each.
+- A struct field's default can't read a constant from another file.
+- `camera.WorldToViewportPoint` gives `any`, so the box select works on the ground instead.
+- `Released` of an `Aim` gives no point; the drag box keeps the last one.
+- A `for` in a screen whose rows change what it reads is an error, so the panel has eight fixed buttons.
