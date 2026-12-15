@@ -1477,10 +1477,15 @@ fn write_with(
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
-        w.lines(crate::runtime::SAVED);
+        // A game that never trades leaves the trade's Luau out.
+        let trades = program
+            .exprs
+            .iter()
+            .any(|e| matches!(e.kind, TExprKind::SavedTrade(..)));
+        w.lines(&crate::runtime::saved(trades, w.play));
         w.shapes(&kept);
         for &s in &saved {
-            w.saved(s, mine.contains(&s));
+            w.saved(s, mine.contains(&s), trades);
         }
     }
     let per_player: Vec<StructId> = (0..program.structs.len() as StructId)
@@ -1684,11 +1689,17 @@ fn write_with(
             let line = format!("rivet_play.kinds = {{{}}}", kinds.join(", "));
             w.line(&line);
         }
+        // A test's `crash` reaches the saves through `rivet_play`.
+        let play = if w.play { ", rivet_play" } else { "" };
         if products.is_empty() {
-            w.line(&format!("rivet_saved_start({{{}}})", kinds.join(", ")));
+            let none = if w.play { ", nil" } else { "" };
+            w.line(&format!(
+                "rivet_saved_start({{{}}}{none}{play})",
+                kinds.join(", ")
+            ));
         } else {
             w.line(&format!(
-                "rivet_saved_start({{{}}}, {{ {} }})",
+                "rivet_saved_start({{{}}}, {{ {} }}{play})",
                 kinds.join(", "),
                 products.join(", ")
             ));
@@ -2827,6 +2838,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::AsClass(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
+        | TExprKind::SavedTrade(..)
         | TExprKind::SavedLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
@@ -3524,7 +3536,7 @@ impl Writer<'_> {
 
     /// A saved struct's registration: its name, a fresh one, and the shape
     /// of its fields, which a load checks and a save writes.
-    fn saved(&mut self, s: StructId, mirror: bool) {
+    fn saved(&mut self, s: StructId, mirror: bool, trades: bool) {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
@@ -3547,7 +3559,29 @@ impl Writer<'_> {
         }
         self.indent -= 1;
         let mirror = if mirror { "rivet_dirty" } else { "false" };
-        self.line(&format!("}}, {mirror})"));
+        // A trade that is undone puts fields back by hand: what follows
+        // this struct's fields, and every list and map, runs again.
+        let mut sets: Vec<u32> = self
+            .followed
+            .iter()
+            .copied()
+            .filter(|_| trades)
+            .filter(|&i| match &self.p.shows[i as usize] {
+                ShowKey::Field(f, _) => *f == s,
+                ShowKey::List(_) | ShowKey::Map(_) => true,
+                _ => false,
+            })
+            .collect();
+        sets.sort_unstable();
+        let sets: Vec<String> = sets.into_iter().map(|i| self.show_set(i)).collect();
+        if sets.is_empty() {
+            self.line(&format!("}}, {mirror})"));
+        } else {
+            self.line(&format!(
+                "}}, {mirror}, function() rivet_show_sets(nil, nil, {}) end)",
+                sets.join(", ")
+            ));
+        }
         self.at = outer;
     }
 
@@ -9213,6 +9247,10 @@ impl Writer<'_> {
                         format!("rivet_play.join({})", args.join(", "))
                     }
                     Play::Leave => format!("rivet_play.leave({})", args[0]),
+                    Play::Crash => format!(
+                        "rivet_play.crash({})",
+                        args.first().cloned().unwrap_or_else(|| "0".into())
+                    ),
                     // Each action the key is bound to gets what that
                     // player's client would send for it.
                     Play::Input(verb, k) => {
@@ -9279,6 +9317,15 @@ impl Writer<'_> {
                 let v = self.value(*player);
                 let name = &self.saved_names[*sid as usize];
                 Val::atom(format!("{name}.saves[{}]", v.text))
+            }
+            // The protocol is the runtime's (`runtime::SAVED`, `trade`).
+            TExprKind::SavedTrade(sid, a, b, f) => {
+                let vs = self.values(&[*a, *b, *f]);
+                let name = &self.saved_names[*sid as usize];
+                Val::atom(format!(
+                    "{name}:trade({}, {}, {})",
+                    vs[0].text, vs[1].text, vs[2].text
+                ))
             }
             TExprKind::PlayerOf(sid, player) => {
                 let v = self.value(*player);

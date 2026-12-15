@@ -1268,6 +1268,53 @@
           "error": "moves.rivet:86:20: error[maybe-nil]: `hit` may be nil (Hit?), so it has no `player`\n  86 |     if let other = hit.player {\n     |                    ^^^\n    help: handle the nil where `hit` is made: `let hit = ray(from, to, except: [body]) ?? return`\n"
         }
       ]
+    },
+    {
+      "game": "bazaar",
+      "title": "Game 24: Bazaar",
+      "about": "A gem market. Each player digs one gem, and a necklace takes two of every gem, so players swap: one of yours for one of theirs. Every swap is one `Hoard.trade`, which changes both players' saves together: wherever the server stops, both saves hold the swap or neither does.",
+      "beside": [
+        {
+          "title": "A swap between two players",
+          "file": "trading.rivet",
+          "line": 63,
+          "note": "`Hoard.trade` marks the swap in a data store of its own, writes both saves holding it, then marks it done; a save holding a swap that isn't done loads as it was before. By hand with ProfileStore, the two profiles are changed without yielding and saved apart, so a server that stops after the first save copies or loses a gem. Making it safe means a trade key, both profiles written with it, and a check on every load:",
+          "rivet": "on Hands.accept.Pressed |player| {\n    let o = offers.find(|o| o.to == player) ?? return\n    withdraw(o)\n\n    let swapped = await Hoard.trade(o.from, player, |giver, taker| {\n        let give = giver.gem ?? return\n        let get = taker.gem ?? return\n\n        if held(giver.gems, give) < 1 or held(taker.gems, get) < 1 {\n            return\n        }\n\n        add(giver, give, -1)\n        add(giver, get, 1)\n        add(taker, get, -1)\n        add(taker, give, 1)\n        giver.swaps += 1\n        taker.swaps += 1\n    })\n\n    if swapped {\n        tell(o.from, \"{player.Name} took your swap\")\n        tell(player, \"Swapped with {o.from.Name}\")\n    } else {\n        tell(player, \"The swap with {o.from.Name} didn't happen: a gem is gone, or they left\")\n    }\n}\n\non Hands.decline.Pressed |player| {\n    let o = offers.find(|o| o.to == player) ?? return\n    withdraw(o)\n    tell(o.from, \"{player.Name} turned down your swap\")\n}\n",
+          "server": "input_Hands.accept.Pressed:Connect(rivet_thread(\"`on` at trading.rivet:63\", function(player)\n\tlocal _32 = offers\n\tlocal _33 = nil\n\n\tfor _, o: {any} in _32 do\n\t\tif o.to == player then\n\t\t\t_33 = o\n\t\t\tbreak\n\t\tend\n\tend\n\n\tlocal _31 = _33\n\n\tif _31 == nil then\n\t\treturn\n\tend\n\n\tlocal o: {any} = _31\n\twithdraw(o)\n\n\tlocal function _34(giver: {any}, taker: {any})\n\t\tlocal give: number = giver.gem\n\n\t\tif give == nil then\n\t\t\treturn\n\t\tend\n\n\t\tlocal get: number = taker.gem\n\n\t\tif get == nil then\n\t\t\treturn\n\t\tend\n\n\t\tif held(giver.gems, give) < 1 or held(taker.gems, get) < 1 then\n\t\t\treturn\n\t\tend\n\n\t\tadd(giver, give, -1)\n\t\tadd(giver, get, 1)\n\t\tadd(taker, get, -1)\n\t\tadd(taker, give, 1)\n\t\tgiver.swaps += 1\n\t\trivet_dirty(Hoard, giver)\n\t\ttaker.swaps += 1\n\t\trivet_dirty(Hoard, taker)\n\tend\n\n\tlocal swapped: boolean = Hoard:trade(o.from, player, _34)\n\n\tif swapped then\n\t\tremote_tell:FireClient(o.from, `{player.Name} took your swap`)\n\t\tremote_tell:FireClient(player, `Swapped with {o.from.Name}`)\n\telse\n\t\tremote_tell:FireClient(player, `The swap with {o.from.Name} didn't happen: a gem is gone, or they left`)\n\tend\nend))\n\ninput_Hands.decline.Pressed:Connect(rivet_thread(\"`on` at trading.rivet:91\", function(player)\n\tlocal _36 = offers\n\tlocal _37 = nil\n\n\tfor _, o: {any} in _36 do\n\t\tif o.to == player then\n\t\t\t_37 = o\n\t\t\tbreak\n\t\tend\n\tend\n\n\tlocal _35 = _37\n\n\tif _35 == nil then\n\t\treturn\n\tend\n\n\tlocal o: {any} = _35\n\twithdraw(o)\n\tremote_tell:FireClient(o.from, `{player.Name} turned down your swap`)\nend, true))\n\n",
+          "client": null,
+          "by_hand": "local HttpService = game:GetService(\"HttpService\")\nlocal DataStoreService = game:GetService(\"DataStoreService\")\n\nlocal Trades = DataStoreService:GetDataStore(\"Trades\")\n\nlocal function settle(id: string, status: string): string?\n\tlocal final\n\tlocal ok = pcall(function()\n\t\tTrades:UpdateAsync(id, function(old)\n\t\t\tfinal = old\n\t\t\tif old == \"pending\" then\n\t\t\t\tfinal = status\n\t\t\t\treturn status\n\t\t\tend\n\t\t\treturn nil\n\t\tend)\n\tend)\n\treturn if ok then final else nil\nend\n\nlocal function swap(giver: Player, taker: Player): boolean\n\tlocal a, b = Profiles[giver], Profiles[taker]\n\tif not a or not b or not a:IsActive() or not b:IsActive() then\n\t\treturn false\n\tend\n\tlocal give, get = a.Data.gem, b.Data.gem\n\tif (a.Data.gems[give] or 0) < 1 or (b.Data.gems[get] or 0) < 1 then\n\t\treturn false\n\tend\n\tlocal before = { a = table.clone(a.Data.gems), b = table.clone(b.Data.gems) }\n\tlocal id = HttpService:GenerateGUID(false)\n\tif not pcall(Trades.SetAsync, Trades, id, \"pending\") then\n\t\treturn false\n\tend\n\ta.Data.gems[give] -= 1\n\ta.Data.gems[get] = (a.Data.gems[get] or 0) + 1\n\tb.Data.gems[get] -= 1\n\tb.Data.gems[give] = (b.Data.gems[give] or 0) + 1\n\ta.Data.trade = { id = id, gems = before.a }\n\tb.Data.trade = { id = id, gems = before.b }\n\tlocal savedA, savedB = a:Save(), b:Save() -- ProfileStore's Save doesn't wait; this needs its own\n\tlocal status = settle(id, if savedA and savedB then \"done\" else \"undone\")\n\tif status ~= \"done\" then\n\t\ta.Data.gems, b.Data.gems = before.a, before.b\n\tend\n\ta.Data.trade, b.Data.trade = nil, nil\n\treturn status == \"done\"\nend\n\n-- And on every profile's load: a trade not done is put back.\nlocal function loaded(profile)\n\tlocal trade = profile.Data.trade\n\tif trade and settle(trade.id, \"undone\") == \"undone\" then\n\t\tprofile.Data.gems = trade.gems\n\tend\n\tprofile.Data.trade = nil\nend\n"
+        },
+        {
+          "title": "Who digs what",
+          "file": "hoard.rivet",
+          "line": 25,
+          "note": "A newcomer is given the gem fewest players dig, saved for later visits, and every screen shows who digs what. By hand, a remote sends the list on each change, and one more to each player who joins:",
+          "rivet": "on Hoard.added |player, hoard| {\n    let gem = hoard.gem ?? least_dug(diggers.map(|d| d.gem))\n    hoard.gem = gem\n    diggers.push(Digger(name: player.Name, gem: gem))\n}\n\non Players.PlayerRemoving |player| {\n    diggers.retain(|d| d.name != player.Name)\n}\n\npub fn add(hoard: Hoard, gem: Gem, count: int) {\n    hoard.gems[gem] = held(hoard.gems, gem) + count\n}\n",
+          "server": "Hoard.loaded:Connect(rivet_thread(\"`on` at hoard.rivet:25\", function(player, hoard: {any})\n\tlocal gem: number = hoard.gem\n\n\tif gem == nil then\n\t\tlocal _11 = diggers\n\t\tlocal _12 = table.create(#_11)\n\n\t\tfor _13, d: {any} in _11 do\n\t\t\t_12[_13] = d.gem\n\t\tend\n\n\t\tgem = least_dug(_12)\n\tend\n\n\thoard.gem = gem\n\trivet_dirty(Hoard, hoard)\n\ttable.insert(diggers, {name = player.Name, gem = gem})\n\trivet_synced(1)\nend, true))\n\nPlayers.PlayerRemoving:Connect(rivet_thread(\"`on` at hoard.rivet:31\", @native function(player)\n\tdo\n\t\tlocal _14 = diggers\n\t\tlocal _15 = 0\n\n\t\tfor _16 = 1, #_14 do\n\t\t\tlocal d = _14[_16]\n\n\t\t\tif d.name ~= player.Name then\n\t\t\t\t_15 += 1\n\t\t\t\t_14[_15] = d\n\t\t\tend\n\t\tend\n\n\t\tfor _16 = #_14, _15 + 1, -1 do\n\t\t\t_14[_16] = nil\n\t\tend\n\tend\n\n\trivet_synced(1)\nend, true))\n\n@native local function add(hoard: {any}, gem: number, count: number)\n\tlocal hoard_gems: {any} = hoard.gems\n\thoard_gems[gem] = held(hoard_gems, gem) + count\n\trivet_dirty(Hoard, hoard)\nend\n\n",
+          "client": null,
+          "by_hand": "local Players = game:GetService(\"Players\")\n\nlocal diggers = {}\n\nlocal function send()\n\tDiggersChanged:FireAllClients(diggers)\nend\n\nLoaded.Event:Connect(function(player: Player, profile)\n\tif not profile.Data.gem then\n\t\tprofile.Data.gem = leastDug(diggers)\n\tend\n\ttable.insert(diggers, { name = player.Name, gem = profile.Data.gem })\n\tsend()\nend)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\tfor i, digger in diggers do\n\t\tif digger.name == player.Name then\n\t\t\ttable.remove(diggers, i)\n\t\t\tbreak\n\t\tend\n\tend\n\tsend()\nend)\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A swap whose result is never read",
+          "file": "trading.rivet",
+          "line": 67,
+          "before": "let swapped = await Hoard.trade(o.from, player, |giver, taker| {",
+          "after": "await Hoard.trade(o.from, player, |giver, taker| {",
+          "note": "In Luau, a swap that wasn't kept is never told to the players: they think they swapped, and the gems come back.",
+          "error": "trading.rivet:67:11: error[flow]: this value is not used\n  67 |     await Hoard.trade(o.from, player, |giver, taker| {\n     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: a trade gives whether it was kept: `if not await ... { tell(player, \"...\") }`\ntrading.rivet:83:8: error[no-name]: no name `swapped` here\n  83 |     if swapped {\n     |        ^^^^^^^\n"
+        },
+        {
+          "title": "A swap that waits inside",
+          "file": "trading.rivet",
+          "line": 75,
+          "before": "add(giver, give, -1)",
+          "after": "await task.wait(1)",
+          "note": "In Luau, the other player could leave or trade again during the wait, and the swap runs on what is no longer true.",
+          "error": "trading.rivet:75:9: error[await]: a function value can't wait: it may run where nothing can\n  75 |         await task.wait(1)\n     |         ^^^^^^^^^^^^^^^^^^\n    help: write a named `fn`, or wait outside the `|...|`\n"
+        }
+      ]
     }
   ]
 }

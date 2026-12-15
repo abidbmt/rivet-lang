@@ -1,0 +1,91 @@
+-- The three gems. Each player digs one kind; a necklace takes some of every kind.
+pub enum Gem {
+    Ruby
+    Sapphire
+    Emerald
+
+    fn all() -> [Gem] {
+        [.Ruby, .Sapphire, .Emerald]
+    }
+
+    fn name(self, count: int) -> string {
+        if count == 1 {
+            return match self {
+                Ruby => "a Ruby"
+                Sapphire => "a Sapphire"
+                Emerald => "an Emerald"
+            }
+        }
+
+        match self {
+            Ruby => "{count} Rubies"
+            Sapphire => "{count} Sapphires"
+            Emerald => "{count} Emeralds"
+        }
+    }
+}
+
+pub let DIG_EVERY = 2           -- seconds standing in your own vein for a gem
+pub let NECKLACE = 2            -- of each gem a necklace takes
+pub let NECKLACE_COINS = 30     -- the jeweller pays for each necklace made
+pub let BARTER = 3              -- of your own gem the merchant takes for one of another
+pub let REACH = 16              -- studs: how near another player stands to be offered a swap
+pub let START = Vector3(0, 3, 30)
+
+pub fn held(bag: [Gem: int], gem: Gem) -> int {
+    bag[gem] ?? 0
+}
+
+pub fn can_make(bag: [Gem: int]) -> bool {
+    Gem.all().find(|gem| held(bag, gem) < NECKLACE) == nil
+}
+
+-- The gem a newcomer digs: the one fewest players here dig, the first of them on a tie.
+pub fn least_dug(digging: [Gem]) -> Gem {
+    var best = Gem.Ruby
+    var fewest = digging.len() + 1
+
+    for gem in Gem.all() {
+        let count = digging.filter(|g| g == gem).len()
+
+        if count < fewest {
+            best = gem
+            fewest = count
+        }
+    }
+
+    best
+}
+
+-- What the merchant gives for your own gems: the other gem you hold fewest of.
+pub fn wanted(bag: [Gem: int], own: Gem) -> Gem {
+    var best = own
+    var fewest = 0
+
+    for gem in Gem.all() {
+        if gem != own and (best == own or held(bag, gem) < fewest) {
+            best = gem
+            fewest = held(bag, gem)
+        }
+    }
+
+    best
+}
+
+test("a necklace takes two of every gem") {
+    expect(not can_make([.Ruby: 2, .Sapphire: 2]))
+    expect(can_make([.Ruby: 2, .Sapphire: 3, .Emerald: 2]))
+}
+
+test("a newcomer digs the gem fewest players dig") {
+    expect(least_dug([]) == .Ruby)
+    expect(least_dug([.Ruby]) == .Sapphire)
+    expect(least_dug([.Ruby, .Sapphire, .Emerald, .Sapphire]) == .Ruby)
+}
+
+test("the merchant gives the other gem you hold fewest of") {
+    expect(wanted([.Ruby: 6], .Ruby) == .Sapphire)
+    expect(wanted([.Ruby: 6, .Sapphire: 2, .Emerald: 1], .Ruby) == .Emerald)
+    expect(Gem.Ruby.name(3) == "3 Rubies")
+    expect(Gem.Emerald.name(1) == "an Emerald")
+}

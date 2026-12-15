@@ -287,6 +287,30 @@ let wide = spread(8, radius: 20)
 let stars = spread(8, label: "star")
 ```
 
+The last parameter can take any number of values, `prices: int...`. Inside, it is a list of them, `[int]`, new at each call. A call gives them in order after the others, or a list's values with `...` after it, `total_cost(basket...)`, which gives a copy. A function that takes them is called, not held as a value, and a remote, an event or a trait's method takes none yet.
+
+```rivet
+fn total_cost(prices: int...) -> int {
+    var sum = 0
+
+    for price in prices {
+        sum += price
+    }
+
+    sum
+}
+
+fn say_to(who: string, words: string...) -> string {
+    "{who}: {words.join(" ")}"
+}
+
+let free = total_cost()
+let three_items = total_cost(1, 2, 3)
+let basket = [4, 5]
+let basket_cost = total_cost(basket...)
+let hello = say_to("Ana", "hello", "there")
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
@@ -1205,6 +1229,21 @@ client {
 }
 ```
 
+`Garden.trade(a, b, |x, y| { ... })` changes two players' saves together: the function runs with both, and the trade waits until both are written, so wherever the server stops, both saves hold it or neither does. It is marked "pending" in the `RivetTrades` data store, each save is written holding it with what it changed as it was before, then it is marked "done" and the mark removed; a save holding a trade not done loads as it was before it, and a server that loads one while its trade is pending marks it "undone" first. The function runs once neither save is in another trade, with both as they are then, and can't wait; a function that changes nothing refuses the trade. It gives `true` once both saves are written, and `false` when it was refused, a player left, or a save couldn't be written, and then what it changed is put back. It is the server's.
+
+```rivet
+fn sell_garden(seller: Player, buyer: Player, price: int) -> bool {
+    await Garden.trade(seller, buyer, |from, to| {
+        if to.coins < price or from.best_wave == 0 {
+            return
+        }
+
+        from.coins += price
+        to.coins -= price
+    })
+}
+```
+
 Roblox's data stores can be called by hand too, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`, which is `nil` for a key that isn't there and always in an `OrderedDataStore`. The value is `any`, so a `let` names its type. `UpdateAsync`'s function is given the same two and gives back the new value, the key's user ids and its metadata, or `nil` to leave the key as it was: a value given back alone would clear the other two.
 
 ```rivet
@@ -1748,6 +1787,22 @@ $ rivet add tests/cases/kits pesde:dancodesrbx/math as numbers
 added numbers = "pesde:dancodesrbx/math@0.1.1" to rivet.toml
 ```
 
+`rivet outdated` lists each package that is behind: the version the lock holds, the newest its requirement fits, and the latest. `--update` moves each to what fits; `--latest` raises its requirement in `rivet.toml` first. Names pick packages.
+
+```text
+$ rivet outdated my-game
+package  from                    locked  fits   latest
+signal   sleitnick/signal@2.0.0  2.0.0   2.0.3  3.0.0
+dice     rivet:you/dice@0.1.0    0.1.0   0.1.0  0.2.0
+$ rivet outdated my-game --update
+updated
+sleitnick/signal 2.0.0 → 2.0.3
+$ rivet outdated my-game dice --latest
+updated
+dice = "rivet:you/dice@0.2.0" in rivet.toml, which was "rivet:you/dice@0.1.0"
+dice 0.1.0 → 0.2.0
+```
+
 A Luau package is used whole: `use astar`, then `astar.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error; a value with no annotation is `any`, and what Rivet can't read yet, such as a function that gives back several values, is left out, and `rivet add` lists it with why. A function whose one value is a table of fields takes them named, and a type of fields alone is made the same way. A method is called with `.`; a field can be set.
 
 ```rivet
@@ -2040,7 +2095,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -2288,6 +2343,12 @@ fn first[T](items: [T]) -> T? {
 }
 
 let one = first[int]([1, 2])
+
+server remote fn buy(player: Player, items: string...) {
+    print(items)
+}
+
+event fn scored(points: int...)
 ```
 
 ### Control flow

@@ -285,6 +285,29 @@ fn top[T](runs: [T], score: fn(T) -> int) -> int {
 print(top(laps, |lap| lap.score()) + top(dives, |dive| dive.score()))
 ```
 
+When a call names a few values of one kind, take them as `T...`, so the call writes them with no list around them. Give a list you already have with `...` after it. Take `[T]` when callers always have a list.
+
+```rivet
+fn announce(round: int, winners: string...) {
+    print("Round {round}: {winners.join(", ")}")
+}
+
+announce(3, "Ana", "Bo")
+announce(4)
+
+let finalists = ["Cy", "Di"]
+announce(5, finalists...)
+```
+
+```rivet,avoid
+fn announce(round: int, winners: [string]) {
+    print("Round {round}: {winners.join(", ")}")
+}
+
+announce(3, ["Ana", "Bo"])
+announce(4, [])
+```
+
 ## Lists, maps and sets
 
 A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
@@ -838,6 +861,30 @@ on Players.PlayerAdded |player| {
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Wins", Value: 0)
     }
+}
+```
+
+Anything that changes two players' saves, a trade, a gift or a stake, is one `trade`, with its checks inside it, and the players are told after it.
+
+```rivet
+fn gift(from: Player, to: Player, coins: int) -> bool {
+    await Racer.trade(from, to, |giver, taker| {
+        if giver.coins < coins {
+            return
+        }
+
+        giver.coins -= coins
+        taker.coins += coins
+    })
+}
+```
+
+```rivet,avoid
+fn gift_by_hand(from: Player, to: Player, coins: int) {
+    let giver = Racer.of(from) ?? return
+    let taker = Racer.of(to) ?? return
+    giver.coins -= coins
+    taker.coins += coins
 }
 ```
 

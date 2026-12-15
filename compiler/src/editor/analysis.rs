@@ -152,8 +152,8 @@ const MODIFIERS: &[&str] = &[
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "story", "client", "Ok", "Err",
-    "time", "require", "Lifetime", "Moment",
+    "tilt", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story", "client",
+    "Ok", "Err", "time", "require", "Lifetime", "Moment",
 ];
 
 impl Analysis {
@@ -493,6 +493,10 @@ impl Analysis {
                     "add" => Some((Kind::Method, format!("{n}.add(instance, field: value)"))),
                     "remove" => Some((Kind::Method, format!("{n}.remove(x)"))),
                     "of" => Some((Kind::Method, format!("{n}.of(player) -> {n}?"))),
+                    "trade" => Some((
+                        Kind::Method,
+                        format!("{n}.trade(a, b, fn({n}, {n})) -> bool"),
+                    )),
                     "added" | "removed" => Some((Kind::Event, format!("{n}.{name}"))),
                     "mine" => Some((Kind::Property, format!("{n}.mine: {n}"))),
                     _ => None,
@@ -824,6 +828,7 @@ impl Analysis {
                 | Tok::Arrow
                 | Tok::FatArrow
                 | Tok::DotDot
+                | Tok::DotDotDot
                 | Tok::Bang
                 | Tok::Question => put(Kind::Operator, 0),
                 _ => {}
@@ -936,12 +941,20 @@ impl Analysis {
                                 .join(", ")
                         )
                     };
+                    let last = f.params.len().saturating_sub(1);
                     let params: Vec<String> = f
                         .params
                         .iter()
-                        .map(|&l| {
+                        .enumerate()
+                        .map(|(i, &l)| {
                             let l = &p.locals[l as usize];
-                            format!("{}: {}", l.name, ty(l.ty))
+                            match p.types.get(l.ty) {
+                                // `prices: int...`, a list inside.
+                                crate::types::Ty::List(e) if f.many && i == last => {
+                                    format!("{}: {}...", l.name, ty(*e))
+                                }
+                                _ => format!("{}: {}", l.name, ty(l.ty)),
+                            }
                         })
                         .collect();
                     let ret = if f.ret == crate::types::UNIT {
@@ -1163,7 +1176,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "added", "mine"].map(String::from).to_vec()
+                    ["of", "trade", "added", "mine"].map(String::from).to_vec()
                 } else if d.per_player {
                     ["of", "added", "reset"].map(String::from).to_vec()
                 } else {

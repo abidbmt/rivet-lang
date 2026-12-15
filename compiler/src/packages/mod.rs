@@ -33,6 +33,7 @@
 
 pub mod inflate;
 pub mod luau;
+pub mod outdated;
 pub mod pesde;
 pub mod registry;
 pub mod semver;
@@ -112,6 +113,12 @@ impl Source {
                 None => (text.to_string(), None),
             };
             return Ok(Source::Git { url, rev });
+        }
+        // roblox-ts's packages (decisions/2026-12-15-0600-npm-roblox-ts-packages-are-not-read.md).
+        if text.starts_with('@') {
+            return Err(format!(
+                "`{text}` is a package from npm, which Rivet doesn't read: most of roblox-ts's wrap a Luau library on Wally, which `rivet add` takes by its `scope/name`"
+            ));
         }
         let (name, req) = match text.split_once('@') {
             Some((n, r)) => (n, Req::parse(r)?),
@@ -1172,8 +1179,17 @@ fn newest_release(list: &[registry::Release], req: &Req) -> Option<registry::Rel
 /// download against the lock, copies Rivet packages from their folders,
 /// and takes out what nothing asks for. Says what it did on `log`.
 pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, String> {
+    install_from(dir, Lock::read(dir)?, log)
+}
+
+/// `install`, from the lock `old` instead of `rivet.lock`'s: what it lacks
+/// is resolved again, as `rivet outdated --update` has it.
+fn install_from(
+    dir: &Path,
+    old: Option<Lock>,
+    log: &mut dyn FnMut(&str),
+) -> Result<Installed, String> {
     let wants = read_manifest(dir)?;
-    let old = Lock::read(dir)?;
     if wants.is_empty() && old.is_none() {
         return Ok(Installed {
             dir: dir.to_path_buf(),
@@ -1834,6 +1850,11 @@ mod tests {
             }
         );
         assert!(Source::parse("nothing").is_err());
+        assert!(
+            Source::parse("@rbxts/ripple")
+                .unwrap_err()
+                .starts_with("`@rbxts/ripple` is a package from npm")
+        );
         assert_eq!(
             default_alias(&Source::parse("daemon6109/astar-pathfinding").unwrap()),
             "astar_pathfinding"

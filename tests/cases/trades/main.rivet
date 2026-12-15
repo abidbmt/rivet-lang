@@ -1,0 +1,218 @@
+saved struct Purse {
+    coins: int = 0
+    gems: int = 0
+    note: string? = nil
+}
+
+-- Ana sells Bo gems for coins: both saves change together, or neither does.
+fn sell(ana: Player, bo: Player, gems: int, price: int) -> bool {
+    await Purse.trade(ana, bo, |seller, buyer| {
+        if seller.gems < gems or buyer.coins < price {
+            return
+        }
+
+        seller.gems -= gems
+        buyer.gems += gems
+        seller.coins += price
+        buyer.coins -= price
+        seller.note = nil
+        buyer.note = "bought"
+    })
+}
+
+-- Ana with 3 gems, Bo with 20 coins, both saved.
+fn stock(ana: Player, bo: Player) {
+    Purse.of(ana)!.gems = 3
+    Purse.of(ana)!.note = "selling"
+    Purse.of(bo)!.coins = 20
+}
+
+-- Both saves as they load: whether the sale is in both, or in neither.
+fn agree(ana: Purse, bo: Purse) -> string {
+    let sold = ana.gems == 1 and ana.coins == 10 and ana.note == nil and bo.gems == 2 and bo.coins == 10 and bo.note == "bought"
+    let unsold = ana.gems == 3 and ana.coins == 0 and ana.note == "selling" and bo.gems == 0 and bo.coins == 20 and bo.note == nil
+
+    if sold {
+        "in both"
+    } else if unsold {
+        "in neither"
+    } else {
+        "Ana {ana.gems} gems {ana.coins} coins, Bo {bo.gems} gems {bo.coins} coins"
+    }
+}
+
+test("a sale changes both purses at once, and both saves") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    expect(await sell(ana, bo, 2, 10))
+    expect(Purse.of(ana)!.coins == 10)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in both")
+}
+
+test("a trade its own lines refuse changes nothing, and gives false") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    expect(not await sell(ana, bo, 5, 10))
+    expect(not await sell(ana, bo, 2, 50))
+    expect(not await sell(ana, ana, 2, 10))
+    expect(Purse.of(ana)!.gems == 3)
+    expect(Purse.of(bo)!.coins == 20)
+}
+
+test("a trade with a player who left gives false") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    await leave(bo)
+    expect(not await sell(ana, bo, 2, 10))
+    expect(Purse.of(ana)!.gems == 3)
+}
+
+test("two trades of one save run one after the other, each with the save as the last left it") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    stock(ana, bo)
+    Purse.of(cy)!.coins = 20
+    var sold = 0
+
+    spawn {
+        if await sell(ana, bo, 2, 10) {
+            sold += 1
+        }
+    }
+
+    spawn {
+        if await sell(ana, cy, 2, 10) {
+            sold += 1
+        }
+    }
+
+    await task.wait(5)
+    expect(sold == 1)
+    expect(Purse.of(ana)!.gems == 1)
+}
+
+test("a server that stops after none of a sale's writes leaves the sale in neither") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 0)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in neither")
+}
+
+test("a server that stops after one of a sale's writes leaves the sale in neither") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 1)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in neither")
+}
+
+test("a server that stops after two of a sale's writes leaves the sale in neither") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 2)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in neither")
+}
+
+test("a server that stops after three of a sale's writes leaves the sale in neither") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 3)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in neither")
+}
+
+test("a server that stops after four of a sale's writes leaves the sale in both") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 4)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in both")
+}
+
+test("a server that stops after five of a sale's writes leaves the sale in both") {
+    var ana = await join("Ana")
+    var bo = await join("Bo")
+    stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    ana = await join("Ana")
+    bo = await join("Bo")
+    crash(after_writes: 5)
+
+    spawn {
+        await sell(ana, bo, 2, 10)
+    }
+
+    await task.wait(5)
+    await leave(ana)
+    await leave(bo)
+    expect(agree(Purse.of(await join("Ana"))!, Purse.of(await join("Bo"))!) == "in both")
+}

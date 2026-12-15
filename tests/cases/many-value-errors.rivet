@@ -1,0 +1,37 @@
+fn total(prices: int...) -> int {
+    prices.len()
+}
+
+fn plain(xs: [int]) -> int {
+    xs.len()
+}
+
+fn bad(xs: int..., y: int) -> int {
+    y
+}
+
+fn holes(xs: int?...) -> int {
+    xs.len()
+}
+
+trait Counts {
+    fn count(self, xs: int...) -> int
+}
+
+event fn scored(points: int...)
+
+let list = [1, 2]
+let names = ["a"]
+print(total(prices: [1]))
+print(total(1, list...))
+print(total(list..., 3))
+print(plain(list...))
+print(total(names...))
+print(total(1, "a"))
+let f = total
+print(f)
+print(list...)
+
+server remote fn buy(player: Player, items: string...) {
+    print(items)
+}

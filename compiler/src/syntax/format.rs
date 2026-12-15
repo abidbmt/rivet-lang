@@ -170,7 +170,7 @@ impl<'a> Layout<'a> {
         }
         match b {
             Tok::Comma | Tok::RParen | Tok::RBracket | Tok::QDot | Tok::Question => return false,
-            Tok::Bang | Tok::Colon | Tok::DotDot => return false,
+            Tok::Bang | Tok::Colon | Tok::DotDot | Tok::DotDotDot => return false,
             Tok::Dot => return !ends_value(a),
             // `-(a + b)`: a sign, not a subtraction.
             Tok::LParen | Tok::LBracket => {
