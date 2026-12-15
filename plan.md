@@ -21,7 +21,7 @@ So the fix is **less method**, not a better one.
 
 The whole method. It stays short and plain. A new rule has to earn its place, and clear wording matters more than a word count.
 
-1. **One goal at a time: the next game you can play.** A game is a few hundred lines of Rivet, built into a place file you open in Studio.
+1. **One goal at a time: the next game you can play.** A small game is a few hundred lines of Rivet, built into a place file you open in Studio. Large games, each the size of a real one and each a different kind of game, grow beside them and take every form whose job they do (step 22).
 2. **Claude makes the small choices** and writes each as one entry, a file of its own in `decisions/`. No branches, pages, pick notes, reviews or look-backs.
 3. **Two ways only when Claude is truly unsure**, and both fit in an afternoon. The same thread tries both and writes one line on the result.
 4. **One cheat sheet, `language.md`.** Every form of Rivet as short code. Any change to how code looks changes this file. Nothing changes the look of Rivet without showing up here.
@@ -73,8 +73,8 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 **Hard limits.** A choice that breaks one is out.
 
 1. **Same behaviour at every optimization level.** An optimization may make a game faster or smaller, never different: the same results, the same order of effects, the same mistakes caught. Errors should name the line in the Rivet file, through a line map rather than by keeping the Luau's layout, so this never blocks a big optimization. Where an optimization makes the exact line impossible, the optimization wins and the error names the nearest line it can.
-2. **Faster than the best hand-written Luau.** At minimum, Rivet's Luau beats extremely optimized, safe and reliable hand-written Luau doing the same work, and the aim is as fast as it gets. Checks that catch real mistakes stay. The compiler removes the ones it can prove never fire.
-3. **Scales to big games.** 50,000 entities at 60 steps a second, interpreted and native.
+2. **As fast as possible.** Rivet's Luau is never slower than extremely optimized, safe and reliable hand-written Luau doing the same work with the same checks. And the compiler keeps looking for ways past it: everything an expert does by hand, plus what only a compiler can do across a whole game, like specializing generic functions, inlining across files, choosing data layouts and removing checks it proves never fire. Checks that catch real mistakes stay. Where Rivet is only even, that is today's result, never proof that nothing faster exists, and the search comes back to it.
+3. **Scales to big games.** 50,000 entities at 60 steps a second, interpreted and native. And a full server: as many players as Roblox lets one server hold, where the server's step and the bytes sent to each player are no more than careful hand-written Luau of the same game needs.
 
 **What makes one option better than another**, in no order. Each choice is judged as a whole, on the same game code, and its reason is written in one line:
 
@@ -95,6 +95,8 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 - Writing, changing and testing game code is named plainly, because that is your "why". "It leaves room for later forms" is new.
 - The two speed criteria became one, since limit 2 already guards speed.
 - The readings, the sheet questions and the rule to compare every choice with Alloy are gone.
+- **15 December, by you:** limit 3 also counts a full server, its players and what each is sent, for games with very many players in one server.
+- **15 December, by you:** limit 2 is "as fast as possible". It said Rivet beats the best hand-written Luau, which can't hold for good: a person can write by hand anything Rivet writes. Now the hand-written Luau is the floor, and the search for more never ends.
 
 ## Luau's pains: what Rivet has to answer
 
@@ -223,7 +225,7 @@ The old project collected about 550 open-source Roblox repositories, from Wally,
 3. **Find the forms that are used most.** Method calls, table literals, closures and loops get counted. The forms written most often should be the clearest and shortest.
 4. **See what the community already built for each pain.** Every library in the collection that answers a pain is read, not one per pain or a chosen few, since libraries differ a lot. They are compared side by side on design, speed (benchmarked by us) and reliability (tests, bug history, upkeep). Each is a rival answer, and together they show what game developers reach for.
 5. **Judge the syntax on real code.** The syntax map's families are written over real snippets, not only our own games.
-6. **Set the speed bar.** For each kind of work, such as networking, entities or number crunching, the candidates in the collection are benchmarked by us, and the fastest becomes the "extremely optimized Luau" that Rivet has to beat. Reputation picks nothing.
+6. **Set the speed bar.** For each kind of work, such as networking, entities or number crunching, the candidates in the collection are benchmarked by us, and the fastest becomes the "extremely optimized Luau" that Rivet must never be slower than. Reputation picks nothing.
 
 **A gap to fill first:** the scan never read npm, where roblox-ts packages live under `@rbxts`. So Flamework, the most used roblox-ts framework, and the rest of that ecosystem are missing. The setup step adds npm's `@rbxts` packages to the collection, with the same counts.
 
@@ -280,7 +282,7 @@ Rivet's first version is done when you would rather write your next real game in
 
 1. **A whole game is built in it.** A round-based team game: a lobby, two teams, weapons and abilities, many projectiles, the screens, saving and a purchase. A few thousand lines, played on real Roblox.
 2. **You can work in it day to day.** Your editor colours Rivet, shows errors as you type, completes names and jumps to where a name is made. One `rivet` command builds, syncs to Studio while you edit, and runs tests without Studio.
-3. **It beats the best hand-written Luau on speed**, not only matches it. "Best" means the fastest code for the same work in the collected projects, timed by us.
+3. **It is as fast as possible.** Never slower than the best hand-written Luau, and ahead of it wherever a compiler can do more. "Best" means the fastest code for the same work in the collected projects, timed by us.
 4. **Each of the 20 worst pains is answered**, or has a written reason why not, by [the ranking](research/pains/ranking.md).
 
 The sheet stays as it is. After the first version, Rivet stays private until you say otherwise.
@@ -292,7 +294,7 @@ Three tracks run side by side, because their work doesn't touch the same files: 
 ```
 Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
   7. The whole game           8. The rivet command          11. Set the speed target
-                              9. The editor extension       12. Beat it
+                              9. The editor extension       12. As fast as possible
                              10. Packages
                   \                  |                  /
                       13. Rivet's own framework
@@ -304,7 +306,7 @@ Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
 
 **7. The whole game.** Game 8, Beacons, grown into the round-based team game above: more weapons and abilities, many projectiles, the full screens, and a purchase with Robux. A few thousand lines, in many files. Done when: two test players on opposite teams play a whole match on real Roblox, and a test purchase gives its item exactly once. **Done 14 December** (PR 39): `examples/beacons`, with four weapons, four abilities, relays, turrets, a lobby, a board, a shop and a Robux coin pack; a whole match and a purchase pass on real Roblox (`tests/roblox/run.py beacons`).
 
-Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down. They are where new ideas come from; what they add is condensed after every five games ("Ideas first, then condensed", below).
+Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down. They are where new ideas come from. What one adds also lands in every large game that does its job (step 22), and is condensed after every five games ("Ideas first, then condensed", below).
 
 **Track 2, working in Rivet day to day**
 
@@ -320,7 +322,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 **11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does. **Done 14 December:** [bench/targets/](bench/targets/README.md). Code by hand beats every library in the collection in all four kinds, and Rivet in all four on Roblox.
 
-**12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it. Screens are the one exception: there the target makes only the Roblox calls the job needs, and Rivet must make the same ones, so Rivet can tie but not win. For screens, done is even: no more than 2% slower. **15 December:** ahead on entities, networking and number crunching, off Roblox and on it; on screens a price is still 12% slower on Roblox ([bench/targets/](bench/targets/README.md)).
+**12. As fast as possible.** The compiler writes faster Luau until Rivet is at least even with each target, then keeps going ("The speed search", below). Done when, for the first version: Rivet is ahead of or even with every target in the middle of nine runs, interpreted and native, off Roblox and on it. Even means within the runs' own spread. On screens nearly all the time is Roblox's own calls, which the target makes as few of as the job allows, so even may be the most there is today. **15 December:** ahead on entities, networking and number crunching, off Roblox and on it. Screens are not done: on Roblox a shop is 9% slower than the target and a price 5%, a label even ([bench/targets/](bench/targets/README.md)); no pull request has worked on screens since PR 109.
 
 **After the three tracks**
 
@@ -333,6 +335,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 - **What Roblox and Luau ship,** asked of every change: what can Rivet do with this? See "Keeping up" below.
 - **Roblox Archives (`.rbx`),** the new place format ([announcement](https://devforum.roblox.com/t/5027517), [spec](https://create.roblox.com/docs/format/rbx)). From mid-January 2027, places are saved to the cloud as archives by default, so the download of your test place must handle them before then. `rivet` could write archives itself.
 - **Every library for every pain,** compared group by group, as `research/` does.
+- **The speed search,** which never ends. It looks where the time goes: each large game's three hottest spots, profiled, and every target where Rivet is only even or behind. For each spot it writes several versions of the Luau, times them all, keeps the fastest, and teaches the compiler the rule. It looks first where a compiler sees more than a person: every caller of a function and every use of a field across the whole game. Facts about what is cheap come from Luau's and Roblox's own source and our runs, never memory. It counts memory, garbage, bytes sent, load time and a full server beside time. A trick an expert would also write by hand goes into the hand-written target too, so "ahead" always means ahead of the best by hand.
 - **Rivet's own screens, timed** on the same jobs as the screen libraries in [research/screens.md](research/screens.md). One risk to check: when one row of a list changes, Rivet makes the whole row again.
 - **Which forms real code uses most,** so the most-written forms are the clearest and shortest. Before step 7 ends.
 - **The syntax tried on more real code** from the collected projects, not only on our own games. Before step 7 ends.
@@ -347,11 +350,18 @@ Each game meets a pain and may add a form for it, judged on its own. That is how
 4. Does a form bring its own list of "can't"?
 5. Does only one game use it?
 6. Does a name secretly change what code does, as `fn next` does for `for` and `walk` or `idle` for an asset struct?
-7. Is the compiler doing what a function in Rivet's framework could do, which the compiler need not see to catch a mistake or make it faster?
+7. Is the compiler doing what a function in Rivet's framework could do, which the compiler need not see to catch a mistake or make it faster? Where only the compiler can check it today, what building block would let Rivet code say the same, as `impl` for a Roblox class would let `entered` be the framework's? That block becomes work, not a reason to keep.
 
-The questions say where to look, never what to do. Fewer forms is never a reason by itself. Two forms are merged only when they are one idea and the merged form reads at least as well in every game that uses either, shown on that game code beside the forms it replaces. Two forms that look alike but mean different things stay apart, with one line saying why, so the next pass doesn't try again. A pass that changes nothing is a good result.
+The questions say where to look, never what to do. Nothing is condensed by force, and nothing is kept by default:
 
-Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form added since the last pass has been looked at beside all the others, you get one note with every change as before and after, and every test passes. The first pass comes after traits are built (step 20).
+- **Both answers need the same proof.** Two forms are merged only when they are one idea and the merged form reads at least as well in every game that uses either. Two forms a question flagged stay apart only when the game code shows why. Either way, the pass shows that game code, the large games' first, beside how it would read the other way. A line of why alone is not enough.
+- **What a reader has to learn is a cost.** Each form is one more thing to learn before a game reads easily, and the sheet asks that Rivet's own forms never get in the way day to day. It is weighed beside how each game reads, and never wins alone.
+- **A form no game uses comes out** of the language and language.md until a game needs it. Its decision says what it was, and git keeps the code, so bringing it back is cheap. Step 20's standard parts are exempt: every language ships them.
+- **Every pass looks at the whole language,** not only what came since the last. What an earlier pass kept is evidence, never a lock: the large games may show what small games could not.
+
+A pass may change nothing, as long as every keep is shown on game code.
+
+Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form has been looked at beside all the others on the large games' code, you get one note with every change as before and after, and every test passes. The first two passes, on 15 December, changed four small things and merged no two forms: they wrote a line of why for each keep, the second looked only at what was new, and both had only small games to look at. The third pass comes once the first large game (step 22) builds and plays, so it has a game of real size to judge on, without waiting for the rest of steps 22 and 23; after it, every five games again.
 
 ### So the map never runs out
 
@@ -364,6 +374,8 @@ Written 15 December, from [research/product](research/product/README.md). The pa
 
 These steps run beside step 14, since step 14 is you trying Rivet as a whole product. The part is done when every item in [the ranking](research/product/ranking.md) is built, or has a written reason why not.
 
+**15 December:** every step was built the same day; each names its pull requests. Each step's "Done when" was then checked against what merged, and `research/product/rank.py` ran again: 31 of the 33 product items are built, npm's roblox-ts packages have a written reason why not, and only game passes and badges are left (P27), for the first large game that sells or gives one. All 16 language features are built. Steps 15 to 21 are done.
+
 ### The steps
 
 Seven steps, each a thread, side by side where their files allow. Inside a step, the order is the ranking's, except what you asked for, which comes first.
@@ -374,19 +386,49 @@ Seven steps, each a thread, side by side where their files allow. Inside a step,
                         21. Move to Rivet, and try it
 ```
 
-**15. Get Rivet and keep it current.** `rivet update` (you asked; being built in "Refresh rivet.exe and the VS Code extension"), Rivet installed by one line rather than a zip unpacked by hand, `rivet --version` naming a numbered release with notes, a game's `rivet.toml` naming the Rivet it needs, and builds for macOS and Linux beside Windows. Done when: one line installs Rivet and the extension on a fresh machine, `rivet update` moves it from one numbered release to the next, a game that needs a newer Rivet says so, and CI builds and tests Rivet on Windows, macOS and Linux.
+**15. Get Rivet and keep it current.** `rivet update` (you asked; being built in "Refresh rivet.exe and the VS Code extension"), Rivet installed by one line rather than a zip unpacked by hand, `rivet --version` naming a numbered release with notes, a game's `rivet.toml` naming the Rivet it needs, and builds for macOS and Linux beside Windows. Done when: one line installs Rivet and the extension on a fresh machine, `rivet update` moves it from one numbered release to the next, a game that needs a newer Rivet says so, and CI builds and tests Rivet on Windows, macOS and Linux. **Done 15 December** (PRs 115, 123 and 151): the one line, from a fresh home on Linux with VS Code 1.151.0, put in Rivet 0.2.204 and its extension; `rivet update` moved 0.2.200 to 0.2.204; a game whose `rivet.toml` asks for 0.3.0 says "run `rivet update`"; every merge builds and tests Rivet on Windows, macOS and Linux, where the same one line and `rivet update` run too.
 
-**16. Start a game and ship it.** `rivet new` with several starting points (you asked), a CI workflow it writes that installs Rivet, checks and tests, and several places of one game in one project sharing code. Done when: each starting point builds and its tests pass, its workflow is green on GitHub, and a game of a lobby and a match builds both places from one project.
+**16. Start a game and ship it.** `rivet new` with several starting points (you asked), a CI workflow it writes that installs Rivet, checks and tests, and several places of one game in one project sharing code. Done when: each starting point builds and its tests pass, its workflow is green on GitHub, and a game of a lobby and a match builds both places from one project. **Done 15 December** (PR 128): each of the four starting points, pad, obby, round and lobby, builds and its tests pass with Rivet 0.2.204; the lobby builds both places; each workflow passes, run step by step as GitHub runs it, Rivet installed from the release (`tools/run-workflow.py`, every pull request). That run stands for GitHub's: you are out of private Actions minutes for a few weeks (15 December), so no game repository was made to run it there.
 
-**17. Learn Rivet.** The guide and reference ("Write Rivet's documentation" is writing them), doc comments shown on hover and `rivet doc`, a page for every built-in and for Roblox's API as Rivet types it, docs and tools a coding agent can use, and error codes with `rivet explain`. Done when: hovering a function shows the comment above it, `rivet explain` prints an error's page by its code, and a coding agent given only the docs writes a game that builds.
+**17. Learn Rivet.** The guide and reference ("Write Rivet's documentation" is writing them), doc comments shown on hover and `rivet doc`, a page for every built-in and for Roblox's API as Rivet types it, docs and tools a coding agent can use, and error codes with `rivet explain`. Done when: hovering a function shows the comment above it, `rivet explain` prints an error's page by its code, and a coding agent given only the docs writes a game that builds. **Done 15 December** (PRs 122 and 131): hovering `orb_damage` shows its comment, in `rivet lsp`'s tests and in VS Code's; `rivet explain flow` prints its page; an agent given only the docs and `rivet` wrote a 184-line game that `rivet check` passes.
 
-**18. The editor, the rest.** Studio opened on the game and played from `rivet` or the editor, Rivet in editors beyond VS Code and coloured on GitHub, quick fixes from each error's own fix, signature help, inlay hints and an outline, Studio's output linked to Rivet lines, and breakpoints in Rivet lines. Done when: one command opens Studio on the game and starts a playtest, an error's fix is one click in VS Code, and the same language server works in a second editor.
+**18. The editor, the rest.** Studio opened on the game and played from `rivet` or the editor, Rivet in editors beyond VS Code and coloured on GitHub, quick fixes from each error's own fix, signature help, inlay hints and an outline, Studio's output linked to Rivet lines, and breakpoints in Rivet lines. Done when: one command opens Studio on the game and starts a playtest, an error's fix is one click in VS Code, and the same language server works in a second editor. **Done 15 December** (PRs 125 and 137): `rivet play` opens Studio on the game and starts a playtest; VS Code's test applies an error's own fix in one step; the same `rivet lsp` runs in Neovim, headless, on every merge. You try `rivet play` in your own Studio when you next play, as for steps 8 and 9.
 
-**19. Studio both ways.** Studio plugins written in Rivet, what is built in Studio saved back to the project, images, sounds and meshes uploaded from files with their ids written into code, products and passes made through Open Cloud (already under "Start now"), and a player's saved data read and changed from the command line. Done when: a plugin written in Rivet runs in Studio, a part moved in Studio shows in the project's files, and a sound uploaded by `rivet` plays in a game by name.
+**19. Studio both ways.** Studio plugins written in Rivet, what is built in Studio saved back to the project, images, sounds and meshes uploaded from files with their ids written into code, products and passes made through Open Cloud (already under "Start now"), and a player's saved data read and changed from the command line. Done when: a plugin written in Rivet runs in Studio, a part moved in Studio shows in the project's files, and a sound uploaded by `rivet` plays in a game by name. **Done 15 December** (PRs 127, 141 and 143), on real Roblox servers, since threads can't open Studio: `examples/tidy`, a plugin written in Rivet, runs its 6 checks with Studio's services stood in for; Roblox writes out a moved map and `rivet dev` puts the move in `place/`; a sound uploaded by `rivet assets` plays by name. You see them in Studio itself when you next open it. Products are made through Open Cloud; game passes and badges wait for the first large game that sells or gives one.
 
-**20. The language's standard parts,** in the ranking's order: type aliases, printing and interpolating any value, `find`, `contains`, `map`, `filter` and `pop` on lists, bounds on generic types with traits beside them, `assert`, methods on enums, labelled `break` and `continue`, sub-lists by range, structs equal by value and as map keys, functions that take any number of values, structs taken apart into names, Luau's library typed as Luau types it, and operators on your own structs. Traits come beside bounds, ahead of their place in the ranking: bounds need them, and some kinds of struct, and the method `for` needs to be named `next`, may become traits. Each is one entry in decisions.md and a form in language.md. Done when: each is built or has a written reason why not, and the 19 find loops and 77 enum-matching functions in our games are written with them.
+**20. The language's standard parts,** in the ranking's order: type aliases, printing and interpolating any value, `find`, `contains`, `map`, `filter` and `pop` on lists, bounds on generic types with traits beside them, `assert`, methods on enums, labelled `break` and `continue`, sub-lists by range, structs equal by value and as map keys, functions that take any number of values, structs taken apart into names, Luau's library typed as Luau types it, and operators on your own structs. Traits come beside bounds, ahead of their place in the ranking: bounds need them, and some kinds of struct, and the method `for` needs to be named `next`, may become traits. Each is one entry in decisions.md and a form in language.md. Done when: each is built or has a written reason why not, and the 19 find loops and 77 enum-matching functions in our games are written with them. **Done 15 December** (PRs 129, 135, 148, 152, 156, 159, 163, 169 and 171): each is built, with its decision and its form in language.md. Of the 19 find loops, two in the games stay loops because they walk a tag struct, which is no list, and two in the Vesteria port keep its original's shape. Of the 77 enum-matching functions, 67 are methods; the rest live in the file that draws or places the case, since a method is written inside its enum and `impl` from another file comes with step 23.
 
-**21. Move to Rivet, and try it.** Luau converted to Rivet, Luau code requiring Rivet's with its types, packages updated and listed when out of date, Rivet packages published for others, a REPL, code changed while a playtest runs, `rivet bench`, screens seen without playing, `rivet fix` when a form changes, and roblox-ts packages from npm. Done when: a Luau game from the collection converts to Rivet that builds and plays as before.
+**21. Move to Rivet, and try it.** Luau converted to Rivet, Luau code requiring Rivet's with its types, packages updated and listed when out of date, Rivet packages published for others, a REPL, code changed while a playtest runs, `rivet bench`, screens seen without playing, `rivet fix` when a form changes, and roblox-ts packages from npm. Done when: a Luau game from the collection converts to Rivet that builds and plays as before. **Done 15 December:** PR 140 converts simple-game, which builds and plays as before; PRs 124, 130, 145, 149, 161, 165 and 166 built the rest, and roblox-ts packages from npm have a written reason why not (PR 165).
+
+## The part after that: large games of every kind
+
+Written 15 December. Rivet's games are about 800 lines each, and the largest, Beacons, is 2,557. The 21 Luau games in the collection average about 13,000. The rarer forms never meet: entity structs, trades, products, value structs and `defer` are each in one game, and no game has two of them. A small game shows a form where it helps, on its own. It can't show how the forms work together, or what a game of real size asks of the language and the tools. The sheet asks for both: code that keeps working as the game grows, and no form that gets in the way day to day.
+
+One large game isn't enough either. You, 15 December: "Vesteria is something completely different from a high fidelity flight simulator and that is also completely different from a shooter." Each kind of game leans on different parts of Rivet: where its state lives, what runs every frame, how much it saves, how it is split into files.
+
+The kinds come from the games you plan to make with Rivet ([research/large-games.md](research/large-games.md): your list of about 90 games, 15 December), sorted by what each needs from it, and from your aim: very many players in one server, and one day a combined-arms game at very large scale, "like DCS + Squad + Arma + Warthunder + Sea Power + Escape from Tarkov".
+
+**22. The large games.** Several, each the size of a real game, each a different kind, built on a different architecture. Where the collection has a licensed game of that kind, it is ported whole with `rivet convert` and rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. Where none exists, Claude writes one, and its list of features is written first, from what real games of its kind do, before any Rivet, so the game isn't picked to fit the forms. Each is its own thread:
+
+| Kind | Your games like it | Leans on | From |
+|---|---|---|---|
+| Combined arms at scale | DCS, Squad, Arma, War Thunder, Sea Power, Tarkov, PlanetSide 2, Foxhole | as many players as one server holds, a huge map streamed in, vehicles on land, sea and air, ballistics, work spread over cores | written, and grown in stages: each other large game hands it the part it built |
+| Tactical shooter | Counter-Strike, Rainbow Six Siege, Call of Duty, Insurgency, Redliner | a client that predicts, the server judging hits as the shooter saw them, rounds | Traitor! ported (round-based hidden roles, MPL-2.0, about 39,000 lines), then a competitive mode written |
+| Vehicle simulation | DCS, VTOL VR, Flyout, iRacing, Assetto Corsa, Kerbal Space Program | physics and arithmetic every frame on the client, what the server trusts, joysticks and wheels | written: a flight simulator first |
+| Strategy | Age of Empires 2, StarCraft 2, Total War, Empire at War, Crusader Kings 3 | thousands of units, pathfinding, sending many units' state, a simulation that stays the same everywhere | written |
+| Automation and building | Factorio, Industrialist, Minecraft, Cities Skylines | huge numbers of placed machines stepped together, big saved worlds | Miner's Haven ported (a tycoon of placed machines, Apache-2.0, about 19,000 lines), then grown |
+| Survival and co-op | The Forest, Subnautica, DayZ, Left 4 Dead, Deep Rock Galactic, Helldivers 2, Lethal Company | hordes of enemies, crafting, inventories, a world that keeps what players did | Zombie Strike ported (co-op shooter, MPL-2.0, about 37,000 lines) |
+| Melee and action combat | Chivalry 2, Mount & Blade 2, Elden Ring, Deepwoken, The Strongest Battlegrounds, Brawlhalla | hitboxes timed to animations, combos, many fighters near each other | written |
+| VR | Boneworks, Blade and Sorcery, Pavlov, Onward, Into the Radius | hands driven by physics, headset and controller input, comfort | written |
+| MMO and RPG | World of Warcraft, RuneScape, Star Wars: The Old Republic, Kingdom Come, Fallout | saved data, many systems and files, quests, screens, many places of one game | Vesteria ported (fantasy MMORPG, Apache-2.0, about 54,000 lines) |
+
+**First, what their makers struggled with.** You, 15 December: "each game probably had or still has their own difficulties during development and implementation and execution. It's probably worth learning those pain points since those are valuable discoveries." So before a large game starts, its thread studies the games of its kind in research/large-games.md: post-mortems, conference talks, developer blogs and patch notes, and for the Roblox games, their developers' DevForum posts, which come first since they met the same engine. Each difficulty is written with its source, whether it holds on Roblox, and what Rivet could do about it. One that Rivet could answer joins the pain list and the game's feature list; one only Roblox can fix goes to the platform watch.
+
+Social places built by their players, like VRChat and Rec Room, can join later. Today Rivet has no form for several things these need: work spread over cores (Roblox's Actors), a world streamed in around each player, moving players between servers and places, and VR. Each comes in when the first large game needs it, as any form does.
+
+A new form lands in every large game that does its job, in the same pull request or the next. Each large game's compile time, `rivet check` time and the editor's response on it are measured beside its speed, and, where it is played by many, a full server's step and the bytes each player gets (limit 3). Done when, for each: it builds into its places, plays as the original does (or as its feature list says) on real Roblox, its tests pass, and no Luau is left in it that Rivet can write. A kind of game none of them covers can join the list later, with the reason.
+
+**23. Blocks that let forms leave the compiler.** The second condensing pass found why forms pile up: `entered`, `players` and `Players.entered` are the compiler's because Rivet code can't add to Roblox's classes, and `every` and `trade` because only the compiler can check `until` and "can't wait". Rust gives a library the same power through building blocks: `impl` for a type it doesn't own, lifetimes, and traits such as `Send`. Build Rivet's: `impl` for Roblox's classes, and a way for Rivet code to say "lasts until" and "can't wait". Then each form they let leave moves into the framework, where it reads as well in the large games. Done when: each of those forms is the framework's, or the large games' code shows why it stays.
 
 ## Rivet's own framework and tools
 

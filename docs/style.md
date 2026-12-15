@@ -205,7 +205,7 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case in a list is `Weapon.all()`, a function inside the enum without `self`. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case, in order, is `Weapon.cases`, never a list written out, which skips a case added later. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
 
 ```rivet
 enum Weapon {
@@ -220,6 +220,18 @@ enum Weapon {
             Lance => 40
         }
     }
+}
+
+for weapon in Weapon.cases {
+    print("{weapon} hits for {weapon.damage(true)} up close")
+}
+```
+
+```rivet,avoid
+enum Weapon {
+    Blaster
+    Scatter
+    Lance
 
     fn all() -> [Weapon] {
         [.Blaster, .Scatter, .Lance]
@@ -614,7 +626,7 @@ enum Find {
     }
 }
 
-let found = pick([Find.BottleCap, .OldCoin, .Crown], |find| find.weight(), math.random()) ?? .BottleCap
+let found = pick(Find.cases, |find| find.weight(), math.random()) ?? .BottleCap
 let deck = [1, 2, 3, 4, 5]
 let dice = Random.new()
 dice.Shuffle(deck)
@@ -625,7 +637,7 @@ print("{found} {deck.len()}")
 fn pick(roll: int) -> Find {
     var left = roll
 
-    for find in [Find.BottleCap, .OldCoin, .Crown] {
+    for find in Find.cases {
         left -= find.weight()
 
         if left <= 0 {
@@ -1527,6 +1539,23 @@ ding.Play()
 
 A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
 
+An image is named the same way, an `Image` field, and shown by name.
+
+```rivet
+asset struct Look {
+    @id(86471768414552)
+    coin: Image
+}
+
+client fn coin_icon(hud: ScreenGui) -> ImageLabel {
+    ImageLabel(Image: Look.coin, Parent: hud)
+}
+```
+
+```rivet,avoid
+let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+```
+
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
 A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
@@ -1585,7 +1614,7 @@ client {
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)
 
-            for weapon in Weapon.all() {
+            for weapon in Weapon.cases {
                 weapon_button(weapon)
             }
         }
@@ -1636,6 +1665,31 @@ fn hatch_line(player: Player, odds: int) -> string {
 
 fn basket_line(eggs: int) -> string {
     if eggs == 1 { "1 egg" } else { "{eggs} eggs" }
+}
+```
+
+A game in more than one language writes its lines in a `text` block, each language in a block of the same lines, and passes the line, not its text: a client shows it in its own player's language, and a client remote in the language of the player it goes to. A table of strings per language, looked up by `LocaleId`, is the Luau way.
+
+```rivet
+-- lines.rivet
+use rivet.text.{count}
+
+pub text Lines in English {
+    Basket(eggs: int) => "Your basket holds <b>{count(eggs, "egg")}</b>"
+}
+
+text Lines in Spanish {
+    Basket(eggs) => "Tu cesta lleva <b>{count(eggs, "huevo", "huevos")}</b>"
+}
+```
+
+```rivet,avoid
+fn basket_line(player: Player, eggs: int) -> string {
+    if string.sub(player.LocaleId, 1, 2) == "es" {
+        "Tu cesta lleva {eggs} huevos"
+    } else {
+        "Your basket holds {eggs} eggs"
+    }
 }
 ```
 

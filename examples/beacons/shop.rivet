@@ -180,11 +180,11 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for (i, weapon) in Weapon.all().enumerate() {
+            for (i, weapon) in Weapon.cases.enumerate() {
                 weapon_row(weapon, i)
             }
 
-            for (i, ability) in Ability.all().enumerate() {
+            for (i, ability) in Ability.cases.enumerate() {
                 ability_row(ability, 10 + i)
             }
 

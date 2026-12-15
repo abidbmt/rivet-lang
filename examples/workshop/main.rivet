@@ -33,10 +33,6 @@ enum Helper {
             Engine => 7_500
         }
     }
-
-    fn all() -> [Helper] {
-        [.Apprentice, .Waterwheel, .Furnace, .Engine]
-    }
 }
 
 enum Tab {
@@ -80,7 +76,7 @@ saved struct Workshop {
 fn rate(workshop: Workshop) -> int {
     var sum = 0
 
-    for helper in Helper.all() {
+    for helper in Helper.cases {
         sum += (workshop.helpers[helper] ?? 0) * helper.gives()
     }
 
@@ -447,7 +443,7 @@ client {
             ) {
                 UIListLayout(Padding: UDim(0, 8), SortOrder: .LayoutOrder)
 
-                for helper in Helper.all() {
+                for helper in Helper.cases {
                     shop_row(helper)
                 }
 

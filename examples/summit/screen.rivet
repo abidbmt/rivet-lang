@@ -1,4 +1,4 @@
-use rules.{GOAL, summit_text}
+use rules.{GOAL}
 use look.{PANEL, LIGHT, DIM, GOLD}
 use round.{Round, Row, round, board, summit}
 use hill.{Crown}
@@ -93,7 +93,7 @@ client {
         }
 
         TextLabel(
-            Text: if crowned { "You stand in the crown" } else { summit_text(summit) },
+            Text: if crowned { "You stand in the crown" } else { summit.text() },
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 56),
             Size: UDim2(0, 340, 0, 30),

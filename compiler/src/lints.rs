@@ -114,8 +114,8 @@ pub enum Lint {
     /// `type PlayerId = int`: another name for an int, which any int passes
     /// for. A type of its own, `type PlayerId: int`, keeps them apart.
     BareAlias,
-    /// A `SoundId` or `AnimationId` written where it plays, which an
-    /// `asset struct` says.
+    /// A `SoundId` or `AnimationId` written where it plays, or an image's id
+    /// where it shows, which an `asset struct` says.
     AssetId,
     /// An Instance made with no `Parent`, its parts put in it one by one,
     /// then put in its own parent: a tree built by hand, which one tree says.
@@ -135,6 +135,9 @@ pub enum Lint {
     /// says, or with the place, `for (i, item) in list.enumerate()`; and
     /// `enumerate()` with its place or its item unnamed.
     IndexLoop,
+    /// A list of every case of an enum, written out in order, which
+    /// `Ore.cases` says, with a case added later.
+    EveryCase,
 }
 
 impl Lint {
@@ -181,6 +184,7 @@ impl Lint {
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
             Lint::IndexLoop => "index_loop",
+            Lint::EveryCase => "every_case",
             Lint::TagsInString => "tags_in_string",
         }
     }
@@ -608,6 +612,11 @@ impl<'a> Linter<'a> {
             }
             DeclKind::Trait { methods, .. } | DeclKind::Impl { methods, .. } => {
                 for m in methods {
+                    self.fn_decl(&m.f);
+                }
+            }
+            DeclKind::Text { made, .. } => {
+                if let Some(m) = made {
                     self.fn_decl(&m.f);
                 }
             }
