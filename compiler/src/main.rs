@@ -104,7 +104,11 @@ fn command() -> ExitCode {
             Some((template, archive)) => {
                 rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
                     eprint!("{}", o.warnings);
-                    println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model))
+                    if o.place == o.model {
+                        println!("built {}", shown(&o.place))
+                    } else {
+                        println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model))
+                    }
                 })
             }
             None => Err(USAGE.to_string()),
